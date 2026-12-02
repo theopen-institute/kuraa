@@ -77,6 +77,12 @@ export interface HostTimings {
    * their own (0077).
    */
   rejoinMs: number;
+  /**
+   * How long a room may hold edits no commit of the holder of its session is proven to hold before the holder is
+   * passed over (0246). Unset: `maxCommitMs` and twice `idleCommitMs`, and never under a minute (a holder slowed down by
+   * a busy computer is not passed over for it). Tests of passing over set a short one.
+   */
+  stallMs?: number;
   /** Push to the online copies this long after the last commit (the syncs' delayMs). */
   onlineMs: number;
   /** Fetch from the online copies, merge and push, this often. */

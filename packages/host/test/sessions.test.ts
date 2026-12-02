@@ -538,83 +538,89 @@ async function fromElsewhere(d: Device, anchor: string, token: string): Promise<
 const apart = (a: Device, b: Device) => until(() => !a.node.links.get(b.key)?.accepted && !b.node.links.get(a.key)?.accepted, 10_000, 'the two apart');
 
 describe('the lead of a session, where not every device sees every other (0246)', () => {
+  /**
+   * Three devices all linked, the document open on each, one session: whichever leads it (opened at once on a busy
+   * computer, the first opened need not be the one), and its people; the others in the order made.
+   */
+  async function three(timings: Partial<HostTimings> = {}) {
+    const { net, devices } = await workspace(3, timings);
+    const ps = [await person(devices[0]!, ADA), await person(devices[1]!, BO), await person(devices[2]!, CY)];
+    await settled(devices, ps);
+    await until(() => devices.filter(leading).length === 1 && devices.every((d) => named(d) !== null && named(d) === named(devices[0]!)), 20_000, 'one device leading, every device naming it');
+    const h = devices.findIndex(leading);
+    const [x, y] = [0, 1, 2].filter((i) => i !== h) as [number, number];
+    return { net, devices, ps, holder: devices[h]!, ph: ps[h]!, x: devices[x]!, px: ps[x]!, y: devices[y]!, py: ps[y]! };
+  }
+
   it('two devices that do not see each other, in one session through a third: one leads, every device names it, and what each brings from git comes in once', async () => {
-    const { net, devices } = await workspace(3);
-    const [a, b, c] = devices as [Device, Device, Device];
-    net.cut(b, c);
-    await apart(b, c);
+    // The holder and another apart, each reaching the other through the third.
+    const { net, devices, ps, holder, x } = await three();
+    net.cut(holder, x);
+    await apart(holder, x);
     const w = watchLeads(devices);
-    // B starts the session and holds its lead; C joins it through A.
-    const pb = await person(b, BO);
-    const pa = await person(a, ADA);
-    const pc = await person(c, CY);
-    await until(() => session(a) !== null && devices.every((d) => session(d) === session(a)), 20_000, 'one session');
-    await until(() => devices.every((d) => named(d) === b.key), 10_000, 'every device naming B');
-    pb.type('The tide', 'B1 ');
-    pa.type('We counted', 'A1 ');
+    await sleep(1000);
+    expect(devices.map(session)).toEqual(devices.map(() => session(holder)));
+    expect(devices.map(named)).toEqual(devices.map(() => holder.key));
+    const [pa, pb, pc] = ps as [Someone, Someone, Someone];
+    pa.type('The tide', 'A1 ');
+    pb.type('We counted', 'B1 ');
     pc.type('The wind', 'C1 ');
-    await fromElsewhere(b, 'It rained', 'oB ');
-    await fromElsewhere(c, 'Night fell', 'oC ');
+    await fromElsewhere(holder, 'It rained', 'oH ');
+    await fromElsewhere(x, 'Night fell', 'oX ');
     pc.type('The wind', 'C2 ');
-    await settled(devices, [pa, pb, pc], 40_000);
+    await settled(devices, ps, 40_000);
     w.stop();
     expect(w.twice).toEqual([]);
-    expect(devices.map(named)).toEqual(devices.map(() => b.key));
-    for (const t of [pa.text(), pc.text(), file(a), file(b), file(c)]) for (const token of ['B1 ', 'A1 ', 'C1 ', 'C2 ', 'oB ', 'oC ']) expect(count(t, token), token).toBe(1);
+    expect(devices.map(named)).toEqual(devices.map(() => holder.key));
+    for (const t of [...ps.map((p) => p.text()), ...devices.map(file)]) for (const token of ['A1 ', 'B1 ', 'C1 ', 'C2 ', 'oH ', 'oX ']) expect(count(t, token), token).toBe(1);
   });
 
   it('the holder in the middle leaves: the one it names goes on in the session, the other, apart from it, in a fork; mended, each edit once', async () => {
-    const { net, devices } = await workspace(3, { dropMs: 300 });
-    const [a, b, c] = devices as [Device, Device, Device];
-    net.cut(b, c);
-    await apart(b, c);
+    const { net, devices, holder, ph, x, px, y, py } = await three({ dropMs: 300 });
+    // The other two apart: the holder is between them.
+    net.cut(x, y);
+    await apart(x, y);
     const w = watchLeads(devices);
-    const pa = await person(a, ADA);
-    const pb = await person(b, BO);
-    const pc = await person(c, CY);
-    await until(() => session(a) !== null && devices.every((d) => session(d) === session(a)) && devices.every((d) => named(d) === a.key), 20_000, 'one session, A leading');
-    const before = session(a);
-    pb.type('The tide', 'B1 ');
-    pc.type('The wind', 'C1 ');
-    await settled(devices, [pa, pb, pc]);
-    pa.leave();
-    await until(() => !a.host.host.liveRooms().length, 10_000, 'A left');
-    await until(() => [b, c].every(leading) && session(b) !== session(c) && [session(b), session(c)].includes(before), 20_000, 'the one named leading the session, the other a fork of its own');
-    pb.type('We counted', 'B2 ');
-    pc.type('It rained', 'C2 ');
-    await until(() => file(b).includes('B2 ') && file(c).includes('C2 '), 20_000, 'each side written');
+    const before = session(holder);
+    px.type('The tide', 'X1 ');
+    py.type('The wind', 'Y1 ');
+    await settled(devices, [ph, px, py]);
+    ph.leave();
+    await until(() => !holder.host.host.liveRooms().length, 10_000, 'the holder left');
+    await until(() => [x, y].every(leading) && session(x) !== session(y) && [session(x), session(y)].includes(before), 20_000, 'the one named leading the session, the other a fork of its own');
+    px.type('We counted', 'X2 ');
+    py.type('It rained', 'Y2 ');
+    await until(() => file(x).includes('X2 ') && file(y).includes('Y2 '), 20_000, 'each side written');
     net.heal();
-    await settled(devices, [pb, pc], 40_000);
+    await settled(devices, [px, py], 40_000);
     w.stop();
     expect(w.twice).toEqual([]);
-    for (const t of [pb.text(), pc.text(), file(a), file(b), file(c)]) for (const token of ['B1 ', 'C1 ', 'B2 ', 'C2 ']) expect(count(t, token), token).toBe(1);
+    for (const t of [px.text(), py.text(), ...devices.map(file)]) for (const token of ['X1 ', 'Y1 ', 'X2 ', 'Y2 ']) expect(count(t, token), token).toBe(1);
   });
 
   it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
-    const { net, devices } = await workspace(3);
-    const [a, b, c] = devices as [Device, Device, Device];
-    // A–B–C: C holds the lead, A reaches it only through B.
-    net.cut(a, c);
-    await apart(a, c);
+    const { net, devices, ps, holder, x, px, y, py } = await three();
+    // X reaches the holder only through Y.
+    net.cut(x, holder);
+    await apart(x, holder);
+    await sleep(1000);
     const w = watchLeads(devices);
-    const pc = await person(c, CY);
-    const pb = await person(b, BO);
-    const pa = await person(a, ADA);
-    await until(() => session(a) !== null && devices.every((d) => session(d) === session(a)) && devices.every((d) => named(d) === c.key), 20_000, 'one session, every device naming C');
-    const before = session(a);
-    net.cut(a, b);
-    await apart(a, b);
-    await until(() => session(a) !== before && leading(a), 10_000, 'A going on in a fork of its own');
-    expect(session(b)).toBe(before);
-    expect(leading(c)).toBe(true);
-    pa.type('The tide', 'A1 ');
-    pb.type('We counted', 'B1 ');
-    await until(() => file(a).includes('A1 ') && file(c).includes('B1 '), 20_000, 'each side written');
+    const before = session(holder);
+    expect(session(x)).toBe(before);
+    expect(named(x)).toBe(holder.key);
+    net.cut(x, y);
+    await apart(x, y);
+    await until(() => session(x) !== before && leading(x), 10_000, 'X going on in a fork of its own');
+    expect(session(y)).toBe(before);
+    expect(leading(holder)).toBe(true);
+    px.type('The tide', 'X1 ');
+    py.type('We counted', 'Y1 ');
+    await until(() => file(x).includes('X1 ') && file(holder).includes('Y1 '), 20_000, 'each side written');
     net.heal();
-    await settled(devices, [pa, pb, pc], 40_000);
+    await settled(devices, ps, 40_000);
     w.stop();
     expect(w.twice).toEqual([]);
-    for (const t of [pa.text(), pb.text(), file(a), file(b), file(c)]) for (const token of ['A1 ', 'B1 ']) expect(count(t, token), token).toBe(1);
+    for (const t of [px.text(), py.text(), ...devices.map(file)]) for (const token of ['X1 ', 'Y1 ']) expect(count(t, token), token).toBe(1);
   });
 
   it('a device of an earlier room protocol: in a session of its own, met in git, each edit once', async () => {
@@ -669,7 +675,8 @@ describe('a holder that writes nothing (0246)', () => {
   });
 
   it('one that writes nothing and will not hand the lead on: the others go on without it in a fork, commit what was typed, and pass it over there', async () => {
-    const { devices } = await workspace(3);
+    // Passed over after maxCommitMs and twice idleCommitMs, not the least a host gives (a minute: load in other tests).
+    const { devices } = await workspace(3, { stallMs: (FAST.maxCommitMs ?? 0) + 2 * (FAST.idleCommitMs ?? 0) });
     const people = [await person(devices[0]!, ADA), await person(devices[1]!, BO), await person(devices[2]!, CY)];
     await settled(devices, people);
     await until(() => devices.filter(leading).length === 1, 10_000, 'one device leading');
@@ -733,77 +740,140 @@ function rng(seed: number): () => number {
   };
 }
 
+/**
+ * A history made at random on three devices, from a seed: people typing, leaving and coming back; the network split
+ * (one device apart) and healed; commits from elsewhere brought in at a device. Widened (0246): also one link alone cut
+ * (each device still reaching the others through the third), and a device's git busy a while (a rebase under way: it
+ * cannot save, so leading, it hands the lead on). At the end, all mended: the same everywhere, each edit once.
+ */
+async function atRandom(seed: number, widened: boolean): Promise<void> {
+  const random = rng(seed);
+  const pick = <T>(xs: T[]) => xs[Math.floor(random() * xs.length)]!;
+  const { net, devices } = await workspace(3);
+  // Each device types in a paragraph of its own; commits from elsewhere change a fourth: edits made apart never clash.
+  const anchors = ['The tide', 'We counted', 'The wind'];
+  const outside = ['It rained', 'Clouds came', 'Night fell'];
+  const users = [ADA, BO, CY];
+  const names = ['ada', 'bee', 'cee'];
+  const ps: (Someone | null)[] = [null, null, null];
+  const typed: string[] = [];
+  const rebasing = new Set<number>();
+  const rebase = (i: number) => join(devices[i]!.dir, '.git', 'rebase-merge');
+  let n = 0;
+  let apart = false;
+  let cutOne = false;
+  // The draws a step's action is made by: as the history before widening, or with the widened ones among them.
+  const [TYPE, LEAVE, SPLIT, CUT, BUSY] = widened ? [0.4, 0.52, 0.62, 0.72, 0.8] : [0.45, 0.6, 0.75, 0.75, 0.75];
+  for (let step = 0; step < 24; step++) {
+    const i = Math.floor(random() * 3);
+    const d = devices[i]!;
+    let r = random();
+    const p = ps[i];
+    // (Not where git is busy: a document does not open there, so a room replaced there is not followed until it is done.)
+    if (p && !rebasing.has(i)) await p.follow();
+    // Not brought in where git is busy (bringing in refuses it, as it should): typed there instead.
+    if (r >= BUSY && rebasing.has(i)) r = 0;
+    if (process.env.PEER_LOG) console.log(`STEP ${step} device ${names[i]} r=${r.toFixed(2)} apart=${apart} cut=${cutOne} busy=${[...rebasing]}`);
+    if (r < TYPE) {
+      // A document does not open where git is busy (no branch to save to), nor is a room replaced there followed: no one types there meanwhile.
+      if (rebasing.has(i)) continue;
+      const q = p ?? (ps[i] = await person(d, users[i]));
+      const token = `t${n++}x `;
+      q.type(anchors[i]!, token);
+      typed.push(token);
+      // The host has it before anything else happens to the person (an edit never sent is not this test's).
+      await until(() => (roomText(d) ?? '').includes(token), 10_000, `${token} at its host`);
+    } else if (r < LEAVE && p) {
+      p.leave();
+      ps[i] = null;
+    } else if (r < SPLIT) {
+      if (apart || cutOne) net.heal();
+      else {
+        // Split once what is in the rooms is committed: edits not yet committed when the network parts are in both
+        // sides' rooms, and committed by both, which git may keep as a conflict where both sides go on editing beside them.
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        net.split([pick(devices)]);
+      }
+      apart = !apart && !cutOne;
+      cutOne = false;
+      await sleep(200);
+    } else if (r < CUT) {
+      // One link alone cut: the two still reach each other through the third, in one session (the third has the
+      // document open, so it is in the session; and, as for a split, once the rooms are committed, should a fork be made
+      // all the same: edits made on both sides of one were not this test's).
+      if (apart || cutOne) net.heal();
+      else {
+        const k = (i + 1 + Math.floor(random() * 2)) % 3;
+        const third = 3 - i - k;
+        // (Not where git is busy: a document does not open there.)
+        if (rebasing.has(third)) continue;
+        ps[third] ??= await person(devices[third]!, users[third]);
+        const following = async () => {
+          for (const [j, q] of ps.entries()) if (q && !rebasing.has(j)) await q.follow();
+        };
+        await until(async () => (await following(), session(devices[third]!) !== null) && devices.every((d) => session(d) === null || session(d) === session(devices[third]!)), 20_000, 'one session').catch((e: Error) => {
+          console.log(`SESSIONS ${devices.map((d) => `${d.key.slice(0, 6)}=${session(d)}:${d.host.host.liveRooms().map((r) => `${r.key.replace(/\0/g, '|')} lead=${r.leading}`)}`).join(' ')}`);
+          throw e;
+        });
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        net.cut(d, devices[k]!);
+      }
+      cutOne = !apart && !cutOne;
+      apart = false;
+      await sleep(200);
+    } else if (r < BUSY) {
+      if (rebasing.delete(i)) rmSync(rebase(i), { recursive: true, force: true });
+      else {
+        mkdirSync(rebase(i));
+        rebasing.add(i);
+      }
+    } else {
+      // A commit from elsewhere (the online copy, say), brought in at this device.
+      const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-session-elsewhere-'));
+      dirs.push(elsewhere);
+      git(elsewhere, 'clone', '-q', d.dir, '.');
+      const token = `o${n++}x `;
+      writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(outside[i]!, `${token}${outside[i]}`));
+      git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
+      git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
+      // Not swallowed: a token this test expects that never came in is said, with why (it then fails below).
+      await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
+        console.error(`BRING ${token.trim()} at ${names[i]} failed: ${e.stack ?? e.message}`);
+      });
+      typed.push(token);
+    }
+    await sleep(Math.floor(random() * 300));
+  }
+  for (const i of rebasing) rmSync(rebase(i), { recursive: true, force: true });
+  net.heal();
+  await until(() => net.connected(), 30_000, 'connected again');
+  for (let i = 0; i < 3; i++) ps[i] ??= await person(devices[i]!, users[i]);
+  const all = ps as Someone[];
+  await settled(devices, all, 50_000);
+  const text = file(devices[0]!);
+  // A token missing, or there twice: on each device, the commits that added or took it away (git log -S), so whether
+  // it came in at all, and what lost it, can be told from the log.
+  for (const t of typed.filter((t) => count(text, t) !== 1)) {
+    for (const [j, d] of devices.entries()) console.error(`MISSING ${t.trim()} on ${names[j]}:\n${git(d.dir, 'log', '--all', '--format=%h %p %an %s', `-S${t.trim()}`) || '(no commit added or took it away)'}`);
+  }
+  for (const t of typed) expect(count(text, t), t).toBe(1);
+  expect(count(text, 'Day one')).toBe(1);
+  for (const o of outside) expect(count(text, o)).toBe(1);
+}
+
 describe('one leader per session, at random (0077)', () => {
   const SEED = Number(process.env.KURAA_SESSION_SEED ?? 77);
   it(`edits, comings and goings, splits and outside commits on three devices end the same everywhere, each edit once (seed ${SEED})`, async () => {
-    const random = rng(SEED);
-    const pick = <T>(xs: T[]) => xs[Math.floor(random() * xs.length)]!;
-    const { net, devices } = await workspace(3);
-    // Each device types in a paragraph of its own; commits from elsewhere change a fourth: edits made apart never clash.
-    const anchors = ['The tide', 'We counted', 'The wind'];
-    const outside = ['It rained', 'Clouds came', 'Night fell'];
-    const users = [ADA, BO, CY];
-    const ps: (Someone | null)[] = [null, null, null];
-    const typed: string[] = [];
-    let n = 0;
-    let apart = false;
-    for (let step = 0; step < 24; step++) {
-      const i = Math.floor(random() * 3);
-      const d = devices[i]!;
-      const r = random();
-      const p = ps[i];
-      if (p) await p.follow();
-      if (process.env.PEER_LOG) console.log(`STEP ${step} device ${['ada', 'bee', 'cee'][i]} r=${r.toFixed(2)} apart=${apart}`);
-      if (r < 0.45) {
-        const q = p ?? (ps[i] = await person(d, users[i]));
-        const token = `t${n++}x `;
-        q.type(anchors[i]!, token);
-        typed.push(token);
-        // The host has it before anything else happens to the person (an edit never sent is not this test's).
-        await until(() => (roomText(d) ?? '').includes(token), 10_000, `${token} at its host`);
-      } else if (r < 0.6 && p) {
-        p.leave();
-        ps[i] = null;
-      } else if (r < 0.75) {
-        if (apart) net.heal();
-        else {
-          // Split once what is in the rooms is committed: edits not yet committed when the network parts are in both
-          // sides' rooms, and committed by both, which git may keep as a conflict where both sides go on editing beside them.
-          await until(() => devices.every((d) => !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
-          net.split([pick(devices)]);
-        }
-        apart = !apart;
-        await sleep(200);
-      } else {
-        // A commit from elsewhere (the online copy, say), brought in at this device.
-        const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-session-elsewhere-'));
-        dirs.push(elsewhere);
-        git(elsewhere, 'clone', '-q', d.dir, '.');
-        const token = `o${n++}x `;
-        writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(outside[i]!, `${token}${outside[i]}`));
-        git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
-        git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
-        // Not swallowed: a token this test expects that never came in is said, with why (it then fails below).
-        await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
-          console.error(`BRING ${token.trim()} at ${['ada', 'bee', 'cee'][i]} failed: ${e.stack ?? e.message}`);
-        });
-        typed.push(token);
-      }
-      await sleep(Math.floor(random() * 300));
-    }
-    net.heal();
-    await until(() => net.connected(), 30_000, 'connected again');
-    for (let i = 0; i < 3; i++) ps[i] ??= await person(devices[i]!, users[i]);
-    const all = ps as Someone[];
-    await settled(devices, all, 50_000);
-    const text = file(devices[0]!);
-    // A token missing, or there twice: on each device, the commits that added or took it away (git log -S), so whether
-    // it came in at all, and what lost it, can be told from the log.
-    for (const t of typed.filter((t) => count(text, t) !== 1)) {
-      for (const [j, d] of devices.entries()) console.error(`MISSING ${t.trim()} on ${['ada', 'bee', 'cee'][j]}:\n${git(d.dir, 'log', '--all', '--format=%h %p %an %s', `-S${t.trim()}`) || '(no commit added or took it away)'}`);
-    }
-    for (const t of typed) expect(count(text, t), t).toBe(1);
-    expect(count(text, 'Day one')).toBe(1);
-    for (const o of outside) expect(count(text, o)).toBe(1);
+    await atRandom(SEED, false);
   }, 120_000 * SLOW);
+});
+
+describe('the lead of a session, at random (0246)', () => {
+  // Seed 77, and two more; KURAA_SESSION_SEEDS="5,6" runs others.
+  const SEEDS = (process.env.KURAA_SESSION_SEEDS ?? '77,1,2').split(',').map(Number);
+  for (const seed of SEEDS) {
+    it(`the same, with single links cut and a device's git busy a while (seed ${seed})`, async () => {
+      await atRandom(seed, true);
+    }, 120_000 * SLOW);
+  }
 });

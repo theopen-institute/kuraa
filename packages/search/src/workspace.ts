@@ -317,6 +317,9 @@ export class WorkspaceIndex {
       const f = fact(path);
       return conditions.every((c) => holds(f, c, setOf(path, f), today));
     };
+    // Files still being read (0213) counted as the index is asked, not once the answer is made: one indexed meanwhile
+    // (readShown, beside this search while it reads the files found) is not in this answer, which must say so.
+    const reading = this.shownToRead.size;
     let hits = query.clauses.length
       ? this.words.search(query.clauses)
       : [...this.paths.keys()].sort((a, b) => this.paths.get(a)!.localeCompare(this.paths.get(b)!)).map((id) => ({ id, score: 0, matched: [] as Set<string>[] }));
@@ -386,7 +389,6 @@ export class WorkspaceIndex {
         files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines: o.list ? [] : lines, more: !o.list && (more || !whole), ...(values.length ? { values } : {}) });
       }
     }
-    const reading = this.shownToRead.size;
     return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}), ...(reading ? { reading } : {}) };
   }
 

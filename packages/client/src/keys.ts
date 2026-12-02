@@ -136,3 +136,27 @@ export function keyMatches(
   if (code && e.code === code) return true;
   return e.key.toLowerCase() === p.key.toLowerCase();
 }
+
+/** The kinds of input Backspace deletes in. */
+const TEXT_INPUTS = new Set(['', 'text', 'search', 'url', 'tel', 'email', 'password', 'number', 'date', 'datetime-local', 'month', 'time', 'week']);
+
+/**
+ * Whether Backspace, here, would take the window back a page: in a WebKit view (the desktop app on
+ * macOS), Backspace with nothing to delete text in goes back, ⇧Backspace forward, and the page before
+ * the workspace is the app's starting page, which waits there for a hub that has long started. So the
+ * page prevents it: plain Backspace (or ⇧) anywhere text is not being typed, a read-only editor
+ * included (a note in place that cannot be written back, a document one may not change). Browsers no
+ * longer go back on it, so there nothing is lost.
+ */
+export function backspaceGoesBack(
+  e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'defaultPrevented'> & { target: EventTarget | null },
+): boolean {
+  if (e.key !== 'Backspace' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return false;
+  const t = e.target as Partial<HTMLInputElement> | null;
+  if (!t || typeof t.tagName !== 'string') return true;
+  if (t.isContentEditable) return false;
+  const tag = t.tagName.toUpperCase();
+  if (tag === 'TEXTAREA') return !!(t.readOnly || t.disabled);
+  if (tag === 'INPUT') return !!(t.readOnly || t.disabled) || !TEXT_INPUTS.has((t.type ?? '').toLowerCase());
+  return true;
+}

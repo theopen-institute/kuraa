@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 5;
+export const RUN_API_MINOR = 6;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -1138,6 +1138,12 @@ export interface ReferenceSource {
   description?: string;
   /** What the credential is called ('API key'), an example of one, and how to get one (with which permissions). */
   credential: { label: string; placeholder?: string; help?: string };
+  /**
+   * Whether its credential may go to the person's other computers (0206), sealed in their settings' store when they
+   * say so (*Use on all my computers*): a key, the same anywhere, may. Absent: no, it stays on the computer it was given
+   * to. @since 1.5
+   */
+  travels?: boolean;
   /** Check a credential: who it is and what it reaches. Throws, in words for people, if it is not one. */
   connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
   /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
@@ -1317,11 +1323,21 @@ export interface CaptureContent {
   files: { name: string; bytes: Uint8Array; type: string }[];
 }
 
-/** Giving what was made on the device (step 5): only what is in the component's own place there. */
+/**
+ * Giving what was made on the device (step 5): what is in the component's own place there, listed; and, where it
+ * can (0233), one anywhere on the device, found by its id as the library names it: browsed there, then copied or
+ * linked.
+ */
 export interface DeviceCaptures {
-  /** What there is to bring in. */
+  /** What there is to bring in from the component's own place. */
   list(): Promise<Capture[]>;
-  /** One as a document: its Markdown naming its files as `filesDir/<name>`. Throws, in words for people. */
+  /**
+   * One anywhere on the device, by its id (a library entry's): null where there is none, it is gone, or it is not
+   * something to bring in. Its `folder`: the folders it is in from the library's top. Reads no document's content
+   * where the device can say what it is without. @since 1.6
+   */
+  find?(id: string): Promise<Capture | null>;
+  /** One `list` or `find` gave, as a document: its Markdown naming its files as `filesDir/<name>`. Throws, in words for people. */
   take(capture: Capture, filesDir: string): Promise<CaptureContent>;
 }
 
@@ -1383,6 +1399,12 @@ export interface Device {
   pairing: { label: string; placeholder?: string; help?: string };
   /** What a pairing lets Kuraa do there, said before pairing ('read and change everything in your reMarkable cloud'), and what Kuraa does with it. */
   reach: string;
+  /**
+   * Whether its pairing may go to the person's other computers (0206), sealed in their settings' store when they say
+   * so: `true`, as a key may; `'if-allowed'`, only where they allow it first (a pairing the device's account may count
+   * as one device, and refuse on another: tried before it is offered as a matter of course). Absent: no. @since 1.5
+   */
+  travels?: boolean | 'if-allowed';
   /** Pair with what was entered: the credential to keep, and whose account it is. Throws, in words for people. */
   pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
   /** Open it with a kept credential. */

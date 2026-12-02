@@ -1,15 +1,22 @@
 <script setup lang="ts">
-// Above a document linked to something outside the workspace (0191): what it is
-// linked to, which way it is kept in step and by whom, how it stands, and the
-// ways to keep it in step now, to keep it in step on this computer, and to
-// unlink it (the document then the workspace's own).
+// Above a document linked to something outside the workspace (0191), kept short (0236): what it is linked to, a link
+// to where it is (the note's item in the Library), whether it is read only here, who linked it where that is someone
+// else, and how it stands; the rest said on hovering. It is kept in step without being asked (on the source's change,
+// on the document's commit, and every minute), so the ways left are to keep it in step on this computer and to unlink
+// it (the document then the workspace's own).
 import { computed, ref, watch } from 'vue';
+import { openIn } from '@kuraa/feature-kit/client';
 import type { OutsideLinkView } from './api.js';
+import type { OpenIn } from './layout.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ link: OutsideLinkView; act: (what: 'sync' | 'take-over' | 'unlink') => Promise<void> }>();
+const props = defineProps<{
+  link: OutsideLinkView;
+  act: (what: 'take-over' | 'unlink') => Promise<void>;
+  show: (at: NonNullable<OutsideLinkView['shownAt']>, how: OpenIn) => boolean;
+}>();
 
-const busy = ref<'sync' | 'take-over' | 'unlink' | null>(null);
+const busy = ref<'take-over' | 'unlink' | null>(null);
 const failed = ref<string | null>(null);
 const asking = ref(false);
 const L = computed(() => props.link);
@@ -18,18 +25,16 @@ watch(() => props.link.path, () => {
   failed.value = null;
 });
 const warn = computed(() => !!failed.value || ['conflict', 'not-sent', 'gone', 'problem'].includes(L.value.state));
-/** Kept in step on this computer (or, from a device, by this person on any of theirs): it can be kept in step now. */
-const canSync = computed(() => L.value.keptHere || (!L.value.both && !!L.value.by?.you));
 /** A note's link this person keeps on another computer (or one naming no one): it can be kept in step here instead. */
 const canTakeOver = computed(() => L.value.both && L.value.state === 'elsewhere' && !L.value.keptHere && (L.value.by ? L.value.by.you : true));
 const stateLine = computed(() => {
   const l = L.value;
-  if (l.state === 'in-step') return l.at ? S.outsideLink.inStep(S.versions.date(l.at)) : null;
+  if (l.state === 'in-step') return l.at ? S.outsideLink.inStep(l.at) : null;
   if (l.why?.length) return l.why.join(' ');
   return l.state === 'waiting' ? S.outsideLink.waiting : null;
 });
 
-async function run(what: 'sync' | 'take-over' | 'unlink') {
+async function run(what: 'take-over' | 'unlink') {
   busy.value = what;
   failed.value = null;
   try {
@@ -45,14 +50,22 @@ async function run(what: 'sync' | 'take-over' | 'unlink') {
 <template>
   <div class="banner link-bar" :class="warn ? 'warn' : 'info'" role="status" data-testid="outside-link" :data-state="link.state">
     <span class="link-bar-mark" aria-hidden="true">⛓</span>
-    <strong data-testid="outside-link-to">{{ S.outsideLink.to(link.what, link.source, link.name) }}</strong>
-    <span data-testid="outside-link-way">{{ link.both ? S.outsideLink.both(link.source) : S.outsideLink.from(link.source) }}</span>
-    <span v-if="link.by" data-testid="outside-link-by">{{ link.by.you ? S.outsideLink.byYou : S.outsideLink.by(link.by.name) }}</span>
-    <span v-if="stateLine" data-testid="outside-link-state">{{ stateLine }}</span>
+    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.what, link.source, link.name, link.both)">{{ S.outsideLink.to(link.what, link.source) }}</strong>
+    <button
+      v-if="link.shownAt"
+      type="button"
+      class="link-bar-item"
+      :title="S.outsideLink.show"
+      data-testid="outside-link-shown-at"
+      @click="show(link.shownAt, openIn($event))"
+    >{{ link.shownAt.label }}</button>
+    <span v-else-if="link.what === 'notebook' && link.name" class="link-bar-name">{{ link.name }}</span>
+    <span v-if="!link.both" class="link-bar-quiet" data-testid="outside-link-read-only">{{ S.outsideLink.readOnly }}</span>
+    <span v-if="link.by && !link.by.you" class="link-bar-quiet" data-testid="outside-link-by">{{ S.outsideLink.by(link.by.name) }}</span>
+    <span v-if="stateLine" :class="{ 'link-bar-quiet': !warn }" :title="link.state === 'in-step' && link.at ? S.outsideLink.inStepTitle(link.at) : undefined" data-testid="outside-link-state">{{ stateLine }}</span>
     <span v-if="failed" role="alert" data-testid="outside-link-failed">{{ failed }}</span>
     <span class="link-bar-actions">
       <template v-if="!asking">
-        <button v-if="canSync" type="button" :disabled="!!busy" data-testid="outside-link-sync" @click="run('sync')">{{ busy === 'sync' ? S.outsideLink.syncing : S.outsideLink.sync }}</button>
         <button v-if="canTakeOver" type="button" :disabled="!!busy" data-testid="outside-link-take-over" @click="run('take-over')">{{ S.outsideLink.takeOver }}</button>
         <button type="button" :disabled="!!busy" data-testid="outside-link-unlink" @click="asking = true">{{ S.outsideLink.unlink }}</button>
       </template>
@@ -67,8 +80,16 @@ async function run(what: 'sync' | 'take-over' | 'unlink') {
 
 <style>
 .link-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); font-size: var(--fs-13); box-shadow: inset 3px 0 0 var(--accent); }
+/* Clear of what floats over the top of a document (as the conflicts bar is): its ⋯ menu at the right, the pane's
+   Back and Forward at the left where it has them; below the way back to its set, where it has one. */
+.link-bar { padding-right: var(--sp-56); }
+.pane-history ~ .centre-stack .link-bar { padding-left: calc(var(--sp-58) + var(--sp-18)); }
+.document-crumbs ~ div .link-bar { margin-top: var(--sp-40); }
 .link-bar.warn { box-shadow: inset 3px 0 0 var(--warn); }
 .link-bar-mark { font-size: var(--fs-12); }
+.link-bar-item, .link-bar-name { min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banner .link-bar-item { margin: 0; border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.link-bar-quiet { color: var(--muted); }
 .link-bar-actions { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); margin-left: auto; }
 .link-bar-actions button { margin-left: 0; }
 </style>

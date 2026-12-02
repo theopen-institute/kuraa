@@ -59,6 +59,8 @@ export function zoteroSource(o: ApiOptions & { stream?: StreamOptions } = {}): R
   return {
     id: 'zotero',
     label: 'Zotero',
+    // A key, the same on any computer: it may go to the person's other computers when they say so (0206).
+    travels: true,
     description: 'Cite from your Zotero library, or a group library you share. What you cite is copied into the workspace’s bibliography, so everyone in it can render the documents, with Zotero or without.',
     credential: {
       label: 'API key',

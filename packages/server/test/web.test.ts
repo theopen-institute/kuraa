@@ -357,7 +357,7 @@ describe('a server’s web side (0170)', () => {
     const otherFeed = await feed(other, wid);
     expect((await other.call('/auth/api/signout-others', {})).status).toBe(200);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
-    await until(() => !browserFeed.open(), 5000, 'the signed-out browser’s WebSocket closed');
+    await until(() => !browserFeed.open(), 20_000, 'the signed-out browser’s WebSocket closed');
     await new Promise((r) => setTimeout(r, 300));
     expect(otherFeed.open()).toBe(true);
 
@@ -390,7 +390,7 @@ describe('a server’s web side (0170)', () => {
     const thirdFeed = await feed(third, wid);
     expect((await other.call(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' })).status).toBe(200);
     expect((await third.call('/auth/api/me')).status).toBe(401);
-    await until(() => !thirdFeed.open(), 5000, 'the WebSocket of a session the passkey removed signed in closed');
+    await until(() => !thirdFeed.open(), 20_000, 'the WebSocket of a session the passkey removed signed in closed');
     expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 

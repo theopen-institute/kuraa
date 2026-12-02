@@ -168,7 +168,9 @@ export interface HostOptions {
    * carry; and taking it from another computer of yours, where an identity line imported here carries it.
    */
   youSource?: () => Promise<unknown>;
-  youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string } }) => Promise<void>;
+  youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
+  /** Your settings' store, for the credentials you share among your computers (0206): null where this host does not keep it. */
+  youCredentials?: () => import('./shared-credentials.js').CredentialStore | null;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
   knownKeys?: (id: string) => Promise<string[]>;
   timings?: Partial<HostTimings>;

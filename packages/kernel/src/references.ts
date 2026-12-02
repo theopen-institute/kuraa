@@ -57,6 +57,22 @@ export function documentOfFiles(path: string): string | null {
 export const WORKSPACE_BIBLIOGRAPHY = '.kuraa/references.json';
 
 /**
+ * Whether a file's text is what `.kuraa/references.json` held before it was the workspace's bibliography: the
+ * library the workspace cited from, `{ source, library, name, file }` (0177's first step, given up when libraries
+ * became each person's own). A workspace that chose one then has it there still. It is read as no bibliography
+ * yet, and the first write there (a citation, or 0195's move) puts the bibliography in its place.
+ */
+export function isFormerLibraryChoice(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    const v = JSON.parse(text) as unknown;
+    return !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as { source?: unknown }).source === 'string' && typeof (v as { file?: unknown }).file === 'string';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A path written in the document at `docPath`, as a workspace path; null if it
  * is an address (https:, data:), absolute, only a place in the document
  * (`#intro`), or leads outside the workspace.

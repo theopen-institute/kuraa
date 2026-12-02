@@ -24,6 +24,8 @@ const SENT: { item: SentItem; file: Uint8Array }[] = [];
 /** Marks made on the tablet later, and who listens for it to sync. */
 const LATER: { kind: 'highlight'; id: string; text: string; colour: string }[] = [];
 const HEARING = new Set<() => void>();
+/** The notebook in the person's own folder as the tablet has it now, and how often it was read to show. */
+const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z', opened: 0 };
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const device: Device = {
@@ -68,13 +70,14 @@ const device: Device = {
             ...SENT.map((s) => ({ id: s.item.id, name: s.item.name, parent: 'kuraa', folder: false, modified: null })),
             { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
             { id: 'lib-pdf', name: 'A book of my own', parent: 'books', folder: false, modified: null },
-            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: null },
+            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: THURSDAY.modified },
           ] };
         },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
+          if (id === 'lib-nb') THURSDAY.opened++;
           if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook' as const, pages: [[
-            { kind: 'text' as const, style: 'heading' as const, text: 'At the bridge' },
+            { kind: 'text' as const, style: 'heading' as const, text: THURSDAY.heading },
             { kind: 'text' as const, style: 'numbered' as const, text: 'The water came up', number: 1 },
             { kind: 'drawing' as const, svg: INK, share: 30 },
           ]] };
@@ -406,4 +409,36 @@ test('a notebook linked from its page in the library (0191, 0233): read only, sa
   await banner.getByTestId('outside-link-unlink-yes').click();
   await expect(page.getByTestId('outside-link')).toHaveCount(0);
   await expect(editor).toHaveAttribute('contenteditable', 'true');
+});
+
+test('a notebook open from the library shown as it is now: read again once the tablet has synced it, not while it is unchanged', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  // A document open, as most of the time (the host's news of a sync comes to what has one open).
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await showView(page, 'devices:devices');
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+  const opened = THURSDAY.opened;
+  await expect.poll(() => HEARING.size).toBeGreaterThan(0);
+
+  // The tablet synced, the notebook unchanged: the library looked at, the notebook not read again.
+  for (const fn of [...HEARING]) fn();
+  await page.waitForTimeout(1500);
+  expect(THURSDAY.opened).toBe(opened);
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+
+  // Changed on the tablet, and synced: shown as it is now, unasked.
+  Object.assign(THURSDAY, { heading: 'Below the bridge', modified: '2026-12-02T09:00:00.000Z' });
+  try {
+    for (const fn of [...HEARING]) fn();
+    await expect(nb.locator('h2')).toHaveText('Below the bridge');
+    expect(THURSDAY.opened).toBe(opened + 1);
+  } finally {
+    Object.assign(THURSDAY, { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z' });
+  }
 });

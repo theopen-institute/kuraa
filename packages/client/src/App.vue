@@ -2,10 +2,10 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
-import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
+import { ApiError, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
@@ -17,14 +17,16 @@ import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
+import { useVersions, type Viewing } from './versions.js';
+import { usePaneAccess } from './paneAccess.js';
+import { useAppKeys } from './appKeys.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
-import { dialogOpen } from './focus.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel } from './keys.js';
 import { S } from './strings.js';
-import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
+import type { AppProps, EditorStatus, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -50,7 +52,7 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import { keepingFields, type MatchTarget } from './docActions.js';
+import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -122,8 +124,6 @@ const historyKey = ref(0);
  * what is open: a document (`path`), or a folder in one of the folder views (`mainView`).
  */
 const layout = shallowRef<L.Layout>(L.single());
-/** What is shown in place of a live document: a past version from the history, or the copy of an outside edit the host kept beside the file (`outside`, its path), each comparable with now and restorable. */
-type Viewing = { commit: CommitInfo | null; outside?: string; text: string; compare?: boolean };
 /** Each group's own, beside its tabs: what its editor says of itself, who may change its file, a past version shown in its place, its Source view. */
 interface Pane {
   status: EditorStatus | null;
@@ -292,13 +292,6 @@ const { pageAlone } = usePageAlone({
   view: () => editor.value?.view,
   shown: () => !!path.value && !!type.value,
 });
-// Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
-// to its starting page): once everything on the page has had the key.
-function onBackspace(e: KeyboardEvent) {
-  if (backspaceGoesBack(e)) e.preventDefault();
-}
-onMounted(() => window.addEventListener('keydown', onBackspace));
-onBeforeUnmount(() => window.removeEventListener('keydown', onBackspace));
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
@@ -522,27 +515,6 @@ function openDocMenu(e: MouseEvent) {
   docMenu.value = docMenu.value ? null : { anchor: e.currentTarget as HTMLElement };
 }
 
-/**
- * The workspace syncs with other devices (so it has people, and who reads what:
- * 0066). Asked when a workspace opens, and after inviting people or closing Settings.
- */
-const sharedWithDevices = ref(false);
-/** Whether that has been answered for the open workspace (until then it may be shared, and have rules). */
-const sharedKnown = ref(false);
-async function checkShared() {
-  const asked = api.value;
-  try {
-    const peers = await asked.peers();
-    if (asked !== api.value) return;
-    sharedWithDevices.value = peers.enabled;
-    sharedKnown.value = true;
-  } catch {
-    if (asked !== api.value) return;
-    sharedWithDevices.value = false;
-    sharedKnown.value = true;
-  }
-}
-
 /** Open a file at a search match: a file shown as it is (0213: a PDF), once its view offers its places. */
 async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
@@ -556,129 +528,20 @@ async function openMatch(p: string, target: MatchTarget) {
 }
 
 
-/**
- * Ask again who may change a pane's file. The last asked wins, for the file still shown there. What was
- * known of another file is let go of at once (0136): the next document opened read-only, with
- * the bar saying why, where the one before it was, and one that may not be changed could be
- * typed in until the answer came where the one before could.
- */
-async function loadAccess(group: string) {
-  const pane = paneOf(group);
-  if (pane === NO_PANE) return;
-  const n = ++pane.accessAsked;
-  const p = pathOf(group);
-  const asked = api.value;
-  const of = p ? `${asked.baseUrl}|${p}` : null;
-  if (pane.accessOf !== of) {
-    pane.accessOf = of;
-    pane.access = null;
-    pane.accessKnown = false;
-  }
-  if (!p) return;
-  const still = () => n === pane.accessAsked && pathOf(group) === p && asked === api.value;
-  try {
-    const a = await asked.access(p);
-    if (!still()) return;
-    pane.access = a;
-    pane.accessKnown = true;
-  } catch {
-    // Not answered (offline, say): what was known of this file stands, and one nothing is known of
-    // may be typed in. The host keeps only what this person may change, whatever is offered here.
-    if (still()) pane.accessKnown = true;
-  }
-}
-const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
-/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none; replaced whole as one changes. */
-const outsideLinks = shallowRef(new Map<string, OutsideLinkView | null>());
-const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
-async function loadOutsideLink(p: string) {
-  const asked = api.value;
-  try {
-    const l = await asked.outsideLink(p);
-    if (asked !== api.value) return;
-    const was = outsideLinks.value.get(linkKey(p));
-    if (JSON.stringify(was ?? null) !== JSON.stringify(l)) outsideLinks.value = new Map(outsideLinks.value).set(linkKey(p), l);
-  } catch {
-    // Not answered (offline, or a host from before 0191): what was known stands.
-  }
-}
-const loadAllLinks = () => {
-  for (const g of Object.keys(layout.value.groups)) {
-    const p = pathOf(g);
-    if (p) void loadOutsideLink(p);
-  }
-};
-const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
-/** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
-async function linkAct(p: string, what: 'take-over' | 'unlink') {
-  try {
-    if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
-    else await api.value.unlinkOutside(p, person());
-  } finally {
-    await loadOutsideLink(p);
-  }
-}
-/**
- * Whether a pane's document is shown, not edited (0066). Until the host has said who may change
- * it, it is not to be typed in (0136: edits that would not be kept), unless nothing could say
- * otherwise: a document just made here, or a workspace not shared, which has no rules.
- */
-function readOnlyIn(group: string): boolean {
-  const pane = paneOf(group);
-  const p = pathOf(group);
-  // Linked to what is kept in step from there only (0191: a notebook): the source's, not typed in here.
-  if (p && linkOf(p)?.both === false) return true;
-  if (pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}`) return pane.access.canWrite === false;
-  if (!p || pane.accessKnown || drafts.value.has(p) || madeHere.value.has(p)) return false;
-  return !(sharedKnown.value && !sharedWithDevices.value);
-}
-/** Whether the open document is shown, not edited. */
-const readOnly = computed(() => readOnlyIn(layout.value.active));
-// Asked as each pane's file changes, and as the history moves.
-watch(() => L.groupOrder(layout.value).map((g) => `${g}:${pathOf(g) ?? ''}`).join('\n'), (now, was) => {
-  const before = new Set((was ?? '').split('\n'));
-  for (const line of now.split('\n')) {
-    if (before.has(line)) continue;
-    void loadAccess(line.slice(0, line.indexOf(':')));
-    const p = line.slice(line.indexOf(':') + 1);
-    if (p) void loadOutsideLink(p);
-  }
-}, { immediate: true });
-watch([historyKey, api], () => {
-  loadAllAccess();
-  loadAllLinks();
+// Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
+// whether a pane's document is shown or edited (paneAccess.ts).
+const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
+  api,
+  ready,
+  layout,
+  paneOf,
+  noPane: NO_PANE,
+  pathOf,
+  historyKey,
+  person,
+  isDraft: (p) => drafts.value.has(p),
+  madeHere: (p) => madeHere.value.has(p),
 });
-// Rules come from other devices too: asked again now and then.
-const accessTimer = setInterval(() => {
-  loadAllAccess();
-  loadAllLinks();
-}, 10_000);
-onBeforeUnmount(() => clearInterval(accessTimer));
-
-/** Make the document read as the version shown (a past one, or an outside edit's copy), as this person's edit. */
-async function restoreVersion() {
-  const v = viewing.value;
-  if (!v) return;
-  const date = v.commit ? S.versions.date(v.commit.date) : null;
-  const paused = editor.value?.savePaused();
-  if (paused) {
-    notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
-    return;
-  }
-  const ok = date
-    ? await askConfirm(S.versions.restoreAsk(date), S.versions.restore)
-    : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
-  if (!ok || viewing.value !== v) return;
-  // What components keep through a restore as it is now (0182: the document's id, which links name it by).
-  const now = editor.value?.text();
-  const text = type.value && now != null ? keepingFields(type.value, v.text, now, fh.restoreKeeps()) : v.text;
-  if (!editor.value?.replaceText(text)) {
-    notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
-    return;
-  }
-  void view(null);
-  notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside, document: true };
-}
 
 /** Each pane's live editor, by group (0178). */
 type EditorInstance = InstanceType<typeof Editor>;
@@ -933,79 +796,28 @@ function toggleHelp() {
   if (helpOpen.value) docMenu.value = null;
 }
 
-// ⌘, (Ctrl+,) opens Settings at what is in front of you; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
-// searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
-const onKey = (e: KeyboardEvent) => {
-  if (e.defaultPrevented) return;
-  const k = (spec: string) => keyMatches(e, spec);
-  if (k(APP_KEYS.menu) && !dialogOpen()) {
-    e.preventDefault();
-    openSettingsHere();
-  } else if (k(APP_KEYS.help) && (helpOpen.value || !dialogOpen())) {
-    e.preventDefault();
-    toggleHelp();
-  } else if (dialogOpen()) {
-    // Keys for the page wait while a dialog is open.
-  } else if (k(APP_KEYS.preferences)) {
-    e.preventDefault();
-    openSettings();
-  } else if (k(APP_KEYS.newDocument)) {
-    e.preventDefault();
-    newDocument();
-  } else if (k(APP_KEYS.navigation) && layoutMount.value && !pageAlone.value) {
-    e.preventDefault();
-    setNavHidden(!navHidden.value);
-  } else if (k(APP_KEYS.beside) && ready.value && !pageAlone.value) {
-    // The pane beside, opened or closed (0192).
-    e.preventDefault();
-    toggleBeside();
-  } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {
-    // Back and forward in the active pane's tab (0192).
-    e.preventDefault();
-    goTab(k(APP_KEYS.back) ? -1 : 1);
-  } else {
-    // A feature's command or panel, by its keys (0082, 0089, 0091).
-    fh.commandKey(e);
-  }
-};
-onMounted(() => {
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('mouseup', onMouseBack);
-  props.shell.onHelp?.(() => {
-    if (!helpOpen.value) toggleHelp();
-  });
-  // The desktop app's own menu: Settings (⌥⌘,) and Open Folder (⌘O) are the page's, as in a browser.
-  props.shell.onPreferences?.(() => {
-    if (!settingsOpen.value) openSettings();
-  });
-  // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
-  props.shell.onOpenFolder?.(() => {
-    if (!dialogOpen()) void openFolder();
-  });
-  // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
-  props.shell.onNewDocument?.(() => {
-    if (!dialogOpen()) newDocument();
-  });
-  // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
-  // is in its release notes, which open in the browser (0143).
-  props.shell.onUpdateReady?.((version, notes) => {
-    // Restart now last, at the right of the notice's buttons; Release notes, if any, at the left.
-    const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }];
-    if (notes && /^https:\/\//i.test(notes)) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
-    notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
-  });
+// The app's keys, a mouse's back and forward buttons, and the desktop app's menu; waiting while a dialog is open
+// (appKeys.ts).
+useAppKeys({
+  shell: () => props.shell,
+  ready,
+  layout,
+  helpOpen,
+  settingsOpen,
+  pageAlone,
+  navigationDrawn: () => !!layoutMount.value,
+  navHidden,
+  setNavHidden,
+  notice,
+  openSettingsHere: () => openSettingsHere(),
+  openSettings: () => openSettings(),
+  toggleHelp,
+  newDocument: () => newDocument(),
+  openFolder: () => openFolder(),
+  toggleBeside: () => toggleBeside(),
+  goTab: (dir, group) => goTab(dir, group),
+  commandKey: (e) => fh.commandKey(e),
 });
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey);
-  window.removeEventListener('mouseup', onMouseBack);
-});
-/** A mouse's own back and forward buttons (0192): in the tab of the pane under it, as a browser's tab goes. */
-function onMouseBack(e: MouseEvent) {
-  if ((e.button !== 3 && e.button !== 4) || !ready.value || dialogOpen()) return;
-  const group = (e.target as Element | null)?.closest?.<HTMLElement>('[data-testid="pane"]')?.dataset.group;
-  e.preventDefault();
-  goTab(e.button === 3 ? -1 : 1, group && layout.value.groups[group] ? group : layout.value.active);
-}
 
 /**
  * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
@@ -1551,13 +1363,6 @@ async function syncNow() {
 // The workspaces' menu, if open, follows how the open one syncs.
 watch([link, syncing], () => redrawWorkspaceMenu());
 
-// Whether it syncs with other devices: asked of each workspace as it opens.
-watch([api, ready], () => {
-  sharedWithDevices.value = false;
-  sharedKnown.value = false;
-  if (ready.value) void checkShared();
-}, { immediate: true });
-
 // The workspace renamed (here, or on another device: 0061): the list of workspaces says so too.
 watch(() => workspace.value?.name, (now, was) => {
   if (now && was && now !== was) void loadHub();
@@ -1772,73 +1577,23 @@ function reconnect() {
   else location.reload();
 }
 
-/** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
-async function view(commit: CommitInfo | null, group = layout.value.active) {
-  const pane = paneOf(group);
-  const n = ++pane.viewAsked;
-  const p = pathOf(group);
-  if (!commit || !p) {
-    pane.viewing = null;
-    return;
-  }
-  try {
-    const text = await api.value.textAt(commit.hash, commit.path || p);
-    if (n === pane.viewAsked && p === pathOf(group)) pane.viewing = { commit, text };
-  } catch (e) {
-    if (n === pane.viewAsked) fail(e);
-  }
-}
-
-/** Show changes of this person's that were not kept (0072), as the history has them: to read, and compare with now. */
-async function showNotKept(commit: string) {
-  const p = path.value;
-  if (!p) return;
-  try {
-    const entry = (await api.value.history(p)).find((c) => c.hash === commit);
-    if (entry && p === path.value) await view(entry);
-  } catch (e) {
-    fail(e);
-  }
-}
-
-/** Show the copy of an outside edit the host kept beside a pane's file (decision 0037), to read or compare with now. */
-async function viewOutside(savedAs: string, compare: boolean, group = layout.value.active) {
-  const pane = paneOf(group);
-  const n = ++pane.viewAsked;
-  const p = pathOf(group);
-  try {
-    const text = await api.value.fileText(savedAs);
-    if (n === pane.viewAsked && p === pathOf(group)) pane.viewing = { commit: null, outside: savedAs, text, compare };
-  } catch (e) {
-    if (n === pane.viewAsked) fail(e);
-  }
-}
-function outsideConflict(savedAs: string, group = layout.value.active) {
-  const name = savedAs.slice(savedAs.lastIndexOf('/') + 1);
-  notice.value = {
-    kind: 'warn',
-    text: S.editor.outsideConflict(name),
-    document: true,
-    actions: [
-      { label: S.common.open, run: () => void viewOutside(savedAs, false, group), testid: 'outside-open' },
-      { label: S.common.compare, run: () => void viewOutside(savedAs, true, group), testid: 'outside-compare' },
-    ],
-  };
-}
-
-async function saveVersion() {
-  const p = path.value;
-  if (!p) return;
-  const message = (await askText(S.versions.namePrompt, S.versions.defaultName(fileName.value ?? p), S.versions.saveVersion))?.trim();
-  if (!message) return;
-  try {
-    await api.value.version(p, message);
-    notice.value = { kind: 'info', text: S.versions.saved(message), document: true };
-    historyKey.value++;
-  } catch (e) {
-    fail(e);
-  }
-}
+// Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
+// (versions.ts).
+const { view, showNotKept, outsideConflict, restoreVersion, saveVersion } = useVersions({
+  api: () => api.value,
+  activeGroup: () => layout.value.active,
+  paneOf,
+  pathOf,
+  path: () => path.value,
+  type: () => type.value,
+  fileName: () => fileName.value,
+  editor: () => editor.value,
+  viewing: () => viewing.value,
+  notice,
+  fail,
+  restoreKeeps: () => fh.restoreKeeps(),
+  historyKey,
+});
 
 /** Rename the workspace, for everyone in it (0061): the host commits its new name, which syncs to every device. */
 async function renameWorkspace() {

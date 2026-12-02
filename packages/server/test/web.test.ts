@@ -172,11 +172,13 @@ async function feed(b: Browser, workspace: string): Promise<{ open(): boolean }>
   // What came with the upgrade's answer, and what came after.
   let said = head.toString('latin1');
   await new Promise<void>((done, fail) => {
-    if (said.includes('"ready"')) return done();
+    // Read, all along, as a browser does: a socket left unread, with what the feed said since (its pings, files
+    // changed) waiting in it, never sees its end, nor closes, when the server closes it.
     socket.on('data', (d: Buffer) => {
       said += d.toString('latin1');
       if (said.includes('"ready"')) done();
     });
+    if (said.includes('"ready"')) return done();
     void closed.then(() => fail(new Error('The WebSocket closed before it was let in')));
   });
   return { open: () => open };

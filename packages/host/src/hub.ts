@@ -282,8 +282,10 @@ export class Hub {
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
-  /** WebSockets passed through to workspaces: closed with the hub (the server does not track them). */
+  /** WebSockets passed through to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
   private readonly tunnels = new Set<import('node:net').Socket>();
+  /** Closing: no WebSocket passed through from now on. */
+  private closing = false;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -1595,11 +1597,19 @@ export class Hub {
     if (!url) return void socket.destroy();
     const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
     const h = w && this.hosts.get(w[1]!);
-    // Still opening (0103): let in once it has opened.
+    // Still opening (0103): let in once it has opened. Kept with the tunnels meanwhile, so that closing ends it: one
+    // passed through after close() began would hold its server's closing, and with it the hub's, until the page let go
+    // (a seat started again as a browser signed in, its request waiting with it: 0174).
     const opening = w && !h && !this.o.server ? this.opening.get(w[1]!) : undefined;
-    if (opening) return void opening.then(() => (socket.destroyed ? undefined : this.upgrade(req, socket, head)));
-    // A server is headless (0099): no rooms for anyone.
-    if (this.o.server || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
+    if (opening && !this.closing) {
+      this.tunnels.add(socket);
+      return void opening.then(() => {
+        this.tunnels.delete(socket);
+        if (!socket.destroyed) this.upgrade(req, socket, head);
+      });
+    }
+    // A server is headless (0099): no rooms for anyone. Nor a hub closing.
+    if (this.o.server || this.closing || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
     const target = new URL(h.url);
     const upstream = connect(Number(target.port), target.hostname, () => {
       const lines = [`${req.method} ${w[2]}${url.search} HTTP/${req.httpVersion}`];
@@ -1677,6 +1687,7 @@ export class Hub {
   }
 
   async close(o: CloseOptions = {}): Promise<void> {
+    this.closing = true;
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     const closed = new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));

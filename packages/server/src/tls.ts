@@ -1,9 +1,10 @@
 // A server's certificates for its web side (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md),
 // as whoever runs it chooses: its own files (`--tls-cert`, `--tls-key`), read again when they change;
-// or, with neither, from Let's Encrypt (ACME, acme-client), kept in its folder and renewed a month
-// before they end. Let's Encrypt asks over plain HTTP on port 80 (its http-01 challenge), where the
-// server answers that and sends everything else to HTTPS. Behind a proxy that does HTTPS
-// (`--behind-proxy`), none of this: the proxy has the certificates.
+// or, with neither, from Let's Encrypt (ACME, acme-client), kept in its folder (staging's apart) and
+// renewed a month before they end, a server starting meanwhile serving the one it has while it asks:
+// Let's Encrypt out of reach stops nothing. Let's Encrypt asks over plain HTTP on port 80 (its
+// http-01 challenge), where the server answers that and sends everything else to HTTPS. Behind a
+// proxy that does HTTPS (`--behind-proxy`), none of this: the proxy has the certificates.
 import { createHash } from 'node:crypto';
 import { watchFile, unwatchFile } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -49,6 +50,8 @@ export async function fromFiles(certFile: string, keyFile: string, log: (m: stri
   };
 }
 
+const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+
 const digest = (t: SecureContextOptions) => createHash('sha256').update(String(t.cert)).update(String(t.key)).digest('hex');
 
 export interface AcmeOptions {
@@ -63,24 +66,29 @@ export interface AcmeOptions {
   email?: string;
   /** Let's Encrypt's staging service: certificates no browser trusts, for trying it out. */
   staging?: boolean;
+  /** Tests: an ACME service of their own, in place of Let's Encrypt's. */
+  directoryUrl?: string;
   log?: (m: string) => void;
 }
 
+const DAY_MS = 24 * 3600_000;
 /** Renewed this long before the certificate ends. */
-const RENEW_BEFORE_MS = 30 * 24 * 3600_000;
+const RENEW_BEFORE_MS = 30 * DAY_MS;
 
 /**
- * Certificates from Let's Encrypt: the ones kept, if they last a month more; else
- * new ones, asked for now (the web side waits for them, its first start). Looked
- * at again each day.
+ * Certificates from Let's Encrypt: the ones kept, while they have not ended; else new ones, asked for now (the web
+ * side waits for them: its first start). Renewed a month before they end, from then on each day until it works: at
+ * start too, but not waited for, the one kept served meanwhile, so that a server starting while Let's Encrypt cannot
+ * be reached still starts (its peers too), saying how long its certificate has left.
  */
 export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
   const acme = await import('acme-client');
   const log = o.log ?? (() => undefined);
   const dir = join(o.data, 'tls');
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const certFile = join(dir, `${o.domain}.crt`);
-  const keyFile = join(dir, `${o.domain}.key`);
+  // Staging's certificates, which no browser trusts, kept apart: a start without --acme-staging never serves one.
+  const certFile = join(dir, o.staging ? `${o.domain}.staging.crt` : `${o.domain}.crt`);
+  const keyFile = join(dir, o.staging ? `${o.domain}.staging.key` : `${o.domain}.key`);
   const accountFile = join(dir, o.staging ? 'account-staging.key' : 'account.key');
   // Port 80: Let's Encrypt's questions; anything else sent to HTTPS.
   const answers = new Map<string, string>();
@@ -99,18 +107,21 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
     http.listen(o.httpPort, o.httpHost, () => done());
   });
 
-  const kept = async (): Promise<SecureContextOptions | null> => {
+  /** The certificate kept, and when it ends, if it has not ended. */
+  const kept = async (): Promise<{ tls: SecureContextOptions; ends: number } | null> => {
     try {
       const cert = await readFile(certFile);
       const key = await readFile(keyFile);
       const info = acme.crypto.readCertificateInfo(cert);
-      if (info.notAfter.getTime() - Date.now() < RENEW_BEFORE_MS) return null;
-      return { cert, key };
+      // One of staging's under production's names (they were not kept apart before): not taken, but asked for anew.
+      if (!o.staging && (info.issuer.commonName ?? '').includes('(STAGING)')) return null;
+      const ends = info.notAfter.getTime();
+      return ends > Date.now() ? { tls: { cert, key }, ends } : null;
     } catch {
       return null;
     }
   };
-  const ask = async (): Promise<SecureContextOptions> => {
+  const ask = async (): Promise<{ tls: SecureContextOptions; ends: number }> => {
     let accountKey: Buffer;
     try {
       accountKey = await readFile(accountFile);
@@ -118,7 +129,7 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
       accountKey = await acme.crypto.createPrivateEcdsaKey();
       await writePrivate(accountFile, accountKey.toString());
     }
-    const client = new acme.Client({ directoryUrl: o.staging ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production, accountKey });
+    const client = new acme.Client({ directoryUrl: o.directoryUrl ?? (o.staging ? acme.directory.letsencrypt.staging : acme.directory.letsencrypt.production), accountKey });
     const [key, csr] = await acme.crypto.createCsr({ commonName: o.domain, altNames: [o.domain] }, await acme.crypto.createPrivateEcdsaKey());
     log(`tls: asking Let's Encrypt${o.staging ? ' (staging)' : ''} for a certificate for ${o.domain}…`);
     const cert = await client.auto({
@@ -131,27 +142,40 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
     });
     await writePrivate(keyFile, key.toString());
     await writePrivate(certFile, cert);
-    log(`tls: a certificate for ${o.domain} from Let's Encrypt, until ${acme.crypto.readCertificateInfo(cert).notAfter.toISOString().slice(0, 10)}`);
-    return { cert: Buffer.from(cert), key };
+    const ends = acme.crypto.readCertificateInfo(cert).notAfter.getTime();
+    log(`tls: a certificate for ${o.domain} from Let's Encrypt, until ${day(ends)}`);
+    return { tls: { cert: Buffer.from(cert), key }, ends };
   };
 
   let current: SecureContextOptions;
+  let ends: number;
   try {
-    current = (await kept()) ?? (await ask());
+    ({ tls: current, ends } = (await kept()) ?? (await ask()));
   } catch (e) {
     await new Promise<void>((done) => http.close(() => done()));
     throw new Error(`Could not get a certificate for ${o.domain} from Let's Encrypt: ${(e as Error).message}. Its name must lead to this computer, and port ${o.httpPort} be open to the internet`, { cause: e });
   }
   const listeners: ((tls: SecureContextOptions) => void)[] = [];
-  const timer = setInterval(() => void (async () => {
-    if (await kept()) return;
+  let renewing = false;
+  const renew = async () => {
+    if (renewing || ends - Date.now() > RENEW_BEFORE_MS) return;
+    renewing = true;
     try {
-      current = await ask();
+      ({ tls: current, ends } = await ask());
       for (const fn of listeners) fn(current);
     } catch (e) {
-      log(`tls: could not renew the certificate (tried again tomorrow): ${(e as Error).message}`);
+      // Said each time, plainly: browsers refuse the server once it ends.
+      const left = Math.floor((ends - Date.now()) / DAY_MS);
+      log(`tls: could not renew the certificate for ${o.domain}, which ${left > 0 ? `ends in ${left} day${left === 1 ? '' : 's'}` : left === 0 ? 'ends today' : 'has ended'} (${day(ends)}): ${(e as Error).message}. Tried again tomorrow; its name must lead to this computer, and port ${o.httpPort} be open to the internet`);
+    } finally {
+      renewing = false;
     }
-  })(), 24 * 3600_000);
+  };
+  if (ends - Date.now() <= RENEW_BEFORE_MS) {
+    log(`tls: the certificate kept for ${o.domain} ends on ${day(ends)}: served while a new one is asked for`);
+    void renew();
+  }
+  const timer = setInterval(() => void renew(), DAY_MS);
   timer.unref();
   return {
     get current() {

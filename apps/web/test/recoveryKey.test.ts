@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPersonFor, readRecoveryLine, recoverPersonFor } from '../../../packages/host/src/peers/person.js';
-import { newRecoveryKey, recoveryLine } from '../src/recoveryKey.js';
+import { createPerson, createPersonFor, readRecoveryLine, recoverPersonFor, recoveryLine as lineOnComputer } from '../../../packages/host/src/peers/person.js';
+import { newRecoveryKey, parseRecoveryLine, recoveryLine } from '../src/recoveryKey.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -34,6 +34,20 @@ describe('a recovery key made in the browser (0170)', () => {
     await expect(recoverPersonFor(line, [], (await newRecoveryKey()).publicKey, file)).rejects.toThrow('not the one this identity is waiting for');
     const again = await recoverPersonFor(recoveryLine('Bo', next, after.events), [], (await newRecoveryKey()).publicKey, file);
     expect(again.publicKey.toString('hex')).toBe(next.publicKey);
+  });
+
+  it('is read back with a name not in ASCII, made here or on a computer', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-recovery-'));
+    dirs.push(dir);
+    const key = await newRecoveryKey();
+    const person = await createPersonFor('Zoë 李', key.publicKey, join(dir, 'a.json'));
+    const read = parseRecoveryLine(recoveryLine(person.name, key, person.events));
+    expect(read).toEqual({ name: 'Zoë 李', secretKey: key.secretKey, events: person.events });
+    // The app's line, on a computer (Buffer's base64url of the same UTF-8 text).
+    const there = await createPerson('Zoë 李', join(dir, 'b.json'));
+    expect(parseRecoveryLine((await lineOnComputer(join(dir, 'b.json')))!).name).toBe(there.name);
+    expect(() => parseRecoveryLine('kuraa-recovery:not-json')).toThrow('damaged');
+    expect(() => parseRecoveryLine('something else')).toThrow('starts with kuraa-recovery:');
   });
 
   it('is refused for another identity', async () => {

@@ -91,7 +91,7 @@ export class RoomClosing {
     if (!told) this.port.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
     clearTimers(rec);
     // Its session left here: the other devices are told.
-    if (rec.session) this.host.peers?.rooms.left(roomKey(rec), rec.baseCommit);
+    if (rec.session) this.host.peers?.rooms.left(roomKey(rec), rec.baseCommit, this.port.relay().stateVector(rec.room));
     if (!told) this.port.relay().closeRoom(rec.room);
     // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
     rec.gone = true;

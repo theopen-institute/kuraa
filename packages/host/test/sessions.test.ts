@@ -310,6 +310,43 @@ describe('one leader per session (0077)', () => {
     }
   });
 
+  it('a commit said to be held before the edits that hold it arrive: the next to lead builds on one its room holds, and the change is there once (0246)', async () => {
+    const { devices } = await workspace(2, { dropMs: 300 });
+    const [leader, other] = byKey(devices[0]!, devices[1]!);
+    const one = await person(leader, ADA);
+    const two = await person(other, BO);
+    one.type('The tide', 'Live: ');
+    await settled(devices, [one, two]);
+    // The leader's edits to the other device held back (as on the way, or through a device in between): what it says
+    // of its commits still goes.
+    const link = leader.node.links.get(other.key)!;
+    const send = link.sendRoom.bind(link);
+    link.sendRoom = (m) => {
+      if ((m as { op?: string }).op !== 'update') send(m);
+    };
+    // A commit from elsewhere brought in where the room is led: into its room (edits held back from the other), and
+    // said to be held (a base), and fetched by the other.
+    const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-session-elsewhere-'));
+    dirs.push(elsewhere);
+    git(elsewhere, 'clone', '-q', leader.dir, '.');
+    writeFileSync(join(elsewhere, 'notes.md'), file(leader).replace('It rained.', 'It rained, from elsewhere.'));
+    git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
+    git(leader.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
+    await leader.host.host.serial(() => leader.host.host.bringBranch('main', 'refs/remotes/elsewhere/main'));
+    await until(() => (roomText(leader) ?? '').includes('from elsewhere') && head(other) === head(leader) && file(other).includes('from elsewhere'), 20_000, 'the commit in the leader’s room and fetched by the other');
+    expect(roomText(other)).not.toContain('from elsewhere');
+    // The leader leaves the session (its last commit said); the other goes on leading it.
+    one.leave();
+    await until(() => !leader.host.host.liveRooms().length, 10_000, 'the leader left');
+    await until(() => other.host.host.liveRooms()[0]?.leading === true, 20_000, 'the other leads');
+    await until(() => clean(other) && (roomText(other) ?? '') === file(other), 30_000, 'the other wrote and committed its room');
+    await sleep(500);
+    for (const t of [two.text(), file(other), git(other.dir, 'show', 'HEAD:notes.md')]) {
+      expect(count(t, 'from elsewhere')).toBe(1);
+      expect(count(t, 'Live: ')).toBe(1);
+    }
+  });
+
   it('an edit made outside the app on a device that does not lead the room is committed there, and comes into the room once', async () => {
     const { devices } = await workspace(2);
     const [leader, other] = byKey(devices[0]!, devices[1]!);

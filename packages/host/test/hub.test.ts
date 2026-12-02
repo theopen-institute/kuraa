@@ -367,6 +367,35 @@ describe('a hub', () => {
     expect(after.some((w) => w.opening)).toBe(false);
   });
 
+  it('closes with a room asked for while its workspace was opening: the WebSocket let go of, not passed through after', async () => {
+    const root = temp('kuraa-hub-');
+    let h = await hub(root);
+    for (const name of ['Thesis', 'Diary']) await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) });
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    h = await hub(root, h.token);
+    const port = new URL(h.url).port;
+    // A page asking for a room as the hub starts (a server's seat, started again as a browser signs in: 0174), the
+    // workspace still opening; and the hub closed meanwhile.
+    let socket: import('node:net').Socket | null = null;
+    request({ host: '127.0.0.1', port, path: '/w/diary/collab', headers: { host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}`, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } })
+      .on('upgrade', (_res, s) => (socket = s))
+      .on('error', () => undefined)
+      .end();
+    const list = ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; opening?: boolean }[] }).workspaces;
+    expect(list.find((w) => w.id === 'diary')?.opening).toBe(true);
+    const closing = h.close().then(() => 'closed');
+    running.splice(running.indexOf(h), 1);
+    // It closes, whatever the page does: it held the hub's closing (and a seat's, and the request that stopped it) until
+    // the page let go.
+    const closed = await Promise.race([closing, new Promise((r) => setTimeout(() => r('waiting'), 5000))]);
+    const passed = socket !== null;
+    (socket as import('node:net').Socket | null)?.destroy();
+    await closing;
+    expect(closed).toBe('closed');
+    expect(passed).toBe(false);
+  });
+
   it('says which workspaces a cloud storage service keeps, and moves one out, into its folder, where it opens again (0103)', async () => {
     const home = temp('kuraa-home-');
     const was = process.env.HOME;

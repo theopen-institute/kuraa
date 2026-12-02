@@ -541,4 +541,24 @@ describe('a server’s web side (0170)', () => {
     expect(filesWith(kept.secretKey.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
     expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
   }, 120_000);
+
+  it('starts a seat again only once it has stopped: never a hub closing handed out, nor two on its folder (0174)', async () => {
+    const data = tmp('data');
+    const seatId = 'cd34ef56ab78cd90';
+    const dir = join(data, 'seats', seatId);
+    mkdirSync(dir, { recursive: true });
+    const kept = await (await personKeys()).createPersonFor('Eve', (await web.newKey()).publicKey, join(dir, 'person.json'));
+    const seatKey = crypto.keyPair();
+    writeFileSync(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey.publicKey.toString('hex'), secretKey: seatKey.secretKey.toString('hex') }));
+    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: seatId, person: kept.id, name: 'Eve', kind: 'held', created: Date.now() }]));
+    const seats = (await server(data)).web!.seats;
+    const first = await seats.open(seatId);
+    // Stopped (a key given to it, as a browser signs in: the request answered without waiting), and asked for at once.
+    let stopped = false;
+    void seats.stop(seatId).then(() => (stopped = true));
+    const next = await seats.open(seatId);
+    expect(stopped).toBe(true);
+    expect(next).not.toBe(first);
+    expect((await fetch(`${next.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${next.token}` } })).status).toBe(200);
+  }, 60_000);
 });

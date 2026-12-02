@@ -59,6 +59,8 @@ export class PeopleTooMany extends Error {
 }
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0138; peers.ts, cli.ts). */
+export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
 /** Said where a key a server holds (0174) is asked to change the workspace itself. */
 export const HELD_HERE = 'A server keeps the key that signs for you here, so it cannot change who is in the workspace, their roles, who reads what, or its owner. Do this in the Kuraa app.';

@@ -166,3 +166,6 @@ export function present(abs: string): boolean {
     return false;
   }
 }
+
+/** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
+export const TREE_READ_MOST = 8 * 1024 * 1024;

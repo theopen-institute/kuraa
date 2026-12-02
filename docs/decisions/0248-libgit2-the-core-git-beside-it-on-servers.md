@@ -17,6 +17,7 @@ Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-h
   - **for now**, what the libgit2 backend still asks it (0227: a log of some paths or by message on a large
     history, until libgit2's is measured as fast enough; remotes' credential helpers).
     Where there is no program, libgit2 fetches and pushes itself ([0257](0257-libgit2-fetches-and-pushes.md)).
+    Logs of paths, renames, the zip and the size: libgit2's since [0258](0258-libgit2-answers-history.md).
 
   `LibgitRepository` already works so: it answers what it can, and asks the program for the rest where the
   computer has one (`NotHere` where not).

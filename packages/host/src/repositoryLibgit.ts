@@ -12,10 +12,13 @@
 // Fetching from and pushing to remotes too, where there is no git program (0257); where there is one, git's own
 // (the person's credential helpers and SSH settings).
 //
+// And history limited to paths or by messages, a file's history through renames, renames found by likeness, a zip
+// and the repository's size (0258).
+//
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
-// where not: a log limited to paths or by its messages, renames found by likeness, a zip, and serving other
-// devices by git's protocol. Each is for a later step (a phone's own, 0221).
-import { existsSync } from 'node:fs';
+// where not: serving other devices by git's protocol (`/git`, upload-pack: servers' own, 0248).
+import { type Zippable, zipSync } from 'fflate';
+import { existsSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
@@ -27,7 +30,7 @@ import {
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { ProgramRepository } from './repositoryProgram.js';
-import { gather, LOOSE_LIMIT, PACK_LIMIT } from './housekeeping.js';
+import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, nestedRepos } from './worktree-paths.js';
 
@@ -670,11 +673,34 @@ export class LibgitRepository implements Repository {
   }
 
   async zip(tree: string, prefix: string): Promise<Buffer> {
-    return this.other('Making a zip').zip(tree, prefix);
+    // As `git archive --format=zip --prefix=<prefix>/`: each file under the prefix, with its mode (a script runs, a
+    // link is a link), deflated; a submodule's entry left out, as git archive leaves it.
+    const files: Zippable = {};
+    const when = new Date();
+    for (const e of await this.list(tree, { recursive: true })) {
+      if (e.type !== 'blob') continue;
+      const mode = Number.parseInt(e.mode, 8);
+      files[`${prefix}/${e.path}`] = [new Uint8Array(await this.read(e.oid)), { os: 3, attrs: (mode << 16) >>> 0, mtime: when }];
+    }
+    return Buffer.from(zipSync(files, { level: 6 }));
   }
 
   async size(): Promise<number | null> {
-    return this.program ? this.program.size() : null;
+    // As `git count-objects -v` counts: loose objects by the disk they take, packs and their indexes by their size,
+    // each in whole KiB.
+    try {
+      const objects = join(await this.gitDir(), 'objects');
+      let loose = 0;
+      for (const id of looseIds(objects)) {
+        const s = statSync(join(objects, id.slice(0, 2), id.slice(2)));
+        loose += s.blocks ? s.blocks * 512 : s.size;
+      }
+      let packs = 0;
+      for (const p of packsIn(objects)) packs += p.size + statSync(join(objects, 'pack', `${p.name}.idx`)).size;
+      return (Math.floor(loose / 1024) + Math.floor(packs / 1024)) * 1024;
+    } catch {
+      return null;
+    }
   }
 
   // —— History ——
@@ -734,24 +760,126 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  /** Whether a log is libgit2's here: not limited to paths, nor by its messages. */
+  /** Whether a log is libgit2's plain walk: not limited to paths, nor by what changed. */
   private plain(o: LogOptions): boolean {
-    return !o.paths?.length && !o.grep && !o.deleted && !o.added;
+    return !o.paths?.length && !o.deleted && !o.added;
   }
 
   async log(o: LogOptions): Promise<Commit[]> {
-    if (!this.plain(o)) return this.other('A log of some paths, or by its messages').log(o);
     const out: Commit[] = [];
     if (o.max === 0) return out;
-    await this.walkCommits(o, (c) => {
+    await this.anyWalk(o, (c) => {
       out.push(c);
       return o.max === undefined || out.length < o.max;
     });
     return out;
   }
 
-  async fileLog(rev: string, path: string, o?: { max?: number }): Promise<(Commit & { path: string })[]> {
-    return this.other('A file\'s history through renames').fileLog(rev, path, o);
+  /** A log's commits, each given in turn until `each` says stop: libgit2's walk, or one limited to paths as git's is. */
+  private async anyWalk(o: LogOptions, each: (c: Commit) => boolean | void): Promise<void> {
+    const grep = o.grep !== undefined ? messageMatcher(o.grep) : null;
+    if (grep === false) return;
+    const wanted = (c: Commit) => !grep || grep(c.message);
+    if (this.plain(o)) return this.walkCommits(o, (c) => (wanted(c) ? each(c) : true));
+    if (!o.paths?.length) throw new NotHere('A log of what was added or deleted anywhere');
+    await this.pathWalk(o, o.paths.map((p) => p.replace(/\/+$/, '')), (c) => (wanted(c) ? each(c) : true));
+  }
+
+  /**
+   * Commits that changed these paths, newest first, as `git log -- <paths>` finds them with its default history
+   * simplification: walked by commit time; a commit the same at the paths as one of its parents (the first such)
+   * walked through to that parent alone and not said; one that differs from all said (a first commit, where it
+   * has any of them), and all its parents walked. `deleted`, `added`: only a path's taking away (or adding) counts
+   * as a difference, as `--diff-filter=D` (A). Commits reachable from `not` are left out, as git leaves them; one the
+   * same as such a parent is not said either, its other parents walked.
+   */
+  private async pathWalk(o: LogOptions, paths: string[], each: (c: Commit) => boolean | void, onPath?: (c: Commit, parent: string | null) => Promise<string[] | null>): Promise<void> {
+    const hidden = new Set<string>();
+    if (o.not?.length) {
+      const w = (await this.repo()).revwalk();
+      let any = false;
+      for (const n of o.not) {
+        const c = await this.commitAt(n);
+        if (c) {
+          w.push(c);
+          any = true;
+        }
+      }
+      if (any) for (let id = w.next(); id; id = w.next()) hidden.add(id);
+    }
+    const since = o.since ? Math.floor(o.since.getTime() / 1000) : null;
+    // What each commit has at the paths: the object at each, '' where none.
+    const at = async (commit: string, ps: string[]) => Promise.all(ps.map(async (p) => (await this.objectAt(commit, p)) ?? ''));
+    const differs = (mine: string[], theirs: string[]) => mine.some((m, i) => {
+      const t = theirs[i]!;
+      if (o.deleted) return !m && !!t;
+      if (o.added) return !!m && !t;
+      return m !== t;
+    });
+    // Newest first, by commit time; of two at one time, the one queued first.
+    const queue: Commit[] = [];
+    const queued = new Set<string>();
+    const add = async (id: string) => {
+      if (queued.has(id) || hidden.has(id)) return;
+      queued.add(id);
+      const c = await this.commit(id);
+      if (!c) return;
+      let i = queue.length;
+      while (i > 0 && queue[i - 1]!.committer.time < c.committer.time) i--;
+      queue.splice(i, 0, c);
+    };
+    for (const f of o.from) {
+      const c = await this.commitAt(f);
+      if (c) await add(c);
+    }
+    let current = paths;
+    while (queue.length) {
+      const c = queue.shift()!;
+      const mine = await at(c.oid, current);
+      // The same as a parent left out (`not`) too: not said, as git leaves it, but its other parents walked.
+      let same: string | null = null;
+      let sameAsAny = false;
+      for (const p of c.parents) {
+        if (differs(mine, await at(p, current))) continue;
+        sameAsAny = true;
+        if (!hidden.has(p)) {
+          same = p;
+          break;
+        }
+      }
+      if (same) {
+        await add(same);
+        continue;
+      }
+      for (const p of c.parents) await add(p);
+      const shown = c.parents.length ? !sameAsAny : differs(mine, current.map(() => ''));
+      if (!shown) continue;
+      if (o.merges === 'only' && c.parents.length < 2) continue;
+      if (o.merges === 'none' && c.parents.length > 1) continue;
+      if (since !== null && c.committer.time < since) continue;
+      if (each(c) === false) return;
+      // Followed across a rename, where the caller follows one (fileLog).
+      if (onPath) current = (await onPath(c, c.parents[0] ?? null)) ?? current;
+    }
+  }
+
+  async fileLog(rev: string, path: string, o: { max?: number } = {}): Promise<(Commit & { path: string })[]> {
+    // As `git log --follow -- <path>`: the path's history, and where a commit brought the file in under this name
+    // from another (a rename, by likeness), on under that name.
+    const out: (Commit & { path: string })[] = [];
+    if (o.max === 0) return out;
+    let name = path.replace(/\/+$/, '');
+    await this.pathWalk({ from: [rev] }, [name], (c) => {
+      out.push({ ...c, path: name });
+      return o.max === undefined || out.length < o.max;
+    }, async (c, parent) => {
+      if (!parent || c.parents.length > 1 || (await this.objectAt(parent, name))) return null;
+      const renamed = (await this.changes(parent, c.oid, { renames: true })).find((x) => x.path === name && x.from);
+      if (!renamed?.from) return null;
+      name = renamed.from;
+      return [name];
+    });
+    return out;
   }
 
   async walk(from: string[], not: string[] = []): Promise<{ oid: string; parents: string[] }[]> {
@@ -777,10 +905,9 @@ export class LibgitRepository implements Repository {
   }
 
   async count(o: LogOptions): Promise<number> {
-    if (!this.plain(o)) return this.other('Counting the commits of some paths').count(o);
     let n = 0;
     if (o.max === 0) return 0;
-    await this.walkCommits(o, () => {
+    await this.anyWalk(o, () => {
       n++;
       return o.max === undefined || n < o.max;
     });
@@ -797,12 +924,40 @@ export class LibgitRepository implements Repository {
 
   async changes(from: string | null, to: string, o: { renames?: boolean } = {}): Promise<Change[]> {
     if (from === to) return [];
-    if (o.renames) return this.other('Finding renames by likeness').changes(from, to, o);
     const a = from ? await this.treeAt(from) : null;
     const b = await this.treeAt(to);
     if ((from && !a) || !b) throw new Error(`git has no tree at ${!b ? to : from}`);
     const out: Change[] = [];
     await this.diff(a, b, '', out);
+    return o.renames ? this.withRenames(a, b, out) : out;
+  }
+
+  /**
+   * Changes with the files taken away and those added that are one file renamed made one change each (`from`, as
+   * `diff-tree -M` says it): paired by libgit2's likeness (half the same or more, as git's default), its own measure
+   * of it, not git's; the entries each side has, as they are.
+   */
+  private async withRenames(a: string | null, b: string, changes: Change[]): Promise<Change[]> {
+    const gone = new Map(changes.filter((c) => c.old && !c.new).map((c) => [c.path, c]));
+    const come = new Map(changes.filter((c) => !c.old && c.new).map((c) => [c.path, c]));
+    if (!gone.size || !come.size) return changes;
+    const repo = await this.repo();
+    const diff = repo.diffTreeToTree(a ? repo.getTree(a) : null, repo.getTree(b));
+    diff.findSimilar({ renames: true });
+    const pairs = new Map<string, string>();
+    for (const d of diff.deltas()) {
+      if (d.status() !== 'Renamed') continue;
+      const [was, now] = [d.oldFile().path(), d.newFile().path()];
+      if (was && now && gone.has(was) && come.has(now)) pairs.set(was, now);
+    }
+    if (!pairs.size) return changes;
+    const into = new Map([...pairs].map(([was, now]) => [now, was]));
+    const out: Change[] = [];
+    for (const c of changes) {
+      if (pairs.has(c.path) && gone.get(c.path) === c) continue;
+      const was = into.get(c.path);
+      out.push(was && come.get(c.path) === c ? { path: c.path, from: was, old: gone.get(was)!.old, new: c.new } : c);
+    }
     return out;
   }
 
@@ -828,7 +983,6 @@ export class LibgitRepository implements Repository {
   }
 
   async changesOf(commits: string[], o: { renames?: boolean } = {}): Promise<Map<string, Change[]>> {
-    if (o.renames) return this.other('Finding renames by likeness').changesOf(commits, o);
     const out = new Map<string, Change[]>();
     for (const id of new Set(commits)) {
       if (!ID.test(id)) continue;
@@ -839,10 +993,10 @@ export class LibgitRepository implements Repository {
       }
       // A merge's changes are not said (diff-tree without -m); a first commit's are all of it.
       if (c.parents.length > 1) out.set(id, []);
-      else if (!c.parents.length) out.set(id, await this.changes(null, c.tree));
+      else if (!c.parents.length) out.set(id, await this.changes(null, c.tree, o));
       else {
         const parent = await this.treeAt(c.parents[0]!);
-        out.set(id, parent ? await this.changes(parent, c.tree) : []);
+        out.set(id, parent ? await this.changes(parent, c.tree, o) : []);
       }
     }
     return out;
@@ -1325,4 +1479,18 @@ export function credentialFor(url: string): Credential | undefined {
   if (process.env.SSH_AUTH_SOCK) return { type: 'SSHKeyFromAgent', username };
   const key = ['id_ed25519', 'id_ecdsa', 'id_rsa'].map((k) => join(homedir(), '.ssh', k)).find((k) => existsSync(k));
   return key ? { type: 'SSHKeyFromPath', username, privateKeyPath: key, ...(existsSync(`${key}.pub`) ? { publicKeyPath: `${key}.pub` } : {}) } : undefined;
+}
+
+/**
+ * A matcher of commit messages as `git log --grep` takes the pattern: any line of the message matching it. false
+ * where it is no pattern at all (git says so, and finds nothing).
+ */
+function messageMatcher(pattern: string): ((message: string) => boolean) | false {
+  let re: RegExp;
+  try {
+    re = new RegExp(pattern, 'mu');
+  } catch {
+    return false;
+  }
+  return (message) => re.test(message);
 }

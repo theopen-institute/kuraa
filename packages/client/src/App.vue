@@ -16,6 +16,7 @@ import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { usePageAlone } from './pageAlone.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -284,52 +285,21 @@ const inspectorPanel = fh.inspectorPanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
-// The page alone (0120): asked by a component (composition mode). All else hidden (style.css), full screen where the
-// platform allows; left by Escape (where nothing else takes it), by leaving full screen, or when no document is open.
-const pageAlone = fh.pageAlone;
-let wentFull = false;
-watch(pageAlone, (on) => {
-  if (on) {
-    wentFull = false;
-    void document.documentElement.requestFullscreen?.().then(() => (wentFull = true), () => undefined);
-    // Writing is what it is for: the page has the focus (the menu it was asked from may have had it). Not given
-    // again where it has it: that would put back a selection the editor has not yet read from a click.
-    void nextTick(() => {
-      const v = editor.value?.view;
-      if (v && !v.hasFocus()) v.focus();
-    });
-  } else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+// The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
+// document is open (pageAlone.ts).
+const { pageAlone } = usePageAlone({
+  pageAlone: fh.pageAlone,
+  setPageAlone: (on) => fh.setPageAlone(on),
+  view: () => editor.value?.view,
+  shown: () => !!path.value && !!type.value,
 });
-function onFullscreen() {
-  if (!document.fullscreenElement && wentFull && pageAlone.value) fh.setPageAlone(false);
-  if (!document.fullscreenElement) wentFull = false;
-}
-function onPageAloneKey(e: KeyboardEvent) {
-  if (!pageAlone.value || e.key !== 'Escape') return;
-  // A menu or a dialog over the page takes Escape first; otherwise it is the page alone's, before the editor's own.
-  if (document.querySelector('dialog[open], [role="menu"], [role="dialog"]')) return;
-  e.preventDefault();
-  e.stopPropagation();
-  fh.setPageAlone(false);
-}
 // Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
 // to its starting page): once everything on the page has had the key.
 function onBackspace(e: KeyboardEvent) {
   if (backspaceGoesBack(e)) e.preventDefault();
 }
-onMounted(() => {
-  document.addEventListener('fullscreenchange', onFullscreen);
-  window.addEventListener('keydown', onPageAloneKey, true);
-  window.addEventListener('keydown', onBackspace);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreen);
-  window.removeEventListener('keydown', onPageAloneKey, true);
-  window.removeEventListener('keydown', onBackspace);
-});
-watch(() => !!path.value && !!type.value, (shown) => {
-  if (!shown) fh.setPageAlone(false);
-});
+onMounted(() => window.addEventListener('keydown', onBackspace));
+onBeforeUnmount(() => window.removeEventListener('keydown', onBackspace));
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({

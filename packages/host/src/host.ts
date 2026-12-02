@@ -38,15 +38,16 @@ import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
-import { REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
+import type { GateResult } from './peers/gate.js';
 import { Spaces, spaceRef } from './spaces.js';
-import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
+import type { MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
 import { Committer, needed, withTrailers } from './committer.js';
+import { SpaceReads } from './space-reads.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -234,6 +235,8 @@ export class Host {
   readonly workspace: string;
   /** Committing (committer.ts): given the host itself, as little of it as CommitterHost names. */
   private readonly commits = new Committer(this);
+  /** The workspace as each audience reads it (space-reads.ts). */
+  private readonly reads = new SpaceReads(this);
   /** The rooms open, or kept warm, here (room-records.ts). */
   private readonly records = new RoomTable();
   /** Rooms being opened apart from the queue, by path: two asking at once share one. */
@@ -1109,7 +1112,7 @@ export class Host {
       return;
     }
     // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
-    const space = this.widened(rec);
+    const space = this.reads.widened(rec);
     if (space) return this.keepAside(rec, space);
     let abs: string;
     let disk: Buffer | null;
@@ -1221,7 +1224,7 @@ export class Host {
     const st = await this.readGitState();
     if (pausedBecause(st)) return null;
     // Opened for a space's readers, its file read by others now: never committed for them (keepAside).
-    const space = st.branch === rec.branch ? this.widened(rec) : null;
+    const space = st.branch === rec.branch ? this.reads.widened(rec) : null;
     if (space) {
       await this.keepAside(rec, space);
       return null;
@@ -1434,115 +1437,6 @@ export class Host {
     if (!rec.failures) return;
     rec.failures = 0;
     this.broadcast(rec, { type: 'save-status', at: new Date().toISOString(), state: 'ok', message: 'Saving again: everything is saved.' });
-  }
-
-  /** The ref a file is committed on and read from: its space's (spaces.ts), or HEAD for the workspace's own. */
-  refFor(path: string): string {
-    const space = this.spaces?.spaceOf(path);
-    return (space && this.spaces.refOf(space)) || 'HEAD';
-  }
-
-  /**
-   * Changes to a file that were not kept (0072): made by someone who may not
-   * change it, kept out by a merge, which says so (`Kuraa-Refused: <commit>
-   * <path>`). Each the commit proposing its text, and the merge; newest first.
-   * Never the file's text: they stay in its history, to read and take up.
-   */
-  async notKept(path: string): Promise<{ commit: string; merge: string }[]> {
-    const ref = this.refFor(path);
-    const tip = await this.git.commitAt(ref);
-    if (!tip) return [];
-    const key = `${tip}\0${path}`;
-    const had = this.notKeptMemo.get(key);
-    if (had) return had;
-    const log = await this.git.log({ from: [tip], merges: 'only', max: 500, grep: `^${REFUSED_TRAILER}: ` });
-    const out: { commit: string; merge: string }[] = [];
-    const seen = new Set<string>();
-    for (const { oid: merge, message: body } of log) {
-      for (const v of trailers(body, REFUSED_TRAILER)) {
-        const m = /^([0-9a-f]{40,64}) (.+)$/.exec(v);
-        if (m && m[2] === path && !seen.has(m[1]!)) {
-          seen.add(m[1]!);
-          out.push({ commit: m[1]!, merge });
-        }
-      }
-    }
-    if (this.notKeptMemo.size > 200) this.notKeptMemo.clear();
-    this.notKeptMemo.set(key, out);
-    return out;
-  }
-
-  private notKeptMemo = new Map<string, { commit: string; merge: string }[]>();
-
-  /**
-   * The files code run for a document must not see (0066): those of spaces
-   * whose readers are not everyone who reads the document. Data flows from
-   * wider to narrower audiences, never back.
-   */
-  /**
-   * A workspace file a renderer with no environment reads for a document
-   * (0107: an image, a bibliography), as a render in Podman would see it: inside
-   * the workspace, not .git, through no link, not in a space hidden from the
-   * document's readers (0066), a plain file of a sensible size; null if not.
-   */
-  async readForRender(path: string, file: string): Promise<Buffer | null> {
-    let abs: string;
-    try {
-      abs = this.resolvePath(file);
-    } catch {
-      return null;
-    }
-    const rel = relative(this.dir, abs).split(sep).join('/');
-    if (!rel || isHiddenPath(this.dir, rel, await this.hiddenFrom(path))) return null;
-    const st = await lstat(abs).catch(() => null);
-    if (!st?.isFile() || st.size > 256 * 1024 * 1024) return null;
-    return readFile(abs).catch(() => null);
-  }
-
-  async hiddenFrom(path: string): Promise<string[]> {
-    const entries = this.spaces?.entries() ?? [];
-    if (!entries.length || !this.peers) return [];
-    const holds = await this.wideEnough(path);
-    return entries.filter(([, space]) => !holds(space)).map(([p]) => p);
-  }
-
-  /** Whether code run for a document may read a space: everyone who reads the document reads it (0066). */
-  private async wideEnough(path: string): Promise<(space: string) => boolean> {
-    if (!this.peers) return () => false;
-    const policy = await this.peers.node.identity.policy();
-    const readers = policy.readers(this.spaceOf(path));
-    const wide = new Map<string, boolean>();
-    return (space: string) => {
-      if (!wide.has(space)) {
-        const theirs = policy.readers(space);
-        wide.set(space, [...readers].every((r) => theirs.has(r)));
-      }
-      return wide.get(space)!;
-    };
-  }
-
-  /** What code run for a document reads now (0081): the commit of each history it may read, and the files that differ. */
-  async madeFrom(path: string): Promise<MadeFrom> {
-    const ids = this.spaces?.ids() ?? [];
-    const holds = ids.length ? await this.wideEnough(path) : () => false;
-    const entries = this.spaces?.entries() ?? [];
-    const spaces = ids.filter(holds).map((id) => ({ id, ref: this.spaces.refOf(id)!, files: entries.filter(([, s]) => s === id).map(([p]) => p) }));
-    return madeFrom(this.git, this.dir, spaces);
-  }
-
-  /**
-   * The files an output was made from, as a zip, or why they cannot be had: a commit no longer here (a
-   * space this device no longer holds, say).
-   */
-  async madeFromZip(made: MadeFrom, name: string): Promise<Buffer> {
-    const missing = await missingFrom(this.git, made);
-    if (missing) throw new HttpError(410, `The files it was made from are no longer all here (${missing.slice(0, 7)} is missing).`);
-    return zipOf(this.git, await putTogether(this.git, made, join(await this.git.gitDir(), 'kuraa', 'tmp')), name);
-  }
-
-  /** The space a file is in (null: the workspace's own). */
-  spaceOf(path: string): string | null {
-    return this.spaces?.spaceOf(path) ?? null;
   }
 
   /**
@@ -2116,6 +2010,41 @@ export class Host {
     this.commits.refsChanged();
   }
 
+  /** The space a file is in (null: the workspace's own) (space-reads.ts). */
+  spaceOf(path: string): string | null {
+    return this.reads.spaceOf(path);
+  }
+
+  /** The ref a file is committed on and read from: its space's (spaces.ts), or HEAD for the workspace's own. */
+  refFor(path: string): string {
+    return this.reads.refFor(path);
+  }
+
+  /** The files code run for a document must not see (0066): those of spaces not read by everyone who reads it. */
+  hiddenFrom(path: string): Promise<string[]> {
+    return this.reads.hiddenFrom(path);
+  }
+
+  /** What code run for a document reads now (0081): the commit of each history it may read, and the files that differ. */
+  madeFrom(path: string): Promise<MadeFrom> {
+    return this.reads.madeFrom(path);
+  }
+
+  /** The files an output was made from, as a zip, or why they cannot be had. */
+  madeFromZip(made: MadeFrom, name: string): Promise<Buffer> {
+    return this.reads.madeFromZip(made, name);
+  }
+
+  /** A workspace file a renderer with no environment reads for a document (0107), as a render in Podman would see it; null if not. */
+  readForRender(path: string, file: string): Promise<Buffer | null> {
+    return this.reads.readForRender(path, file);
+  }
+
+  /** Changes to a file that were not kept (0072): each the commit proposing its text, and the merge; newest first. */
+  notKept(path: string): Promise<{ commit: string; merge: string }[]> {
+    return this.reads.notKept(path);
+  }
+
   /** Where merges keep their temporary index. */
   get tmpDir(): string {
     return join(this.cacheDir, '..', 'tmp');
@@ -2650,17 +2579,6 @@ export class Host {
       this.refsChanged();
       this.filesChanged([path], { rooms: true });
     });
-  }
-
-  /**
-   * The space a room was opened for, where its file is now read by others (0066): a commit on the workspace's own
-   * branch took its path (where both have one, the wider shows: spaces.ts), or it went to other readers, or out of
-   * the space, on another device. Null where it is read as it was.
-   */
-  private widened(rec: RoomRecord): string | null {
-    if (!rec.openedIn || !this.spaces) return null;
-    const now = rec.madeInSpace ?? this.spaces.spaceOf(rec.path);
-    return now === rec.openedIn ? null : rec.openedIn;
   }
 
   /**

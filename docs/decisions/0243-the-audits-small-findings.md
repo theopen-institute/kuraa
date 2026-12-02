@@ -6,7 +6,8 @@
 > [0174](0174-keys-a-server-holds-change-no-one.md)), which full updates the desktop app takes
 > ([0145](0145-code-only-updates.md)), how far a server's word that it holds a member's work goes
 > ([0121](0121-server-review.md)), and which addresses a member's word has every device dial
-> ([0099](0099-servers.md)). No `PROTOCOL` bump.
+> ([0099](0099-servers.md)), and to whom a hub names its folders ([0047](0047-browser-equals-desktop.md)). No `PROTOCOL`
+> bump.
 
 **Status: built, in steps.** The owner asked for the audit's small findings to be fixed, a few areas at a time, each
 step merged on its own. What changes what people notice is here; the rest is in each step's commit, and each real bug
@@ -25,6 +26,13 @@ has a test that fails without its fix.
 - **What waits on a server is bounded.** Sign-in codes, passkeys' questions, sign-ups waiting and the addresses
   counted against the sign-in limit are kept to 10,000 of each, the one waiting longest let go of first. Each address
   was limited already; many addresses (IPv6 gives anyone thousands) were not.
+
+## The hub
+
+- **A workspace's folder is told the owner alone.** A hub listening on the network, or a seat's on a server, told
+  everyone it let in where each workspace's folder is on its computer (a user's name, how they keep things). Now the
+  list, and a workspace made or joined, name its folder only to the hub's owner; the page asks to remove one without
+  it.
 
 ## The peers
 

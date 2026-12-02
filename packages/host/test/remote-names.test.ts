@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fc from 'fast-check';
-import { remoteName } from '../src/peers/identity.js';
+import { remoteName } from '../src/peers/config.js';
 
 /** Whether git would have a remote of this name (`git remote add` asks the same of it). */
 const gitTakes = (name: string): boolean => {

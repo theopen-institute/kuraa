@@ -1,0 +1,253 @@
+// A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
+// them, its settings and yours, and each workspace's own API.
+import type { YouSettings } from './apiTypes.js';
+import { ApiError, HostApi } from './hostApi.js';
+
+/** A workspace of a hub (a host holding many; see the host's hub.ts). */
+export interface HubWorkspace {
+  id: string;
+  name: string;
+  /** Its folder, on the hub's computer. */
+  path: string;
+  /** It syncs with other devices. */
+  peers: boolean;
+  /** Why it is not open, if it is not. */
+  error?: string;
+  /** It is still opening (0103): what is asked of it waits until it has. */
+  opening?: boolean;
+  /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
+  cloud?: string;
+}
+
+/** A pairing code shown (0171): waiting for the other computer, or how it ended. */
+export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
+export interface PairingOffer { id: string; code: string; expires: number }
+/** Where a pairing code comes from and is watched: for an invite link, or your identity. */
+export interface PairingSource {
+  start(): Promise<PairingOffer>;
+  state(id: string): Promise<PairingState>;
+  cancel(id: string): Promise<void>;
+}
+
+/**
+ * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to
+ * finish adding another workspace; looking for a computer the workspace is on;
+ * connected to one and being let in; copying the workspace from it; opening it.
+ * `slowNetwork`: this computer's network makes direct connections take a few tries.
+ */
+export interface JoinStatus {
+  step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening';
+  slowNetwork: boolean;
+  from?: string;
+}
+
+/** A hub's workspaces, and what people may do with them. */
+export interface HubList {
+  workspaces: HubWorkspace[];
+  /** People may add workspaces, and take them off the list. */
+  canAdd: boolean;
+  /** People may invite others to its workspaces. */
+  canInvite: boolean;
+  /** Any folder on the host's computer may be opened as a workspace. */
+  canOpenFolder?: boolean;
+  /** The Preferences may be changed here. */
+  canChangeSettings?: boolean;
+  /** Why Preferences, opening folders and your identity are not available here, if they are not. */
+  ownerOff?: string;
+  /** Where new workspaces go (and one moved out of a cloud service's folder), where people may add them. */
+  folder?: string;
+}
+
+/** The owner's settings (the host's settings.ts), as the Preferences dialog edits them. */
+export interface HubSettings {
+  bootstrap: string[];
+  /** Relays to go through to computers that cannot be reached directly, by key. */
+  relays: string[];
+  runCode: boolean;
+  environment: string | null;
+  rImages: string[];
+  memory: string | null;
+  cpus: number | null;
+  disk: string | null;
+  allowWrite: boolean;
+  allowNetwork: boolean;
+  allowInstalls: boolean;
+  renderWhereCodeRuns: boolean;
+  dataDir: string | null;
+  saveSeconds: number | null;
+  versionSeconds: number | null;
+  workspaces: string | null;
+}
+
+/** What the Preferences dialog shows. */
+export interface SettingsView {
+  settings: HubSettings;
+  /** Those set by flags, which win over the settings. */
+  fromFlags: (keyof HubSettings)[];
+  defaults: { memory: string; cpus: number; disk: string; saveSeconds: number; versionSeconds: number };
+  defaultWorkspaces: string;
+  defaultDataDir: string;
+  environments: { id: string; label: string; available: boolean; message: string }[];
+  formats: { id: string; label: string }[];
+  /** The features the host has loaded (0082). */
+  features: { id: string; label: string; description: string }[];
+  /** New workspaces can be added (where they go is a setting). */
+  canAdd: boolean;
+  /** Components from packages (0196, step 8), loaded or not, as each says it is. */
+  components: ComponentInfo[];
+  /** The Components folder, which Add from a folder… adds to; null where the host has none. */
+  componentsFolder: string | null;
+  /** Started without components from elsewhere (0196, §7). */
+  withoutComponents: boolean;
+}
+
+/** A component from a package, as Settings shows it (the host's component-packages.ts). */
+export interface ComponentInfo {
+  id: string | null;
+  label: string;
+  version: string | null;
+  description: string | null;
+  author: string | null;
+  homepage: string | null;
+  funding: string | null;
+  from: 'flag' | 'folder';
+  path: string;
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'run' | 'client')[];
+  problem: string | null;
+  removed?: boolean;
+}
+
+/** The folders in one of the host's computer's folders, to choose one. */
+export interface FolderListing {
+  path: string;
+  parent: string | null;
+  home: string;
+  folders: { name: string; path: string }[];
+}
+
+/** Opening a folder that is not yet a git repository: what to ask before making it one. */
+export interface NotRepository {
+  name: string;
+  path: string;
+  entries: number;
+}
+
+/** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
+/** A signature a seat waits for (0174): what each of the person's present keys would sign (hex), and the change in words. */
+export interface SigningAsked {
+  id: string;
+  messages: Record<string, string>;
+  what: string;
+  until: number;
+}
+
+export class HubApi extends HostApi {
+  /** Signatures this seat waits for from the person's present key (0174); none where it has no such key. */
+  signing() { return this.json<{ asked: SigningAsked[] }>('/hub/api/signing'); }
+  answerSigning(id: string, answer: { key: string; signature: string }) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(answer) }); }
+  refuseSigning(id: string) { return this.json<{ ok: true }>(`/hub/api/signing/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ refuse: true }) }); }
+
+  /**
+   * The hub's workspaces; null if the address is a host started on its own,
+   * not a hub.
+   */
+  async workspaces(): Promise<HubList | null> {
+    try {
+      return await this.json<HubList>('/hub/api/workspaces');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /** A new workspace: a folder made a git repository. */
+  async create(name: string): Promise<HubWorkspace> {
+    return (await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) })).workspace;
+  }
+
+  /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
+  async join(invitation: string, progress?: string): Promise<HubWorkspace> {
+    return (await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation, progress }) })).workspace;
+  }
+
+  /** How a join is going, by the id given to join; null if it is not under way (yet, or any more). */
+  async joinStatus(progress: string): Promise<JoinStatus | null> {
+    try {
+      return await this.json<JoinStatus>(`/hub/api/joins/${encodeURIComponent(progress)}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * Open a folder of the host's computer as a workspace. One that is not yet a
+   * repository is made one only with `init`; without, the answer is what to ask first.
+   */
+  async openFolder(path: string, init = false): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository }> {
+    try {
+      return await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, init }) });
+    } catch (e) {
+      const notRepository = e instanceof ApiError && e.status === 409 ? (e.body as { notRepository?: NotRepository } | undefined)?.notRepository : undefined;
+      if (notRepository) return { notRepository };
+      throw e;
+    }
+  }
+
+  /** The folders in a folder of the host's computer (from home, if none is given). */
+  folders(path: string | null, hidden = false) {
+    return this.json<FolderListing>(`/hub/api/folders?${new URLSearchParams({ ...(path ? { path } : {}), ...(hidden ? { hidden: '1' } : {}) })}`);
+  }
+
+  /** The owner's settings, for Preferences. */
+  settings() { return this.json<SettingsView>('/hub/api/settings'); }
+  /** Save the settings; answers once every workspace has reopened with them. */
+  saveSettings(s: HubSettings) { return this.json<SettingsView>('/hub/api/settings', { method: 'PUT', body: JSON.stringify(s) }); }
+  /** Add a component from a folder of the host's computer (0196, step 8): answers once every workspace has reopened with it. */
+  addComponent(path: string) { return this.json<SettingsView>('/hub/api/components', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** Take a component out of the Components folder: in use until the app starts again. */
+  removeComponent(id: string) { return this.json<SettingsView>(`/hub/api/components/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  /** Your settings, where the hub keeps them (0205); null where it does not (the page keeps them, as before). */
+  async you(): Promise<YouSettings | null> {
+    try {
+      return (await this.json<{ settings: YouSettings }>('/hub/api/you')).settings;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
+  changeYou(change: YouSettings, fill = false) {
+    return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);
+  }
+
+  /** Take a workspace off the list (its folder stays). */
+  remove(id: string) {
+    return this.json(`/hub/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
+  async move(id: string): Promise<HubWorkspace> {
+    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/move`, { method: 'POST' })).workspace;
+  }
+
+  /** The API of one of the hub's workspaces. */
+  workspaceApi(id: string): HostApi {
+    return new HostApi(`${this.baseUrl.replace(/\/$/, '')}/w/${encodeURIComponent(id)}`, this.token);
+  }
+}
+
+/** What a server says of a code its sign-in page shows (0170), asked from your computer. */
+export interface ServerAsk {
+  /** What it is called, its domain and its own key. */
+  name: string;
+  domain: string;
+  server: string;
+  /** The key your seat there signs with: what your identity vouches for. */
+  key: string;
+  /** Your name, as your identity says it. */
+  you: string;
+  /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
+  browser?: string;
+  asked?: number;
+}

@@ -33,12 +33,6 @@ import { RecordStore } from './recordStore.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
 
-// The invite-link codec is invite.ts's; what the tests import of it from here, still here.
-export { checkLink, decodeLink, encodeLink, linkProofFor, withoutSecret, type InviteLink } from './invite.js';
-// The codes derived from the secret are topics.ts's; what the tests import of them from here, still here.
-export { topicsFor } from './topics.js';
-// What the workspace is, as its config says, is config.ts's; what the tests import of it from here, still here.
-export { remoteName } from './config.js';
 
 /** At most this many records prove a device to be in (Identity.proof). */
 export const MAX_PROOF = 200;
@@ -949,7 +943,6 @@ export class Identity {
     return out;
   }
 
-  /** Make a space, or change who reads it (0066): checked after, as the policy judges it. */
   /**
    * A new space, its ID its maker's (0121: spaceIdFor), so no one else makes it
    * again at the same time: its ID.
@@ -965,6 +958,7 @@ export class Identity {
     return id;
   }
 
+  /** Make a space, or change who reads it (0066): checked after, as the policy judges it. */
   async makeSpace(id: string, audience: string[], key: KeyPair, nonce?: string): Promise<void> {
     if (!(await this.pin())) throw new Error(NO_POLICY);
     const op: PolicyOp = { t: 'space', id, audience: [...new Set(audience)].sort(), ...(nonce ? { nonce } : {}) };

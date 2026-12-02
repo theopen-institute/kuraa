@@ -7,11 +7,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { Git } from '../src/git.js';
 import { Identity } from '../src/peers/identity.js';
 import { signRecord } from '../src/peers/records.js';
 import { identityId, incept } from '../src/peers/kel.js';
 import { OPERATIONS_MOST, PolicyTooLarge, evaluate, makeOp, worked, type PolicyEntry } from '../src/peers/policy.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const WS = 'ab'.repeat(16);
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -70,7 +70,7 @@ describe('records that would make a policy too large to work out', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-too-large-'));
     dirs.push(dir);
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const id = new Identity(new Git(dir), join(dir, '.git', 'kuraa'));
+    const id = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
     // A workspace this device made, Ada its owner.
     const ws = await id.found();
     const key = crypto.keyPair();

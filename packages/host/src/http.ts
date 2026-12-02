@@ -15,7 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa/session/server';
 import type { Host } from './host.js';
-import { killGroup, LITERAL_PATHS } from './git.js';
+import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR, movedTrailer } from './merging.js';
@@ -212,7 +212,7 @@ const workspaceRoutes: Route[] = [
     // Its own name, the same on every device (0061), read again in case it was changed outside the app.
     name: (await host.refreshName()) ?? host.name,
     named: host.sharedName !== null,
-    branch: await host.git.branch(),
+    branch: await host.branchName(),
     head: await host.git.head(),
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
@@ -330,7 +330,7 @@ async function followOrders(host: Host, change: (orders: Map<string, string[]>) 
 
 const fileRoutes: Route[] = [
   route('GET', '/api/tree', async ({ host, res }) => {
-    const branch = await host.git.branch();
+    const branch = await host.branchName();
     // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
     const paths = await host.listFiles();
     // Documents are shown by their title: null if one has none, absent for files that are not documents.
@@ -609,27 +609,22 @@ const historyRoutes: Route[] = [
     // (from --name-only, which git prints after the formatted header).
     // A space's file, from its space's history (0066).
     const ref = host.refFor(path);
-    const log = await host.git.run(
-      ['log', ...(ref === 'HEAD' ? [] : [ref]), '--follow', '-n', '200', '--name-only', '--format=%x1e%H%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1d', '--', path],
-      // The file of this name alone (0136): `a*.md` is not every file beginning with a.
-      { allowFail: true, env: LITERAL_PATHS },
-    );
-    const commits = log.stdout.split('\x1e').filter((s) => s.trim()).map((entry) => {
-      const [header = '', names = ''] = entry.split('\x1d');
-      const [hash, author, email, date, subject, body = ''] = header.split('\x1f');
+    // The file of this name alone (0136): `a*.md` is not every file beginning with a.
+    const log = await host.git.fileLog(ref, path, { max: 200 });
+    const commits = log.map((c) => {
+      const { subject, body } = subjectAndBody(c.message);
       const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1], email: m[2] }));
-      const pathThen = names.split('\n').map((n) => n.trim()).filter(Boolean).pop() ?? path;
       // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
-      const kind = email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
-      return { hash, author, email, date, subject, coAuthors, path: pathThen, kind } as { hash: string; author: string; email: string; date: string; subject: string; coAuthors: { name: string | undefined; email: string | undefined }[]; path: string; kind: string };
+      const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
+      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: c.path, kind } as { hash: string; author: string; email: string; date: string; subject: string; coAuthors: { name: string | undefined; email: string | undefined }[]; path: string; kind: string };
     });
     // Changes not kept (0072): made by someone who may not change the file; in its history, to read and take up.
     const refused = await host.notKept(path);
     if (refused.length) {
       for (const { commit } of refused) {
-        const r = await host.git.run(['show', '-s', '--format=%an%x1f%ae%x1f%aI%x1f%s', commit], { allowFail: true });
-        if (r.code !== 0) continue;
-        const [author = '', email = '', date = '', subject = ''] = r.stdout.trim().split('\x1f');
+        const c = await host.git.commit(commit);
+        if (!c) continue;
+        const [author, email, date, { subject }] = [c.author.name, c.author.email, isoTime(c.author), subjectAndBody(c.message)];
         // Put in by date, the history's own order otherwise as git gives it.
         const at = commits.findIndex((c) => c.date <= date);
         commits.splice(at < 0 ? commits.length : at, 0, { hash: commit, author, email, date, subject, coAuthors: [], path, kind: 'not-kept' });
@@ -640,10 +635,10 @@ const historyRoutes: Route[] = [
 
   route('GET', /^\/api\/history\/([0-9a-f]{4,40})$/, async ({ host, res, q, params }) => {
     const path = host.relPath(query(PathIn, q).path);
-    const r = await host.git.run(['show', `${params[0]}:${path}`], { allowFail: true });
-    if (r.code !== 0) throw new HttpError(404, 'Not found at that commit');
+    const text = await host.textAt(params[0]!, path);
+    if (text === null) throw new HttpError(404, 'Not found at that commit');
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end(r.stdout);
+    res.end(text);
   }),
 ];
 
@@ -1122,12 +1117,12 @@ const featureRoutes: Route[] = [
     const folder = `${doc}${suffix}`;
     const out: { person: string; path: string; text: string }[] = [];
     if (commit) {
-      const listed = (await host.git.run(['ls-tree', '-z', '--name-only', `${commit}:${folder}`], { allowFail: true })).stdout.split('\0').filter(Boolean);
+      const listed = (await host.git.list(`${commit}:${folder}`, { mayFail: true })).map((e) => e.path);
       for (const name of listed) {
         const person = ownerOf(name);
         if (!person) continue;
-        const blob = await host.git.run(['show', `${commit}:${folder}/${name}`], { allowFail: true });
-        if (blob.code === 0) out.push({ person, path: `${folder}/${name}`, text: blob.stdout });
+        const text = await host.textAt(commit, `${folder}/${name}`);
+        if (text !== null) out.push({ person, path: `${folder}/${name}`, text });
       }
     } else {
       for (const p of await host.features.filesOf(doc)) {
@@ -1308,7 +1303,7 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     await host.serial(() => host.commitAll());
   }
   // Pushes run kuraa's hooks, not the repository's: a push may not add a link (0037).
-  const child = host.git.spawn(['-c', 'http.receivepack=true', '-c', 'http.uploadpack=true', '-c', `core.hooksPath=${await pushHooks(host)}`, 'http-backend'], {
+  const child = host.git.serveHttp({
     GIT_PROJECT_ROOT: host.dir,
     GIT_HTTP_EXPORT_ALL: '1',
     PATH_INFO: pathInfo,
@@ -1320,13 +1315,13 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
     REMOTE_USER: 'kuraa',
     REMOTE_ADDR: req.socket.remoteAddress ?? '',
     GIT_HTTP_MAX_REQUEST_BUFFER: '100M',
-  });
+  }, { hooks: await pushHooks(host) });
   // Stopped (git, and what it started) when whoever asked has gone, when nothing has passed either way
   // for a while, or after a long time whatever it is doing (0136): a clone left in the middle had its
   // backend waiting for good to write to nobody, and this request never done.
   let over = false;
   const stop = () => {
-    if (!over) killGroup(child);
+    if (!over) child.stop();
   };
   const limit = setTimeout(stop, GIT_HTTP_MOST_MS);
   let quiet: NodeJS.Timeout | undefined;
@@ -1446,4 +1441,12 @@ export function serveStaticFrom(root: string | undefined, req: IncomingMessage, 
     res.end('Not found');
   });
   return true;
+}
+
+/** A commit message's subject (its first paragraph, on one line, as git's %s) and the rest (as %b). */
+function subjectAndBody(message: string): { subject: string; body: string } {
+  const text = message.replace(/^\n+/, '');
+  const at = text.search(/\n\s*\n/);
+  const head = at < 0 ? text : text.slice(0, at);
+  return { subject: head.trim().replace(/\s*\n\s*/g, ' '), body: at < 0 ? '' : text.slice(at).replace(/^\s*\n/, '') };
 }

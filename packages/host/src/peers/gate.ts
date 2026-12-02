@@ -43,7 +43,7 @@
 // version of merging is checked for what it holds that neither parent did, and
 // for any change a side made that it does not hold (0112); one of more than two
 // parents, which Kuraa never makes, for whatever differs from any of them.
-import type { Git } from '../git.js';
+import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
 import { ownerOf } from '@kuraa/feature-kit';
@@ -121,8 +121,8 @@ export function trailers(message: string, key: string): string[] {
 }
 
 /** The policy operations the commits in `theirs` that `ours` does not hold name and this device lacks (0071): cheap, to know before anything else is done. */
-export async function policyWaits(git: Git, ours: string | null, theirs: string, known: Set<string>): Promise<string[]> {
-  const log = (await git.run(['log', '--format=%B%x1e', ...(ours ? [`${ours}..${theirs}`] : [theirs])], { allowFail: true })).stdout;
+export async function policyWaits(git: Repository, ours: string | null, theirs: string, known: Set<string>): Promise<string[]> {
+  const log = (await git.log({ from: [theirs], not: ours ? [ours] : [] })).map((c) => c.message).join('\n');
   const out = new Set<string>();
   for (const named of trailers(log, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (/^[0-9a-f]{64}$/.test(h) && !known.has(h)) out.add(h);
   return [...out].sort();
@@ -151,8 +151,8 @@ function membersOnly(ctx: GateContext): GateContext {
 }
 
 /** Whether a commit is one of `heads` or in their history. */
-async function among(git: Git, c: string, heads: string[]): Promise<boolean> {
-  for (const h of heads) if (h === c || (await git.run(['merge-base', '--is-ancestor', c, h], { allowFail: true })).code === 0) return true;
+async function among(git: Repository, c: string, heads: string[]): Promise<boolean> {
+  for (const h of heads) if (h === c || (await git.isAncestor(c, h))) return true;
   return false;
 }
 
@@ -163,7 +163,7 @@ async function among(git: Git, c: string, heads: string[]): Promise<boolean> {
  * server or no one in the workspace. The same for every commit judged, and for
  * the changes a merge says it kept out (mergeChanges).
  */
-async function attribute(git: Git, c: string, ctx: GateContext): Promise<{ by: string | null; cut: boolean; stranger: string | null }> {
+async function attribute(git: Repository, c: string, ctx: GateContext): Promise<{ by: string | null; cut: boolean; stranger: string | null }> {
   const signer = await commitSigner(git, c);
   let by = signer ? ctx.personOf(signer) : null;
   // Someone the records say the key is, but not in the workspace, at least not yet (0121).
@@ -190,29 +190,24 @@ async function attribute(git: Git, c: string, ctx: GateContext): Promise<{ by: s
 }
 
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
-export async function gate(git: Git, ours: string | null, theirs: string, given: GateContext): Promise<GateResult> {
+export async function gate(git: Repository, ours: string | null, theirs: string, given: GateContext): Promise<GateResult> {
   const ctx = membersOnly(given);
   const none: GateResult = { keeps: new Map(), refused: [], waitFor: [] };
-  const range = ours ? [`${ours}..${theirs}`] : [theirs];
+  const not = ours ? [ours] : [];
   // The policy operations they name, all at once first (0071): if one has not come, nothing else is judged yet.
   const messages = new Map<string, string>();
-  const log = (await git.run(['log', '--format=%H%x00%B%x1e', ...range], { allowFail: true })).stdout;
-  for (const entry of log.split('\x1e')) {
-    const at = entry.indexOf('\0');
-    if (at < 0) continue;
-    messages.set(entry.slice(0, at).trim(), entry.slice(at + 1));
-  }
+  for (const c of await git.log({ from: [theirs], not })) messages.set(c.oid, c.message);
   const waitFor = new Set<string>();
   for (const message of messages.values()) for (const named of trailers(message, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (/^[0-9a-f]{64}$/.test(h) && !ctx.known.has(h)) waitFor.add(h);
   if (waitFor.size) return { ...none, waitFor: [...waitFor].sort() };
-  const list = (await git.run(['rev-list', '--topo-order', '--reverse', '--parents', ...range], { allowFail: true })).stdout.split('\n').filter(Boolean).map((l) => l.split(' '));
+  const list = (await git.walk([theirs], not)).map((c) => [c.oid, ...c.parents]);
   if (!list.length) return none;
   const cutKeys = ctx.cutKeys ?? new Map<string, { person: string; heads: string[] }>();
   // Last refused change of each file (null once someone who may change it has), and the commit that proposes its text:
   // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole.
   let tainted = new Map<string, { commit: string; by: string | null } | null>();
   const states = new Map<string, typeof tainted>();
-  const blobAt = async (commit: string, path: string) => (await git.run(['rev-parse', '-q', '--verify', `${commit}:${path}`], { allowFail: true })).stdout.trim();
+  const blobAt = async (commit: string, path: string) => (await git.objectAt(commit, path)) ?? '';
   /**
    * What stands refused as a commit begins: what did at its parent. A change by someone who may takes up a refused one
    * only where it was made on top of it, not beside it (0136: judged in the order the commits are listed, a refused
@@ -269,7 +264,7 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
   }
   async function judgeOne(c: string, parents: string[], set: (path: string, t: Taint) => void): Promise<void> {
     // A commit touching anyone's own files (0082) is judged, rules or none: they are their owners' alone.
-    const quick = judging ? null : (await git.run(['diff-tree', '-r', '--no-commit-id', '--name-only', '-z', '--no-renames', '--root', ...(parents.length >= 2 ? [parents[0]!] : []), c])).stdout.split('\0').filter(Boolean);
+    const quick = judging ? null : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
     if (quick && (!ctx.policy.founded || !quick.some((p) => ownerOf(p)))) {
       const changed = quick;
       const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
@@ -282,7 +277,7 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
       for (const path of changed) set(path, unsafe.has(path) ? { commit: c, by } : null);
       return;
     }
-    const message = messages.get(c) ?? await git.out(['show', '-s', '--format=%B', c]);
+    const message = messages.get(c) ?? (await git.commit(c))?.message ?? '';
     const { by, cut, stranger } = await attribute(git, c, ctx);
     // Signed by someone not in the workspace, at least not here yet (0121): waited for, not refused for good (merged, a
     // refusal is in the history for ever), while their join may still come; then judged as any.
@@ -295,7 +290,7 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
     const serverMade = !!by && !!ctx.servers?.has(by);
     const changed = parents.length >= 2
       ? await mergeChanges(git, c, parents, message, ctx, serverMade)
-      : (await git.run(['diff-tree', '-r', '--no-commit-id', '--name-only', '-z', '--no-renames', '--root', c])).stdout.split('\0').filter(Boolean);
+      : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
     const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
     // Someone's own files moved unchanged with their document (0082): anyone may.
     const moved = parents.length >= 2 ? new Set<string>() : await ownMoves(git, c);
@@ -313,18 +308,18 @@ export async function gate(git: Git, ours: string | null, theirs: string, given:
   const refused: GateResult['refused'] = [];
   for (const [path, t] of [...tainted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!t) continue;
-    const here = ours ? (await git.run(['ls-tree', '-z', ours, '--', path])).stdout.split('\0').filter(Boolean)[0] : undefined;
-    keeps.set(path, here ? here.split(/\s+/)[2]! : null);
+    const here = ours ? (await git.list(ours, { paths: [path] }))[0] : undefined;
+    keeps.set(path, here ? here.oid : null);
     refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null });
   }
   return { keeps, refused, waitFor: [] };
 }
 
 /** Whether a file is beside a document that is there: in the commit, or (a document deleted with it) in its first parent. */
-async function besideDocument(git: Git, commit: string, parent: string | null, path: string): Promise<boolean> {
+async function besideDocument(git: Repository, commit: string, parent: string | null, path: string): Promise<boolean> {
   for (const doc of documentsBeside(path)) {
     for (const at of [commit, parent]) {
-      if (at && (await git.run(['cat-file', '-e', `${at}:${doc}`], { allowFail: true })).code === 0) return true;
+      if (at && (await git.has(`${at}:${doc}`))) return true;
     }
   }
   return false;
@@ -338,23 +333,24 @@ async function besideDocument(git: Git, commit: string, parent: string | null, p
  * document renamed carries the files kept beside it this way, everyone's:
  * moving them changes nothing of theirs. A move of them anywhere else is not one.
  */
-async function ownMoves(git: Git, commit: string): Promise<Set<string>> {
+async function ownMoves(git: Repository, commit: string): Promise<Set<string>> {
   const out = new Set<string>();
-  const raw = (await git.run(['diff-tree', '-r', '-z', '--no-commit-id', '--no-renames', '--root', commit], { allowFail: true })).stdout.split('\0');
+  const parent = (await git.commit(commit))?.parents[0] ?? null;
+  const changed = await git.changes(parent, commit).catch(() => []);
   const deleted = new Set<string>();
   const addedAll = new Set<string>();
   const gone = new Map<string, string[]>();
   const added: { path: string; key: string }[] = [];
-  for (let i = 0; i + 1 < raw.length; i += 2) {
-    const m = /^:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) ([ADM])/.exec(raw[i]!);
-    const path = raw[i + 1]!;
-    if (!m) continue;
-    if (m[3] === 'D') deleted.add(path);
-    if (m[3] === 'A') addedAll.add(path);
+  for (const c of changed) {
+    // A file taken away, or put there (a change of kind, a file becoming a link, is neither).
+    const kind = !c.new ? 'D' : !c.old ? 'A' : 'M';
+    const path = c.path;
+    if (kind === 'D') deleted.add(path);
+    if (kind === 'A') addedAll.add(path);
     if (!ownerOf(path)) continue;
     const name = path.slice(path.lastIndexOf('/') + 1);
-    if (m[3] === 'D') gone.set(`${name}\0${m[1]}`, [...(gone.get(`${name}\0${m[1]}`) ?? []), path]);
-    else if (m[3] === 'A') added.push({ path, key: `${name}\0${m[2]}` });
+    if (kind === 'D') gone.set(`${name}\0${c.old!.oid}`, [...(gone.get(`${name}\0${c.old!.oid}`) ?? []), path]);
+    else if (kind === 'A') added.push({ path, key: `${name}\0${c.new!.oid}` });
   }
   // Whether `from` and `to` are beside documents moved in this commit, by the same ending (`.annotations`).
   const withDocument = (from: string, to: string) => documentsBeside(from).some((d1) => {
@@ -384,7 +380,7 @@ const prefixes = (path: string) => path.split('/').map((_, i, parts) => parts.sl
  * in it that is another in it, or one a rule names, but for case or Unicode
  * form (on a disk that tells them apart by neither, the same file).
  */
-async function unsafePaths(git: Git, commit: string, parents: string[], changed: string[], policy: Policy): Promise<Set<string>> {
+async function unsafePaths(git: Repository, commit: string, parents: string[], changed: string[], policy: Policy): Promise<Set<string>> {
   const out = new Set<string>();
   if (!changed.length) return out;
   const modes = await entries(git, commit, changed);
@@ -401,7 +397,7 @@ async function unsafePaths(git: Git, commit: string, parents: string[], changed:
     if (had) had.add(p);
     else spellings.set(f, new Set([p]));
   };
-  const tree = (await git.run(['ls-tree', '-r', '-z', '--name-only', commit])).stdout.split('\0').filter(Boolean);
+  const tree = (await git.list(commit, { recursive: true })).map((e) => e.path);
   for (const p of tree) for (const q of prefixes(p)) note(q);
   for (const key of policy.perms.keys()) if (key && !key.startsWith('h:')) note(key);
   for (const p of added) if (prefixes(p).some((q) => [...(spellings.get(foldPath(q)) ?? [])].some((x) => x !== q))) out.add(p);
@@ -409,23 +405,16 @@ async function unsafePaths(git: Git, commit: string, parents: string[], changed:
 }
 
 /** The entries for some paths in a commit: path → mode (none for a path it has not). */
-async function entries(git: Git, commit: string, paths: string[]): Promise<Map<string, string>> {
+async function entries(git: Repository, commit: string, paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  for (let i = 0; i < paths.length; i += 500) {
-    // The paths as they are spelt in the commits (git on a Mac would otherwise compose them, and find another).
-    const listed = (await git.run(['-c', 'core.precomposeunicode=false', '--literal-pathspecs', 'ls-tree', '-z', '--full-tree', commit, '--', ...paths.slice(i, i + 500)], { allowFail: true })).stdout;
-    for (const entry of listed.split('\0').filter(Boolean)) {
-      const tab = entry.indexOf('\t');
-      if (tab > 0) out.set(entry.slice(tab + 1), entry.split(' ')[0]!);
-    }
-  }
+  // The paths as they are spelt in the commits (git on a Mac would otherwise compose them, and find another).
+  for (const e of await git.list(commit, { paths, mayFail: true })) out.set(e.path, e.mode);
   return out;
 }
 
 /** A file's blob in a commit; null if it has none. */
-async function blobAt(git: Git, commit: string, path: string): Promise<string | null> {
-  const r = await git.run(['rev-parse', '-q', '--verify', `${commit}:${path}`], { allowFail: true });
-  return r.code === 0 ? r.stdout.trim() : null;
+async function blobAt(git: Repository, commit: string, path: string): Promise<string | null> {
+  return git.objectAt(commit, path);
 }
 
 /**
@@ -434,18 +423,18 @@ async function blobAt(git: Git, commit: string, path: string): Promise<string | 
  * of merging; else, where it differs from both parents), but for those it kept
  * as one side had them, saying so.
  */
-async function mergeChanges(git: Git, merge: string, parents: string[], message: string, ctx: GateContext, strict = false): Promise<string[]> {
-  const files = async (a: string, b: string) => (await git.run(['diff-tree', '-r', '--name-only', '-z', '--no-renames', a, b])).stdout.split('\0').filter(Boolean);
+async function mergeChanges(git: Repository, merge: string, parents: string[], message: string, ctx: GateContext, strict = false): Promise<string[]> {
+  const files = async (a: string, b: string) => (await git.changes(a, b)).map((c) => c.path);
   // Where the two sides parted (null: no common history, or not two sides).
   let base: string | null | undefined;
   const mergeBase = async () => {
-    if (base === undefined) base = parents.length === 2 ? ((await git.run(['merge-base', parents[0]!, parents[1]!], { allowFail: true })).stdout.trim() || null) : null;
+    if (base === undefined) base = parents.length === 2 ? await git.mergeBase(parents[0]!, parents[1]!) : null;
     return base;
   };
   let differs: string[];
   const version = trailers(message, MERGE_TRAILER)[0];
   if (parents.length === 2 && ctx.remake && (strict || version === ctx.mergeTrailer)) {
-    differs = await files(await ctx.remake(parents[0]!, parents[1]!), `${merge}^{tree}`);
+    differs = await files(await ctx.remake(parents[0]!, parents[1]!), merge);
   } else if (parents.length > 2) {
     // Kuraa makes no merge of more than two (0112): what one holds differing from any parent is its maker's own change,
     // else it could take the history's oldest version of a file, which no one parent differs from, unseen.
@@ -481,7 +470,7 @@ async function mergeChanges(git: Git, merge: string, parents: string[], message:
     const parted = await mergeBase();
     for (const p of parents) {
       if ((await blobAt(git, p, path)) === mine) continue;
-      const last = (await git.run(['log', '-1', '--format=%H', ...(parted ? [`${parted}..${p}`] : [p]), '--', path], { allowFail: true })).stdout.trim();
+      const last = (await git.log({ from: [p], not: parted ? [parted] : [], paths: [path], max: 1 }))[0]?.oid;
       if (!last) continue;
       // Whose it is as the gate would judge it (attribute): a change this device would take, not kept out.
       const { by: who, cut } = await attribute(git, last, ctx);

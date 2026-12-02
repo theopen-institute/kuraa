@@ -16,6 +16,7 @@ import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { Host } from './host.js';
+import { isoTime } from './repository.js';
 import type { Context, Route } from './http.js';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
@@ -215,10 +216,7 @@ export async function addImageToFolder(host: Host, folder: string, name: string,
  * history (every version of every file, run outputs, spaces), loose and packed.
  */
 export async function historySize(host: Host): Promise<number> {
-  const r = await host.git.run(['count-objects', '-v'], { allowFail: true });
-  if (r.code !== 0) return 0;
-  const kib = (key: string) => Number(new RegExp(`^${key}: (\\d+)$`, 'm').exec(r.stdout)?.[1] ?? 0);
-  return (kib('size') + kib('size-pack')) * 1024;
+  return (await host.git.size()) ?? 0;
 }
 
 /** An image added: the document it is for, its name, and who added it (a name, an email), if said. */
@@ -275,10 +273,9 @@ export const writingRoutes: Route[] = [
     method: 'GET',
     path: /^\/api\/commits\/([0-9a-f]{4,40})$/,
     handle: async (c) => {
-      const r = await c.host.git.run(['show', '-s', '--format=%an%x00%aI', `${c.params[0]}^{commit}`, '--'], { allowFail: true });
-      if (r.code !== 0) throw new HttpError(404, 'No such commit');
-      const [author = '', date = ''] = r.stdout.trim().split('\0');
-      send(c, 200, { author, date });
+      const commit = await c.host.git.commit(c.params[0]!);
+      if (!commit) throw new HttpError(404, 'No such commit');
+      send(c, 200, { author: commit.author.name, date: isoTime(commit.author) });
     },
   },
 ];

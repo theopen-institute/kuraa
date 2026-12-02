@@ -25,7 +25,6 @@ import type { RunOptions } from '../src/runner.js';
 import type { HostTimings } from '../src/host.js';
 import type { RunRecord } from '@kuraa/session/model';
 import { hashText } from '@kuraa/kernel';
-import { Git } from '../src/git.js';
 import { Identity, decodeLink, topicsFor } from '../src/peers/identity.js';
 import { setKuraaVersion, type PeerNode } from '../src/peers/node.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
@@ -35,6 +34,7 @@ import type { JoinProgress } from '../src/peers/join.js';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
 import syncGit from '@kuraa/sync-git';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 /** A 1×1 PNG: an image to add (0109). */
 const PIXEL = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
@@ -1191,7 +1191,7 @@ describe('invite links', () => {
     dirs.push(parent);
     const dirM = join(parent, 'notes');
     execFileSync('git', ['clone', '-q', dirA, dirM]);
-    const mallory = new Identity(new Git(dirM), join(dirM, '.git', 'kuraa'));
+    const mallory = new Identity(ProgramRepository.at(dirM), join(dirM, '.git', 'kuraa'));
     await mallory.adopt({ id: l.workspace.id, secret: git(dirA, 'config', 'kuraa.secret'), forkedFrom: null });
     await mallory.addRemote(l.issuer.key, l.issuer.name);
     await start(dirM);

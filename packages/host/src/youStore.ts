@@ -13,7 +13,7 @@ import { createTextType } from '@kuraa/format-text';
 import type { DocumentType, FormatType } from '@kuraa/kernel';
 import { HttpError } from './errors.js';
 import { renameOver } from './files.js';
-import { Git } from './git.js';
+import { repositoryAt } from './repositoryProgram.js';
 import type { HostTimings } from './host.js';
 import { startHost, type RunningHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
@@ -132,7 +132,7 @@ export class YouKeeper {
     // A store of another identity (this computer's was replaced): put aside, its settings filled into the new one.
     let aside: string | null = null;
     if (existsSync(join(this.o.dir, '.git'))) {
-      const owner = (await new Git(this.o.dir).run(['config', '--get', OWNER_KEY], { allowFail: true })).stdout.trim();
+      const owner = (await repositoryAt(this.o.dir).setting(OWNER_KEY)) ?? '';
       if (owner && owner !== person.id) aside = await this.putAside();
     }
     const peers = this.o.peers();
@@ -145,7 +145,7 @@ export class YouKeeper {
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       log: (m) => this.o.log(`[your settings] ${m}`),
     });
-    await this.running.host.git.run(['config', OWNER_KEY, person.id], { allowFail: true });
+    await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
@@ -225,7 +225,7 @@ export class YouKeeper {
     const ws = node && (await node.identity.workspace());
     if (!h || !node || !ws?.secret) return null;
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.git.branch(), records: await node.identity.records() },
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.branchName(), records: await node.identity.records() },
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
     };
   }
@@ -279,7 +279,7 @@ export class YouKeeper {
   async personChanged(): Promise<void> {
     if (this.joining) return;
     const person = await this.person();
-    const owner = this.running ? (await this.running.host.git.run(['config', '--get', OWNER_KEY], { allowFail: true })).stdout.trim() : '';
+    const owner = this.running ? ((await this.running.host.git.setting(OWNER_KEY)) ?? '') : '';
     if (this.running && person && owner && owner !== person.id) await this.shut();
     await this.open();
   }

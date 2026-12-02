@@ -17,6 +17,7 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import { isHiddenPath } from '../src/host.js';
 import syncGit from '@kuraa/sync-git';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const NOTES = `---
 title: Field notes
@@ -199,12 +200,21 @@ describe('host safety', () => {
     // Changed before the host started: not the committed version, so it is committed like any change.
     writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged before.\n');
     await start({ ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 });
-    const host = running.host as unknown as { git: { run: (args: string[], o?: object) => Promise<unknown> } };
+    // Every git the repository runs, or starts to keep running (repositoryProgram.ts).
+    const program = (running.host.git as ProgramRepository).git as unknown as {
+      run: (args: string[], o?: object) => Promise<unknown>;
+      start: (args: string[]) => unknown;
+    };
     const ran: string[] = [];
-    const run = host.git.run.bind(host.git);
-    host.git.run = (args, o) => {
+    const run = program.run.bind(program);
+    const keepRunning = program.start.bind(program);
+    program.run = (args, o) => {
       ran.push(args[0]!);
       return run(args, o);
+    };
+    program.start = (args) => {
+      ran.push(args[0]!);
+      return keepRunning(args);
     };
     const a = await connect('notes.md');
     await until(() => record().committedHash !== null, 15_000, 'the file known to be committed');
@@ -477,8 +487,8 @@ describe('host safety', () => {
     // One staged another way (by hand, or come with someone's commit): still not looked into.
     git(dir, 'add', 'taken');
     expect(links(dir)).toHaveLength(1);
-    await running.host.git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
-    await running.host.git.run(['diff', 'HEAD', '--name-only']);
+    await (running.host.git as ProgramRepository).git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+    await (running.host.git as ProgramRepository).git.run(['diff', 'HEAD', '--name-only']);
     await running.host.git.stage(['.']);
     await running.host.git.stage(['taken']);
     expect(existsSync(ran)).toBe(false);

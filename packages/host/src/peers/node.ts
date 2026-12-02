@@ -19,7 +19,7 @@ import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signing
 import type { PresentOptions } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { stat } from 'node:fs/promises';
-import { pipeline, type Duplex } from 'node:stream';
+import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
@@ -32,7 +32,6 @@ import { checkLink, decodeLink, linkProofFor, linkProven, withoutSecret } from '
 import { joinLan } from './lan.js';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { Socket } from 'node:net';
-import { createHmac } from 'node:crypto';
 import { addressGroup, dialTcp, listenTcp, parseAddress } from './tcp.js';
 import { recordKey, revokeKeyMessage, shortKey, type MemberRecord } from './records.js';
 import { outputRefs } from './outputs.js';
@@ -42,11 +41,12 @@ import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
+import { Tunnels } from './tunnels.js';
 // Where another device's spaces are fetched to is transfer.ts's; what peers.ts imports of it from here, still here.
 export { PEER_SPACES } from './transfer.js';
 // Which kuraa this process runs is versions.ts's; what peers.ts and the tests import of it from here, still here.
 export { kuraaVersion, setKuraaVersion, versionNews } from './versions.js';
-import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs, type ControlMessage, type OutputsFrame, type TunnelAsk } from './link.js';
+import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs, type ControlMessage, type OutputsFrame } from './link.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -176,9 +176,6 @@ const MAX_VERSIONS = 256;
 const DAY_MS = 24 * 3600_000;
 const AWAY_DIAL_MS = 6 * 3600_000;
 
-/** How many of a computer's other workspaces it says it is in, at most (0053, 0099: a server holds many). */
-const MAX_ALSO = 1024;
-
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
 export function digestOf(records: MemberRecord[]): string {
   return createHash('sha256').update([...new Set(records.map(recordKey))].sort().join('\n')).digest('hex');
@@ -220,13 +217,6 @@ function forDevice<R extends { kind: string }>(records: R[], key: string, remove
   return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
 }
 
-/** Two buffers of the same length, xored. */
-function xor(a: Buffer, b: Buffer): Buffer {
-  const out = Buffer.alloc(a.length);
-  for (let i = 0; i < a.length; i++) out[i] = a[i]! ^ b[i % b.length]!;
-  return out;
-}
-
 
 /** How long a connection of this layer's own (local network, TCP, tunnel) may stay quiet before it counts as gone: three keepalives. */
 const QUIET_MS = 15_000;
@@ -234,23 +224,11 @@ const QUIET_MS = 15_000;
 /** How long a device another one reaches is dialled directly before this one goes through that one (a tunnel). */
 const TUNNEL_AFTER_MS = 20_000;
 
-/** The most tunnels a device passes on for one other device at once. */
-const MAX_PASSED_ON = 16;
-
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
 
 /** How a device is connected here: on the local network, over TCP to a public address, through another device, or by the DHT. */
 export type Via = 'lan' | 'tcp' | 'tunnel' | 'internet';
-
-/**
- * This computer's devices: every workspace's node in this process, by key, for
- * each computer (tests run several in one process). A tunnel for one of them
- * ends here; and over one link to another computer, the others find the
- * workspaces they share with it (also).
- */
-const computers = new Map<string, Map<string, PeerNode>>();
-const localNodes = (computer: string) => computers.get(computer) ?? computers.set(computer, new Map()).get(computer)!;
 
 /** Addresses on a local network (private, link-local, this computer): a TCP connection from one is on the local network. */
 const LOCAL_ADDRESS = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|127\.|::1$|f[cd][0-9a-f]{2}:|fe80:|::ffff:(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|127\.))/i;
@@ -351,16 +329,14 @@ export class PeerNode {
   private readonly ownDialling = new Set<string>();
   /** When to go through another device to one not reached directly (reach), by key. */
   private readonly tunnelTimers = new Map<string, NodeJS.Timeout>();
-  /** Tunnels this device passes on now, for each device that asked. */
-  private readonly passing = new Map<string, number>();
+  /** Tunnels through and to the devices here (tunnels.ts). */
+  private readonly tunnels: Tunnels;
   /** What this device remembers of the others between runs (hints.ts). */
   private readonly hintsStore: HintsStore;
   /** The hints as they are now: read and changed in place here, kept by the store. */
   private get hints(): Hints {
     return this.hintsStore.data;
   }
-  /** Links this device has answered an `also` on, so the device there connects (heardAlso). */
-  private readonly alsoAnswered = new WeakSet<PeerLink>();
   /** Records this device has passed on to the devices connected (membersChanged); a device connecting later asks (want). */
   private readonly told = new Set<string>();
 
@@ -368,6 +344,21 @@ export class PeerNode {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
+    // Tunnels through and to the devices here, and what they reach of this node.
+    this.tunnels = new Tunnels({
+      computer: () => this.computer,
+      myKey: () => this.myKey,
+      key: () => this.key,
+      ws: () => this.ws,
+      closing: () => this.closing,
+      links: () => this.links,
+      identity: this.identity,
+      isOut: (key) => this.removedKeys.has(key),
+      refuse: (key) => this.refuse(key),
+      live: (key) => this.live(key),
+      ownDialling: () => this.ownDialling,
+      ownOpened: (stream, kind, done, expect, also) => this.ownOpened(stream, kind, done, expect, also),
+    });
     // What this device remembers of the others, and what it reaches of this node.
     this.hintsStore = new HintsStore({
       stateDir: () => this.o.stateDir,
@@ -457,7 +448,7 @@ export class PeerNode {
     await this.bridge.start();
     await this.hintsStore.read();
     if (this.closing) return;
-    localNodes(this.computer).set(this.myKey, this);
+    this.tunnels.register();
     // The process's DHT node, shared with every other workspace's swarm (dht.ts); this workspace's own key.
     const dhtOptions = { port: this.o.dhtPort, ephemeral: this.o.serveDht === false ? true : undefined };
     const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), dhtOptions);
@@ -529,7 +520,7 @@ export class PeerNode {
       for (const l of this.links.values()) if (l.accepted) void this.helloFor(l).then((h) => l.send(h), (e: Error) => this.logUnlessClosing(e));
     });
     // The other workspaces of this computer that devices connected here share with it: over the same links.
-    for (const other of localNodes(this.computer).values()) if (other !== this) for (const l of other.links.values()) if (l.accepted) other.sayAlso(l);
+    this.tunnels.sayAlsoToOthers();
     this.lookAgain();
     this.o.log(`peers: this device is ${this.name} (${this.myKey.slice(0, 8)}…) in workspace ${this.ws.id.slice(0, 8)}…`);
   }
@@ -737,104 +728,21 @@ export class PeerNode {
     return lowerStarted(stream as unknown as { isInitiator?: boolean }) && !lowerStarted(had);
   }
 
-  // Tunnels: another device's connection, carried on a link (link.ts) -----------
+  // Tunnels: another device's connection, carried on a link (tunnels.ts) -----------
 
-  /**
-   * Go through `via` to a device: `via` passes the bytes on to it (it is
-   * connected to both), or, for another workspace of the computer at the other
-   * end, takes them itself. End to end, the two run Noise inside: `via` reads
-   * nothing. A connection made directly later takes its place (connected).
-   */
+  /** Go through `via` to a device (tunnels.ts, tunnelTo). */
   tunnelTo(key: string, via: PeerLink, also = false): void {
-    if (this.closing || key === this.myKey || this.removedKeys.has(key) || this.live(key) || this.ownDialling.has(key) || via.closed) return;
-    this.ownDialling.add(key);
-    const raw = via.openTunnel({ to: key, from: this.myKey, ...(also ? { also: true } : {}) });
-    const stream = new NoiseSecretStream(true, raw, { keyPair: this.key, remotePublicKey: Buffer.from(key, 'hex'), keepAlive: 5000 });
-    this.ownOpened(stream, 'tunnel', () => this.ownDialling.delete(key), key, also);
-  }
-
-  /**
-   * A tunnel asked for on a link to this device: for a device of this computer
-   * (this workspace's or another's), taken here; for one this device is
-   * connected to in this workspace, passed on, for a member of it.
-   */
-  private tunnelAsked(link: PeerLink, ask: TunnelAsk, stream: Duplex): void {
-    // Nor for, nor to, a device out since it was let in (isOut), while it is let go of.
-    if (!link.accepted || this.closing || this.removedKeys.has(link.key) || this.removedKeys.has(ask.to)) return void stream.destroy();
-    const here = localNodes(this.computer).get(ask.to);
-    if (here) {
-      if (here.ws?.id === this.ws.id) return here.tunnelArrived(ask.from, stream, !!ask.also);
-      // Another workspace's device on this computer (one link per pair of computers): only for a device that is in
-      // that workspace, as its own records say. Else any device let in here would reach every workspace's (0099).
-      void here.identity.members().then(
-        (ms) => (ms.some((m) => m.key === ask.from) ? here.tunnelArrived(ask.from, stream, !!ask.also) : stream.destroy()),
-        () => stream.destroy(),
-      );
-      return;
-    }
-    const next = this.links.get(ask.to);
-    const passing = this.passing.get(link.key) ?? 0;
-    if (ask.from !== link.key || link.hello?.workspace !== this.ws.id || !next?.accepted || next.hello?.workspace !== this.ws.id || passing >= MAX_PASSED_ON) return void stream.destroy();
-    this.passing.set(link.key, passing + 1);
-    const onward = next.openTunnel({ to: ask.to, from: ask.from });
-    // Counted until both ways are done (one way ending first is a half close: bytes still go the other).
-    let open = 2;
-    const end = () => {
-      if (--open) return;
-      const left = (this.passing.get(link.key) ?? 1) - 1;
-      if (left > 0) this.passing.set(link.key, left);
-      else this.passing.delete(link.key);
-    };
-    pipeline(stream, onward, end);
-    pipeline(onward, stream, end);
+    this.tunnels.tunnelTo(key, via, also);
   }
 
   /** A tunnel from another device has reached this one: a link like any other, once it proves it is `from`. */
   tunnelArrived(from: string, stream: Duplex, also = false): void {
-    if (this.closing || this.refuse(from) || this.live(from)) return void stream.destroy();
-    this.ownOpened(new NoiseSecretStream(false, stream, { keyPair: this.key, keepAlive: 5000 }), 'tunnel', () => undefined, from, also);
+    this.tunnels.tunnelArrived(from, stream, also);
   }
 
-  /**
-   * Tell a device connected here which of this computer's other workspaces this
-   * computer is in (also), so that if its computer is in one too, the two
-   * connect for it over this link instead of finding each other anew. Each is
-   * told as a code from that workspace's secret: only a device that knows it
-   * can tell which, and learn this computer's device in it.
-   */
+  /** Tell a device connected here which of this computer's other workspaces this computer is in (tunnels.ts, sayAlso). */
   sayAlso(link: PeerLink): void {
-    const entries = [];
-    for (const n of localNodes(this.computer).values()) {
-      if (n === this || !n.ws?.secret) continue;
-      const k = lanKeyFor(n.ws.secret);
-      const pad = createHmac('sha256', k).update(`kuraa also key\0${this.myKey}\0${link.key}`).digest();
-      entries.push({ t: createHmac('sha256', k).update(`kuraa also\0${this.myKey}\0${link.key}`).digest('hex').slice(0, 32), k: xor(Buffer.from(n.myKey, 'hex'), pad).toString('hex') });
-    }
-    if (entries.length) link.send({ type: 'also', entries: entries.slice(0, MAX_ALSO) });
-  }
-
-  /** A device said which other workspaces its computer is in: for each this computer is in too, the lower key connects, through this link. */
-  private heardAlso(link: PeerLink, entries: unknown[]): void {
-    const said = new Map<string, string>();
-    for (const e of entries.slice(0, MAX_ALSO)) {
-      const x = e as { t?: unknown; k?: unknown };
-      if (typeof x.t === 'string' && typeof x.k === 'string' && /^[0-9a-f]{64}$/.test(x.k)) said.set(x.t, x.k);
-    }
-    for (const n of localNodes(this.computer).values()) {
-      if (n === this || !n.ws?.secret || n.closing) continue;
-      const k = lanKeyFor(n.ws.secret);
-      const enc = said.get(createHmac('sha256', k).update(`kuraa also\0${link.key}\0${this.myKey}`).digest('hex').slice(0, 32));
-      if (!enc) continue;
-      const pad = createHmac('sha256', k).update(`kuraa also key\0${link.key}\0${this.myKey}`).digest();
-      const theirs = xor(Buffer.from(enc, 'hex'), pad).toString('hex');
-      if (theirs === n.myKey || n.live(theirs)) continue;
-      if (n.myKey < theirs) n.tunnelTo(theirs, link, true);
-      // The other connects: it hears of this computer's workspaces in turn (once a link).
-      else if (!this.alsoAnswered.has(link)) {
-        this.alsoAnswered.add(link);
-        this.sayAlso(link);
-      }
-    }
+    this.tunnels.sayAlso(link);
   }
 
   /**
@@ -1408,7 +1316,7 @@ export class PeerNode {
     // faster than they are taken waits (link.ts, serve).
     link.serve((m) => this.message(link, m), (e) => this.o.log(`peers: ${e.message}`));
     link.onGit((service, protocol, stream) => this.serveGit(link, service, protocol, stream));
-    link.onTunnel((ask, stream) => this.tunnelAsked(link, ask, stream));
+    link.onTunnel((ask, stream) => this.tunnels.tunnelAsked(link, ask, stream));
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
     link.said = this.helloFor(link).then((h) => link.send(h), (e: Error) => this.o.log(`peers: ${e.message}`));
@@ -1583,7 +1491,7 @@ export class PeerNode {
       if (link.hello?.workspace === this.ws.id && Array.isArray(m.have)) await this.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
     }
     else if (m.type === 'also') {
-      if (Array.isArray(m.entries)) this.heardAlso(link, m.entries);
+      if (Array.isArray(m.entries)) this.tunnels.heardAlso(link, m.entries);
     }
     else if (m.type === 'health') {
       // Only a server's word (0121), and only numbers: shown in its view, nothing done by it.
@@ -2120,7 +2028,7 @@ export class PeerNode {
     this.transfer.close();
     for (const t of this.tunnelTimers.values()) clearTimeout(t);
     for (const t of this.lanLater.values()) clearTimeout(t);
-    if (this.key && localNodes(this.computer).get(this.myKey) === this) localNodes(this.computer).delete(this.myKey);
+    if (this.key) this.tunnels.unregister();
     this.lan?.leave();
     this.tcp?.stop();
     await this.hintsStore.flush();

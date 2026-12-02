@@ -12,8 +12,8 @@
 // passage is not in this version, is on the start of the text, saying so. A
 // highlight with nothing written is left out: a Word comment has words.
 import search from 'approx-string-match';
-import type { SentComment } from './device-comments.js';
-import { readable } from './device-marks.js';
+import type { SentComment } from '@kuraa/run-kit';
+import { readable } from '@kuraa/kernel';
 
 /** Where a comment's marks go in the source, and how many were placed on their words and how many at the start. */
 export interface Commented {

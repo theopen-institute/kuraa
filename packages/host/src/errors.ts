@@ -7,4 +7,7 @@ export class HttpError extends Error {
 }
 
 /** Refused by the workspace's policy: this person is not an admin (decision 0066). */
-export class NotAllowed extends Error {}
+export class NotAllowed extends Error {
+  // Named, so that a feature passing on what the host refused can tell it from its own failures (0196, step 10).
+  override name = 'NotAllowed';
+}

@@ -144,19 +144,19 @@ async function create() {
 </template>
 
 <style>
-.templates-dialog { display: grid; gap: 10px; padding: 14px 16px; width: min(420px, 90vw); }
-.templates-heading { margin: 0; font-size: 15px; }
-.templates-note { margin: 0; color: var(--muted); font-size: 12px; }
+.templates-dialog { display: grid; gap: var(--sp-10); padding: var(--sp-14) var(--sp-16); width: min(420px, 90vw); }
+.templates-heading { margin: 0; font-size: var(--fs-15); }
+.templates-note { margin: 0; color: var(--muted); font-size: var(--fs-12); }
 .templates-path { font-family: var(--mono, ui-monospace, monospace); color: var(--fg, inherit); }
-.templates-list { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
-.templates-list > legend { padding: 0; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
-.templates-group { display: grid; gap: 2px; }
-.templates-folder { margin: 4px 0 0; color: var(--muted); font-size: 12px; font-weight: 600; }
-.templates-choice { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; }
+.templates-list { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-6); max-height: 50vh; overflow: auto; }
+.templates-list > legend { padding: 0; margin-bottom: 4px; color: var(--muted); font-size: var(--fs-12); }
+.templates-group { display: grid; gap: var(--sp-2); }
+.templates-folder { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-12); font-weight: 600; }
+.templates-choice { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-4); cursor: pointer; }
 .templates-choice:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.templates-field { display: grid; gap: 3px; }
-.templates-field > span { color: var(--muted); font-size: 12px; }
+.templates-field { display: grid; gap: var(--sp-3); }
+.templates-field > span { color: var(--muted); font-size: var(--fs-12); }
 .templates-field > input { font: inherit; }
-.templates-error { margin: 0; color: var(--warn); font-size: 13px; }
-.templates-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.templates-error { margin: 0; color: var(--warn); font-size: var(--fs-13); }
+.templates-actions { display: flex; gap: var(--sp-8); justify-content: flex-end; }
 </style>

@@ -97,5 +97,5 @@ const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? u
 </template>
 
 <style>
-.set-section { display: grid; gap: 10px; }
+.set-section { display: grid; gap: var(--sp-10); }
 </style>

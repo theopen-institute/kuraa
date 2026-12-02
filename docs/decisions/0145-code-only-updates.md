@@ -32,7 +32,9 @@ the app carries it (`kuraa-desktop.mjs` and `web/`: the host folder without its 
 `latest.json` names them, by platform, in a field of its own (`code`, which Tauri's updater ignores):
 `{ "darwin-aarch64": { "shell": "…", "manifest": url, "signature": "…", "archive": url }, … }`.
 
-**What the code runs on: the shell's fingerprint.** Everything in the app but that code is the shell: the
+**What the code runs on: the shell's fingerprint.** *Narrowed by [0223](0223-the-shell-is-what-it-is-made-from.md):
+the fingerprint takes in what the shell is made from, and nothing of the code. The code's side of its edges and
+the staging scripts, below, made every release until 0.19.1 a whole-app update.* Everything in the app but that code is the shell: the
 Rust program, the pages and bridges it carries, Node, git, the native addons, and the edges the code
 meets it at. Its fingerprint is a sha256, made when the app is built (`shell-fingerprint.mjs`), of
 the shell's sources (`src-tauri/` but its build output, the app's own pages and bridges as built, the

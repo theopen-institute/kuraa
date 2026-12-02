@@ -34,7 +34,9 @@ for (const dir of readdirSync(new URL('./packages', import.meta.url))) {
 // tokens and pure functions, said to be relied on. Merged into each feature's own blocks below, as a
 // later block's no-restricted-imports replaces an earlier one's.
 const contractOnly = (f) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${FEATURES.filter((x) => x !== f).join('|')})(?!/contract$)(/.*)?$`, message: 'A component imports another only through its contract (@kuraa/<component>/contract, decision 0146).' }] }] });
-const featureCore = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*'], 'Features reach the core only through @kuraa/feature-kit (and the kernel, editor-kit, feature-ui and formats).');
+// A feature's host half may use run-kit's services and their types (0196 §5, step 10: the person's reference libraries
+// and devices, as the run contract defines them), reached through ctx.service, never the core's own modules.
+const featureCore = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@codemirror/*'], 'Features reach the core only through @kuraa/feature-kit (and the kernel, editor-kit, feature-ui and formats; run-kit for the services it defines).');
 const featureClient = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa/feature-kit/client.');
 // Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
 const CLIENT_EXTRA = { annotations: ['format.ts'] };
@@ -43,7 +45,7 @@ const CLIENT_EXTRA = { annotations: ['format.ts'] };
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', '.dev-workspaces/**', 'spikes/*/out/**', 'spikes/*/mwe/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', '.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The client's components: Vue single-file components, their scripts in TypeScript.

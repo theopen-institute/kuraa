@@ -300,33 +300,33 @@ function saveFile() {
 </template>
 
 <style scoped>
-.theme-editor { display: grid; gap: 10px; min-width: 0; }
-.te-names { display: grid; gap: 8px; }
-.te-field { display: grid; gap: 3px; font-size: 13px; }
+.theme-editor { display: grid; gap: var(--sp-10); min-width: 0; }
+.te-names { display: grid; gap: var(--sp-8); }
+.te-field { display: grid; gap: var(--sp-3); font-size: var(--fs-13); }
 .te-field input { width: 100%; }
-.te-scheme { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.te-scheme { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
 .te-scheme-label { font-weight: 600; margin-right: 4px; }
-.te-group { gap: 4px; }
-.te-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: 6px; align-items: center; font-size: 13px; }
+.te-group { gap: var(--sp-4); }
+.te-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .te-colour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.te-colour input[type='color'] { width: 34px; height: 24px; padding: 0 2px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); cursor: pointer; }
-.te-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: 2px 5px; }
+.te-colour input[type='color'] { width: 34px; height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-5); background: var(--surface); cursor: pointer; }
+.te-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-5); }
 .te-hex:not(.given) { color: var(--muted); }
 .te-hex.bad { outline: 2px solid var(--warn); outline-offset: -1px; }
-.te-reset { font-size: 12px; padding: 1px 7px; }
-.te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2px 8px; align-items: center; font-size: 13px; }
+.te-reset { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-7); }
+.te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: center; font-size: var(--fs-13); }
 .te-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
 .te-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
-.te-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: 6px; align-items: center; font-size: 13px; }
+.te-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .te-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
 .te-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
 .te-size output.given { color: var(--text); }
-.te-brought { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
-.te-brought-font { display: inline-flex; gap: 6px; align-items: center; }
-.te-sample { grid-column: 2; font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.te-warn { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
-.te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
-.te-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: 4px; font-weight: 600; margin-right: 6px; }
+.te-brought { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-10); align-items: center; font-size: var(--fs-12_5); color: var(--muted); }
+.te-brought-font { display: inline-flex; gap: var(--sp-6); align-items: center; }
+.te-sample { grid-column: 2; font-size: var(--fs-15); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-warn { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
+.te-pairs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
+.te-pair { display: inline-grid; place-items: center; width: 2.2em; border: 1px solid var(--border); border-radius: var(--r-4); font-weight: 600; margin-right: 6px; }
 @media (max-width: 420px) {
   .te-colour { grid-template-columns: minmax(0, 1fr) 34px 11ch; }
   .te-reset { display: none; }

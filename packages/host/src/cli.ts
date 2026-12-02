@@ -49,7 +49,7 @@ import { parseArgs } from 'node:util';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { dirname, join, resolve } from 'node:path';
-import { defaultDataDir, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
+import { defaultDataDir, EMPTY_TOKEN, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { runsAsService } from './selfupdate.js';
 import { personFile } from './peers/person.js';
@@ -137,6 +137,14 @@ const flushMs = numberFlag('flush-ms', values['flush-ms'], { min: 1, whole: true
 const commitMs = numberFlag('commit-ms', values['commit-ms'], { min: 1, whole: true });
 
 const cpus = numberFlag('cpus', values.cpus, { min: 0.1, whole: false });
+
+// The access code, if given: an empty one (KURAA_TOKEN= left empty in a service's file) is refused at once, as git with
+// no password and a room with no code would be let in by it.
+const accessCode = values.token ?? process.env.KURAA_TOKEN;
+if (accessCode !== undefined && !accessCode.trim()) {
+  console.error(`[kuraa] ${EMPTY_TOKEN}`);
+  process.exit(2);
+}
 const maxSessions = numberFlag('max-sessions', values['max-sessions'], { min: 1, whole: true });
 
 // The settings the flags give: they win over the saved ones, and the app says so.
@@ -183,7 +191,7 @@ const hub = await startHub({
   settings,
   port,
   host: values.host!,
-  token: values.token ?? process.env.KURAA_TOKEN,
+  token: accessCode,
   staticDir: values.static,
   // The Components folder (0196, step 8), beside the settings.
   componentsDir: join(dirname(settingsFile), 'components'),

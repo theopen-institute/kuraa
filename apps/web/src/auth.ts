@@ -35,11 +35,14 @@ const show = (...children: Child[]) => {
 };
 const errorLine = () => el('p', { className: 'error', role: 'alert' });
 
-/** A JSON request to this server's sign-in API: the answer, or why not (its words). */
+/**
+ * A JSON request to this server's sign-in API: the answer, or why not (its words; `confirm`, where the server asks
+ * for the person's passkey again first).
+ */
 async function call<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const res = await fetch(`/auth/api${path}`, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
-  const answer = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(answer.error ?? `The server answered ${res.status}`);
+  const answer = (await res.json().catch(() => ({}))) as T & { error?: string; confirm?: boolean };
+  if (!res.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${res.status}`), { confirm: answer.confirm === true });
   return answer;
 }
 
@@ -356,7 +359,7 @@ function recover(o: { heading?: string; about?: string } = {}): void {
 
 // --- Signed in: your sign-in here ------------------------------------------
 
-interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean }
+interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean; confirmed: boolean }
 
 /** Give a new passkey this browser's keys (0174): opened (kept for this tab, or with a passkey that has them), sealed anew. */
 async function keysFor(credential: string, seat: string, err: HTMLElement): Promise<void> {
@@ -370,15 +373,32 @@ async function keysFor(credential: string, seat: string, err: HTMLElement): Prom
   await call('/vault', { credential, sealed: await seal(await sealingKey(fresh.prf), keys) });
 }
 
-async function account(): Promise<void> {
+async function account(note = ''): Promise<void> {
   const me = await call<Me>('/me');
   const err = errorLine();
+  err.textContent = note;
   const day = (t: number | null) => (t ? new Date(t).toLocaleDateString() : 'never');
+  // What changes how they sign in here (a passkey added or removed, a browser approved): never on a shared computer,
+  // and elsewhere with their passkey used lately, which the server asks for again after a few minutes.
+  const open = !me.shared && me.confirmed;
+  /** The server asking for their passkey again: this view, with the button that does. */
+  const unconfirmed = (e: unknown) => {
+    if (!(e as { confirm?: boolean }).confirm) throw e;
+    return account((e as Error).message);
+  };
+  const confirm = button('Confirm it’s you', () => undefined, { testid: 'auth-confirm' });
+  confirm.onclick = busy(confirm, err, async () => {
+    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialRequestOptionsJSON }>('/confirm', {});
+    const response = await startAuthentication({ optionsJSON: options });
+    await call('/confirm/finish', { ask, response });
+    await account();
+  });
   const add = button('Add a passkey', () => undefined, { testid: 'auth-add-passkey' });
   add.onclick = busy(add, err, async () => {
-    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {});
-    const response = await startRegistration({ optionsJSON: options });
-    const { credential } = await call<{ credential: string }>('/passkeys/finish', { ask, response });
+    const asked = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {}).catch(unconfirmed);
+    if (!asked) return;
+    const response = await startRegistration({ optionsJSON: asked.options });
+    const { credential } = await call<{ credential: string }>('/passkeys/finish', { ask: asked.ask, response });
     // Your keys in this browser (0174): the new passkey given them too, opened first with one that has them.
     if (me.kind !== 'held') await keysFor(credential, me.seat, err);
     await account();
@@ -387,7 +407,9 @@ async function account(): Promise<void> {
   const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
   approve.onclick = busy(approve, err, async () => {
     // This browser's keys, sealed for that one (0174, step 3): it changes the workspace as this one does.
-    const { box } = await call<{ box: string | null }>('/approve-here/ask', { code: code.value });
+    const asked = await call<{ box: string | null }>('/approve-here/ask', { code: code.value }).catch(unconfirmed);
+    if (!asked) return;
+    const { box } = asked;
     let keys: Boxed | null = null;
     let why = '';
     if (box && me.kind !== 'held') {
@@ -397,7 +419,7 @@ async function account(): Promise<void> {
         why = (e as Error).message;
       }
     }
-    await call('/approve-here', { code: code.value, ...(keys ? { keys } : {}) });
+    if (!(await call('/approve-here', { code: code.value, ...(keys ? { keys } : {}) }).then(() => true, unconfirmed))) return;
     code.value = '';
     err.textContent = keys ? 'Approved, with your key: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
   });
@@ -410,19 +432,24 @@ async function account(): Promise<void> {
     el('h2', { textContent: 'Passkeys' }),
     el('ul', { className: 'list' }, ...me.passkeys.map((p) => el('li', {},
       el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}` })),
-      me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), (e: Error) => { err.textContent = e.message; })) : null,
+      open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
     ))),
-    // Not on a shared computer: a passkey made here would be left on it.
-    me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add passkeys from a computer or phone of your own.' }) : add,
+    // Not on a shared computer, where the next person at it could add theirs, or approve their own browser: the server
+    // refuses them there too.
+    me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add or remove passkeys, and approve other browsers, from a computer or phone of your own.' })
+      : open ? add
+        : el('div', { className: 'stack' }, el('p', { className: 'muted', textContent: 'To add or remove a passkey, or approve another browser, confirm it’s you with your passkey.' }), confirm),
     // An identity this server kept (0170), taken into the browser with the recovery key (0174, step 2).
     ...(me.kind === 'held' ? [
       el('h2', { textContent: 'Your identity' }),
       el('p', { className: 'muted', textContent: 'This server keeps your identity, so whoever runs it could change who is in your workspaces in your name. Take it into your browser with your recovery key: it never comes here.' }),
       button('Take it into my browser', () => recover({ heading: 'Take your identity into your browser', about: 'Your recovery key stays in this browser. Afterwards your keys are locked by your passkey, and this server cannot change who is in a workspace in your name. You are signed out everywhere, and make a new passkey.' }), { testid: 'auth-take-identity' }),
     ] : []),
-    el('h2', { textContent: 'Approve a browser' }),
-    el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
-    el('div', { className: 'row' }, code, approve),
+    ...(open ? [
+      el('h2', { textContent: 'Approve a browser' }),
+      el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
+      el('div', { className: 'row' }, code, approve),
+    ] : []),
     err,
     el('hr'),
     el('div', { className: 'row' }, out, others),

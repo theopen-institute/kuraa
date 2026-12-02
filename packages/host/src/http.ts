@@ -25,7 +25,6 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
 import { deviceRoutes } from './device-routes.js';
-import { noteEditingRoutes, referenceLinkRoutes } from './reference-links.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { FormatServices } from './format-services.js';
@@ -61,13 +60,18 @@ export async function sendFeatureFile(res: ServerResponse, status: number, file:
     'x-content-type-options': 'nosniff',
     'content-security-policy': "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:",
     ...(file.size !== undefined ? { 'content-length': file.size } : {}),
-    ...(name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
+    ...(file.download ? { 'content-disposition': `attachment${name ? `; filename*=UTF-8''${encodeURIComponent(name)}` : ''}` } : name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
   });
   if (file.data instanceof Uint8Array) {
     res.end(file.data);
     return;
   }
-  await pipeline(Readable.from(file.data), res);
+  // The page gone stops it; one failing midway ends the answer short, which the page takes for a failure.
+  try {
+    await pipeline(Readable.from(file.data), res);
+  } catch (e) {
+    if (!res.destroyed) res.destroy(e as Error);
+  }
 }
 
 /**
@@ -124,9 +128,9 @@ export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string
   return null;
 }
 
-/** Whether a token given matches, in time that does not depend on where they differ. */
+/** Whether a token given matches, in time that does not depend on where they differ. Nothing matches an empty one. */
 export function sameToken(given: string | null | undefined, token: string): boolean {
-  if (typeof given !== 'string') return false;
+  if (typeof given !== 'string' || !token) return false;
   const digest = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(digest(given), digest(token));
 }
@@ -1176,7 +1180,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...referenceLinkRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...noteEditingRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

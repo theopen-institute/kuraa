@@ -60,5 +60,5 @@ async function choose(id: string): Promise<void> {
 
 <style scoped>
 .style-choice select { max-width: 100%; }
-.style-warning { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.style-warning { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

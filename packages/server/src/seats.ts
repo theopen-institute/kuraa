@@ -74,6 +74,17 @@ export interface Session {
   label: string;
   /** Signed in as on a shared or public computer (0173): nothing kept in the browser, and a shorter life. */
   shared?: true;
+  /**
+   * When its person last showed it was them: signing in, or their passkey used again (web.ts, `/confirm`). What
+   * changes how the seat is signed in to (a passkey added or removed, a browser approved) asks for it lately.
+   */
+  verified?: number;
+  /** The passkey it was signed in with, if one: removing that passkey ends it. */
+  credential?: string;
+  /** That passkey made as it signed in (approved, joining, recovering): its keys sealed for it then, on a shared computer too. */
+  made?: true;
+  /** On a shared computer approved by the app, the key its approval named for that browser (0174, step 3): the one it may keep. */
+  present?: string;
 }
 
 /** How long a session lasts unused, and at most (0170). */
@@ -367,7 +378,8 @@ export class Seats {
     await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
   }
 
-  async removePasskey(id: string, credential: string): Promise<void> {
+  /** A passkey removed (never the last), with its sealing and the sessions it signed in, but `keep`'s (the asking one). */
+  async removePasskey(id: string, credential: string, o: { keep?: string } = {}): Promise<void> {
     const list = await this.passkeys(id);
     if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
     await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list.filter((p) => p.id !== credential), null, 1));
@@ -377,6 +389,11 @@ export class Seats {
       delete v[credential];
       await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
     }
+    // And wherever it signed in, but where it is being removed from: whoever had it is signed out.
+    const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
+    const sessions = await this.readList<Session>(id, 'sessions.json');
+    const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
+    if (left.length !== sessions.length) await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
   }
 
   /** The seat and passkey a credential id is for, if any. */
@@ -398,14 +415,32 @@ export class Seats {
     await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
   }
 
-  /** A new session for a seat: its token, for the cookie (only its hash kept). */
-  async newSession(id: string, label: string, o: { shared?: boolean } = {}): Promise<string> {
+  /**
+   * A new session for a seat: its token, for the cookie (only its hash kept). Its person has just shown it is them;
+   * `credential`, the passkey they did it with (`made` there and then); `present`, a shared computer's own key, as its
+   * approval named it.
+   */
+  async newSession(id: string, label: string, o: { shared?: boolean; credential?: string; made?: boolean; present?: string } = {}): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const now = Date.now();
     const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
-    list.push({ hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), ...(o.shared ? { shared: true as const } : {}) });
+    list.push({
+      hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), verified: now,
+      ...(o.shared ? { shared: true as const } : {}), ...(o.credential ? { credential: o.credential, ...(o.made ? { made: true as const } : {}) } : {}), ...(o.present ? { present: o.present } : {}),
+    });
     await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
     return `${id}.${token}`;
+  }
+
+  /** A session's person has shown again that it is them (their passkey, with user verification). */
+  async verified(cookie: string): Promise<void> {
+    const m = /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/.exec(cookie);
+    if (!m || !this.get(m[1]!)) return;
+    const list = await this.readList<Session>(m[1]!, 'sessions.json');
+    const s = list.find((x) => x.hash === hashOf(m[2]!));
+    if (!s) return;
+    s.verified = Date.now();
+    await writePrivate(join(this.dir(m[1]!), 'sessions.json'), JSON.stringify(list, null, 1));
   }
 
   /** The seat a session's token is for, while it lasts (as `sessionOf`). */

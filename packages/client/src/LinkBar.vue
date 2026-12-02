@@ -66,9 +66,9 @@ async function run(what: 'sync' | 'take-over' | 'unlink') {
 </template>
 
 <style>
-.link-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; box-shadow: inset 3px 0 0 var(--accent); }
+.link-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); font-size: var(--fs-13); box-shadow: inset 3px 0 0 var(--accent); }
 .link-bar.warn { box-shadow: inset 3px 0 0 var(--warn); }
-.link-bar-mark { font-size: 12px; }
-.link-bar-actions { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-left: auto; }
+.link-bar-mark { font-size: var(--fs-12); }
+.link-bar-actions { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-8); margin-left: auto; }
 .link-bar-actions button { margin-left: 0; }
 </style>

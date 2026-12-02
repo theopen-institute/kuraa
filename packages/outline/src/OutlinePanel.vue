@@ -90,13 +90,13 @@ function onKey(e: KeyboardEvent) {
 
 <style>
 .outline-panel {
-  position: absolute; top: 8px; left: 16px; z-index: 20; width: 16rem; max-height: calc(100% - 24px); overflow: auto; padding: 6px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font: 13px var(--font);
+  position: absolute; top: 8px; left: 16px; z-index: 20; width: 16rem; max-height: calc(100% - 24px); overflow: auto; padding: var(--sp-6);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font: 13px var(--font);
 }
-.outline-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 6px 6px; color: var(--muted); }
-.outline-head button { border: 0; background: none; padding: 0 4px; }
+.outline-head { display: flex; justify-content: space-between; align-items: center; padding: var(--sp-2) var(--sp-6) var(--sp-6); color: var(--muted); }
+.outline-head button { border: 0; background: none; padding: 0 var(--sp-4); }
 .outline-panel ul { list-style: none; margin: 0; padding: 0; }
-.outline-entry { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 3px 8px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline-entry { display: block; width: 100%; border: 0; background: none; text-align: left; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outline-entry:hover, .outline-entry:focus-visible { background: var(--selected); outline: none; }
 .outline-entry.current { color: var(--accent); font-weight: 600; }
 .outline-empty { margin: 4px 6px; color: var(--muted); }

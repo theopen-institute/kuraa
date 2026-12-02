@@ -10,7 +10,7 @@ import { Transform } from 'prosemirror-transform';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless } from '@kuraa/session/testing';
-import { Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
+import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
 import { isLoopback } from '../src/hub.js';
 import { gateFor, hostAllowed } from '../src/origins.js';
 
@@ -179,6 +179,13 @@ describe('a hub', () => {
     expect((await call(h, '/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path: dir }) })).status).toBe(403);
     // It keeps no list beside the folder.
     expect(existsSync(join(dir, '.kuraa-workspaces.json'))).toBe(false);
+  });
+
+  it('refuses an empty access code, which git with no password would give', () => {
+    const root = temp('kuraa-hub-empty-token-');
+    for (const token of ['', '  ']) expect(() => new Hub({ root, host: '0.0.0.0', token })).toThrow(EMPTY_TOKEN);
+    expect(EMPTY_TOKEN).toContain('KURAA_TOKEN');
+    expect(new Hub({ root }).token).toMatch(/^[\w-]{24}$/);
   });
 
   it('gives the owner’s features only listening on this computer alone, and says why not', async () => {

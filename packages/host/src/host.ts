@@ -2,18 +2,18 @@
 import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, constants as fsConstants, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
-import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
+import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { Git, LITERAL_PATHS, NON_INTERACTIVE } from './git.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { renameOver, unportablePath } from './files.js';
+import { keepMode, readNoFollow, renameOver, unportablePath } from './files.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
 import { commitSigned, signCommitObject } from './signing.js';
@@ -22,10 +22,14 @@ import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceN
 import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
+import { referencesService } from './references-service.js';
+import { devicesService } from './devices-service.js';
+import { linkedDocumentsService } from './linked-documents.js';
+import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { conflictsIn, isAncestor, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
+import { besideName, conflictsIn, isAncestor, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatPause, formatText, readFormat, requiredBy } from './workspaceFormat.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
@@ -37,7 +41,7 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -253,6 +257,11 @@ interface RoomRecord {
   draft?: boolean;
   /** Its file just made, in a folder fewer read: committed into that space, not the workspace's own branch (0069). */
   madeInSpace?: string | null;
+  /**
+   * The space whose readers the room was opened for (null: the workspace's own): it never writes or commits what it
+   * holds for more, or other, readers (0066: keepAside).
+   */
+  openedIn: string | null;
   /** Closed for good, its file renamed or deleted (closeGone): never written or committed again. */
   gone?: boolean;
   /** Noted in the room cache as written and not yet committed (markWritten), for a host that stops before its commit. */
@@ -386,10 +395,8 @@ export class Host {
   private gitCheck: Promise<void> | null = null;
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
-  private linkSync: (() => void) | undefined;
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
-  private notebookSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -457,6 +464,17 @@ export class Host {
     this.onBranch = this.gitState.branch;
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
     await this.spaces.refresh(this.onBranch);
+    // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
+    // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
+    // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
+    // its person's own, as their key is.
+    this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
+    // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as their pairing is.
+    this.coreServices.set(DEVICES_SERVICE, () => (this.options.managePerson ? devicesService(this) : null));
+    // The workspace's documents linked outside it (0191), for the features that keep links.
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
+    // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
+    this.coreServices.set(WORKSPACE_INDEX_SERVICE, () => this.workspaceIndex.service());
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
@@ -572,18 +590,11 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
-    if (this.options.managePerson && this.referenceSources.size) {
-      // Loaded here, not imported above: it reaches the routes, which reach the host.
-      const { startLinks } = await import('./reference-links.js');
-      this.linkSync = startLinks(this);
-    }
     if (this.options.managePerson && this.devices.size) {
-      // Loaded here, as the links are: it reaches the routes, which reach the host.
-      const { watchDevices } = await import('./device-marks.js');
+      // Loaded here, not imported above: it reaches the routes, which reach the host. Everyone with a document open
+      // told when a device changes, so its marks are asked of the Devices feature again.
+      const { watchDevices } = await import('./devices.js');
       this.deviceWatch = watchDevices(this);
-      // Notebooks linked into the workspace (0191), kept in step from the device.
-      const { startNotebookLinks } = await import('./device-links.js');
-      this.notebookSync = startNotebookLinks(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
@@ -610,9 +621,7 @@ export class Host {
     // Office documents and the like save what they hold first (0219), committing as anything here does.
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
-    this.linkSync?.();
     this.deviceWatch?.();
-    this.notebookSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -1028,6 +1037,8 @@ export class Host {
       waitingSince: null,
       companions: new Set(),
       keptCompanions: null,
+      // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
+      openedIn: init.branch === this.onBranch ? this.spaces?.spaceOf(init.path) ?? null : null,
       mine: new Map(),
       timers: {},
     };
@@ -1339,12 +1350,17 @@ export class Host {
   // -------------------------------------------------------------------------
   // Flush and commit
 
-  /** Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. */
-  private async writeAtomic(abs: string, text: string | Buffer): Promise<void> {
+  /**
+   * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
+   * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
+   * as a commit has it (`executable`: a space's file brought in).
+   */
+  private async writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean } = {}): Promise<void> {
     const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
     try {
       const fh = await open(tmp, 'wx');
       try {
+        await keepMode(fh, abs, o.executable);
         await fh.writeFile(text);
         await fh.sync();
       } finally {
@@ -1386,6 +1402,9 @@ export class Host {
       if (st.branch !== this.gitState.branch || st.operation !== this.gitState.operation || st.format !== this.gitState.format) void this.checkGit();
       return;
     }
+    // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
+    const space = this.widened(rec);
+    if (space) return this.keepAside(rec, space);
     let abs: string;
     let disk: Buffer | null;
     try {
@@ -1412,7 +1431,7 @@ export class Host {
     if (text !== rec.previous.text || notText) {
       // A draft's file is made now (0097): in its folder's space where that is one (as POST /api/files makes one).
       const making = rec.draft && !existsSync(abs);
-      if (making) rec.madeInSpace = this.peers ? await this.peers.spaceForNew(rec.path) : null;
+      if (making) rec.madeInSpace = rec.openedIn = this.peers ? await this.peers.spaceForNew(rec.path) : null;
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });
         // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
@@ -1493,6 +1512,12 @@ export class Host {
     if (!this.leads(rec) || rec.gone) return null;
     const st = await this.readGitState();
     if (pausedBecause(st)) return null;
+    // Opened for a space's readers, its file read by others now: never committed for them (keepAside).
+    const space = st.branch === rec.branch ? this.widened(rec) : null;
+    if (space) {
+      await this.keepAside(rec, space);
+      return null;
+    }
     const t = rec.timers;
     for (const k of ['commit', 'max', 'retry'] as const) {
       if (t[k]) clearTimeout(t[k]);
@@ -1519,10 +1544,12 @@ export class Host {
           })));
           text = describeEdit(rec.type, rec.path, before.code === 0 ? before.stdout : null, rec.previous.text, people.map((u) => u.name), beside);
         }
-        // Made just now in a folder fewer read: committed into its space (0069), never onto the workspace's own branch.
+        // Made just now in a folder fewer read: committed into its space (0069), never onto the workspace's own branch, with
+        // what features keep beside it, new with it (0082). Known so until that commit is made: one tried again after a
+        // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
+        committed = space ? await this.commitIntoSpace(space, [rec.path, ...companions], withTrailers(text, people, extra)) : await this.commitPaths([rec.path, ...companions], text, people, extra);
         rec.madeInSpace = null;
-        committed = space ? await this.commitIntoSpace(space, [rec.path], withTrailers(text, people, extra)) : await this.commitPaths([rec.path, ...companions], text, people, extra);
         for (const c of companions) rec.companions.delete(c);
       } else {
         const now = rec.type.serialize(this.current(rec), rec.previous);
@@ -2148,8 +2175,8 @@ export class Host {
   }
 
   /**
-   * Merge an outside version of the file into the room. With no unflushed
-   * edits, apply it as a minimal difference. Otherwise merge three ways, by
+   * Merge an outside version of the file into the room. Where the room holds
+   * what the file as last seen does, apply it as a minimal difference. Otherwise merge three ways, by
    * its type (blocks, then words) or by line. Where that conflicts: a version another program wrote is saved beside
    * the file, and the live session wins (0037); one that came in a commit (a
    * merge, a push, git outside the app) is merged as commits are (0025), both
@@ -2161,7 +2188,11 @@ export class Host {
     rec.needsOutsideCheck = false;
     const at = new Date().toISOString();
     const theirs = rec.type.parse(text);
-    if (!rec.dirty) {
+    // Told by the room's text, not by `dirty` alone: edits a moment before they are said to the host, and, in a room
+    // another device leads (0077), others' that this device's file has not (just joined, nothing said since), would
+    // be taken back by a minimal difference from the room to the file's new text.
+    const ours = rec.type.serialize(this.current(rec), rec.previous);
+    if (!rec.dirty && ours === rec.previous.text) {
       rec.previous = theirs;
       this.applyDoc(rec, theirs.doc, text);
       rec.lastHash = blobId(text);
@@ -2172,7 +2203,6 @@ export class Host {
       return;
     }
     const base = rec.previous.text;
-    const ours = rec.type.serialize(this.current(rec), rec.previous);
     // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
     const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
     const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
@@ -2587,6 +2617,8 @@ export class Host {
     }
     const outcome = head ? await this.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit !== head) {
+      // A file the workspace's own branch takes the path of, kept for those who read it where it was (0066).
+      await this.makeWayForOwn(head, outcome.commit);
       const branch = await this.git.branch();
       const here = [...this.records.values()].filter((r) => r.branch === branch);
       const members = here.filter((r) => !this.leads(r));
@@ -2935,7 +2967,7 @@ export class Host {
         const abs = this.resolvePath(c.path);
         if (c.blob) {
           await mkdir(dirname(abs), { recursive: true });
-          await this.writeAtomic(abs, (await this.git.run(['cat-file', 'blob', c.blob])).bytes);
+          await this.writeAtomic(abs, (await this.git.run(['cat-file', 'blob', c.blob])).bytes, { executable: c.executable });
         } else {
           await rm(abs, { force: true });
         }
@@ -2969,18 +3001,113 @@ export class Host {
       if (!branch) throw new Error('No branch is checked out');
       const from = this.spaces.spaceOf(path);
       if (from === target) return;
-      const abs = this.resolvePath(path);
-      const bytes = await readFile(abs);
+      // A plain file: into the space as the working tree has it (its mode too), never through a link (spaces.ts).
+      if (!(await lstat(this.resolvePath(path))).isFile()) throw new HttpError(409, `${path} is not a plain file`);
       const policy = await this.policyTrailer();
       const message = (what: string) => withTrailers(what, [], policy);
+      // Into the space first, then out of where it was: a move that fails half-way leaves the file where it was, or in
+      // both (the wider shows, as before the move), never in neither, where its next commit would be everyone's.
+      if (target) await this.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
       if (from) await this.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.signRaw(raw));
       else await this.commitRemoval(path, message(`Move ${path} to a narrower audience`));
-      if (target) await this.spaces.commit(target, branch, [{ path, content: bytes }], message(`Move ${path} here`), (raw) => this.signRaw(raw));
       await this.spaces.refresh(branch);
+      // Its room, open here, is for its new readers now: this person chose them.
+      const rec = this.records.get(`${branch}:${path}`);
+      if (rec) rec.openedIn = target;
       if (!target) await this.commitPaths([path], message(`Move ${path} to everyone in the workspace`));
       this.refsChanged();
       this.filesChanged([path], { rooms: true });
     });
+  }
+
+  /**
+   * The space a room was opened for, where its file is now read by others (0066): a commit on the workspace's own
+   * branch took its path (where both have one, the wider shows: spaces.ts), or it went to other readers, or out of
+   * the space, on another device. Null where it is read as it was.
+   */
+  private widened(rec: RoomRecord): string | null {
+    if (!rec.openedIn || !this.spaces) return null;
+    const now = rec.madeInSpace ?? this.spaces.spaceOf(rec.path);
+    return now === rec.openedIn ? null : rec.openedIn;
+  }
+
+  /**
+   * What a room opened for a space's readers holds, its file now read by others (widened): kept in that space beside
+   * the file (setAsideInSpace), never written to the file or committed for others; the room closed, and its people
+   * sent there (they carry what they had not sent yet). Call inside serial().
+   */
+  private async keepAside(rec: RoomRecord, space: string): Promise<void> {
+    const text = rec.type.serialize(this.current(rec), rec.previous);
+    const own = await this.git.run(['log', '-1', '--format=%H', '--diff-filter=A', 'HEAD', '--', rec.path], { allowFail: true, env: LITERAL_PATHS });
+    const aside = await this.setAsideInSpace(rec.path, space, Buffer.from(text, 'utf8'), own.stdout.trim() || space);
+    await this.unmarkWritten(rec);
+    this.log(`${rec.path} is read by others now than when its room was opened: what the room held kept for its readers as ${aside}`);
+    this.closeGone(rec, aside);
+  }
+
+  /**
+   * Files of spaces at paths the workspace's own branch is to have (`next` adds them to `head`), made way for before
+   * git writes them (integrate): where both have a path the wider shows (spaces.ts), and git writes the branch's file
+   * over the space's, which it ignores, unasked. Each is kept in its space beside it first (setAsideInSpace), as this
+   * device has it (its room's text where this device writes it, else the file here, else as committed there), its
+   * room closed and its people sent there: nothing written for a space's readers is lost, nor ever written into the
+   * file everyone reads, nor committed for them (0066). Call inside serial().
+   */
+  private async makeWayForOwn(head: string | null, next: string): Promise<void> {
+    if (!this.spaces?.entries().length) return;
+    const added = await this.git.run(head ? ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', head, next] : ['ls-tree', '-r', '--name-only', '-z', next], { allowFail: true });
+    const coming = new Set(added.stdout.split('\0').filter(Boolean));
+    const branch = await this.git.branch();
+    for (const [path, space] of this.spaces.entries()) {
+      if (!coming.has(path)) continue;
+      const rec = this.records.get(`${branch}:${path}`);
+      const abs = this.resolvePath(path, { link: 'self' });
+      const st = await lstat(abs).catch(() => null);
+      let bytes: Buffer;
+      if (rec && this.leads(rec)) bytes = Buffer.from(rec.type.serialize(this.current(rec), rec.previous), 'utf8');
+      else if (st?.isFile()) bytes = await readNoFollow(abs);
+      else bytes = (await this.git.run(['cat-file', 'blob', `${this.spaces.refOf(space)}:${path}`])).bytes;
+      const by = (await this.git.run(['log', '-1', '--format=%H', '--diff-filter=A', next, '--', path], { allowFail: true, env: LITERAL_PATHS })).stdout.trim() || next;
+      const aside = await this.setAsideInSpace(path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
+      // Where the workspace's file goes, nothing of the space's is left for git to write over.
+      if (st && !st.isDirectory()) await rm(abs, { force: true });
+      if (rec) {
+        await this.unmarkWritten(rec);
+        this.closeGone(rec, aside);
+      }
+      this.log(`${path} came on the workspace's own branch: the file of that name fewer read kept for them as ${aside}`);
+    }
+  }
+
+  /**
+   * Keep a space's file in its space at a name of its own beside it, as a merge keeps the other version of a file
+   * (`name.conflict-<commit>.md`, `by` the commit that put the workspace's own file at its path): `bytes` there, in
+   * the working tree and the space's history, and taken away at its path in that history. Every device that does so
+   * names it alike, so their commits meet as one. Its name, free in the working tree, the spaces, the branch checked
+   * out and `next` (what is coming). Call inside serial().
+   */
+  private async setAsideInSpace(path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
+    const branch = await this.git.branch();
+    if (!branch) throw new Error('No branch is checked out');
+    const inGit = async (ref: string, p: string) => (await this.git.run(['cat-file', '-e', `${ref}:${p}`], { allowFail: true })).code === 0;
+    const taken = async (p: string) => present(this.resolvePath(p, { link: 'self' })) || !!this.spaces.spaceOf(p) || (await inGit('HEAD', p)) || (!!o.next && (await inGit(o.next, p)));
+    const first = besideName(path, by);
+    let aside = first;
+    for (let n = 2; await taken(aside); n++) aside = first.replace(/(\.conflict-[0-9a-z]+)/, `$1-${n}`);
+    const abs = this.resolvePath(aside);
+    await mkdir(dirname(abs), { recursive: true });
+    await this.writeAtomic(abs, bytes, { executable: o.executable });
+    try {
+      const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.policyTrailer());
+      await this.spaces.commit(space, branch, [{ path, content: null }, { path: aside }], message, (raw) => this.signRaw(raw));
+    } catch (e) {
+      await rm(abs, { force: true });
+      throw e;
+    }
+    await this.spaces.refresh(branch);
+    this.refsChanged();
+    this.filesChanged([aside], { rooms: true });
+    return aside;
   }
 
   /**
@@ -3189,20 +3316,55 @@ export class Host {
   async setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
     const header = this.typeFor(path)?.header;
     if (!header) throw new HttpError(400, `${path} is not a document with a header`);
+    return this.editText(path, (text) => {
+      try {
+        return header.write(text, fields);
+      } catch (e) {
+        throw new HttpError(409, (e as Error).message);
+      }
+    });
+  }
+
+  /**
+   * Change a document's file as the app does (a header's fields, its title, a citation's bibliography), open or not:
+   * where it is open, its room's edits written first (by the device that writes them), then the file, and the room
+   * takes the change after (takeEdit). `change` gets the text and returns the new text, or the same to change
+   * nothing. Whether it changed. Not committed here.
+   */
+  private async editText(path: string, change: (text: string) => string): Promise<boolean> {
     const rec = this.records.get(`${await this.git.branch()}:${path}`);
     if (rec) await this.flushNow(rec);
     const abs = this.resolvePath(path);
     const text = await this.readText(abs, path);
-    let next: string;
-    try {
-      next = header.write(text, fields);
-    } catch (e) {
-      throw new HttpError(409, (e as Error).message);
-    }
+    const next = change(text);
     if (next === text) return false;
     await this.writeAtomic(abs, next);
-    if (rec) await this.applyOutside(rec, next, true);
+    if (rec) await this.takeEdit(rec, next, change);
     return true;
+  }
+
+  /**
+   * A change the app made to an open document's file (`next`, made by `change` from the file's text) taken into its
+   * room, made to the room's text as it is now. Where that is not the file's (a room another device leads (0077),
+   * holding others' edits not yet committed, which this device's file has not; anywhere, edits a moment before they
+   * are said to the host), the room told the file's new text would take them back, for everyone. Merged as a change
+   * from outside where `change` cannot be made to the room's text.
+   */
+  private async takeEdit(rec: RoomRecord, next: string, change: (text: string) => string): Promise<void> {
+    const live = rec.type.serialize(this.current(rec), rec.previous);
+    if (!rec.dirty && live === rec.previous.text) return this.applyOutside(rec, next, true);
+    let ours: string;
+    try {
+      ours = change(live);
+    } catch {
+      return this.applyOutside(rec, next, true);
+    }
+    rec.previous = rec.type.parse(next);
+    rec.lastHash = blobId(next);
+    if (ours !== live) this.applyDoc(rec, rec.type.parse(ours).doc, ours);
+    // The room holds more than the file: written from it by the device that leads it.
+    rec.dirty = true;
+    if (this.leads(rec)) await this.flushNow(rec);
   }
 
   /**
@@ -3211,15 +3373,7 @@ export class Host {
    * returns the new text, or the same to change nothing. Not committed here.
    */
   async changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    const rec = this.records.get(`${await this.git.branch()}:${path}`);
-    if (rec) await this.flushNow(rec);
-    const abs = this.resolvePath(path);
-    const text = await this.readText(abs, path);
-    const next = change(text);
-    if (next === text) return false;
-    await this.writeAtomic(abs, next);
-    if (rec) await this.applyOutside(rec, next, true);
-    return true;
+    return this.editText(path, change);
   }
 
   /**
@@ -3227,7 +3381,7 @@ export class Host {
    * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
    * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
    */
-  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null }): Promise<boolean> {
+  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
     const rel = this.relPath(path);
     const why = unportablePath(rel);
     if (why) throw new HttpError(400, why);
@@ -3237,9 +3391,11 @@ export class Host {
     if (existsSync(abs)) {
       return this.serial(async () => {
         await this.requireWritable();
+        // Its own files first (a linked notebook's drawings), the text after, one commit for both.
+        const files = o.files ? await this.replaceOwnFiles(rel, o.files) : [];
         const changed = await this.changeText(rel, (text) => change(text) ?? text);
-        if (changed) await this.commitPaths([rel], o.message, coAuthors);
-        return changed;
+        if (changed || files.length) await this.commitPaths([rel, ...files], o.message, coAuthors);
+        return changed || files.length > 0;
       });
     }
     const text = change(null);
@@ -3253,6 +3409,17 @@ export class Host {
       return true;
     });
   }
+
+  /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
+  async liveTextOf(path: string): Promise<string | undefined> {
+    // Most files have no room: answered without asking git which branch is checked out.
+    if (![...this.records.values()].some((r) => r.path === path)) return undefined;
+    const rec = this.records.get(`${await this.git.branch()}:${path}`);
+    return rec ? this.roomText(rec.room) : undefined;
+  }
+
+  /** The shared index of the workspace (0196, step 14: workspace-index.ts), the core's `workspace-index` service. */
+  readonly workspaceIndex = new WorkspaceIndex(this);
 
   /**
    * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here
@@ -3347,7 +3514,7 @@ export class Host {
         continue;
       }
       await this.writeAtomic(abs, next);
-      if (rec) await this.applyOutside(rec, next, true);
+      if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
       changed.push(path);
     }
     return { changed, left };
@@ -3356,19 +3523,14 @@ export class Host {
   async setTitle(path: string, title: string): Promise<void> {
     const type = this.typeFor(path);
     if (!type?.title) throw new HttpError(400, `${path} is not a document with a title`);
-    const rec = this.records.get(`${await this.git.branch()}:${path}`);
-    if (rec) await this.flushNow(rec);
-    const abs = this.resolvePath(path);
-    const text = await this.readText(abs, path);
-    let next: string;
-    try {
-      next = type.title.write(text, title);
-    } catch (e) {
-      throw new HttpError(400, (e as Error).message);
-    }
-    if (next === text) return;
-    await this.writeAtomic(abs, next);
-    if (rec) await this.applyOutside(rec, next, true);
+    const titled = type.title;
+    await this.editText(path, (text) => {
+      try {
+        return titled.write(text, title);
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
+    });
   }
 
   /**
@@ -3758,12 +3920,7 @@ export class Host {
       history: gitHistory(this.git),
       edited: () => this.editedDocuments(),
       gitDir: () => this.git.gitDir(),
-      liveText: async (p) => {
-        // Most files have no room: answered without asking git which branch is checked out.
-        if (![...this.records.values()].some((r) => r.path === p)) return undefined;
-        const rec = this.records.get(`${await this.git.branch()}:${p}`);
-        return rec ? this.roomText(rec.room) : undefined;
-      },
+      liveText: (p) => this.liveTextOf(p),
       shownText: (p) => this.shownText(p),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       tell: (feature, message, path) => {
@@ -3806,16 +3963,6 @@ export function describeOutcome(outcome: MergeOutcome): string {
   if (n) kept = `; ${n} conflict${n === 1 ? '' : 's'} kept in ${outcome.conflicts.map((c) => c.path).join(', ')}, to choose between in the document`;
   if (outcome.copies.length) kept += `; the other version of ${outcome.copies.length === 1 ? 'a file' : 'some files'} saved as ${outcome.copies.join(', ')}`;
   return kept;
-}
-
-/** A file's bytes, refusing a symbolic link as its last part (where the system can tell). */
-async function readNoFollow(abs: string): Promise<Buffer> {
-  const fh = await open(abs, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
-  try {
-    return await fh.readFile();
-  } finally {
-    await fh.close();
-  }
 }
 
 /** A commit message with its trailers: co-authors (those with an email), then any others, each once. */

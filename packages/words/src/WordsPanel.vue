@@ -96,20 +96,20 @@ function saveDayTarget() {
 </template>
 
 <style>
-.words-panel { display: grid; gap: 16px; padding: 10px 12px; align-content: start; }
-.words-panel section { display: grid; gap: 6px; }
-.words-panel h4 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-.words-panel h5 { margin: 4px 0 0; font-size: 12px; color: var(--muted); font-weight: 600; }
-.words-big { margin: 0; font-size: 22px; font-variant-numeric: tabular-nums; }
-.words-big > span { font-size: 13px; color: var(--muted); }
-.words-today-figures { display: flex; gap: 18px; flex-wrap: wrap; }
-.words-field { display: grid; gap: 3px; }
-.words-field > span { color: var(--muted); font-size: 12px; }
+.words-panel { display: grid; gap: var(--sp-16); padding: var(--sp-10) var(--sp-12); align-content: start; }
+.words-panel section { display: grid; gap: var(--sp-6); }
+.words-panel h4 { margin: 0; font-size: var(--fs-12); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.words-panel h5 { margin: 4px 0 0; font-size: var(--fs-12); color: var(--muted); font-weight: 600; }
+.words-big { margin: 0; font-size: var(--fs-22); font-variant-numeric: tabular-nums; }
+.words-big > span { font-size: var(--fs-13); color: var(--muted); }
+.words-today-figures { display: flex; gap: var(--sp-18); flex-wrap: wrap; }
+.words-field { display: grid; gap: var(--sp-3); }
+.words-field > span { color: var(--muted); font-size: var(--fs-12); }
 .words-field > input { max-width: 10em; }
-.words-progress { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.words-progress { height: 6px; border-radius: var(--r-3); background: var(--border); overflow: hidden; }
 .words-progress > span { display: block; height: 100%; background: var(--accent); }
-.words-about { margin: 0; color: var(--muted); font-size: 12px; }
-.words-table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-.words-table td { padding: 2px 10px 2px 0; }
+.words-about { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.words-table { border-collapse: collapse; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.words-table td { padding: var(--sp-2) var(--sp-10) var(--sp-2) 0; }
 .words-table td + td { text-align: right; color: var(--muted); }
 </style>

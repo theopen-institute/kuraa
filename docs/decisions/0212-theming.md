@@ -97,6 +97,10 @@ times), its corners in some 140. A token for any of them first needs those writt
 and are themed together then. A person who wants larger text throughout meanwhile has the
 platform's zoom (⌘+), which the app follows.
 
+*Since [0196](0196-components-from-elsewhere.md), step 13:* the hold is lifted (the owner: *"Do the sweep now"*):
+the interface's text, corners and inner spacing are written from the page's scale, and a theme 1.3 sets them by
+factors (`ui-text`, `radius`, `density`), with a document's headings (`doc-headings`).
+
 ### 3. Fonts a theme brings
 
 A theme 1.2 may name **font files** for its fonts: `"fontFiles": [{ "family": "Literata", "file":

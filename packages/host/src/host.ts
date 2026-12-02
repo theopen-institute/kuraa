@@ -5,9 +5,9 @@ import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
+import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
-import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
+import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa/session/server';
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
@@ -54,8 +54,9 @@ import { OutsideChanges } from './outside.js';
 import { FollowGit } from './follow-git.js';
 import { Saving } from './saving.js';
 import { RoomOpening } from './room-opening.js';
+import { RoomLife } from './room-life.js';
 import { RoomClosing } from './room-closing.js';
-import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, noteBase, roomKey, RoomTable, startSession, stopTimers, takeLead, type RoomRecord } from './room-records.js';
+import { clearTimers, fileSeen, handOver, leads, moveToSession, noteBase, roomKey, RoomTable, stopTimers, takeLead, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -188,9 +189,6 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-/** Rooms kept warm with nobody in them, at most (Host.scheduleDrop). */
-const MAX_IDLE_ROOMS = 24;
-
 /** How long a device that is to lead a room's session waits for the last commit of the one before (Host.takeOver). */
 const LEAD_WAIT_MS = 10_000;
 
@@ -246,7 +244,7 @@ export class Host {
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.records.at(branch, path),
-    current: (rec) => this.current(rec),
+    current: (rec) => this.life.current(rec),
     closeGone: (rec, to) => this.closing.closeGone(rec, to),
     checkOutside: (rec) => this.outside.checkOutside(rec),
     unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
@@ -276,11 +274,21 @@ export class Host {
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
+  /** Rooms in the relay, from their first client to their session left (room-life.ts): given the host, and these of its own. */
+  private readonly life: RoomLife = new RoomLife(this, {
+    closed: () => this.closed,
+    rooms: () => this.records,
+    relay: () => this.relay,
+    roomCache: () => this.roomCache,
+    writeOwn: (rec, leaving) => this.saving.writeOwn(rec, leaving),
+    saveUnsaved: (rec) => this.saving.saveUnsaved(rec),
+    keepRecord: (rec) => this.opener.keepRecord(rec),
+  });
   /** Rooms opened (room-opening.ts): given the host, and these of its own. */
   private readonly opener: RoomOpening = new RoomOpening(this, {
     relay: () => this.relay,
     rooms: () => this.records,
-    scheduleDrop: (rec) => this.scheduleDrop(rec),
+    scheduleDrop: (rec) => this.life.scheduleDrop(rec),
     roomCache: () => this.roomCache,
     onBranch: () => this.following.onBranch,
     applyOutside: (rec, text) => this.outside.applyOutside(rec, text),
@@ -290,10 +298,10 @@ export class Host {
     closed: () => this.closed,
     rooms: () => this.records,
     relay: () => this.relay,
-    current: (rec) => this.current(rec),
+    current: (rec) => this.life.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
-    featureView: (rec) => this.featureView(rec),
-    parsedOf: (rec, doc) => this.parsedOf(rec, doc),
+    featureView: (rec) => this.life.featureView(rec),
+    parsedOf: (rec, doc) => this.life.parsedOf(rec, doc),
     widened: (rec) => this.reads.widened(rec),
     keepAside: (rec, space) => this.closing.keepAside(rec, space),
     folderGone: (rec) => this.closing.folderGone(rec),
@@ -317,7 +325,7 @@ export class Host {
   private readonly closing: RoomClosing = new RoomClosing(this, {
     rooms: () => this.records,
     relay: () => this.relay,
-    current: (rec) => this.current(rec),
+    current: (rec) => this.life.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
     unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
     removeUnsaved: (key) => this.roomCache.removeUnsaved(key),
@@ -330,7 +338,7 @@ export class Host {
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
     rooms: () => this.records,
     relay: () => this.relay,
-    current: (rec) => this.current(rec),
+    current: (rec) => this.life.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
     roomHere: (path) => this.opener.roomHere(path),
     folderGone: (rec) => this.closing.folderGone(rec),
@@ -341,14 +349,14 @@ export class Host {
   private readonly edits: FileEdits = new FileEdits(this, {
     roomHere: (path) => this.opener.roomHere(path),
     roomAt: (branch, path) => this.records.at(branch, path),
-    current: (rec) => this.current(rec),
+    current: (rec) => this.life.current(rec),
     applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
     applyDoc: (rec, doc, text) => this.outside.applyDoc(rec, doc, text),
   });
   private readonly files: FileList = new FileList(this, {
     facts: () => this.factsCache,
     roomAt: (branch, path) => this.records.at(branch, path),
-    current: (rec) => this.current(rec),
+    current: (rec) => this.life.current(rec),
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
@@ -519,16 +527,16 @@ export class Host {
           color: oneLine(params.get('color') ?? '') || '#888888',
         };
       },
-      load: (room) => this.loadRoom(room),
-      loaded: (room) => this.onRoomLoaded(room),
+      load: (room) => this.life.loadRoom(room),
+      loaded: (room) => this.life.onRoomLoaded(room),
       changed: (room, user) => this.onClientChange(room, user),
-      empty: (room) => this.onRoomEmpty(room),
+      empty: (room) => this.life.onRoomEmpty(room),
       // A room no one is in here stays open, still in its session, until it is dropped (dropMs).
       keep: (room) => {
         const rec = this.records.named(room);
         return !!rec && !rec.releasing && !this.closed;
       },
-      unloaded: (room, state) => this.onRoomUnloaded(room, state),
+      unloaded: (room, state) => this.life.onRoomUnloaded(room, state),
       request: handler,
       upgrade: (req) => upgradeAllowed(req, this.requests),
       // The workspace's change feed (0204), a WebSocket of its own beside the rooms'.
@@ -691,262 +699,14 @@ export class Host {
     return this.opener.room(path, o);
   }
 
-  /**
-   * A room's first client here: the room's session. One another device has
-   * open is joined, from the state of a device in it (peers/rooms.ts); else a
-   * session starts here, from the file as already parsed (or from edits of
-   * this device's not yet written, which meet the others' in git, never in the room).
-   */
-  private async loadRoom(room: string): Promise<RoomSeed | null> {
-    let rec = this.records.named(room);
-    if (!rec) {
-      // After a restart a client may reconnect before asking for the room name.
-      const parts = room.split('|').map(decodeURIComponent);
-      const path = parts[2];
-      if (!path) return null;
-      try {
-        rec = await this.room(path);
-      } catch {
-        return null;
-      }
-      if (rec.room !== room) return null;
-    }
-    this.opener.keepRecord(rec);
-    // A new session: nothing yet done in it by this host's person (0082).
-    rec.mine = new Map();
-    // Moved to another device's session (switchRoom): its state, as it came.
-    if (rec.session && rec.state) {
-      const state = rec.state;
-      rec.state = null;
-      return { state };
-    }
-    const joined = !rec.dirty && this.peers ? await this.peers.rooms.join(roomKey(rec)).catch(() => null) : null;
-    if (this.records.named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
-    if (joined) {
-      joinSession(rec, joined.session, joined.base);
-      this.log(`joined ${rec.path}'s session on another device`);
-      return { state: joined.state };
-    }
-    // What features keep in the room starts from their companions (0082): read first, then made from the document as it is.
-    // (Nothing is waited for where no feature keeps state in rooms: a session starts as it always did.)
-    const seeding = this.features.keepsRoomState() ? await this.features.seedFor(rec.path, rec.keptCompanions ?? undefined).catch((e: unknown) => {
-      this.log(`could not read what features keep beside ${rec.path}: ${(e as Error).message}`);
-      return undefined;
-    }) : undefined;
-    if (this.records.named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
-    startSession(rec);
-    // Afresh, written by a client id of its own: never the state of a session before.
-    const doc = this.current(rec);
-    const state = encodeDoc(doc, seeding?.(rec.type, doc, this.parsedOf(rec, doc)));
-    rec.state = null;
-    // Edits kept from before are now in the room's state, where a feature on seeded from them; else they wait to be written (flushNow).
-    if (seeding) rec.keptCompanions = null;
-    rec.flushedSv = rec.dirty ? null : vectorOf(state);
-    void this.features.emit('open', { path: rec.path });
-    // Made here, from this person's own files: theirs (0082).
-    return { state, own: true };
-  }
-
-  /** A room's document as parsed: its last written text's parse, if it is still that, else parsed anew from it. */
-  private parsedOf(rec: RoomRecord, doc: ReturnType<RoomRecord['type']['parse']>['doc']): ParsedDocument {
-    if (doc === rec.previous.doc) return rec.previous;
-    const text = rec.type.serialize(doc, rec.previous);
-    return text === rec.previous.text ? rec.previous : rec.type.parse(text);
-  }
-
-  /**
-   * What features keep in a room, as it is now, from wherever it is held (the
-   * relay, or the state it is to open or holds unwritten): a copy, so it stays
-   * as the document read with it, whatever is typed meanwhile. Null where no
-   * feature on keeps state in rooms.
-   */
-  private featureView(rec: RoomRecord): FeatureView | null {
-    if (!this.features.keepsRoomState()) return null;
-    const state = this.relay.state(rec.room) ?? rec.state;
-    return state ? featuresOfState(state, rec.type.schema) : null;
-  }
-
-  /**
-   * Rooms open here whose maps for this host's person are not seeded (0082: a
-   * feature turned on while they were open, or a session joined on another
-   * device): seeded now from this person's own files, so what they do there is
-   * written back. Every open room, led here or not: each person's are their
-   * own device's to seed.
-   */
-  async seedOpenRooms(only?: RoomRecord): Promise<void> {
-    for (const rec of only ? [only] : [...this.records.values()]) {
-      if (!this.relay.isOpen(rec.room)) continue;
-      const view = this.relay.features(rec.room, rec.type.schema);
-      const missing = view ? this.features.unseeded(view) : [];
-      if (!missing.length) continue;
-      const seeding = await this.features.seedFor(rec.path, undefined, missing).catch(() => undefined);
-      if (!seeding || !this.relay.isOpen(rec.room)) continue;
-      const doc = this.current(rec);
-      const { person, seed } = seeding(rec.type, doc, this.parsedOf(rec, doc));
-      this.relay.seedFeatures(rec.room, rec.type.schema, person, seed);
-    }
-  }
-
-  /** A room's document is open here (a client came): the other devices are told. */
-  private onRoomLoaded(room: string): void {
-    const rec = this.records.named(room);
-    if (!rec) return;
-    this.peers?.rooms.opened(room);
-    // A session joined from another device: this person's own maps, from their files (0082).
-    if (this.features.keepsRoomState()) void this.seedOpenRooms(rec).catch((e) => this.log(`could not seed your own beside ${rec.path}: ${e}`));
-  }
-
+  /** What is typed in a room, said by the relay (room-life.ts). */
   private onClientChange(room: string, user: PresenceUser | null): void {
-    const rec = this.records.named(room);
-    if (!rec) return;
-    rec.dirty = true;
-    if (user) rec.contributors.set(user.email || user.name, user);
-    // Stopping: what comes now is saved by close (or kept for the next start), never by a wait set going that outlives it.
-    if (this.closed) return;
-    // Written and committed by the device that leads the session (0077); this person's own annotations, by their device (0082).
-    if (!leads(rec)) {
-      if (this.features.keepsRoomState() && !rec.timers.own) rec.timers.own = setTimeout(() => void this.serial(() => this.saving.writeOwn(rec)).catch((e) => this.log(`could not write your own beside ${rec.path}: ${e}`)), this.timings.flushMs);
-      return;
-    }
-    const t = rec.timers;
-    if (t.flush) clearTimeout(t.flush);
-    // A draft's file is made as soon as something is written in it (0097), not after the usual wait from the last edit:
-    // the file list has it while the writing goes on.
-    t.flush = setTimeout(() => void this.serial(() => this.flushNow(rec)).catch((e) => this.log(`flush failed: ${e}`)), rec.draft ? 0 : this.timings.flushMs);
-    if (t.commit) clearTimeout(t.commit);
-    t.commit = setTimeout(() => void this.commitRoom(rec).catch((e) => this.log(`commit failed: ${e}`)), this.timings.idleCommitMs);
-    if (rec.editingSince === null) {
-      rec.editingSince = Date.now();
-      t.max = setTimeout(() => void this.commitRoom(rec).catch((e) => this.log(`commit failed: ${e}`)), this.timings.maxCommitMs);
-    }
+    this.life.onClientChange(room, user);
   }
 
-  private onRoomEmpty(room: string): void {
-    const rec = this.records.named(room);
-    if (!rec) return;
-    // Leaving a file saves it, by the device that leads its session; the room stays open, in its session, a while.
-    if (leads(rec)) {
-      void this.serial(async () => {
-        await this.flushNow(rec);
-        await this.commitNow(rec);
-      }).catch((e) => this.log(`saving on leaving failed: ${e}`));
-    }
-    rec.usedAt = Date.now();
-    this.scheduleDrop(rec);
-  }
-
-  /**
-   * Close a room nobody is in after a while (dropMs). Until then it is kept
-   * warm: still in its session, so opening its file again is at once. At most
-   * MAX_IDLE_ROOMS are kept so; past that, the one used longest ago closes now.
-   */
-  private scheduleDrop(rec: RoomRecord): void {
-    if (this.closed) return;
-    if (rec.timers.drop) clearTimeout(rec.timers.drop);
-    rec.timers.drop = setTimeout(() => this.drop(rec), this.timings.dropMs);
-    const idle = [...this.records.values()].filter((r) => r.timers.drop && !this.relay.clients(r.room));
-    if (idle.length <= MAX_IDLE_ROOMS) return;
-    const oldest = idle.reduce((a, b) => (b.usedAt < a.usedAt ? b : a));
-    clearTimeout(oldest.timers.drop);
-    this.drop(oldest);
-  }
-
-  private drop(rec: RoomRecord): void {
-    rec.timers.drop = undefined;
-    if (this.relay.clients(rec.room) > 0) return;
-    // In a session: it is left first (onRoomUnloaded), then dropped.
-    if (this.relay.isOpen(rec.room)) {
-      rec.releasing = true;
-      this.relay.release(rec.room);
-      return;
-    }
-    this.serial(async () => {
-      // Not if it was taken up again meanwhile.
-      if (this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room) || this.records.get(rec.key) !== rec || rec.timers.drop) return;
-      // Edits still to save (a commit that failed, saving paused): saved now if they can be; if not, kept, and
-      // the room looked at again after a while (0136: it was kept for good, never counted among the rooms kept warm).
-      if (rec.dirty || rec.uncommitted) {
-        try {
-          await this.flushNow(rec);
-          await this.commitNow(rec);
-        } catch {
-          // Said, and tried again (saveFailed).
-        }
-        if (rec.dirty || rec.uncommitted || this.relay.clients(rec.room) > 0 || this.relay.isOpen(rec.room)) {
-          await this.saving.saveUnsaved(rec);
-          return this.dropLater(rec);
-        }
-      }
-      await this.forget(rec);
-    }).catch((e) => this.log(`could not close ${rec.path}'s room: ${e}`));
-  }
-
-  /**
-   * A room nobody is in that could not be closed yet (its edits are not all committed): closed after a
-   * while, when they may be. Not through scheduleDrop: past the most kept warm, that closes the one used
-   * longest ago at once, which this one would be again and again.
-   */
-  private dropLater(rec: RoomRecord): void {
-    if (this.closed || this.records.get(rec.key) !== rec || this.relay.clients(rec.room) > 0) return;
-    if (rec.timers.drop) clearTimeout(rec.timers.drop);
-    rec.usedAt = Date.now();
-    rec.timers.drop = setTimeout(() => this.drop(rec), this.timings.dropMs);
-  }
-
-  /** A room closed for good here: no record of it, nor of edits to keep. */
-  private async forget(rec: RoomRecord): Promise<void> {
-    clearTimers(rec);
-    this.records.forget(rec);
-    await this.roomCache.removeUnsaved(rec.key);
-  }
-
-  /**
-   * A room's document let go of here (dropped): this device has left its
-   * session. If it led it, the room's text is written and committed first; what
-   * another device in it still has is that device's. The session is over here:
-   * its name is not opened again, and the next starts from the file.
-   */
-  private onRoomUnloaded(room: string, state: Uint8Array): void {
-    const rec = this.records.named(room);
-    if (!rec || !rec.session) return;
-    // What it held, for whatever writes it now (stopping: close, which saves every room).
-    rec.state = state;
-    if (this.closed) return;
-    const key = roomKey(rec);
-    const leading = leads(rec);
-    this.records.renew(rec, this.workspace);
-    leaveSession(rec);
-    rec.state = state;
-    if (!leading) rec.dirty = false;
-    void this.serial(async () => {
-      if (leading) {
-        try {
-          await this.flushNow(rec);
-          await this.commitNow(rec);
-        } catch (e) {
-          this.log(`could not save ${rec.path} on leaving it: ${(e as Error).message}`);
-        }
-      } else {
-        // Not led here: this person's own, from the session as it was left (0082).
-        await this.saving.writeOwn(rec, true).catch((e) => this.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
-      }
-      if (!rec.dirty) rec.state = null;
-      this.peers?.rooms.left(key, rec.baseCommit);
-      if (rec.releasing && !this.relay.clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
-      else {
-        if (rec.dirty) await this.saving.saveUnsaved(rec);
-        // Let go of, and not all committed: closed once it is (0136).
-        if (rec.releasing) this.dropLater(rec);
-      }
-    }).catch((e) => this.log(`could not leave ${rec.path}'s session: ${e}`));
-  }
-
-  /** The room's current document: from the relay, or the state it is to open or holds unwritten, or the file as last seen. */
-  private current(rec: RoomRecord) {
-    const live = this.relay.read(rec.room, rec.type.schema);
-    if (live) return live;
-    if (rec.state) return decodeDoc(rec.state, rec.type.schema);
-    return rec.previous.doc;
+  /** Rooms open here whose maps for this host's person are not seeded (0082), seeded now from their own files. */
+  seedOpenRooms(only?: RoomRecord): Promise<void> {
+    return this.life.seedOpenRooms(only);
   }
 
   // -------------------------------------------------------------------------
@@ -1304,7 +1064,7 @@ export class Host {
   /** A room's text as it is now. */
   roomText(name: string): string | undefined {
     const rec = this.records.named(name);
-    return rec && rec.type.serialize(this.current(rec), rec.previous);
+    return rec && rec.type.serialize(this.life.current(rec), rec.previous);
   }
 
   /** The commit a room's text was last based on (where it started, its last commit or a merge brought in). */
@@ -1488,7 +1248,7 @@ export class Host {
       this.relay.broadcast(old, { type: 'reseeded', at: new Date().toISOString(), room: rec.room });
       this.relay.closeRoom(old);
       this.relay.release(old);
-      this.scheduleDrop(rec);
+      this.life.scheduleDrop(rec);
       return true;
     });
   }
@@ -1614,7 +1374,7 @@ export class Host {
       out.push({
         path: rec.path,
         before: await this.textAt('HEAD', rec.path),
-        after: rec.type.serialize(this.current(rec), rec.previous),
+        after: rec.type.serialize(this.life.current(rec), rec.previous),
         people: [...rec.contributors.values()].map((u) => ({ name: u.name, email: u.email })),
       });
     }

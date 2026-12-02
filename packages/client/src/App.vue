@@ -2,7 +2,7 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import { ApiError, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
@@ -19,14 +19,14 @@ import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
 import { useVersions, type Viewing } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
+import { useAppKeys } from './appKeys.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
-import { dialogOpen } from './focus.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel } from './keys.js';
 import { S } from './strings.js';
-import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
+import type { AppProps, EditorStatus, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -292,13 +292,6 @@ const { pageAlone } = usePageAlone({
   view: () => editor.value?.view,
   shown: () => !!path.value && !!type.value,
 });
-// Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
-// to its starting page): once everything on the page has had the key.
-function onBackspace(e: KeyboardEvent) {
-  if (backspaceGoesBack(e)) e.preventDefault();
-}
-onMounted(() => window.addEventListener('keydown', onBackspace));
-onBeforeUnmount(() => window.removeEventListener('keydown', onBackspace));
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
@@ -803,79 +796,28 @@ function toggleHelp() {
   if (helpOpen.value) docMenu.value = null;
 }
 
-// ⌘, (Ctrl+,) opens Settings at what is in front of you; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
-// searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
-const onKey = (e: KeyboardEvent) => {
-  if (e.defaultPrevented) return;
-  const k = (spec: string) => keyMatches(e, spec);
-  if (k(APP_KEYS.menu) && !dialogOpen()) {
-    e.preventDefault();
-    openSettingsHere();
-  } else if (k(APP_KEYS.help) && (helpOpen.value || !dialogOpen())) {
-    e.preventDefault();
-    toggleHelp();
-  } else if (dialogOpen()) {
-    // Keys for the page wait while a dialog is open.
-  } else if (k(APP_KEYS.preferences)) {
-    e.preventDefault();
-    openSettings();
-  } else if (k(APP_KEYS.newDocument)) {
-    e.preventDefault();
-    newDocument();
-  } else if (k(APP_KEYS.navigation) && layoutMount.value && !pageAlone.value) {
-    e.preventDefault();
-    setNavHidden(!navHidden.value);
-  } else if (k(APP_KEYS.beside) && ready.value && !pageAlone.value) {
-    // The pane beside, opened or closed (0192).
-    e.preventDefault();
-    toggleBeside();
-  } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {
-    // Back and forward in the active pane's tab (0192).
-    e.preventDefault();
-    goTab(k(APP_KEYS.back) ? -1 : 1);
-  } else {
-    // A feature's command or panel, by its keys (0082, 0089, 0091).
-    fh.commandKey(e);
-  }
-};
-onMounted(() => {
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('mouseup', onMouseBack);
-  props.shell.onHelp?.(() => {
-    if (!helpOpen.value) toggleHelp();
-  });
-  // The desktop app's own menu: Settings (⌥⌘,) and Open Folder (⌘O) are the page's, as in a browser.
-  props.shell.onPreferences?.(() => {
-    if (!settingsOpen.value) openSettings();
-  });
-  // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
-  props.shell.onOpenFolder?.(() => {
-    if (!dialogOpen()) void openFolder();
-  });
-  // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
-  props.shell.onNewDocument?.(() => {
-    if (!dialogOpen()) newDocument();
-  });
-  // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
-  // is in its release notes, which open in the browser (0143).
-  props.shell.onUpdateReady?.((version, notes) => {
-    // Restart now last, at the right of the notice's buttons; Release notes, if any, at the left.
-    const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => props.shell.restartToUpdate?.(), testid: 'update-restart' }];
-    if (notes && /^https:\/\//i.test(notes)) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
-    notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
-  });
+// The app's keys, a mouse's back and forward buttons, and the desktop app's menu; waiting while a dialog is open
+// (appKeys.ts).
+useAppKeys({
+  shell: () => props.shell,
+  ready,
+  layout,
+  helpOpen,
+  settingsOpen,
+  pageAlone,
+  navigationDrawn: () => !!layoutMount.value,
+  navHidden,
+  setNavHidden,
+  notice,
+  openSettingsHere: () => openSettingsHere(),
+  openSettings: () => openSettings(),
+  toggleHelp,
+  newDocument: () => newDocument(),
+  openFolder: () => openFolder(),
+  toggleBeside: () => toggleBeside(),
+  goTab: (dir, group) => goTab(dir, group),
+  commandKey: (e) => fh.commandKey(e),
 });
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey);
-  window.removeEventListener('mouseup', onMouseBack);
-});
-/** A mouse's own back and forward buttons (0192): in the tab of the pane under it, as a browser's tab goes. */
-function onMouseBack(e: MouseEvent) {
-  if ((e.button !== 3 && e.button !== 4) || !ready.value || dialogOpen()) return;
-  const group = (e.target as Element | null)?.closest?.<HTMLElement>('[data-testid="pane"]')?.dataset.group;
-  e.preventDefault();
-  goTab(e.button === 3 ? -1 : 1, group && layout.value.groups[group] ? group : layout.value.active);
-}
 
 /**
  * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's

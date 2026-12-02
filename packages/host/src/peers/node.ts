@@ -9,7 +9,6 @@
 // with an admin's grant, is in the policy. A device joining is let in only by
 // the link's maker, or by a device the records it is sent show to be in, under
 // the genesis the link names. See docs/decisions/0028-peers.md and 0072.
-import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
@@ -31,7 +30,7 @@ import { belongs, belongsFor } from './topics.js';
 import { checkLink, decodeLink, linkProofFor, linkProven, withoutSecret } from './invite.js';
 import { joinLan } from './lan.js';
 import { addressGroup, listenTcp } from './tcp.js';
-import { recordKey, revokeKeyMessage, shortKey, type MemberRecord } from './records.js';
+import { revokeKeyMessage } from './records.js';
 import { outputRefs } from './outputs.js';
 import { isVersion } from '../selfupdate.js';
 import { heardNewerProtocol, heardRelease, kuraaVersion } from './versions.js';
@@ -43,6 +42,9 @@ import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
+import { Gossip, MAX_HAVE, MAX_RECORDS, digestOf } from './gossip.js';
+// Which records a device holds, as one hash, is gossip.ts's; what peers.ts and the tests import of it from here, still here.
+export { digestOf } from './gossip.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 // How a device is connected here is connections.ts's; what peers.ts imports of it from here, still here.
 export type { Via } from './connections.js';
@@ -151,32 +153,8 @@ export function saidByPeer(x: unknown, max = 200): string {
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;
 
-
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
-
-
-/** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
-export function digestOf(records: MemberRecord[]): string {
-  return createHash('sha256').update([...new Set(records.map(recordKey))].sort().join('\n')).digest('hex');
-}
-
-/** The most records taken from one message, and the most said to be held in a want (0071): a member cannot make every device do unbounded work. */
-const MAX_RECORDS = 5000;
-const MAX_HAVE = 100_000;
-
-/**
- * Asking for records (want), or for policy operations (ops), has this device read every record it holds and send
- * what is asked; a hello saying other records than it holds has it ask in turn, listing all it holds (gossip). A
- * device asks a few times as it connects and after a change to the members; one asking again and again (a want
- * saying it holds nothing, answered with every record each time) would have this one do it without end (0225). So a
- * link's are answered at once ASKS_AT_ONCE at a time, then one each ASK_MS, what it asks meanwhile put together and
- * answered then: nothing asked is left unanswered, only answered once for many.
- */
-const ASKS_AT_ONCE = 8;
-const ASK_MS = 1000;
-/** The most policy operations a link's asks put together wait for (each ops message asks for 100 at the most). */
-const MAX_OPS_WAITING = 1000;
 
 /**
  * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
@@ -189,22 +167,8 @@ const MAX_HELLOS_WAITING = 8;
 const PROOF_EACH_MS = 1_000;
 const PROOF_PER_MINUTE = 60;
 
-/**
- * The records to give a device: all, but the workspace's secret never to a
- * removed one (told it was removed, it must not learn where the others are).
- */
-function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
-  return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
-}
-
-
-
-
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
-
-
-
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */
@@ -228,21 +192,6 @@ export interface NodeEvents {
   unheld?(link: PeerLink, ids: string[]): void;
 }
 
-/** What a link asks (asked): records it lacks, saying which it has (want); operations (ops); this device's asking in turn (gossip). */
-interface Ask {
-  want?: { have: unknown[]; reply: boolean };
-  ops?: string[];
-  gossip?: boolean;
-}
-
-/** What a link asked lately: how many more may be answered at once (one more each ASK_MS), since when, and what waits. */
-interface Asks {
-  tokens: number;
-  at: number;
-  timer: NodeJS.Timeout | null;
-  waiting: Ask & { ops: string[] };
-}
-
 export class PeerNode {
   readonly identity: Identity;
   /** Replaced when a joining node goes on as the workspace's device (becomeMember). */
@@ -253,6 +202,8 @@ export class PeerNode {
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
   readonly bridge: GitBridge;
+  /** Who is in, passed on between devices (gossip.ts). */
+  private readonly gossiping: Gossip;
   /** Who may do what, as the records said when the members last changed (access.ts). */
   private readonly access: Access;
   /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
@@ -301,13 +252,34 @@ export class PeerNode {
   private get hints(): Hints {
     return this.hintsStore.data;
   }
-  /** Records this device has passed on to the devices connected (membersChanged); a device connecting later asks (want). */
-  private readonly told = new Set<string>();
 
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
+    // Who is in, passed on between devices, and what it reaches of this node.
+    this.gossiping = new Gossip({
+      closing: () => this.closing,
+      myKey: () => this.myKey,
+      workspace: () => this.ws.id,
+      links: () => this.links,
+      identity: this.identity,
+      git: () => this.o.git,
+      log: (m) => this.o.log(m),
+      logUnlessClosing: (e) => this.logUnlessClosing(e),
+      isOut: (key) => this.removedKeys.has(key),
+      joining: () => !!this.o.joining,
+      joinedIn: () => this.joinedIn,
+      close: () => this.close(),
+      dial: (key) => this.dial(key),
+      letGo: (link) => this.letGo(link),
+      secretChanged: () => this.secretChanged(),
+      refresh: () => this.refresh(),
+      retopic: () => this.retopic(),
+      heads: () => this.heads(),
+      helloFor: (link, same) => this.helloFor(link, same),
+      members: () => this.events.members?.(),
+    });
     // The topics this device is on, and what choosing them reaches of this node.
     this.announcing = new Announcing({
       swarm: () => this.swarm,
@@ -459,7 +431,7 @@ export class PeerNode {
     if (ws && !this.o.joining) await this.identity.unlinkStale(await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not unlink old invite links: ${e.message}`));
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
     await this.identity.reconcile();
-    for (const r of await this.identity.records()) this.told.add(r.sig);
+    this.gossiping.told(await this.identity.records());
     await this.refresh();
     // Out of the workspace already (removed, or its person taken out): it no longer syncs, so it looks for no one,
     // as when it takes the record of it (takeRecords). Every device would turn it away, for as long as it ran (0138).
@@ -928,7 +900,6 @@ export class PeerNode {
 
   private admitting: Promise<unknown> = Promise.resolve();
 
-
   /** Joining: let in, and in the workspace with its own join (welcomed); before, records saying it is out wait for that. */
   private joinedIn = false;
 
@@ -1211,10 +1182,10 @@ export class PeerNode {
       }
     }
     else if (m.type === 'ops') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.ids)) await this.asked(link, { ops: m.ids.slice(0, 100).filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) });
+      if (link.hello?.workspace === this.ws.id && Array.isArray(m.ids)) await this.gossiping.asked(link, { ops: m.ids.slice(0, 100).filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) });
     }
     else if (m.type === 'want') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.have)) await this.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
+      if (link.hello?.workspace === this.ws.id && Array.isArray(m.have)) await this.gossiping.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
     }
     else if (m.type === 'also') {
       if (Array.isArray(m.entries)) this.tunnels.heardAlso(link, m.entries);
@@ -1253,55 +1224,10 @@ export class PeerNode {
   private readonly turnedAway = new WeakSet<PeerLink>();
   /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
-  /** What each link has asked lately (want, ops, gossip), and what waits to be answered (asked). */
-  private readonly asks = new WeakMap<PeerLink, Asks>();
 
-  /**
-   * A link asked for records (want) or operations (ops), or said other records than this device holds (gossip):
-   * answered at once if it has asked little lately, or else put together with what it asks meanwhile, and answered
-   * once it may (ASKS_AT_ONCE, ASK_MS), in turn with its messages.
-   */
-  private asked(link: PeerLink, ask: Ask): Promise<void> {
-    const now = Date.now();
-    let a = this.asks.get(link);
-    if (!a) this.asks.set(link, (a = { tokens: ASKS_AT_ONCE, at: now, timer: null, waiting: { ops: [] } }));
-    a.tokens = Math.min(ASKS_AT_ONCE, a.tokens + (now - a.at) / ASK_MS);
-    a.at = now;
-    if (!a.timer && a.tokens >= 1) {
-      a.tokens--;
-      return this.answer(link, ask);
-    }
-    const w = a.waiting;
-    // The latest list of what it holds; asked to ask in turn unless every want put together was itself an answer.
-    if (ask.want) w.want = { have: ask.want.have, reply: (w.want?.reply ?? true) && ask.want.reply };
-    if (ask.ops) w.ops = [...new Set([...w.ops, ...ask.ops])].slice(0, MAX_OPS_WAITING);
-    if (ask.gossip) w.gossip = true;
-    if (!a.timer) {
-      const asks = a;
-      asks.timer = setTimeout(() => {
-        asks.timer = null;
-        const waiting = asks.waiting;
-        asks.waiting = { ops: [] };
-        if (this.closing || link.closed) return;
-        link.queue(() => {
-          const at = Date.now();
-          asks.tokens = Math.max(0, Math.min(ASKS_AT_ONCE, asks.tokens + (at - asks.at) / ASK_MS) - 1);
-          asks.at = at;
-          return this.answer(link, waiting);
-        }, (e) => this.logUnlessClosing(e));
-      }, Math.ceil((1 - a.tokens) * ASK_MS));
-      asks.timer.unref();
-    }
-    return Promise.resolve();
-  }
-
-  /** What a link asked, answered (asked). */
-  private async answer(link: PeerLink, ask: Ask): Promise<void> {
-    // Out of the workspace: only its asking for records answered (message), so it learns it is out.
-    const out = this.removedKeys.has(link.key);
-    if (ask.gossip && !out && link.hello) await this.gossip(link, link.hello);
-    if (ask.want) await this.answerWant(link, ask.want.have, ask.want.reply);
-    if (ask.ops?.length && !out) await this.answerOps(link, ask.ops);
+  /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on (gossip.ts, takeRecords). */
+  private takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
+    return this.gossiping.takeRecords(link, records);
   }
 
   private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
@@ -1347,7 +1273,7 @@ export class PeerNode {
       link.spaces = readHeads(h.spaces);
       link.outputs = readOutputs(h.outputs);
       if (h.workspace === this.ws.id && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
-      if (h.workspace === this.ws.id) await this.asked(link, { gossip: true });
+      if (h.workspace === this.ws.id) await this.gossiping.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
       if (JSON.stringify([link.heads, link.spaces]) !== before) this.events.refs?.(link);
       return;
@@ -1450,7 +1376,7 @@ export class PeerNode {
     link.heads = readHeads(h.heads);
     link.spaces = readHeads(h.spaces);
     link.outputs = readOutputs(h.outputs);
-    if (same) await this.asked(link, { gossip: true });
+    if (same) await this.gossiping.asked(link, { gossip: true });
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
     if (same && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
@@ -1555,156 +1481,11 @@ export class PeerNode {
   }
 
   /**
-   * A member said which records it holds (as a hash): if they are not the ones
-   * this device holds, ask for what this one lacks, saying what it has (want).
-   */
-  private async gossip(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
-    const mine = await this.identity.records();
-    if (typeof h.digest === 'string' && h.digest !== digestOf(mine)) link.send({ type: 'want', have: [...new Set(mine.map(shortKey))] });
-  }
-
-  /**
-   * A member asked for the records it lacks: send them. If it has some this one
-   * lacks, ask for those in turn, once (`reply`: this want answers one of this
-   * device's, and is not answered with another, 0071). Records one end takes
-   * and the other never does (a signer one of them does not know yet) are then
-   * asked for again at the next hello, not back and forth for ever.
-   */
-  private async answerWant(link: PeerLink, have: unknown[], reply: boolean): Promise<void> {
-    const theirs = new Set(have.filter((x): x is string => typeof x === 'string'));
-    const mine = await this.identity.records();
-    const lacking = forDevice(mine.filter((r) => !theirs.has(shortKey(r))), link.key, new Set(await this.identity.removed()));
-    if (lacking.length) link.send({ type: 'records', records: lacking });
-    if (reply) return;
-    const known = new Set(mine.map(shortKey));
-    if ([...theirs].some((x) => !known.has(x))) link.send({ type: 'want', have: [...known], reply: true });
-  }
-
-  /**
-   * A device asked for policy operations that commits this one sent name
-   * (gate.ts): those held are sent, and the rest said not to be held here, so
-   * it does not wait for them for ever (peers.ts, knownFrom).
-   */
-  private async answerOps(link: PeerLink, ids: unknown[]): Promise<void> {
-    const asked = new Set(ids.filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)));
-    if (!asked.size) return;
-    const all = (await this.identity.records()).filter((r) => r.kind === 'policy');
-    const byId = new Map(all.map((r) => [r.subject, r]));
-    const held = all.filter((r) => asked.has(r.subject));
-    const unheld = [...asked].filter((id) => !byId.has(id));
-    // With their pasts (0121): the device asking counts an operation as held only with all it descends from.
-    const sent = new Map(held.map((r) => [r.subject, r]));
-    for (let todo = held.flatMap((r) => r.parents ?? []); todo.length && sent.size < 2000;) {
-      const id = todo.pop()!;
-      if (sent.has(id)) continue;
-      const r = byId.get(id);
-      if (!r) continue;
-      sent.set(id, r);
-      todo.push(...(r.parents ?? []));
-    }
-    link.send({ type: 'records', records: [...sent.values()], unheld });
-  }
-
-  /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on. */
-  private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
-    const before = new Set((await this.identity.members()).map((m) => m.key));
-    const stood = this.identity.tooLarge;
-    const taken = await this.identity.takeRecords(records);
-    // Said once (0136): the records offered were not kept.
-    if (this.identity.tooLarge && !stood) this.o.log(`peers: ${this.identity.tooLarge}`);
-    if (!taken.length) return;
-    // Out (0072): dropped, its key revoked, or its person taken out.
-    const removed = new Set(await this.identity.removed());
-    // Joining: the records first say what was (a server taken out, someone invited back), before its own join is
-    // made; whether it is out is said once it is (welcomed).
-    if (removed.has(this.myKey) && this.o.joining && !this.joinedIn) return;
-    if (removed.has(this.myKey)) {
-      this.o.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
-      await this.close();
-      return;
-    }
-    for (const m of await this.identity.members()) {
-      if (before.has(m.key)) continue;
-      this.o.log(`peers: ${m.name} (${m.key.slice(0, 8)}…) is in the workspace`);
-      this.dial(m.key);
-    }
-    for (const k of before) {
-      if (!removed.has(k)) continue;
-      // Told first, as the device that removed it does (Peers.removeDevice): one reached only through this
-      // device would otherwise never hear it is out. Then let go of.
-      const l = this.links.get(k);
-      if (l?.accepted) l.send({ type: 'records', records: forDevice(taken, k, removed) });
-      if (l) this.letGo(l);
-      this.o.log(`peers: ${k.slice(0, 8)}… is out of the workspace`);
-    }
-    for (const r of taken) {
-      const who = (await this.identity.members()).find((m) => m.key === r.by)?.name ?? (r.by === this.myKey ? 'this device' : `${r.by.slice(0, 8)}…`);
-      if (r.kind === 'revoke-link') this.o.log(`peers: ${who} ${r.name === 'used' ? 'let someone in by' : 'revoked'} invite link ${r.subject}`);
-      else if (r.kind === 'link') this.o.log(`peers: ${who} made invite link ${r.subject}`);
-      else if (r.kind === 'secret') this.o.log(`peers: ${who} made the workspace's secret anew`);
-    }
-    if (taken.some((r) => r.kind === 'secret')) await this.secretChanged();
-    await this.membersChanged(link);
-  }
-
-  /**
    * The members changed: tell the other devices (not `except`, which told this
-   * one): the records taken or made here since this device last told them, and
-   * a new hello (which says which records this device holds, so a device still
-   * missing one asks for it).
+   * one) the records taken or made here since, and a new hello (gossip.ts, membersChanged).
    */
-  async membersChanged(except?: PeerLink): Promise<void> {
-    // One run at a time, and one waiting at most: a call while one waits joins it (0099: each member's acknowledgement
-    // of a change comes on its own, and each would have every device told again, M times M hellos). The run waited
-    // for begins after the call, so it holds what the caller changed.
-    if (this.changeWaiting) {
-      if (this.changeWaitingExcept !== except) this.changeWaitingExcept = undefined;
-      return this.changeWaiting;
-    }
-    this.changeWaitingExcept = except;
-    const run = this.changeRunning.catch(() => undefined).then(() => {
-      this.changeWaiting = null;
-      const now = this.changeNow(this.changeWaitingExcept);
-      this.changeRunning = now;
-      return now;
-    });
-    this.changeWaiting = run;
-    return run;
-  }
-
-  private changeWaiting: Promise<void> | null = null;
-  private changeWaitingExcept: PeerLink | undefined;
-  private changeRunning: Promise<void> = Promise.resolve();
-
-  private async changeNow(except?: PeerLink): Promise<void> {
-    await this.refresh();
-    // How much of the policy this device holds, if that changed (0072): its person confirms the removals in it.
-    await this.identity.acknowledge().catch((e: Error) => this.o.log(`peers: could not acknowledge the policy: ${e.message}`));
-    // The secret that counts may be another's now, its maker out (0136).
-    await this.secretChanged();
-    // Links made, revoked or used: announced, or no longer.
-    await this.retopic();
-    const all = await this.identity.records();
-    const fresh = all.filter((r) => !this.told.has(r.sig));
-    for (const r of fresh) this.told.add(r.sig);
-    const removed = new Set(await this.identity.removed());
-    // What every device's hello says alike, read once.
-    const same = {
-      heads: await this.heads(),
-      spaces: await this.o.git.refs(SPACES),
-      outputs: await outputRefs(this.o.git),
-      digest: digestOf(all),
-    };
-    for (const l of this.links.values()) {
-      if (!l.accepted || l === except) continue;
-      const records = forDevice(fresh, l.key, removed);
-      if (records.length && l.hello?.workspace === this.ws.id) l.send({ type: 'records', records });
-      l.send(await this.helloFor(l, same));
-    }
-    // A device out now, taken out here (Peers.removePerson, setRole, a redo) or by records taken: told first, above,
-    // then let go of. Else its link, let in before, stayed open, and it went on fetching and hearing rooms (0072).
-    for (const l of this.links.values()) if (l.accepted && removed.has(l.key)) this.letGo(l);
-    this.events.members?.();
+  membersChanged(except?: PeerLink): Promise<void> {
+    return this.gossiping.membersChanged(except);
   }
 
   /** Let a paired device fetch (transfer.ts, serveGit): on its link, and as the tests ask for it. */

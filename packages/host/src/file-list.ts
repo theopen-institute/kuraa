@@ -1,0 +1,133 @@
+// The file list (0136, 0198): the workspace's files this device holds, each as the list shows it (its type, a document's
+// title and the conflicts it keeps, read from its room where it is open, else from the file, a few at a time), and
+// which document a file belongs to (0082, 0109).
+import { isUtf8 } from 'node:buffer';
+import { existsSync } from 'node:fs';
+import { lstat, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { documentOfFiles, filesFolderOf, shownTypeFor } from '@kuraa/kernel';
+import { present, TREE_READ_MOST } from './files.js';
+import type { Host } from './host.js';
+import { conflictsIn } from './merging.js';
+import type { RoomRecord } from './room-records.js';
+
+/** How many files the file list reads at once. */
+const TREE_READS = 16;
+
+/** A file as the file list shows it (see Host.treeEntry). */
+export interface TreeEntry {
+  path: string;
+  /** Its document type, or null if no type opens it. */
+  type: string | null;
+  /** Documents only: its title, or null if it has none. */
+  title?: string | null;
+  /** Why the app does not open it, when it is a file a type would open (a link, a file not in UTF-8). Its type is then null. */
+  cannotOpen?: string;
+  /** How many conflicts it keeps, when it keeps any. */
+  conflicts?: number;
+  /** A companion (0082): the document it is kept beside, which the file list shows it with. */
+  of?: string;
+}
+
+/** What the file list remembers of a file not open in a room: its title, conflicts and why it cannot open, with when it was read. */
+export type FileFacts = { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null };
+
+/** What the file list is given of the host's own: what it remembers of files, and its rooms. */
+export interface FileListPort {
+  facts(): Map<string, FileFacts>;
+  roomAt(branch: string, path: string): RoomRecord | undefined;
+  current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
+}
+
+/** The workspace's files, as the file list shows them. */
+export class FileList {
+  constructor(private readonly host: Pick<Host, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles' | 'treeEntry'>, private readonly port: FileListPort) {}
+
+  /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds. */
+  async listFiles(): Promise<string[]> {
+    const listed = await this.host.git.files({ others: true });
+    const spaced = this.host.spaces.entries().map(([p]) => p).filter((p) => existsSync(join(this.host.dir, p)));
+    return [...new Set([...listed, ...spaced])].sort();
+  }
+
+  /**
+   * A file as the file list shows it: its type; for a document, its title (null
+   * if it has none); and how many conflicts it keeps, if any. From its open room
+   * if it has one (the live text), else from the file, read again only when it
+   * has changed. Null if the file is gone.
+   */
+  async treeEntry(path: string, branch: string): Promise<TreeEntry | null> {
+    const abs = join(this.host.dir, path);
+    let s;
+    try {
+      s = await lstat(abs);
+    } catch {
+      return null;
+    }
+    // A link (git keeps them as they are) is listed, never opened or read.
+    if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
+    const type = this.host.typeFor(path);
+    // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
+    if (!type) return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null };
+    const entry: TreeEntry = { path, type: type.id };
+    const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
+    let found: { title: string | null; conflicts: number; cannotOpen: string | null };
+    const rec = this.port.roomAt(branch, path);
+    if (rec) found = facts(type.serialize(this.port.current(rec), rec.previous));
+    else {
+      const stamp = `${s.mtimeMs}:${s.size}:${type.id}`;
+      const hit = this.port.facts().get(path);
+      if (hit?.stamp === stamp) found = hit;
+      // Far larger than a document is (0136): listed, never read for its title or conflicts. Every file a type
+      // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
+      else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
+      else {
+        try {
+          const bytes = await readFile(abs);
+          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
+        } catch {
+          // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
+          return entry;
+        }
+        this.port.facts().set(path, { stamp, ...found });
+      }
+    }
+    if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
+    if (type.title) entry.title = found.title;
+    if (found.conflicts) entry.conflicts = found.conflicts;
+    return entry;
+  }
+
+  /** The file list's entries for these paths (every file listed), a few files read at a time (TREE_READS). */
+  async treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
+    const out: (TreeEntry | null)[] = new Array(paths.length).fill(null);
+    let next = 0;
+    const worker = async () => {
+      while (next < paths.length) {
+        const i = next++;
+        out[i] = await this.host.treeEntry(paths[i]!, branch);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));
+    // What was remembered of files no longer listed goes (0136: it was kept as long as the host ran).
+    const listed = new Set(paths);
+    for (const p of this.port.facts().keys()) if (!listed.has(p)) this.port.facts().delete(p);
+    return out.filter((e) => e !== null);
+  }
+
+  /**
+   * The document a path belongs to, if it does: a feature's companion (0082,
+   * `p01.md.annotations/@…`) or one of the document's own files (0109,
+   * `p01.md.files/…`). Such files are shown, counted and compiled as part of
+   * their document, not on their own.
+   */
+  belongsTo(path: string): string | null {
+    return this.host.features.documentOf(path) ?? documentOfFiles(path);
+  }
+
+  /** A document's own files (0109): those in its `.files` folder this device holds. */
+  async filesOfDocument(doc: string): Promise<string[]> {
+    const folder = `${filesFolderOf(doc)}/`;
+    return (await this.host.listFiles()).filter((p) => p.startsWith(folder) && present(this.host.resolvePath(p, { link: 'self' })));
+  }
+}

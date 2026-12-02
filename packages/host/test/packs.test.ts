@@ -1,0 +1,257 @@
+// Devices fetching from each other by packs of Kuraa's own (0227: peers/packs.ts), and what such a pack brings
+// checked as git checks a fetch (peers/objectCheck.ts). Both ends over a pair of streams, through the git program
+// and, where it is built here, libgit2, each with the other.
+import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { duplexPair } from 'node:stream';
+import { libgit } from '@kuraa/git-native';
+import type { Repository } from '../src/repository.js';
+import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
+import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
+import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
+
+const lg = libgit();
+const dirs: string[] = [];
+const opened: Repository[] = [];
+afterEach(() => {
+  for (const r of opened.splice(0)) r.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+let minute = 0;
+function git(dir: string, ...args: string[]): string {
+  const at = `@${1700000000 + 60 * minute++} +0000`;
+  return execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } }).trim();
+}
+
+function repo(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-packs-'));
+  dirs.push(dir);
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.name', 'Ada');
+  git(dir, 'config', 'user.email', 'ada@example.org');
+  // No housekeeping started in the background by the test's own commits, to write while the folder is taken away.
+  git(dir, 'config', 'maintenance.auto', 'false');
+  git(dir, 'config', 'gc.auto', '0');
+  return dir;
+}
+
+function commitFile(dir: string, path: string, text: string, message = `Write ${path}`): string {
+  writeFileSync(join(dir, path), text);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', message);
+  return git(dir, 'rev-parse', 'HEAD');
+}
+
+const kinds = [['program', (d: string) => ProgramRepository.at(d)]] as [string, (d: string) => Repository][];
+if (lg) kinds.push(['libgit2', (d: string) => new LibgitRepository(lg, d, {}, ProgramRepository.at(d))]);
+
+function open(kind: (d: string) => Repository, dir: string): Repository {
+  const r = kind(dir);
+  opened.push(r);
+  return r;
+}
+
+/** One fetch: `from` serves (these hidden), `to` asks. */
+async function exchange(from: Repository, to: Repository, o: { hidden?: string[]; refspecs?: string[]; maxBytes?: number } = {}) {
+  const [asking, serving] = duplexPair();
+  const served = servePack(from, serving, { hidden: o.hidden ?? [] });
+  const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000 });
+  await served;
+  return got;
+}
+
+describe('what a pack brings, checked as git checks a fetch', () => {
+  const id = 'a'.repeat(40);
+  const tree = (...entries: [string, string][]) => Buffer.concat(entries.flatMap(([mode, name]) => [Buffer.from(`${mode} ${name}\0`), Buffer.from(id, 'hex')]));
+
+  it('takes what git writes', () => {
+    expect(treeProblem(tree(['100644', 'a.md'], ['40000', 'b'], ['100755', 'run.sh'], ['120000', 'z']))).toBeNull();
+    // Old histories' modes, let through as git lets them (0136).
+    expect(treeProblem(tree(['100664', 'old.md'], ['040000', 'p']))).toBeNull();
+    expect(commitProblem(Buffer.from(`tree ${id}\nparent ${id}\nauthor Ada <a@x> 1700000000 +0100\ncommitter Ada <a@x> 1700000000 +0100\n\nHi\n`))).toBeNull();
+    // A time zone written oddly, let through as 0136 does.
+    expect(commitProblem(Buffer.from(`tree ${id}\nauthor Ada <a@x> 1700000000 +01\ncommitter Ada <a@x> 1700000000 +01\n\nHi\n`))).toBeNull();
+    expect(gitmodulesProblem(Buffer.from('[submodule "lib"]\n\tpath = lib\n\turl = https://example.org/lib.git\n'))).toBeNull();
+  });
+
+  it('refuses a tree that would write outside its folder, or into .git however it is spelled', () => {
+    for (const name of ['.git', '.GIT', '.git.', '.git ', 'git~1', '.g\u200cit', '..', '.', 'a\\.git', '.git::$INDEX_ALLOCATION']) {
+      expect(treeProblem(tree(['100644', name])), name).not.toBeNull();
+    }
+    expect(treeProblem(tree(['100644', '']))).not.toBeNull();
+    expect(treeProblem(tree(['100644', 'b'], ['100644', 'a']))).toContain('out of order');
+    expect(treeProblem(tree(['100644', 'a'], ['100644', 'a']))).toContain('twice');
+    expect(treeProblem(tree(['120000', '.gitmodules']))).toContain('link');
+    expect(treeProblem(Buffer.from('100644 truncated'))).not.toBeNull();
+  });
+
+  it('refuses a commit git would not write, and a .gitmodules that runs a command', () => {
+    expect(commitProblem(Buffer.from('author Ada <a@x> 1 +0000\n\nHi\n'))).toContain('without a tree');
+    expect(commitProblem(Buffer.from(`tree ${id}\ncommitter Ada <a@x> 1 +0000\n\nHi\n`))).toContain('without an author');
+    expect(commitProblem(Buffer.from(`tree ${id}\nauthor Ada a@x 1 +0000\ncommitter Ada <a@x> 1 +0000\n\n`))).toContain('no email');
+    expect(commitProblem(Buffer.from(`tree ${id}\nauthor Ada <a@x> 0001 +0000\ncommitter Ada <a@x> 1 +0000\n\n`))).toContain('zeros');
+    expect(gitmodulesProblem(Buffer.from('[submodule "x"]\n\turl = --upload-pack=touch /tmp/x\n'))).toContain('dash');
+    expect(gitmodulesProblem(Buffer.from('[submodule "x"]\n\tupdate = !rm -rf ~\n'))).toContain('command');
+    expect(gitmodulesProblem(Buffer.from('[submodule "../../hooks"]\n\tpath = a\n'))).toContain('..');
+  });
+
+  it('hides refs as git\'s transfer.hideRefs: the last that names one decides', () => {
+    const hidden = ['refs/kuraa/peer-spaces/', 'refs/spaces/', '!refs/spaces/abc/'];
+    expect(isHidden('refs/spaces/abc/heads/main', hidden)).toBe(false);
+    expect(isHidden('refs/spaces/def/heads/main', hidden)).toBe(true);
+    expect(isHidden('refs/spaces/abcd/heads/main', hidden)).toBe(true);
+    expect(isHidden('refs/kuraa/peer-spaces/x/a', hidden)).toBe(true);
+    expect(isHidden('refs/heads/main', hidden)).toBe(false);
+  });
+});
+
+for (const [serverKind, server] of kinds) {
+  for (const [clientKind, client] of kinds) {
+    describe(`a pack from ${serverKind} taken by ${clientKind}`, () => {
+      it('brings their branches and the spaces this person may read, and nothing a hidden space alone holds', async () => {
+        const a = repo();
+        const first = commitFile(a, 'notes.md', '# Notes\n');
+        const second = commitFile(a, 'more.md', 'More.\n');
+        // Two spaces: one this person may read, one not, each with a file only it holds.
+        git(a, 'checkout', '-q', '-b', 'open');
+        const readable = commitFile(a, 'open.md', 'For everyone who may read it.\n');
+        git(a, 'checkout', '-q', 'main');
+        git(a, 'checkout', '-q', '-b', 'shut');
+        const shut = commitFile(a, 'secret.md', 'Nobody else.\n');
+        const secretBlob = git(a, 'rev-parse', 'HEAD:secret.md');
+        git(a, 'checkout', '-q', 'main');
+        git(a, 'update-ref', 'refs/spaces/abc/heads/main', readable);
+        git(a, 'update-ref', 'refs/spaces/def/heads/main', shut);
+        git(a, 'branch', '-q', '-D', 'open', 'shut');
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        const r = await exchange(from, to, { hidden: ['refs/kuraa/peer-spaces/', 'refs/spaces/', '!refs/spaces/abc/'] });
+        expect(r).toEqual({ ok: true, said: '' });
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(second);
+        expect(git(b, 'rev-parse', 'refs/kuraa/peer-spaces/laptop/abc/heads/main')).toBe(readable);
+        expect(git(b, 'for-each-ref', 'refs/kuraa/peer-spaces/laptop/def/')).toBe('');
+        expect(() => git(b, 'cat-file', '-e', shut)).toThrow();
+        expect(() => git(b, 'cat-file', '-e', secretBlob)).toThrow();
+        expect(git(b, 'cat-file', '-p', `${first}:notes.md`)).toBe('# Notes');
+        expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
+      it('sends again only what is new, and takes away what they no longer have', async () => {
+        const a = repo();
+        commitFile(a, 'notes.md', '# Notes\n');
+        git(a, 'branch', 'gone');
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        expect((await exchange(from, to)).ok).toBe(true);
+        expect(git(b, 'for-each-ref', '--format=%(refname)', 'refs/remotes/laptop/').split('\n')).toEqual(['refs/remotes/laptop/gone', 'refs/remotes/laptop/main']);
+        const objects = (dir: string) => Number(/^count: (\d+)/m.exec(git(dir, 'count-objects', '-v'))![1]) + Number(/^in-pack: (\d+)/m.exec(git(dir, 'count-objects', '-v'))![1]);
+        const before = objects(b);
+        const next = commitFile(a, 'later.md', 'Later.\n');
+        git(a, 'branch', '-q', '-D', 'gone');
+        expect((await exchange(from, to)).ok).toBe(true);
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(next);
+        expect(git(b, 'for-each-ref', 'refs/remotes/laptop/gone')).toBe('');
+        // A commit, its tree and the new file: not the history again.
+        expect(objects(b) - before).toBe(3);
+        // Nothing new: nothing sent, nothing changed.
+        expect((await exchange(from, to)).ok).toBe(true);
+        expect(objects(b) - before).toBe(3);
+      });
+
+      it('counts as had only what their refs reach: a commit hidden from this device neither cuts the pack nor is answered about', async () => {
+        const a = repo();
+        commitFile(a, 'notes.md', '# Notes\n');
+        git(a, 'checkout', '-q', '-b', 'shut');
+        const shut = commitFile(a, 'secret.md', 'Nobody else.\n');
+        git(a, 'checkout', '-q', 'main');
+        git(a, 'update-ref', 'refs/spaces/def/heads/main', shut);
+        git(a, 'branch', '-q', '-D', 'shut');
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        // This device claims the hidden commit (as if it had learned its id): the answer is as if it had not.
+        await to.setRef('refs/heads/main', await to.writeCommit({ tree: await to.emptyTree(), parents: [], message: 'Mine\n' }));
+        const [asking, serving] = duplexPair();
+        const served = servePack(from, serving, { hidden: ['refs/spaces/', 'refs/kuraa/peer-spaces/'] });
+        const frame = (v: unknown) => {
+          const json = Buffer.from(JSON.stringify(v));
+          const head = Buffer.alloc(4);
+          head.writeUInt32BE(json.length);
+          return Buffer.concat([head, json]);
+        };
+        asking.end(frame({ want: ['refs/heads/', 'refs/spaces/'], have: [shut] }));
+        const chunks: Buffer[] = [];
+        for await (const c of asking) chunks.push(c as Buffer);
+        await served;
+        const all = Buffer.concat(chunks);
+        const header = JSON.parse(all.subarray(4, 4 + all.readUInt32BE(0)).toString());
+        expect(Object.keys(header.refs)).toEqual(['refs/heads/main']);
+        const pack = all.subarray(4 + all.readUInt32BE(0));
+        expect(pack.length).toBe(header.size);
+        // The whole of main (its commit, tree and file): the hidden commit, which reaches it, not taken for had.
+        expect(pack.subarray(0, 4).toString()).toBe('PACK');
+        expect(pack.readUInt32BE(8)).toBe(3);
+      });
+
+      it('keeps a small pack as objects of their own and a large one as a pack, as git\'s fetch does', async () => {
+        const a = repo();
+        commitFile(a, 'notes.md', '# Notes\n');
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        const packs = () => readdirSync(join(b, '.git', 'objects', 'pack')).filter((f) => f.endsWith('.pack')).length;
+        expect((await exchange(from, to)).ok).toBe(true);
+        expect(packs()).toBe(0);
+        expect(git(b, 'cat-file', '-p', 'refs/remotes/laptop/main:notes.md')).toBe('# Notes');
+        // A hundred files and more: a pack.
+        for (let i = 0; i < 120; i++) writeFileSync(join(a, `scene-${i}.md`), `Scene ${i}.\n`);
+        git(a, 'add', '-A');
+        git(a, 'commit', '-q', '-m', 'Many');
+        expect((await exchange(from, to)).ok).toBe(true);
+        expect(packs()).toBe(1);
+        expect(git(b, 'cat-file', '-p', 'refs/remotes/laptop/main:scene-119.md')).toBe('Scene 119.');
+        expect(readdirSync(join(b, '.git', 'objects')).filter((f) => f.startsWith('incoming-'))).toEqual([]);
+      });
+
+      it('takes nothing larger than there is room for, and sets no ref', async () => {
+        const a = repo();
+        commitFile(a, 'big.md', randomBytes(150_000).toString('base64'));
+        const b = repo();
+        const r = await exchange(open(server, a), open(client, b), { maxBytes: 1000 });
+        expect(r.ok).toBe(false);
+        expect(r.said).toContain('room');
+        expect(git(b, 'for-each-ref', 'refs/remotes/')).toBe('');
+      });
+
+      it('refuses a pack holding what git would refuse, and sets no ref to it', async () => {
+        const a = repo();
+        commitFile(a, 'notes.md', '# Notes\n');
+        // A tree with an entry named .git, made as only a hostile device would.
+        const blob = git(a, 'hash-object', '-w', '--stdin');
+        const bad = execFileSync('git', ['hash-object', '-t', 'tree', '-w', '--literally', '--stdin'], {
+          cwd: a,
+          input: Buffer.concat([Buffer.from('100644 .git\0'), Buffer.from(blob, 'hex')]),
+        }).toString().trim();
+        const evil = git(a, 'commit-tree', bad, '-p', 'HEAD', '-m', 'Evil');
+        git(a, 'update-ref', 'refs/heads/main', evil);
+        const b = repo();
+        const r = await exchange(open(server, a), open(client, b));
+        expect(r.ok).toBe(false);
+        expect(r.said).toContain('.git');
+        expect(git(b, 'for-each-ref', 'refs/remotes/')).toBe('');
+        // Nothing of it kept (0136): not the tree, nor its commit, nor the folder it was held in.
+        expect(() => git(b, 'cat-file', '-e', bad)).toThrow();
+        expect(() => git(b, 'cat-file', '-e', evil)).toThrow();
+        expect(readdirSync(join(b, '.git', 'objects')).filter((f) => f.startsWith('incoming-'))).toEqual([]);
+      });
+    });
+  }
+}

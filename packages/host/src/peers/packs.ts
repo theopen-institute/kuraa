@@ -1,0 +1,224 @@
+// Devices fetching from each other with packs Kuraa makes and takes itself (0227), over the git streams their
+// link already has (`kuraa-pack`, beside `git-upload-pack`): no git started on either side, no helper, no local
+// socket. A phone's only way (iOS starts no programs); a computer's where it says so (KURAA_PEER_PACKS=1), else
+// git's fetch as before.
+//
+//   asking:   a frame { want: ref prefixes, have: commits it has }; it keeps its end open until it has read all,
+//             then closes the stream (closed first by the serving end, what was not yet read would be lost)
+//   serving:  a frame { refs: name → commit, those of the prefixes it may give that person; size }, then the pack
+//
+// A frame is four bytes of length (big-endian), then that much JSON. The serving device gives only refs its
+// person may read (hidden as git's transfer.hideRefs would hide them), a pack of only what those reach, and counts
+// as had only commits those reach: what is hidden is neither sent nor answered about. The asking device takes a pack
+// no larger than it said it has room for, checks what it reaches as git would (objectCheck.ts), and only then sets
+// its refs: those named, and none left that the other no longer has (as a fetch with --prune).
+import type { Duplex } from 'node:stream';
+import type { Ref, RefUpdate, Repository } from '../repository.js';
+import { checkReached } from './objectCheck.js';
+
+export const PACK_SERVICE = 'kuraa-pack';
+/** What a pack stream says it is, beside its service (the link passes it as git's protocol, letters and digits). */
+export const PACK_VERSION = 'packs=1';
+
+const ID = /^[0-9a-f]{40}$/;
+const MAX_FRAME = 4 * 1024 * 1024;
+/** The most commits a device says it has: the tips of its refs for what it asks, and its branches. */
+const MAX_HAVES = 128;
+/** The most ref prefixes it asks for. */
+const MAX_WANTS = 16;
+
+function frame(value: unknown): Buffer {
+  const json = Buffer.from(JSON.stringify(value), 'utf8');
+  const head = Buffer.alloc(4);
+  head.writeUInt32BE(json.length);
+  return Buffer.concat([head, json]);
+}
+
+/** A stream read a frame, then the rest, as they come. */
+class Reader {
+  private buffered = Buffer.alloc(0);
+  private readonly it: AsyncIterator<Buffer>;
+  private done = false;
+
+  /** `heard`: called as each piece comes (to know the stream is not idle). */
+  constructor(stream: Duplex, private readonly heard: () => void = () => undefined) {
+    this.it = stream[Symbol.asyncIterator]();
+  }
+
+  private async more(): Promise<boolean> {
+    if (this.done) return false;
+    const r = await this.it.next();
+    if (r.done) {
+      this.done = true;
+      return false;
+    }
+    this.heard();
+    this.buffered = Buffer.concat([this.buffered, r.value as Buffer]);
+    return true;
+  }
+
+  async frame(): Promise<unknown> {
+    while (this.buffered.length < 4) if (!(await this.more())) throw new Error('the stream ended before its frame');
+    const length = this.buffered.readUInt32BE(0);
+    if (length > MAX_FRAME) throw new Error('a frame too large');
+    while (this.buffered.length < 4 + length) if (!(await this.more())) throw new Error('the stream ended in its frame');
+    const json = this.buffered.subarray(4, 4 + length).toString('utf8');
+    this.buffered = this.buffered.subarray(4 + length);
+    return JSON.parse(json);
+  }
+
+  /** Exactly `size` bytes more, as they come; an error where the stream ends short, or goes on past them. */
+  async *bytes(size: number): AsyncGenerator<Buffer> {
+    let left = size;
+    while (left > 0) {
+      if (!this.buffered.length && !(await this.more())) throw new Error(`the pack ended ${left} bytes short`);
+      const piece = this.buffered.subarray(0, left);
+      this.buffered = this.buffered.subarray(piece.length);
+      left -= piece.length;
+      yield piece;
+    }
+    if (this.buffered.length || (await this.more())) throw new Error('more came than the pack');
+  }
+}
+
+/** Whether git would hide a ref by these (transfer.hideRefs): the last that names it, or a folder of it, decides; `!` shows. */
+export function isHidden(name: string, hidden: string[]): boolean {
+  for (let i = hidden.length - 1; i >= 0; i--) {
+    const h = hidden[i]!;
+    const shown = h.startsWith('!');
+    const prefix = shown ? h.slice(1) : h;
+    const base = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
+    if (name === base || name.startsWith(`${base}/`)) return !shown;
+  }
+  return false;
+}
+
+/** A refspec as fetch takes it (`+refs/heads/*:refs/remotes/laptop/*`), as two prefixes. */
+export function prefixesOf(refspec: string): { from: string; to: string } {
+  const m = /^\+?(refs\/[^:*]*)\*:(refs\/[^:*]*)\*$/.exec(refspec);
+  if (!m) throw new Error(`A refspec packs do not take: ${refspec}`);
+  return { from: m[1]!, to: m[2]! };
+}
+
+/**
+ * Serve a device's fetch (it asked on `stream`): the refs of the prefixes it wants that `hidden` does not hide, and
+ * a pack of what they reach less what it has (as far as this device can tell from them). Settles when it is done.
+ */
+export async function servePack(repo: Repository, stream: Duplex, o: { hidden: string[] }): Promise<void> {
+  const reader = new Reader(stream);
+  try {
+    const ask = (await reader.frame()) as { want?: unknown; have?: unknown };
+    const want = Array.isArray(ask.want) ? ask.want.filter((w): w is string => typeof w === 'string' && /^refs\/[A-Za-z0-9._/-]*\/$/.test(w)).slice(0, MAX_WANTS) : [];
+    const have = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
+    const refs: Ref[] = want.length ? (await repo.refs(...want)).filter((r) => !isHidden(r.name, o.hidden)) : [];
+    const tips = [...new Set(refs.map((r) => r.oid))];
+    // A have counts only where it is one of these commits or reached by one (its merge base with them is itself):
+    // the device learns nothing of commits hidden from it, and the pack is never cut by them.
+    const counted: string[] = [];
+    for (const h of have) {
+      if (tips.includes(h) || (tips.length && (await repo.mergeBases(h, tips)).includes(h))) counted.push(h);
+    }
+    const fresh = tips.filter((t) => !counted.includes(t));
+    const pack = fresh.length ? await repo.packFor(fresh, counted) : Buffer.alloc(0);
+    stream.write(frame({ refs: Object.fromEntries(refs.map((r) => [r.name, r.oid])), size: pack.length }));
+    // Done once sent (the asking end closes the stream once it has read it all).
+    await new Promise<void>((done) => {
+      stream.once('finish', done).once('close', done);
+      stream.end(pack);
+    });
+  } catch (e) {
+    if (!stream.destroyed) stream.end(frame({ error: (e as Error).message.slice(0, 500) }));
+  }
+}
+
+export interface PackFetch {
+  /** As fetch's refspecs: `+<theirs>*:<mine>*`, each forced, each pruned. */
+  refspecs: string[];
+  /** The most it may bring, in bytes (0121: never past the room on the disk). */
+  maxBytes: number;
+  /** Stopped after this long, whatever it is doing; or once nothing has come for `idleMs`. */
+  timeoutMs?: number;
+  idleMs?: number;
+  /** How it goes, said as it goes. */
+  onProgress?(said: string): void;
+}
+
+/** Fetch from a device over `stream` (opened for PACK_SERVICE): its refs of the refspecs, and what they reach that is not here. */
+export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch): Promise<{ ok: boolean; said: string }> {
+  const specs = o.refspecs.map(prefixesOf);
+  let timer: NodeJS.Timeout | undefined;
+  let idle: NodeJS.Timeout | undefined;
+  const stop = (why: string) => stream.destroy(new Error(why));
+  if (o.timeoutMs) timer = setTimeout(() => stop(`no pack within ${Math.round(o.timeoutMs! / 1000)} s`), o.timeoutMs);
+  const quiet = () => {
+    if (!o.idleMs) return;
+    clearTimeout(idle);
+    idle = setTimeout(() => stop(`nothing came for ${Math.round(o.idleMs! / 1000)} s`), o.idleMs);
+  };
+  quiet();
+  try {
+    // What this device has of theirs already, then its own branches: the commits it says it has.
+    const mine = await repo.refs(...specs.map((s) => s.to), 'refs/heads/');
+    const have = [...new Set(mine.map((r) => r.oid))].slice(0, MAX_HAVES);
+    stream.write(frame({ want: specs.map((s) => s.from), have }));
+    const reader = new Reader(stream, quiet);
+    const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown };
+    if (typeof said.error === 'string') return { ok: false, said: `the other device said: ${said.error}` };
+    const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;
+    if (size < 0 || !said.refs || typeof said.refs !== 'object') return { ok: false, said: 'the other device answered with no pack' };
+    // Only refs of what was asked, each to a commit.
+    const theirs = Object.entries(said.refs as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string' && ID.test(e[1]) && specs.some((s) => e[0].startsWith(s.from)) && !/(^|\/)\.\.?(\/|$)|\/\//.test(e[0]));
+    if (size > o.maxBytes) {
+      stream.destroy();
+      return { ok: false, said: `the pack is ${size} bytes, more than the ${o.maxBytes} there is room for` };
+    }
+    const tips = [...new Set(theirs.map(([, oid]) => oid))];
+    const known = have.filter((h) => !tips.includes(h));
+    if (size) {
+      let got = 0;
+      const progress = async function* (chunks: AsyncIterable<Buffer>) {
+        for await (const c of chunks) {
+          got += c.length;
+          o.onProgress?.(`Receiving objects: ${Math.floor((got / size) * 100)}% (${(got / 1024 / 1024).toFixed(1)} MiB)`);
+          yield c;
+        }
+      };
+      // Taken in apart, and checked there (what the new tips reach that this device had no ref to): kept only if
+      // sound, else nothing of it is (quarantine.ts).
+      const held = await repo.quarantine();
+      try {
+        await held.repo.takePack(progress(reader.bytes(size)));
+        const problem = await checkReached(held.repo, tips, known);
+        if (problem) return { ok: false, said: `refused what the other device sent: ${problem}` };
+        await held.keep();
+      } finally {
+        await held.drop();
+      }
+    } else {
+      // Nothing new came: what they name is here already, and checked as anything new would be.
+      const problem = tips.length ? await checkReached(repo, tips, known) : null;
+      if (problem) return { ok: false, said: `refused what the other device sent: ${problem}` };
+    }
+    // Each of theirs where it goes here, and none left there that they no longer have.
+    const next = new Map<string, string>();
+    for (const [name, oid] of theirs) {
+      const s = specs.find((x) => name.startsWith(x.from))!;
+      next.set(s.to + name.slice(s.from.length), oid);
+    }
+    const now = await repo.refs(...specs.map((s) => s.to));
+    const updates: RefUpdate[] = [];
+    for (const [name, oid] of next) if (!now.some((r) => r.name === name && r.oid === oid)) updates.push({ name, oid });
+    for (const r of now) if (!next.has(r.name)) updates.push({ name: r.name, oid: null });
+    await repo.setRefs(updates);
+    // git's housekeeping where due, as git's fetch does when it is done: else nothing here would gather the packs
+    // that fetches bring, and the next git that does would do it unasked, at any time.
+    if (size) await repo.tidy();
+    return { ok: true, said: '' };
+  } catch (e) {
+    return { ok: false, said: (e as Error).message };
+  } finally {
+    clearTimeout(timer);
+    clearTimeout(idle);
+    if (!stream.destroyed) stream.destroy();
+  }
+}

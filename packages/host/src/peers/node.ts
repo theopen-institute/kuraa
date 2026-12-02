@@ -22,7 +22,9 @@ import { stat, statfs } from 'node:fs/promises';
 import { pipeline, type Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import { gitPath } from '../git.js';
-import type { Ref, Repository } from '../repository.js';
+import { NotHere, type Ref, type Repository } from '../repository.js';
+import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
+import { LibgitRepository } from '../repositoryLibgit.js';
 import { GitBridge } from './bridge.js';
 import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
@@ -1491,6 +1493,8 @@ export class PeerNode {
       merges: this.o.merges ?? '',
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
       ...(paired ? { heads: same?.heads ?? (await this.heads()) } : {}),
+      // That it serves packs of its own (packs.ts, 0227).
+      ...(paired ? { packs: 1 } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.spaceHeads(link.key, same?.spaces) } : {}),
       ...(paired ? { outputs: same?.outputs ?? (await outputRefs(this.o.git)) } : {}),
@@ -2100,15 +2104,19 @@ export class PeerNode {
   /** Let a paired device fetch: `git upload-pack`, nothing that writes; no space its person may not read (0066). */
   private serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     // Not for a device out since it was let in (isOut), while it is let go of.
-    if (!link.accepted || this.removedKeys.has(link.key) || service !== 'git-upload-pack') return void stream.destroy();
+    if (!link.accepted || this.removedKeys.has(link.key) || (service !== 'git-upload-pack' && service !== PACK_SERVICE)) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
     // Protocol v0 whatever the device asks for (uploadPackArgs): its GIT_PROTOCOL is not passed on.
     void protocol;
     this.uploads.set(link.key, running + 1);
-    // Protocol v0, the refs it may not fetch hidden, and fetching by id refused (repositoryProgram.ts, uploadPackArgs).
-    void this.o.git.serveFetch(stream, { hidden: this.hiddenRefs(link.key) }).finally(() => {
+    // A pack of Kuraa's own (packs.ts): the refs it may not fetch hidden as git hides them, nothing they alone reach
+    // sent. Else git's: protocol v0, the refs hidden, fetching by id refused (repositoryProgram.ts, uploadPackArgs).
+    const serving = service === PACK_SERVICE
+      ? servePack(this.o.git, stream, { hidden: this.hiddenRefs(link.key) })
+      : this.o.git.serveFetch(stream, { hidden: this.hiddenRefs(link.key) });
+    void serving.catch((e: Error) => this.logUnlessClosing(e)).finally(() => {
       const left = (this.uploads.get(link.key) ?? 1) - 1;
       if (left > 0) this.uploads.set(link.key, left);
       else this.uploads.delete(link.key);
@@ -2214,15 +2222,35 @@ export class PeerNode {
       return false;
     }
     this.lowOnSpace = false;
-    // Every object checked as git checks what it is handed where asked (0136; repositoryProgram.ts, CHECK_OBJECTS).
-    const r = await this.o.git.fetch(remote, refspecs, {
-      checkObjects: true,
-      env: { PATH: gitPath(this.bridge.binDir) },
-      ...(progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 }),
-    });
+    const timing = progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 };
+    const link = await this.packLink(remote);
+    // Every object checked as git checks what it is handed where asked (0136): by git (repositoryProgram.ts,
+    // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
+    const r = link
+      ? await fetchPack(this.o.git, link.openGit(PACK_SERVICE, PACK_VERSION), { refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing })
+      : await this.o.git.fetch(remote, refspecs, { checkObjects: true, env: { PATH: gitPath(this.bridge.binDir) }, ...timing }).catch((e: Error) => {
+        if (e instanceof NotHere) return { ok: false, said: `this device fetches only by packs, which ${remote} does not serve: update kuraa there` };
+        throw e;
+      });
     if (!r.ok && !this.closing) this.o.log(`peers: fetching from ${remote} failed: ${r.said}`);
     if (r.ok) this.lastFetch = Date.now();
     return r.ok;
+  }
+
+  /**
+   * The link to fetch from a device over by packs of Kuraa's own (packs.ts), or null for git's fetch: where the device
+   * serves them, and this one fetches so (KURAA_PEER_PACKS=1), or must (its git cannot fetch: a phone's).
+   */
+  private async packLink(remote: string): Promise<PeerLink | null> {
+    const member = (await this.identity.remotes()).find((m) => m.name === remote);
+    const link = member ? this.links.get(member.key) : undefined;
+    if (!link?.accepted || link.hello?.packs !== 1) return null;
+    return process.env.KURAA_PEER_PACKS === '1' || !(await this.gitFetches()) ? link : null;
+  }
+
+  /** Whether this device's git fetches (the git program), or only takes packs (libgit2 alone: a phone). */
+  private async gitFetches(): Promise<boolean> {
+    return !(this.o.git instanceof LibgitRepository) || this.o.git.program !== null;
   }
 
   /** Something that went wrong in the background, logged; not once this device is closing (what it worked on may be gone). */
@@ -2260,6 +2288,9 @@ export class PeerNode {
     }
     for (const t of this.dialling.values()) clearTimeout(t);
     for (const link of this.links.values()) link.close();
+    // Fetches under way end with their links: waited for, so none goes on writing (a pack taken in, its quarantine
+    // taken away) once this device is closed.
+    await Promise.allSettled([...this.fetches.values()]);
     await this.releaseRelay?.();
     await this.swarm?.destroy();
     await this.bridge.close();

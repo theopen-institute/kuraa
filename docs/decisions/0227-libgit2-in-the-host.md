@@ -55,9 +55,49 @@ module does not load). It answers itself:
 What it does not answer yet it asks the git program, where the computer has it, and says it cannot
 (`NotHere`) where not: settings and remotes, the working tree and index (status, staging, a tree of
 the working tree's files, checkouts), a log of some paths or by its messages, renames found by
-likeness, a zip, the network and serving other devices. Each is for later in 0221: the working tree
-and settings for a phone of its own, packs exchanged over the peer channel for fetches between
-devices.
+likeness, a zip, the network and serving other devices with git's own fetch. Each is for later in 0221:
+the working tree and settings for a phone of its own.
+
+## Devices fetching by packs of Kuraa's own
+
+Until now a device fetched from another through git: its `git fetch` started a helper Kuraa writes
+(`git-remote-kuraa`), which reached the host over a local socket with a token, which passed git's
+protocol over the link to the other device, where a `git upload-pack` answered; Kuraa carried the bytes,
+and hid what a person may not read by telling `upload-pack` which refs to hide. A phone can do none of
+that: iOS starts no programs.
+
+Now a device may fetch over a stream of its own on the same link (`kuraa-pack`, beside
+`git-upload-pack`; `peers/packs.ts`), with nothing started on either side:
+
+- **The asking device** says which refs it wants (the same as its fetch's refspecs: branches, the
+  spaces it may read, run outputs) and which commits it has (the tips of its refs for them, and its
+  branches).
+- **The serving device** answers with the refs of those that its person may read, hidden as git's
+  `transfer.hideRefs` hides them (the last rule that names a ref decides), and a pack of what they reach
+  less what the asking device has (`Repository.packFor`: libgit2's pack builder, or `git pack-objects`).
+  A commit the asking device says it has counts only where those refs reach it: a commit hidden from it
+  neither cuts the pack nor is answered about. At most four at once for a device, as `upload-pack`s.
+- **The asking device** takes no pack larger than it said it has room for (0121, before a byte of it is
+  read), takes it in apart from its objects (`Repository.quarantine`, `quarantine.ts`: a repository of
+  its own beside them that sees them too, as git's quarantine), checks there everything the new refs
+  reach that it had no ref to, as git checks a fetch (0136; `peers/objectCheck.ts`: a tree entry
+  naming `.git` however a file system spells it, or `..`; a tree out of order or with a name twice; a
+  commit git would not write; a `.gitmodules` that runs a command; and as 0136, an old history's odd
+  file modes, time zones and dates let through), and only then keeps the pack and sets its refs, in one
+  transaction, those named and none left that the other no longer has (as `--prune`). A pack that fails
+  is dropped whole: nothing of it is kept.
+- **Kept as git's fetch keeps what it brings:** a pack of fewer than 100 objects as objects of their own
+  (git's `fetch.unpackLimit`; `Repository.unpack`: `git unpack-objects`, or each object written by
+  libgit2), a larger one as the pack; then git's housekeeping where due (`Repository.tidy`, `gc --auto`),
+  as a fetch runs it when it is done. Without them, every small fetch left a pack of its own, and the
+  next git that ran (a fast-forward) started housekeeping in the background to gather them, again and
+  again, at any moment: found by tests whose folders it was still writing in as they were taken away.
+
+Every device now says in its hello, to a paired device, that it serves packs (`packs: 1`): an older
+device does not read the field, so no `PROTOCOL` change. A device fetches by packs from a device that
+serves them where it is told to (`KURAA_PEER_PACKS=1`) or must (its git cannot fetch: libgit2 alone, a
+phone's); else by git's fetch, as before. Git's way stays: for devices on an older Kuraa, and for
+`git fetch <device>` on the command line.
 
 ## Tested and measured
 
@@ -67,7 +107,20 @@ devices.
 - The host's whole suite with `KURAA_GIT=libgit2`: 2,250 passed of 2,253; the three that did not were
   tests that reached for the git program behind the repository, now through it, and the component kit,
   which carries the host but not libgit2 and is now run without `KURAA_GIT`.
-- CI runs the suite again with `KURAA_GIT=libgit2` (check.yml, `libgit2`), building es-git first.
+- CI runs the suite again with `KURAA_GIT=libgit2` and `KURAA_PEER_PACKS=1` (check.yml, `libgit2`),
+  building es-git first.
+- `packs.test.ts`: a fetch by packs between every pair of the two gits, serving and asking: a space
+  the person may not read neither named nor sent (nor the file only it holds); a second fetch sends
+  only what is new (a commit, its tree, its file) and takes away a branch gone; a commit hidden from the
+  asking device, claimed as had, changes nothing; a pack larger than the room refused before it is
+  read; a pack with a tree naming `.git` refused, no ref set, nothing of it left. And the object check
+  alone, case by case.
+- `peers.test.ts`: two devices, paired, bring each other's work in by packs, and no `git upload-pack`
+  runs. The integration suite fetching by packs throughout passes, through the git program and through
+  libgit2. What it found, fixed: the serving end closing the stream before the asking end had read it
+  all (the asking end now closes it); a device's close not waiting for fetches under way; a `git
+  index-pack` stopped but not waited for; and every small fetch kept as a pack (above).
+- `packs.test.ts` also: a pack of three objects kept as objects of their own, one of 120 as a pack.
 - Under Bare (1.39, on the Mac), every addition, as under Node and as fast: an object read and written,
   a commit's parents, refs listed and changed in a transaction, a pack of 506 objects built (0.23 s) and
   taken into another repository. One difference: Bare's Node-API gives bytes as a plain `Uint8Array`,
@@ -87,4 +140,19 @@ devices.
   loading it in bare-kit. Android's targets es-git builds already.
 - **Upstream.** Not offered yet; until it is, and taken, Kuraa builds its own.
 - **The default.** The git program stays the host's git on computers; libgit2 becomes it where it
-  answers everything the host asks, as the steps above say.
+  answers everything the host asks, as the steps above say. Likewise packs: a computer fetches by them
+  where told to, until they have run beside git's fetch for a while; then by default, git's kept for
+  older devices and the command line.
+- **A serving device's pack is made whole in memory** (libgit2's `writeBuffer`; the git program's
+  streams): a first copy of a large workspace is held whole while it is sent. To come: written as it is
+  made.
+- **Negotiation** is simpler than git's: a device says the tips of its refs, not every commit it has,
+  so a commit it got from a third device may be sent again. More is sent, never less.
+- **A phone's housekeeping.** libgit2 does not repack: with no git program, the packs a phone keeps
+  are gathered by nothing yet. To come: Kuraa's own, by libgit2's pack builder.
+- **One test, now and then, by packs.** A server's web side (`web.test.ts`, a browser joining and
+  changing who reads a file) timed out waiting for the readers on the owner's computer in about one run
+  in five by packs through the git program, mostly with other tests running beside it (never in eight
+  by git under the same load). Traced, each fetch by packs did as it should; traced, it did not fail
+  in sixteen runs. Not found yet: why the change sometimes is not taken in. Until it is, packs stay
+  where asked for.

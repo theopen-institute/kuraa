@@ -1,0 +1,184 @@
+// What a pack from another device brings, checked as git checks what a fetch brings (0136: fetch.fsckObjects,
+// its errors), now that a device may take a pack in itself (packs.ts, 0227) rather than through git's fetch:
+// a tree with an entry that would write outside its folder or into `.git` (`..`, `.git` however a file system
+// spells it), a `.gitmodules` that would run a command, a tree or commit that is not what git writes. As 0136
+// does, what old histories made by other programs hold and hosting sites take is let through: a file mode written
+// with zeros before it, a time zone or a date written oddly.
+//
+// Checked is everything the new refs reach that the device did not have: their commits, and the trees and
+// `.gitmodules` of each. A pack that fails is not taken: no ref is set to anything it brought.
+import type { Repository } from '../repository.js';
+
+/** Code points HFS+ ignores in a name, so that `.g‌it` is `.git` there (git's is_hfs_dotgit). */
+const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+
+/** Whether a tree entry's name is one some file system takes for `name` (`.git`, `.gitmodules`), as git's fsck asks. */
+function isSpelledAs(entry: string, name: '.git' | '.gitmodules', short: RegExp): boolean {
+  // HFS+: case and ignorable code points do not count.
+  if (entry.replace(HFS_IGNORED, '').toLowerCase() === name) return true;
+  // NTFS: a backslash parts a name; trailing spaces and dots, and an `::$INDEX_ALLOCATION` stream, do not count; and
+  // the short 8.3 name (`git~1`, `gi7eba~1`).
+  for (const part of entry.split('\\')) {
+    const bare = part.replace(/::\$index_allocation$/i, '').replace(/[. ]+$/, '').toLowerCase();
+    if (bare === name || short.test(part)) return true;
+  }
+  return false;
+}
+
+const isDotgit = (name: string) => isSpelledAs(name, '.git', /^git~[1-4]$/i);
+const isDotgitmodules = (name: string) => isSpelledAs(name, '.gitmodules', /^(gi7eba|gitmod)~[1-4]$/i);
+
+/** A mode as a tree writes one: octal digits. Which modes git writes is a warning in its fsck, not an error: not checked. */
+const MODE = /^[0-7]{5,7}$/;
+
+/** An entry of a tree as stored. */
+export interface StoredEntry { mode: string; name: string; oid: string }
+
+/** A tree's entries, read from its object, or the problem with it. */
+export function readTree(data: Buffer, idBytes = 20): StoredEntry[] | string {
+  const out: StoredEntry[] = [];
+  let i = 0;
+  while (i < data.length) {
+    const sp = data.indexOf(0x20, i);
+    const nul = sp < 0 ? -1 : data.indexOf(0, sp);
+    if (sp < 0 || nul < 0 || nul + 1 + idBytes > data.length) return 'a tree git cannot read';
+    out.push({ mode: data.toString('latin1', i, sp), name: data.toString('utf8', sp + 1, nul), oid: data.toString('hex', nul + 1, nul + 1 + idBytes) });
+    i = nul + 1 + idBytes;
+  }
+  return out;
+}
+
+/** The order git keeps a tree's entries in: by name's bytes, a folder's as if it ended in a slash. */
+function sortKey(e: StoredEntry): Buffer {
+  return Buffer.from(e.mode === '40000' || e.mode === '040000' ? `${e.name}/` : e.name, 'utf8');
+}
+
+/** What is wrong with a tree, or null (git's fsck_tree, its errors). */
+export function treeProblem(data: Buffer, idBytes = 20): string | null {
+  const entries = readTree(data, idBytes);
+  if (typeof entries === 'string') return entries;
+  let before: StoredEntry | null = null;
+  for (const e of entries) {
+    if (!e.name) return 'a tree with an entry without a name';
+    if (e.name.includes('/')) return `a tree with an entry named with a slash (${e.name})`;
+    if (e.name === '.' || e.name === '..') return `a tree with an entry named ${e.name}`;
+    if (isDotgit(e.name)) return `a tree with an entry named as .git (${e.name})`;
+    if (!MODE.test(e.mode)) return `a tree with an entry whose mode is not a number (${e.name})`;
+    if (isDotgitmodules(e.name) && e.mode === '120000') return 'a .gitmodules that is a link';
+    if (before) {
+      if (before.name === e.name) return `a tree with ${e.name} twice`;
+      if (Buffer.compare(sortKey(before), sortKey(e)) > 0) return 'a tree whose entries are out of order';
+    }
+    before = e;
+  }
+  return null;
+}
+
+/** `Name <email> 1700000000 +0100`, as git's fsck takes one (a time zone written oddly, or no space before the date, let through: 0136). */
+function identProblem(line: string, role: string): string | null {
+  const lt = line.indexOf('<');
+  const gt = line.indexOf('>');
+  if (lt < 0 || gt < lt) return `a commit whose ${role} has no email`;
+  if (line.slice(0, lt).includes('>') || line.slice(lt + 1, gt).includes('<')) return `a commit whose ${role} is not what git writes`;
+  const when = line.slice(gt + 1).trim();
+  const m = /^(\d+)/.exec(when);
+  if (!m) return `a commit whose ${role} has no date`;
+  if (m[1]!.length > 1 && m[1]!.startsWith('0')) return `a commit whose ${role}'s date is written with zeros before it`;
+  return null;
+}
+
+/** What is wrong with a commit, or null (git's fsck_commit, its errors). */
+export function commitProblem(data: Buffer, idBytes = 20): string | null {
+  const text = data.toString('utf8');
+  const end = text.indexOf('\n\n');
+  const lines = (end < 0 ? text : text.slice(0, end)).split('\n');
+  const id = new RegExp(`^[0-9a-f]{${idBytes * 2}}$`);
+  let i = 0;
+  if (!lines[i]?.startsWith('tree ') || !id.test(lines[i]!.slice(5))) return 'a commit without a tree';
+  i++;
+  while (lines[i]?.startsWith('parent ')) {
+    if (!id.test(lines[i]!.slice(7))) return 'a commit with a parent that is not an id';
+    i++;
+  }
+  if (!lines[i]?.startsWith('author ')) return 'a commit without an author';
+  const author = identProblem(lines[i]!.slice(7), 'author');
+  if (author) return author;
+  i++;
+  if (lines[i]?.startsWith('author ')) return 'a commit with two authors';
+  if (!lines[i]?.startsWith('committer ')) return 'a commit without a committer';
+  return identProblem(lines[i]!.slice(10), 'committer');
+}
+
+/**
+ * What is wrong with a `.gitmodules`, or null (git's fsck_gitmodules): a URL or path starting with a dash (taken
+ * for an option), an update that runs a command, a submodule named to reach outside `.git/modules`.
+ */
+export function gitmodulesProblem(data: Buffer): string | null {
+  for (const raw of data.toString('utf8').split(/\r?\n/)) {
+    const section = /^\s*\[\s*submodule\s+"(.*)"\s*\]/i.exec(raw);
+    if (section && section[1]!.split(/[/\\]/).includes('..')) return 'a .gitmodules naming a submodule with ..';
+    const m = /^\s*(url|path|update)\s*=\s*"?(.*?)"?\s*$/i.exec(raw);
+    if (!m) continue;
+    const key = m[1]!.toLowerCase();
+    const value = m[2]!;
+    if ((key === 'url' || key === 'path') && value.startsWith('-')) return `a .gitmodules whose ${key} starts with a dash`;
+    if (key === 'update' && value.startsWith('!')) return 'a .gitmodules that runs a command on update';
+  }
+  return null;
+}
+
+/**
+ * Whether what the new tips reach, beyond what was here (`known`), is what git would take: null, or the
+ * problem. Each commit is read, and each tree its snapshot holds once (a tree seen is not read again), with
+ * every `.gitmodules` in them. An object that is not here, or not of its kind, is a problem too: the pack
+ * was not whole.
+ */
+export async function checkReached(repo: Repository, tips: string[], known: string[]): Promise<string | null> {
+  const types = await repo.typesOf(tips);
+  for (const t of tips) if (types.get(t) !== 'commit') return `${t} is not a commit here`;
+  const commits = await repo.walk(tips, known);
+  const seenTrees = new Set<string>();
+  for (let i = 0; i < commits.length; i += 200) {
+    const batch = commits.slice(i, i + 200).map((c) => c.oid);
+    const read = await repo.readMany(batch);
+    const roots: string[] = [];
+    for (const oid of batch) {
+      const got = read.get(oid);
+      if (got?.type !== 'commit') return `the commit ${oid} is not here`;
+      const problem = commitProblem(got.data);
+      if (problem) return `${problem} (${oid})`;
+      roots.push(got.data.toString('latin1', 5, 45));
+    }
+    // The trees, a level at a time, read together.
+    let level = roots.filter((t) => !seenTrees.has(t));
+    for (const t of level) seenTrees.add(t);
+    while (level.length) {
+      const trees = await repo.readMany(level);
+      const next: string[] = [];
+      const modules: string[] = [];
+      for (const oid of level) {
+        const got = trees.get(oid);
+        if (got?.type !== 'tree') return `the tree ${oid} is not here`;
+        const problem = treeProblem(got.data);
+        if (problem) return `${problem} (${oid})`;
+        for (const e of readTree(got.data) as StoredEntry[]) {
+          if ((e.mode === '40000' || e.mode === '040000') && !seenTrees.has(e.oid)) {
+            seenTrees.add(e.oid);
+            next.push(e.oid);
+          } else if (isDotgitmodules(e.name) && e.mode !== '160000') modules.push(e.oid);
+        }
+      }
+      if (modules.length) {
+        const blobs = await repo.readMany(modules);
+        for (const oid of modules) {
+          const got = blobs.get(oid);
+          if (!got) return `the .gitmodules ${oid} is not here`;
+          const problem = gitmodulesProblem(got.data);
+          if (problem) return `${problem} (${oid})`;
+        }
+      }
+      level = next;
+    }
+  }
+  return null;
+}

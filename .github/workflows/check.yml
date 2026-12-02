@@ -32,8 +32,9 @@ jobs:
           KURAA_TEST_SLOW: '2'
 
   # The same tests with the host asking libgit2 in its own process rather than the git program (0227, step 3 of
-  # 0221): es-git with Kuraa's additions, built here (packages/git-native/build/build-es-git.mjs), its build kept
-  # between runs. What libgit2 is not asked yet still goes to the git program.
+  # 0221), and devices fetching from each other by packs of Kuraa's own (peers/packs.ts): es-git with Kuraa's
+  # additions, built here (packages/git-native/build/build-es-git.mjs), its build kept between runs. What libgit2
+  # is not asked yet still goes to the git program.
   libgit2:
     runs-on: ubuntu-latest
     steps:
@@ -56,4 +57,5 @@ jobs:
       - run: pnpm test
         env:
           KURAA_GIT: libgit2
+          KURAA_PEER_PACKS: '1'
           KURAA_TEST_SLOW: '2'

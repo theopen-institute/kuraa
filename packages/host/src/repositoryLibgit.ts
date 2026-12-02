@@ -15,10 +15,11 @@ import type { Duplex } from 'node:stream';
 import type { Libgit, Repository as EsRepository } from '@kuraa/git-native';
 import {
   NotHere, parseCommit,
-  type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref, type RefUpdate,
+  type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { ProgramRepository } from './repositoryProgram.js';
+import { quarantineOf } from './quarantine.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const TYPES: Record<string, string> = { Blob: 'blob', Tree: 'tree', Commit: 'commit', Tag: 'tag' };
@@ -824,6 +825,45 @@ export class LibgitRepository implements Repository {
   }
 
   // —— Other computers: the git program's ——
+
+  async packFor(want: string[], have: string[]): Promise<Buffer> {
+    const repo = await this.repo();
+    const walk = repo.revwalk();
+    for (const w of want) walk.push(w);
+    for (const h of have) walk.hide(h);
+    const pb = repo.packBuilder();
+    // What the walk reaches, each tree and file with its path (deltas looked for among files of like names).
+    pb.insertWalk(walk);
+    return asBuffer(pb.writeBuffer());
+  }
+
+  async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {
+    const writer = (await this.repo()).odb().packwriter();
+    for await (const chunk of chunks) writer.append(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+    writer.commit();
+  }
+
+  quarantine(): Promise<Quarantine> {
+    return quarantineOf(this, (dir) => new LibgitRepository(this.lg, dir));
+  }
+
+  async unpack(_packFile: string, ids: string[], from: Repository): Promise<void> {
+    // Each read from the quarantine's pack and written here, where libgit2 writes an object of its own.
+    const odb = (await this.repo()).odb();
+    const kinds: Record<string, 'Blob' | 'Tree' | 'Commit' | 'Tag'> = { blob: 'Blob', tree: 'Tree', commit: 'Commit', tag: 'Tag' };
+    const got = await from.readMany(ids);
+    for (const id of ids) {
+      const o = got.get(id);
+      const kind = o ? kinds[o.type] : undefined;
+      if (!o || !kind) throw new Error(`The pack's ${id} could not be read`);
+      if (odb.write(kind, o.data) !== id) throw new Error(`The pack's ${id} is not what it says`);
+    }
+  }
+
+  async tidy(): Promise<void> {
+    // libgit2 does not repack: the git program, where there is one. A phone's packs gathered by Kuraa: still to do.
+    await this.program?.tidy();
+  }
 
   async fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult> {
     return this.other('Fetching').fetch(remote, refspecs, o);

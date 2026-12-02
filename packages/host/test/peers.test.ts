@@ -1,7 +1,7 @@
 // Devices of one workspace, on a local DHT: joining by invite link, git between
 // them both ways, work done apart merged the same way on each, people on two
 // devices editing one document live, and every member with the same say (0038).
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -31,6 +31,7 @@ import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/pe
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
+import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
 import syncGit from '@kuraa/sync-git';
@@ -267,6 +268,31 @@ describe('devices of one workspace', () => {
     // Pulling only: neither device wrote to the other's repository.
     expect(git(dirA, 'status', '--porcelain')).toBe('');
     expect(git(dirB, 'status', '--porcelain')).toBe('');
+  });
+
+  it('fetch by packs of Kuraa\'s own where both serve them and one asks so: no git upload-pack runs (0227)', async () => {
+    const before = process.env.KURAA_PEER_PACKS;
+    process.env.KURAA_PEER_PACKS = '1';
+    const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
+    const packed = [vi.spyOn(ProgramRepository.prototype, 'packFor'), vi.spyOn(LibgitRepository.prototype, 'packFor')];
+    try {
+      const { a, b, dirA, dirB } = await pair();
+      // Paired now: each has said it serves packs. (Joining, the first fetch may have been git's.)
+      served.mockClear();
+      for (const p of packed) p.mockClear();
+      await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'by-pack.md', content: '# By pack\n' }) });
+      await until(() => { try { return readFileSync(join(dirB, 'by-pack.md'), 'utf8') === '# By pack\n'; } catch { return false; } }, 15_000, 'Ada’s file on Bo’s device, by pack');
+      await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'back.md', content: '# Back\n' }) });
+      await until(() => { try { return readFileSync(join(dirA, 'back.md'), 'utf8') === '# Back\n'; } catch { return false; } }, 15_000, 'Bo’s file on Ada’s device, by pack');
+      await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
+      expect(served).not.toHaveBeenCalled();
+      expect(packed.reduce((n, p) => n + p.mock.calls.length, 0)).toBeGreaterThan(0);
+    } finally {
+      served.mockRestore();
+      for (const p of packed) p.mockRestore();
+      if (before === undefined) delete process.env.KURAA_PEER_PACKS;
+      else process.env.KURAA_PEER_PACKS = before;
+    }
   });
 
   it('merge work done apart the same way on both devices', async () => {

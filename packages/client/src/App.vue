@@ -5,7 +5,7 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
-import { ApiError, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
+import { ApiError, type FileAccess, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
@@ -22,6 +22,7 @@ import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
 import { useWorkspaceSync } from './workspaceSync.js';
+import { useWorkspaceActions } from './workspaceActions.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -511,14 +512,6 @@ function showConflicts(next: string) {
   conflictJump.value = next;
 }
 
-async function invite() {
-  let syncing = false;
-  try {
-    syncing = (await api.value.peers()).enabled;
-  } catch { /* shown in the dialog, if it matters */ }
-  inviting.value = { syncing };
-}
-
 /** Close the open workspace's file and forget its files, before another is opened. */
 function leaveWorkspace() {
   // The panes as they were stay kept for this workspace; nothing is open until the next one's are read.
@@ -528,27 +521,31 @@ function leaveWorkspace() {
   files.value = [];
 }
 
-async function switchWorkspace(id: string) {
-  if (id === chosen.value) return;
-  const w = hub.value?.find((x) => x.id === id);
-  if (w?.error) {
-    // It cannot be chosen, so this is the place to take it off the list (where the host allows it).
-    if (!canAdd.value) {
-      error.value = S.app.cannotOpenWorkspace(w.name, w.error);
-      return;
-    }
-    if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
-    try {
-      await hubApi.value.remove(id);
-      await loadHub();
-    } catch (e) {
-      fail(e);
-    }
-    return;
-  }
-  leaveWorkspace();
-  chosen.value = id;
-}
+// What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
+// a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, removeWorkspace, renameWorkspace } = useWorkspaceActions({
+  hubApi,
+  api,
+  hub,
+  chosen,
+  ready,
+  canAdd,
+  canOpenFolder,
+  ownerOff,
+  workspacesFolder,
+  loadHub,
+  workspace: () => workspace.value,
+  settings: () => settings.value,
+  shell: () => props.shell,
+  error,
+  notice,
+  fail,
+  leaveWorkspace,
+  addingWorkspace,
+  inviting,
+  refreshTree: () => refreshTree(),
+  historyKey,
+});
 
 /**
  * The Settings window (decisions 0060, 0064): you, the open document, the open
@@ -580,108 +577,6 @@ function hostSettingsSaved() {
   location.reload();
 }
 
-/** Choosing a folder to open, in the page (where the shell has no folder dialog of its own). */
-const pickingFolder = shallowRef<((path: string | null) => void) | null>(null);
-function pickFolder(): Promise<string | null> {
-  if (props.shell.chooseFolder) return props.shell.chooseFolder('open');
-  return new Promise((resolve) => {
-    pickingFolder.value = (path) => {
-      pickingFolder.value = null;
-      resolve(path);
-    };
-  });
-}
-
-/**
- * Open a folder…: any folder on the host's computer, as a workspace. One that
- * is not yet a repository is made one once the person agrees, in the words the
- * desktop app always used.
- */
-async function openFolder() {
-  if (!canOpenFolder.value) {
-    notice.value = { kind: 'warn', text: ownerOff.value ?? S.app.cannotOpenFolder };
-    return;
-  }
-  const path = await pickFolder();
-  if (!path) return;
-  try {
-    let answer = await hubApi.value.openFolder(path);
-    if ('notRepository' in answer) {
-      const n: NotRepository = answer.notRepository;
-      if (!(await askConfirm(`${S.openFolder.useAsk(n.name)} ${S.openFolder.useDetail(n.entries)}`, S.openFolder.use))) return;
-      answer = await hubApi.value.openFolder(n.path, true);
-      if ('notRepository' in answer) return;
-    }
-    const w = answer.workspace;
-    leaveWorkspace();
-    await loadHub(w.id);
-    notice.value = { kind: 'info', text: S.openFolder.opened(w.name) };
-  } catch (e) {
-    fail(e);
-  }
-}
-
-async function workspaceAdded(w: HubWorkspace) {
-  addingWorkspace.value = false;
-  leaveWorkspace();
-  await loadHub(w.id);
-  notice.value = { kind: 'info', text: w.peers ? S.app.joined(w.name) : S.app.made(w.name) };
-}
-
-async function removeWorkspace(id: string) {
-  const w = hub.value?.find((x) => x.id === id);
-  if (!w || !(await askConfirm(S.app.removeWorkspace(w.name, w.path), S.app.stopUsing, true))) return;
-  try {
-    await hubApi.value.remove(id);
-    if (chosen.value === id) {
-      leaveWorkspace();
-      chosen.value = null;
-    }
-    await loadHub();
-  } catch (e) {
-    fail(e);
-  }
-}
-
-// A workspace whose folder a cloud storage service keeps (0103): said each time
-// it is opened, with Move… where the host lets this person move it.
-let cloudSaidFor: string | null = null;
-watch([ready, chosen, hub], () => {
-  const id = ready.value ? chosen.value : null;
-  const w = id ? hub.value?.find((x) => x.id === id) : undefined;
-  if (!w?.cloud) {
-    if (id !== cloudSaidFor) cloudSaidFor = null;
-    return;
-  }
-  if (cloudSaidFor === w.id) return;
-  cloudSaidFor = w.id;
-  const actions = workspacesFolder.value ? [{ label: S.app.moveOutOfCloud, run: () => void moveOutOfCloud(w.id), testid: 'move-out-of-cloud' }] : undefined;
-  notice.value = { kind: 'warn', text: S.app.inCloud(w.name, w.cloud), ...(actions ? { actions } : {}) };
-});
-
-/** Move a workspace's folder out of the cloud service's, into the host's folder for workspaces (0103). */
-async function moveOutOfCloud(id: string) {
-  const w = hub.value?.find((x) => x.id === id);
-  const into = workspacesFolder.value;
-  if (!w?.cloud || !into) return;
-  if (!(await askConfirm(S.app.moveAsk(w.name, w.cloud, w.path, into), S.app.move))) return;
-  notice.value = { kind: 'info', text: S.app.moving(w.name, w.cloud) };
-  // Its host closes while it moves: the open workspace is left, and opened again where it now is.
-  const wasOpen = chosen.value === id;
-  if (wasOpen) {
-    leaveWorkspace();
-    chosen.value = null;
-  }
-  try {
-    const moved = await hubApi.value.move(id);
-    await loadHub(wasOpen ? id : undefined);
-    notice.value = { kind: 'info', text: S.app.moved(moved.name, moved.path) };
-  } catch (e) {
-    notice.value = null;
-    await loadHub(wasOpen ? id : undefined);
-    fail(e);
-  }
-}
 
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
 const header = computed(() => {
@@ -1268,10 +1163,6 @@ const { mountEmbedded } = useEmbedEditor({
 });
 
 
-// The workspace renamed (here, or on another device: 0061): the list of workspaces says so too.
-watch(() => workspace.value?.name, (now, was) => {
-  if (now && was && now !== was) void loadHub();
-});
 
 /**
  * Where you were in each tab (0178), by tab and what it showed (0192: a tab goes back to where it was): a document's
@@ -1499,21 +1390,6 @@ const { view, showNotKept, outsideConflict, restoreVersion, saveVersion } = useV
   restoreKeeps: () => fh.restoreKeeps(),
   historyKey,
 });
-
-/** Rename the workspace, for everyone in it (0061): the host commits its new name, which syncs to every device. */
-async function renameWorkspace() {
-  const was = workspace.value?.name ?? '';
-  const name = (await askText(S.workspaceName.prompt, was, S.workspaceName.rename))?.replace(/\s+/g, ' ').trim();
-  if (!name || name === was) return;
-  try {
-    const now = await api.value.renameWorkspace(name, { name: settings.value.name, email: settings.value.email });
-    notice.value = { kind: 'info', text: S.workspaceName.renamed(now) };
-    await refreshTree();
-    historyKey.value++;
-  } catch (e) {
-    fail(e);
-  }
-}
 
 function useSettings(s: Settings) {
   saveSettings(s);

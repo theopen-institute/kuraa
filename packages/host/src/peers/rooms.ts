@@ -412,6 +412,13 @@ export class Rooms {
     for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'view', key: room.key, session: room.session!, device: this.node.myKey, seq: l.seq, sees, holds: room.leading, leader: l.leader });
   }
 
+  /** This device's view as last said (none yet: null). */
+  private ownView(room: RoomView, l: Local): RoomMessage | null {
+    if (!l.said) return null;
+    const [, sees, holds, leader] = JSON.parse(l.said) as [string, string[], boolean, string | null];
+    return { type: 'room', op: 'view', key: room.key, session: room.session!, device: this.node.myKey, seq: l.seq, sees, holds, leader };
+  }
+
   /** This device's view, and every view held, as one message (to a device just come into the session). */
   private viewsMessage(room: RoomView, l: Local): RoomMessage {
     const views = [...l.views].map(([device, v]) => ({ device, ...v }));
@@ -488,8 +495,14 @@ export class Rooms {
 
   private openMessage(room: RoomView, was?: string): RoomMessage {
     const relay = this.host.sessionRelay;
+    return { type: 'room', op: 'open', key: room.key, session: room.session!, sv: relay.stateVector(room.name) ?? EMPTY, base: room.base, people: this.host.roomContributors(room.name), leader: this.leaderOf(room), ...(was ? { was } : {}) };
+  }
+
+  /** Whom this device knows to hold the lead of a room's session (itself, if it does), as it tells devices (open, sync). */
+  private leaderOf(room: RoomView): string | null {
+    if (room.leading) return this.node.myKey;
     const l = this.local.get(room.key);
-    return { type: 'room', op: 'open', key: room.key, session: room.session!, sv: relay.stateVector(room.name) ?? EMPTY, base: room.base, people: this.host.roomContributors(room.name), leader: l?.session === room.session ? l.leader : null, ...(was ? { was } : {}) };
+    return l?.session === room.session ? l.leader : null;
   }
 
   /** The connected devices of this workspace with a document open, on any branch (of any room protocol). */
@@ -773,10 +786,16 @@ export class Rooms {
           const update = relay.diff(now.name, bytesOf(m.sv));
           if (m.op === 'open') {
             const local = this.local.get(now.key);
-            this.send(link, { type: 'room', op: 'sync', key: now.key, session: now.session!, sv: relay.stateVector(now.name) ?? EMPTY, update: update ?? EMPTY, base: now.base, people: this.host.roomContributors(now.name), leader: local?.session === now.session ? local.leader : null });
+            this.send(link, { type: 'room', op: 'sync', key: now.key, session: now.session!, sv: relay.stateVector(now.name) ?? EMPTY, update: update ?? EMPTY, base: now.base, people: this.host.roomContributors(now.name), leader: this.leaderOf(now) });
             // What is known of who sees whom in the session, to one come into it (0246).
             if (local?.session === now.session) this.send(link, this.viewsMessage(now, local));
-          } else if (update) this.send(link, { type: 'room', op: 'update', key: now.key, update });
+          } else {
+            if (update) this.send(link, { type: 'room', op: 'update', key: now.key, update });
+            // This device's own view, to one it now knows to be in the session (one said before it knew may not have been taken).
+            const local = this.local.get(now.key);
+            const own = local?.session === now.session ? this.ownView(now, local) : null;
+            if (own) this.send(link, own);
+          }
           const people = relay.awarenessState(now.name);
           if (people) this.send(link, { type: 'room', op: 'awareness', key: now.key, update: people });
         }

@@ -19,7 +19,8 @@ import { startHost, type RunningHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
-import { changeYou, mergeYouFile, readYou, YOU_FILE, type YouSettings } from './you.js';
+import { readSealKey } from './sealing.js';
+import { changeSealed, changeYou, mergeYouFile, readSealed, readYou, YOU_FILE, type YouSettings } from './you.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -35,6 +36,11 @@ export const youType: DocumentType = {
 export interface YouSource {
   workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
   from: { key: string; name: string; tcp?: string };
+  /**
+   * The key what you share among your computers is sealed with (0206), as hex, where this computer has one: carried
+   * only to your own computers, in the identity's line; never in what a seat is given.
+   */
+  seal?: string;
 }
 
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
@@ -265,15 +271,40 @@ export class YouKeeper {
     });
   }
 
+  /** The credentials sealed in your store, and those you allow to travel (0206); null where this host does not keep it. */
+  async sealed(): Promise<ReturnType<typeof readSealed> | null> {
+    if (!this.running) return null;
+    return readSealed(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+  }
+
+  /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once. */
+  async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const after = changeSealed(before, change, Date.now());
+      if (after === before) return;
+      const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
+      await writeFile(tmp, after);
+      await renameOver(tmp, file);
+      await r.host.commitPaths([YOU_FILE], 'Change which credentials your computers share');
+    });
+    this.o.changed?.();
+  }
+
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */
   async source(): Promise<YouSource | null> {
     const h = this.running?.host;
     const node = h?.peers?.node;
     const ws = node && (await node.identity.workspace());
     if (!h || !node || !ws?.secret) return null;
+    const seal = await readSealKey();
     return {
       workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.branchName(), records: await node.identity.records() },
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
+      ...(seal ? { seal: seal.toString('hex') } : {}),
     };
   }
 

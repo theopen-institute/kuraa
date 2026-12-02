@@ -97,6 +97,20 @@ function state(l: YourReferenceLibrary): string {
       <template v-if="s.account">
         <p data-testid="references-account">{{ S.references.connectedAs(s.account.name) }}</p>
         <button type="button" :disabled="!!busy" data-testid="references-remove" @click="disconnect(s.id, s.label)">{{ S.references.removeKey }}</button>
+        <!-- On all your computers (0206): sealed in your settings for your own computers alone. -->
+        <template v-if="s.sharing?.travels">
+          <label class="pref-check">
+            <input
+              type="checkbox"
+              :checked="s.sharing.shared"
+              :disabled="!!busy || !!s.sharing.why"
+              data-testid="references-share"
+              @change="act(s.id, 'share', () => api.shareReferences(s.id, ($event.target as HTMLInputElement).checked))"
+            >
+            <span>{{ S.sharing.onAll }}</span>
+          </label>
+          <p class="muted components-note" data-testid="references-share-about">{{ s.sharing.why ?? S.sharing.about }}</p>
+        </template>
       </template>
       <form v-else class="person-row" @submit.prevent="connect(s.id)">
         <input

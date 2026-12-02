@@ -41,6 +41,8 @@ interface Kept {
   off?: string[];
   /** The libraries whose notes may be edited in place from Kuraa (0191): none until the person says. */
   edits?: string[];
+  /** Taken from your settings' store (0206): forgotten here when it is taken out there. */
+  fromStore?: boolean;
 }
 
 /** How long a copy is used before it is brought up to date again, on its own, when searched. */
@@ -90,7 +92,7 @@ export class PersonReferences {
     const off = new Set(k.off ?? []);
     if (on) off.delete(library);
     else off.add(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}) });
     if (!on) {
       this.open.get(`${source}:${library}`)?.close();
       this.open.delete(`${source}:${library}`);
@@ -110,7 +112,21 @@ export class PersonReferences {
     const edits = new Set(k.edits ?? []);
     if (on) edits.add(library);
     else edits.delete(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}) });
+  }
+
+  /**
+   * A credential taken from your settings' store (0206), sealed there by another computer of yours: kept as if it had
+   * been given here (which libraries are switched off and editable here staying as they were), marked as the store's,
+   * so that it is forgotten here when it is taken out there. Nothing is asked of the source: the computer that sealed
+   * it checked it.
+   */
+  async adopt(source: string, travelled: { credential: string; account: ReferenceAccount }): Promise<void> {
+    const was = await this.credential(source);
+    const off = (was?.off ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
+    const edits = (was?.edits ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
+    await this.forget(source);
+    await this.keep(source, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}) });
   }
 
   /** The credential removed from this computer, with the copies kept with it. */

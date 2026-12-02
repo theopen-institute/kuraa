@@ -18,6 +18,7 @@
 //   POST   /api/references/update    { source? }: the libraries switched on brought up to date now
 import { z } from 'zod';
 import { NOT_HERE, refs, whyNone } from './references-service.js';
+import { keptChanged, setShared, sharingOf } from './shared-credentials.js';
 import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
@@ -41,7 +42,9 @@ export const referenceRoutes: Route[] = [
     const manage = !!host.options.managePerson;
     const sources = await Promise.all([...host.referenceSources.values()].map(async (s) => {
       const k = manage ? await refs(host).credential(s.id) : null;
-      if (!k) return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: null };
+      // Whether it is on all your computers, and may be (0206).
+      const sharing = manage ? await sharingOf(host, 'references', s.id) : null;
+      if (!k) return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: null, sharing };
       const libraries = await Promise.all(k.account.libraries.map(async (l) => {
         const on = l.read && !k.off?.includes(l.id);
         const edits = !!k.edits?.includes(l.id);
@@ -50,7 +53,7 @@ export const referenceRoutes: Route[] = [
         if (lib) void refs(host).refresh(s, lib, l.id, { background: true });
         return { ...l, on, edits, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
       }));
-      return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: { name: k.account.name, libraries } };
+      return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: { name: k.account.name, libraries }, sharing };
     }));
     send(res, 200, { canConnect: manage, sources });
   }),
@@ -61,6 +64,8 @@ export const referenceRoutes: Route[] = [
     const source = sourceOf(host, b.source);
     try {
       const account = await refs(host).connect(source, b.key);
+      // On all your computers: the new key goes to them too (0206).
+      await keptChanged(host, 'references', source.id).catch((e: Error) => host.log(`${source.label}: not shared again: ${e.message}`));
       send(res, 200, { account });
     } catch (e) {
       throw new HttpError(422, (e as Error).message);
@@ -69,8 +74,20 @@ export const referenceRoutes: Route[] = [
 
   route('DELETE', '/api/references/key', async ({ host, res, q }) => {
     personal(host);
-    await refs(host).disconnect(sourceOf(host, q.get('source')).id);
+    const source = sourceOf(host, q.get('source'));
+    await refs(host).disconnect(source.id);
+    // Removed here: off your other computers too, where it was on them (0206).
+    await keptChanged(host, 'references', source.id).catch((e: Error) => host.log(`${source.label}: not taken off your other computers: ${e.message}`));
     send(res, 200, { ok: true });
+  }),
+
+  // A key put on all your computers, or taken off them (0206): sealed in your settings' store for your own computers.
+  route('POST', '/api/references/share', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ source: given('source'), on: z.boolean({ error: '“on” is true or false' }) }));
+    const source = sourceOf(host, b.source);
+    await setShared(host, 'references', source.id, b.on);
+    send(res, 200, { sharing: await sharingOf(host, 'references', source.id) });
   }),
 
   route('POST', '/api/references/library', async ({ host, req, res }) => {

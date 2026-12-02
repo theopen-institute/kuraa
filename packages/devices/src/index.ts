@@ -259,7 +259,8 @@ export const devicesFeature = defineFeature({
           const s = personal();
           if (isAnswer(s)) return s;
           const doc = await (await browsable(s, str(query.get('device')))).open(str(query.get('id')));
-          if (doc.format === 'notebook') return { body: doc as unknown as Json };
+          // A notebook, with the document linked to it here, if one is (0233: Link, or Linked, beside it).
+          if (doc.format === 'notebook') return { body: { ...doc, linked: (await books.linksByNotebook()).get(`${str(query.get('device'))}:${str(query.get('id'))}`) ?? null } as unknown as Json };
           const epub = doc.format === 'epub';
           return { file: { data: doc.bytes, type: epub ? 'application/epub+zip' : 'application/pdf', name: epub ? `${doc.name}.epub` : doc.name, size: doc.bytes.length, ...(epub ? { download: true } : {}) } };
         }),

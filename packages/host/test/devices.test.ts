@@ -30,7 +30,8 @@ let serial = 0;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let cacheSeen: string | null = null;
 /** The notebook in the Kuraa folder, as the tablet has it now: changed by a test to see a linked document follow it. */
-const NOTEBOOK = { version: 'v1', name: 'Field Notebook', listed: true, heading: 'Thursday', drawings: 1 };
+/** The notebook: `listed` in the Kuraa folder; `findable`, found anywhere on the device (0233: a device that can, `find`). */
+const NOTEBOOK = { version: 'v1', name: 'Field Notebook', listed: true, findable: null as boolean | null, heading: 'Thursday', drawings: 1 };
 const notebookNow = () => ({ id: 'nb-1', version: NOTEBOOK.version, name: NOTEBOOK.name, folder: [] as string[] });
 
 function testDevice(): Device {
@@ -76,6 +77,10 @@ function testDevice(): Device {
         // A notebook in the Kuraa folder, to bring in.
         captures: {
           async list() { return NOTEBOOK.listed ? [notebookNow()] : []; },
+          // Only where the test says the device finds one anywhere (null: a device with no `find`, as one before 1.6).
+          get find() {
+            return NOTEBOOK.findable === null ? undefined : async (id: string) => (NOTEBOOK.findable && id === 'nb-1' ? { ...notebookNow(), folder: ['Elsewhere'] } : null);
+          },
           async take(_capture, filesDir) {
             const pages = Array.from({ length: NOTEBOOK.drawings }, (_, i) => `page-${i + 1}-1.svg`);
             return {
@@ -154,7 +159,7 @@ describe('devices on a host', () => {
 
   beforeEach(async () => {
     SENT.length = 0;
-    Object.assign(NOTEBOOK, { version: 'v1', name: 'Field Notebook', listed: true, heading: 'Thursday', drawings: 1 });
+    Object.assign(NOTEBOOK, { version: 'v1', name: 'Field Notebook', listed: true, findable: null, heading: 'Thursday', drawings: 1 });
     dir = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -447,6 +452,39 @@ describe('devices on a host', () => {
     Object.assign(NOTEBOOK, { listed: true, version: 'v4', heading: 'Saturday' });
     await sync();
     expect(doc()).not.toContain('Saturday');
+  }, 60_000);
+
+  it('brings in and links a notebook anywhere on a device that finds one (0233), kept in step wherever it is, until gone', async () => {
+    await start();
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    const by = { name: 'Ana Lima', email: 'ana@example.org' };
+    type View = { state: string; why?: string[] };
+    const link = async (path: string) => ((await (await api(`/api/outside-links?path=${path}`)).json()) as { link: View | null }).link;
+    const sync = () => post('/api/outside-links/sync', {});
+    // Not in the Kuraa folder, but on the device: brought in, and linked.
+    Object.assign(NOTEBOOK, { listed: false, findable: true });
+    expect((await (await api('/api/devices/captures')).json() as { captures: unknown[] }).captures).toEqual([]);
+    const taken = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(taken.status).toBe(200);
+    expect(readFileSync(join(dir, 'field-notebook.md'), 'utf8')).toContain('# Thursday');
+    const linked = await post('/api/devices/link', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(linked.status).toBe(200);
+    const { path } = await linked.json() as { path: string };
+    expect(path).not.toBe('field-notebook.md');
+    // Changed there: kept in step, though it is in no Kuraa folder.
+    Object.assign(NOTEBOOK, { version: 'v2', heading: 'Friday' });
+    await sync();
+    expect(readFileSync(join(dir, path), 'utf8')).toContain('# Friday');
+    expect(await link(path)).toMatchObject({ state: 'in-step' });
+    // Gone from the device: said so, and the document left as it is.
+    NOTEBOOK.findable = false;
+    const before = readFileSync(join(dir, path), 'utf8');
+    await sync();
+    expect(await link(path)).toMatchObject({ state: 'gone', why: [expect.stringMatching(/no longer on your Tablet/)] });
+    expect(readFileSync(join(dir, path), 'utf8')).toBe(before);
+    const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(gone.status).toBe(422);
+    expect(((await gone.json()) as { error: string }).error).toBe('That is no longer on your Tablet.');
   }, 60_000);
 
   it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {

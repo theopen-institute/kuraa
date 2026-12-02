@@ -254,14 +254,41 @@ export class KuraaFolder {
     return out;
   }
 
-  /** A notebook under the top folder: its pages in order, each its page file's scene (null for a page with none). */
+  /**
+   * A document anywhere in the library that is a notebook, by its id (0233: browsed, then brought in or linked): its
+   * version, name and the folders it is in from the library's top; null where it is gone, in the trash, or a PDF or
+   * an EPUB. Reads what it is (its content's type), nothing more.
+   */
+  async findNotebook(id: string): Promise<SentItem | null> {
+    const items = await this.list(true);
+    const e = items.find((x) => x.id === id && !x.folder);
+    if (!e || !alive(items)(e)) return null;
+    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent({ id: e.id, hash: e.hash })) as { fileType?: unknown };
+    if (content.fileType === 'pdf' || content.fileType === 'epub') return null;
+    const folder: string[] = [];
+    for (let at = e.parent, n = 0; at && n < 64; n++) {
+      const f = items.find((x) => x.id === at && x.folder);
+      if (!f) break;
+      folder.unshift(f.name);
+      at = f.parent;
+    }
+    return { id: e.id, version: e.hash, name: e.name, folder };
+  }
+
+  /** A notebook anywhere in the library (0233; before, only under the top folder): its pages in order, each its page file's scene (null for a page with none). */
   async notebook(item: SentItem): Promise<(RmScene | null)[]> {
-    const doc = (await this.documents()).find((d) => d.id === item.id);
-    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
-    if (doc.format !== 'notebook') throw new Error(`${item.name} is not a notebook.`);
-    const ref = { id: doc.id, hash: doc.version };
-    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
-    const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
+    const items = await this.list(true);
+    const e = items.find((x) => x.id === item.id && !x.folder);
+    if (!e || !alive(items)(e)) throw new Error(`${item.name} is no longer in your reMarkable’s library.`);
+    const ref = { id: e.id, hash: e.hash };
+    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    if (content.fileType === 'pdf' || content.fileType === 'epub') throw new Error(`${item.name} is not a notebook.`);
+    return this.scenes(ref, e.name, content);
+  }
+
+  /** A notebook's pages in order, each its page file's scene (null for a page with none). */
+  private async scenes(ref: { id: string; hash: string }, name: string, content: { cPages?: { pages?: { id: string; deleted?: { value: number } }[] } }): Promise<(RmScene | null)[]> {
+    const pages = await within(this.limits.callMs, `with the pages of ${name}`, this.cloud.getRmPages(ref));
     return (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
       const page = pages.get(p.id);
       return page && page.version === 6 ? page : null;
@@ -290,12 +317,7 @@ export class KuraaFolder {
     const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
     if (content.fileType === 'pdf') return { name: item.name, format: 'pdf', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getPdf(ref)) };
     if (content.fileType === 'epub') return { name: item.name, format: 'epub', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getEpub(ref)) };
-    const pages = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
-    const scenes = (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
-      const page = pages.get(p.id);
-      return page && page.version === 6 ? page : null;
-    });
-    return { name: item.name, format: 'notebook', pages: notebookBlocks(scenes) };
+    return { name: item.name, format: 'notebook', pages: notebookBlocks(await this.scenes(ref, item.name, content)) };
   }
 
   /** A document's file, as sent; only one under the top folder. */

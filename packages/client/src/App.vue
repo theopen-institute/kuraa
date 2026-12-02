@@ -2,10 +2,10 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
-import type { FileAccess, TreeFile, WorkspaceInfo } from './api.js';
+import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -16,7 +16,7 @@ import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
-import { useVersions, type Viewing } from './versions.js';
+import { useVersions } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
@@ -25,13 +25,14 @@ import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { useRenames } from './renames.js';
 import { useNewFiles } from './newFiles.js';
+import { usePanes } from './panes.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
-import type { AppProps, EditorStatus } from './types.js';
+import type { AppProps } from './types.js';
 import Editor, { type Place } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -121,49 +122,9 @@ const orders = shallowRef<Record<string, string[]>>({});
 const marksAsked = ref(0);
 const historyKey = ref(0);
 
-/**
- * The main area's panes (0178): groups of tabs in a tree of splits (layout.ts). The active group's tab shown is
- * what is open: a document (`path`), or a folder in one of the folder views (`mainView`).
- */
-const layout = shallowRef<L.Layout>(L.single());
-/** Each group's own, beside its tabs: what its editor says of itself, who may change its file, a past version shown in its place, its Source view. */
-interface Pane {
-  status: EditorStatus | null;
-  viewing: Viewing | null;
-  showSource: boolean;
-  /** Who may change the file shown (0066), and which file that was said of; null until known. */
-  access: FileAccess | null;
-  accessKnown: boolean;
-  accessOf: string | null;
-  accessAsked: number;
-  viewAsked: number;
-}
-const panes = shallowReactive(new Map<string, Pane>());
-const newPane = (): Pane => reactive({ status: null, viewing: null, showSource: false, access: null, accessKnown: false, accessOf: null, accessAsked: 0, viewAsked: 0 }) as Pane;
-/** A group's own: made with it, gone with it. */
-watch(() => Object.keys(layout.value.groups).join('\n'), () => {
-  const ids = new Set(Object.keys(layout.value.groups));
-  for (const id of ids) if (!panes.has(id)) panes.set(id, newPane());
-  for (const id of [...panes.keys()]) if (!ids.has(id)) panes.delete(id);
-}, { immediate: true });
-const NO_PANE = newPane();
-const paneOf = (group: string): Pane => panes.get(group) ?? NO_PANE;
-const activePane = computed(() => paneOf(layout.value.active));
-/** A group's tab shown, and the file it shows (null for a folder's view, or none). */
-const tabOf = (group: string): L.Tab | null => L.shownTab(layout.value.groups[group]);
-/** What a tab's place (0178) is kept by: the tab, and what it shows (0192). */
-const placeKey = (tab: string, t: L.TabTarget): string => `${tab}|${JSON.stringify(L.targetOf(t))}`;
-const placeKeyOf = (t: L.Tab | null): string | null => (t ? placeKey(t.id, t) : null);
-const pathOf = (group: string): string | null => {
-  const t = tabOf(group);
-  return t?.kind === 'file' ? t.path : null;
-};
-/** The open document: the active group's file. */
-const path = computed(() => pathOf(layout.value.active));
-/** The active pane's, as one value to read and set. */
-const status = computed({ get: () => activePane.value.status, set: (s) => (activePane.value.status = s) });
-const viewing = computed({ get: () => activePane.value.viewing, set: (v) => (activePane.value.viewing = v) });
-const showSource = computed({ get: () => activePane.value.showSource, set: (v) => (activePane.value.showSource = v) });
+// The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs, and each pane's
+// live editor; the active group's tab shown is what is open (panes.ts).
+const { layout, panes, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource, paneEditors, editorRefs, editorRef, editor } = usePanes();
 /** A file's permissions, open (0066, 0067): its path, and what it is called. */
 const permissionsFor = shallowRef<{ path: string; name: string } | null>(null);
 function openPermissions(p: string) {
@@ -474,26 +435,6 @@ const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, link
   madeHere: (p) => madeHere.value.has(p),
 });
 
-/** Each pane's live editor, by group (0178). */
-type EditorInstance = InstanceType<typeof Editor>;
-const paneEditors = shallowReactive(new Map<string, EditorInstance>());
-/** Each group's ref, made once, so a render does not take it down and set it again. */
-const editorRefs = new Map<string, (c: unknown) => void>();
-function editorRef(group: string) {
-  let r = editorRefs.get(group);
-  if (!r) {
-    r = (c) => {
-      const e = (c as EditorInstance | null) ?? null;
-      if (e) {
-        if (paneEditors.get(group) !== e) paneEditors.set(group, e);
-      } else if (paneEditors.has(group)) paneEditors.delete(group);
-    };
-    editorRefs.set(group, r);
-  }
-  return r;
-}
-/** The open document's live editor (the active pane's): its find bar, outline and format commands, for the menu. */
-const editor = computed(() => paneEditors.get(layout.value.active) ?? null);
 /** What can be done to files (0087): the core's, whatever shows them. */
 const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
 /** A file to show at its first conflict once open (its count in the file list was clicked). */
@@ -663,18 +604,6 @@ function openFolderTab(target: Extract<L.TabTarget, { kind: 'folder' }>, how: Op
   if (how === 'here' && ((same && t.view !== target.view) || chosenAgain)) layout.value = L.retarget(layout.value, g, t!.id, target);
   else openTarget(target, { in: how });
 }
-// A pane shows another tab: what it had of the one before (its editor's word, a past version, the Source view) goes.
-watch(() => L.groupOrder(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?? ''}`).join('\n'), (now, was) => {
-  const before = new Set((was ?? '').split('\n'));
-  for (const line of now.split('\n')) {
-    if (before.has(line)) continue;
-    const p = panes.get(line.slice(0, line.indexOf(':')));
-    if (!p) continue;
-    p.status = null;
-    p.viewing = null;
-    p.showSource = false;
-  }
-});
 
 /**
  * What the main area shows instead of a document (0096): a folder, in one of

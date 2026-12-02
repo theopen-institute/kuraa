@@ -6,7 +6,7 @@
 // One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
 // starts first does, and the other keeps your settings in its pages, as before, until it can take it.
 import { existsSync } from 'node:fs';
-import { link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createTextType } from '@kuraa/format-text';
@@ -74,25 +74,34 @@ const alive = (pid: number) => {
  * both hold it. Whether it is held now.
  */
 export async function takeLock(file: string, me: string, held: (text: string) => boolean): Promise<boolean> {
-  for (let tries = 0; tries < 5; tries++) {
+  for (let tries = 0; tries < 50; tries++) {
     if (await placeLock(file, me)) return true;
     const seen = await readFile(file, 'utf8').catch(() => null);
     // Let go of meanwhile: tried again.
     if (seen === null) continue;
     if (held(seen)) return false;
-    const aside = `${file}.${randomBytes(6).toString('hex')}.stale`;
-    try {
-      await rename(file, aside);
-    } catch (e) {
-      // Another took it away first.
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
-      throw e;
+    // A lock left by one gone is taken away only by whoever holds the takeover, and only if it is still the one seen:
+    // moving away a lock not known to be stale (another's, placed a moment ago) would let a third place its own
+    // meanwhile, and two hold it.
+    const takeover = `${file}.takeover`;
+    if (!(await placeLock(takeover, me))) {
+      const since = await stat(takeover).then((st) => Date.now() - st.mtimeMs, () => 0);
+      // One that took over and is gone itself leaves it: let go of once it is plainly old.
+      if (since > TAKEOVER_MS) await rm(takeover, { force: true });
+      else await new Promise((r) => setTimeout(r, 5 + Math.random() * 20));
+      continue;
     }
-    if ((await readFile(aside, 'utf8').catch(() => null)) !== seen) await link(aside, file).catch(() => undefined);
-    await rm(aside, { force: true });
+    try {
+      if ((await readFile(file, 'utf8').catch(() => null)) === seen) await rm(file, { force: true });
+    } finally {
+      await rm(takeover, { force: true });
+    }
   }
   return false;
 }
+
+/** How old a takeover of a stale lock is let be before it is taken to be left by one gone (taking over takes ms). */
+const TAKEOVER_MS = 10_000;
 
 /** A lock file made, holding `text`, only if there is none: whether it was. */
 async function placeLock(file: string, text: string): Promise<boolean> {

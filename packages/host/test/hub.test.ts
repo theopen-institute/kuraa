@@ -570,6 +570,31 @@ describe('the hub opening its workspaces again', () => {
   });
 });
 
+describe('the owner’s routes', () => {
+  it('refuse someone not the owner before reading what they send, and a component’s id that is not one', async () => {
+    const root = temp('kuraa-hub-seat-');
+    const h = await startHub({ root, owner: false, settings: new SettingsStore(join(temp('kuraa-hub-seat-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    running.push(h);
+    // A body said to be large, never sent whole: refused at once, not read first.
+    for (const [method, path] of [['PUT', '/hub/api/settings'], ['POST', '/hub/api/components'], ['POST', '/hub/api/workspaces/open']] as const) {
+      const status = await new Promise<number | string>((resolveStatus) => {
+        const req = request(`${h.url}${path}`, { method, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json', 'content-length': String(60 * 1024 * 1024) } }, (res) => {
+          res.resume();
+          resolveStatus(res.statusCode ?? 0);
+          req.destroy();
+        });
+        req.on('error', () => undefined);
+        req.write('{"');
+        setTimeout(() => resolveStatus('still reading'), 2000);
+      });
+      expect(status, path).toBe(403);
+    }
+    // An id whose escapes are not UTF-8: a bad request, not the hub's fault.
+    const own = await hub();
+    expect((await call(own, '/hub/api/components/%E0', { method: 'DELETE' })).status).toBe(400);
+  });
+});
+
 describe('invite links from the app', () => {
   it('a hub’s workspace makes invite links, turning syncing on, and revokes them', async () => {
     const root = temp('kuraa-hub-');

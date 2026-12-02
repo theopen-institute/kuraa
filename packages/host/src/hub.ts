@@ -1498,6 +1498,8 @@ export class Hub {
       if (typeof b.key !== 'string' || typeof b.signature !== 'string' || !signer.answer(signing[1]!, b.key, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
       return send(res, 200, { ok: true });
     }
+    // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
+    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components') this.mayOwn();
     if (route === 'POST /hub/api/workspaces/open') {
       const b = await readBody(req);
       try {
@@ -1524,7 +1526,16 @@ export class Hub {
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
     // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
     if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));
-    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) return send(res, 200, await this.removeComponent(decodeURIComponent(url.pathname.slice('/hub/api/components/'.length))));
+    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) {
+      let id: string;
+      try {
+        id = decodeURIComponent(url.pathname.slice('/hub/api/components/'.length));
+      } catch {
+        // Escapes that are not UTF-8 (%E0): no component's id, and the asker's mistake, not the hub's.
+        throw new HttpError(400, 'That is not a component’s id');
+      }
+      return send(res, 200, await this.removeComponent(id));
+    }
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
         body({ kind: z.literal('new'), name: opaque }),

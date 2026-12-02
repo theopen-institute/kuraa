@@ -1,4 +1,4 @@
-# 0254 · libgit2 keeps settings and remotes, and makes repositories
+# 0255 · libgit2 keeps settings and remotes, and makes repositories
 
 The rest of [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s *What it takes*, item 1, that a device
 asks every day, after the working tree ([0253](0253-libgit2-keeps-the-working-tree.md)): a repository's

@@ -7,7 +7,7 @@
 // commits itself, as git writes them, so their ids are git's.
 //
 // The working tree and index too (status, staging, the index as a tree, checkouts, fast-forwards), as the git
-// program does them with the settings the host runs it with (0253); and settings and remotes (0254).
+// program does them with the settings the host runs it with (0253); and settings and remotes (0255).
 //
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
 // where not: a log limited to paths or by its messages, renames found by likeness, a zip, the network, and

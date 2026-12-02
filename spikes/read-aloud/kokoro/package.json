@@ -1,0 +1,11 @@
+{
+  "name": "read-aloud-kokoro-spike",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "espeak-ng": "1.0.2",
+    "kokoro-js": "1.2.1",
+    "phonemizer": "1.2.1"
+  }
+}

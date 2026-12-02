@@ -1,0 +1,12 @@
+{
+  "name": "read-aloud-pdf-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "spike": "tsx spike.ts"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438",
+    "tsx": "4.20.3"
+  }
+}

@@ -1,0 +1,179 @@
+// A repository's housekeeping where there is no git program to do it (0256): a phone's, or a computer's without
+// git. Git's own (`gc --auto`) is used wherever there is one (0248).
+//
+// Only the half that cannot lose anything: objects gathered into a pack, and then taken away only where the new
+// pack holds them. Loose objects (each commit's blobs, trees and commit; small fetches kept loose, peers/packs.ts)
+// are packed once there are many, and packs gathered into one once there are many; an object nothing reaches is
+// kept as it is (git's prune, with its grace periods, is not done here).
+//
+// The new pack is taken in as any pack is (libgit2's indexer), which reads every object in it, works out each
+// one's id from what it holds, and writes the pack's index only once all are sound. So an id in that index is an
+// object the pack holds, whole: only those are taken away, a loose object's file or a pack every one of whose
+// objects it holds. The new pack is written to disk (fsync) before anything is taken away.
+import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
+export const LOOSE_LIMIT = 6700;
+export const PACK_LIMIT = 50;
+
+export interface Gathering {
+  /** The repository's objects folder (`.git/objects`). */
+  objects: string;
+  /** Loose objects, about, past which they are packed; 0: never (as `gc.auto` 0). */
+  looseLimit?: number;
+  /** Packs past which they are gathered into one; 0: never (as `gc.autoPackLimit` 0). */
+  packLimit?: number;
+  /** A pack of these objects, as git writes one (deltas found); an id it cannot read, left out. */
+  build(ids: string[]): Buffer;
+  /** A pack taken in: checked and indexed, as a fetched one is. */
+  take(pack: Buffer): void;
+}
+
+export interface Gathered {
+  /** Objects in the new pack. */
+  packed: number;
+  /** Loose objects taken away, now in the new pack. */
+  looseRemoved: number;
+  /** Packs taken away, every object of each now in the new pack. */
+  packsRemoved: number;
+}
+
+interface Pack { name: string; size: number; kept: boolean }
+
+const HEX2 = /^[0-9a-f]{2}$/;
+const HEX38 = /^[0-9a-f]{38}$/;
+
+/** The loose objects there are, about, as git counts them: those in one of the 256 folders, times 256. */
+export function looseEstimate(objects: string): number {
+  try {
+    return readdirSync(join(objects, '17')).filter((f) => HEX38.test(f)).length * 256;
+  } catch {
+    return 0;
+  }
+}
+
+/** Every loose object's id. */
+export function looseIds(objects: string): string[] {
+  const out: string[] = [];
+  for (const dir of safeList(objects)) {
+    if (!HEX2.test(dir)) continue;
+    for (const f of safeList(join(objects, dir))) if (HEX38.test(f)) out.push(dir + f);
+  }
+  return out;
+}
+
+/** The packs there are (each with its index), by size; those with a `.keep` beside them never gathered. */
+export function packsIn(objects: string): Pack[] {
+  const dir = join(objects, 'pack');
+  const files = new Set(safeList(dir));
+  const out: Pack[] = [];
+  for (const f of files) {
+    const m = /^(pack-[0-9a-f]+)\.pack$/.exec(f);
+    if (!m || !files.has(`${m[1]}.idx`)) continue;
+    let size: number;
+    try {
+      size = statSync(join(dir, f)).size;
+    } catch {
+      continue;
+    }
+    out.push({ name: m[1]!, size, kept: files.has(`${m[1]}.keep`) || files.has(`${m[1]}.promisor`) });
+  }
+  return out.sort((a, b) => a.size - b.size);
+}
+
+/** The ids a pack's index lists (version 2, as git and libgit2 write; or the first). */
+export function indexIds(file: string): string[] {
+  const b = readFileSync(file);
+  const v2 = b.length >= 8 && b.readUInt32BE(0) === 0xff744f63;
+  if (v2 && b.readUInt32BE(4) !== 2) throw new Error(`${file}: a pack index of version ${b.readUInt32BE(4)}`);
+  const fanout = v2 ? 8 : 0;
+  const count = b.readUInt32BE(fanout + 255 * 4);
+  const at = fanout + 256 * 4;
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const start = v2 ? at + i * 20 : at + i * 24 + 4;
+    out.push(b.toString('hex', start, start + 20));
+  }
+  return out;
+}
+
+/**
+ * Housekeeping where due: loose objects packed once there are more than `looseLimit` (about), and packs
+ * gathered into one once there are more than `packLimit` (all but the largest, and those kept). Null where
+ * nothing was due.
+ */
+export function gather(o: Gathering): Gathered | null {
+  const looseLimit = o.looseLimit ?? LOOSE_LIMIT;
+  const packLimit = o.packLimit ?? PACK_LIMIT;
+  const before = packsIn(o.objects);
+  const free = before.filter((p) => !p.kept);
+  const tooManyLoose = looseLimit > 0 && looseEstimate(o.objects) > looseLimit;
+  const tooManyPacks = packLimit > 0 && free.length > packLimit;
+  if (!tooManyLoose && !tooManyPacks) return null;
+  const packDir = join(o.objects, 'pack');
+  // The packs to gather: all but the largest (and those kept), where there are too many.
+  const gathered = tooManyPacks ? free.slice(0, -1) : [];
+  const fromPacks = new Map<string, string[]>(gathered.map((p) => [p.name, indexIds(join(packDir, `${p.name}.idx`))]));
+  const loose = looseIds(o.objects);
+  const ids = [...new Set([...loose, ...[...fromPacks.values()].flat()])];
+  if (!ids.length) return null;
+
+  o.take(o.build(ids));
+  // The new pack: the one not there before (or, made of exactly what one there held, that one).
+  const named = new Set(before.map((p) => p.name));
+  const made = packsIn(o.objects).find((p) => !named.has(p.name)) ?? null;
+  const holds = new Set(made ? indexIds(join(packDir, `${made.name}.idx`)) : []);
+  if (made) {
+    for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
+    durable(packDir);
+  } else {
+    // What the build made is a pack already here: what is in it is whatever that pack holds.
+    for (const p of before) for (const id of indexIds(join(packDir, `${p.name}.idx`))) holds.add(id);
+  }
+
+  let looseRemoved = 0;
+  const emptied = new Set<string>();
+  for (const id of loose) {
+    if (!holds.has(id)) continue;
+    rmSync(join(o.objects, id.slice(0, 2), id.slice(2)), { force: true });
+    emptied.add(id.slice(0, 2));
+    looseRemoved++;
+  }
+  for (const dir of emptied) {
+    try {
+      rmdirSync(join(o.objects, dir));
+    } catch { /* not empty: another written meanwhile */ }
+  }
+  let packsRemoved = 0;
+  for (const [name, inIt] of fromPacks) {
+    if (!made || name === made.name || !inIt.every((id) => holds.has(id))) continue;
+    // Its index first: a reader finds a pack by its index, and an index must never be there without its pack.
+    for (const ext of ['idx', 'pack', 'rev', 'bitmap', 'mtimes']) {
+      try {
+        rmSync(join(packDir, `${name}.${ext}`), { force: true });
+      } catch { /* in use (Windows): left, and gathered again later */ }
+    }
+    if (!existsSync(join(packDir, `${name}.pack`))) packsRemoved++;
+  }
+  return { packed: holds.size, looseRemoved, packsRemoved };
+}
+
+/** A file or folder written to the disk itself, not only to the system's cache. */
+function durable(path: string): void {
+  let fd: number | null = null;
+  try {
+    fd = openSync(path, 'r');
+    fsyncSync(fd);
+  } catch { /* a folder cannot be on some systems (Windows): its files were */ } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
+function safeList(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}

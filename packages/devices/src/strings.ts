@@ -37,6 +37,8 @@ export const S = {
   page: (n: number) => `Page ${n}`,
   blankPage: 'Nothing on this page that Kuraa reads.',
   handwriting: 'Handwriting',
+  marks: 'What is written and highlighted on the page',
+  addedPages: (n: number, label: string) => `${n === 1 ? 'A page' : `${n} pages`} added on your ${label}, not shown here yet.`,
   notInWorkspace: (label: string) => `Read from your ${label}: not in the workspace.`,
   /** A PDF here linked to a library's (0251). */
   pdfLink: {

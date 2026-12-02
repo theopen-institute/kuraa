@@ -10,7 +10,8 @@
 // when the tablet has synced. Step 2 reads the highlights made on what was sent,
 // step 3 its ink (ink.ts), step 5 the notebooks put in the Kuraa folder
 // (notebook.ts). The Devices view lists the whole library, and reads a
-// document of it only when it is opened there.
+// document of it only when it is opened there: since 0252, its pages as the
+// tablet draws them (pages.ts).
 //
 // Since 0242 (run contract 2.0) what is drawn into a PDF sent and read from it is
 // the component's, not the core's: where it came from written in and read back
@@ -30,6 +31,7 @@ import { originOf, withOrigin } from './origin.js';
 
 export { DPI, hexOf, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
+export { blankPage, drawnPage, typedText } from './pages.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 export { drawable, withComments } from './comments.js';
 export { ORIGIN_KEY, originOf, withOrigin } from './origin.js';
@@ -329,6 +331,16 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return await (await folder()).open(id);
             } catch (e) {
               throw inWords(e, 'when opening the document');
+            }
+          },
+        },
+        // A document's pages as the tablet draws them (0252, step 2), to show each mark where it is.
+        pages: {
+          async read(id) {
+            try {
+              return await (await folder()).pages(id);
+            } catch (e) {
+              throw inWords(e, 'when reading the document’s pages');
             }
           },
         },

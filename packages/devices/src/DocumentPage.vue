@@ -8,9 +8,16 @@
 // does not show, saved as a copy where asked. Its tab closed while it comes, the
 // reading is stopped. A PDF linked to a library's says so above it (0251), how it
 // stands; one that is the same file as a library's offers Link and Copy marks.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { DeviceDocument, DeviceService, FeaturePageContext, PdfLinkMatch, PdfLinkService, PdfLinkView } from '@kuraa/feature-kit/client';
+//
+// Since 0252 (step 2), where the device can say how its pages are drawn: a
+// notebook's pages drawn as the device draws them (PageInk.vue: its template, its
+// typed text, every stroke where it is), and a PDF's pages with what is written and
+// highlighted on them drawn over each. Else as before: a notebook as blocks, a PDF
+// without its marks.
+import { computed, createApp, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import type { DeviceDocument, DevicePages, DeviceService, FeaturePageContext, PdfLinkMatch, PdfLinkService, PdfLinkView } from '@kuraa/feature-kit/client';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
+import PageInk from './PageInk.vue';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
@@ -37,6 +44,8 @@ const pdfLinks: PdfLinkService | undefined = (() => {
 })();
 
 const doc = shallowRef<DeviceDocument | null>(null);
+/** Its pages as the device draws them (0252), where it can say. */
+const drawn = shallowRef<DevicePages | null>(null);
 const failed = ref<string | null>(null);
 let stop: AbortController | null = null;
 
@@ -58,8 +67,13 @@ async function read() {
   const signal = stop.signal;
   try {
     shownModified = await modifiedNow();
-    const d = await devices.open(arg.device, arg.id, { signal });
-    if (!signal.aborted) doc.value = d;
+    // Its pages as drawn, where the device can say; a notebook needs nothing more, a PDF its file too.
+    const p = await devices.pages(arg.device, arg.id, { signal }).catch(() => null);
+    if (signal.aborted) return;
+    const d = p?.format === 'notebook' ? null : await devices.open(arg.device, arg.id, { signal });
+    if (signal.aborted) return;
+    drawn.value = p;
+    doc.value = d ?? { name: p!.name, format: 'notebook', pages: [], linked: p!.linked };
   } catch (e) {
     if (!signal.aborted) failed.value = e instanceof Error ? e.message : String(e);
   }
@@ -72,13 +86,22 @@ async function read() {
  */
 let looking = false;
 async function lookAgain() {
-  if (looking || stop?.signal.aborted || doc.value?.format !== 'notebook' || !devices?.open || !devices.library) return;
+  // A notebook, or what is drawn on a PDF's pages, changes on the device; a PDF's file itself does not.
+  if (looking || stop?.signal.aborted || !devices?.open || !devices.library) return;
+  if (doc.value?.format !== 'notebook' && !(drawn.value && doc.value?.format === 'pdf')) return;
   looking = true;
   try {
     const now = await modifiedNow();
     // Where the library gives no time, it cannot say whether it changed: read again.
     if (now != null && now === shownModified) return;
     const signal = stop!.signal;
+    if (drawn.value) {
+      const p = await devices.pages(arg.device!, arg.id!, { signal });
+      if (signal.aborted || !p) return;
+      shownModified = now;
+      drawn.value = p;
+      return;
+    }
     const d = await devices.open(arg.device!, arg.id!, { signal });
     if (signal.aborted) return;
     shownModified = now;
@@ -183,7 +206,7 @@ function saveCopy() {
 const bringing = ref<'take' | 'link' | null>(null);
 const brought = ref<string | null>(null);
 const bringFailed = ref<string | null>(null);
-const linked = computed(() => (doc.value?.format === 'notebook' ? doc.value.linked ?? null : null));
+const linked = computed(() => (drawn.value ? drawn.value.linked : doc.value?.format === 'notebook' ? doc.value.linked ?? null : null));
 async function bringIn(link: boolean) {
   if (!devices || !arg.device || !arg.id || bringing.value) return;
   bringing.value = link ? 'link' : 'take';
@@ -192,12 +215,32 @@ async function bringIn(link: boolean) {
     const { path } = link ? await devices.link(arg.device, arg.id, '') : await devices.take(arg.device, arg.id, '');
     brought.value = path;
     if (link && doc.value?.format === 'notebook') doc.value = { ...doc.value, linked: path };
+    if (link && drawn.value) drawn.value = { ...drawn.value, linked: path };
   } catch (e) {
     bringFailed.value = e instanceof Error ? e.message : String(e);
   } finally {
     bringing.value = null;
   }
 }
+
+/** A PDF's page, from 1, as the device draws what is on it: its strokes, highlights and typed text. */
+const overlay = computed(() => {
+  const p = drawn.value;
+  if (!p || p.format !== 'pdf') return undefined;
+  const byPage = new Map(p.pages.filter((x) => x.pdfPage !== null).map((x) => [x.pdfPage! + 1, x]));
+  const k = p.dpi / 72;
+  return (n: number, el: HTMLElement, size: { width: number; height: number }) => {
+    const page = byPage.get(n);
+    if (!page || (!page.strokes.length && !page.groups.length && !page.highlights.length && !page.text)) return;
+    const app = createApp(PageInk, { page, width: size.width * k, height: size.height * k, over: true });
+    app.mount(el);
+    return () => app.unmount();
+  };
+});
+/** A PDF's pages added on the device, which the PDF has not got. */
+const added = computed(() => (drawn.value?.format === 'pdf' ? drawn.value.pages.filter((x) => x.pdfPage === null).length : 0));
+/** A notebook's page's size, in its units: its own, else a reMarkable's. */
+const sizeOf = (p: DevicePages['pages'][number]) => p.size ?? { width: 1404, height: 1872 };
 
 /** A drawing, as an image of its own (an SVG of the component's making, shown as an image: nothing in it runs). */
 const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -227,7 +270,8 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
       </template>
     </header>
     <p v-if="pdf && (linkSaid || linkFailed)" class="device-pdf-link-said" :class="{ 'device-doc-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
-    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" />
+    <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
+    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" />
     <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
       <p class="device-doc-title">{{ doc.name }}</p>
       <p class="muted" data-testid="device-epub">{{ S.epub }}</p>
@@ -248,7 +292,13 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
         <button type="button" class="device-open-brought" data-testid="device-open-brought" @click="ctx.open(brought)">{{ S.open }}</button>
       </p>
       <p v-if="bringFailed" class="device-notebook-said device-doc-warn" role="alert">{{ bringFailed }}</p>
-      <section v-for="(blocks, i) in doc.pages" :key="i" class="device-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
+      <template v-if="drawn">
+        <section v-for="(p, i) in drawn.pages" :key="p.id" class="device-drawn-page" :data-testid="`device-notebook-page:${i + 1}`">
+          <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
+          <PageInk :page="p" :width="sizeOf(p).width" :height="sizeOf(p).height" />
+        </section>
+      </template>
+      <section v-for="(blocks, i) in drawn ? [] : doc.pages" :key="i" class="device-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
         <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
         <p v-if="!blocks.some((b) => b.kind === 'drawing' || b.text.trim())" class="muted">{{ S.blankPage }}</p>
         <template v-for="(b, j) in blocks" :key="j">
@@ -301,5 +351,8 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 .device-notebook-text.style-check::before { content: '☐'; position: absolute; left: 2px; }
 .device-notebook-text.style-checked::before { content: '☑'; position: absolute; left: 2px; }
 .device-notebook-text.style-numbered::before { content: attr(data-number) '.'; position: absolute; left: 0; }
+.device-drawn-page { max-width: 680px; margin: 0 auto 16px; }
+.device-drawn-page .page-ink { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.device-doc-added { margin: 0; padding: var(--sp-6) var(--sp-12); font-size: var(--fs-12); border-bottom: 1px solid var(--border); background: var(--bg); }
 .device-notebook-drawing { display: block; max-width: 100%; height: auto; margin: 6px 0 10px; }
 </style>

@@ -61,7 +61,8 @@ export const RUN_API_VERSION = 2;
 /**
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
- * minor is older. 1: a device's highlights and ink where they lie, and annotations on a reference library's PDFs (0251).
+ * minor is older. 1: a device's pages as it draws them (0252); a device's highlights and ink where they lie, a
+ * document found anywhere on it, and annotations on a reference library's PDFs (0251).
  */
 export const RUN_API_MINOR = 1;
 
@@ -1538,12 +1539,101 @@ export interface DeviceLibrary {
   open(id: string): Promise<OpenedDocument>;
 }
 
+/**
+ * A stroke on a device's page, as it is drawn (0252): in the page's units (`DrawnDocument.dpi` to the inch), `x` from
+ * the page's middle (left of it negative), `y` from its top; or, in a group anchored to typed text, from the group's
+ * anchor (`PageGroup`). @since 2.1
+ */
+export interface PageStroke {
+  /** Its id on the device, which never changes. */
+  id: string;
+  /** Its pen, as the device names it ('ballpoint', 'fineliner', 'highlighter', …). */
+  pen: string;
+  /** Its colour, as CSS has it ('#000000'). */
+  colour: string;
+  /** How opaque it is drawn, where it is not wholly (a highlighter's). */
+  opacity?: number;
+  /** How wide it is drawn, in the page's units. */
+  width: number;
+  /** Its points, `x` and `y` after one another. */
+  points: number[];
+}
+
+/** A highlight on a page's text: its words, and a rectangle for each line of them, in the page's units. @since 2.1 */
+export interface PageHighlight {
+  id: string;
+  text: string;
+  colour: string;
+  rects: { x: number; y: number; w: number; h: number }[];
+}
+
+/**
+ * Strokes kept relative to a character of the page's typed text (a reMarkable's handwriting on a page you have typed
+ * on, moving with the text as it is laid out): `paragraph` and `offset` say which character (`offset` past the
+ * paragraph's end: its line's end), or `end`, the text's end; its strokes' `x` from `originX`, their `y` from the top
+ * of that character's line. @since 2.1
+ */
+export interface PageGroup {
+  id: string;
+  anchor: { paragraph: number; offset: number } | 'end';
+  originX: number;
+  strokes: PageStroke[];
+}
+
+/** A paragraph of a page's typed text, in its style (as `NotebookBlock`'s). @since 2.1 */
+export interface PageParagraph {
+  style: 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered';
+  text: string;
+  number?: number;
+}
+
+/** A page of a device's document, as the device draws it (0252). @since 2.1 */
+export interface DrawnPage {
+  /** Its id on the device. */
+  id: string;
+  /** Its page in the document's PDF, from 0; null for a notebook's page or one added on the device. */
+  pdfPage: number | null;
+  /** Its size in the page's units, where it is its own (a notebook's page; a PDF's page is as big as the PDF's). */
+  size: { width: number; height: number } | null;
+  /** What it is drawn on, as the device names it ('P Dots S'), where it says; null for none or a PDF's page. */
+  template: string | null;
+  /** Strokes placed on the page itself. */
+  strokes: PageStroke[];
+  /** Strokes kept relative to its typed text. */
+  groups: PageGroup[];
+  highlights: PageHighlight[];
+  /** Its typed text, where it has some: where its block is, how wide, and its paragraphs. */
+  text: { x: number; y: number; width: number; paragraphs: PageParagraph[] } | null;
+}
+
+/** A document of a device's library, its pages as they are drawn (0252). @since 2.1 */
+export interface DrawnDocument {
+  name: string;
+  format: 'pdf' | 'epub' | 'notebook';
+  /** Its version there: another once anything on it changed. */
+  version: string;
+  /** The page's units to the inch (a Paper Pro's: 229); a PDF's point is `dpi / 72` of them. */
+  dpi: number;
+  pages: DrawnPage[];
+}
+
+/**
+ * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; step 3 adds writing them.
+ * @since 2.1
+ */
+export interface DevicePages {
+  /** One document of the library, by its id. Throws, in words, where it is gone or cannot be read. */
+  read(id: string): Promise<DrawnDocument>;
+}
+
 /** A device opened with a credential: the abilities it has. */
 export interface DeviceConnection {
   send?: DeviceSend;
   marks?: DeviceMarks;
   captures?: DeviceCaptures;
   library?: DeviceLibrary;
+  /** @since 2.1 */
+  pages?: DevicePages;
   /** Be told when the device may have changed something (a tablet finished syncing). Returns how to stop. */
   changes?(onChange: () => void): () => void;
   close(): void;

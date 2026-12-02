@@ -6,22 +6,32 @@
 // (walks, logs from and not, merge bases, ancestry) and what differs between trees. Kuraa writes trees and
 // commits itself, as git writes them, so their ids are git's.
 //
+// The working tree and index too (status, staging, the index as a tree, checkouts, fast-forwards), as the git
+// program does them with the settings the host runs it with (0253); and settings and remotes (0255).
+//
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
-// where not: settings, the working tree and index, a log limited to paths or by its messages, renames found by
-// likeness, a zip, the network, and serving other devices. Each is for a later step (a phone's own, 0221).
+// where not: a log limited to paths or by its messages, renames found by likeness, a zip, the network, and
+// serving other devices. Each is for a later step (a phone's own, 0221).
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Duplex } from 'node:stream';
-import type { Libgit, Repository as EsRepository } from '@kuraa/git-native';
+import type { Config as EsConfig, Index as EsIndex, IndexEntry, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
 import {
   NotHere, parseCommit,
   type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { ProgramRepository } from './repositoryProgram.js';
+import { gather, LOOSE_LIMIT, PACK_LIMIT } from './housekeeping.js';
 import { quarantineOf } from './quarantine.js';
+import { existsExactly, nestedRepos } from './worktree-paths.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** A pattern no value matches (a setting added beside the others, not in place of one). */
+const NOTHING = 'a^';
+/** How long a change to settings that finds them locked is tried again for (as the program's: git.ts). */
+const SETTINGS_LOCK_WAIT_MS = 2000;
 const TYPES: Record<string, string> = { Blob: 'blob', Tree: 'tree', Commit: 'commit', Tag: 'tag' };
 
 /** A tree's entry as stored: its mode as git writes it (40000 for a folder), its name and object. */
@@ -96,6 +106,8 @@ function under(name: string, prefixes: string[]): boolean {
 
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
+  /** Whether its settings were seen to say files are as they are stored (worktreeRepo). */
+  private asStored = false;
   /** Who commits are by where not said: the environment's (GIT_AUTHOR_NAME and the like), or setAuthor's. */
   private who: Record<'AUTHOR' | 'COMMITTER', { name: string; email: string } | null>;
   private readonly merging = new Map<string, LibgitRepository>();
@@ -158,8 +170,10 @@ export class LibgitRepository implements Repository {
   }
 
   async init(branch?: string): Promise<void> {
-    await this.other('Making a repository').init(branch);
-    this.opened = null;
+    // As `git init`: the branch named, else as the settings say (init.defaultBranch), else git's; again over one
+    // already here, nothing lost. libgit2 sets what git sets (whether file modes hold here, names' case).
+    this.opened = await this.lg.initRepository(this.dir, branch ? { initialHead: branch } : {});
+    this.asStored = false;
   }
 
   async objectFormat(): Promise<string> {
@@ -180,6 +194,7 @@ export class LibgitRepository implements Repository {
     if (!repo) {
       repo = new LibgitRepository(this.lg, this.dir, this.env, program);
       repo.opened = this.opened;
+      repo.asStored = this.asStored;
       repo.who = { ...this.who };
       this.merging.set(tmpDir, repo);
     }
@@ -193,46 +208,96 @@ export class LibgitRepository implements Repository {
     this.opened = null;
   }
 
-  // —— Settings: the git program's, here ——
+  // —— Settings ——
+  // As `git config` reads them (the computer's, the person's, the repository's own, and what they include) and
+  // writes them (to the repository's own).
 
   async setting(key: string): Promise<string | null> {
-    return this.other('Reading settings').setting(key);
+    try {
+      const e = (await this.repo()).config().findEntry(key);
+      return e ? (e.value ?? '') : null;
+    } catch {
+      return null;
+    }
   }
 
   async settings(key: string): Promise<string[]> {
-    return this.other('Reading settings').settings(key);
+    try {
+      return [...(await this.repo()).config().multivar(key)].map((e) => e.value ?? '').filter(Boolean);
+    } catch {
+      return [];
+    }
   }
 
   async settingsMatching(pattern: string): Promise<[string, string][]> {
-    return this.other('Reading settings').settingsMatching(pattern);
+    try {
+      return [...(await this.repo()).config().entries(pattern)].map((e) => [e.name, e.value ?? '']);
+    } catch {
+      return [];
+    }
   }
 
   async ownSettings(): Promise<[string, string][]> {
-    return this.other('Reading settings').ownSettings();
+    try {
+      const own = this.lg.openConfig(join(await this.gitDir(), 'config'));
+      return [...own.entries()].map((e) => [e.name.toLowerCase(), (e.value ?? '').trim()]);
+    } catch {
+      return [];
+    }
   }
 
   async setSetting(key: string, value: string): Promise<void> {
-    return this.other('Changing settings').setSetting(key, value);
+    await this.changeSettings(key, (config) => config.setString(key, value));
   }
 
   async addSetting(key: string, value: string): Promise<void> {
-    return this.other('Changing settings').addSetting(key, value);
+    // Every value that matches a pattern nothing matches replaced: none, and this one added.
+    await this.changeSettings(key, (config) => config.setMultivar(key, NOTHING, value));
   }
 
-  async unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void> {
-    return this.other('Changing settings').unsetSetting(key, o);
+  async unsetSetting(key: string, o: { all?: boolean; value?: string } = {}): Promise<void> {
+    // As the program's: nothing said where there was nothing to take away, or (one alone) several were there.
+    await this.changeSettings(key, (config) => {
+      if (o.all || o.value !== undefined) config.removeMultivar(key, o.value ?? '.*');
+      else config.remove(key);
+    }).catch(() => undefined);
+  }
+
+  /**
+   * A change to the repository's settings. One that finds them locked (another process writing them at that
+   * moment) tried again a little later, for up to two seconds, as the program's (git.ts, run). After a change to
+   * git's own (`core.…`) the repository is opened again: libgit2 keeps what those said as it first read them.
+   */
+  private async changeSettings(key: string, change: (config: EsConfig) => void): Promise<void> {
+    const until = Date.now() + SETTINGS_LOCK_WAIT_MS;
+    for (;;) {
+      try {
+        change((await this.repo()).config());
+        break;
+      } catch (e) {
+        if (Date.now() >= until || !/\block|\.lock\b/i.test((e as Error).message)) throw e;
+        await new Promise((res) => setTimeout(res, 25 + Math.random() * 50));
+      }
+    }
+    if (/^core\./i.test(key)) {
+      this.opened = null;
+      this.asStored = false;
+    }
   }
 
   async remotes(): Promise<string[]> {
-    return this.other('Listing remotes').remotes();
+    return (await this.repo()).remoteNames();
   }
 
   async addRemote(name: string, url: string): Promise<void> {
-    return this.other('Adding a remote').addRemote(name, url);
+    (await this.repo()).createRemote(name, url);
   }
 
   async removeRemote(name: string): Promise<void> {
-    return this.other('Removing a remote').removeRemote(name);
+    // With its remote-tracking refs and its settings, as `git remote remove`; nothing said where there is none.
+    try {
+      (await this.repo()).deleteRemote(name);
+    } catch { /* none */ }
   }
 
   // —— Refs ——
@@ -778,50 +843,222 @@ export class LibgitRepository implements Repository {
     return out;
   }
 
-  // —— Working tree and index: the git program's, here ——
+  // —— Working tree and index ——
+  // As the git program's are, with its settings as the host runs it (git.ts): files as they are stored, whatever
+  // line endings anyone's settings ask for (asStored), a repository inside the workspace never looked into or
+  // staged (0136), each path by its name alone.
 
-  async files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string; index?: string }): Promise<string[]> {
-    return this.other('Listing the working tree').files(o);
+  /**
+   * The repository, with its own settings saying files are as they are stored (`core.autocrlf` false, `core.eol`
+   * lf), where what it reads would otherwise say not: the git program is told so on each command (git.ts,
+   * AS_STORED); libgit2 takes only what the settings say. In the repository's own settings, so a person's own git
+   * takes the files as the host does too. Once, as the repository is first asked about its working tree.
+   */
+  private async worktreeRepo(): Promise<EsRepository> {
+    const repo = await this.repo();
+    if (this.asStored) return repo;
+    const config = repo.config();
+    const crlf = config.findString('core.autocrlf');
+    const eol = config.findString('core.eol');
+    let changed = false;
+    if (crlf !== null && crlf.toLowerCase() !== 'false') {
+      config.setString('core.autocrlf', 'false');
+      changed = true;
+    }
+    // Not said: the platform's own, which is crlf on Windows.
+    if (eol === null ? process.platform === 'win32' : eol.toLowerCase() !== 'lf') {
+      config.setString('core.eol', 'lf');
+      changed = true;
+    }
+    this.asStored = true;
+    if (!changed) return repo;
+    // Opened again: libgit2 keeps what the settings said, as it first read them.
+    this.opened = await this.lg.openRepository(this.dir);
+    return this.opened;
   }
 
-  async status(o?: { quiet?: boolean }): Promise<Status[]> {
-    return this.other('Status').status(o);
+  /** The repository's index as it is on disk now (the git program, or another process, may have written it). */
+  private async index(): Promise<{ repo: EsRepository; index: EsIndex }> {
+    const repo = await this.worktreeRepo();
+    const index = repo.index();
+    index.read(true);
+    return { repo, index };
   }
 
-  async stage(paths: string[], o?: { index?: string }): Promise<void> {
-    return this.other('Staging').stage(paths, o);
+  /**
+   * What libgit2 does to the index or working tree, where a lock is held (another program using git here, or
+   * one that stopped midway) said as git says it, naming the lock: the host tells that apart from other
+   * failures by it (saving.ts), whichever git it asks.
+   */
+  private locked<T>(act: () => T): T {
+    try {
+      return act();
+    } catch (e) {
+      const said = (e as Error).message ?? String(e);
+      if (!/\bis locked\b|\.lock\b/i.test(said)) throw e;
+      const file = /\.lock\b/.test(said) ? (/'([^']+\.lock)'/.exec(said)?.[1] ?? 'index.lock') : join(this.opened?.path() ?? '.git', 'index.lock');
+      throw new Error(`Unable to create '${file}': File exists. Another git process seems to be running in this repository (${said})`, { cause: e });
+    }
   }
 
-  async unstage(paths: string[], o?: { index?: string }): Promise<void> {
-    return this.other('Unstaging').unstage(paths, o);
+  async files(o: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string } = {}): Promise<string[]> {
+    if (o.paths && !o.paths.length) return [];
+    const wanted = o.paths ? within(o.paths) : o.pattern ? matching(o.pattern) : () => true;
+    const { repo, index } = await this.index();
+    const out: string[] = [];
+    // As ls-files says them: untracked first, then the index's, each once.
+    if (o.others) {
+      for (const s of repo.statuses(UNTRACKED).iter()) {
+        const path = s.path();
+        if (s.status().wtNew && wanted(path)) out.push(path);
+      }
+    }
+    if (o.tracked !== false) {
+      const seen = new Set<string>();
+      for (const e of index.entries()) {
+        const path = entryPath(e);
+        if (!seen.has(path) && wanted(path)) out.push(path);
+        seen.add(path);
+      }
+    }
+    return out;
+  }
+
+  async status(o: { quiet?: boolean } = {}): Promise<Status[]> {
+    const repo = await this.worktreeRepo();
+    // As `git status` does, the index's record of each file's time and size brought up to date where it could
+    // be (not when quiet: no lock taken, as --no-optional-locks).
+    const out: Status[] = [];
+    for (const s of repo.statuses({ ...UNTRACKED, updateIndex: !o.quiet }).iter()) out.push({ code: porcelain(s.status()), path: s.path() });
+    return out;
+  }
+
+  async stage(paths: string[]): Promise<void> {
+    if (!paths.length) return;
+    const { index } = await this.index();
+    this.stageInto(index, paths);
+    this.locked(() => index.write());
+  }
+
+  /**
+   * These paths into an index as `git add -A` takes them, each by its name alone (git.ts, stage): those gone
+   * taken out first (after a rename in case alone, on a file system that ignores case, the new name's entries
+   * would go with the old one's), then those here added, a folder's files under it, its files gone taken out.
+   * A repository inside the workspace is left out (0136), and what is ignored.
+   */
+  private stageInto(index: EsIndex, paths: string[]): void {
+    const all = paths.map(workspacePath);
+    const present = all.filter((p) => !p || existsExactly(resolvePath(this.dir, p)));
+    const gone = all.filter((p) => !present.includes(p));
+    if (gone.length) removeFrom(index, within(gone));
+    if (!present.length) return;
+    const nested = nestedRepos(this.dir, present.map((p) => p || '.'));
+    const inNested = within(nested);
+    const mine = present.filter((p) => !nested.includes(p));
+    if (!mine.length) return;
+    const everything = mine.includes('');
+    // Under each, the files no longer there.
+    const under = within(mine);
+    removeFrom(index, (path) => under(path) && !inNested(path) && !existsExactly(join(this.dir, path)));
+    // What is here: each as its name alone (no pattern), never into a repository inside, nor a folder as one.
+    // The whole workspace as `*` (any path, as a pattern), not as no paths: git2-rs reads the pattern a path
+    // matched as it calls onMatch, and with none it reads nothing there and the process falls over.
+    index.addAll(everything ? ['*'] : mine, {
+      disablePathspecMatch: !everything,
+      onMatch: ({ path }) => (path.endsWith('/') || inNested(path) || !under(path) ? 1 : 0),
+    });
+  }
+
+  async unstage(paths: string[]): Promise<void> {
+    if (!paths.length) return;
+    const { index } = await this.index();
+    if (removeFrom(index, within(paths.map(workspacePath)))) this.locked(() => index.write());
   }
 
   async staged(paths: string[]): Promise<boolean> {
-    return this.other('The index').staged(paths);
+    const wanted = within(paths.map(workspacePath));
+    const { index } = await this.index();
+    const head = await this.head();
+    const inHead = new Map<string, string>();
+    if (head) for (const e of await this.list(head, { recursive: true })) if (wanted(e.path)) inHead.set(e.path, `${e.mode} ${e.oid}`);
+    let count = 0;
+    for (const e of index.entries()) {
+      const path = entryPath(e);
+      if (!wanted(path)) continue;
+      // An entry being merged is a change of its own.
+      if (stageOf(e) !== 0 || inHead.get(path) !== `${e.mode.toString(8).padStart(6, '0')} ${e.id}`) return true;
+      count++;
+    }
+    return count !== inHead.size;
   }
 
-  async indexTree(o?: { index?: string }): Promise<string> {
-    return this.other('The index').indexTree(o);
+  async indexTree(): Promise<string> {
+    return (await this.index()).index.writeTree();
   }
 
-  async treeWithFiles(base: string | null, paths: string[], tmpDir: string): Promise<string> {
-    return this.other('A tree of the working tree\'s files').treeWithFiles(base, paths, tmpDir);
+  async treeWithFiles(base: string | null, paths: string[], _tmpDir?: string): Promise<string> {
+    // An index in memory, read from `base`, in a repository opened for it alone: the repository's own is not touched.
+    const tree = base ? await this.treeAt(base) : null;
+    if (base && !tree) throw new Error(`git has no tree at ${base}`);
+    await this.worktreeRepo();
+    const repo = await this.lg.openRepository(this.dir);
+    const index = this.lg.Index.inMemory();
+    if (tree) index.readTree(repo.getTree(tree));
+    repo.setIndex(index);
+    this.stageInto(index, paths);
+    return index.writeTree();
   }
 
   async checkoutFiles(rev: string, paths: string[]): Promise<void> {
-    return this.other('Checking out files').checkoutFiles(rev, paths);
+    if (!paths.length) return;
+    const commit = await this.commitAt(rev);
+    if (!commit) return;
+    const { repo } = await this.index();
+    const target = repo.findObject(commit)!;
+    // Each as it is there, over what is here, index too; one not there is left (git checkout refuses it).
+    for (const path of paths.map(workspacePath)) {
+      if (!path || !(await this.objectAt(commit, path))) continue;
+      try {
+        repo.checkoutTree(target, { force: true, path, disablePathspecMatch: true });
+      } catch { /* as git: nothing done for it */ }
+    }
   }
 
   async checkoutBranch(branch: string, start: string): Promise<void> {
-    return this.other('Checking out a branch').checkoutBranch(branch, start);
+    const commit = await this.commitAt(start);
+    if (!commit) throw new Error(`git has no commit at ${start}`);
+    const { repo } = await this.index();
+    // As `git checkout -B`: the files first (refused where they would overwrite a change here), then the branch.
+    this.locked(() => repo.checkoutTree(repo.findObject(commit)!, { safe: true }));
+    await this.setRef(`refs/heads/${branch}`, commit, { reason: `branch: Reset to ${start}` });
+    repo.setHead(`refs/heads/${branch}`);
   }
 
   async fastForward(commit: string): Promise<{ ok: boolean; said: string }> {
-    return this.other('Moving the working tree on').fastForward(commit);
+    const target = await this.commitAt(commit);
+    if (!target) return { ok: false, said: `merge: ${commit} - not something we can merge` };
+    const head = await this.head();
+    if (head && (head === target || (await this.isAncestor(target, head)))) return { ok: true, said: 'Already up to date.' };
+    if (head && !(await this.isAncestor(head, target))) return { ok: false, said: 'fatal: Not possible to fast-forward, aborting.' };
+    const { repo } = await this.index();
+    try {
+      // The files as the commit has them, refused (nothing changed) where that would overwrite a change here.
+      this.locked(() => repo.checkoutTree(repo.findObject(target)!, { safe: true }));
+    } catch (e) {
+      return { ok: false, said: (e as Error).message };
+    }
+    const moved = await this.setRef('HEAD', target, { expect: head, reason: `merge ${commit}: Fast-forward`, mayFail: true });
+    return moved ? { ok: true, said: '' } : { ok: false, said: `HEAD moved from ${head?.slice(0, 7) ?? 'nothing'} while it was fast-forwarded` };
   }
 
   async commitAll(message: string): Promise<void> {
-    return this.other('A first commit of the working tree').commitAll(message);
+    const { index } = await this.index();
+    this.stageInto(index, ['.']);
+    this.locked(() => index.write());
+    const head = await this.head();
+    const tree = index.writeTree();
+    const commit = await this.writeCommit({ tree, parents: head ? [head] : [], message: cleanMessage(message) });
+    await this.setRef('HEAD', commit, { expect: head, reason: `commit${head ? '' : ' (initial)'}: ${message.split('\n')[0]}` });
   }
 
   // —— Other computers: the git program's ——
@@ -861,8 +1098,40 @@ export class LibgitRepository implements Repository {
   }
 
   async tidy(): Promise<void> {
-    // libgit2 does not repack: the git program, where there is one. A phone's packs gathered by Kuraa: still to do.
-    await this.program?.tidy();
+    // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256).
+    if (this.program) return this.program.tidy();
+    const limit = async (key: string, otherwise: number) => {
+      const n = Number.parseInt((await this.setting(key)) ?? '', 10);
+      return Number.isFinite(n) && n >= 0 ? n : otherwise;
+    };
+    const repo = await this.repo();
+    const done = gather({
+      objects: join(await this.gitDir(), 'objects'),
+      looseLimit: await limit('gc.auto', LOOSE_LIMIT),
+      packLimit: await limit('gc.autoPackLimit', PACK_LIMIT),
+      build: (ids) => {
+        const builder = repo.packBuilder();
+        for (const id of ids) {
+          try {
+            builder.insert(id);
+          } catch { /* not to be read (a file cut short): left as it is */ }
+        }
+        return builder.writeBuffer();
+      },
+      take: (pack) => {
+        const writer = repo.odb().packwriter();
+        writer.append(pack);
+        writer.commit();
+      },
+    });
+    // Opened again where packs were taken away: libgit2 keeps the packs it found open.
+    if (done?.packsRemoved) this.reopen();
+  }
+
+  /** The repository opened again, here and in each repository for merging made from this one. */
+  private reopen(): void {
+    this.opened = null;
+    for (const r of this.merging.values()) r.opened = null;
   }
 
   async fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult> {
@@ -880,4 +1149,76 @@ export class LibgitRepository implements Repository {
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
     return this.other('Serving git over HTTP').serveHttp(env, o);
   }
+}
+
+// —— The working tree and index's helpers ——
+
+/** Status as the working tree is asked about: untracked files each (not their folder), no renames, a repository inside never looked into. */
+const UNTRACKED: StatusOptions = { includeUntracked: true, recurseUntrackedDirs: true, excludeSubmodules: true };
+
+/** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
+const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');
+
+/** Whether a path is one of these, or under one ('' is the whole workspace). */
+function within(paths: string[]): (path: string) => boolean {
+  const set = new Set(paths);
+  if (set.has('')) return () => true;
+  return (path) => {
+    for (let at = path.length; at > 0; at = path.lastIndexOf('/', at - 1)) if (set.has(path.slice(0, at))) return true;
+    return false;
+  };
+}
+
+/** A pattern as git takes one: `*` any characters, `/` too; `?` one; `[…]` one of them. */
+function matching(pattern: string): (path: string) => boolean {
+  let re = '';
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]!;
+    if (c === '*') re += '.*';
+    else if (c === '?') re += '.';
+    else if (c === '[' && pattern.indexOf(']', i + 2) > 0) {
+      const end = pattern.indexOf(']', i + 2);
+      re += `[${pattern.slice(i + 1, end).replace(/^!/, '^').replace(/\\/g, '\\\\')}]`;
+      i = end;
+    } else re += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  const r = new RegExp(`^${re}$`, 'su');
+  return (path) => r.test(path);
+}
+
+/** An index entry's path, as text. */
+const entryPath = (e: IndexEntry): string => asBuffer(e.path).toString('utf8');
+
+/** An index entry's stage: 0 for a file, 1–3 for the sides of one being merged. */
+const stageOf = (e: IndexEntry): number => (e.flags >> 12) & 3;
+
+const STAGES: IndexStage[] = ['Normal', 'Ancestor', 'Ours', 'Theirs'];
+
+/** The index's entries at these paths taken out, every stage; whether there were any. */
+function removeFrom(index: EsIndex, wanted: (path: string) => boolean): boolean {
+  const gone: [string, number][] = [];
+  for (const e of index.entries()) {
+    const path = entryPath(e);
+    if (wanted(path)) gone.push([path, stageOf(e)]);
+  }
+  for (const [path, stage] of gone) index.removePath(path, { stage: STAGES[stage]! });
+  return gone.length > 0;
+}
+
+/** A file's state as `git status --porcelain` says it: the index against HEAD, then the working tree against the index. */
+function porcelain(s: EsStatus): string {
+  if (s.conflicted) return 'UU';
+  if (s.wtNew && !s.indexNew) return '??';
+  const x = s.indexNew ? 'A' : s.indexDeleted ? 'D' : s.indexTypechange ? 'T' : s.indexRenamed ? 'R' : s.indexModified ? 'M' : ' ';
+  const y = s.wtDeleted ? 'D' : s.wtTypechange ? 'T' : s.wtModified ? 'M' : ' ';
+  return `${x}${y}`;
+}
+
+/** A commit message as `git commit -m` keeps it: lines without trailing spaces, no blank lines at either end nor two together. */
+function cleanMessage(message: string): string {
+  const lines = message.split('\n').map((l) => l.trimEnd());
+  const out: string[] = [];
+  for (const l of lines) if (l || (out.length && out.at(-1))) out.push(l);
+  while (out.length && !out.at(-1)) out.pop();
+  return out.length ? `${out.join('\n')}\n` : '';
 }

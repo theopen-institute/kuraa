@@ -33,7 +33,8 @@ export interface Stroke {
   group?: string;
 }
 
-const COLOURS: Record<string, string> = {
+/** The tablet's colours, as CSS has them. */
+export const COLOURS: Record<string, string> = {
   black: '#000000', gray: '#7f7f7f', white: '#ffffff', yellow: '#f2d300', green: '#3faa4f', pink: '#e0408a',
   blue: '#2f6fd6', red: '#d63a2f', grayOverlap: '#7f7f7f', highlight: '#f2d300', cyan: '#3ab7c6', magenta: '#c43ab8',
 };
@@ -42,8 +43,6 @@ const COLOURS: Record<string, string> = {
 export const hexOf = (name: string): string => COLOURS[name] ?? '#000000';
 /** A stroke's colour as it is shown (hex). */
 const strokeHex = (s: Stroke) => hexOf(rmColors[s.color as keyof typeof rmColors] ?? 'black');
-/** A stroke's pen width in the page's units: its points' mean (each in quarters of a unit, as rmscene reads version-2 points), times its scale. */
-const penWidth = (s: Stroke) => Math.max(1, (s.points.reduce((a, p) => a + p.width, 0) / s.points.length / 4) * (s.thicknessScale || 1));
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -53,6 +52,13 @@ const boxOf = (s: Stroke): Box => ({
   x1: Math.max(...s.points.map((p) => p.x)), y1: Math.max(...s.points.map((p) => p.y)),
 });
 const near = (a: Box, b: Box) => a.x0 - NEAR <= b.x1 && b.x0 - NEAR <= a.x1 && a.y0 - NEAR <= b.y1 && b.y0 - NEAR <= a.y1;
+
+/** Whether a pen is an eraser's (its strokes are not drawn). */
+export const isEraser = (tool: number) => /eraser|eraseArea/i.test(String(rmBrushes[tool as keyof typeof rmBrushes] ?? ''));
+
+/** How wide a stroke is drawn, in the page's units: a point's width is in quarters of them (as rmscene and rmc read version-2 points). */
+export const strokeWidth = (s: { thicknessScale: number; points: { width: number }[] }) =>
+  r1(Math.max(1, (s.points.reduce((a, p) => a + p.width, 0) / Math.max(1, s.points.length) / 4) * (s.thicknessScale || 1)));
 
 /**
  * The strokes drawn as an SVG: one path each, in its colour, as wide as its pen; nothing else in it. As wide as the
@@ -69,7 +75,7 @@ export function svgOf(strokes: Stroke[], across?: { x0: number; x1: number }): s
     const brush = rmBrushes[s.tool as keyof typeof rmBrushes];
     const highlighter = brush === 'highlighter' || brush === 'shader';
     const colour = strokeHex(s);
-    const width = r1(penWidth(s));
+    const width = strokeWidth(s);
     const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${r1(p.x - b.x0 + pad)} ${r1(p.y - b.y0 + pad)}`).join('');
     return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${highlighter ? Math.max(width, 24) : width}" stroke-linecap="round" stroke-linejoin="round"${highlighter ? ' stroke-opacity="0.4"' : ''}/>`;
   });
@@ -82,7 +88,7 @@ export function svgOf(strokes: Stroke[], across?: { x0: number; x1: number }): s
  */
 export function inkMarks(pageId: string, strokes: Stroke[], dpi = DPI): DeviceInk[] {
   const k = dpi / 72;
-  const drawn = strokes.filter((s) => s.points.length && !/eraser|eraseArea/i.test(String(rmBrushes[s.tool as keyof typeof rmBrushes] ?? '')));
+  const drawn = strokes.filter((s) => s.points.length && !isEraser(s.tool));
   const boxes = drawn.map(boxOf);
   const group = drawn.map((_, i) => i);
   const find = (i: number): number => (group[i] === i ? i : (group[i] = find(group[i]!)));
@@ -100,7 +106,7 @@ export function inkMarks(pageId: string, strokes: Stroke[], dpi = DPI): DeviceIn
     // Where each stroke lies, in points as `box` is (0251: written into a PDF reader's ink), where it is placed at all.
     const r3 = (n: number) => Math.round(n * 1000) / 1000;
     const strokes = box
-      ? set.map((s) => ({ points: s.points.map((p): [number, number] => [r3(p.x / k), r3(p.y / k)]), width: r3(penWidth(s) / k), colour: strokeHex(s) }))
+      ? set.map((s) => ({ points: s.points.map((p): [number, number] => [r3(p.x / k), r3(p.y / k)]), width: r3(strokeWidth(s) / k), colour: strokeHex(s) }))
       : undefined;
     return { kind: 'ink' as const, id: `${pageId}:${set[0]!.id}`, svg: svgOf(set), box, ...(strokes ? { strokes } : {}) };
   });

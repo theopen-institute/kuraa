@@ -4,7 +4,7 @@
 // (node packages/git-native/build/build-es-git.mjs).
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa/git-native';
@@ -71,6 +71,39 @@ function both(dir: string): [Repository, Repository] {
 }
 
 const ada: Signature = { name: 'Ada', email: 'ada@example.org', time: 1700000000, zone: '+0100' };
+
+/** Two copies of one repository, one kept by the git program and one by libgit2 alone (no program to hand to). */
+function twins(dir: string): { p: Repository; n: Repository; pd: string; nd: string } {
+  const nd = `${dir}-libgit`;
+  cpSync(dir, nd, { recursive: true, verbatimSymlinks: true });
+  dirs.push(nd);
+  const p = ProgramRepository.at(dir);
+  const n = new LibgitRepository(lg!, nd);
+  opened.push(p, n);
+  return { p, n, pd: dir, nd };
+}
+
+/** The same change made in each copy. */
+const inBoth = (dirs: string[], change: (dir: string) => void) => dirs.forEach(change);
+
+/** A working tree's files (not .git's), each with what it holds and whether it runs. */
+function filesOf(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (rel: string) => {
+    for (const name of readdirSync(join(dir, rel)).sort()) {
+      if (!rel && name === '.git') continue;
+      const path = rel ? `${rel}/${name}` : name;
+      const st = lstatSync(join(dir, path));
+      if (st.isDirectory()) walk(path);
+      else out[path] = st.isSymbolicLink() ? `-> ${readlinkSync(join(dir, path))}` : `${st.mode & 0o111 ? 'x ' : ''}${readFileSync(join(dir, path), 'utf8')}`;
+    }
+  };
+  walk('');
+  return out;
+}
+
+/** What `git status` says of a copy, by the git program, for both to be compared by. */
+const gitStatus = (dir: string) => git(dir, '-c', 'diff.ignoreSubmodules=all', 'status', '--porcelain', '--untracked-files=all');
 
 describe.skipIf(!lg)('the repository through libgit2, against the git program', () => {
   it('names the same commits, trees and objects, and the same refs', async () => {
@@ -241,14 +274,275 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(git(dir, 'for-each-ref', 'refs/heads/a')).toBe('');
   });
 
+  it('sees the working tree as git status and ls-files do', async () => {
+    const { p, n, pd, nd } = twins(history());
+    inBoth([pd, nd], (d) => {
+      writeFileSync(join(d, 'notes.md'), '# Notes\n\nThe tide turned.\n');
+      writeFileSync(join(d, 'new [1].md'), 'A name git would take as a pattern.\n');
+      writeFileSync(join(d, 'new1.md'), 'The name that pattern matches.\n');
+      rmSync(join(d, 'run.sh'));
+      mkdirSync(join(d, 'drafts', 'deeper'), { recursive: true });
+      writeFileSync(join(d, 'drafts', 'a.md'), 'a\n');
+      writeFileSync(join(d, 'drafts', 'deeper', 'b.md'), 'b\n');
+      writeFileSync(join(d, '.gitignore'), 'build/\n');
+      mkdirSync(join(d, 'build'));
+      writeFileSync(join(d, 'build', 'out.txt'), 'ignored\n');
+      writeFileSync(join(d, 'x.kuraa-tmp-1'), 'a file being written\n');
+      // A repository of its own inside the workspace (0136): never looked into.
+      git(d, 'init', '-q', 'inner');
+      writeFileSync(join(d, 'inner', 'secret.md'), 'theirs\n');
+    });
+    const sorted = (s: { path: string; code: string }[]) => [...s].sort((a, b) => (a.path < b.path ? -1 : 1));
+    expect(sorted(await n.status())).toEqual(sorted(await p.status()));
+    expect(sorted(await n.status({ quiet: true }))).toEqual(sorted(await p.status({ quiet: true })));
+    for (const o of [undefined, { others: true }, { tracked: false, others: true }, { tracked: false, others: true, pattern: '*.kuraa-tmp-*' }, { paths: ['drafts', 'chapter one', 'new [1].md'], others: true }, { paths: [] }]) {
+      expect((await n.files(o)).sort(), JSON.stringify(o)).toEqual((await p.files(o)).sort());
+    }
+  });
+
+  it('stages and unstages as git add -A and rm --cached do, each path by its name alone', async () => {
+    const { p, n, pd, nd } = twins(history());
+    inBoth([pd, nd], (d) => {
+      writeFileSync(join(d, 'notes.md'), '# Notes\n\nThe tide turned.\n');
+      writeFileSync(join(d, 'new [1].md'), 'A name git would take as a pattern.\n');
+      writeFileSync(join(d, 'new1.md'), 'The name that pattern matches.\n');
+      rmSync(join(d, 'run.sh'));
+      rmSync(join(d, 'chapter one', 'scene.md'));
+      mkdirSync(join(d, 'drafts', 'deeper'), { recursive: true });
+      writeFileSync(join(d, 'drafts', 'a.md'), 'a\n');
+      writeFileSync(join(d, 'drafts', 'deeper', 'b.md'), 'b\n');
+      writeFileSync(join(d, 'drafts', 'skip.log'), 'ignored\n');
+      writeFileSync(join(d, '.gitignore'), '*.log\n');
+      git(d, 'init', '-q', 'drafts/inner');
+      writeFileSync(join(d, 'drafts', 'inner', 'secret.md'), 'theirs\n');
+    });
+    for (const r of [p, n]) expect(await r.staged(['notes.md'])).toBe(false);
+    const steps: [string, string[]][] = [
+      ['stage', ['notes.md', 'new [1].md', 'run.sh']],
+      ['stage', ['drafts', 'chapter one', 'gone.md']],
+      ['unstage', ['drafts/deeper']],
+      ['unstage', ['nothing.md']],
+      ['stage', ['.']],
+    ];
+    for (const [what, paths] of steps) {
+      await p[what as 'stage'](paths);
+      await n[what as 'stage'](paths);
+      const at = `${what} ${paths.join(', ')}`;
+      expect(await n.indexTree(), at).toBe(await p.indexTree());
+      expect(gitStatus(nd), at).toBe(gitStatus(pd));
+      for (const q of [['notes.md'], ['new1.md'], ['drafts'], ['chapter one'], ['run.sh', 'plot']]) {
+        expect(await n.staged(q), `${at}: staged ${q.join(', ')}`).toBe(await p.staged(q));
+      }
+    }
+  });
+
+  it('makes a tree of the working tree\'s files without touching the index', async () => {
+    const { p, n, pd, nd } = twins(history());
+    inBoth([pd, nd], (d) => {
+      writeFileSync(join(d, 'notes.md'), '# Notes\n\nThe tide turned.\n');
+      rmSync(join(d, 'run.sh'));
+      mkdirSync(join(d, 'drafts'));
+      writeFileSync(join(d, 'drafts', 'a.md'), 'a\n');
+      writeFileSync(join(d, 'new [1].md'), 'n\n');
+      writeFileSync(join(d, 'new1.md'), 'm\n');
+    });
+    const head = (await p.head())!;
+    const index = await p.indexTree();
+    for (const [base, paths] of [[head, ['notes.md', 'run.sh', 'drafts', 'new [1].md']], [null, ['notes.md', 'drafts']], [head, []]] as const) {
+      expect(await n.treeWithFiles(base, [...paths], join(nd, '.git')), JSON.stringify(paths)).toBe(await p.treeWithFiles(base, [...paths], join(pd, '.git')));
+    }
+    expect(await n.indexTree()).toBe(index);
+    expect(gitStatus(nd)).toBe(gitStatus(pd));
+  });
+
+  it('checks out files, branches, and moves the branch forward, as git checkout and merge --ff-only do', async () => {
+    const { p, n, pd, nd } = twins(history());
+    // A branch ahead, and one beside: made by git, the same commits in each.
+    inBoth([pd, nd], (d) => {
+      const at = { ...process.env, GIT_AUTHOR_DATE: '@1700001000 +0000', GIT_COMMITTER_DATE: '@1700001000 +0000' };
+      execFileSync('git', ['checkout', '-q', '-b', 'ahead'], { cwd: d });
+      writeFileSync(join(d, 'notes.md'), '# Notes\n\nAhead.\n');
+      mkdirSync(join(d, 'more'));
+      writeFileSync(join(d, 'more', 'new.md'), 'new\n');
+      rmSync(join(d, 'chapter one'), { recursive: true });
+      execFileSync('git', ['add', '-A'], { cwd: d });
+      execFileSync('git', ['commit', '-q', '-m', 'Ahead'], { cwd: d, env: at });
+      execFileSync('git', ['checkout', '-q', 'main'], { cwd: d });
+      // A change here the move forward does not touch.
+      writeFileSync(join(d, 'plot', 'outline.md'), 'Changed here.\n');
+    });
+    const ahead = (await p.commitAt('ahead'))!;
+    expect((await n.fastForward('side')).ok).toBe((await p.fastForward('side')).ok);
+    expect(await n.head()).toBe(await p.head());
+    // And one it would overwrite: refused, nothing changed.
+    inBoth([pd, nd], (d) => writeFileSync(join(d, 'notes.md'), 'Changed here too.\n'));
+    const refused = [await p.fastForward(ahead), await n.fastForward(ahead)];
+    expect(refused.map((r) => r.ok)).toEqual([false, false]);
+    expect(await n.head()).toBe(await p.head());
+    expect(filesOf(nd)).toEqual(filesOf(pd));
+    // One not in the commit: nothing done (the program refuses the whole command; libgit2 passes over it).
+    await p.checkoutFiles('HEAD', ['none.md']);
+    await n.checkoutFiles('HEAD', ['none.md']);
+    expect(filesOf(nd)).toEqual(filesOf(pd));
+    await p.checkoutFiles('HEAD', ['notes.md']);
+    await n.checkoutFiles('HEAD', ['notes.md']);
+    expect(filesOf(nd)).toEqual(filesOf(pd));
+    expect(gitStatus(nd)).toBe(gitStatus(pd));
+    const moved = [await p.fastForward(ahead), await n.fastForward(ahead)];
+    expect(moved.map((r) => r.ok)).toEqual([true, true]);
+    expect(await n.head()).toBe(ahead);
+    expect(git(nd, 'symbolic-ref', 'HEAD')).toBe('refs/heads/main');
+    expect(filesOf(nd)).toEqual(filesOf(pd));
+    expect(gitStatus(nd)).toBe(gitStatus(pd));
+    expect(git(nd, 'reflog', '-1', '--format=%gs', 'main')).toBe(`merge ${ahead}: Fast-forward`);
+    // Already there: nothing to do.
+    expect((await n.fastForward('HEAD~1')).ok).toBe(true);
+    // A branch that would overwrite a change here: refused by both, nothing changed.
+    await expect(p.checkoutBranch('elsewhere', 'side')).rejects.toThrow();
+    await expect(n.checkoutBranch('elsewhere', 'side')).rejects.toThrow();
+    expect(await n.branch()).toBe('main');
+    expect(filesOf(nd)).toEqual(filesOf(pd));
+    await p.checkoutFiles('HEAD', ['plot/outline.md']);
+    await n.checkoutFiles('HEAD', ['plot/outline.md']);
+    await p.checkoutBranch('elsewhere', 'side');
+    await n.checkoutBranch('elsewhere', 'side');
+    expect(await n.branch()).toBe('elsewhere');
+    expect(await n.head()).toBe(await p.head());
+    expect(filesOf(nd)).toEqual(filesOf(pd));
+    expect(gitStatus(nd)).toBe(gitStatus(pd));
+  });
+
+  it('makes a first commit of the working tree as git commit does, and keeps files as they are stored', async () => {
+    const make = () => {
+      const d = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));
+      dirs.push(d);
+      git(d, 'init', '-q', '-b', 'main');
+      writeFileSync(join(d, 'one.md'), 'One.\r\nWith a Windows line ending.\r\n');
+      mkdirSync(join(d, 'folder'));
+      writeFileSync(join(d, 'folder', 'two.md'), 'Two.\n');
+      return d;
+    };
+    const pd = make();
+    const nd = make();
+    // A person's own git asked for Windows line endings: files are as they are stored all the same.
+    git(nd, 'config', 'core.autocrlf', 'true');
+    const env = { GIT_AUTHOR_NAME: 'Cy', GIT_AUTHOR_EMAIL: 'cy@example.org', GIT_COMMITTER_NAME: 'Cy', GIT_COMMITTER_EMAIL: 'cy@example.org', GIT_AUTHOR_DATE: '@1700000100 +0200', GIT_COMMITTER_DATE: '@1700000100 +0200' };
+    const p = ProgramRepository.at(pd, env);
+    const n = new LibgitRepository(lg!, nd, env);
+    opened.push(p, n);
+    await p.commitAll('Initialise workspace');
+    await n.commitAll('Initialise workspace');
+    expect(await n.head()).toBe(await p.head());
+    expect(git(nd, 'config', '--local', 'core.autocrlf')).toBe('false');
+    expect(git(nd, 'reflog', '-1', '--format=%gs', 'main')).toBe('commit (initial): Initialise workspace');
+    expect(await n.status()).toEqual([]);
+    expect(existsSync(join(nd, '.git', 'index.lock'))).toBe(false);
+  });
+
+  it('reads and writes settings as git config does', async () => {
+    const { p, n, pd, nd } = twins(history());
+    // Several values of one, one in a section of its own, one with no value, one the person's own git has too.
+    inBoth([pd, nd], (d) => {
+      git(d, 'config', '--add', 'kuraa.online', 'origin');
+      git(d, 'config', '--add', 'kuraa.online', 'backup');
+      git(d, 'config', 'remote.Origin.url', 'https://example.org/a.git');
+      git(d, 'config', 'remote.backup.url', 'https://example.org/b.git');
+      writeFileSync(join(d, '.git', 'config'), `${readFileSync(join(d, '.git', 'config'), 'utf8')}[kuraa]\n\tflag\n`);
+    });
+    const reads = async (r: Repository) => ({
+      name: await r.setting('user.name'),
+      last: await r.setting('kuraa.online'),
+      all: await r.settings('kuraa.online'),
+      flag: await r.setting('kuraa.flag'),
+      none: await r.setting('kuraa.none'),
+      bad: await r.setting('nosection'),
+      noneAll: await r.settings('kuraa.none'),
+      urls: await r.settingsMatching('^remote\\..*\\.url$'),
+      own: byName((await r.ownSettings()).filter(([k]) => !k.startsWith('core.'))),
+    });
+    // Each setting's values, in their order: where in the file a new one goes (which section of a name that is there
+    // twice) is libgit2's and git's own, and nothing reads settings by their place.
+    const byName = (all: [string, string][]) => {
+      const out: Record<string, string[]> = {};
+      for (const [k, v] of all) (out[k] ??= []).push(v);
+      return out;
+    };
+    const listed = (d: string) => byName(git(d, 'config', '--local', '--list').split('\n').filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    expect(await reads(n)).toEqual(await reads(p));
+    const steps: [string, (r: Repository) => Promise<void>][] = [
+      ['set', (r) => r.setSetting('kuraa.genesis', 'abc')],
+      ['set again', (r) => r.setSetting('kuraa.genesis', 'def')],
+      ['add', (r) => r.addSetting('kuraa.removed', 'k1')],
+      ['add another', (r) => r.addSetting('kuraa.removed', 'k2')],
+      ['unset one of several (nothing)', (r) => r.unsetSetting('kuraa.removed')],
+      ['unset by value', (r) => r.unsetSetting('kuraa.online', { value: '^origin$' })],
+      ['unset all', (r) => r.unsetSetting('kuraa.removed', { all: true })],
+      ['unset one', (r) => r.unsetSetting('kuraa.genesis')],
+      ['unset none', (r) => r.unsetSetting('kuraa.none', { all: true })],
+    ];
+    for (const [what, step] of steps) {
+      await step(p);
+      await step(n);
+      expect(await reads(n), what).toEqual(await reads(p));
+      expect(listed(nd), what).toEqual(listed(pd));
+    }
+    // One value of several: neither sets it.
+    await n.addSetting('kuraa.two', 'a');
+    await n.addSetting('kuraa.two', 'b');
+    await expect(n.setSetting('kuraa.two', 'c')).rejects.toThrow();
+  });
+
+  it('adds and removes remotes as git remote does, and makes repositories as git init does', async () => {
+    const { p, n, pd, nd } = twins(history());
+    for (const r of [p, n]) {
+      await r.addRemote('origin', 'https://example.org/a.git');
+      await r.addRemote('backup', '/somewhere/else');
+    }
+    expect(await n.remotes()).toEqual(await p.remotes());
+    expect(git(nd, 'config', '--local', '--list')).toBe(git(pd, 'config', '--local', '--list'));
+    await expect(n.addRemote('origin', 'https://example.org/c.git')).rejects.toThrow();
+    inBoth([pd, nd], (d) => git(d, 'update-ref', 'refs/remotes/origin/main', 'HEAD'));
+    for (const r of [p, n]) {
+      await r.removeRemote('origin');
+      await r.removeRemote('none');
+    }
+    expect(await n.remotes()).toEqual(['backup']);
+    expect(await n.remotes()).toEqual(await p.remotes());
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe('');
+    expect(git(nd, 'config', '--local', '--list')).toBe(git(pd, 'config', '--local', '--list'));
+
+    const made = (branch?: string) => {
+      const [a, b] = [mkdtempSync(join(tmpdir(), 'kuraa-libgit-')), mkdtempSync(join(tmpdir(), 'kuraa-libgit-'))];
+      dirs.push(a, b);
+      return { a: ProgramRepository.at(a), b: new LibgitRepository(lg!, b), ad: a, bd: b, branch };
+    };
+    for (const m of [made('main'), made()]) {
+      opened.push(m.a, m.b);
+      await m.a.init(m.branch);
+      await m.b.init(m.branch);
+      expect(await m.b.isRepoTop()).toBe(true);
+      expect(git(m.bd, 'symbolic-ref', 'HEAD')).toBe(git(m.ad, 'symbolic-ref', 'HEAD'));
+      expect(await m.b.head()).toBeNull();
+      // Its settings as git's own (what each computer's git probes for), none missing.
+      const keys = (d: string) => git(d, 'config', '--local', '--list', '--name-only').split('\n').sort();
+      expect(keys(m.bd)).toEqual(expect.arrayContaining(keys(m.ad).filter((k) => k !== 'core.logallrefupdates')));
+      // And made again over itself, nothing lost.
+      writeFileSync(join(m.bd, 'kept.md'), 'kept\n');
+      await m.b.commitAll('First');
+      const head = await m.b.head();
+      await m.b.init(m.branch);
+      expect(await m.b.head()).toBe(head);
+    }
+  });
+
   it('hands what libgit2 is not asked here to the git program, and says so where there is none', async () => {
     const dir = history();
     const [, n] = both(dir);
-    expect(await n.setting('user.name')).toBe('Ada');
-    expect(await n.files()).toEqual(await ProgramRepository.at(dir).files());
+    const tree = (await n.treeAt('HEAD'))!;
+    expect((await n.zip(tree, 'w/')).length).toBeGreaterThan(0);
     const alone = new LibgitRepository(lg!, dir);
     opened.push(alone);
-    await expect(alone.setting('user.name')).rejects.toThrow('not something this device\'s git does');
+    await expect(alone.zip(tree, 'w/')).rejects.toThrow('not something this device\'s git does');
     expect(await alone.head()).toBe(await n.head());
   });
 });

@@ -382,12 +382,16 @@ async function cleanup() {
   if (!s.item) { log('Nothing to delete.'); return; }
   const children = s.att ? ((await z('GET', `${LIB}/items/${s.att}/children`)).json as { key: string }[] ?? []).map((c) => c.key) : [];
   const keys = [...children, ...(s.att ? [s.att] : []), s.item];
-  const lib = await z('GET', `${LIB}/items/${s.item}`);
   log(`Deleting from Zotero: ${children.length} annotations, the attachment and the item (${keys.length} in all).`);
+  let failed = false;
   for (let i = 0; i < keys.length; i += 50) {
+    // Deleting several at once is checked against the library's version (a list's Last-Modified-Version), not an item's.
+    const lib = await z('GET', `${LIB}/items?limit=1&format=keys`);
     const r = await z('DELETE', `${LIB}/items?itemKey=${keys.slice(i, i + 50).join(',')}`, undefined, { 'If-Unmodified-Since-Version': String(lib.version) });
     log(`  ${r.status === 204 ? '✓ deleted' : `✗ ${r.status} ${JSON.stringify(r.json)}`}`);
+    failed ||= r.status !== 204;
   }
+  if (failed) return;
   save('state.json', {});
   if (s.sent) log(`The copy sent to the tablet (Kuraa/Zotero/${TITLE}) is left there: Kuraa deletes nothing on it. Delete it on the tablet when you like.`);
 }
@@ -618,6 +622,25 @@ async function capHeights(bytes: Uint8Array): Promise<Map<string, number>> {
   return out;
 }
 
+/** Where each ink mark is on its page, and the line of text nearest it. */
+async function inks() {
+  const bytes = new Uint8Array(readFileSync(join(OUT, 'tablet.pdf')));
+  const pages = await pdfPages(bytes);
+  const { annotations } = load<{ annotations: { key: string; data: Record<string, string> }[] }>('marks.json');
+  for (const a of annotations.filter((x) => x.data.annotationType === 'ink')) {
+    const pos = JSON.parse(a.data.annotationPosition!) as { pageIndex: number; paths: number[][]; width: number };
+    const page = pages[pos.pageIndex]!;
+    const xs = pos.paths.flatMap((p) => p.filter((_, i) => i % 2 === 0)), ys = pos.paths.flatMap((p) => p.filter((_, i) => i % 2 === 1));
+    const [l, b, r, t] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const W = page.view[2]!, H = page.view[3]!;
+    const mid = (b + t) / 2;
+    const lineY = page.chars.reduce((best, c) => (Math.abs(c.y - mid) < Math.abs(best - mid) ? c.y : best), Infinity);
+    const line = page.chars.filter((c) => Math.abs(c.y - lineY) < 2).map((c) => c.c).join('');
+    const across = r < 90 ? 'in the left margin' : l > 522 ? 'in the right margin' : 'over the text';
+    log(`${a.key}: page ${page.label}, ${pos.paths.length} strokes, ${Math.round(r - l)}×${Math.round(t - b)} pt, ${across}, ${Math.round(H - t)} pt from the top (x ${Math.round(l)}–${Math.round(r)} of ${W}), pen ${pos.width} pt; nearest line: “${line.trim().slice(0, 70)}”`);
+  }
+}
+
 /** The font descriptors as the PDF writes them (Ascent, Descent, CapHeight, XHeight, FontBBox). */
 async function descriptors() {
   const { PDFDocument, PDFDict, PDFName } = await import('../../packages/device-remarkable/node_modules/pdf-lib/cjs/index.js');
@@ -636,7 +659,7 @@ async function tagged() {
   log(`${all.status}: ${list.length} tagged kuraa-spike${list.map((i) => `\n  ${i.key} ${i.data.itemType} ${i.data.title ?? ''}`).join('')}`);
 }
 
-const steps: Record<string, () => Promise<void>> = { tagged, rects, snap, compare, offsets, fonts, descriptors, read, 'zotero-add': zoteroAdd, 'tablet-send': tabletSend, annotate, check, cleanup };
+const steps: Record<string, () => Promise<void>> = { tagged, rects, snap, compare, offsets, fonts, descriptors, inks, read, 'zotero-add': zoteroAdd, 'tablet-send': tabletSend, annotate, check, cleanup };
 const step = steps[process.argv[2] ?? ''];
 if (!step) {
   log(`Steps: ${Object.keys(steps).join(', ')}`);

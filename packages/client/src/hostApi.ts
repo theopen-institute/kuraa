@@ -7,7 +7,7 @@ import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
-import type { PairingOffer, PairingState, ServerAsk } from './api.js';
+import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
 /**
  * Where the person's reference libraries are searched, cited from, browsed and read, and documents kept in step with

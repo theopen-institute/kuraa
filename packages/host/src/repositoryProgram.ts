@@ -866,9 +866,10 @@ export class ProgramRepository implements Repository {
  * for what libgit2 is not.
  */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  const program = ProgramRepository.at(dir, env);
-  if (process.env.KURAA_GIT !== 'libgit2') return program;
+  const mode = process.env.KURAA_GIT;
+  if (mode !== 'libgit2' && mode !== 'libgit2-alone') return ProgramRepository.at(dir, env);
   const lg = libgit();
-  if (!lg) throw new Error(`KURAA_GIT=libgit2, but libgit2 is not here: ${libgitError()}`);
-  return new LibgitRepository(lg, dir, env, program);
+  if (!lg) throw new Error(`KURAA_GIT=${mode}, but libgit2 is not here: ${libgitError()}`);
+  // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
+  return new LibgitRepository(lg, dir, env, mode === 'libgit2-alone' ? null : ProgramRepository.at(dir, env));
 }

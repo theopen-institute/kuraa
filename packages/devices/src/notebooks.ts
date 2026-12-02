@@ -1,13 +1,22 @@
 // Notebooks on a device brought into the workspace (decision 0181, step 5; 0191; the Devices feature's since 0196 step
 // 10, the core's before): as a copy, a new document the workspace's own from then; or linked, a document whose header
 // names the notebook (`kuraa-<device>-notebook`) and who linked it, kept in step from the device by that person's
-// Kuraa alone, read only here: the body and the drawings made again where its version changed, the header kept.
+// Kuraa alone: the body and the drawings made again where its version changed, the header kept.
 //
-// What this computer keeps of each link (its version last brought in, who linked it) is beside the person's pairings
-// (`devices/links/`: the `devices` service's `kept`), never in the workspace.
+// Both ways since 0252 (step 5), where the person lets Kuraa write the device's pages: what is committed of the
+// document's typed text is sent to the notebook, character by character by the ids its characters had when last in
+// step (notebookText.ts), beside whatever was typed there meanwhile; then the body is made again from the notebook,
+// both in it. Only what a notebook holds is sent: a document holding more says what, and nothing goes (nor comes,
+// so that nothing of it is lost) until it is taken out. The body is not made again while something typed here is not
+// yet committed. Where writing is off, the document is read only here, as before.
+//
+// What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
+// step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
+// the `devices` service's `kept`), never in the workspace.
 import { LINKED_DOCUMENTS_SERVICE, type FeatureContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
-import type { Capture, DeviceCaptures, DevicesService } from '@kuraa/run-kit';
+import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa/run-kit';
+import { readBody, textEdit, type Base, type Style } from './notebookText.js';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
 export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
@@ -21,7 +30,22 @@ export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, '
 interface Kept {
   version: string;
   by?: { name: string; email: string };
+  /** The document's body last in step (0252, step 5): a body committed otherwise is a change made here. */
+  doc?: string;
+  /** The notebook's text then, page by page: its characters with their ids, its paragraphs' styles; whether the page is in the document. */
+  base?: (Base & { page: string; inDoc: boolean })[];
 }
+
+/** A notebook's text page by page, as what was last in step is kept. A page is in its document where it has words or drawings. */
+const baseOf = (doc: DrawnDocument): NonNullable<Kept['base']> => doc.pages.map((p) => ({
+  page: p.id,
+  chars: p.text?.chars ?? '',
+  ids: p.text?.ids ?? [],
+  styles: (p.text?.paragraphs ?? []).map((x) => x.style as Style),
+  inDoc: !!p.text?.paragraphs.some((x) => x.text.trim()) || p.strokes.length > 0 || p.groups.length > 0,
+}));
+/** Two bodies the same, but for the blank lines and spaces at their ends. */
+const sameBody = (a: string, b: string) => a.replace(/\s+$/, '') === b.replace(/\s+$/, '');
 
 interface Linked {
   path: string;
@@ -131,25 +155,65 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     return { path, files: content.files.length, capture };
   };
 
-  /** One linked notebook brought in again where its version changed: the body and the drawings made again, the header kept. */
-  const syncOne = async (d: Linked, capture: Capture, links: Record<string, Kept>) => {
+  /**
+   * One linked notebook kept in step: what was committed here sent to it, where it changed here and may be (0252, step
+   * 5); then, where the notebook changed (or was just written), the body and the drawings made again, the header kept.
+   */
+  const syncOne = async (d: Linked, found: Capture, c: DeviceCaptures, links: Record<string, Kept>) => {
     const key = `${d.device.id}:${d.id}`;
     const kept = links[key];
-    if (kept?.version === capture.version) return said(d.path, { state: 'in-step', name: capture.name });
+    let capture = found;
     // Its body made again, its header kept: each asked of its type (0207).
     const header = ctx.typeOf(d.path)?.header;
     const withBody = header?.withBody;
-    if (!header || !withBody) return said(d.path, { state: 'problem', why: [`No format here keeps ${d.path}’s header apart from its body, so it is not brought in again.`] });
-    const c = await capturing(d.device).catch(() => null);
-    if (!c) return said(d.path, { state: 'problem', why: [`Nothing can be brought in from a ${d.device.label}.`] });
-    const content = await c.take(capture, `${d.path.slice(d.path.lastIndexOf('/') + 1)}.files`);
-    const title = nameable(capture.name);
-    await ctx.edit(d.path, (t) => {
-      if (t === null) return null;
-      // Renamed on the device: its title follows.
-      return header.write(withBody.call(header, t, content.markdown), { title });
-    }, { message: `From ${d.device.label}: ${title}`, by: credited(kept?.by), files: content.files.map((f) => ({ name: f.name, data: f.bytes })) });
-    links[key] = { version: capture.version, ...(kept?.by ? { by: kept.by } : {}) };
+    const bodyOf = header?.body;
+    if (!header || !withBody || !bodyOf) return said(d.path, { state: 'problem', why: [`No format here keeps ${d.path}’s header apart from its body, so it is not brought in again.`] });
+    const pages = (await devices()?.connection(d.device.id))?.pages;
+    const files = `${d.path.slice(d.path.lastIndexOf('/') + 1)}.files`;
+    const committed = (await ctx.history.read([{ commit: 'HEAD', path: d.path }]))[0] ?? null;
+    const docBody = committed === null ? null : bodyOf.call(header, committed);
+    let changedThere = kept?.version !== capture.version;
+
+    // Changed here: sent, as edits of the notebook's characters as they were when last in step.
+    if (kept?.doc !== undefined && kept.base && docBody !== null && !sameBody(docBody, kept.doc)) {
+      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Edit its pages from Kuraa for your ${d.device.label}, in Settings › Components › Devices.`], name: capture.name });
+      const read = readBody(docBody, files);
+      if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `It holds ${x}, which a notebook cannot: take it out, and the rest is sent.`), name: capture.name });
+      const inDoc = kept.base.filter((b) => b.inDoc);
+      if (read.pages.length !== inDoc.length) return said(d.path, { state: 'not-sent', why: ['Pages are not added or taken away here: only their typed text is sent.'], name: capture.name });
+      const edits: PageTextEdit[] = inDoc.flatMap((b, i) => {
+        const e = textEdit(b, read.pages[i]!);
+        return e ? [{ kind: 'text' as const, page: b.page, ...e }] : [];
+      });
+      if (edits.length) await pages.edit(d.id, edits);
+      // Read again, with what was sent: the body made again from it, both sides' changes in it.
+      changedThere = true;
+      capture = (await captureOf(c, d.id)) ?? capture;
+    }
+
+    let doc = kept?.doc;
+    if (changedThere) {
+      const content = await c.take(capture, files);
+      const title = nameable(capture.name);
+      let typing = false;
+      let written: string | null = null;
+      await ctx.edit(d.path, (t) => {
+        if (t === null) return null;
+        // Something typed here and not yet committed: left as it is, brought in once it is committed.
+        if (docBody !== null && !sameBody(bodyOf.call(header, t), docBody)) {
+          typing = true;
+          return t;
+        }
+        // Renamed on the device: its title follows.
+        written = header.write(withBody.call(header, t, content.markdown), { title });
+        return written;
+      }, { message: `From ${d.device.label}: ${title}`, by: credited(kept?.by), files: content.files.map((f) => ({ name: f.name, data: f.bytes })) });
+      if (typing) return said(d.path, { state: 'waiting', why: ['Being typed in here: what changed on the notebook comes in once it is committed.'], name: capture.name });
+      doc = written === null ? doc : bodyOf.call(header, written);
+    } else if (doc === undefined && docBody !== null) doc = docBody;
+    // What is in step now: the body, and the notebook's text with its characters' ids (where its pages can be read).
+    const base = pages ? baseOf(await pages.read(d.id)) : kept?.base;
+    links[key] = { version: capture.version, ...(kept?.by ? { by: kept.by } : {}), ...(doc !== undefined ? { doc } : {}), ...(base ? { base } : {}) };
     said(d.path, { state: 'in-step', name: capture.name });
   };
 
@@ -189,7 +253,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
             said(d.path, { state: 'gone', why: [`The notebook is ${goneFrom(there.c, d.device.label)}: nothing comes in until it is back.`] });
             continue;
           }
-          await syncOne(d, capture, links);
+          await syncOne(d, capture, there.c, links);
         } catch (e) {
           said(d.path, { state: 'problem', why: [(e as Error).message] });
           ctx.log(`could not keep ${d.path} in step with its notebook: ${(e as Error).message}`);
@@ -218,16 +282,23 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
   /** The notebooks linked in the workspace, by `<device>:<id>`: the path of the document linked to each. */
   const linksByNotebook = async (): Promise<Map<string, string>> => new Map((await linkedNotebooks()).map((d) => [`${d.device.id}:${d.id}`, d.path]));
 
+  /** Whether a device's pages may be written from here now (the person allows it): a notebook's document is then typed in. */
+  const writable = async (device: string) => !!(await devices()?.connection(device).catch(() => null))?.pages?.edit;
+
   const views = async (): Promise<OutsideLinkView[]> => {
     const links = await readStore();
     const me = ctx.me();
-    return (await linkedNotebooks()).map((d) => {
+    const docs = await linkedNotebooks();
+    const writes = new Map<string, boolean>();
+    for (const d of docs) if (!writes.has(d.device.id)) writes.set(d.device.id, await writable(d.device.id));
+    return docs.map((d) => {
       const s = statuses.get(d.path);
       const other = d.by && whose(me, d.by) === 'other';
       const kept = !!links[`${d.device.id}:${d.id}`];
       const state: Status = other ? { state: 'elsewhere', why: othersNotebook(d.by!, d.device.label) } : s ?? { state: 'waiting' };
       return {
-        path: d.path, field: d.field, source: d.device.label, what: 'notebook' as const, name: s?.name ?? null, both: false,
+        // Both ways (0252, step 5) where it is kept here and the person lets Kuraa write the device's pages.
+        path: d.path, field: d.field, source: d.device.label, what: 'notebook' as const, name: s?.name ?? null, both: !other && kept && !!writes.get(d.device.id),
         by: byView(me, d.by, kept), keptHere: !other && kept,
         state: state.state, ...(state.why ? { why: state.why } : {}), ...(s?.at ? { at: s.at } : {}),
       };
@@ -263,6 +334,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     soon.unref?.();
   };
   const here = !!devices();
+  // A linked notebook's document committed (typed in here: 0252, step 5): kept in step a moment after.
+  const offCommit = here
+    ? ctx.on('commit', async ({ paths }) => {
+        if (!paths.length) return;
+        const docs = await linkedNotebooks().catch(() => []);
+        if (docs.some((d) => paths.includes(d.path))) nudge();
+      })
+    : null;
   const timer = here ? setInterval(keep, NOTEBOOK_SYNC_MS) : null;
   timer?.unref?.();
   const first = here ? setTimeout(keep, 5000) : null;
@@ -271,6 +350,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     if (timer) clearInterval(timer);
     if (first) clearTimeout(first);
     if (soon) clearTimeout(soon);
+    offCommit?.();
   };
 
   const outside: OutsideLinks = { statuses: views, sync, unlink };

@@ -451,6 +451,45 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.pages!.edit!(note, [{ kind: 'delete', page: 'no-such-page', id: '1:1' }])).rejects.toThrow(/no longer in the document/);
   });
 
+  it('writes typed text edited in Kuraa (0252, step 5): by its characters’ ids, beside what the tablet keeps, its handwriting left hung where it was', async () => {
+    const me = await person();
+    const books = await me.putFolder('Books');
+    const c = await open();
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books.id);
+    const nb = (await c.library!.list()).entries.find((e) => e.name === 'Notebook 3')!.id;
+    const page = (await c.pages!.read(nb)).pages[0]!;
+    const t = page.text!;
+    // Its characters as the tablet keeps them, each with its id.
+    expect(t.chars).toBe('One item\nItem\nAnother\nThird\n');
+    expect(t.ids).toHaveLength(t.chars!.length);
+    const idAt = (s: string, at = 0) => t.ids![t.chars!.indexOf(s) + at]!;
+
+    // " now" after "Item"; the A of "Another" deleted; a numbered paragraph "Fourth" after "Third" (its words and the
+    // newline before them inserted after Third's last letter, so Third keeps its own); the heading made plain.
+    await c.pages!.edit!(nb, [{
+      kind: 'text', page: page.id,
+      inserts: [{ after: idAt('Item\n', 3), text: ' now' }, { after: idAt('Third', 4), text: '\nFourth' }],
+      deletes: [idAt('Another')],
+      styles: [{ paragraph: 'new:1:0', style: 'numbered' }, { paragraph: '0:0', style: 'plain' }],
+    }]);
+    const after = (await c.pages!.read(nb)).pages[0]!;
+    expect(after.text!.paragraphs).toEqual([
+      { style: 'plain', text: 'One item' }, { style: 'numbered', text: 'Item now', number: 1 },
+      { style: 'numbered', text: 'nother', number: 2 }, { style: 'numbered', text: 'Third', number: 3 },
+      { style: 'numbered', text: 'Fourth', number: 4 },
+    ]);
+    // Every character Kuraa wrote numbered above every id that was on the page, as Kuraa (2).
+    const mine = after.text!.ids!.filter((id) => id.startsWith('2:'));
+    expect(mine).toHaveLength(' now\nFourth'.length);
+    expect(Math.min(...mine.map((id) => Number(id.split(':')[1])))).toBeGreaterThan(81);
+    // The handwriting, hung from the text's end, as it was.
+    expect(after.groups.map((g) => [g.anchor, g.strokes.length])).toEqual(page.groups.map((g) => [g.anchor, g.strokes.length]));
+
+    // A character gone meanwhile is let be; a place gone is said, in words.
+    await c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [], deletes: [idAt('Another')], styles: [] }]);
+    await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
+  });
+
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();
     cloud.stall = 1;

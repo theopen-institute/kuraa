@@ -79,6 +79,13 @@ function editsOf(v: unknown): PageEdit[] | null {
     if (!e || typeof e !== 'object' || !s(e.page, 100)) return null;
     if (e.kind === 'delete') {
       if (!s(e.id, 60)) return null;
+    } else if (e.kind === 'text') {
+      const id = (x: unknown) => typeof x === 'string' && /^(\d+:\d+|new:\d+:\d+)$/.test(x);
+      const ins = e.inserts, del = e.deletes, st = e.styles;
+      if (!Array.isArray(ins) || !Array.isArray(del) || !Array.isArray(st) || ins.length + del.length + st.length > 100_000) return null;
+      if (!ins.every((i: Record<string, unknown>) => i && (i.after === null || id(i.after)) && typeof i.text === 'string' && i.text.length <= 100_000)) return null;
+      if (!del.every(id)) return null;
+      if (!st.every((x: Record<string, unknown>) => x && id(x.paragraph) && typeof x.style === 'string')) return null;
     } else if (e.kind === 'highlight') {
       const rects = e.rects;
       if (!s(e.text, 5000) || !/^#[0-9a-f]{6}$/i.test(String(e.colour))) return null;

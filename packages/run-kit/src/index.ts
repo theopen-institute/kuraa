@@ -1495,8 +1495,12 @@ export interface DrawnPage {
   /** Strokes kept relative to its typed text. */
   groups: PageGroup[];
   highlights: PageHighlight[];
-  /** Its typed text, where it has some: where its block is, how wide, and its paragraphs. */
-  text: { x: number; y: number; width: number; paragraphs: PageParagraph[] } | null;
+  /**
+   * Its typed text, where it has some: where its block is, how wide, and its paragraphs; and (to edit it: 0252, step 5)
+   * its characters as the device keeps them, the paragraphs' text with the newlines between and after them, each with
+   * its id there (`ids[i]` is `chars[i]`'s).
+   */
+  text: { x: number; y: number; width: number; paragraphs: PageParagraph[]; chars?: string; ids?: string[] } | null;
 }
 
 /** A document of a device's library, its pages as they are drawn (0252). @since 2.1 */
@@ -1519,7 +1523,23 @@ export interface DrawnDocument {
 export type PageEdit =
   | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
   | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
-  | { kind: 'delete'; page: string; id: string };
+  | { kind: 'delete'; page: string; id: string }
+  | PageTextEdit;
+
+/**
+ * Typed text edited (0252, step 5), by the ids its characters had when read (`DrawnPage.text.ids`), so that it is
+ * written beside whatever the device's person typed meanwhile: words inserted after a character (`after`, or the
+ * text's start: null), characters deleted (one gone meanwhile let be), and paragraphs' styles set (a paragraph named by
+ * the newline before it: `0:0` for the first; a newline this edit inserts, as `new:<insert>:<character>`, counted from
+ * 0). Inserts are written in the order given, and one after another at one place stay in that order. @since 2.1
+ */
+export interface PageTextEdit {
+  kind: 'text';
+  page: string;
+  inserts: { after: string | null; text: string }[];
+  deletes: string[];
+  styles: { paragraph: string; style: PageParagraph['style'] }[];
+}
 
 /**
  * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; and written (step 3).

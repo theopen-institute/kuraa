@@ -1,0 +1,180 @@
+// A linked notebook's typed text written back from its document (decision 0252, step
+// 5): the document's body read as the notebook's paragraphs, and what changed since
+// the text was last in step made edits of the notebook's characters, by their ids.
+//
+// - The body is read as bringing a notebook in writes it (the reMarkable component's
+//   notebook.ts): pages between rules (`---`), a paragraph a block or a list's line, in
+//   its style (`# ` a heading, `**…**` bold, `- ` a bullet, `    - ` one within it,
+//   `- [ ] ` / `- [x] ` a checkbox, `1. ` numbered, else plain), Markdown's escapes
+//   undone; its drawings (images in the document's own folder) are the notebook's and
+//   skipped. What a notebook cannot hold (words in italics or bold within a line, a
+//   link, code, a table, a quotation, another image, a footnote) is said, and nothing
+//   is sent until it is taken out.
+// - A paragraph is matched with the text last in step by its style and words (the
+//   merge's own matching: hunksBy), then a changed one character by character, so
+//   that every character not changed keeps its id there, and the handwriting hung
+//   from it stays where it is. Empty paragraphs, which the document does not show,
+//   are let be. A paragraph added goes in after the one before it (its newline first,
+//   so that the paragraphs around keep their own); one taken away goes with its
+//   newline.
+import { hunksBy } from '@kuraa/kernel';
+
+export type Style = 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered';
+export interface Paragraph { style: Style; text: string }
+/** Typed text edited, as a device's `PageTextEdit` takes it (run contract 2.1). */
+export interface TextEdit { inserts: { after: string | null; text: string }[]; deletes: string[]; styles: { paragraph: string; style: Style }[] }
+
+/** Markdown's escapes undone (as `escaped` in the component writes them). */
+const unescaped = (s: string) => s.replace(/\\([\\`*_[\]<>{}|~#+\-.!()])/g, '$1');
+
+/** What a line holds that a notebook's paragraph cannot, in words; null where it holds none. */
+function cannot(line: string): string | null {
+  const plain = line.replace(/\\./g, '');
+  if (/(^|[^*])\*[^*\s]|[^\s*]\*(?!\*)|(^|\W)_[^_\s]|`/.test(plain)) return 'words in italics, bold or code within a line';
+  if (/\[[^\]]*\]\(|<https?:|\[\^/.test(plain)) return 'a link or a footnote';
+  if (/!\[/.test(plain)) return 'an image of its own';
+  return null;
+}
+
+/**
+ * The document's body as the notebook's pages of paragraphs (the pages that have something on them, in order), skipping
+ * its drawings (images in `files`, the document's own folder); or what a notebook cannot hold, in words.
+ */
+export function readBody(body: string, files: string): { pages: Paragraph[][] } | { cannot: string[] } {
+  const why = new Set<string>();
+  const pages: Paragraph[][] = [];
+  for (const part of body.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n---[ \t]*\n[ \t]*\n/)) {
+    const page: Paragraph[] = [];
+    let open: Paragraph | null = null;
+    for (const raw of part.split('\n')) {
+      const line = raw.replace(/\s+$/, '');
+      if (!line.trim()) {
+        open = null;
+        continue;
+      }
+      if (line.trim() === '---') {
+        why.add('a page added or a rule');
+        continue;
+      }
+      // Its drawings: the notebook's, kept there.
+      // Its path in angle brackets where it has spaces (as bringing a notebook in writes it), else bare.
+      const image = /^!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)(\{[^}]*\})?$/.exec(line.trim());
+      if (image) {
+        const target = image[1] ?? image[2]!;
+        let path = target;
+        try {
+          path = decodeURI(target);
+        } catch { /* as it is */ }
+        if (!path.startsWith(`${files}/`)) why.add('an image of its own');
+        open = null;
+        continue;
+      }
+      if (/^\s*\|/.test(line)) why.add('a table');
+      if (/^\s*>/.test(line)) why.add('a quotation');
+      if (/^\s*(```|~~~)/.test(line)) why.add('code');
+      if (/^#{2,6}\s/.test(line)) why.add('a heading below the first level');
+      let m: RegExpExecArray | null;
+      let p: Paragraph;
+      if ((m = /^# (.*)$/.exec(line))) p = { style: 'heading', text: m[1]! };
+      else if ((m = /^ {2,}[-*+] (?:\[[ xX]\] )?(.*)$/.exec(line))) p = { style: 'bullet2', text: m[1]! };
+      else if ((m = /^[-*+] \[ \] (.*)$/.exec(line))) p = { style: 'check', text: m[1]! };
+      else if ((m = /^[-*+] \[[xX]\] (.*)$/.exec(line))) p = { style: 'checked', text: m[1]! };
+      else if ((m = /^[-*+] (.*)$/.exec(line))) p = { style: 'bullet', text: m[1]! };
+      else if ((m = /^\d+[.)] (.*)$/.exec(line))) p = { style: 'numbered', text: m[1]! };
+      else if ((m = /^\*\*(.+)\*\*$/.exec(line.trim())) && !m[1]!.includes('**')) p = { style: 'bold', text: m[1]! };
+      else if (open) {
+        // A line of the paragraph above, wrapped.
+        const more = cannot(line.trim());
+        if (more) why.add(more);
+        open.text += ` ${unescaped(line.trim())}`;
+        continue;
+      } else p = { style: 'plain', text: line.trim() };
+      const more = cannot(p.text);
+      if (more) why.add(more);
+      p.text = unescaped(p.text);
+      page.push(p);
+      open = p.style === 'plain' || p.style === 'bold' ? p : null;
+    }
+    pages.push(page);
+  }
+  return why.size ? { cannot: [...why] } : { pages };
+}
+
+/** A page's text as last in step: its characters with their ids, and its paragraphs' styles (one a paragraph, in order). */
+export interface Base { chars: string; ids: string[]; styles: Style[] }
+
+/** The edit that makes a page's text (as last in step) say these paragraphs; null where it says them already. */
+export function textEdit(base: Base, want: Paragraph[]): TextEdit | null {
+  // The page's paragraphs: where each starts and ends in its characters, and the newline after it (-1: none).
+  const paras: { start: number; end: number; style: Style; text: string }[] = [];
+  let start = 0;
+  for (let i = 0; i <= base.chars.length; i++) {
+    if (i < base.chars.length && base.chars[i] !== '\n') continue;
+    // The text's end after its last newline: no paragraph.
+    if (i === base.chars.length && start === i && i > 0) break;
+    paras.push({ start, end: i, style: base.styles[paras.length] ?? 'plain', text: base.chars.slice(start, i) });
+    start = i + 1;
+  }
+  /** The newline before a paragraph (its style's key): `0:0` for the first. */
+  const keyOf = (p: { start: number }) => (p.start > 0 ? base.ids[p.start - 1]! : '0:0');
+  /** The id of a paragraph's last character, or (empty) of the newline before it; null: the text's start. */
+  const lastOf = (p: { start: number; end: number }) => (p.end > p.start ? base.ids[p.end - 1]! : p.start > 0 ? base.ids[p.start - 1]! : null);
+
+  const shown = paras.filter((p) => p.text.trim() !== '');
+  const key = (p: Paragraph) => `${p.style}\u0000${p.text}`;
+  const inserts: TextEdit['inserts'] = [];
+  const deletes: string[] = [];
+  const styles: TextEdit['styles'] = [];
+
+  for (const h of hunksBy(shown.map(key), want.map(key))) {
+    const [bs, bl] = h.base;
+    const [ws, wl] = h.other;
+    const pairs = Math.min(bl, wl);
+    // Changed paragraphs: character by character.
+    for (let k = 0; k < pairs; k++) {
+      const b = shown[bs + k]!;
+      const w = want[ws + k]!;
+      if (b.style !== w.style) styles.push({ paragraph: keyOf(b), style: w.style });
+      for (const c of hunksBy([...b.text], [...w.text])) {
+        const [cs, cl] = c.base;
+        const [xs, xl] = c.other;
+        for (let j = 0; j < cl; j++) deletes.push(base.ids[b.start + cs + j]!);
+        if (xl) inserts.push({ after: cs > 0 ? base.ids[b.start + cs - 1]! : b.start > 0 ? base.ids[b.start - 1]! : null, text: [...w.text].slice(xs, xs + xl).join('') });
+      }
+    }
+    // Paragraphs taken away: their words and the newline after them (the last: the newline before it).
+    for (let k = pairs; k < bl; k++) {
+      const b = shown[bs + k]!;
+      for (let j = b.start; j < b.end; j++) deletes.push(base.ids[j]!);
+      if (b.end < base.chars.length) deletes.push(base.ids[b.end]!);
+      else if (b.start > 0) deletes.push(base.ids[b.start - 1]!);
+    }
+    // Paragraphs added: after the paragraph before them, each its newline first.
+    if (wl > pairs) {
+      const added = want.slice(ws + pairs, ws + wl);
+      const before = pairs > 0 ? shown[bs + pairs - 1] : shown[bs - 1] ?? null;
+      const n = inserts.length;
+      if (before) {
+        inserts.push({ after: lastOf(before), text: added.map((p) => `\n${p.text}`).join('') });
+        let at = 0;
+        for (const p of added) {
+          styles.push({ paragraph: `new:${n}:${at}`, style: p.style });
+          at += 1 + p.text.length;
+        }
+      } else {
+        // At the text's start: each its words, then its newline; the first takes the start's style, and the
+        // paragraph that was first keeps its own by the last newline added.
+        inserts.push({ after: null, text: added.map((p) => `${p.text}\n`).join('') });
+        styles.push({ paragraph: '0:0', style: added[0]!.style });
+        let at = 0;
+        added.forEach((p, i) => {
+          at += p.text.length;
+          const next = added[i + 1]?.style ?? paras[0]?.style ?? 'plain';
+          styles.push({ paragraph: `new:${n}:${at}`, style: next });
+          at += 1;
+        });
+      }
+    }
+  }
+  return inserts.length || deletes.length || styles.length ? { inserts, deletes, styles } : null;
+}

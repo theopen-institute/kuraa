@@ -69,8 +69,18 @@ const device: Device = {
       // A notebook in the Kuraa folder, to bring in; and one in the person's own folder, found when asked (0233).
       captures: {
         async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
-        async find(id: string) { return id === 'lib-nb' ? { id, version: 'v1', name: 'Thursday', folder: ['Books'] } : null; },
+        async find(id: string) {
+          // The owner's recorded notebook, as the reMarkable component finds it (0252, step 5: linked, both ways).
+          const real = DRAWN.get(id);
+          if (real) {
+            const found = await remarkableOpened.captures!.find!(real);
+            return found ? { ...found, id } : null;
+          }
+          return id === 'lib-nb' ? { id, version: 'v1', name: 'Thursday', folder: ['Books'] } : null;
+        },
         async take(capture, filesDir: string) {
+          const real = DRAWN.get(capture.id);
+          if (real) return remarkableOpened.captures!.take({ ...capture, id: real }, filesDir);
           const body = capture.id === 'lib-nb' ? '# At the bridge\n\n1. The water came up\n' : '# Thursday\n\n1. The bridge\n2. The school\n';
           return { markdown: `${body}\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
         },
@@ -678,6 +688,50 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     await expect(marks).toHaveCount(6);
     await expect.poll(async () => (await real()).length).toBe(6);
     await expect(bar.getByTestId('ink-failed')).toHaveCount(0);
+  } finally {
+    await writes(false);
+  }
+});
+
+test('a linked notebook both ways (0252, step 5): typed in here once its pages may be written, sent to the tablet, what is typed there coming in beside it', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  expect((await writes(true)).ok).toBe(true);
+  const real = DRAWN.get('drawn-nb')!;
+  const paragraphs = async () => (await remarkableOpened.pages!.read(real)).pages[0]!.text!.paragraphs.map((p) => p.text);
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+    await library.getByTestId('devices-entry:Books').locator('button').click();
+    await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+    const nb = page.getByTestId('device-notebook');
+    await nb.getByTestId('device-link').click();
+    await expect(nb.getByTestId('device-brought')).toHaveText(/Made notebook-3.*\.md\./);
+    await nb.getByTestId('device-linked').click();
+
+    // Its pages may be written: the document is typed in, said to be kept in step both ways.
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Third');
+    await expect(editor).toHaveAttribute('contenteditable', 'true', { timeout: 20_000 });
+    await expect(page.getByTestId('outside-link').getByTestId('outside-link-read-only')).toHaveCount(0);
+
+    // Typed in here, and committed: sent to the notebook, character by character.
+    await editor.getByText('Third').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and more');
+    await expect.poll(paragraphs, { timeout: 30_000 }).toContain('Third and more');
+    expect(await paragraphs()).toEqual(['One item', 'Item', 'Another', 'Third and more']);
+
+    // Typed on the tablet meanwhile (as its own author would: by the ids it has), and synced: here too, beside what was typed here.
+    const t = (await remarkableOpened.pages!.read(real)).pages[0]!;
+    const at = t.text!.chars!.indexOf('Another');
+    await remarkableOpened.pages!.edit!(real, [{ kind: 'text', page: t.id, inserts: [{ after: t.text!.ids![at - 1]!, text: 'Yet ' }], deletes: [], styles: [] }]);
+    for (const fn of [...HEARING]) fn();
+    await expect(editor).toContainText('Yet Another', { timeout: 30_000 });
+    await expect(editor).toContainText('Third and more');
+    expect(await paragraphs()).toEqual(['One item', 'Item', 'Yet Another', 'Third and more']);
   } finally {
     await writes(false);
   }

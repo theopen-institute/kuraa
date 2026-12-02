@@ -34,11 +34,13 @@ export const LISTED = new Set(['bullet', 'bullet2', 'check', 'checked', 'numbere
  * at its end). A paragraph's style is kept by the character just before it (the newline ending the paragraph before;
  * the first's, by the sequence's start, `0:0`). Deleted characters are not there.
  */
-export function typedText(scene: Scene): { paragraphs: PageParagraph[]; at: Map<string, { paragraph: number; offset: number }> } {
+export function typedText(scene: Scene): { paragraphs: PageParagraph[]; at: Map<string, { paragraph: number; offset: number }>; chars: string; ids: string[] } {
   const text = scene.text();
   const paragraphs: PageParagraph[] = [];
   const at = new Map<string, { paragraph: number; offset: number }>();
-  if (!text) return { paragraphs, at };
+  let chars = '';
+  const ids: string[] = [];
+  if (!text) return { paragraphs, at, chars, ids };
   let current = '';
   let startedBy = '0:0';
   const end = () => paragraphs.push({ style: STYLE[text.styles.get(startedBy)?.value ?? 1] ?? 'plain', text: current });
@@ -48,6 +50,9 @@ export function typedText(scene: Scene): { paragraphs: PageParagraph[]; at: Map<
     for (const ch of item.value) {
       const id = crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k });
       at.set(id, { paragraph: paragraphs.length, offset: current.length });
+      chars += ch;
+      // One id a UTF-16 unit, as the device counts them (a character outside the BMP is two).
+      for (let u = 0; u < ch.length; u++) ids.push(u ? crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k + u }) : id);
       if (ch === '\n') {
         end();
         current = '';
@@ -63,7 +68,7 @@ export function typedText(scene: Scene): { paragraphs: PageParagraph[]; at: Map<
     number = p.style === 'numbered' && listed ? number + 1 : 0;
     if (p.style === 'numbered' && listed) p.number = number;
   }
-  return { paragraphs, at };
+  return { paragraphs, at, chars, ids };
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -88,7 +93,7 @@ function strokeOf(id: string, v: { tool: number; color: number; thicknessScale: 
 
 /** A page's file read whole, as the tablet draws it: `info` what the document says of the page. */
 export function drawnPage(scene: Scene, info: { id: string; pdfPage: number | null; template: string | null }): DrawnPage {
-  const { paragraphs, at } = typedText(scene);
+  const { paragraphs, at, chars, ids } = typedText(scene);
   const anchors = new Map<string, { id: string; originX: number }>();
   for (const b of scene.blocks) {
     if (b.type === 'treeNode' && b.anchor) anchors.set(crdtKey(b.nodeId), { id: crdtKey(b.anchor.id.value), originX: b.anchor.originX.value });
@@ -133,7 +138,7 @@ export function drawnPage(scene: Scene, info: { id: string; pdfPage: number | nu
     strokes,
     groups: [...groups.values()],
     highlights,
-    text: t && paragraphs.length ? { x: t.posX, y: t.posY, width: t.width, paragraphs } : null,
+    text: t && paragraphs.length ? { x: t.posX, y: t.posY, width: t.width, paragraphs, chars, ids } : null,
   };
 }
 

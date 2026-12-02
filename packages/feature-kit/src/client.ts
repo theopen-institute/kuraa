@@ -908,7 +908,7 @@ export interface DevicePage {
   strokes: DevicePageStroke[];
   groups: DevicePageGroup[];
   highlights: DevicePageHighlight[];
-  text: { x: number; y: number; width: number; paragraphs: { style: Extract<DeviceNotebookBlock, { kind: 'text' }>['style']; text: string; number?: number }[] } | null;
+  text: { x: number; y: number; width: number; paragraphs: { style: Extract<DeviceNotebookBlock, { kind: 'text' }>['style']; text: string; number?: number }[]; chars?: string; ids?: string[] } | null;
 }
 /** A document of a device's library, its pages as the device draws them (0252, step 2). */
 export interface DevicePages {
@@ -931,7 +931,8 @@ export interface DevicePages {
 export type DevicePageEdit =
   | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
   | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
-  | { kind: 'delete'; page: string; id: string };
+  | { kind: 'delete'; page: string; id: string }
+  | { kind: 'text'; page: string; inserts: { after: string | null; text: string }[]; deletes: string[]; styles: { paragraph: string; style: string }[] };
 
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {

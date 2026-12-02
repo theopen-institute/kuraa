@@ -16,8 +16,13 @@
 //   page's text left out (the tablet does not check it: the spike's second round).
 // - A page with no file yet (nothing on it) is given one: the skeleton the tablet
 //   writes (copied from another page of the document where there is one).
+// - Typed text (step 5) is edited character by character, by the ids its characters
+//   had when read: words inserted after a character (their right neighbour the one
+//   after it then, as the tablet writes its own), a character deleted as the tablet
+//   deletes one (its run split around it, it kept with no text and a deleted length of
+//   one), a paragraph's style set as a value of its own, stamped later than any.
 import { crdtKey, rmBrushes, rmColors } from 'rmapi-js';
-import type { PageEdit } from '@kuraa/run-kit';
+import type { PageEdit, PageTextEdit } from '@kuraa/run-kit';
 import { COLOURS } from './ink.js';
 import type { RmScene as Scene } from './folder.js';
 
@@ -75,6 +80,99 @@ function largestCounter(blocks: readonly Block[]): number {
   };
   walk(blocks);
   return max;
+}
+
+/** A paragraph's style, as the number the tablet keeps (pages.ts reads them back). */
+const STYLE_CODE: Record<string, number> = { plain: 1, heading: 2, bold: 3, bullet: 4, bullet2: 5, check: 6, checked: 7, numbered: 10 };
+
+type TextItem = { itemId: Id; leftId: Id; rightId: Id; deletedLength: number; value: string | number | undefined };
+const idOf = (s: string): Id => {
+  const [a, c] = s.split(':').map(Number);
+  return { authorId: a ?? 0, counter: c ?? 0 };
+};
+/** How many ids an item holds: its characters, a deletion's length, or one (a format's number). */
+const span = (it: TextItem) => (it.deletedLength ? it.deletedLength : typeof it.value === 'string' ? it.value.length : 1);
+
+/**
+ * A page's text items with an edit made to them: deletions first, then inserts in order, then styles; `mint(n)` gives n
+ * ids in a row, above any on the page. Returns the items and styles to write.
+ */
+export function editedText(
+  items: readonly TextItem[],
+  styles: ReadonlyMap<string, { timestamp: Id; value: number }>,
+  e: PageTextEdit,
+  mint: (n: number) => Id,
+): { items: TextItem[]; styles: Map<string, { timestamp: Id; value: number }> } {
+  const list: TextItem[] = items.map((it) => ({ ...it }));
+  /** Where an id is: its item, and how far into it. */
+  const find = (want: string): [number, number] | null => {
+    const id = idOf(want);
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i]!;
+      const off = id.counter - it.itemId.counter;
+      if (it.itemId.authorId === id.authorId && off >= 0 && off < span(it)) return [i, off];
+    }
+    return null;
+  };
+  /** An item of live text split before `at`: the second part is the next item, its left the first's last character. */
+  const split = (i: number, at: number) => {
+    const it = list[i]!;
+    if (typeof it.value !== 'string' || it.deletedLength || at <= 0 || at >= it.value.length) return;
+    const first = { ...it, value: it.value.slice(0, at) };
+    const second = { ...it, itemId: { authorId: it.itemId.authorId, counter: it.itemId.counter + at }, leftId: { authorId: it.itemId.authorId, counter: it.itemId.counter + at - 1 }, value: it.value.slice(at) };
+    list.splice(i, 1, first, second);
+  };
+
+  for (const d of e.deletes) {
+    let at = find(d);
+    if (!at) continue;
+    const it = list[at[0]]!;
+    if (typeof it.value !== 'string' || it.deletedLength) continue;
+    if (at[1] > 0) {
+      split(at[0], at[1]);
+      at = [at[0] + 1, 0];
+    }
+    split(at[0], 1);
+    list[at[0]] = { ...list[at[0]]!, value: '', deletedLength: 1 };
+  }
+
+  /** The ids each insert made, for a later insert or a style to name (`new:<insert>:<character>`). */
+  const made: string[][] = [];
+  const resolve = (s: string): string => {
+    const m = /^new:(\d+):(\d+)$/.exec(s);
+    if (!m) return s;
+    const id = made[Number(m[1])]?.[Number(m[2])];
+    if (!id) throw new Error(`No such new character: ${s}.`);
+    return id;
+  };
+  for (const ins of e.inserts) {
+    if (!ins.text) {
+      made.push([]);
+      continue;
+    }
+    let pos = 0;
+    let left: Id = END;
+    if (ins.after !== null) {
+      const after = resolve(ins.after);
+      const at = find(after);
+      if (!at) throw new Error('The text changed so that this cannot be placed: read it again.');
+      split(at[0], at[1] + 1);
+      pos = at[0] + 1;
+      left = idOf(after);
+    }
+    const right = list[pos]?.itemId ?? END;
+    const first = mint(ins.text.length);
+    list.splice(pos, 0, { itemId: first, leftId: left, rightId: right, deletedLength: 0, value: ins.text });
+    made.push(Array.from({ length: ins.text.length }, (_, k) => crdtKey({ authorId: first.authorId, counter: first.counter + k })));
+  }
+
+  const out = new Map(styles);
+  for (const st of e.styles) {
+    const code = STYLE_CODE[st.style];
+    if (code === undefined) continue;
+    out.set(resolve(st.paragraph), { timestamp: mint(1), value: code });
+  }
+  return { items: list, styles: out };
 }
 
 const common = (minVersion: number, currentVersion: number) => ({ reserved: 0, minVersion, currentVersion, extraData: new Uint8Array() });
@@ -142,10 +240,27 @@ export function editedPage(blocks: readonly Block[], edits: PageEdit[], author: 
   else out.unshift(named);
 
   let counter = largestCounter(out);
-  const mint = (): Id => ({ authorId: author, counter: ++counter });
+  /** `n` ids in a row, above every id on the page (the first given). */
+  const mint = (n = 1): Id => {
+    const id = { authorId: author, counter: counter + 1 };
+    counter += n;
+    return id;
+  };
   const layer = firstLayer(out);
   const added: string[] = [];
   for (const e of edits) {
+    if (e.kind === 'text') {
+      const i = out.findIndex((b) => b.type === 'rootText');
+      const b = out[i];
+      if (!b || b.type !== 'rootText') throw new Error('This page has no typed text to edit.');
+      const t = editedText(b.text.items as TextItem[], b.text.styles, e, mint);
+      out[i] = { ...b, text: { ...b.text, items: t.items as never, styles: t.styles } } as Block;
+      // How many characters it has now, as the page says it.
+      const info = out.findIndex((x) => x.type === 'pageInfo');
+      const live = t.items.reduce((n, it) => n + (typeof it.value === 'string' && !it.deletedLength ? it.value.length : 0), 0);
+      if (info >= 0) out[info] = { ...out[info]!, textCharsCount: live } as Block;
+      continue;
+    }
     if (e.kind === 'delete') {
       const i = out.findIndex((b) => 'item' in b && crdtKey(b.item.itemId) === e.id);
       const b = out[i];

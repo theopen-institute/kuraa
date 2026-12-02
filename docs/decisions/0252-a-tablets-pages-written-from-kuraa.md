@@ -6,7 +6,7 @@
 > edit. Leaves [0251](0251-a-tablets-marks-written-to-zotero.md)'s one-way link as it is, and gives its *other
 > direction, later* the writer it would need.
 
-**Status: decided; steps 2, 3 and 4 built (3 tried on the tablet; 4 to be).** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
+**Status: decided; steps 2 to 5 built (3 tried on the tablet; 4 and 5 to be).** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
 *The spike, as run*); the owner, shown what is decided below (writing switched on device by device, anywhere on the
 device but only the pages edited; ink edited in the Devices view; a linked notebook's typed text both ways, its
 handwriting read only there; highlights on PDFs alone): *"they stand, start step 2"*.
@@ -211,8 +211,27 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
    page's text, no packed colour); *Highlighter* beside *Pen* on a PDF, in yellow, green or pink: the words selected on
    a page, as the PDF's text layer has them, made one highlight there, a rectangle a line (the selection's boxes on one
    line joined); the eraser deletes a highlight it touches; Undo takes either back.
-5. **A linked notebook's typed text, both ways**: the merge, the document no longer read only, what a notebook cannot
-   hold said.
+5. *Built; to be tried on the tablet.* **A linked notebook's typed text, both ways**: the merge, the document no longer
+   read only, what a notebook cannot hold said. As built:
+   - **The contract**: a page's typed text read with its characters and each one's id (`DrawnPage.text.chars`, `ids`);
+     `PageTextEdit`: words inserted after a character (by id), characters deleted (by id), paragraphs' styles set (a
+     paragraph named by the newline before it; a newline the edit inserts as `new:<insert>:<character>`).
+   - **The component** (`editedText`): as the tablet writes typed text: an insert a run of its own, its left the
+     character it follows and its right the one after it then; a deletion its run split around it, the character kept
+     with no text and a deleted length of one (as the spike saw the tablet do when the owner typed into Kuraa's words);
+     a style a value of its own, stamped later than any; every id above every id on the page.
+   - **The feature** (`notebookText.ts`, `notebooks.ts`): the document's committed body read back as the notebook's
+     paragraphs (as bringing it in writes them; its drawings skipped; a page a part between rules), matched with the text
+     last in step by the merge's own matching (`hunksBy`, paragraphs by style and words, then a changed one's characters),
+     so every character not changed keeps its id and the handwriting hung from it stays; empty paragraphs, which the
+     document does not show, let be; a paragraph added put after the one before it, its newline first, so the paragraphs
+     around keep their styles. What is kept of a link now has the body last in step and the notebook's text then, each
+     character with its id. A round: changed here → sent (where writing is on, and the document holds only what a
+     notebook can: else the banner says what, and nothing goes or comes until it is taken out, so nothing of it is lost;
+     pages added or taken away here are not sent either); then, changed there or just written, the body made again from
+     the notebook, both sides' changes in it, but not while something typed here is not yet committed. A commit of a
+     linked notebook's document starts a round a moment after (as a Zotero note's, 0236). The link is both ways, so the
+     document typed in, where it is kept here and the person lets Kuraa write the device's pages; else read only, as before.
 6. Later, if wanted: erasing part of a stroke; adding pages; strokes on a page with typed text anchored to the
    character they were drawn near, as the tablet anchors its own (until then they are placed on the page, as the
    spike's box was).

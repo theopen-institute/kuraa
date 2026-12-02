@@ -19,7 +19,7 @@ import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
@@ -325,13 +325,20 @@ function onPageAloneKey(e: KeyboardEvent) {
   e.stopPropagation();
   fh.setPageAlone(false);
 }
+// Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
+// to its starting page): once everything on the page has had the key.
+function onBackspace(e: KeyboardEvent) {
+  if (backspaceGoesBack(e)) e.preventDefault();
+}
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreen);
   window.addEventListener('keydown', onPageAloneKey, true);
+  window.addEventListener('keydown', onBackspace);
 });
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreen);
   window.removeEventListener('keydown', onPageAloneKey, true);
+  window.removeEventListener('keydown', onBackspace);
 });
 watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);

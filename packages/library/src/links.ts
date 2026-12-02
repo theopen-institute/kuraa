@@ -702,10 +702,14 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
         ...(l.info.write && !(await refs.editsOn(l)) ? [editsOff(l.source.label, l.info.name)] : []),
         ...(read.why ?? []).map((w) => `It holds ${w}, which the editor cannot keep the same.`),
       ];
+      // What it lost on the way that is no reason not to edit it (0234: a note from an older editor of Zotero's): its
+      // form, which saving writes as the library writes notes now. Said where it may be edited.
+      const rewritten = why.length ? [] : read.lost.filter((w) => !(read.why ?? []).includes(w))
+        .map((w) => `${w.charAt(0).toUpperCase()}${w.slice(1)}: saving writes it as ${l.source.label} writes notes now, as ${l.source.label} does once it is edited there, so its own layout may not all stay.`);
       const parent = read.note.parent ? await findItem(libs, read.note.parent) : null;
       return {
         body: {
-          note: read.note, markdown: read.markdown, why, label: l.source.label, library: l.info.name,
+          note: read.note, markdown: read.markdown, why, ...(rewritten.length ? { rewritten } : {}), label: l.source.label, library: l.info.name,
           item: parent ? String(parent.item.csl.title ?? '') : null, draft: await readDraft(refs, uri),
         } as unknown as Json,
       };

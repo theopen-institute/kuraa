@@ -24,9 +24,17 @@ export interface Commented {
   atStart: number;
 }
 
-/** A comment's words for its span: on one line, brackets and pipes escaped (a span's, a table's). */
-const words = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/([\\[\]|])/g, '\\$1');
-const attr = (s: string) => s.replace(/(["\\])/g, '\\$1');
+/**
+ * A comment's words for its span, read by pandoc as words and nothing else: on one line, and every ASCII punctuation
+ * character that is markup escaped (Pandoc's Markdown lets a backslash stand before any): a commenter's text is no
+ * Markdown, and a raw `` `<w:r>…</w:r>`{=openxml} `` in it would otherwise go into the owner's Word file as it is
+ * written (an image, a field that fetches something). Quotes, apostrophes, hyphens and full stops are left as they
+ * are: inside a span they are markup only for typography (curly quotes, dashes, an ellipsis), which escaping them
+ * would undo.
+ */
+const words = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/[!#$%&()*+,/:;<=>?@[\\\]^_`{|}~]/g, '\\$&');
+/** A value in a span's attributes: in its quotes, on one line, its quotes and backslashes escaped. */
+const attr = (s: string) => s.replace(/\s+/g, ' ').trim().replace(/(["\\])/g, '\\$1');
 
 /**
  * A heading's identifier as pandoc makes it from its words (auto_identifiers, Pandoc's Markdown), as Links' contract

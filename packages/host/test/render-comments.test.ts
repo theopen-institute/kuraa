@@ -3,6 +3,7 @@
 // pandoc where it has been fetched, a Word file made so read back with its
 // comments (0199) on those words.
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +17,7 @@ const c = (exact: string | null, text: string, by = 'Ed', more: { prefix?: strin
 describe('comments put into the Markdown, as Word’s', () => {
   it('on the words they quote, within their formatting', () => {
     const r = withWordComments('We came to the **old harbour** at dawn.\n', [c('old harbour', 'Which one?')]);
-    expect(r.text).toBe('We came to the **[Which one?]{.comment-start id="0" author="Ed"}old harbour[]{.comment-end id="0"}** at dawn.\n');
+    expect(r.text).toBe('We came to the **[Which one\\?]{.comment-start id="0" author="Ed"}old harbour[]{.comment-end id="0"}** at dawn.\n');
     expect(r).toMatchObject({ placed: 1, atStart: 0 });
   });
 
@@ -41,10 +42,10 @@ describe('comments put into the Markdown, as Word’s', () => {
     ]);
     expect(r.text).toBe([
       '---', 'title: T', '---', '',
-      '[On “in code” (not found in this version): In a block.]{.comment-start id="1" author="Ed"}[]{.comment-end id="1"}'
-        + '[On “nowhere here at all” (not found in this version): Gone.]{.comment-start id="2" author="Ed"}[]{.comment-end id="2"}'
-        + '[On the document: Overall, good.]{.comment-start id="3" author="Ed"}[]{.comment-end id="3"}'
-        + 'Run [Which target?]{.comment-start id="0" author="Ed"}`make all`[]{.comment-end id="0"} now.',
+      '[On “in code” \\(not found in this version\\)\\: In a block.]{.comment-start id="1" author="Ed"}[]{.comment-end id="1"}'
+        + '[On “nowhere here at all” \\(not found in this version\\)\\: Gone.]{.comment-start id="2" author="Ed"}[]{.comment-end id="2"}'
+        + '[On the document\\: Overall\\, good.]{.comment-start id="3" author="Ed"}[]{.comment-end id="3"}'
+        + 'Run [Which target\\?]{.comment-start id="0" author="Ed"}`make all`[]{.comment-end id="0"} now.',
       '', '```', 'in code', '```', '',
     ].join('\n'));
     expect(r).toMatchObject({ placed: 1, atStart: 3 });
@@ -52,9 +53,14 @@ describe('comments put into the Markdown, as Word’s', () => {
 
   it('in a heading, writes out the identifier its words gave it; at the start, not in a heading', () => {
     const r = withWordComments('# The *Old* Harbour\n\nText.\n', [c('Old Harbour', 'Rename?'), c(null, 'Overall.')]);
-    expect(r.text).toBe('# The *[Rename?]{.comment-start id="0" author="Ed"}Old* Harbour[]{.comment-end id="0"} {#the-old-harbour}\n\n[On the document: Overall.]{.comment-start id="1" author="Ed"}[]{.comment-end id="1"}Text.\n');
+    expect(r.text).toBe('# The *[Rename\\?]{.comment-start id="0" author="Ed"}Old* Harbour[]{.comment-end id="0"} {#the-old-harbour}\n\n[On the document\\: Overall.]{.comment-start id="1" author="Ed"}[]{.comment-end id="1"}Text.\n');
     // One with its own is left alone.
     expect(withWordComments('# Harbour {#h}\n', [c('Harbour', 'Hm.')]).text).toBe('# [Hm.]{.comment-start id="0" author="Ed"}Harbour[]{.comment-end id="0"} {#h}\n');
+  });
+
+  it('its words, and its author’s name, as text: no Markdown of theirs, raw Word XML least of all', () => {
+    const r = withWordComments('The quay.\n', [c('quay', 'See `<w:r><w:t>X</w:t></w:r>`{=openxml} ![i](http://e.x/i.png) *now*', 'Ed"} x')]);
+    expect(r.text).toBe('The [See \\`\\<w\\:r\\>\\<w\\:t\\>X\\<\\/w\\:t\\>\\<\\/w\\:r\\>\\`\\{\\=openxml\\} \\!\\[i\\]\\(http\\:\\/\\/e.x\\/i.png\\) \\*now\\*]{.comment-start id="0" author="Ed\\"} x"}quay[]{.comment-end id="0"}.\n');
   });
 
   it('keeps an escape with what it escapes', () => {
@@ -77,5 +83,24 @@ describe.skipIf(!pandocWasm())('a Word file made with them', () => {
     // Word's range around the bold words, as Word gives it; the comment on the document at the text's start.
     expect(back.markdown).toContain('⟦c:0⟧⟦/c:0⟧We came to the ⟦c:1⟧⟦c:2⟧**old harbour**⟦/c:2⟧⟦/c:1⟧ at dawn, and waited.');
     expect(back.comments?.map((x) => [x.author, x.body])).toEqual([['Ana', 'On the document: Overall, good.'], ['Ed', 'Which one?'], ['Ana', 'The north one.']]);
+  });
+
+  it('carries what a comment says as its text, raw Word XML and all', async () => {
+    const raw = '`<w:r><w:t>INJECTED</w:t></w:r>`{=openxml}';
+    const { text } = withWordComments('We came to the quay.\n', [c('quay', `See ${raw} and *this*`, 'Ed"} x')]);
+    const s = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
+    writeFileSync(join(s, 'in.md'), text);
+    const ctx = (dir: string) => ({ scratch: dir, workspace: s, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} });
+    const made = await pandocRenderer.render(ctx(join(s, 'r')) as never, { input: join(s, 'in.md'), format: 'docx' });
+    expect(made.ok).toBe(true);
+    // Word's comments as Word keeps them: the XML in them as text.
+    const xml = execFileSync('unzip', ['-p', join(s, 'r', made.output!), 'word/comments.xml'], { encoding: 'utf8' });
+    expect(xml).toContain('&lt;w:t&gt;INJECTED&lt;/w:t&gt;');
+    expect(xml).not.toContain('<w:t>INJECTED</w:t>');
+    const c2 = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
+    writeFileSync(join(c2, 'in.docx'), readFileSync(join(s, 'r', made.output!)));
+    const back = await pandocRenderer.convert!(ctx(c2) as never, { input: join(c2, 'in.docx'), comments: true });
+    // Read back as Markdown: what was written, as text.
+    expect(back.comments?.map((x) => [x.author, x.body])).toEqual([['Ed"} x', 'See \\`\\<w:r\\>\\<w:t\\>INJECTED\\</w:t\\>\\</w:r\\>\\`{=openxml} and \\*this\\*']]);
   });
 });

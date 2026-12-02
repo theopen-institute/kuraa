@@ -11,6 +11,7 @@
 // Credentials: Kuraa's own on this computer (~/.kuraa/references/zotero.json, ~/.kuraa/devices/remarkable.json), never
 // printed or written anywhere. On the tablet it only adds, inside the Kuraa folder. In Zotero it writes only the test
 // item and what is under it. What it reads goes to spikes/zotero-remarkable/out/, which git ignores (the owner's marks).
+/* eslint-disable @typescript-eslint/no-explicit-any -- a spike: pdf.js's fonts and pages, and Zotero's answers, as they come */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

@@ -52,6 +52,7 @@ import * as encoding from 'lib0/encoding';
 import { covers, type PresenceUser } from '@kuraa/session/server';
 import type { Host, RoomView } from '../host.js';
 import { first, holderAmong, readView, together, VIEW_MOST, type View } from './leadership.js';
+import { commitSigner } from '../signing.js';
 import { ROOM_PROTOCOL, type PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 
@@ -85,7 +86,9 @@ type RoomMessage =
   /** The views held, to a device just come into the session. */
   | { type: 'room'; op: 'views'; key: string; session: string; views: { device: string; seq: number; sees: string[]; holds: boolean }[] }
   /** The lead handed on, by its holder (`from`) to one it names (`to`), on the commit the room holds (`base`, `at`). */
-  | { type: 'room'; op: 'lead'; key: string; session: string; id: string; from: string; to: string; base?: string | null; at?: Bytes };
+  | { type: 'room'; op: 'lead'; key: string; session: string; id: string; from: string; to: string; base?: string | null; at?: Bytes }
+  /** The holder (`over`) found to write nothing, by the one next (`to`), which asks for the lead (0246). */
+  | { type: 'room'; op: 'pass'; key: string; session: string; id: string; over: string; to: string };
 
 /** What a device has said of a room it has open. */
 interface Said {
@@ -125,12 +128,40 @@ interface Local {
   forks: Map<string, { from: string; to: string }>;
   /** What each device said it committed in the session, exactly as the session was at `sv`. */
   committed: Map<string, { commit: string; sv: Uint8Array }>;
+  /** Devices found here to write nothing while they led (0246): last in order, in this session and its forks. */
+  passedOver: Set<string>;
+  /** Going on without a holder passed over that did not hand the lead on (goOn). */
+  goingOn: boolean;
+  /**
+   * Edits the room holds that no commit of the holder's is proven to hold, since when (stalled after stallMs); and
+   * when the holder first said a commit holding them (not yet here, say): stalled only stallMs after that, at most.
+   */
+  owed: { at: Uint8Array; since: number; claimed: number | null } | null;
+  /** How far the holder's commits are proven to go (here, and signed by it), and whose. */
+  proven: Uint8Array | null;
+  provenBy: string | null;
+  /** Commits devices said they made, with how far the session went in them, not yet proven: newest last. */
+  claims: { by: string; commit: string; sv: Uint8Array; heard: number }[];
+  stall: NodeJS.Timeout | null;
+  /** This device passed the holder over and waits for it to hand the lead on (HANDOVER_MS). */
+  passing: NodeJS.Timeout | null;
+  /** Holding the lead, it is to hand it on (passed over, or it cannot save). */
+  yielding: boolean;
+  /** Holding the lead: looks in a row it could not save, and the timer that looks. */
+  stuck: number;
+  stuckTimer: NodeJS.Timeout | null;
 }
 
 /** How long a device waits for another's answer (a session's state, a named version). */
 const ASK_MS = 5000;
 /** How often devices of a session giving way to another look again whether they may move. */
 const MEET_MS = 250;
+/** How long one that passed a holder over waits for it to hand the lead on, before going on without it (0246). */
+const HANDOVER_MS = 10_000;
+/** The least time a holder is given to commit before it is passed over (HostTimings.stallMs): a busy computer is slow, not stalled. */
+const STALL_LEAST_MS = 60_000;
+/** How many commits said, not yet proven, a room keeps. */
+const CLAIMS_MOST = 8;
 /** How many ids of messages passed on through sessions are remembered, so each is passed on once. */
 const SEEN_MOST = 2048;
 
@@ -232,6 +263,8 @@ export class Rooms {
       const from = origin ?? via ?? this.node.myKey;
       // (Where features keep state in rooms, what was taken from another device was judged as it came: takes.)
       if (via && !this.node.mayWrite(from, room.path) && !this.host.features.keepsRoomState()) return;
+      // Something more the holder is to commit (0246).
+      this.owes(room.key);
       for (const link of this.peersIn(room)) {
         if (link.key === via || link.key === from) continue;
         this.send(link, { type: 'room', op: 'update', key: room.key, update, by, ...(from !== this.node.myKey ? { origin: from } : {}) });
@@ -323,11 +356,27 @@ export class Rooms {
     const room = this.host.roomView(name);
     if (!room?.session) return true;
     const l = this.local.get(room.key);
+    if (l?.yielding) return false;
     return room.leading || (!!l?.granted && l.session === room.session);
   }
 
+  /**
+   * How long a room may owe the holder's commits before the holder is found to write nothing (0246): a commit comes at
+   * most maxCommitMs after an edit, idleCommitMs after the last; so that and twice idleCommitMs, never under a minute.
+   */
+  private get stallMs(): number {
+    const t = this.host.timings;
+    return t.stallMs ?? Math.max(STALL_LEAST_MS, t.maxCommitMs + 2 * t.idleCommitMs);
+  }
+
   private fresh(session: string | null): Local {
-    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map() };
+    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, stuckTimer: null };
+  }
+
+  private stopTimers(l: Local): void {
+    for (const t of [l.lost, l.stall, l.passing]) if (t) clearTimeout(t);
+    if (l.stuckTimer) clearInterval(l.stuckTimer);
+    l.lost = l.stall = l.passing = l.stuckTimer = null;
   }
 
   private localOf(key: string): Local {
@@ -342,17 +391,19 @@ export class Rooms {
   /** The room is in another session now: nothing known of the one before counts (but whether the host was told it may lead). */
   private renew(key: string, session: string | null): Local {
     const was = this.local.get(key);
-    if (was?.lost) clearTimeout(was.lost);
+    if (was) this.stopTimers(was);
     const l = this.fresh(session);
     l.told = was?.told ?? false;
     l.seq = was?.seq ?? 0;
+    // Remembered in the session's forks, and wherever the room goes while it is here.
+    if (was) l.passedOver = was.passedOver;
     this.local.set(key, l);
     return l;
   }
 
   private forget(key: string): void {
     const l = this.local.get(key);
-    if (l?.lost) clearTimeout(l.lost);
+    if (l) this.stopTimers(l);
     this.local.delete(key);
     this.stopMeeting(key);
   }
@@ -374,18 +425,22 @@ export class Rooms {
     if (room.leading) {
       l.granted = false;
       l.handedTo = null;
-    }
+    } else l.yielding = false;
     l.holding = room.leading;
+    this.watchSaving(room, l);
     const holder = holderAmong(this.node.myKey, room.leading, w, l.views);
     const coming = l.handedTo !== null && w.has(l.handedTo) ? l.handedTo : null;
     if (holder && l.handedTo === holder) l.handedTo = null;
     l.leader = holder ?? coming ?? (l.granted ? this.node.myKey : null);
+    if (l.leader && !l.passedOver.has(l.leader)) l.goingOn = false;
     this.sayView(room, l);
-    if (l.leader) {
+    // Without a holder: none with it, or one passed over that did not hand the lead on.
+    const without = l.orphan || (l.goingOn && !!l.leader && l.passedOver.has(l.leader) && !room.leading);
+    if (l.leader && !without) {
       if (l.lost) clearTimeout(l.lost);
       l.lost = null;
       l.orphan = false;
-    } else if (l.orphan) {
+    } else if (without) {
       // Gone on without it: those with this one, or the forks made, may have changed who goes on (goOn).
       this.goOn(key);
       return;
@@ -397,7 +452,147 @@ export class Rooms {
       l.told = may;
       this.host.leadingChanged(room.name, may);
     }
+    this.owes(key);
     void this.meet(key);
+  }
+
+  /**
+   * Whether the room owes the holder's commits (0246): it holds edits that no commit of the holder's, proven, holds.
+   * Owed for stallMs (looked at again then, stallCheck), the holder is found to write nothing.
+   */
+  private owes(key: string): void {
+    const room = this.host.liveRoom(key);
+    const l = this.local.get(key);
+    if (!room?.session || !l || l.session !== room.session) return;
+    const holder = l.leader;
+    const clear = () => {
+      l.owed = null;
+      if (l.stall) clearTimeout(l.stall);
+      l.stall = null;
+    };
+    // (Not while going on without it, or waiting for it to hand on: it is passed over already. One passed over before, in
+    // a session this device came to since, is watched as any.)
+    // Nor on a device that may not change the document: its own edits, refused, are in its room and never committed.
+    if (room.leading || !holder || holder === this.node.myKey || l.granted || l.goingOn || l.passing || !this.node.mayWrite(this.node.myKey, room.path)) return clear();
+    if (l.provenBy !== holder) {
+      l.proven = null;
+      l.provenBy = holder;
+      clear();
+    }
+    const now = this.host.sessionRelay.stateVector(room.name);
+    if (!now) return;
+    if (l.proven && covers(l.proven, now)) return clear();
+    // Owed from now; or, a commit since covering what was owed, from now again.
+    if (!l.owed || (l.proven && covers(l.proven, l.owed.at))) l.owed = { at: now, since: Date.now(), claimed: null };
+    if (!l.stall) l.stall = setTimeout(() => void this.stallCheck(key).catch((e: Error) => this.log(`could not look whether a room's holder writes: ${e.message}`)), Math.max(0, l.owed.since + this.stallMs - Date.now()));
+  }
+
+  /** Owed for stallMs, as far as was known: the holder's commits said since proven if they can be, and the holder passed over if it still owes. */
+  private async stallCheck(key: string): Promise<void> {
+    const l = this.local.get(key);
+    if (!l) return;
+    l.stall = null;
+    await this.prove(key);
+    if (this.local.get(key) !== l) return;
+    this.owes(key);
+    const owed = l.owed;
+    if (!owed || !l.leader || Date.now() - owed.since < this.stallMs) return;
+    // Said committed and not yet here (on its way by git): given stallMs from when it was first said, once.
+    const said = l.claims.find((c) => c.by === l.leader && covers(c.sv, owed.at));
+    if (said && owed.claimed === null) owed.claimed = said.heard;
+    if (owed.claimed !== null && Date.now() - owed.claimed < this.stallMs) {
+      if (l.stall) clearTimeout(l.stall);
+      l.stall = setTimeout(() => void this.stallCheck(key).catch(() => undefined), owed.claimed + this.stallMs - Date.now());
+      return;
+    }
+    this.stalled(key);
+  }
+
+  /**
+   * The newest commit the holder said holds the session as it was that is here and signed with its key, or holds
+   * the room's text as it is here, the room being as it was then (nothing written since: a commit of no change of
+   * text, made by someone else) (0246): how far it went, proven.
+   */
+  private async prove(key: string): Promise<void> {
+    const l = this.local.get(key);
+    const holder = l?.leader;
+    const room = this.host.liveRoom(key);
+    if (!l || !room || !holder || !l.claims.some((c) => c.by === holder)) return;
+    const signer = await this.node.identity.signingKeyOf(holder).catch(() => null);
+    const repo = this.host.git;
+    for (let i = l.claims.length - 1; i >= 0; i--) {
+      const c = l.claims[i]!;
+      if (c.by !== holder || !(await repo.has(c.commit).catch(() => false))) continue;
+      const signed = !!signer && (await commitSigner(repo, c.commit).catch(() => null)) === signer;
+      const now = this.host.sessionRelay.stateVector(room.name);
+      const same = !signed && !!now && covers(c.sv, now) && covers(now, c.sv) && (await this.host.textAt(c.commit, room.path).catch(() => null)) === this.host.roomText(room.name);
+      if (!signed && !same) continue;
+      if (l.provenBy !== holder) {
+        l.provenBy = holder;
+        l.owed = null;
+      }
+      l.proven = c.sv;
+      l.claims = l.claims.slice(i + 1);
+      return;
+    }
+  }
+
+  /**
+   * The holder found to write nothing here (0246): passed over, here and in the session's forks. The one next in
+   * order, if this is it, asks for the lead (`pass`), and goes on without the holder in a fork of its own if it is not
+   * handed on in time; the others follow it once it does (goOn).
+   */
+  private stalled(key: string): void {
+    const room = this.host.liveRoom(key);
+    const l = this.local.get(key);
+    const holder = l?.leader;
+    if (!room?.session || !l || !holder || holder === this.node.myKey) return;
+    l.passedOver.add(holder);
+    l.owed = null;
+    this.log(`${room.path}: the device leading it (${holder.slice(0, 8)}) committed nothing of it for ${Math.round(this.stallMs / 1000)} s: passed over`);
+    const writes = this.writes(room);
+    const next = first(room.session, l.with.filter((d) => d !== holder && writes(d)), l.passedOver);
+    if (next === this.node.myKey) {
+      const id = randomBytes(8).toString('hex');
+      this.firstSeen(`pass:${id}`);
+      for (const link of this.peersIn(room)) this.send(link, { type: 'room', op: 'pass', key, session: room.session, id, over: holder, to: this.node.myKey });
+      if (l.passing) clearTimeout(l.passing);
+      l.passing = setTimeout(() => {
+        l.passing = null;
+        if (this.local.get(key) !== l || l.granted) return;
+        l.goingOn = true;
+        this.review(key);
+      }, HANDOVER_MS);
+    } else l.goingOn = true;
+    this.review(key);
+  }
+
+  /** Holding the lead: looked at every idleCommitMs whether it can save; twice in a row not, and another may lead, it hands the lead on (0246). */
+  private watchSaving(room: RoomView, l: Local): void {
+    if (!room.leading) {
+      if (l.stuckTimer) clearInterval(l.stuckTimer);
+      l.stuckTimer = null;
+      l.stuck = 0;
+      return;
+    }
+    if (l.stuckTimer) return;
+    l.stuckTimer = setInterval(() => void this.stuckCheck(room.key).catch((e: Error) => this.log(`could not look whether a room can be saved: ${e.message}`)), this.host.timings.idleCommitMs);
+  }
+
+  private async stuckCheck(key: string): Promise<void> {
+    const room = this.host.liveRoom(key);
+    const l = this.local.get(key);
+    if (!room?.session || !l || !room.leading || l.yielding) return;
+    const writes = this.writes(room);
+    if (!l.with.some((d) => d !== this.node.myKey && writes(d))) {
+      l.stuck = 0;
+      return;
+    }
+    l.stuck = (await this.host.cannotSave(room.name)) ? l.stuck + 1 : 0;
+    if (l.stuck < 2 || this.local.get(key) !== l) return;
+    this.log(`${room.path}: it cannot be saved here; handing the lead of its session on`);
+    l.yielding = true;
+    this.review(key);
   }
 
   /** What this device sees of a room's session, said to the others there if it changed (0246); none from a device that may not change it. */
@@ -462,14 +657,14 @@ export class Rooms {
   private goOn(key: string): void {
     const room = this.host.liveRoom(key);
     const l = this.local.get(key);
-    if (!room?.session || !l?.orphan) return;
+    if (!room?.session || !l || !(l.orphan || l.goingOn)) return;
     const writes = this.writes(room);
     const candidates = new Map<string, string | null>([...this.withOf(room, l)].filter(writes).map((k) => [k, null]));
     for (const [by, f] of l.forks) {
       // Only one still in the session it went on in (not one come back since, as two sessions meeting).
       if (f.from === room.session && writes(by) && this.said(by, key)?.session === f.to) candidates.set(by, f.to);
     }
-    const next = first(room.session, candidates.keys());
+    const next = first(room.session, candidates.keys(), l.passedOver);
     if (!next) return;
     const to = candidates.get(next);
     const was = room.session;
@@ -620,7 +815,7 @@ export class Rooms {
   private handOn(key: string, l: Local, base: string | null, at: Uint8Array | null): void {
     const path = pathOf(key);
     if (!l.session || path === null) return;
-    const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.node.mayWrite(d, path)));
+    const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.node.mayWrite(d, path)), l.passedOver);
     l.holding = false;
     if (!to) return;
     l.handedTo = to;
@@ -638,6 +833,8 @@ export class Rooms {
       const exact = await this.host.committedOf(name);
       const commit = exact?.commit ?? room.base;
       if (!commit) return;
+      // How far the session went in it, where this device made it: what it proves it wrote (0246).
+      const sv = exact?.sv ?? this.host.committedSvOf(name, commit);
       const now = this.host.roomView(name);
       if (now?.session !== room.session) return;
       // The room holds the commit now (committed from it, or brought into it): what it holds, so the others build on it
@@ -646,8 +843,8 @@ export class Rooms {
       const id = randomBytes(8).toString('hex');
       this.firstSeen(`base:${id}`);
       const l = this.local.get(room.key);
-      if (exact && l?.session === room.session) l.committed.set(this.node.myKey, { commit, sv: exact.sv });
-      for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'base', key: room.key, session: room.session!, commit, by: this.node.myKey, id, ...(exact ? { sv: exact.sv } : {}), ...(at ? { at } : {}) });
+      if (sv && l?.session === room.session) l.committed.set(this.node.myKey, { commit, sv });
+      for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'base', key: room.key, session: room.session!, commit, by: this.node.myKey, id, ...(sv ? { sv } : {}), ...(at ? { at } : {}) });
       void this.meet(room.key);
     })().catch((e: Error) => this.log(`could not say ${room.path} was committed: ${e.message}`));
   }
@@ -676,7 +873,7 @@ export class Rooms {
   async join(key: string): Promise<{ session: string; state: Uint8Array; base: string | null } | null> {
     // A session led first, so as not to join one going on without its holder.
     const sessions = this.sessionsOf(key, null);
-    const led = sessions.filter((s) => s.led);
+    const led = sessions.filter((s) => s.led && !s.passed);
     let kept: { session: string; links: PeerLink[] } | null = null;
     for (const s of led.length ? led : sessions) if (!kept || s.session < kept.session) kept = s;
     if (!kept) return null;
@@ -692,7 +889,7 @@ export class Rooms {
    * The sessions connected devices say they are in for a room key (but `except`), each with the devices in it, and
    * whether one of them says who leads it; only those with one that may change it.
    */
-  private sessionsOf(key: string, except: string | null): { session: string; links: PeerLink[]; led: boolean }[] {
+  private sessionsOf(key: string, except: string | null): { session: string; links: PeerLink[]; led: boolean; passed: boolean }[] {
     const path = pathOf(key);
     if (path === null) return [];
     const by = new Map<string, PeerLink[]>();
@@ -700,7 +897,16 @@ export class Rooms {
       const s = this.said(l.key, key)?.session;
       if (s && s !== except) by.set(s, [...(by.get(s) ?? []), l]);
     }
-    return [...by].filter(([, links]) => links.some((l) => this.node.mayWrite(l.key, path))).map(([session, links]) => ({ session, links, led: links.some((l) => !!this.said(l.key, key)?.leader) }));
+    return [...by].filter(([, links]) => links.some((l) => this.node.mayWrite(l.key, path))).map(([session, links]) => ({ session, links, led: links.some((l) => !!this.said(l.key, key)?.leader), passed: links.some((l) => this.passed(l.key, key)) }));
+  }
+
+  /**
+   * Whether a device says its session of a room is led by one passed over here (0246): not joined where another may be.
+   * (It is met as any: this device moves to it only once it holds this one's commit, which one that writes nothing never does.)
+   */
+  private passed(device: string, key: string): boolean {
+    const leader = this.said(device, key)?.leader;
+    return !!leader && !!this.local.get(key)?.passedOver.has(leader);
   }
 
   /** Ask a device something (through `link`; `device`, the one to answer, where it is passed on), and wait (a while) for its answer. */
@@ -775,7 +981,7 @@ export class Rooms {
         // Gone on from this session in one of its own, its holder gone: followed, if it is the one to go on now (goOn).
         if (m.op === 'open' && typeof m.was === 'string' && m.was === room.session && m.session !== room.session) {
           l.forks.set(link.key, { from: m.was, to: m.session });
-          if (l.orphan) this.goOn(m.key);
+          if (l.orphan || l.goingOn) this.goOn(m.key);
         }
         const now = this.host.liveRoom(m.key)!;
         if (m.session === now.session) {
@@ -828,7 +1034,12 @@ export class Rooms {
         if (room && room.session === m.session && this.node.mayWrite(link.key, room.path) && this.node.mayWrite(by, room.path)) {
           const l = this.localOf(m.key);
           this.host.roomHolds(room.name, commit, atOf(m.at));
-          if (m.sv !== undefined) l.committed.set(by, { commit, sv: bytesOf(m.sv) });
+          if (m.sv !== undefined) {
+            l.committed.set(by, { commit, sv: bytesOf(m.sv) });
+            // A commit it says it made: proven once here and signed by it (0246).
+            l.claims = [...l.claims, { by, commit, sv: bytesOf(m.sv), heard: Date.now() }].slice(-CLAIMS_MOST);
+            void this.prove(m.key).then(() => this.owes(m.key)).catch(() => undefined);
+          }
           // Passed on, by a device of the session that may change it: to every device with the file (those of another
           // session hear what this one holds, to meet it).
           if (typeof m.id === 'string' && this.node.mayWrite(this.node.myKey, room.path)) {
@@ -854,6 +1065,22 @@ export class Rooms {
           if (device && v && this.takeView(room, l, link, device, v)) changed = true;
         }
         if (changed) this.review(m.key);
+        return;
+      }
+      case 'pass': {
+        if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
+        const over = deviceKey(m.over);
+        const to = deviceKey(m.to);
+        if (typeof m.id !== 'string' || m.id.length > 64 || !over || !to || !this.firstSeen(`pass:${m.id}`)) return;
+        for (const other of this.peersIn(room)) if (other !== link) this.send(other, m);
+        const l = this.localOf(m.key);
+        if (l.session !== room.session || over !== this.node.myKey || !room.leading || l.yielding) return;
+        // Passed over: handed on, if to the one it would name itself (so one it found to write nothing cannot take it so).
+        const writes = this.writes(room);
+        if (first(room.session, l.with.filter((d) => d !== this.node.myKey && writes(d)), l.passedOver) !== to) return;
+        this.log(`${room.path}: found to have committed nothing of it; handing the lead of its session on`);
+        l.yielding = true;
+        this.review(m.key);
         return;
       }
       case 'lead': {
@@ -1014,7 +1241,7 @@ export class Rooms {
   }
 
   /** This device's room moved into the session kept, its state asked of a device in it: whether it moved. */
-  private async moveTo(key: string, name: string, kept: { session: string; links: PeerLink[]; led: boolean }, ready: () => boolean): Promise<boolean> {
+  private async moveTo(key: string, name: string, kept: { session: string; links: PeerLink[]; led: boolean; passed: boolean }, ready: () => boolean): Promise<boolean> {
     const source = kept.links.find((l) => this.node.mayWrite(l.key, pathOf(key) ?? '')) ?? kept.links[0]!;
     const m = await this.ask(source, { type: 'room', op: 'want', key, id: '' });
     if (!m || m.op !== 'state' || m.session !== kept.session || !m.state) return false;

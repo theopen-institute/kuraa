@@ -77,6 +77,12 @@ export interface HostTimings {
    * their own (0077).
    */
   rejoinMs: number;
+  /**
+   * How long a room may hold edits no commit of the holder of its session is proven to hold before the holder is
+   * passed over (0246). Unset: `maxCommitMs` and twice `idleCommitMs`, and never under a minute (a holder slowed down by
+   * a busy computer is not passed over for it). Tests of passing over set a short one.
+   */
+  stallMs?: number;
   /** Push to the online copies this long after the last commit (the syncs' delayMs). */
   onlineMs: number;
   /** Fetch from the online copies, merge and push, this often. */
@@ -1094,6 +1100,16 @@ export class Host {
   /** A room's state vector now (null where it is not open), for what other devices are told it held a commit at (0246). */
   roomVector(name: string): Uint8Array | null {
     return this.sessions.roomVector(name);
+  }
+
+  /** How far a room's edits went in a commit it made here (its last), for the others (0246); null if not known. */
+  committedSvOf(name: string, commit: string): Uint8Array | null {
+    return this.sessions.committedSvOf(name, commit);
+  }
+
+  /** Whether this device, leading a room, cannot save it now (0246: it hands the lead on). */
+  cannotSave(name: string): Promise<boolean> {
+    return this.sessions.cannotSave(name);
   }
 
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */

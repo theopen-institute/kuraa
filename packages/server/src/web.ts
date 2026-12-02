@@ -15,7 +15,7 @@
 // Everything else, with a session, is their seat's hub: passed to it, HTTP and the rooms' WebSocket,
 // with its access code, which the browser never sees. The page and requests that change anything must
 // come from this origin; a session is a cookie (HttpOnly, Secure, SameSite), its token kept hashed.
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer as createHttp, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -46,6 +46,11 @@ export interface WebOptions {
   /** The server's hub, its key and what it is called. */
   server: Hub;
   serverKey: string;
+  /**
+   * A secret of the server's own, the same at every start (index.ts: from its signing key): what it answers for an
+   * identity it keeps no place for is made from it. None: one of this process's.
+   */
+  secret?: Buffer;
   name: string;
   log?: (m: string) => void;
 }
@@ -54,8 +59,28 @@ export interface WebOptions {
 const COOKIE = '__Host-kuraa';
 /** How long a code, a passkey's question or a sign-up waits. */
 const PENDING_MS = 10 * 60_000;
-/** Requests to the sign-in API, from one address, a minute. */
+/** Requests to the sign-in API that guess or cost (`counted`), from one address, a minute. */
 const TRIES_A_MINUTE = 60;
+/**
+ * The most codes, passkeys' questions and sign-ups waiting at once, and addresses counted: past it, the one waiting
+ * longest is let go of. Each address is limited (TRIES_A_MINUTE); many addresses (IPv6 gives anyone thousands) are not.
+ */
+const PENDING_MOST = 10_000;
+
+/** Set a value in a map kept to `most`: those set longest ago let go of first. */
+function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > most) map.delete(map.keys().next().value as K);
+}
+/**
+ * What of the sign-in API counts against an address: what guesses (a code typed) or costs (a pairing, or a passkey's
+ * question, kept; a passkey checked). Not a page asking after its own code, which it does every second and a half
+ * while it waits (its id is not to be guessed), nor what a session asks: two people behind one address, pairing at
+ * once, were both refused, and their codes given up.
+ */
+const counted = (path: string, method: string) =>
+  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
 /**
  * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
  * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
@@ -105,13 +130,16 @@ export class Web {
   private readonly pairings = new Map<string, Pairing>();
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
-  private readonly sockets = new Set<Socket>();
+  /** The rooms' WebSockets passed on to seats: each one's seat, and the hash of the session that opened it. */
+  private readonly sockets = new Map<Socket, { seat: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
   private readonly pageScripts = new Map<string, string>();
   private timer: NodeJS.Timeout | null = null;
   address: AddressInfo | null = null;
 
-  constructor(private readonly o: WebOptions) {}
+  constructor(private readonly o: WebOptions) {
+    o.seats.onSessionsEnded((seat) => this.endSockets(seat));
+  }
 
   private log(m: string): void {
     this.o.log?.(`web: ${m}`);
@@ -145,13 +173,21 @@ export class Web {
 
   async close(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
-    for (const s of this.sockets) s.destroy();
+    for (const s of this.sockets.keys()) s.destroy();
     // Every connection ended now, not waited for: a browser's page keeps its own open (kept alive, and requests passed
     // on to a seat), and close() alone waits for them to end, which took minutes with a page open (a nightly update's
     // restart, held up). The seats, closed after this, keep what their rooms had.
     const closed = new Promise<void>((done) => (this.server ? this.server.close(() => done()) : done()));
     this.server?.closeAllConnections();
     await closed;
+  }
+
+  private secret: Buffer | null = null;
+
+  /** A key of no seat, for an identity this server keeps no place for: a key as a seat's is, the same each time. */
+  private standIn(identity: string): string {
+    this.secret ??= this.o.secret ?? randomBytes(32);
+    return crypto.keyPair(createHmac('sha256', this.secret).update(`kuraa-no-seat\0${identity}`).digest()).publicKey.toString('hex');
   }
 
   /** Codes, questions and counts gone stale. */
@@ -174,13 +210,13 @@ export class Web {
     return direct;
   }
 
-  /** Whether an address has asked too often this minute (the sign-in API, codes looked up). */
+  /** Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up). */
   private tooOften(req: IncomingMessage): boolean {
     const who = this.clientOf(req);
     const now = Date.now();
     const t = this.tries.get(who);
     if (!t || now - t.since > 60_000) {
-      this.tries.set(who, { n: 1, since: now });
+      keepAtMost(this.tries, who, { n: 1, since: now });
       return false;
     }
     t.n++;
@@ -218,8 +254,9 @@ export class Web {
     if (changes && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
 
     if (path.startsWith('/auth/api/')) {
-      if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.api(req, res, path.slice('/auth/api'.length), method, url);
+      const api = path.slice('/auth/api'.length);
+      if (counted(api, method) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+      return this.api(req, res, api, method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
     // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, and the modules the
@@ -297,7 +334,7 @@ export class Web {
       ...(shared ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
     });
     const id = randomBytes(16).toString('base64url');
-    this.asked.set(id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}), ...(shared ? { shared } : {}) });
+    keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}), ...(shared ? { shared } : {}) });
     return { id, options };
   }
 
@@ -339,7 +376,7 @@ export class Web {
         const id = randomBytes(16).toString('base64url');
         // Words, read aloud or typed (0172): as pairing words are (words.ts).
         const code = formatWords(randomWords(SIGN_IN_WORDS));
-        this.pairings.set(id, {
+        keepAtMost(this.pairings, id, {
           id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair(), ...(shared === true ? { shared: true } : {}),
           // Its own key for changes to the workspace (0174, step 3), and where keys may be sealed for it.
           ...(typeof present === 'string' && /^[0-9a-f]{64}$/.test(present) ? { present } : {}),
@@ -387,7 +424,7 @@ export class Web {
       if (path === '/signin' && method === 'POST') {
         const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' });
         const id = randomBytes(16).toString('base64url');
-        this.asked.set(id, { challenge: options.challenge, created: Date.now() });
+        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now() });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/signin/finish' && method === 'POST') {
@@ -456,9 +493,11 @@ export class Web {
       // recovery key, which never comes here (0174, step 2). First the key of their place here, to vouch for.
       if (path === '/recover/seat' && method === 'POST') {
         const { id } = await readJson(req);
-        const found = typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) ? await this.o.seats.seatOfIdentity(id) : null;
-        if (!found) return send(res, 404, { error: 'This server does not keep a place for that identity: recover it in the Kuraa app, and sign in from there' });
-        return send(res, 200, { seatKey: found.key });
+        if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) return send(res, 400, { error: 'Which identity? Its id' });
+        // An identity it keeps no place for is answered as one it does, with a key of no seat (the same each time it
+        // is asked): whose identity has a place here is told no one who cannot recover it (the recovery says it, below).
+        const found = await this.o.seats.seatOfIdentity(id);
+        return send(res, 200, { seatKey: found?.key ?? this.standIn(id) });
       }
       if (path === '/recover' && method === 'POST') {
         const { events, seatVouch, present, shared } = await readJson(req);
@@ -499,7 +538,7 @@ export class Web {
         const allowCredentials = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
         const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials });
         const id = randomBytes(16).toString('base64url');
-        this.asked.set(id, { challenge: options.challenge, created: Date.now(), seat: seat.id, confirm: true });
+        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), seat: seat.id, confirm: true });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/confirm/finish' && method === 'POST') {
@@ -702,26 +741,40 @@ export class Web {
     req.pipe(out);
   }
 
-  /** The rooms' WebSocket, to the seat's hub: from this server's page alone, with a session. */
+  /**
+   * The rooms' WebSocket, to the seat's hub: from this server's page alone, with a session, and for as long as that
+   * session lasts. A session is checked once, as its WebSocket opens; one ended later (signing out, everywhere else
+   * too, a passkey removed, a recovery) closes those it opened (`endSockets`), or a cookie taken would go on editing.
+   */
   private async upgrade(req: IncomingMessage, socket: Socket, head: Buffer): Promise<void> {
-    const seat = this.sameOrigin(req) ? await this.o.seats.session(cookieOf(req)) : null;
-    if (!seat) return void socket.destroy();
-    const hub = await this.o.seats.open(seat.id);
-    const target = new URL(hub.url);
-    const up = connect(Number(target.port), target.hostname);
-    this.sockets.add(socket);
-    this.o.seats.touch(seat.id, 1);
+    const signedIn = this.sameOrigin(req) ? await this.o.seats.sessionOf(cookieOf(req)) : null;
+    if (!signedIn) return void socket.destroy();
+    const { seat, session } = signedIn;
+    // Kept by its session from now on, the seat still starting too, so that its ending closes it.
+    this.sockets.set(socket, { seat: seat.id, session: session.hash });
+    let up: Socket | null = null;
     const done = () => {
       if (!this.sockets.delete(socket)) return;
-      this.o.seats.touch(seat.id, -1);
-      up.destroy();
+      if (up) this.o.seats.touch(seat.id, -1);
+      up?.destroy();
       socket.destroy();
     };
-    up.on('error', done);
     socket.on('error', done);
-    up.on('close', done);
     socket.on('close', done);
-    up.on('connect', () => {
+    const hub = await this.o.seats.open(seat.id).catch((e: unknown) => {
+      done();
+      throw e;
+    });
+    // Its session ended while the seat started (and the session read again, for an ending that came between its being
+    // read above and the socket kept): closed, never passed on.
+    if (socket.destroyed || !this.sockets.has(socket) || !(await this.o.seats.sessions(seat.id)).some((s) => s.hash === session.hash)) return done();
+    const target = new URL(hub.url);
+    const link = connect(Number(target.port), target.hostname);
+    up = link;
+    this.o.seats.touch(seat.id, 1);
+    link.on('error', done);
+    link.on('close', done);
+    link.on('connect', () => {
       const lines = [`${req.method} ${req.url} HTTP/1.1`];
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         const k = req.rawHeaders[i]!.toLowerCase();
@@ -730,11 +783,18 @@ export class Web {
         lines.push(`${req.rawHeaders[i]}: ${v}`);
       }
       lines.push(`Authorization: Bearer ${hub.token}`);
-      up.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head.length) up.write(head);
-      up.pipe(socket);
-      socket.pipe(up);
+      link.write(`${lines.join('\r\n')}\r\n\r\n`);
+      if (head.length) link.write(head);
+      link.pipe(socket);
+      socket.pipe(link);
     });
+  }
+
+  /** The WebSockets of a seat's sessions that have ended, closed (`Seats.onSessionsEnded`). */
+  private async endSockets(seat: string): Promise<void> {
+    if (![...this.sockets.values()].some((k) => k.seat === seat)) return;
+    const live = new Set((await this.o.seats.sessions(seat)).map((s) => s.hash));
+    for (const [socket, k] of this.sockets) if (k.seat === seat && !live.has(k.session)) socket.destroy();
   }
 }
 

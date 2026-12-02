@@ -13,6 +13,10 @@ step both ways, the note's text in Zotero and in git. Either way a note is never
 and wherever Kuraa and Zotero cannot hold the same thing, Kuraa stops and says why.
 
 > Narrowed by [0191](0191-outside-data-viewed-copied-or-linked.md): a linked document's header names who linked it, and only their Kuraa keeps it in step; editing a note in place is off until switched on, library by library.
+>
+> Interpreted by [0234](0234-older-zotero-notes-edited.md): a note from an older editor of Zotero's may be edited in place and linked, written back as Zotero writes notes now.
+>
+> Changed by [0239](0239-an-items-notes-as-rows.md): an item's notes listed as rows (title, Edit, Link, Copy), read in the note window; a new, empty note started from the item's page.
 
 The owner:
 

@@ -1,6 +1,6 @@
 // Merging documents by blocks and words; conflicts kept as conflict blocks.
 import { describe, expect, it } from 'vitest';
-import { diff3, mergeLines, type MergeSide } from '@kuraa/kernel';
+import { diff3, hunksBy, matchesBy, mergeLines, type MergeSide } from '@kuraa/kernel';
 import { countConflicts, pandocMarkdown } from '../src/index.js';
 
 const sides: [MergeSide, MergeSide] = [{ by: 'Ada', commit: '3f2c1e0aaaa' }, { by: 'Bo', commit: '9a41d7bbbbb' }];
@@ -16,7 +16,15 @@ describe('diff3', () => {
 
   it('merges lines as git does, with markers for conflicts', () => {
     expect(mergeLines('a\nb\nc\n', 'A\nb\nc\n', 'a\nb\nC\n', sides)).toEqual({ text: 'A\nb\nC\n', conflicts: 0 });
-    expect(mergeLines('a\n', 'x\n', 'y\n', sides)).toEqual({ text: '<<<<<<< Ada (3f2c1e0)\nx\n=======\ny\n>>>>>>> Bo (9a41d7b)\n', conflicts: 1 });
+    expect(mergeLines('a\n', 'x\n', 'y\n', sides)).toEqual({ text: '<<<<<<< Ada (3f2c1e0)\nx\n||||||| original\na\n=======\ny\n>>>>>>> Bo (9a41d7b)\n', conflicts: 1 });
+  });
+
+  it('tells items apart by a key, and says where one side changed the base (0247)', () => {
+    const o = [{ k: 'a' }, { k: 'b' }, { k: 'c' }];
+    const x = [{ k: 'a' }, { k: 'B' }, { k: 'c' }, { k: 'd' }];
+    expect(diff3(o, x, [{ k: 'a' }, { k: 'b' }, { k: 'c' }], (v) => v.k).map((c) => ('ok' in c ? c.ok.map((v) => v.k) : 'conflict'))).toEqual([['a', 'B', 'c', 'd']]);
+    expect([...matchesBy(o, x, (v) => v.k)]).toEqual([0, -1, 2]);
+    expect(hunksBy(o, x, (v) => v.k)).toEqual([{ base: [1, 1], other: [1, 1] }, { base: [3, 0], other: [3, 1] }]);
   });
 
   it('merges long files quickly, changed far apart on both sides', () => {
@@ -58,16 +66,21 @@ describe('merging documents', () => {
     expect(r.conflicts).toBe(1);
     expect(r.text).toBe(doc(
       '# Notes', 'One.',
-      ':::: {.conflict}\n::: {.version by="Ada" commit="3f2c1e0"}\nTwo, said Ada.\n:::\n\n::: {.version by="Bo" commit="9a41d7b"}\nTwo, said Bo.\n:::\n::::',
+      ':::: {.conflict}\n::: {.version by="Ada" commit="3f2c1e0"}\nTwo, said Ada.\n:::\n\n::: {.version by="Bo" commit="9a41d7b"}\nTwo, said Bo.\n:::\n\n::: {.original}\nTwo.\n:::\n::::',
       'Three.', 'Four!',
     ));
-    // The conflict block is a document Pandoc and the editor read: a div of two divs.
+    // The conflict block is a document Pandoc and the editor read: a div of the two versions and what they started from.
     const parsed = pandocMarkdown.parse(r.text);
     const block = parsed.doc.child(2);
     expect(block.type.name).toBe('fenced_div');
-    expect(block.childCount).toBe(2);
+    expect(block.childCount).toBe(3);
     expect(block.child(1).textContent).toBe('Two, said Bo.');
+    expect(block.child(2).textContent).toBe('Two.');
     expect(countConflicts(r.text)).toBe(1);
+    // Where both added something different at one place, there was nothing before: no original.
+    const added = merge(doc('One.'), doc('One.', 'Ada’s.'), doc('One.', 'Bo’s.')).text;
+    expect(added).not.toContain('.original');
+    expect(countConflicts(added)).toBe(1);
   });
 
   it('keeps a block one side changed and the other deleted', () => {
@@ -79,8 +92,57 @@ describe('merging documents', () => {
     const h = (title: string, extra = '') => `---\ntitle: ${title}\nlang: en\n${extra}---\n\nText.\n`;
     expect(merge(h('A'), h('A', 'date: 2026\n'), h('B')).text).toBe(h('B', 'date: 2026\n'));
     const r = merge(h('A'), h('Ada’s'), h('Bo’s'));
-    expect(r.text).toBe('---\ntitle: Ada’s\n# Bo wrote: title: Bo’s\nlang: en\n---\n\nText.\n');
+    expect(r.text).toBe('---\ntitle: Ada’s\n# Bo wrote: title: Bo’s\n# original: title: A\nlang: en\n---\n\nText.\n');
     expect(r.conflicts).toBe(1);
+  });
+
+  it('changes a block one side moved where it was moved to, whichever side moved it (0247)', () => {
+    const moved = doc('# Notes', 'One.', 'Three.', 'Four.', 'Two.');
+    const edited = doc('# Notes', 'One.', 'Two, edited.', 'Three.', 'Four.');
+    const want = doc('# Notes', 'One.', 'Three.', 'Four.', 'Two, edited.');
+    expect(merge(base, moved, edited)).toEqual({ text: want, conflicts: 0 });
+    expect(merge(base, edited, moved)).toEqual({ text: want, conflicts: 0 });
+    // Moved by both: once, where the first side put it.
+    expect(merge(base, moved, doc('# Notes', 'Two.', 'One.', 'Three.', 'Four.')).text).toBe(moved);
+    // Moved by one, deleted by the other: kept where it was moved to, as a change against a deletion is.
+    expect(merge(base, moved, doc('# Notes', 'One.', 'Three.', 'Four.')).text).toBe(moved);
+    // Moved, while the other side changed something else: both.
+    expect(merge(base, moved, doc('# Notes', 'One!', 'Two.', 'Three.', 'Four.')).text).toBe(doc('# Notes', 'One!', 'Three.', 'Four.', 'Two.'));
+  });
+
+  it('follows a move that reads either way: B put before A is A put after B, and B the one changed', () => {
+    // Found by merge-properties.test.ts: the block beside the one moved was the one the other side changed.
+    expect(merge(doc('A.', 'B.', 'C.'), doc('B.', 'A.', 'C.'), doc('A.', 'B, edited.', 'C.'))).toEqual({ text: doc('B, edited.', 'A.', 'C.'), conflicts: 0 });
+  });
+
+  it('keeps the order of several blocks moved together, one of them changed on the other side', () => {
+    const o = doc('# A', 'One.', 'Two.', 'Three.', '# B', 'Four.');
+    const moved = doc('# A', '# B', 'Four.', 'One.', 'Two.', 'Three.');
+    const edited = doc('# A', 'One.', 'Two, edited.', 'Three.', '# B', 'Four.');
+    expect(merge(o, moved, edited)).toEqual({ text: doc('# A', '# B', 'Four.', 'One.', 'Two, edited.', 'Three.'), conflicts: 0 });
+  });
+
+  it('does not take a block that is there twice for a move', () => {
+    const o = doc('Same.', 'One.', 'Same.');
+    // Each "Same." could be the one that went: no move, merged as before.
+    const r = merge(o, doc('One.', 'Same.', 'Same.'), doc('Same, edited.', 'One.', 'Same.'));
+    expect(r.text).toContain('Same, edited.');
+  });
+
+  it('merges prose rewrapped on one side with words changed on the other (0247)', () => {
+    const p = 'The samples were collected in early spring from the northern shore and dried at sixty degrees for two days.';
+    const wrapped = 'The samples were collected in early spring\nfrom the northern shore and dried at sixty\ndegrees for two days.';
+    const edited = p.replace('northern', 'southern').replace('two days', 'three days');
+    expect(merge(doc(p), doc(wrapped), doc(edited))).toEqual({
+      text: doc('The samples were collected in early spring\nfrom the southern shore and dried at sixty\ndegrees for three days.'), conflicts: 0,
+    });
+    expect(merge(doc(p), doc(edited), doc(wrapped)).text).toBe(doc('The samples were collected in early spring\nfrom the southern shore and dried at sixty\ndegrees for three days.'));
+    // Code is not prose: its spaces and lines are its own. A line indented beside a word changed clashes there.
+    const code = (body: string) => doc('```r', body, '```');
+    const o = code('x <- c(1, 2, 3)\ny <- x * 2');
+    const indented = code('x <- c(1, 2, 3)\n  y <- x * 2');
+    expect(merge(o, indented, code('x <- c(1, 2, 4)\ny <- x * 2')).conflicts).toBe(1);
+    expect(merge(o, indented, code('x <- c(0, 2, 3)\ny <- x * 2'))).toEqual({ text: code('x <- c(0, 2, 3)\n  y <- x * 2'), conflicts: 0 });
   });
 
   it('gives the same result for the same arguments, and the sides’ order only orders a conflict', () => {

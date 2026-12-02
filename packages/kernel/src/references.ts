@@ -36,6 +36,15 @@ export function filesFolderOf(doc: string): string {
 }
 
 /**
+ * Whether a name a component gives one of a document's own files (a device's drawing, a note's image) keeps it in
+ * that folder: a relative path of names, none empty, `.` or `..`, and no backslash or NUL. A name that would reach
+ * another file of the workspace is refused, not written there.
+ */
+export function isOwnFileName(name: string): boolean {
+  return !!name && !/[\\\0]/.test(name) && name.split('/').every((p) => p !== '' && p !== '.' && p !== '..');
+}
+
+/**
  * The document whose own files a path is among (`a/report.md.files/x.png` →
  * `a/report.md`), or null. Known by name alone: a folder named as a file with
  * an extension, then `.files`. The outermost such folder counts.
@@ -55,6 +64,22 @@ export function documentOfFiles(path: string): string | null {
  * hold). Named in no header; kept with the workspace's records, out of the documents' way.
  */
 export const WORKSPACE_BIBLIOGRAPHY = '.kuraa/references.json';
+
+/**
+ * Whether a file's text is what `.kuraa/references.json` held before it was the workspace's bibliography: the
+ * library the workspace cited from, `{ source, library, name, file }` (0177's first step, given up when libraries
+ * became each person's own). A workspace that chose one then has it there still. It is read as no bibliography
+ * yet, and the first write there (a citation, or 0195's move) puts the bibliography in its place.
+ */
+export function isFormerLibraryChoice(text: string | null): boolean {
+  if (!text) return false;
+  try {
+    const v = JSON.parse(text) as unknown;
+    return !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as { source?: unknown }).source === 'string' && typeof (v as { file?: unknown }).file === 'string';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A path written in the document at `docPath`, as a workspace path; null if it

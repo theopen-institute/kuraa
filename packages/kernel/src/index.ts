@@ -4,13 +4,14 @@
 import type { Node, Schema } from 'prosemirror-model';
 import type { MergeResult, MergeSide } from './merge.js';
 
-export { countMarkers, diff3, matches, mergeLines, mergeWords, wordTokens, type MergeChunk, type MergeResult, type MergeSide } from './merge.js';
+export { countMarkers, diff3, hunksBy, matches, matchesBy, mergeLines, mergeWords, ORIGINAL, wordTokens, type MergeChunk, type MergeHunk, type MergeKey, type MergeResult, type MergeSide, type WordMergeOptions } from './merge.js';
 export { alignedSourceMap, sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
-export { documentOfFiles, filesFolderOf, FILES_SUFFIX, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
+export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { folderName, pathForTitle, slugify } from './filenames.js';
-export { fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
+export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
+export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
 export { readable, readableQuote } from './readable.js';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
@@ -82,8 +83,13 @@ export interface DocumentType {
   label: string;
   /** What files it opens, in a phrase for people turning it on or off (the Components panel). */
   description?: string;
-  /** Higher wins when several types match the same file. */
+  /** Higher wins when several types match the same file; of the same, the first by id. */
   priority?: number;
+  /**
+   * Which files it opens. Which type a file has decides how it is merged (by the type's `merge`, or by lines), so a
+   * change to what it matches must bump `version`, as a change to `merge` does: devices tell each other their types'
+   * versions to know whether they merge alike (the host's merging.ts, mergeSignature).
+   */
   match(path: string, head: string): boolean;
   /** Extensions for new files of this type, the usual one first: ['.md'], ['.R']. */
   extensions?: string[];
@@ -201,6 +207,22 @@ export interface ShownType {
    * device, bounded, its answer kept); the client never does, so what it needs is loaded only once it is called.
    */
   text?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownText>;
+  /**
+   * Where the text is on each page of one of its files, where it has pages of text (0242: a PDF's): line by line,
+   * each character where it lies, in points from the page's top left. What places marks made on a printout (ink on
+   * a tablet) by the words under them, and comments drawn beside their passages. Given the file's bytes; reads
+   * nothing else and evaluates nothing in them. Rejects where the file cannot be read, or once `signal` is aborted.
+   * The host runs it; the client never does. @since 1.4 (the format contract)
+   */
+  layout?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownPage[]>;
+}
+
+/** A page of a shown file, as its text lies on it (ShownType.layout), in points. */
+export interface ShownPage {
+  width: number;
+  height: number;
+  /** Top to bottom: each line's top and bottom from the page's top, and its characters left to right. */
+  lines: { y0: number; y1: number; chars: { ch: string; x0: number; x1: number }[] }[];
 }
 
 /** A shown file's text (ShownType.text). */
@@ -254,6 +276,17 @@ export interface DocumentHeaderFields {
    * read as fields, rather than write over it.
    */
   write(text: string, fields: Record<string, unknown>): string;
+  /**
+   * The text after its header: the header, and the blank lines after it, taken away; the whole text where it has
+   * none. Never throws. For what keeps a document's body in step with something outside it (a note in a reference
+   * library, a notebook on a device) and leaves its header alone. @since 1.3 (the format contract)
+   */
+  body?(text: string): string;
+  /**
+   * The text with this body after its header, the header kept as it was, a blank line between; the body alone where
+   * there is no header. Never throws. @since 1.3 (the format contract)
+   */
+  withBody?(text: string, body: string): string;
 }
 
 export class TypeRegistry {
@@ -272,12 +305,17 @@ export class TypeRegistry {
     return [...this.types.values()];
   }
 
-  /** The best type for a file, or undefined if none claims it. */
+  /**
+   * The best type for a file, or undefined if none claims it: the highest priority, and of types with the same, the
+   * first by id (by code unit), never by the order they were registered in, which may differ between devices, and
+   * which type a file has decides how it is merged (the host's merging.ts).
+   */
   resolve(path: string, head = ''): DocumentType | undefined {
     let best: DocumentType | undefined;
     for (const t of this.types.values()) {
       if (!t.match(path, head)) continue;
-      if (!best || (t.priority ?? 0) > (best.priority ?? 0)) best = t;
+      const [p, q] = [t.priority ?? 0, best?.priority ?? 0];
+      if (!best || p > q || (p === q && t.id < best.id)) best = t;
     }
     return best;
   }

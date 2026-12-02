@@ -2,9 +2,11 @@
 // A document of a device's library, in a tab of its own (0181, the Devices
 // view): read from the device as it is shown, never before and never into the
 // workspace. A PDF drawn by pdf.js (as a library item's is, 0185); a notebook's
-// pages, its typed text in its styles and its handwriting drawn; an EPUB, which
-// Kuraa does not show, saved as a copy where asked. Its tab closed while it
-// comes, the reading is stopped.
+// pages, its typed text in its styles and its handwriting drawn, with Copy
+// (a copy) and Link (kept in step, 0191) above them: the device is the source,
+// the workspace gets a copy or a link from here (0233); an EPUB, which Kuraa
+// does not show, saved as a copy where asked. Its tab closed while it comes, the
+// reading is stopped.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { DeviceDocument, DeviceService, FeaturePageContext } from '@kuraa/feature-kit/client';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
@@ -29,22 +31,73 @@ const doc = shallowRef<DeviceDocument | null>(null);
 const failed = ref<string | null>(null);
 let stop: AbortController | null = null;
 
+/** When the library says the document last changed, as it said before the copy shown was read. */
+let shownModified: string | null | undefined;
+/** When the library says it last changed now; undefined where the library could not be read, null where it gives no time. */
+async function modifiedNow(): Promise<string | null | undefined> {
+  try {
+    return (await devices!.library(arg.device!)).entries.find((e) => e.id === arg.id)?.modified;
+  } catch {
+    return undefined;
+  }
+}
+
 async function read() {
   if (!devices?.open || !arg.device || !arg.id) return void (failed.value = S.none);
   failed.value = null;
   stop = new AbortController();
   const signal = stop.signal;
   try {
+    shownModified = await modifiedNow();
     const d = await devices.open(arg.device, arg.id, { signal });
     if (!signal.aborted) doc.value = d;
   } catch (e) {
     if (!signal.aborted) failed.value = e instanceof Error ? e.message : String(e);
   }
 }
+
+/**
+ * A notebook as it is now, as it changes on the device: looked at once the device has synced (the host says so), every
+ * minute while it is in view (that news is not sure to come), and on coming back to it. Read again only where the
+ * library says it changed (else looking costs the list, never the pages); the copy shown stays until the new one comes.
+ */
+let looking = false;
+async function lookAgain() {
+  if (looking || stop?.signal.aborted || doc.value?.format !== 'notebook' || !devices?.open || !devices.library) return;
+  looking = true;
+  try {
+    const now = await modifiedNow();
+    // Where the library gives no time, it cannot say whether it changed: read again.
+    if (now != null && now === shownModified) return;
+    const signal = stop!.signal;
+    const d = await devices.open(arg.device!, arg.id!, { signal });
+    if (signal.aborted) return;
+    shownModified = now;
+    doc.value = d;
+  } catch {
+    // The copy shown stays; the next look tries again.
+  } finally {
+    looking = false;
+  }
+}
+const LOOK_EVERY_MS = 60_000;
+const inView = () => document.visibilityState === 'visible';
+const timer = setInterval(() => {
+  if (inView()) void lookAgain();
+}, LOOK_EVERY_MS);
+const onVisible = () => {
+  if (inView()) void lookAgain();
+};
+const stops = [devices?.onMarks(() => void lookAgain()), devices?.onChange(() => void lookAgain())];
+document.addEventListener('visibilitychange', onVisible);
+
 onMounted(read);
 let saved: string | null = null;
 onBeforeUnmount(() => {
   stop?.abort();
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', onVisible);
+  for (const s of stops) s?.();
   if (saved) URL.revokeObjectURL(saved);
 });
 
@@ -59,6 +112,26 @@ function saveCopy() {
   a.href = saved;
   a.download = `${d.name}.${d.format}`;
   a.click();
+}
+
+/** A notebook brought in (a copy) or linked, at the workspace's top level: what was made, or why it could not be. */
+const bringing = ref<'take' | 'link' | null>(null);
+const brought = ref<string | null>(null);
+const bringFailed = ref<string | null>(null);
+const linked = computed(() => (doc.value?.format === 'notebook' ? doc.value.linked ?? null : null));
+async function bringIn(link: boolean) {
+  if (!devices || !arg.device || !arg.id || bringing.value) return;
+  bringing.value = link ? 'link' : 'take';
+  bringFailed.value = null;
+  try {
+    const { path } = link ? await devices.link(arg.device, arg.id, '') : await devices.take(arg.device, arg.id, '');
+    brought.value = path;
+    if (link && doc.value?.format === 'notebook') doc.value = { ...doc.value, linked: path };
+  } catch (e) {
+    bringFailed.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    bringing.value = null;
+  }
 }
 
 /** A drawing, as an image of its own (an SVG of the component's making, shown as an image: nothing in it runs). */
@@ -76,8 +149,18 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
     <div v-else-if="doc?.format === 'notebook'" class="device-notebook" data-testid="device-notebook">
       <header class="device-notebook-head">
         <span class="device-doc-title">{{ doc.name }}</span>
-        <span class="muted">{{ S.notInWorkspace(label) }}</span>
+        <span class="muted device-notebook-where">{{ S.notInWorkspace(label) }}</span>
+        <span class="device-notebook-actions">
+          <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="device-bring-in" @click="bringIn(false)">{{ bringing === 'take' ? S.bringing : S.bringIn }}</button>
+          <button v-if="linked" type="button" class="device-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="ctx.open(linked)">{{ S.linked }}</button>
+          <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link }}</button>
+        </span>
       </header>
+      <p v-if="brought" class="device-notebook-said" data-testid="device-brought">
+        {{ S.broughtIn(brought) }}
+        <button type="button" class="device-open-brought" data-testid="device-open-brought" @click="ctx.open(brought)">{{ S.open }}</button>
+      </p>
+      <p v-if="bringFailed" class="device-notebook-said device-doc-warn" role="alert">{{ bringFailed }}</p>
       <section v-for="(blocks, i) in doc.pages" :key="i" class="device-notebook-page" :data-testid="`device-notebook-page:${i + 1}`">
         <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
         <p v-if="!blocks.some((b) => b.kind === 'drawing' || b.text.trim())" class="muted">{{ S.blankPage }}</p>
@@ -111,6 +194,12 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 .device-doc-warn { color: var(--warn, #b45309); }
 .device-notebook { flex: 1; min-height: 0; overflow: auto; background: var(--sunken, #e9e7e3); padding: 0 var(--sp-16) var(--sp-24); }
 .device-notebook-head { position: sticky; top: 0; display: flex; gap: var(--sp-12); align-items: baseline; margin: 0 -16px 16px; padding: var(--sp-6) var(--sp-16); background: var(--bg); border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
+.device-notebook-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-notebook-actions { display: flex; gap: var(--sp-6); flex: none; }
+.device-notebook-actions button { font-size: var(--fs-12); }
+.device-linked { color: var(--accent); }
+.device-notebook-said { max-width: 680px; margin: 0 auto 12px; font-size: var(--fs-12); }
+.device-open-brought { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .device-notebook-page { max-width: 680px; margin: 0 auto 16px; padding: var(--sp-24) var(--sp-32) var(--sp-32); background: #fff; color: #1a1a1a; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .device-notebook-n { margin: 0 0 12px; font-size: var(--fs-11); }
 .device-notebook-heading { font-size: var(--fs-20); margin: 0 0 10px; }

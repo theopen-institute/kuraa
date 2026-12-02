@@ -6,16 +6,13 @@
 // What this computer keeps of each link (its version last brought in, who linked it) is beside the person's pairings
 // (`devices/links/`: the `devices` service's `kept`), never in the workspace.
 import { LINKED_DOCUMENTS_SERVICE, type FeatureContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
-import { byView, fieldNames, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
-import { withHeaderFields } from '@kuraa/format-pandoc';
-import type { Capture, DevicesService } from '@kuraa/run-kit';
+import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
+import type { Capture, DeviceCaptures, DevicesService } from '@kuraa/run-kit';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
 export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
 /** How often linked notebooks are looked at while the host runs (and a moment after the device says it changed). */
 export const NOTEBOOK_SYNC_MS = 120_000;
-
-const HEADER = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 
 /** A name a device can hold, and a document can be titled by: no folder separators or control characters, not too long. */
 export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
@@ -70,6 +67,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     if (!c.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
     return c.captures;
   };
+  /**
+   * A notebook by its id: among those in the component's own place (`listed`, else listed now), else anywhere on the
+   * device where it can find one (0233: browsed in the Devices view, then brought in or linked); null where neither has it.
+   */
+  const captureOf = async (c: DeviceCaptures, id: string, listed?: Capture[]): Promise<Capture | null> =>
+    (listed ?? await c.list()).find((x) => x.id === id) ?? (c.find ? await c.find(id) : null);
+  /** What is said of a notebook not found: no longer on the device, or (one that finds only in its own place) not in it. */
+  const goneFrom = (c: DeviceCaptures, label: string) => (c.find ? `no longer on your ${label}` : `no longer in the Kuraa folder on your ${label}`);
   const deviceOf = (id: string) => {
     const d = devices()?.devices().find((x) => x.id === id);
     if (!d) throw new Error('This host has no such device.');
@@ -108,18 +113,21 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
   const bringIn = async (deviceId: string, id: string, folder: string, by: Person | null, link?: Record<string, string>) => {
     const device = deviceOf(deviceId);
     const c = await capturing(device);
-    const capture = (await c.list()).find((x) => x.id === id);
-    if (!capture) throw new Error(`That is no longer in the Kuraa folder on your ${device.label}.`);
+    const capture = await captureOf(c, id);
+    if (!capture) throw new Error(`That is ${goneFrom(c, device.label)}.`);
     const title = nameable(capture.name);
     const path = pathForTitle(title, '.md', folder, await ctx.list());
     const name = path.slice(path.lastIndexOf('/') + 1);
     const content = await c.take(capture, `${name}.files`);
+    // Each of its files in the document's own folder, never elsewhere in the workspace, whatever the device calls it.
+    const bad = content.files.find((f) => !isOwnFileName(f.name));
+    if (bad) throw new Error(`${device.label} gave a file of ${title} a name that is not one: ${JSON.stringify(bad.name)}.`);
     const fields = Object.entries(link ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
     const header = `---\ntitle: ${JSON.stringify(title)}\n${fields}---\n\n`;
     await ctx.create([
       { path, text: header + content.markdown },
       ...content.files.map((f) => ({ path: `${path}.files/${f.name}`, bytes: f.bytes })),
-    ], { message: `${link ? 'Link' : 'Bring in'} ${title} from ${device.label}`, by });
+    ], { message: `${link ? 'Link' : 'Copy'} ${title} from ${device.label}`, by });
     return { path, files: content.files.length, capture };
   };
 
@@ -128,16 +136,18 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     const key = `${d.device.id}:${d.id}`;
     const kept = links[key];
     if (kept?.version === capture.version) return said(d.path, { state: 'in-step', name: capture.name });
+    // Its body made again, its header kept: each asked of its type (0207).
+    const header = ctx.typeOf(d.path)?.header;
+    const withBody = header?.withBody;
+    if (!header || !withBody) return said(d.path, { state: 'problem', why: [`No format here keeps ${d.path}’s header apart from its body, so it is not brought in again.`] });
     const c = await capturing(d.device).catch(() => null);
     if (!c) return said(d.path, { state: 'problem', why: [`Nothing can be brought in from a ${d.device.label}.`] });
     const content = await c.take(capture, `${d.path.slice(d.path.lastIndexOf('/') + 1)}.files`);
     const title = nameable(capture.name);
     await ctx.edit(d.path, (t) => {
       if (t === null) return null;
-      const header = HEADER.exec(t)?.[0] ?? '';
-      const next = header ? `${header}\n${content.markdown}` : content.markdown;
       // Renamed on the device: its title follows.
-      return withHeaderFields(next, { title });
+      return header.write(withBody.call(header, t, content.markdown), { title });
     }, { message: `From ${d.device.label}: ${title}`, by: credited(kept?.by), files: content.files.map((f) => ({ name: f.name, data: f.bytes })) });
     links[key] = { version: capture.version, ...(kept?.by ? { by: kept.by } : {}) };
     said(d.path, { state: 'in-step', name: capture.name });
@@ -154,14 +164,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       if (!docs.length) return;
       const links = await readStore();
       const me = ctx.me();
-      // Each device's notebooks listed once a round.
-      const listed = new Map<string, Promise<Capture[] | null>>();
+      // Each device's notebooks listed once a round; one not among them looked for anywhere on it (0233).
+      const listed = new Map<string, Promise<{ c: DeviceCaptures; found: Capture[] } | null>>();
       const list = (device: string) => {
         if (!listed.has(device)) {
           listed.set(device, (async () => {
             if (!(await svc.paired(device))) return null;
-            const c = await svc.connection(device);
-            return c?.captures ? c.captures.list() : null;
+            const c = (await svc.connection(device))?.captures;
+            return c ? { c, found: await c.list() } : null;
           })());
         }
         return listed.get(device)!;
@@ -169,14 +179,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       for (const d of docs) {
         if (d.by && whose(me, d.by) === 'other') continue;
         try {
-          const found = await list(d.device.id);
-          if (!found) {
+          const there = await list(d.device.id);
+          if (!there) {
             said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › Devices) to keep it in step here.`] });
             continue;
           }
-          const capture = found.find((c) => c.id === d.id);
+          const capture = await captureOf(there.c, d.id, there.found);
           if (!capture) {
-            said(d.path, { state: 'gone', why: [`The notebook is no longer in the Kuraa folder on your ${d.device.label}: nothing comes in until it is back.`] });
+            said(d.path, { state: 'gone', why: [`The notebook is ${goneFrom(there.c, d.device.label)}: nothing comes in until it is back.`] });
             continue;
           }
           await syncOne(d, capture, links);

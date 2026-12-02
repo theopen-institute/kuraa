@@ -6,10 +6,10 @@
 // One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
 // starts first does, and the other keeps your settings in its pages, as before, until it can take it.
 import { existsSync } from 'node:fs';
-import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { createTextType } from '@kuraa/format-text';
+import { createTextType } from '@kuraa/text-type';
 import type { DocumentType, FormatType } from '@kuraa/kernel';
 import { HttpError } from './errors.js';
 import { renameOver } from './files.js';
@@ -19,7 +19,8 @@ import { startHost, type RunningHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
-import { changeYou, mergeYouFile, readYou, YOU_FILE, type YouSettings } from './you.js';
+import { readSealKey } from './sealing.js';
+import { changeSealed, changeYou, mergeYouFile, readSealed, readYou, YOU_FILE, type YouSettings } from './you.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -35,6 +36,11 @@ export const youType: DocumentType = {
 export interface YouSource {
   workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
   from: { key: string; name: string; tcp?: string };
+  /**
+   * The key what you share among your computers is sealed with (0206), as hex, where this computer has one: carried
+   * only to your own computers, in the identity's line; never in what a seat is given.
+   */
+  seal?: string;
 }
 
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
@@ -65,6 +71,64 @@ const alive = (pid: number) => {
     return (e as NodeJS.ErrnoException).code === 'EPERM';
   }
 };
+
+/**
+ * Take a lock file, naming `me` in it, unless one is there whose holder is `held` still (0205). Made whole or not at
+ * all: written aside, then linked to its name, which fails where one is there, so no one reads one half made. One left
+ * by a holder gone is taken away only as it was read: moved aside, which one process alone does, and put back if what
+ * was moved is another's made since, so that two taking it over at once never each take the other's new one away and
+ * both hold it. Whether it is held now.
+ */
+export async function takeLock(file: string, me: string, held: (text: string) => boolean): Promise<boolean> {
+  for (let tries = 0; tries < 50; tries++) {
+    if (await placeLock(file, me)) return true;
+    const seen = await readFile(file, 'utf8').catch(() => null);
+    // Let go of meanwhile: tried again.
+    if (seen === null) continue;
+    if (held(seen)) return false;
+    // A lock left by one gone is taken away only by whoever holds the takeover, and only if it is still the one seen:
+    // moving away a lock not known to be stale (another's, placed a moment ago) would let a third place its own
+    // meanwhile, and two hold it.
+    const takeover = `${file}.takeover`;
+    if (!(await placeLock(takeover, me))) {
+      const since = await stat(takeover).then((st) => Date.now() - st.mtimeMs, () => 0);
+      // One that took over and is gone itself leaves it: let go of once it is plainly old.
+      if (since > TAKEOVER_MS) await rm(takeover, { force: true });
+      else await new Promise((r) => setTimeout(r, 5 + Math.random() * 20));
+      continue;
+    }
+    try {
+      if ((await readFile(file, 'utf8').catch(() => null)) === seen) await rm(file, { force: true });
+    } finally {
+      await rm(takeover, { force: true });
+    }
+  }
+  return false;
+}
+
+/** How old a takeover of a stale lock is let be before it is taken to be left by one gone (taking over takes ms). */
+const TAKEOVER_MS = 10_000;
+
+/** A lock file made, holding `text`, only if there is none: whether it was. */
+async function placeLock(file: string, text: string): Promise<boolean> {
+  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
+  await writeFile(tmp, text);
+  try {
+    await link(tmp, file);
+    return true;
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EEXIST') return false;
+    // A disk that keeps no links (some shared or removable ones): made only if there is none, written at once.
+    if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
+    return writeFile(file, text, { flag: 'wx' }).then(() => true, (err: NodeJS.ErrnoException) => {
+      if (err.code === 'EEXIST') return false;
+      throw err;
+    });
+  } finally {
+    await rm(tmp, { force: true });
+  }
+}
 
 export class YouKeeper {
   private running: RunningHost | null = null;
@@ -156,22 +220,11 @@ export class YouKeeper {
   /** Take the lock beside the store, unless a live process here holds it. */
   private async lock(): Promise<boolean> {
     if (this.locked) return true;
-    for (let tries = 0; tries < 2; tries++) {
-      try {
-        const fh = await open(this.lockFile, 'wx');
-        await fh.writeFile(String(process.pid));
-        await fh.close();
-        this.locked = true;
-        return true;
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-        const pid = Number((await readFile(this.lockFile, 'utf8').catch(() => '')).trim());
-        if (pid && pid !== process.pid && alive(pid)) return false;
-        // Left by a process that is gone.
-        await rm(this.lockFile, { force: true });
-      }
-    }
-    return false;
+    this.locked = await takeLock(this.lockFile, String(process.pid), (text) => {
+      const pid = Number(text.trim());
+      return !!pid && pid !== process.pid && alive(pid);
+    });
+    return this.locked;
   }
 
   private async unlock(): Promise<void> {
@@ -218,15 +271,40 @@ export class YouKeeper {
     });
   }
 
+  /** The credentials sealed in your store, and those you allow to travel (0206); null where this host does not keep it. */
+  async sealed(): Promise<ReturnType<typeof readSealed> | null> {
+    if (!this.running) return null;
+    return readSealed(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+  }
+
+  /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once. */
+  async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const after = changeSealed(before, change, Date.now());
+      if (after === before) return;
+      const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
+      await writeFile(tmp, after);
+      await renameOver(tmp, file);
+      await r.host.commitPaths([YOU_FILE], 'Change which credentials your computers share');
+    });
+    this.o.changed?.();
+  }
+
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */
   async source(): Promise<YouSource | null> {
     const h = this.running?.host;
     const node = h?.peers?.node;
     const ws = node && (await node.identity.workspace());
     if (!h || !node || !ws?.secret) return null;
+    const seal = await readSealKey();
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.branchName(), records: await node.identity.records() },
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.branchName()) ?? 'HEAD', records: await node.identity.records() },
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
+      ...(seal ? { seal: seal.toString('hex') } : {}),
     };
   }
 

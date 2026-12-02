@@ -1,0 +1,149 @@
+// What this device says to another (0071, 0072, 0099, 0112, 0121, 0136): its hello, which tells a device paired with
+// it, or one that has shown it knows the workspace's secret, who it is, which records it holds, its branches, the
+// spaces that device's person may read and how to reach it, and tells anyone else no more than the workspace; the
+// link a device joining, or joined, shows, with its key's word; and what shows it is in, to a device that does not
+// know it. Part of a workspace's node (node.ts), which it reaches through HellosContext.
+import type { KeyPair } from '../keys.js';
+import type { Ref, Repository } from '../repository.js';
+import type { WorkspaceIdentity } from './config.js';
+import { digestOf } from './gossip.js';
+import type { Identity } from './identity.js';
+import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
+import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
+import { outputRefs } from './outputs.js';
+import { isRelayKey } from './relay.js';
+import { belongsFor } from './topics.js';
+import { kuraaVersion } from './versions.js';
+
+/** What saying hello reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
+export interface HellosContext {
+  readonly identity: Identity;
+  ws(): WorkspaceIdentity;
+  myKey(): string;
+  /** What this device is called to its peers. */
+  name(): string;
+  git(): Repository;
+  /** NodeOptions: joining, the invite link to show while joining, how this device merges, relays named. */
+  joining(): boolean;
+  ticket(): string | undefined;
+  merges(): string | undefined;
+  relays(): string[] | undefined;
+  /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
+  spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
+  hintsFrom(device: string): boolean;
+  /** How to reach this device (network.ts). */
+  relayOffered(): string | null;
+  relayPublic(): boolean;
+  publicAddress(): string | null;
+  dhtAddress(): string | null;
+  heads(): Promise<Record<string, string>>;
+  signingKeyNow(): Promise<KeyPair>;
+  /** Whether this device said bye on a link (node.ts, turnedAway). */
+  turnedAway(link: PeerLink): boolean;
+}
+
+export class Hellos {
+  constructor(private readonly ctx: HellosContext) {}
+
+  /**
+   * A hello for a device. `same`: what is the same in every device's (branches,
+   * spaces listed, outputs, the records' hash), read once for all of them (0099:
+   * three git processes a device, a device each, on every change, made a server
+   * of many members spend its time on hellos).
+   */
+  async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; outputs: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+    const shown = await this.linkToShow();
+    const paired = link.accepted || (await this.ctx.identity.members()).some((m) => m.key === link.key);
+    // Who it is, only to a device paired with or that has shown it knows the secret (0136): anyone who knows this
+    // device's key (on the local network, from the DHT, a member once) can connect, and this hello goes before
+    // anything is heard. A device joining says it, asking to be let in.
+    const told = paired || link.belongs || !!this.ctx.joining();
+    const version = kuraaVersion();
+    return {
+      type: 'hello',
+      protocol: PROTOCOL,
+      minProtocol: MIN_PROTOCOL,
+      ...(version && told ? { version } : {}),
+      workspace: this.ctx.ws().id,
+      forkedFrom: this.ctx.ws().forkedFrom,
+      ...(told ? { name: this.ctx.name() } : {}),
+      ...(this.ctx.ws().secret && !this.ctx.joining() ? { belongs: belongsFor(this.ctx.ws().secret, this.ctx.myKey(), link.key) } : {}),
+      // Which records it holds (who is in, and who people are), as a hash: a device that holds
+      // others asks for what it lacks (want). Nothing for a device not known yet (it may never be let in).
+      digest: paired ? same?.digest ?? digestOf(await this.ctx.identity.records()) : '',
+      merges: this.ctx.merges() ?? '',
+      rooms: ROOM_PROTOCOL,
+      // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
+      ...(paired ? { heads: same?.heads ?? (await this.ctx.heads()) } : {}),
+      // That it serves packs of its own (packs.ts, 0227).
+      ...(paired ? { packs: 1 } : {}),
+      // The spaces its person may read, as this device has them (0066): fetched when they differ.
+      ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
+      ...(paired ? { outputs: same?.outputs ?? (await outputRefs(this.ctx.git())) } : {}),
+      // For members only: how to reach this device besides the DHT (a device not known yet learns
+      // nothing of it): the relay it offers and whether it is on a public address, the relays named in
+      // its settings, where it takes TCP (a server), and its DHT node to start from.
+      // The relay this device runs: only to someone here (0112), not to a device let in by a link a moment ago.
+      ...(paired && this.ctx.relayOffered() && this.ctx.hintsFrom(link.key) ? { relay: this.ctx.relayOffered()!, relayPublic: this.ctx.relayPublic() } : {}),
+      ...(paired && this.ctx.relays()?.length ? { relays: this.ctx.relays()!.filter(isRelayKey).slice(0, 4) } : {}),
+      ...(paired ? { tcp: this.ctx.publicAddress() ? [this.ctx.publicAddress()!] : [] } : {}),
+      ...(paired && this.ctx.dhtAddress() ? { dht: this.ctx.dhtAddress()! } : {}),
+      // A device joining shows its link to whomever it reaches; one that came in by a link, only to members
+      // that may not know it yet (0071): a device not paired must not get a link that may still let people in.
+      // Never with the secret half of its key (0121): only this device, its holder, proves it holds it (linkProof).
+      ...(shown && (this.ctx.ticket() || paired) ? { link: withoutSecret(shown) } : {}),
+      // To a device that may not know this one is in (0072): what shows it is. Only once it has shown it knows the
+      // workspace's secret, and said it does not know this one (0136: prove).
+      ...(proving ? { proof: await this.ctx.identity.proof() } : {}),
+      // Joining: the key its join will be signed with, for the device letting it in to say so in the policy (admit).
+      // Joined, to a member that may not have heard (0136): the same, as it holds the link still, so that member lets
+      // it in as the one it joined through did.
+      ...(this.ctx.joining() && this.ctx.ticket() ? await this.joiningProof(this.ctx.ticket()!) : shown && paired && !link.accepted ? await this.joinedProof(shown, link.key) : {}),
+    };
+  }
+
+  /**
+   * Having joined by a link, for a member that has not said it holds this device's join (0136): what a device joining
+   * shows, the key it signs with and the link's key's word for it. Since 0121 a link is shown without its key's secret
+   * half and let in only with that word, which was sent only while joining: a member that had not heard of this
+   * device from the one that let it in (gone offline first) turned it away. Not once the member has acknowledged the
+   * join (a device shown both, already in, is sent the whole of the records again: hello); nothing for a link from
+   * before, which has no key.
+   */
+  private async joinedProof(shown: string, device: string): Promise<{ signer?: string; linkProof?: string }> {
+    let l: ReturnType<typeof decodeLink>;
+    try {
+      l = decodeLink(shown);
+    } catch {
+      return {};
+    }
+    if (!l.linkSecret || !l.grant?.linkKey) return {};
+    const signer = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
+    if (await this.ctx.identity.holdsJoin(device, l.id, signer)) return {};
+    const proof = linkProofFor(l, signer);
+    return proof ? { signer, linkProof: proof } : {};
+  }
+
+  /** Joining by a link: the signing key its join is signed with, and the link's key's word that it is its holder's (0121). */
+  private async joiningProof(ticket: string): Promise<{ signer: string; linkProof?: string }> {
+    const signer = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
+    const proof = linkProofFor(decodeLink(ticket), signer);
+    return { signer, ...(proof ? { linkProof: proof } : {}) };
+  }
+
+  private async linkToShow(): Promise<string | null> {
+    return this.ctx.ticket() ?? this.ctx.identity.joinedLink();
+  }
+
+  /**
+   * A device that does not know this one (its hello's digest empty) and has shown it knows the workspace's secret
+   * (0136): sent, once, a hello saying who this device is, with what shows it is in (proof). Never in the first
+   * hello, which goes before anything is heard, to whoever connects; not to a device turned away, nor while joining
+   * (a device joining shows its link instead). The other, not knowing this one, waits for it (heard).
+   */
+  async prove(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
+    if (link.proved || !link.belongs || h.digest !== '' || this.ctx.joining() || link.closed || this.ctx.turnedAway(link)) return;
+    link.proved = true;
+    link.send(await this.helloFor(link, null, true));
+  }
+}

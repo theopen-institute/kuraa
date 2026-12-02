@@ -603,6 +603,11 @@ export interface OutsideLinkView {
   state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
   why?: string[];
   at?: string;
+  /**
+   * Where it is, as a page of the feature's own (the Library's item a note is on), for the banner's link to it: the
+   * page's id, what it is shown with, and the link's words; none where it has no such page. @since 2.16
+   */
+  shownAt?: { page: string; arg: Json; label: string };
 }
 
 /**
@@ -649,11 +654,6 @@ export interface WorkspaceIndexService {
   linksTo(path: string): Promise<IndexedDocument[]>;
 }
 
-/**
- * A document type for a feature's own files (its companions, a codebook: `types`), each line a node, a round trip
- * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
- */
-export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 

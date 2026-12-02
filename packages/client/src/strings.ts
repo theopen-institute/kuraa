@@ -167,15 +167,15 @@ export const S = {
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
-    removeWorkspace: (name: string, path: string) => `Remove this device from ${quote(name)}? This computer stops syncing it and takes it off its workspaces. Nothing is deleted: the folder stays as it is (${path}), and you can add it again. No one else is told, and you stay in the workspace; they see this computer as offline. To leave the workspace, use Leave this workspace instead.`,
+    removeWorkspace: (name: string, path?: string) => `Remove this device from ${quote(name)}? This computer stops syncing it and takes it off its workspaces. Nothing is deleted: the folder stays as it is${path ? ` (${path})` : ''}, and you can add it again. No one else is told, and you stay in the workspace; they see this computer as offline. To leave the workspace, use Leave this workspace instead.`,
     stopUsing: 'Remove this device',
     /** A workspace whose folder a cloud storage service keeps (0103). */
     inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} keeps in sync. Workspaces there can take minutes to open and to sync, and ${service} can damage their history. Move it out to keep it safe and quick.`,
     moveOutOfCloud: 'Move it…',
-    moveAsk: (name: string, service: string, from: string, into: string) => `Move ${quote(name)} out of ${service}, into ${into}? It moves from ${from}, and its devices go on finding it. R packages its code uses are installed again the next time it runs.`,
+    moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)} out of ${service}, into ${into}? It moves${from ? ` from ${from}` : ''}, and its devices go on finding it. R packages its code uses are installed again the next time it runs.`,
     move: 'Move',
     moving: (name: string, service: string) => `Moving ${quote(name)}… This can take a few minutes while ${service} lets go of it.`,
-    moved: (name: string, path: string) => `Moved ${quote(name)} to ${path}.`,
+    moved: (name: string, path?: string) => (path ? `Moved ${quote(name)} to ${path}.` : `Moved ${quote(name)}.`),
     joined: (name: string) => `Joined ${quote(name)}.`,
     made: (name: string) => `Made ${quote(name)}.`,
     workspace: 'Workspace',
@@ -234,7 +234,6 @@ export const S = {
     /** The latest version in the history, this session. */
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
-    workspaceDetails: (branch: string, head: string | null) => `Branch ${branch}${head ? `, version ${head}` : ''}`,
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
@@ -243,7 +242,9 @@ export const S = {
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
-    leaveOwner: 'As its owner, give the role to someone else first (in their view, under People).',
+    /** Beside Leave this workspace…, greyed out for the owner (0230): why, and what to do. */
+    leaveOwner: 'Make someone else the owner first',
+    leaveOwnerTitle: 'You are the owner: to leave, first make someone else the owner (open them under People)',
     leave: 'Leave',
     leaveAsk: (name: string) => `Leave ${quote(name)}? You are taken out of the workspace: your computers stop syncing with everyone here, and everyone is told. You keep your copy of everything up to now, and someone in it can invite you back.`,
     help: 'Markdown and shortcuts',
@@ -258,9 +259,19 @@ export const S = {
     name: 'Your name',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
-    /** A setting of yours kept on this device alone (0201, step 2), where your settings follow you (0205). */
-    onlyHere: 'Only on this device',
-    onlyHereAbout: 'Kept on this device alone: your other computers keep their own. Off, the one you set everywhere applies.',
+    /**
+     * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered
+     * beside the setting as it is pointed at, and once set, said beneath it with a way back (0241).
+     */
+    setHere: 'Set differently on this device',
+    setHereAbout: 'A change to it here then stays here; your other devices keep what they have.',
+    here: 'This device',
+    hereAbout: 'Set differently on this device: a change to it here stays here.',
+    otherDevicesUse: 'Your other devices use',
+    otherDevicesNone: 'Your other devices have none set.',
+    otherDevicesChoices: 'Your other devices use your usual choices.',
+    useThat: 'Use that here too',
+    useThose: 'Use those here too',
     host: 'Host address',
     code: 'Access code',
     saveConnection: 'Save connection',
@@ -648,18 +659,27 @@ export const S = {
     dismiss: 'OK',
   },
 
-  // A document linked to something outside the workspace (0191): the banner above it.
+  // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
+  // said on hovering.
   outsideLink: {
-    to: (what: 'note' | 'notebook', source: string, name: string | null) =>
-      what === 'note' ? `Linked to a note in ${source}${name ? ` (${name})` : ''}` : `Linked to ${name ? `the notebook ${name}` : 'a notebook'} on your ${source}`,
-    both: (source: string) => `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`,
-    from: (source: string) => `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`,
-    byYou: 'You linked it.',
-    by: (name: string) => `${name} linked it.`,
-    inStep: (date: string) => `In step, ${date}.`,
-    waiting: 'Not kept in step yet.',
-    sync: 'Sync now',
-    syncing: 'Syncing…',
+    to: (what: 'note' | 'notebook', source: string) => (what === 'note' ? `Linked to ${source}` : `Linked to your ${source}`),
+    about: (what: 'note' | 'notebook', source: string, name: string | null, both: boolean) => {
+      const which = what === 'note' ? `A note in ${source}${name ? ` (${name})` : ''}` : `${name ? `The notebook ${name}` : 'A notebook'} on your ${source}`;
+      const way = both
+        ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
+        : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
+      return `${which}. ${way}`;
+    },
+    readOnly: 'Read only',
+    by: (name: string) => `Linked by ${name}`,
+    show: 'Show it',
+    inStep: (at: string) => {
+      const d = new Date(at);
+      const today = d.toDateString() === new Date().toDateString();
+      return `In step ${today ? d.toLocaleTimeString([], { timeStyle: 'short' }) : d.toLocaleDateString([], { dateStyle: 'medium' })}`;
+    },
+    inStepTitle: (at: string) => `Last in step: ${dateTime(at)}`,
+    waiting: 'Not in step yet',
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
     unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,
@@ -814,6 +834,13 @@ export const S = {
     updating: 'Updating…',
   },
 
+  /** A key or a pairing on all your computers (0206). */
+  sharing: {
+    onAll: 'Use on all my computers',
+    about: 'Sealed in your settings for your own computers alone: they use it without asking. A server that keeps a copy of your settings cannot read it. Off, your other computers forget it; this one keeps it.',
+    allow: (label: string) => `Allow this ${label} pairing on all my computers`,
+    allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
+  },
   pairedDevices: {
     pairYour: (label: string) => `Pair your ${label}`,
     pairingAbout: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others pair their own.',
@@ -945,6 +972,11 @@ export const S = {
       editing: 'Formatting',
       editingWho: 'as you type',
       editingAbout: 'Formatting as you type, for you alone, on this device. Off, you edit the file’s text as written.',
+      /** Where your settings follow you (0205), and where a kind of them is set differently on this device (0241). */
+      youWhoKept: 'your devices',
+      youWhoHere: 'this device',
+      youAboutKept: 'Shown for you alone, on every device of yours. Hidden, it still works for everyone else.',
+      editingAboutKept: 'Formatting as you type, for you alone, on every device of yours. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
     forLevel: (label: string, level: string) => `${label} · ${level}`,
@@ -967,6 +999,7 @@ export const S = {
         : `Adds to ${point}, which no component here offers: not used.`,
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
+    featureSettingsYouKept: 'For you alone, on every device of yours.',
     kindsLabel: 'Kinds of component',
     /** The tabs (0201, step 1b): who decides. */
     tiersLabel: 'Who decides',
@@ -1186,8 +1219,11 @@ export const S = {
     /** Each section's first line: who its settings apply to, and where they are kept (0169). */
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
+    /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
+    youScopeKept: 'Applies to you, on every device of yours.',
+    youHelpKept: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save. A change here reaches your other devices. Your email, formatting as you type and the features you hid can be set differently on one device: point at the setting. Your theme is chosen on each device.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
-    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Kept in the workspace.`,
+    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to everyone using this host, in every workspace on it.',
     hostElsewhere: 'Applies to everyone using this host. Only whoever runs it can change it.',
     /** Settings › Components (0095): every component, switched for the host, the workspace and you. */

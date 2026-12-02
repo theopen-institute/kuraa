@@ -6,7 +6,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { HELD_HERE, Identity, decodeLink } from '../src/peers/identity.js';
+import { HELD_HERE, Identity } from '../src/peers/identity.js';
+import { decodeLink } from '../src/peers/invite.js';
 import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';

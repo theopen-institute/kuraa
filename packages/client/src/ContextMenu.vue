@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
       @escape-key-down="giveBack"
       @keydown.tab.prevent="leave"
     >
-      <template v-for="item in items" :key="item.label">
+      <template v-for="(item, i) in items" :key="`${i}:${item.label}`">
         <DropdownMenuSeparator v-if="item.divided" class="context-divider" />
         <div :class="item.icons?.length ? 'context-row' : 'context-item'">
           <DropdownMenuCheckboxItem

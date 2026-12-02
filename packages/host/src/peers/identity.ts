@@ -15,48 +15,27 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { hostname } from 'node:os';
-import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { reservedName } from '../files.js';
-import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
-import { eventHash, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { eventHash, revocationCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
-import { keptKey, writePrivate, type KeyPair } from '../keys.js';
+import type { KeyPair } from '../keys.js';
+import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
+import { latestBy } from './recordIndex.js';
+import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type Who } from './who.js';
+import { RecordStore } from './recordStore.js';
+import { Inviting } from './inviting.js';
+import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
 
-export interface Member {
-  /** The remote's name: `laptop`. */
-  name: string;
-  /** The device's public key, hex. */
-  key: string;
-}
-
-export interface WorkspaceIdentity {
-  /** The workspace's id, hex: names it to people and peers; not a secret. */
-  id: string;
-  /** The workspace's secret, hex: devices find each other by it. */
-  secret: string;
-  /** The workspace this one was forked from (`<id>@<commit>`), if any. */
-  forkedFrom: string | null;
-}
-
-export const KURAA_SCHEME = 'kuraa://';
 
 /** At most this many records prove a device to be in (Identity.proof). */
 export const MAX_PROOF = 200;
-
-/** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
-function recordsKey(list: MemberRecord[]): string {
-  const h = createHash('sha256');
-  for (const r of list) h.update(r.sig);
-  return `${list.length}:${h.digest('hex')}`;
-}
 
 /** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
 const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held']);
@@ -79,106 +58,9 @@ export class PeopleTooMany extends Error {
   }
 }
 
-/** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
-const MAX_LINK_TOPICS = 32;
-/** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
-const GRACE_MS = 3600_000;
-
-/** Add to a list kept under a key: not copied for each (a key may have thousands). */
-function add<T>(lists: Map<string, T[]>, key: string, value: T): void {
-  const list = lists.get(key);
-  if (list) list.push(value);
-  else lists.set(key, [value]);
-}
-
-/** What a list of records holds, looked up (Identity.keepRecord). */
-interface Held {
-  of: MemberRecord[];
-  sigs: Set<string>;
-  /** Key events by their hash; policy operations by theirs. */
-  events: Set<string>;
-  ops: Set<string>;
-  /** What a device said of itself, by kind and device (records.ts, aboutItself). */
-  about: Map<string, MemberRecord[]>;
-  /** What a person said of a key, by kind, person, key and the identity's key that signed (records.ts, byPerson). */
-  said: Map<string, MemberRecord[]>;
-}
-
-const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.personKey}`;
-
-function heldAdd(held: Held, r: MemberRecord): void {
-  held.sigs.add(r.sig);
-  if (r.kind === 'key-event' && r.event) held.events.add(eventHash(r.event));
-  if (r.kind === 'policy') held.ops.add(r.subject);
-  if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${r.by}`, r);
-  if (byPerson(r.kind)) add(held.said, saidKey(r), r);
-}
-
-/** No longer held (a record of a kind only the latest of is kept). */
-function heldDrop(held: Held, r: MemberRecord): void {
-  held.sigs.delete(r.sig);
-  const lists = aboutItself(r.kind) ? held.about : byPerson(r.kind) ? held.said : null;
-  const key = aboutItself(r.kind) ? `${r.kind}\0${r.by}` : saidKey(r);
-  const left = lists?.get(key)?.filter((x) => x !== r);
-  if (lists && left?.length) lists.set(key, left);
-  else lists?.delete(key);
-}
-
-/** The ID of the identity whose log this is (its inception's hash). */
-const person0 = (events: KeyEvent[]) => resolve(events)!.id;
-
-const hex = /^[0-9a-f]+$/;
-
-/** How long a workspace's topic lasts before the next (topicsFor). */
-export const TOPIC_WEEK = 7 * 24 * 3600_000;
-
-/**
- * The swarm topics for a workspace: derived from its secret, so only devices
- * that know it find each other, and from the week, so the DHT nodes that keep
- * who announces a topic cannot tell from it that the same workspace is still
- * there weeks later. This week's and last week's: two devices whose clocks are
- * apart by less than a week always share one.
- */
-export function topicsFor(secret: string, now = Date.now()): Buffer[] {
-  const week = Math.floor(now / TOPIC_WEEK);
-  return [week, week - 1].map((w) => createHash('sha256').update(`kuraa workspace topic\0${secret}\0${w}`).digest());
-}
-
-/** The key a device's announcements on the local network are made with (lan.ts): from the secret, so only devices that know it can tell them. */
-export function lanKeyFor(secret: string): Buffer {
-  return createHash('sha256').update(`kuraa local network\0${secret}`).digest();
-}
-
-/**
- * What a device says in its hello to show it knows the workspace's secret (0136), as only devices in it do: from
- * the secret, for this device to that one, so it shows nothing said to any other. Until a device has shown it, it
- * learns nothing of who this one's person is.
- */
-export function belongsFor(secret: string, from: string, to: string): string {
-  return createHmac('sha256', secret).update(`kuraa belongs\0${from}\0${to}`).digest('hex');
-}
-
-/** Whether a device's hello shows it knows the workspace's secret (belongsFor). */
-export function belongs(secret: string, from: string, to: string, said: unknown): boolean {
-  if (!secret || typeof said !== 'string' || !/^[0-9a-f]{64}$/.test(said)) return false;
-  return timingSafeEqual(Buffer.from(said, 'hex'), Buffer.from(belongsFor(secret, from, to), 'hex'));
-}
-
-/** A name a git remote can have: letters, digits, dots, dashes; not empty. */
-export function remoteName(name: string): string {
-  const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
-  // None git refuses (0136): two dots together, an ending in `.lock`, more than a folder's name may be
-  // long. A device says its own name to every other, each of which makes a remote of it.
-  let ok = clean.replace(/\.{2,}/g, '.').slice(0, 64);
-  for (let was = ''; was !== ok; ) {
-    was = ok;
-    ok = ok.replace(/^[-.]+|[-.]+$/g, '').replace(/\.lock$/, '');
-  }
-  // Remotes are folders under .git/refs/remotes: none Windows could not make (con, nul, …).
-  return !ok ? 'device' : reservedName(ok) ? `${ok}-device` : ok;
-}
-
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0138; peers.ts, cli.ts). */
+export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
 /** Said where a key a server holds (0174) is asked to change the workspace itself. */
 export const HELD_HERE = 'A server keeps the key that signs for you here, so it cannot change who is in the workspace, their roles, who reads what, or its owner. Do this in the Kuraa app.';
@@ -193,115 +75,74 @@ export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
 
-  constructor(private readonly git: Repository, private readonly stateDir: string) {}
+  /** The repository's config, and what is beside it, that say what this workspace is (config.ts). */
+  private readonly settings: WorkspaceConfig;
+  /** The records this device has made or accepted, and what is cached of them (recordStore.ts). */
+  private readonly store: RecordStore;
+  /** The invite links this device makes, and the links' life in the workspace (inviting.ts). */
+  private readonly inviting: Inviting;
 
-  private async get(key: string): Promise<string | null> {
-    return (await this.config()).get(key.toLowerCase())?.at(-1) ?? null;
+  constructor(private readonly git: Repository, private readonly stateDir: string) {
+    this.settings = new WorkspaceConfig(git, stateDir);
+    this.store = new RecordStore(stateDir);
+    this.inviting = new Inviting({
+      git,
+      stateDir,
+      workspace: () => this.workspace(),
+      deviceKey: () => this.deviceKey(),
+      deviceName: () => this.deviceName(),
+      pin: () => this.pin(),
+      policy: (list) => this.policy(list),
+      records: () => this.records(),
+      who: (list) => this.who(list),
+      devices: () => this.devices(),
+      revokedLinks: () => this.revokedLinks(),
+      isHeld: (key) => this.isHeld(key),
+      present: () => this.present,
+      makePolicy: (op, key) => this.makePolicy(op, key),
+      decide: (kind, subject, extra) => this.decide(kind, subject, extra),
+      noPolicy: NO_POLICY,
+      heldHere: HELD_HERE,
+    });
   }
 
-  private async getAll(key: string): Promise<string[]> {
-    return [...((await this.config()).get(key.toLowerCase()) ?? [])];
-  }
-
-  /**
-   * The repository's own git config (`kuraa.*`, its remotes), read again only
-   * when the file has changed (0072): asked for at every turn, as records are,
-   * and each read a git process.
-   */
-  private async config(): Promise<Map<string, string[]>> {
-    const file = join(this.stateDir, '..', 'config');
-    const stamp = await this.stamp(file);
-    if (stamp && this.configCache?.stamp === stamp) return this.configCache.values;
-    const values = new Map<string, string[]>();
-    for (const [key, value] of await this.git.ownSettings()) values.set(key, [...(values.get(key) ?? []), value]);
-    this.configCache = stamp ? { stamp, values } : null;
-    return values;
-  }
-
-  private configCache: { stamp: string; values: Map<string, string[]> } | null = null;
-
-  /** A change to the repository's settings (a setting, a remote): what is cached of them is read again after. */
-  private async write(change: (git: Repository) => Promise<unknown>): Promise<unknown> {
-    try {
-      return await change(this.git);
-    } finally {
-      this.configCache = null;
-    }
-  }
-
-  /**
-   * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
-   * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
-   * beside it never were (writePrivate). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
-   */
-  private async closeConfig(): Promise<void> {
-    if (process.platform === 'win32') return;
-    await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
-  }
-
-  /** The workspace's identity, or null if this repository is not yet a peer workspace. */
-  async workspace(): Promise<WorkspaceIdentity | null> {
-    const id = await this.get('kuraa.workspace');
-    const secret = await this.get('kuraa.secret');
-    if (!id || !secret) return null;
-    return { id, secret, forkedFrom: await this.get('kuraa.forkedfrom') };
+  /** The workspace's identity, or null if this repository is not yet a peer workspace (config.ts). */
+  workspace(): Promise<WorkspaceIdentity | null> {
+    return this.settings.workspace();
   }
 
   /** Make this repository a workspace of its own (the first device): a new id and secret. */
-  async found(): Promise<WorkspaceIdentity> {
-    const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: null };
-    await this.adopt(ws);
-    return ws;
+  found(): Promise<WorkspaceIdentity> {
+    return this.settings.found();
   }
 
-  /**
-   * Make this copy a workspace of its own, forked from the one it was: a new id
-   * and secret, the original's id and the commit it was forked at kept, and its
-   * devices kept as remotes to fetch from (never merged from on their own).
-   */
-  async fork(commit: string): Promise<WorkspaceIdentity> {
-    const old = await this.workspace();
-    if (!old) throw new Error('This repository is not a workspace shared between devices, so there is nothing to fork from');
-    const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: `${old.id}@${commit}` };
-    await this.adopt(ws);
-    await this.write((g) => g.setSetting('kuraa.originsecret', old.secret));
-    await this.closeConfig();
-    return ws;
+  /** Make this copy a workspace of its own, forked from the one it was (config.ts, fork). */
+  fork(commit: string): Promise<WorkspaceIdentity> {
+    return this.settings.fork(commit);
   }
 
   /** The secret of the workspace this one was forked from, to meet its devices. */
-  async originSecret(): Promise<string | null> {
-    return this.get('kuraa.originsecret');
+  originSecret(): Promise<string | null> {
+    return this.settings.originSecret();
   }
 
   /** Take on a workspace's identity (a device joining it). */
-  async adopt(ws: WorkspaceIdentity): Promise<void> {
-    if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
-    await this.write((g) => g.setSetting('kuraa.workspace', ws.id));
-    // For this user alone before the secret is in it (0136).
-    await this.closeConfig();
-    await this.write((g) => g.setSetting('kuraa.secret', ws.secret));
-    const forkedFrom = ws.forkedFrom;
-    if (forkedFrom) await this.write((g) => g.setSetting('kuraa.forkedfrom', forkedFrom));
-    else await this.write((g) => g.unsetSetting('kuraa.forkedfrom'));
+  adopt(ws: WorkspaceIdentity): Promise<void> {
+    return this.settings.adopt(ws);
   }
 
-  /**
-   * What this device is called to its peers: the name it was given, or else
-   * KURAA_DEVICE_NAME (pnpm dev sets it, so a development copy on the same
-   * computer as the app is told apart), or else the computer's name.
-   */
-  async deviceName(): Promise<string> {
-    return (await this.get('kuraa.devicename')) ?? remoteName(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, ''));
+  /** What this device is called to its peers (config.ts, deviceName). */
+  deviceName(): Promise<string> {
+    return this.settings.deviceName();
   }
 
-  async setDeviceName(name: string): Promise<void> {
-    await this.write((g) => g.setSetting('kuraa.devicename', remoteName(name)));
+  setDeviceName(name: string): Promise<void> {
+    return this.settings.setDeviceName(name);
   }
 
-  /** This device's key pair, made the first time it is asked for (keys.ts). */
+  /** This device's key pair, made the first time it is asked for (keys.ts): never where the workspace is gone (0151). */
   deviceKey(): Promise<KeyPair> {
-    return keptKey(join(this.stateDir, 'device.json'));
+    return this.settings.deviceKey();
   }
 
   /** The devices in the workspace, this one aside (0072): as the records say, each by its remote's name. */
@@ -325,17 +166,8 @@ export class Identity {
   }
 
   /** The kuraa:// remotes: the devices git fetches from. */
-  async remotes(): Promise<Member[]> {
-    const out: Member[] = [];
-    for (const [k, values] of await this.config()) {
-      const m = /^remote\.(.+)\.url$/.exec(k);
-      const url = values.at(-1) ?? '';
-      if (m && url.startsWith(KURAA_SCHEME)) {
-        const key = url.slice(KURAA_SCHEME.length).replace(/\/$/, '');
-        if (hex.test(key) && key.length === 64) out.push({ name: m[1]!, key });
-      }
-    }
-    return out;
+  remotes(): Promise<Member[]> {
+    return this.settings.remotes();
   }
 
   /**
@@ -357,7 +189,7 @@ export class Identity {
     const base = remoteName(name);
     let pick = base;
     for (let i = 2; names.includes(pick); i++) pick = `${base}-${i}`;
-    await this.write((g) => g.addRemote(pick, `${KURAA_SCHEME}${key}`));
+    await this.settings.write((g) => g.addRemote(pick, `${KURAA_SCHEME}${key}`));
     return pick;
   }
 
@@ -365,9 +197,9 @@ export class Identity {
   private async removeMemberNow(key: string): Promise<void> {
     // Recorded as removed before it is forgotten: stopped in between, the device is still never
     // accepted again, and whoever sees its remote gone can rely on the record being there.
-    if (!(await this.getAll('kuraa.removed')).includes(key)) await this.write((g) => g.addSetting('kuraa.removed', key));
+    if (!(await this.settings.getAll('kuraa.removed')).includes(key)) await this.settings.write((g) => g.addSetting('kuraa.removed', key));
     const m = (await this.remotes()).find((x) => x.key === key);
-    if (m) await this.write((g) => g.removeRemote(m.name));
+    if (m) await this.settings.write((g) => g.removeRemote(m.name));
   }
 
   /**
@@ -381,7 +213,7 @@ export class Identity {
   async devices(list?: MemberRecord[]): Promise<{ in: Map<string, { person: string; name: string }>; out: Set<string> }> {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
-    const before = await this.getAll('kuraa.removed');
+    const before = await this.settings.getAll('kuraa.removed');
     // Worked out once for the same records: asked for at every hello.
     const key = createHash('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${before.join(',')}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
@@ -393,26 +225,7 @@ export class Identity {
   private devicesMemo: { key: string; value: { in: Map<string, { person: string; name: string }>; out: Set<string> } } | null = null;
 
   private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, removedBefore: Set<string>): { in: Map<string, { person: string; name: string }>; out: Set<string> } {
-    const w = this.who(records.filter((r) => r.workspace === workspace));
-    const inside = new Map<string, { person: string; name: string }>();
-    const out = new Set(removedBefore);
-    for (const [device, key] of w.signsWith) {
-      if (out.has(device)) continue;
-      if (w.cut.has(key) || policy.dropped.has(key)) {
-        out.add(device);
-        continue;
-      }
-      const p = w.personOf.get(key);
-      if (!p) {
-        // A server (0099): in as itself, its key where a person's device has its person; out once taken out.
-        if (policy.isServer(key)) inside.set(device, { person: key, name: w.names.get(device) ?? '' });
-        else if (policy.cutoffs.has(key)) out.add(device);
-        continue;
-      }
-      if (!policy.founded || policy.role(p.key)) inside.set(device, { person: p.key, name: w.names.get(device) ?? '' });
-      else if (policy.cutoffs.has(p.key)) out.add(device);
-    }
-    return { in: inside, out };
+    return devicesFrom(this.who(records.filter((r) => r.workspace === workspace)), policy, removedBefore);
   }
 
   /**
@@ -430,30 +243,12 @@ export class Identity {
   }
 
   /**
-   * The records about one device (0072): the key it signs with, that key
-   * vouched for, its person's key events, and the policy
-   * operations that key signed. What a device not known to be in shows, and all
-   * that is taken of it.
-   */
-  private about(device: string, list: MemberRecord[]): MemberRecord[] {
-    const signs = this.latest('signs', device, list);
-    if (!signs) return [];
-    const key = signs.subject;
-    const vouches = list.filter((r) => r.kind === 'vouch' && r.subject === key);
-    const persons = new Set(vouches.map((r) => r.person));
-    const events = list.filter((r) => r.kind === 'key-event' && persons.has(r.subject));
-    const ops = list.filter((r) => r.kind === 'policy' && r.signer === key);
-    const held = list.filter((r) => r.kind === 'held' && r.subject === key);
-    return [signs, ...vouches, ...events, ...ops, ...held];
-  }
-
-  /**
    * The records that show this device to be in (0072), for a device that may not know yet: of the policy
    * operations its key signed, only its joins (0136). The rest (an admin's grants and revokes, naming others, rules
    * with their paths) show nothing of whether it is in, and reach that device as every member's records do.
    */
   async proof(): Promise<MemberRecord[]> {
-    const mine = this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records());
+    const mine = recordsAbout((await this.deviceKey()).publicKey.toString('hex'), await this.records());
     return mine.filter((r) => r.kind !== 'policy' || r.op?.t === 'join').slice(0, MAX_PROOF);
   }
 
@@ -469,14 +264,14 @@ export class Identity {
     const have = await this.records();
     const known = new Set(have.map((r) => r.sig));
     const sent = list.slice(0, MAX_PROOF).map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === ws.id && !known.has(r.sig));
-    const mine = this.about(device, [...have, ...sent]).filter((r) => !known.has(r.sig));
+    const mine = recordsAbout(device, [...have, ...sent]).filter((r) => !known.has(r.sig));
     if (!mine.length) return [];
     // Worth weighing (0099: working the policy out costs, and anyone may send records): its person already has a
     // place here, or its key is a server's, or it carries a join whose grant an admin here signed. Else, no.
     if (!(await this.mayProve(mine))) return [];
     const all = [...have, ...mine];
     const policy = await this.evaluatePolicy(all, ws.id, await this.pin());
-    if (!this.devicesBy(all, policy, ws.id, new Set(await this.getAll('kuraa.removed'))).in.has(device)) return [];
+    if (!this.devicesBy(all, policy, ws.id, new Set(await this.settings.getAll('kuraa.removed'))).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
   }
@@ -527,7 +322,7 @@ export class Identity {
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
     const policy = await this.evaluatePolicy(records, workspace, await this.pin());
-    return new Set(this.devicesBy(records, policy, workspace, new Set(await this.getAll('kuraa.removed'))).in.keys());
+    return new Set(this.devicesBy(records, policy, workspace, new Set(await this.settings.getAll('kuraa.removed'))).in.keys());
   }
 
   /**
@@ -544,7 +339,7 @@ export class Identity {
       let n = 0;
       for (const r of await this.remotes()) {
         if (r.key === self || inside.has(r.key) || keep.has(r.key)) continue;
-        await this.write((g) => g.removeRemote(r.name));
+        await this.settings.write((g) => g.removeRemote(r.name));
         n++;
       }
       return n;
@@ -557,7 +352,7 @@ export class Identity {
     const self = (await this.deviceKey()).publicKey.toString('hex');
     const { in: inside, out } = await this.devices();
     const remotes = await this.remotes();
-    for (const r of remotes) if (out.has(r.key)) await this.write((g) => g.removeRemote(r.name));
+    for (const r of remotes) if (out.has(r.key)) await this.settings.write((g) => g.removeRemote(r.name));
     const have = new Set(remotes.map((r) => r.key));
     for (const [key, d] of inside) {
       if (key === self || have.has(key)) continue;
@@ -588,288 +383,38 @@ export class Identity {
 
   // Signed records (records.ts) --------------------------------------------
 
-  private get recordsFile(): string {
-    return join(this.stateDir, 'records.json');
-  }
-
-  private recordsCache: { stamp: string; value: MemberRecord[] } | null = null;
-
-  private async stamp(file: string): Promise<string> {
-    try {
-      const st = await stat(file);
-      return `${st.mtimeMs}:${st.size}`;
-    } catch {
-      return '';
-    }
-  }
-
-  /** A cached value, if the file it was read from has not changed since (another process may change it: the CLI). */
-  private async fresh<T>(file: string, cache: { stamp: string; value: T } | null): Promise<{ value: T } | null> {
-    return cache && cache.stamp && cache.stamp === (await this.stamp(file)) ? cache : null;
-  }
-
-  /** Records kept while others are being taken (batch): written once, after, not the whole file again for each. */
-  private pending: { list: MemberRecord[]; changed: boolean } | null = null;
-
-  /**
-   * Keep the records `fn` keeps, and write them down once, after it. They stay
-   * the records read (pending) until they are written: a read while the file is
-   * being written would find it as it was, without them. Records kept while it
-   * is written are written after.
-   */
-  private async batch<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.pending) return fn();
-    this.pending = { list: await this.records(), changed: false };
-    try {
-      return await fn();
-    } finally {
-      try {
-        while (this.pending.changed) {
-          // Written as it is now; those kept while it is written, to a copy (keepRecord adds to the list where it is).
-          const list: MemberRecord[] = this.pending.list;
-          this.pending = { list: [...list], changed: false };
-          await this.writeRecords(list);
-        }
-      } finally {
-        this.pending = null;
-      }
-    }
-  }
-
-  private async writeRecords(list: MemberRecord[]): Promise<void> {
-    await mkdir(this.stateDir, { recursive: true });
-    // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
-    await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
-    // As written: not read again (each record's signatures checked) until another process changes the file.
-    const stamp = await this.stamp(this.recordsFile);
-    this.recordsCache = stamp ? { stamp, value: list } : null;
-  }
-
-  /** The records this device has made or accepted. */
-  async records(): Promise<MemberRecord[]> {
-    if (this.pending) return [...this.pending.list];
-    const cached = await this.fresh(this.recordsFile, this.recordsCache);
-    if (cached) return [...cached.value];
-    // None yet: none. Not readable for another reason (too many files open, the disk): said, never taken for none, as
-    // the next record kept would write over them all (0099). Damaged: set aside, beside it, and none.
-    const stamp = await this.stamp(this.recordsFile);
-    let text: string;
-    try {
-      text = await readFile(this.recordsFile, 'utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw new Error(`Could not read this workspace's records (${this.recordsFile}): ${(e as Error).message}`, { cause: e });
-    }
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-      if (!Array.isArray(raw)) throw new Error('not a list');
-    } catch (e) {
-      const aside = `${this.recordsFile}.damaged-${Date.now()}`;
-      await rename(this.recordsFile, aside).catch(() => undefined);
-      return [];
-      void e;
-    }
-    const list = (raw as unknown[]).map(readRecord).filter((r): r is MemberRecord => !!r);
-    this.recordsCache = { stamp, value: list };
-    return [...list];
-  }
-
-  /** The latest record of a kind a device made about itself (signs). */
-  private latest(kind: RecordKind, by: string, list: MemberRecord[]): MemberRecord | undefined {
-    let best: MemberRecord | undefined;
-    for (const r of list) if (r.kind === kind && r.by === by && (!best || r.at > best.at || (r.at === best.at && r.sig > best.sig))) best = r;
-    return best;
-  }
-
-  /** The latest record of a kind each device made about itself, by device, in the order the devices first appear. */
-  private latestEach(kind: RecordKind, list: MemberRecord[]): Map<string, MemberRecord> {
-    const best = new Map<string, MemberRecord>();
-    for (const r of list) {
-      if (r.kind !== kind) continue;
-      const now = best.get(r.by);
-      if (!now || r.at > now.at || (r.at === now.at && r.sig > now.sig)) best.set(r.by, r);
-    }
-    return best;
-  }
-
-  /**
-   * What the records kept to (keepRecord) hold, looked up rather than each looked at again for every
-   * record kept (thousands come at once, from anyone, and each event would be hashed again): by
-   * signature, event and operation; what each device last said of itself; what each person said of
-   * each key. For the list it was made from (`of`), kept up to date as keepRecord changes it.
-   */
-  private held: Held | null = null;
-
-  private heldIn(list: MemberRecord[]): Held {
-    if (this.held?.of === list) return this.held;
-    const held: Held = { of: list, sigs: new Set(), events: new Set(), ops: new Set(), about: new Map(), said: new Map() };
-    for (const r of list) heldAdd(held, r);
-    this.held = held;
-    return held;
-  }
-
-  /** Keep a record; false if it is not kept (had already, or one that says the same is newer). */
-  private async keepRecord(r: MemberRecord): Promise<boolean> {
-    // The records being taken (batch) changed where they are, not copied for each; else this device's, copied once.
-    const list = this.pending ? this.pending.list : await this.records();
-    const held = this.heldIn(list);
-    if (held.sigs.has(r.sig)) return false;
-    let drop: MemberRecord[] = [];
-    if (aboutItself(r.kind)) {
-      // Only the latest of what a device says about itself is kept.
-      const said = held.about.get(`${r.kind}\0${r.by}`) ?? [];
-      const now = this.latest(r.kind, r.by, said);
-      if (now && (now.at > r.at || (now.at === r.at && now.sig > r.sig))) return false;
-      drop = said;
-    }
-    // An event of a person's identity, or a policy operation, once, whoever passed it on.
-    if (r.kind === 'key-event' && held.events.has(eventHash(r.event!))) return false;
-    if (r.kind === 'policy' && held.ops.has(r.subject)) return false;
-    // What a person says about a key, once, whoever passed it on (a vouch: the latest): once for
-    // each of their identity's keys, so what a key no longer theirs signs never pushes out what theirs did.
-    if (byPerson(r.kind)) {
-      const same = held.said.get(saidKey(r)) ?? [];
-      // A revocation, once from each of the person's devices (0071): each says the commits it had, and every
-      // device keeps them all (cutKeys takes them together), so all judge the key's commits alike.
-      if (r.kind === 'revoke-key') {
-        if (same.some((x) => x.by === r.by)) return false;
-      } else {
-        if (same.some((x) => x.at > r.at || (x.at === r.at && x.sig > r.sig))) return false;
-        drop = same;
-      }
-    }
-    if (drop.length) {
-      const gone = new Set(drop);
-      let at = 0;
-      for (const x of list) if (!gone.has(x)) list[at++] = x;
-      list.length = at;
-      for (const x of gone) heldDrop(held, x);
-    }
-    list.push(r);
-    heldAdd(held, r);
-    if (this.pending) this.pending.changed = true;
-    else await this.writeRecords(list);
-    return true;
+  /** The records this device has made or accepted (recordStore.ts). */
+  records(): Promise<MemberRecord[]> {
+    return this.store.records();
   }
 
   /** Each identity's log, as the events on record show it (kel.ts), by ID: worked out once for the same records. */
   private identities(list: MemberRecord[]): Map<string, IdentityState> {
     const key = recordsKey(list);
     if (this.identitiesMemo?.key === key) return this.identitiesMemo.value;
-    const value = this.identitiesOf(list);
+    const value = identitiesOf(list);
     this.identitiesMemo = { key, value };
     return value;
   }
 
   private identitiesMemo: { key: string; value: Map<string, IdentityState> } | null = null;
 
-  private identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
-    const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
-    // Every log at once, each event hashed once (kel.ts, resolveAll); in the order the records name them.
-    const all = resolveAll(events);
-    const out = new Map<string, IdentityState>();
-    for (const id of new Set(list.filter((r) => r.kind === 'key-event').map((r) => r.subject))) {
-      const state = all.get(id);
-      if (state) out.set(id, state);
-    }
-    return out;
-  }
-
   /** An identity's log as this workspace knows it; null if it knows none. */
   async identityState(id: string): Promise<IdentityState | null> {
     return this.identities(await this.records()).get(id) ?? null;
   }
 
-  /**
-   * Who is who, from the records (0035, 0066): the signing key each device signs
-   * with, and the person whose each signing key is: the one identity that
-   * vouched for it (with a key that counts for it, by its log), with the key's
-   * own signature too. A key more than one identity vouched for (only whoever
-   * holds it could make that so) is no one's, as is one its person revoked; a
-   * key that signed a server's join, no person's at all (0112).
-   */
-  private who(list: MemberRecord[]): ReturnType<Identity['whoOf']> {
+  /** Who is who, from the records (who.ts, whoOf). */
+  private who(list: MemberRecord[]): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
     const key = recordsKey(list);
     if (this.whoMemo?.key === key) return this.whoMemo.value;
-    const value = this.whoOf(list);
+    const value = whoOf(list, this.identities(list));
     this.whoMemo = { key, value };
     return value;
   }
 
-  private whoMemo: { key: string; value: ReturnType<Identity['whoOf']> } | null = null;
-
-  private whoOf(list: MemberRecord[]): {
-    signsWith: Map<string, string>;
-    /** Each device's name, as it said with the key it signs with. */
-    names: Map<string, string>;
-    personOf: Map<string, { key: string; name: string }>;
-    /** Keys once a person's that no longer are (revoked, or left behind when their identity was recovered): whose, for their past word (0072). */
-    formerly: Map<string, { key: string; name: string }>;
-    /** Keys revoked or left behind, and the policy operations their revokers had (null: none said, a revocation from before or none yet). */
-    cut: Map<string, string[] | null>;
-    /** Keys held by a server (0174): the policy operations each of its own marks had ([[]] where only a vouch marks it). */
-    held: Map<string, string[][]>;
-  } {
-    const signsWith = new Map<string, string>();
-    const names = new Map<string, string>();
-    // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
-    for (const [by, latest] of this.latestEach('signs', list)) {
-      signsWith.set(by, latest.subject);
-      if (latest.name) names.set(by, latest.name);
-    }
-    const ids = this.identities(list);
-    const counts = (r: MemberRecord, test: typeof vouchCounts) => {
-      const state = ids.get(r.person!);
-      return !!state && test(state, r.personKey!, r.subject);
-    };
-    const revocations = list.filter((r) => r.kind === 'revoke-key' && counts(r, revocationCounts));
-    const revoked = new Set(revocations.map((r) => `${r.person}\0${r.subject}`));
-    // Vouched for by a key that was ever the identity's: the person's once, if not now.
-    const ever = (r: MemberRecord) => {
-      const state = ids.get(r.person!);
-      return !!state && !state.disputed && state.events.some((e) => e.key === r.personKey);
-    };
-    const vouches = new Map<string, MemberRecord[]>();
-    const once = new Map<string, MemberRecord[]>();
-    // A key that signed a server's join is a server's, never a person's (0112): a vouch for it, which only whoever holds
-    // it could make, would make its join and every admit it made count for nothing, and so take out everyone it let in.
-    const serverKeys = new Set(list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer));
-    for (const r of list) {
-      if (r.kind !== 'vouch' || serverKeys.has(r.subject)) continue;
-      if (counts(r, vouchCounts)) add(vouches, r.subject, r);
-      if (ever(r)) add(once, r.subject, r);
-    }
-    // Their latest name: said with the identity's latest key, then the latest said.
-    const latestOf = (vs: MemberRecord[]) => {
-      const place = (v: MemberRecord) => ids.get(v.person!)!.events.findIndex((e) => e.key === v.personKey);
-      return vs.reduce((a, b) => (place(b) > place(a) || (place(b) === place(a) && (b.at > a.at || (b.at === a.at && b.sig > a.sig))) ? b : a));
-    };
-    const personOf = new Map<string, { key: string; name: string }>();
-    for (const [key, vs] of vouches) {
-      if (new Set(vs.map((v) => v.person)).size !== 1) continue;
-      const v = latestOf(vs);
-      if (!revoked.has(`${v.person}\0${key}`)) personOf.set(key, { key: v.person!, name: v.name ?? '' });
-    }
-    const formerly = new Map<string, { key: string; name: string }>();
-    const cut = new Map<string, string[] | null>();
-    for (const [key, vs] of once) {
-      if (personOf.has(key) || new Set(vs.map((v) => v.person)).size !== 1) continue;
-      const v = latestOf(vs);
-      formerly.set(key, { key: v.person!, name: v.name ?? '' });
-      // What its revokers had seen of the policy, together; none said: null.
-      let heads: string[] | null = null;
-      for (const r of revocations) if (r.subject === key && r.person === v.person && r.policyHeads) heads = [...new Set([...(heads ?? []), ...r.policyHeads])].sort();
-      cut.set(key, heads);
-    }
-    // Held by a server (0174): marked in a vouch (which the key signed too) or in its own word, whoever's identity
-    // signed: only whoever holds the key could make either, and a mark is only ever more restrictive.
-    const held = new Map<string, string[][]>();
-    for (const r of list) if (r.kind === 'held') add(held, r.subject, r.policyHeads ?? []);
-    for (const r of list) if (r.kind === 'vouch' && r.held && !held.has(r.subject)) held.set(r.subject, [[]]);
-    return { signsWith, names, personOf, formerly, cut, held };
-  }
+  private whoMemo: { key: string; value: Who } | null = null;
 
   /** Whether a signing key is held by a server (0174), as the records say: it changes nothing about the workspace. */
   async isHeld(key: string): Promise<boolean> {
@@ -922,7 +467,7 @@ export class Identity {
     const self = (await this.deviceKey()).publicKey.toString('hex');
     const hex = key.publicKey.toString('hex');
     const name = await this.deviceName();
-    const latest = this.latest('signs', self, await this.records());
+    const latest = latestBy('signs', self, await this.records());
     if (latest?.subject === hex && latest.name === name) return;
     // With this device's name (0072): what the others call it.
     await this.decide('signs', hex, { proof: sign(signsMessage(self), key), name });
@@ -1017,13 +562,12 @@ export class Identity {
   // The policy (policy.ts, 0066) -----------------------------------------------
 
   /** The genesis this workspace is pinned to (made since policies, or joined by a link that names it); null: one from before. */
-  async pin(): Promise<string | null> {
-    return this.get('kuraa.genesis');
+  pin(): Promise<string | null> {
+    return this.settings.pin();
   }
 
-  async setPin(genesis: string): Promise<void> {
-    if (!/^[0-9a-f]{64}$/.test(genesis)) throw new Error('Not a genesis');
-    await this.write((g) => g.setSetting('kuraa.genesis', genesis));
+  setPin(genesis: string): Promise<void> {
+    return this.settings.setPin(genesis);
   }
 
   /**
@@ -1057,10 +601,10 @@ export class Identity {
     const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'link', 'revoke-link'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
-      await this.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
-      await this.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
-      await this.write((g) => g.unsetSetting('kuraa.genesis'));
-      await rm(this.linksFile, { force: true });
+      await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
+      await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
+      await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
+      await rm(this.inviting.linksFile, { force: true });
     });
     await this.newSecret();
     await this.applySecret();
@@ -1329,7 +873,7 @@ export class Identity {
     const policy = await this.policy(records);
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!policy.founded || !policy.heads.length || !(await this.devices(records)).in.has(self)) return false;
-    if ((this.latest('ack', self, records)?.policyHeads ?? []).join() === policy.heads.join()) return false;
+    if ((latestBy('ack', self, records)?.policyHeads ?? []).join() === policy.heads.join()) return false;
     await this.decide('ack', createHash('sha256').update(`kuraa-ack\0${policy.heads.join(',')}`).digest('hex'), { policyHeads: policy.heads });
     return true;
   }
@@ -1340,7 +884,7 @@ export class Identity {
    */
   async holdsJoin(device: string, link: string, signer: string): Promise<boolean> {
     const records = await this.records();
-    const heads = this.latest('ack', device, records)?.policyHeads ?? [];
+    const heads = latestBy('ack', device, records)?.policyHeads ?? [];
     if (!heads.length) return false;
     const entries = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
     const joins = new Set([...entries].filter(([, e]) => e.op.t === 'join' && e.op.link === link && e.signer === signer).map(([id]) => id));
@@ -1373,7 +917,7 @@ export class Identity {
     // What each person's devices hold of the policy: all their acknowledged heads descend from.
     const held = new Map<string, Set<string>>();
     for (const device of new Set(records.filter((r) => r.kind === 'ack').map((r) => r.by))) {
-      const ack = this.latest('ack', device, records)!;
+      const ack = latestBy('ack', device, records)!;
       const person = personOfKey(w.signsWith.get(device) ?? '');
       if (!person) continue;
       const seen = held.get(person) ?? new Set<string>();
@@ -1401,7 +945,6 @@ export class Identity {
     return out;
   }
 
-  /** Make a space, or change who reads it (0066): checked after, as the policy judges it. */
   /**
    * A new space, its ID its maker's (0121: spaceIdFor), so no one else makes it
    * again at the same time: its ID.
@@ -1417,6 +960,7 @@ export class Identity {
     return id;
   }
 
+  /** Make a space, or change who reads it (0066): checked after, as the policy judges it. */
   async makeSpace(id: string, audience: string[], key: KeyPair, nonce?: string): Promise<void> {
     if (!(await this.pin())) throw new Error(NO_POLICY);
     const op: PolicyOp = { t: 'space', id, audience: [...new Set(audience)].sort(), ...(nonce ? { nonce } : {}) };
@@ -1477,10 +1021,10 @@ export class Identity {
     const ws = await this.workspace();
     if (!ws) return;
     // A workspace from before 0136: its config, which holds the secret, was readable by everyone on the computer.
-    await this.closeConfig();
+    await this.settings.closeConfig();
     const mine = list.filter((r) => r.workspace === ws.id);
     // Removals from before (0072: none made now).
-    const removed = new Set(await this.getAll('kuraa.removed'));
+    const removed = new Set(await this.settings.getAll('kuraa.removed'));
     const remotes = new Set((await this.remotes()).map((m) => m.key));
     for (const r of mine) if (r.kind === 'remove' && (!removed.has(r.subject) || remotes.has(r.subject))) {
       await this.removeMemberNow(r.subject);
@@ -1489,7 +1033,7 @@ export class Identity {
     await this.syncRemotesNow();
     const revoked = new Set(await this.revokedLinks());
     for (const r of mine) if (r.kind === 'revoke-link' && !revoked.has(r.subject)) {
-      await this.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
+      await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
       revoked.add(r.subject);
     }
     await this.applySecret();
@@ -1513,8 +1057,8 @@ export class Identity {
     let latest: MemberRecord | undefined;
     for (const r of records) if (r.kind === 'secret' && r.workspace === ws.id && !out.has(r.by) && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
     if (latest && latest.subject !== ws.secret) {
-      await this.closeConfig();
-      await this.write((g) => g.setSetting('kuraa.secret', latest.subject));
+      await this.settings.closeConfig();
+      await this.settings.write((g) => g.setSetting('kuraa.secret', latest.subject));
     }
   }
 
@@ -1532,31 +1076,9 @@ export class Identity {
     return secret;
   }
 
-  /**
-   * The topics of the invite links members made that still let people in (not
-   * revoked or used, and not expired): every member announces them, so the
-   * link's holder finds one, whichever is online. With when the soonest expires.
-   */
-  async linkTopics(now = Date.now()): Promise<{ topics: string[]; next: number }> {
-    const ws = await this.workspace();
-    const revoked = new Set([...(await this.revokedLinks()), ...(await this.policy()).unlinked]);
-    const topics = new Set<string>();
-    let next = 0;
-    // Made by a person's device in the workspace (0099: not a server's, which makes none), the latest 32: every member
-    // announces each, so a device that made thousands would have them all announce thousands.
-    const policy = await this.policy();
-    const { in: inside } = await this.devices();
-    const self = (await this.deviceKey()).publicKey.toString('hex');
-    const made = (await this.records())
-      .filter((r) => r.kind === 'link' && r.workspace === ws?.id && !!r.topic && !revoked.has(r.subject) && !(r.expires && r.expires <= now))
-      .filter((r) => !policy.founded || r.by === self || (inside.has(r.by) && !policy.isServer(inside.get(r.by)!.person)))
-      .sort((a, b) => b.at - a.at)
-      .slice(0, MAX_LINK_TOPICS);
-    for (const r of made) {
-      topics.add(r.topic!);
-      if (r.expires && (!next || r.expires < next)) next = r.expires;
-    }
-    return { topics: [...topics], next };
+  /** The topics of the invite links members made that still let people in (inviting.ts, linkTopics). */
+  linkTopics(now = Date.now()): Promise<{ topics: string[]; next: number }> {
+    return this.inviting.linkTopics(now);
   }
 
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
@@ -1573,7 +1095,7 @@ export class Identity {
   private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
-    else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
+    else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // The secret, or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
     if (!o.secretLater && (r.kind === 'secret' || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
@@ -1589,7 +1111,7 @@ export class Identity {
       if (!ws) throw new Error('This repository is not a workspace shared between devices');
       if (this.unapplied) await this.reconcileNow();
       const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, await this.deviceKey());
-      await this.keepRecord(r);
+      await this.store.keepRecord(r);
       await this.applyOrLater(r, { rethrow: true });
       await this.syncRemotesOrLater();
       return r;
@@ -1604,7 +1126,7 @@ export class Identity {
   takeRecords(list: unknown[]): Promise<MemberRecord[]> {
     return this.serial(async () => {
       // Kept all at once, written down once (not the whole file again for each).
-      const taken = await this.batch(async () => {
+      const taken = await this.store.batch(async () => {
         const was = await this.records();
         try {
           const kept = await this.takeNow(list);
@@ -1639,8 +1161,7 @@ export class Identity {
     // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
     if (this.refused.size > 100_000) this.refused.clear();
     for (const r of await this.records()) if (!had.has(r.sig)) this.refused.add(r.sig);
-    if (this.pending) this.pending = { list: was, changed: true };
-    else await this.writeRecords(was);
+    await this.store.restore(was);
     this.policyMemo = null;
     this.tooLarge = why.message;
     // What taking them did to git's settings (remotes, the secret), as the records kept say.
@@ -1669,7 +1190,7 @@ export class Identity {
         const verdict = judge(r, standing);
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
-          if (!(await this.keepRecord(r))) continue;
+          if (!(await this.store.keepRecord(r))) continue;
           // The secret, and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
           if (r.kind === 'secret' || CHANGES_WHO.has(r.kind)) secret = true;
           await this.applyOrLater(r, { rethrow: false, secretLater: true });
@@ -1686,7 +1207,7 @@ export class Identity {
     // (takeRecords). A count every device holding the same records comes to alike.
     if (taken.some((r) => PEOPLE_KINDS.has(r.kind))) {
       let people = 0;
-      for (const r of this.pending?.list ?? (await this.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
+      for (const r of this.store.batchList ?? (await this.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
       if (people > PEOPLE_RECORDS_MOST) throw new PeopleTooMany(people);
     }
     if (secret) {
@@ -1702,212 +1223,41 @@ export class Identity {
     return taken;
   }
 
-  // Invite links ------------------------------------------------------------
-
-  private get linksFile(): string {
-    return join(this.stateDir, 'links.json');
-  }
+  // Invite links (inviting.ts) ----------------------------------------------
 
   /** The links this device made. */
-  async links(): Promise<IssuedLink[]> {
-    try {
-      return JSON.parse(await readFile(this.linksFile, 'utf8')) as IssuedLink[];
-    } catch {
-      return [];
-    }
+  links(): Promise<IssuedLink[]> {
+    return this.inviting.links();
   }
 
-  /**
-   * Make an invite link: whoever has it can join the workspace as a device,
-   * until it expires (`hours`; null: never) or is revoked; `once`, for one
-   * person: the first device it lets in uses it up. Signed with this device's
-   * key, so any member can check it and let them in. Where the workspace has a
-   * policy (0066), the link puts its holder in a group (`grant`: the workspace,
-   * as a member, unless it says otherwise), signed by this person's signing key,
-   * who must be an admin of that group.
-   */
-  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole }): Promise<string> {
-    const ws = await this.workspace();
-    if (!ws) throw new Error('This repository is not a workspace shared between devices');
-    const key = await this.deviceKey();
-    const id = randomBytes(8).toString('hex');
-    const policy = await this.policy();
-    const expires = hours === null ? 0 : Date.now() + hours * 3600_000;
-    const issuer = key.publicKey.toString('hex');
-    let granted: LinkGrant | undefined;
-    let linkKeys: KeyPair | undefined;
-    if (policy.founded) {
-      if (!(await this.pin())) throw new Error(NO_POLICY);
-      if (!grant) throw new Error('Only a person can invite to this workspace: this computer has no identity');
-      const group = grant.group ?? WORKSPACE;
-      const role = grant.role ?? 'member';
-      if (!isGroupName(group)) throw new Error('Not a group');
-      // A link a key a server holds granted (0174) would let no one in: granted by the person's present key, in their
-      // browser, once they confirm it (step 2); with none, not made.
-      const heldGrant = policy.rulesVersion >= 14 && (await this.isHeld(grant.key.publicKey.toString('hex')));
-      if (heldGrant && !this.present) throw new Error(HELD_HERE);
-      // Its person, by the key that will grant it: any of their present keys (each theirs) where it is held.
-      const who = this.who(await this.records()).personOf.get(heldGrant ? this.present!.keys[0]! : grant.key.publicKey.toString('hex'))?.key ?? null;
-      if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
-      if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
-      // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
-      // who has seen a join by it, could make admins with for as long as it lasts.
-      if (role === 'admin' && !once) throw new Error('A link that makes admins lets one person in: make one for each');
-      // A server (0099): the owner's to invite, to the workspace, one by each link.
-      if (role === 'server' && (!policy.isOwner(who) || group !== WORKSPACE || !once)) throw new Error('Only the workspace’s owner invites a server, one by each link');
-      const genesis = await this.pin();
-      // Counting only for whom a device in the workspace lets in by it (admit), which checks it has not expired; and
-      // (0121) only for its holder: a key of its own, whose public half the grant names and whose secret half the link
-      // carries, signs the joiner's signing key. One who only sees the link (a device it is shown to) cannot.
-      linkKeys = crypto.keyPair();
-      const linkKey = linkKeys.publicKey.toString('hex');
-      const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
-      const signed = heldGrant ? await this.present!.sign(() => granting, describeChange({ t: 'invite' }, () => null)) : { key: grant.key.publicKey.toString('hex'), signature: crypto.sign(granting, grant.key.secretKey).toString('hex') };
-      if (heldGrant && (!this.present!.keys.includes(signed.key) || !crypto.verify(granting, Buffer.from(signed.signature, 'hex'), Buffer.from(signed.key, 'hex')))) throw new Error(NOT_CONFIRMED);
-      granted = { group, role, genesis, granter: signed.key, linkKey, signature: signed.signature };
-    }
-    const through = await this.cameInThrough();
-    // Its own topic, not the workspace's secret: whoever holds the link finds the members by it
-    // while it lets people in (every member announces it, from the link record), and nothing after.
-    const topic = randomBytes(32).toString('hex');
-    // Where its maker's history was (0099): a device let in by a server takes what came before as its maker had it, and
-    // checks only what came after.
-    const tip = (await this.git.commitAt('HEAD')) ?? undefined;
-    // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
-    const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash), key.secretKey).toString('hex');
-    const list = await this.links();
-    list.push({ id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) });
-    await mkdir(this.stateDir, { recursive: true });
-    await writePrivate(this.linksFile, JSON.stringify(list));
-    await this.decide('link', id, { topic, expires });
-    return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
+  /** Make an invite link (inviting.ts, createLink): whoever has it can join the workspace as a device. */
+  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole }): Promise<string> {
+    return this.inviting.createLink(hours, once, hints, grant);
   }
 
-  /**
-   * Why a link's grant does not let its holder in under this workspace's policy,
-   * or null if it does (or there is no policy yet: 0038). The grant must be for
-   * this workspace's genesis, signed by its granter, who must be an admin of
-   * the group it names.
-   */
-  async refuseGrant(l: InviteLink): Promise<string | null> {
-    const policy = await this.policy();
-    if (!policy.founded) return null;
-    const g = l.grant;
-    if (!g) return 'the link was made by an older kuraa: ask for a new one';
-    if (g.genesis !== (await this.pin())) return 'the link is for another history of this workspace';
-    // Signed with the link's expiry and maker (0071), and let in by (0075); a link of its own key (0121): its grant names the key.
-    const signed = (m: Buffer) => crypto.verify(m, Buffer.from(g.signature, 'hex'), Buffer.from(g.granter, 'hex'));
-    if (!signed(g.linkKey
-      ? boundGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key, g.linkKey, g.role === 'server' ? 'all' : '')
-      : admittedGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key))) return 'the link is not signed by the person it names';
-    // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
-    if (policy.unlinked.has(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
-    const who = this.who(await this.records()).personOf.get(g.granter)?.key ?? null;
-    if (!policy.isAdmin(who, g.group)) return 'the person who made the link may no longer invite people';
-    // A link for a server (0099): the owner's, for one.
-    if (g.role === 'server' && (!policy.isOwner(who) || !l.once || g.group !== WORKSPACE)) return 'the person who made the link for a server is no longer the owner';
-    return null;
+  /** Why a link's grant does not let its holder in under this workspace's policy, or null if it does (inviting.ts). */
+  refuseGrant(l: InviteLink): Promise<string | null> {
+    return this.inviting.refuseGrant(l);
   }
 
-  /**
-   * Joined by a link that puts its holder in a group: say so in the policy,
-   * with the link's grant (once: done already, it is not done again).
-   */
-  async joinPolicy(l: InviteLink, key: KeyPair): Promise<void> {
-    const g = l.grant;
-    if (!g || !(await this.workspace())) return;
-    const records = await this.records();
-    const signer = key.publicKey.toString('hex');
-    if (records.some((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === l.id && r.signer === signer)) return;
-    // A link of its own key (0121): its key's word that this signing key is its holder's.
-    const proof = g.linkKey ? linkProofFor(l, signer) : null;
-    if (g.linkKey && !proof) throw new Error('This invite link is missing its key: ask for a new one');
-    await this.makePolicy({
-      t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key,
-      ...(g.linkKey && proof ? { linkKey: g.linkKey, linkProof: proof } : {}),
-      ...(g.linkKey && g.role === 'server' ? { reads: 'all' as const } : {}),
-    }, key);
+  /** Joined by a link that puts its holder in a group: say so in the policy (inviting.ts, joinPolicy). */
+  joinPolicy(l: InviteLink, key: KeyPair): Promise<void> {
+    return this.inviting.joinPolicy(l, key);
   }
 
-  /**
-   * The devices this one came into the workspace through, back to the first
-   * (from the pairing records it holds): with this device, where a device
-   * joining by its link traces the others from (records.ts, traced).
-   */
-  async cameInThrough(): Promise<string[]> {
-    const self = (await this.deviceKey()).publicKey.toString('hex');
-    const adds = (await this.records()).filter((r) => r.kind === 'add');
-    const out = new Set<string>();
-    for (const todo = [self]; todo.length;) {
-      const k = todo.pop()!;
-      for (const r of adds) {
-        if (r.subject === k && r.by !== self && !out.has(r.by)) {
-          out.add(r.by);
-          todo.push(r.by);
-        }
-      }
-    }
-    return [...out].sort();
+  /** The devices this one came into the workspace through, back to the first (inviting.ts). */
+  cameInThrough(): Promise<string[]> {
+    return this.inviting.cameInThrough();
   }
 
-  /**
-   * Revoke a link, on record (passed on to the others): no device lets anyone
-   * join by it any more (those who did stay). With this person's signing key,
-   * where the workspace has a policy, unlinked in it too: a join by it that was
-   * not made before, from anyone, counts for nothing (policy.ts).
-   */
-  async revokeLink(id: string, key?: KeyPair): Promise<void> {
-    if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('Not a link id');
-    await this.decide('revoke-link', id);
-    if (key) await this.unlink(id, key);
+  /** Revoke a link, on record, and unlink it in the policy with this person's key (inviting.ts, revokeLink). */
+  revokeLink(id: string, key?: KeyPair): Promise<void> {
+    return this.inviting.revokeLink(id, key);
   }
 
-  /** Unlink a link in the policy (policy.ts), if this person may (an admin of its group) and it is not already. */
-  private async unlink(id: string, key: KeyPair): Promise<void> {
-    const policy = await this.policy();
-    if (!policy.founded || !(await this.pin()) || policy.unlinked.has(id)) return;
-    const records = await this.records();
-    const signer = key.publicKey.toString('hex');
-    // This computer blocked here (0072): its unlink would count for nothing, and be made again at each turn (0138).
-    if (policy.dropped.has(signer)) return;
-    const me = this.who(records).personOf.get(signer)?.key ?? null;
-    // Its group: as this device made it, or as the joins by it say; else the workspace.
-    const mine = (await this.links()).find((l) => l.id === id);
-    const joined = records.find((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === id)?.op;
-    const group = mine?.group ?? (joined?.t === 'join' ? joined.group : WORKSPACE);
-    if (!policy.isAdmin(me, group)) return;
-    await this.makePolicy({ t: 'unlink', link: id, group }, key);
-  }
-
-  /**
-   * Unlink in the policy what no longer lets anyone in but its join could still
-   * count by: links this device revoked on record, links it made that have
-   * expired, and (0112) any link for anyone that the joins by it say has expired,
-   * whoever made it. A link's expiry is checked only by the clock of the device
-   * letting someone in (admit), and every join by a link carries its grant, so
-   * anyone in the workspace could let someone in by an old one: unlinked, its
-   * grant lets no one in, whoever holds it. Only an admin's device may (unlink).
-   */
-  async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
-    if (!(await this.workspace()) || !(await this.pin()) || !(await this.policy()).founded) return;
-    // Not by a key a server holds (0174): it would ask its person to confirm what they never asked for.
-    if ((await this.policy()).rulesVersion >= 14 && (await this.isHeld(key.publicKey.toString('hex')))) return;
-    const records = await this.records();
-    const self = (await this.deviceKey()).publicKey.toString('hex');
-    const used = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject));
-    const stale = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name !== 'used' && r.by === self).map((r) => r.subject));
-    // An hour's grace (0121): an expired link unlinked at once could beat the join of someone let in just before it expired.
-    const expired = (at: number | undefined) => !!at && at + GRACE_MS <= now;
-    // Judged by the rules of 0121: a link of no key of its own (from before) lets in whoever has seen it, so it is unlinked
-    // too, while it could still let anyone in.
-    const rules13 = (await this.policy(records)).rulesVersion >= 13;
-    for (const l of await this.links()) if ((expired(l.expires) || (rules13 && l.admitted && !l.bound && !(l.expires && l.expires <= now))) && !used.has(l.id)) stale.add(l.id);
-    for (const r of records) {
-      const op = r.kind === 'policy' ? r.op : undefined;
-      if (op?.t === 'join' && !op.once && op.role !== 'server' && (expired(op.expires) || (rules13 && !op.linkKey))) stale.add(op.link);
-    }
-    for (const id of stale) await this.unlink(id, key);
+  /** Unlink in the policy what no longer lets anyone in but its join could still count by (inviting.ts, unlinkStale). */
+  unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
+    return this.inviting.unlinkStale(key, now);
   }
 
   /**
@@ -1929,227 +1279,32 @@ export class Identity {
     return (await this.policy()).rulesVersion >= KNOWN_RULES;
   }
 
-  /**
-   * Say in the policy that this device let someone in by a link (policy.ts,
-   * admit): it checked the link, so a join by its grant counts for them.
-   * `signer`: the key their join is signed with.
-   */
-  async admit(link: string, signer: string, key: KeyPair): Promise<void> {
-    if (!/^[0-9a-f]{64}$/.test(signer) || !(await this.pin()) || !(await this.policy()).founded) return;
-    await this.makePolicy({ t: 'admit', link, key: signer }, key);
+  /** Say in the policy that this device let someone in by a link (inviting.ts, admit). */
+  admit(link: string, signer: string, key: KeyPair): Promise<void> {
+    return this.inviting.admit(link, signer, key);
   }
 
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
-  async useLink(id: string): Promise<void> {
-    await this.decide('revoke-link', id, { name: 'used' });
+  useLink(id: string): Promise<void> {
+    return this.inviting.useLink(id);
   }
 
   /** Links that no longer let anyone in: revoked, or used (for one person). */
-  async revokedLinks(): Promise<string[]> {
-    return this.getAll('kuraa.revokedlinks');
+  revokedLinks(): Promise<string[]> {
+    return this.settings.revokedLinks();
   }
 
   /** Of those, the links for one person that were used. */
-  async usedLinks(): Promise<string[]> {
-    return (await this.records()).filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject);
+  usedLinks(): Promise<string[]> {
+    return this.inviting.usedLinks();
   }
 
   /** The link this device joined by, shown to devices it meets that do not know it yet. */
-  async joinedLink(): Promise<string | null> {
-    try {
-      return (await readFile(join(this.stateDir, 'joined-link'), 'utf8')).trim() || null;
-    } catch {
-      return null;
-    }
+  joinedLink(): Promise<string | null> {
+    return this.settings.joinedLink();
   }
 
-  async setJoinedLink(link: string): Promise<void> {
-    await mkdir(this.stateDir, { recursive: true });
-    await writeFile(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
+  setJoinedLink(link: string): Promise<void> {
+    return this.settings.setJoinedLink(link);
   }
-}
-
-/** An invite link as the device that made it keeps it. */
-export interface IssuedLink {
-  id: string;
-  /** When it stops working (ms since 1970); 0: never. */
-  expires: number;
-  /** For one person: it lets one device in. */
-  once: boolean;
-  created: number;
-  /** The group its grant lets its holder into; and whether that grant counts only for whom a device lets in (policy.ts, admit). */
-  group?: string;
-  /** For a server (0099): unlinked when the owner takes a server out, so none comes back by a link left over. */
-  server?: boolean;
-  admitted?: boolean;
-  /** Of a key of its own (0121): only its holder joins by it. */
-  bound?: boolean;
-}
-
-/**
- * What an invite link carries: the workspace (its id; not its secret, which the
- * device that lets the holder in gives it), the topic to find the members by,
- * the device that made it, and its signature. Links made before 0050 carry the
- * secret instead of a topic.
- */
-export interface InviteLink {
-  workspace: { id: string; secret: string | null; forkedFrom: string | null };
-  /** The topic the members announce while the link lets people in, hex; null in a link made before 0050. */
-  topic: string | null;
-  /**
-   * Ways in besides the DHT (0053): relays named, and servers that take TCP
-   * (`key@host:port`). Not signed: a link changed to name others gets its holder
-   * nowhere, as every connection proves the key it reaches.
-   */
-  hints?: LinkHints;
-  issuer: Member;
-  /** The devices the issuer came into the workspace through, back to the first (Identity.cameInThrough). */
-  through: string[];
-  id: string;
-  expires: number;
-  /** For one person: the first device it lets in uses it up. */
-  once: boolean;
-  /** The issuer's signature over the workspace id, link id, expiry, whether it is for one person, issuer key and the devices it came in through, hex. */
-  signature: string;
-  /** Where the workspace has a policy (0066): the group the holder is put in, and as what, signed by an admin of it. */
-  grant?: LinkGrant;
-  /** The commit its maker's branch was at (0099), signed with the rest: what a device let in by a server takes as is. */
-  tip?: string;
-  /**
-   * The secret half of the link's own key (0121), hex: whoever holds the link
-   * proves it with it (linkProofFor), never showing it. Not signed (the grant
-   * names the public half); not in a link shown to another device (withoutSecret).
-   */
-  linkSecret?: string;
-  /** The hash of the workspace's secret as its maker had it (0121), signed: a server's word on the secret, checked. */
-  secretHash?: string;
-}
-
-/** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
-export interface LinkGrant {
-  group: string;
-  /** As what (0099: or as a server). */
-  role: JoinRole;
-  /** The workspace's genesis (its pin); null in one from before. */
-  genesis: string | null;
-  /** The signing key that signed it. */
-  granter: string;
-  signature: string;
-  /** The link's own key (0121), its public half, signed in the grant (boundGrantMessage). */
-  linkKey?: string;
-}
-
-function encodeGrant(g: LinkGrant | undefined): string {
-  return g ? `g:${g.group},${g.role},${g.genesis ?? '-'},${g.granter},${g.signature}${g.linkKey ? `,${g.linkKey}` : ''}` : '';
-}
-
-function decodeGrant(s: string | undefined): LinkGrant | undefined {
-  const m = s ? /^g:([a-z0-9][a-z0-9-]{0,39}),(admin|member|server),([0-9a-f]{64}|-),([0-9a-f]{64}),([0-9a-f]{128})(?:,([0-9a-f]{64}))?$/.exec(s) : null;
-  return m ? { group: m[1]!, role: m[2] as JoinRole, genesis: m[3] === '-' ? null : m[3]!, granter: m[4]!, signature: m[5]!, ...(m[6] ? { linkKey: m[6] } : {}) } : undefined;
-}
-
-/** The hash of a workspace's secret, as a link carries it (0121). */
-export const secretHashOf = (secret: string) => createHash('sha256').update(`kuraa-secret\0${secret}`).digest('hex');
-
-/** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
-export function withoutSecret(code: string): string {
-  const l = decodeLink(code);
-  if (!l.linkSecret) return code;
-  const rest = { ...l };
-  delete rest.linkSecret;
-  return encodeLink(rest);
-}
-
-/** The link's key's word (0121) that a signing key is its holder's; null where the link carries no key of its own. */
-export function linkProofFor(l: InviteLink, signer: string): string | null {
-  if (!l.linkSecret || !l.grant?.linkKey) return null;
-  const secret = Buffer.from(l.linkSecret, 'hex');
-  if (secret.length !== 64 || secret.subarray(32).toString('hex') !== l.grant.linkKey) return null;
-  return crypto.sign(linkProofMessage(l.workspace.id, l.id, signer), secret).toString('hex');
-}
-
-/** Whether a device showing a link holds it (0121): its key signed the device's signing key. Links without a key: yes. */
-export function linkProven(l: InviteLink, signer: unknown, proof: unknown): boolean {
-  if (!l.grant?.linkKey) return true;
-  if (typeof signer !== 'string' || !/^[0-9a-f]{64}$/.test(signer) || typeof proof !== 'string' || !/^[0-9a-f]{128}$/.test(proof)) return false;
-  return crypto.verify(linkProofMessage(l.workspace.id, l.id, signer), Buffer.from(proof, 'hex'), Buffer.from(l.grant.linkKey, 'hex'));
-}
-
-/** Ways into a workspace besides the DHT, as an invite link carries them. */
-export interface LinkHints { relays: string[]; tcp: string[] }
-
-const HINT_TCP = /^[0-9a-f]{64}@[^\s,;|]{3,300}$/;
-
-function encodeHints(h: LinkHints | undefined): string {
-  if (!h || (!h.relays.length && !h.tcp.length)) return '';
-  return `r:${h.relays.join(',')};t:${h.tcp.join(',')}`;
-}
-
-function decodeHints(s: string | undefined): LinkHints | undefined {
-  if (!s) return undefined;
-  const m = /^r:([^;]*);t:(.*)$/.exec(s);
-  if (!m) return undefined;
-  return { relays: m[1]!.split(',').filter((k) => /^[0-9a-f]{64}$/.test(k)).slice(0, 8), tcp: m[2]!.split(',').filter((a) => HINT_TCP.test(a)).slice(0, 8) };
-}
-
-/** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
-const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string) =>
-  Buffer.from(`kuraa-invite\0${workspace}\0${id}\0${expires}\0${once ? 'once' : 'anyone'}\0${issuer}\0${through.join(',')}${topic ? `\0${topic}` : ''}${tip ? `\0tip:${tip}` : ''}${linkKey ? `\0key:${linkKey}` : ''}${secretHash ? `\0secret:${secretHash}` : ''}`);
-
-export function encodeLink(l: InviteLink): string {
-  // The second field: the topic, as `t:<topic>`; in a link before 0050, the workspace's secret.
-  const where = l.topic ? `t:${l.topic}` : l.workspace.secret ?? '';
-  const hints = encodeHints(l.hints);
-  const grant = encodeGrant(l.grant);
-  // Hints, then the grant, then the tip (0099), the link's key's secret half and the secret's hash (0121), each where
-  // there is one (empty fields before one that is).
-  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : ''];
-  while (tail.length && !tail.at(-1)) tail.pop();
-  const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, l.issuer.name, l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
-  return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
-}
-
-export function decodeLink(code: string): InviteLink {
-  const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
-  if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
-  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
-  const through = throughField ? throughField.split(',') : [];
-  const topic = where?.startsWith('t:') ? where.slice(2) : null;
-  const secret = topic === null ? where : null;
-  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || (topic !== null ? !/^[0-9a-f]{64}$/.test(topic) : !hex.test(secret!)) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)
-    || through.some((k) => !/^[0-9a-f]{64}$/.test(k))) {
-    throw new Error('This invite link is damaged');
-  }
-  const hints = decodeHints(hintsField);
-  const grant = decodeGrant(grantField);
-  if (grantField && !grant) throw new Error('This invite link is damaged');
-  const tip = tipField && /^p:[0-9a-f]{40,64}$/.test(tipField) ? tipField.slice(2) : undefined;
-  if (tipField && !tip) throw new Error('This invite link is damaged');
-  const linkSecret = keyField && /^k:[0-9a-f]{128}$/.test(keyField) ? keyField.slice(2) : undefined;
-  if (keyField && !linkSecret) throw new Error('This invite link is damaged');
-  const secretHash = hashField && /^h:[0-9a-f]{64}$/.test(hashField) ? hashField.slice(2) : undefined;
-  if (hashField && !secretHash) throw new Error('This invite link is damaged');
-  return {
-    workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
-    ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
-  };
-}
-
-/**
- * Why a link does not let a device join this workspace, or null if it does:
- * it is for this workspace, made by a member (any member's counts: 0038),
- * signed by it, not expired, and neither revoked nor used.
- */
-export function checkLink(l: InviteLink, o: { workspace: string; members: string[]; revoked: string[]; now?: number }): string | null {
-  if (l.workspace.id !== o.workspace) return 'the link is for another workspace';
-  if (!o.members.includes(l.issuer.key)) return 'the link was made by a device that is not in the workspace';
-  if (!linkSigned(l)) return 'the link is not signed by the device it names';
-  if (l.expires !== 0 && l.expires < (o.now ?? Date.now())) return 'the link has expired';
-  if (o.revoked.includes(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
-  return null;
-}
-
-/** Whether a link is as the device it names made it: its signature over all it says but the workspace's secret. */
-export function linkSigned(l: InviteLink): boolean {
-  return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.through, l.topic, l.tip, l.grant?.linkKey, l.secretHash), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
 }

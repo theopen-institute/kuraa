@@ -67,6 +67,53 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await page.reload();
   await openFile(page, path);
   await expect(page.getByTestId('peers')).toHaveText('Renamed Again (you)');
+
+  // The access code changed, the name changed beside it while Settings was open: the code is taken as the window
+  // closes, and the name stays as changed, not put back to what it was as Settings opened (0205).
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByTestId('settings-tab-you').click();
+  await settings.getByLabel('Your name').fill('Named Last');
+  await settings.getByLabel('Your name').press('Enter');
+  await expect(page.getByTestId('peers')).toHaveText('Named Last (you)');
+  await settings.getByTestId('settings-connection').getByLabel('Access code').fill('another-code');
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; tokens?: Record<string, string> });
+  expect(kept.name).toBe('Named Last');
+  expect(kept.tokens?.[new URL(E2E.url).origin]).toBe('another-code');
+});
+
+test('the desktop menu’s Open Folder waits while a dialog is open: no other workspace beneath it', async ({ page }) => {
+  // The desktop app's bridge (window.kuraa), as its preload gives it: its menu's Open Folder told to the page here.
+  await page.addInitScript(({ url, token }) => {
+    const w = window as unknown as { kuraa: unknown; openFolderMenu?: () => void };
+    w.kuraa = {
+      config: () => ({ hostUrl: url, token, name: 'Desk', email: '', managesHost: false }),
+      openFolder: async () => undefined,
+      join: async () => null,
+      leave: async () => undefined,
+      home: async () => undefined,
+      onOpenFolder: (show: () => void) => {
+        w.openFolderMenu = show;
+      },
+    };
+  }, { url: E2E.url, token: E2E.token });
+  await page.goto('/');
+  await expect(page.getByTestId('workspace-name')).toBeVisible();
+  const openFolderMenu = () => page.evaluate(() => (window as unknown as { openFolderMenu: () => void }).openFolderMenu());
+  const opening = page.getByTestId('notice').or(page.getByTestId('folder-picker'));
+  await page.keyboard.press('ControlOrMeta+,');
+  const settings = page.getByTestId('settings-window');
+  await expect(settings).toBeVisible();
+  await openFolderMenu();
+  await page.waitForTimeout(500);
+  await expect(opening).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  // Settings closed: the menu's Open Folder is taken (a folder to choose, or, on a host of one workspace, said not to be).
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await openFolderMenu();
+  await expect(opening).toBeVisible();
 });
 
 test('a named version is committed; a past version reads as rendered or source', async ({ page }) => {
@@ -101,4 +148,32 @@ test('a named version is committed; a past version reads as rendered or source',
   await past.getByRole('button', { name: 'Back to live' }).click();
   await expect(past).toHaveCount(0);
   await expect(page.getByTestId('editor')).toContainText('Clearer by noon.');
+});
+
+test('Backspace never takes the window back a page where no text is typed, and still deletes where it is', async ({ page }) => {
+  const path = await createNotes();
+  await page.goto(`/?token=${E2E.token}&name=Keys`);
+  await openFile(page, path);
+  // What became of each Backspace once the whole page had it: prevented, so the desktop app's WebKit does not go back.
+  await page.evaluate(() => {
+    const seen: boolean[] = ((window as unknown as { backspaces: boolean[] }).backspaces = []);
+    window.addEventListener('keydown', (e) => void (e.key === 'Backspace' && seen.push(e.defaultPrevented)));
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { backspaces: boolean[] }).backspaces);
+  const url = page.url();
+  // On a button (nothing to delete, and nothing else takes the key): prevented, ⇧ too.
+  await page.getByRole('button', { name: 'New document', exact: true }).focus();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Shift+Backspace');
+  await expect.poll(seen).toEqual([true, true]);
+  // In a field of a dialog: left to the field, which deletes.
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByTestId('settings-tab-you').click();
+  const name = page.getByTestId('settings-window').getByTestId('settings-you').getByLabel('Your name');
+  await name.click();
+  await name.press('End');
+  await name.press('Backspace');
+  await expect.poll(seen).toEqual([true, true, false]);
+  await expect(name).toHaveValue('Key');
+  expect(page.url()).toBe(url);
 });

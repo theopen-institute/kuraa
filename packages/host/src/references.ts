@@ -21,7 +21,7 @@
 //   with --bibliography, as Kuraa gives it), and anyone in the workspace reads
 //   only what is cited. No header names it: headers are for files people keep.
 import { dirname, join } from 'node:path';
-import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { CslItem, ReferenceAccount, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
 import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
@@ -41,6 +41,8 @@ interface Kept {
   off?: string[];
   /** The libraries whose notes may be edited in place from Kuraa (0191): none until the person says. */
   edits?: string[];
+  /** Taken from your settings' store (0206): forgotten here when it is taken out there. */
+  fromStore?: boolean;
 }
 
 /** How long a copy is used before it is brought up to date again, on its own, when searched. */
@@ -90,7 +92,7 @@ export class PersonReferences {
     const off = new Set(k.off ?? []);
     if (on) off.delete(library);
     else off.add(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}) });
     if (!on) {
       this.open.get(`${source}:${library}`)?.close();
       this.open.delete(`${source}:${library}`);
@@ -110,7 +112,21 @@ export class PersonReferences {
     const edits = new Set(k.edits ?? []);
     if (on) edits.add(library);
     else edits.delete(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}) });
+  }
+
+  /**
+   * A credential taken from your settings' store (0206), sealed there by another computer of yours: kept as if it had
+   * been given here (which libraries are switched off and editable here staying as they were), marked as the store's,
+   * so that it is forgotten here when it is taken out there. Nothing is asked of the source: the computer that sealed
+   * it checked it.
+   */
+  async adopt(source: string, travelled: { credential: string; account: ReferenceAccount }): Promise<void> {
+    const was = await this.credential(source);
+    const off = (was?.off ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
+    const edits = (was?.edits ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
+    await this.forget(source);
+    await this.keep(source, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}) });
   }
 
   /** The credential removed from this computer, with the copies kept with it. */
@@ -135,7 +151,11 @@ export class PersonReferences {
     if (have) return have;
     const k = await this.credential(source.id);
     if (!k || !k.account.libraries.some((l) => l.id === library && l.read)) return null;
-    const lib = source.open(k.credential, library, { cacheDir: await this.store.cacheDir(source.id), log: this.log });
+    const cacheDir = await this.store.cacheDir(source.id);
+    // Asked for twice at once: the one opened while this waited is the one, not a second connection beside it.
+    const meanwhile = this.open.get(id);
+    if (meanwhile) return meanwhile;
+    const lib = source.open(k.credential, library, { cacheDir, log: this.log });
     this.open.set(id, lib);
     return lib;
   }
@@ -192,6 +212,8 @@ export function personReferences(log?: (m: string) => void): PersonReferences {
 /** The entries of a CSL JSON bibliography's text (none for no file); throws, in words, for one that is not. */
 export function readEntries(text: string | null, file: string): CslItem[] {
   if (text === null || !text.trim()) return [];
+  // What the workspace's bibliography's path held before it was one: none yet, replaced as it is written.
+  if (file === WORKSPACE_BIBLIOGRAPHY && isFormerLibraryChoice(text)) return [];
   let v: unknown;
   try {
     v = JSON.parse(text);

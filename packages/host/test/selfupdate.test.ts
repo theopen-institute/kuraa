@@ -78,12 +78,47 @@ describe('a released server', () => {
     expect(currentVersion(root)).toBe('0.2.0');
     expect(execFileSync(process.execPath, [join(root, 'kuraa-host.mjs')], { encoding: 'utf8' }).trim()).toBe('0.2.0');
     expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.1.0', '0.2.0']);
-    // The next: the one before it is kept, the one before that goes.
-    expect(await update(root, published('0.3.0'))).toBe('0.3.0');
+    // The next, once 0.2.0 runs: the one before it is kept, the one before that goes.
+    expect(await update(root, published('0.3.0'), build({ version: '0.2.0' }))).toBe('0.3.0');
     expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.2.0', '0.3.0']);
     // The same, or older: nothing.
     expect(await update(root, published('0.3.0'))).toBeNull();
     expect(await update(root, published('0.2.5'))).toBeNull();
+  });
+
+  it('never takes away the version running, though two updates are put in place before it restarts', async () => {
+    const root = installed();
+    // 0.1.0 runs, and is not yet the good one; it puts 0.2.0 in place, then 0.3.0, without starting again between.
+    expect(await update(root, published('0.2.0'))).toBe('0.2.0');
+    expect(await update(root, published('0.3.0'))).toBe('0.3.0');
+    expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.1.0', '0.2.0', '0.3.0']);
+    // Once 0.3.0 runs and updates, 0.1.0 goes.
+    expect(await update(root, published('0.4.0'), build({ version: '0.3.0' }))).toBe('0.4.0');
+    expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.3.0', '0.4.0']);
+  });
+
+  it('starts the last good version where current is empty or names one not there, and says why where there is none', () => {
+    const root = installed();
+    const start = () => {
+      try {
+        return { ok: true, out: execFileSync(process.execPath, [join(root, 'kuraa-host.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(), err: '' };
+      } catch (e) {
+        return { ok: false, out: '', err: String((e as { stderr?: unknown }).stderr ?? '') };
+      }
+    };
+    // None ran well yet: said, not a crash on a path made of nothing.
+    writeFileSync(join(root, 'current'), '');
+    const none = start();
+    expect(none.ok).toBe(false);
+    expect(none.err).toContain('names no version that is here');
+    expect(none.err).not.toContain('TypeError');
+    // The launcher that knows this is the one a version that ran well writes; then the good one starts, named again.
+    markGood(root, '0.1.0');
+    expect(start()).toMatchObject({ ok: true, out: '0.1.0' });
+    expect(currentVersion(root)).toBe('0.1.0');
+    writeFileSync(join(root, 'current'), '0.9.9\n');
+    expect(start()).toMatchObject({ ok: true, out: '0.1.0' });
+    expect(currentVersion(root)).toBe('0.1.0');
   });
 
   it('refuses a release not signed with the release key, and one not signed at all', async () => {

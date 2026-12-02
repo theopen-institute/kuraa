@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import {
   DEFAULT_POLICY, emptiedDir, parseSize, readWorkspaceFile, writeWorkspaceFile,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
-  type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent,
+  type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent, type RunResult,
   type RendererDownload, type Tool, type ToolUse,
 } from '@kuraa/run-kit';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
@@ -66,7 +66,7 @@ export interface RunOptions {
   dataDir?: string;
   /** The longest a render of a document may take once its process has started, in ms (default: 10 minutes). */
   renderTimeoutMs?: number;
-  /** The most sessions at once, each a document's with an engine (default: DEFAULT_MAX_SESSIONS). */
+  /** The most sessions at once, each a document's with an engine, and the most renders where code runs at once (default: DEFAULT_MAX_SESSIONS). */
   maxSessions?: number;
   /**
    * Render documents a renderer with no environment renders (Markdown, by the
@@ -134,10 +134,15 @@ const extensionOf = (path: string): string => {
 const MAX_OUTPUTS = 1000;
 /** The most sessions a host runs at once, unless its operator says (--max-sessions): each may use the policy's memory (4g by default). */
 export const DEFAULT_MAX_SESSIONS = 8;
+/** How long a part of a tool that could not be added is not tried again on its own (Runner.partsRefused). */
+const PARTS_AGAIN_MS = 60 * 60_000;
+
 /** The most packages remembered as already passed on to be recorded as used from the environment (0136). */
 const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
+/** How long an engine has, once a session has stopped or ended, to say how the run it was given ended (settled()). */
+const SETTLE_MS = 15_000;
 
 /** A run waiting for its turn, or running. */
 interface Job {
@@ -148,6 +153,10 @@ interface Job {
   /** Interrupt was asked for: a run still waiting for its session to start then never runs. */
   cancel(): void;
   cancelled: Promise<typeof CANCELLED>;
+  /** Whether interrupt has been asked for: looked at last thing before the run is given to its session. */
+  interrupted: boolean;
+  /** Given to its session to run: only then is what it made the chunk's output (0136). */
+  reached: boolean;
 }
 
 const CANCELLED = Symbol('cancelled');
@@ -169,6 +178,8 @@ interface Session {
   opened: Promise<EngineSession>;
   /** Restarted, stopped or ended: no longer the document's session, and not to be opened. */
   dropped: boolean;
+  /** Told once it is dropped (drop()). */
+  whenGone: Set<() => void>;
   /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
   hide: string[] | null;
   /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
@@ -218,6 +229,8 @@ export class Runner {
     commit: (paths: string[], message: string, by: PresenceUser | null) => Promise<void>;
     log: (m: string) => void;
     idleMs?: number;
+    /** How long an engine has to settle a run once its session has stopped (default SETTLE_MS; the tests' is shorter). */
+    settleMs?: number;
     /** Workspace files code run for a document must not see (0066: files not everyone who reads the document reads). */
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
@@ -416,6 +429,11 @@ export class Runner {
     return !!this.o.options?.renderWhereCodeRuns;
   }
 
+  /** The most sessions at once on this host (0136); as many renders where code runs (renders.ts). */
+  get maxSessions(): number {
+    return this.o.options?.maxSessions ?? DEFAULT_MAX_SESSIONS;
+  }
+
   /** The longest a render may take, in ms. */
   get renderTimeLimitMs(): number {
     return this.o.options?.renderTimeoutMs ?? 10 * 60_000;
@@ -514,6 +532,7 @@ export class Runner {
       policy: this.policy({}),
       arch: arch ?? null,
       log: (m) => this.o.log(`tools: ${m}`),
+      signal: this.closing.signal,
     };
   }
 
@@ -548,6 +567,22 @@ export class Runner {
     const done = this.tools.remove(tool);
     void done.catch((e: Error) => this.o.log(`tools: could not remove ${tool.id}: ${e.message}`));
     return { ok: true, message: `Removing ${tool.label}…`, done };
+  }
+
+  /**
+   * Parts of a tool that could not be added (a name the tool's repository does not have, the network down), by tool
+   * and name, and when: not tried again on their own (before a render, or as a render's log asks) for a while, rather
+   * than an installer started at every render. Added by hand (Settings), always tried.
+   */
+  private readonly partsRefused = new Map<string, number>();
+
+  private untried(tool: Tool, names: string[]): string[] {
+    const now = Date.now();
+    return names.filter((n) => now - (this.partsRefused.get(`${tool.id}\0${n}`) ?? -Infinity) >= PARTS_AGAIN_MS);
+  }
+
+  private refused(tool: Tool, asked: string[], added: string[]): void {
+    for (const n of asked) if (!added.includes(n)) this.partsRefused.set(`${tool.id}\0${n}`, Date.now());
   }
 
   /** Add parts to a tool (LaTeX packages), and record them in the workspace, crediting `by`. */
@@ -616,10 +651,11 @@ export class Runner {
         // What the workspace's documents needed before (on another computer, say): added first, where allowed.
         const record = env.arch ? await this.tools.record(tool, env.arch) : null;
         if (record && tool.parts && this.allowInstalls) {
-          const missing = (await this.recordedParts(tool)).filter((p) => !record.parts.includes(p));
+          const missing = this.untried(tool, (await this.recordedParts(tool)).filter((p) => !record.parts.includes(p)));
           if (missing.length) {
             status(`Adding the ${tool.parts.label} this workspace uses: ${missing.join(', ')}…`);
-            const added = await this.tools.addParts(tool, missing, env, status).catch((e: Error) => ({ ok: false, message: e.message, log: '', added: [] }));
+            const added = await this.tools.addParts(tool, missing, env, status).catch((e: Error) => ({ ok: false, message: e.message, log: '', added: [] as string[] }));
+            if (!added.ok) this.refused(tool, missing, added.added);
             if (!added.ok) this.o.log(`tools: ${added.message}\n${added.log}`);
           }
         }
@@ -642,7 +678,7 @@ export class Runner {
         for (const tool of used.values()) {
           const parts = tool.parts;
           if (!parts) continue;
-          const names = parts.missing(log).filter((n) => parts.valid(n) && !tried.has(n) && !have.get(tool.id)?.includes(n));
+          const names = this.untried(tool, parts.missing(log).filter((n) => parts.valid(n) && !tried.has(n) && !have.get(tool.id)?.includes(n)));
           if (!names.length) continue;
           if (!this.allowInstalls) {
             return { ok: false, message: `It needs ${parts.label} this computer does not have: ${names.join(', ')}. Adding them is turned off in this host’s Settings (Let documents install packages and download tools).`, added: [] };
@@ -650,6 +686,7 @@ export class Runner {
           for (const n of names) tried.add(n);
           status(`Adding ${parts.label}: ${names.join(', ')}…`);
           const result = await this.addToolParts(tool.id, names, by, status).catch((e: Error) => ({ ok: false, message: e.message, log: '', added: [] as string[] }));
+          if (!result.ok) this.refused(tool, names, result.added);
           if (!result.added.length) return { ok: false, message: result.message, added: [] };
           have.set(tool.id, [...(have.get(tool.id) ?? []), ...result.added]);
           return { ok: true, message: result.message, added: result.added };
@@ -836,10 +873,13 @@ export class Runner {
       by: { name: req.by.name, color: req.by.color },
       queuedAt: new Date().toISOString(), finishedAt: null, ms: null,
     };
-    let cancel!: () => void;
-    const cancelled = new Promise<typeof CANCELLED>((resolve) => (cancel = () => resolve(CANCELLED)));
+    const job: Job = { record, engine: req.engine, code: req.code, header: req.header, cancel: () => undefined, cancelled: null!, interrupted: false, reached: false };
+    job.cancelled = new Promise<typeof CANCELLED>((resolve) => (job.cancel = () => {
+      job.interrupted = true;
+      resolve(CANCELLED);
+    }));
     const queue = this.queues.get(path) ?? [];
-    queue.push({ record, engine: req.engine, code: req.code, header: req.header, cancel, cancelled });
+    queue.push(job);
     this.queues.set(path, queue);
     this.tellRun(path, record);
     void this.pump(path);
@@ -857,15 +897,45 @@ export class Runner {
   private forget(s: Session, state: 'stopped' | 'failed', why: string | null): boolean {
     if (this.sessions.get(s.key) !== s) return false;
     this.sessions.delete(s.key);
-    s.dropped = true;
+    this.drop(s);
     s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message: why, id: null, steps: [] };
     this.o.broadcast(s.path, { type: 'run-session', session: s.info });
     return true;
   }
 
+  /** No longer the document's session, nor to be opened: a run waiting on its engine is told (settled()). */
+  private drop(s: Session): void {
+    if (s.dropped) return;
+    s.dropped = true;
+    for (const fn of s.whenGone) fn();
+    s.whenGone.clear();
+  }
+
+  /**
+   * A run's result as its engine gives it; or, if its session has been stopped or has ended and the engine has still
+   * not said how the run ended a while later, an error saying so. The contract asks an engine to settle a run as its
+   * session stops (run-kit's EngineSession.run); one that does not leaves no document's runs waiting for ever (0136).
+   */
+  private settled(s: Session, run: Promise<RunResult>): Promise<RunResult> {
+    return new Promise((resolve, reject) => {
+      let timer: NodeJS.Timeout | undefined;
+      const gone = () => {
+        timer = setTimeout(() => reject(new Error('Its session stopped, and the engine never said how this run ended.')), this.o.settleMs ?? SETTLE_MS);
+        timer.unref();
+      };
+      const over = () => {
+        clearTimeout(timer);
+        s.whenGone.delete(gone);
+      };
+      if (s.dropped) gone();
+      else s.whenGone.add(gone);
+      run.then((r) => (over(), resolve(r)), (e: unknown) => (over(), reject(e)));
+    });
+  }
+
   /** Stop a session's process, even one still opening (it then never starts). */
   private stopSession(s: Session): Promise<void> {
-    s.dropped = true;
+    this.drop(s);
     return s.session ? s.session.stop().catch((e: Error) => this.o.log(`could not stop ${s.engine.id} (${s.path}): ${e.message}`)) : Promise.resolve();
   }
 
@@ -900,7 +970,7 @@ export class Runner {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -1006,8 +1076,25 @@ export class Runner {
     record.finishedAt = new Date().toISOString();
     this.active.delete(path);
     this.tellRun(path, record);
-    await this.remember(record).catch((e) => this.o.log(`could not cache outputs: ${e}`));
+    // Only a run its session was given made the chunk's output (0136). One that never got that far (its session could
+    // not start: an image that would not build, say; or this host had no room for it) ran nothing: the chunk keeps
+    // what it last made, here and on the other devices, and the runs queued behind it for that engine fail with it,
+    // rather than each starting the session again (Run all on fifty chunks: fifty builds).
+    if (job.reached) await this.remember(record).catch((e) => this.o.log(`could not cache outputs: ${e}`));
+    else if (record.state === 'failed') this.failQueued(path, job.engine, record.outputs);
     void this.pump(path);
+  }
+
+  /** Fail a document's runs waiting for an engine, with what the run before them failed with: they would fail so too. */
+  private failQueued(path: string, engine: Engine, outputs: ChunkOutput[]): void {
+    const queue = this.queues.get(path);
+    if (!queue) return;
+    const now = new Date().toISOString();
+    for (const job of queue.filter((j) => j.engine === engine)) {
+      queue.splice(queue.indexOf(job), 1);
+      Object.assign(job.record, { state: 'failed', outputs: outputs.map((o) => ({ ...o })), finishedAt: now, ms: 0 });
+      this.tellRun(path, job.record);
+    }
   }
 
   private async execute(path: string, job: Job): Promise<void> {
@@ -1036,14 +1123,18 @@ export class Runner {
     }
     record.basis = { session: s.id, steps: [...s.history] };
     // What its code can read, as it starts: kept with its outputs, so they can be made again from it.
-    const made = await this.o.madeFrom?.(path).catch((e: Error) => {
+    const made = await this.unlessCancelled(job, Promise.resolve(this.o.madeFrom?.(path).catch((e: Error) => {
       this.o.log(`could not say what ${path} was run from: ${e.message}`);
       return undefined;
-    });
+    })));
     if (made) record.madeFrom = made;
+    // Interrupted as it was about to start (0136): it never starts. Given to the session now, it would run whole, the
+    // interrupt having gone to an engine with nothing to stop.
+    if (job.interrupted) throw CANCELLED;
     this.setInfo(s, 'busy');
+    job.reached = true;
     try {
-      const result = await session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) });
+      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) }));
       record.outputs = tidy(result.outputs);
       if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
       record.state = result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';

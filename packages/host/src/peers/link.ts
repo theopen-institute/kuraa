@@ -64,6 +64,13 @@ export const PROTOCOL = 15;
 export const MIN_PROTOCOL = 13;
 
 /**
+ * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
+ * it is linked to (0077); 2, one device holds the lead until it hands it on, known across the session by what each
+ * device sees. Devices share sessions only with devices of the same: the others' sessions meet theirs in git.
+ */
+export const ROOM_PROTOCOL = 2;
+
+/**
  * Whether two devices sync (0121): each speaks the protocol of the older (its
  * oldest at most that), and the workspace is judged by rules no later than it.
  */
@@ -96,6 +103,26 @@ const GIT_OVERRUN = 2 * GIT_WINDOW;
 const MAX_STREAMS = 32;
 /** Run outputs carrying more than this, while the connection is backed up, are not sent: they come with the outputs ref later (0071). */
 const OUTPUTS_BACKED_UP_BYTES = 64 * 1024;
+/**
+ * What may wait to be written to the other end while the connection is backed up, in bytes (messages, room changes,
+ * run outputs; streams wait for it themselves): past this, it is not reading what it asks for, and the link is closed
+ * (0225: a want saying it holds nothing, again and again, never read, filled this device's memory). The largest a
+ * device of this kuraa sends is the records of a workspace at its limits (50,000 of who people are, 10,000
+ * operations: some 50 MB), twice to a device joining (its welcome, then what it asks for): this is well above both.
+ */
+const MAX_BACKLOG = 256 * 1024 * 1024;
+/**
+ * Messages from the other end waiting to be taken, one at a time (serve), past which the connection is read no more
+ * until they are down to half: what it sends then waits at its end (protomux, the connection's own backpressure), not
+ * here. A device sends a message at a time, so they pile up only behind one taking long (records taken, say, with
+ * typing in rooms going on).
+ */
+const HOLD_AT = 64;
+/**
+ * Messages waiting past which the link is closed: read no more past HOLD_AT, only one frame holding many (protomux
+ * batches them when asked to, which kuraa never does) brings more, as a device sending them to flood this one would.
+ */
+const MAX_WAITING = 1024;
 
 /**
  * What a tunnel is asked for: a connection to device `to`, from device `from`
@@ -109,6 +136,22 @@ interface RoomFrame { meta: Record<string, unknown> & { bin?: string[] }; data: 
 
 /** A message about run outputs (outputs.ts, LiveMessage): its fields, and bytes (plots) beside them. */
 export interface OutputsFrame { meta: Record<string, unknown>; data: Buffer[] }
+
+/** An encoding that notes how many bytes the last message it encoded took (PeerLink, backlog). */
+function measured<T>(e: Encoding<T>): Encoding<T> & { last: number } {
+  const m: Encoding<T> & { last: number } = {
+    last: 0,
+    preencode(state, v) {
+      const s = state as { end: number };
+      const at = s.end;
+      e.preencode(state, v);
+      m.last = s.end - at;
+    },
+    encode: (state, v) => e.encode(state, v),
+    decode: (state) => e.decode(state),
+  };
+  return m;
+}
 
 const buffers = c.array(c.buffer);
 const roomFrame: Encoding<RoomFrame> = {
@@ -154,13 +197,15 @@ export type ControlMessage =
       version?: string;
       /**
        * That it knows the workspace's secret, as only a device in it does (0136): a code from the secret for this
-       * device to the one it says it to (identity.ts, belongsFor). Not from a device joining, which has none yet.
+       * device to the one it says it to (topics.ts, belongsFor). Not from a device joining, which has none yet.
        */
       belongs?: string;
       /** An invite link, from a device that joined (or is joining) by one. */
       link?: string;
       /** How it merges (merging.ts, mergeSignature). */
       merges: string;
+      /** How it works out who leads a room's session (ROOM_PROTOCOL); none: 1. */
+      rooms?: number;
       /**
        * Which signed membership records it holds (records.ts: who is in, who was
        * removed, links revoked or used, people), as one hash (node.ts, digestOf):
@@ -207,7 +252,7 @@ export type ControlMessage =
       signer?: string;
       /**
        * And (0121) the link's own key's word that this signing key is its holder's
-       * (identity.ts, linkProofFor): the link shown lacks the key's secret half, so
+       * (invite.ts, linkProofFor): the link shown lacks the key's secret half, so
        * a device it is shown to cannot join by it with a key of its own.
        */
       linkProof?: string;
@@ -291,13 +336,23 @@ export class PeerLink {
   private streams = 0;
   /** The outputs channel is backed up: large frames wait for the outputs ref (sendOutputs). */
   private outputsBacked = false;
+  /** Sent while the connection was backed up and not yet written, in bytes: at most MAX_BACKLOG. */
+  private backlog = 0;
+  /** The encodings of what is sent, each saying how large its last message was (backlog). */
+  private readonly sizes = { control: measured(c.json), rooms: measured(roomFrame), outputs: measured(roomFrame) };
+  /** Messages from the other end waiting to be taken (serve), and the last of them. */
+  private waiting = 0;
+  private inbox: Promise<void> = Promise.resolve();
+  /** The connection is read no more until the messages waiting are fewer (HOLD_AT). */
+  private held = false;
 
   constructor(readonly conn: SwarmConnection, private readonly onClose: () => void) {
     this.key = conn.remotePublicKey.toString('hex');
     this.mux = Protomux.from(conn);
-    this.control = this.mux.createChannel({ protocol: CONTROL, onclose: () => this.close() })!;
+    // Written out: nothing waits (backlog). Every channel is told, as they share the connection.
+    this.control = this.mux.createChannel({ protocol: CONTROL, onclose: () => this.close(), ondrain: () => void (this.backlog = 0) })!;
     this.send_ = this.control.addMessage({
-      encoding: c.json,
+      encoding: this.sizes.control,
       // Room and outputs messages come only on their own channels.
       onmessage: (m) => {
         const type = (m as ControlMessage | null)?.type;
@@ -306,11 +361,11 @@ export class PeerLink {
     });
     this.control.open();
     this.rooms = this.mux.createChannel({ protocol: ROOMS })!;
-    this.sendFrame = this.rooms.addMessage({ encoding: roomFrame, onmessage: (f) => this.receiveFrame(f) });
+    this.sendFrame = this.rooms.addMessage({ encoding: this.sizes.rooms, onmessage: (f) => this.receiveFrame(f) });
     this.rooms.open();
     this.outputsChannel = this.mux.createChannel({ protocol: OUTPUTS, ondrain: () => void (this.outputsBacked = false) })!;
     this.sendOutputsFrame = this.outputsChannel.addMessage({
-      encoding: roomFrame,
+      encoding: this.sizes.outputs,
       onmessage: (f) => {
         if (f.meta && typeof f.meta === 'object' && Array.isArray(f.data)) this.deliver({ type: 'outputs', frame: { meta: f.meta, data: f.data } });
       },
@@ -328,7 +383,17 @@ export class PeerLink {
   }
 
   send(m: ControlMessage): void {
-    if (!this.closed) this.send_.send(m);
+    if (!this.closed) this.sent(this.send_.send(m), this.sizes.control);
+  }
+
+  /**
+   * A message was sent: if the connection is backed up, it waits to be written, and counts towards what may
+   * (MAX_BACKLOG); past that the link is closed. Written out (drained), nothing waits.
+   */
+  private sent(drained: boolean, size: { last: number }): void {
+    if (drained) return void (this.backlog = 0);
+    this.backlog += size.last;
+    if (this.backlog > MAX_BACKLOG) this.close();
   }
 
   /**
@@ -347,7 +412,7 @@ export class PeerLink {
         data.push(Buffer.from(v.buffer, v.byteOffset, v.byteLength));
       } else meta[k] = v;
     }
-    this.sendFrame.send({ meta: { ...meta, bin }, data });
+    this.sent(this.sendFrame.send({ meta: { ...meta, bin }, data }), this.sizes.rooms);
   }
 
   /** Whether the other end takes run outputs as they happen: it runs a kuraa that has opened their channel. */
@@ -360,7 +425,9 @@ export class PeerLink {
     if (!this.takesOutputs) return false;
     // A slow connection (a relay, a tunnel): plots are not piled up in memory for it; finished runs come with the outputs ref.
     if (this.outputsBacked && f.data.reduce((n, b) => n + b.length, 0) > OUTPUTS_BACKED_UP_BYTES) return false;
-    if (!this.sendOutputsFrame.send({ meta: f.meta, data: f.data })) this.outputsBacked = true;
+    const drained = this.sendOutputsFrame.send({ meta: f.meta, data: f.data });
+    if (!drained) this.outputsBacked = true;
+    this.sent(drained, this.sizes.outputs);
     return true;
   }
 
@@ -375,7 +442,41 @@ export class PeerLink {
   }
 
   private deliver(m: ControlMessage): void {
+    // Closed (turned away, replaced, let go of): nothing more it says is taken.
+    if (this.closed) return;
+    // Held: read again once the messages waiting are fewer (serve). Protomux resumes reading for its own reasons (a
+    // channel's messages it held until the channel opened), so held again here.
+    if (this.held) this.conn.pause();
     for (const fn of this.listeners) fn(m);
+  }
+
+  /**
+   * Take what the other end says one message at a time, in the order sent (node.ts): a room message never overtakes the
+   * hello before it. Messages waiting past HOLD_AT, the connection is read no more until they are half as many, so a
+   * device sending faster than they are taken waits, rather than piling them up here; past MAX_WAITING the link is
+   * closed. Once it is, none still waiting is taken. `failed`: what went wrong taking one.
+   */
+  serve(fn: (m: ControlMessage) => Promise<void>, failed: (e: Error) => void): void {
+    this.onMessage((m) => this.queue(() => fn(m), failed));
+  }
+
+  /** Something to do in turn with the messages taken (serve): after those before it, before those after. */
+  queue(fn: () => Promise<void>, failed: (e: Error) => void = () => undefined): void {
+    if (this.closed) return;
+    if (++this.waiting > MAX_WAITING) return this.close();
+    if (this.waiting >= HOLD_AT && !this.held) {
+      this.held = true;
+      this.conn.pause();
+    }
+    this.inbox = this.inbox
+      .then(() => (this.closed ? undefined : fn()))
+      .catch(failed)
+      .then(() => {
+        this.waiting--;
+        if (!this.held || this.waiting > HOLD_AT / 2) return;
+        this.held = false;
+        if (!this.closed) this.conn.resume();
+      });
   }
 
   onMessage(fn: (m: ControlMessage) => void): () => void {

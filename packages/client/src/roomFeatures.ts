@@ -1,0 +1,102 @@
+// The features at work in an open document's room (0082, Editor.vue's): each feature's editor given the room's state
+// for it, where the room was started with it; opened again once a feature's state is seeded later; their plugins, each
+// guarded (0189); and stopping them all as the document closes, one that fails never keeping the others from it.
+import type { DocumentType } from '@kuraa/kernel';
+import { sourceMapOf } from '@kuraa/kernel';
+import type { FeatureEditor, FeatureState } from '@kuraa/feature-kit/client';
+import type { RoomConnection } from '@kuraa/session/client';
+import type { Plugin } from 'prosemirror-state';
+import type { HostApi } from './api.js';
+import type { ActiveFeature } from './features.js';
+import { guardPlugin } from './guardPlugin.js';
+
+export interface RoomFeaturesContext {
+  /** The features on (0082). */
+  features: ActiveFeature[];
+  conn: RoomConnection;
+  type: DocumentType;
+  path: string;
+  api: HostApi;
+  /** Whether this person may not change the document, as it opens. */
+  readOnly: boolean;
+  /** Whether the document was closed meanwhile. */
+  cancelled: () => boolean;
+  /** The document opened again (a feature's state seeded while it was open). */
+  reopen: () => void;
+  /** A feature asks to be drawn again, or its state in the room changed. */
+  redraw: () => void;
+}
+
+/** What features do in this document, with each one's state in the room (null where the room keeps none for it). */
+export type RoomFeatureEditor = { id: string; editor: FeatureEditor; state: FeatureState | null };
+
+export function openRoomFeatures(ctx: RoomFeaturesContext) {
+  const { conn, type, path, api } = ctx;
+  // Features (0082): each given the room's state for it, where the room was started with it (else nothing it does here would be kept).
+  const stops: (() => void)[] = [];
+  const editors: RoomFeatureEditor[] = ctx.features.flatMap(({ feature, ctx: fctx }) => {
+    if (!feature.editor) return [];
+    // Yours: your own map in the room, where your device seeded it from your file (0082). A document you may not change
+    // is still yours to annotate.
+    const me = fctx.status().me;
+    const room = me ? conn.feature(feature.id, type.schema, me) : null;
+    const state: FeatureState | null = room?.seeded() ? room : null;
+    try {
+      const editor = feature.editor({
+        ...fctx, path, type, schema: type.schema, readOnly: ctx.readOnly, state,
+        companions: async (suffix) => (await api.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
+        sourceMap: (doc) => sourceMapOf(type, doc, type.parse(type.serialize(doc))),
+        redraw: () => ctx.redraw(),
+      });
+      if (state) stops.push(state.observe(() => ctx.redraw()));
+      // Seeded later (turned on, or your device came, while the room was open): opened again, with its state.
+      else if (room) {
+        const off = conn.onSeeded(() => {
+          if (!room.seeded() || ctx.cancelled()) return;
+          off();
+          setTimeout(() => {
+            if (!ctx.cancelled()) ctx.reopen();
+          }, 0);
+        });
+        stops.push(off);
+      }
+      return [{ id: feature.id, editor, state }];
+    } catch (e) {
+      console.error(`[kuraa] the feature ${feature.id} could not open ${path}`, e);
+      return [];
+    }
+  });
+  /** Each stopped following the document, then closed. */
+  function stop() {
+    // A feature that fails to stop never keeps the document from closing (its room, its view) or another feature from stopping.
+    for (const s of stops) {
+      try {
+        s();
+      } catch (e) {
+        console.error(`[kuraa] a feature did not stop following ${path}`, e);
+      }
+    }
+    for (const f of editors) {
+      try {
+        f.editor.destroy?.();
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.id} did not close ${path} cleanly`, e);
+      }
+    }
+  }
+  /** Their plugins, after the format's and before the client's generic ones. */
+  function plugins(): Plugin[] {
+    return editors.flatMap((f) => {
+      try {
+        // Each guarded (0189): one that throws is said once and does nothing more, the document edited and synced without it.
+        return (f.editor.plugins?.() ?? []).map((plugin) => guardPlugin(plugin, (e, where) => {
+          console.error(`[kuraa] the feature ${f.id}'s plugin failed (${where}) in ${path}; it is off in this document until it is opened again`, e);
+        }));
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.id} has no plugins for ${path}`, e);
+        return [];
+      }
+    });
+  }
+  return { editors, stop, plugins };
+}

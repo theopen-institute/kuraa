@@ -68,7 +68,9 @@ machines). Not while the one leading it is only missing for now.
 
 Of two devices, only the one with the lower key now makes merges; the other takes them (as
 devices running another version of kuraa did already). Three devices merging each other's merges
-at once could each make a new one, and go on so.
+at once could each make a new one, and go on so. (*Later*, [0229](0229-the-merger-of-three.md): one merger for
+each pair was not enough, as the middle one of three merged the lowest's merges as they came through the highest;
+work a device's merger holds is now left to it.)
 
 ## What was removed
 

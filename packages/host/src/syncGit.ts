@@ -1,22 +1,14 @@
 // The workspace's repository as a sync component is given it (run-kit's SyncGit;
-// decision 0221, step 2): in Kuraa's terms, and the git program itself only for a
-// sync written before those (1.5), only where the device has it.
+// decision 0221, step 2): in Kuraa's terms. Since run contract 2.0 (0242), never the
+// git program itself: `run`, deprecated since 1.5, is gone.
 import type { SyncGit } from '@kuraa/run-kit';
-import { NotHere, type Repository } from './repository.js';
-import { LibgitRepository } from './repositoryLibgit.js';
-import { ProgramRepository } from './repositoryProgram.js';
+import type { Repository } from './repository.js';
 
 /** The workspace's repository as a sync is given it (run-kit's SyncGit; 0221, step 2). */
 export function syncGitOf(repo: Repository): SyncGit {
   return {
     get dir() {
       return repo.dir;
-    },
-    run(args, o) {
-      // Only where the git program is (a sync written before 1.5).
-      const program = repo instanceof ProgramRepository ? repo : repo instanceof LibgitRepository ? repo.program : null;
-      if (!program) throw new NotHere('Running git');
-      return program.git.run(args, o);
     },
     setting: (key) => repo.setting(key),
     settings: (key) => repo.settings(key),

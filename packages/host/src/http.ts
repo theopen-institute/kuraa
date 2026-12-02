@@ -24,6 +24,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
+import { keepSealKey } from './sealing.js';
 import { deviceRoutes } from './device-routes.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
@@ -212,7 +213,7 @@ const workspaceRoutes: Route[] = [
     // Its own name, the same on every device (0061), read again in case it was changed outside the app.
     name: (await host.refreshName()) ?? host.name,
     named: host.sharedName !== null,
-    branch: await host.branchName(),
+    branch: (await host.branchName()) ?? 'HEAD',
     head: await host.git.head(),
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
@@ -330,7 +331,7 @@ async function followOrders(host: Host, change: (orders: Map<string, string[]>) 
 
 const fileRoutes: Route[] = [
   route('GET', '/api/tree', async ({ host, res }) => {
-    const branch = await host.branchName();
+    const branch = (await host.branchName()) ?? 'HEAD';
     // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
     const paths = await host.listFiles();
     // Documents are shown by their title: null if one has none, absent for files that are not documents.
@@ -727,6 +728,8 @@ const personRoutes: Route[] = [
     // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
     // before the identity's change could found another here.
     const you = (await personKeys()).youOfLine(line);
+    // The key what you share among your computers is sealed with (0206), kept here before the store is taken.
+    if (you?.seal) await keepSealKey(you.seal);
     if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });

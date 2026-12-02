@@ -12,7 +12,6 @@
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
-    "@kuraa/format-pandoc": "workspace:*",
     "@kuraa/inspector": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
@@ -20,5 +19,8 @@
     "prosemirror-view": "^1.42.9",
     "vue": "^3.5.45",
     "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@kuraa/format-pandoc": "workspace:*"
   }
 }

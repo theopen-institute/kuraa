@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isShownType, TypeRegistry } from '@kuraa/kernel';
+import { isShownType, TypeRegistry, type DocumentType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git, gitProblem } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
@@ -73,7 +73,9 @@ describe('mergeCommits', () => {
     expect(show(dir, `${one.commit}:notes.md`)).toBe([
       '# Notes', '', 'The tide was far out, at noon.', '',
       ':::: {.conflict}', `::: {.version by="${by(first!)}" commit="${first!.slice(0, 7)}"}`, `We counted ${crabs(first!)} crabs.`, ':::', '',
-      `::: {.version by="${by(second!)}" commit="${second!.slice(0, 7)}"}`, `We counted ${crabs(second!)} crabs.`, ':::', '::::', '',
+      `::: {.version by="${by(second!)}" commit="${second!.slice(0, 7)}"}`, `We counted ${crabs(second!)} crabs.`, ':::', '',
+      // What both started from (0247).
+      '::: {.original}', 'We counted crabs.', ':::', '::::', '',
       'It rained hard.',
     ].join('\n'));
     expect(git(dir, 'log', '-1', '--format=%an <%ae>%n%P%n%s', one.commit)).toBe(`Kuraa <merge@kuraa.invalid>\n${first} ${second}\nMerge ${first!.slice(0, 7)} and ${second!.slice(0, 7)}`);
@@ -330,6 +332,31 @@ describe('merges whatever this computer’s git settings (0025)', () => {
   it('says nothing of which git merges, which stores the objects only (0222)', () => {
     expect(mergeSignature([])).toBe(`merge@${MERGE_VERSION}`);
   });
+
+  it('merges alike whatever order the types came in, and says every type a file may be read by (0222)', async () => {
+    const dir = repo();
+    const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n\nThe tide was far out.\n\nWe counted crabs.\n\nIt rained.\n' });
+    const bo = branch(dir, 'bo', 'Bo', { 'notes.md': '# Notes\n\nThe tide was out, at noon.\n\nWe counted crabs.\n\nIt rained.\n' });
+    // A format of someone else's for .md, as Pandoc Markdown's priority, that merges by lines.
+    const md = standardTypes.find((t) => t.id === 'pandoc-markdown') as DocumentType;
+    const { merge: _merge, ...rest } = md;
+    const byLines: DocumentType = { ...rest, id: 'other-markdown', version: 1 };
+    // Two devices with both, registered in either order: the same type takes notes.md, so the same merge.
+    const made = await Promise.all([[md, byLines], [byLines, md]].map(async (types) => {
+      const reg = new TypeRegistry();
+      for (const t of types) reg.register(t);
+      return (await mergeCommits(ProgramRepository.at(dir), ada, bo, { typeFor: (p, h) => reg.resolve(p, h), tmpDir: join(dir, '.git', 'kuraa', 'tmp') })).commit;
+    }));
+    expect(made[1]).toBe(made[0]);
+    // By lines: the two changes to one line are a conflict, which by words they are not.
+    expect(show(dir, `${made[0]}:notes.md`)).toContain('<<<<<<<');
+    // A device without it merges notes.md by words, and its signature says so; the order types came in is no part of it.
+    const types = standardTypes.filter((t): t is DocumentType => !isShownType(t));
+    expect(mergeSignature([...types, byLines])).not.toBe(mergeSignature(types));
+    expect(mergeSignature([byLines, ...types])).toBe(mergeSignature([...types, byLines]));
+    expect(mergeSignature([...types, { ...byLines, priority: 1 }])).not.toBe(mergeSignature([...types, byLines]));
+    expect(mergeSignature([...types, { ...byLines, merge: md.merge }])).not.toBe(mergeSignature([...types, byLines]));
+  });
 });
 
 describe('Sync', () => {
@@ -400,6 +427,32 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     git(dir, 'commit', '-q', '-m', 'Bo');
     const out = await mergeCommits(g, base, git(dir, 'rev-parse', 'HEAD'), opts(dir, new Map([['chapter.md', null]])));
     expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('chapter.md');
+  });
+
+  it('say each file kept, however many, beyond what one argument to a program may hold; the commit as before (0222)', async () => {
+    const dir = repo();
+    const g = ProgramRepository.at(dir);
+    const base = git(dir, 'rev-parse', 'HEAD');
+    // Bo adds 6,000 files with long names, none his to add: the merge says a line of each, some 1.4 MB, past one
+    // argument's limit on Linux (128 KB) and a whole command line's on macOS (1 MB).
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: 'Not his.\n', encoding: 'utf8' }).trim();
+    const names = Array.from({ length: 6000 }, (_, i) => `${'a field note kept by the shore '.repeat(7)}${String(i).padStart(4, '0')}.md`);
+    const many = execFileSync('git', ['mktree'], { cwd: dir, input: names.map((n) => `100644 blob ${blob}\t${n}\n`).join(''), encoding: 'utf8' }).trim();
+    const root = execFileSync('git', ['mktree'], { cwd: dir, input: `${git(dir, 'ls-tree', base)}\n040000 tree ${many}\tmany\n`, encoding: 'utf8' }).trim();
+    const theirs = git(dir, 'commit-tree', root, '-p', base, '-m', 'Bo');
+    const keeps = new Map(names.map((n) => [`many/${n}`, null]));
+    const out = await mergeCommits(g, base, theirs, opts(dir, keeps));
+    expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('many');
+    const message = execFileSync('git', ['show', '-s', '--format=%B', out.commit], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 24 });
+    expect(message.length).toBeGreaterThan(1_200_000);
+    expect(message).toContain(`Kept many/${names[5999]} as it was: not theirs to change`);
+    // A merge with a short message is the commit `-m` made of it: devices merging alike still make the same commit.
+    const small = await mergeCommits(g, base, theirs, opts(dir, new Map([[`many/${names[0]}`, null]])));
+    const at = git(dir, 'show', '-s', '--format=%ct', theirs);
+    const env = { ...process.env, GIT_AUTHOR_NAME: 'Kuraa', GIT_AUTHOR_EMAIL: 'merge@kuraa.invalid', GIT_AUTHOR_DATE: `@${at} +0000`, GIT_COMMITTER_NAME: 'Kuraa', GIT_COMMITTER_EMAIL: 'merge@kuraa.invalid', GIT_COMMITTER_DATE: `@${at} +0000` };
+    const [p1, p2] = git(dir, 'show', '-s', '--format=%P', small.commit).split(' ');
+    const byArgument = execFileSync('git', ['commit-tree', '--no-gpg-sign', git(dir, 'rev-parse', `${small.commit}^{tree}`), '-p', p1!, '-p', p2!, '-m', git(dir, 'show', '-s', '--format=%B', small.commit)], { cwd: dir, env, encoding: 'utf8' }).trim();
+    expect(byArgument).toBe(small.commit);
   });
 
   it('keep a change out of where the other side moved the file, as well as where it was (0222)', async () => {

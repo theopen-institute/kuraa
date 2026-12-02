@@ -3,11 +3,12 @@
 // chosen first. A document (Markdown, R Markdown) is asked for its title, and
 // its filename is made from that (./filenames.ts); a text or source file is
 // asked for its filename, whose extension and type follow each other.
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { FileTypeChoice } from './tree.js';
 import { pathForTitle } from './filenames.js';
 import { S } from './strings.js';
-import { useDialog, vFocus } from './vue.js';
+import { vFocus } from './vue.js';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
   /** Where it goes: '' or 'notes/'. */
@@ -86,13 +87,10 @@ function submit() {
   }
   emit('create', { path: p, type: t.id, title: null });
 }
-
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('cancel'));
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="new-file-title" @mousedown.self="emit('cancel')">
+  <ModalDialog labelledby="new-file-title" @escape="emit('cancel')" @backdrop="emit('cancel')">
     <form class="modal naming" data-testid="new-file" @submit.prevent="submit">
       <h2 id="new-file-title">{{ S.newFile.title }}</h2>
       <label class="field">
@@ -125,5 +123,5 @@ useDialog(root, () => emit('cancel'));
         <button type="submit" class="primary">{{ S.common.create }}</button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>

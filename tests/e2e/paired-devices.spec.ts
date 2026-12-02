@@ -2,18 +2,20 @@
 // Settings › Components › Devices (what pairing reaches said first; the pairing
 // kept on this computer, never shown), and a document sent to it from the Export
 // panel: rendered as a PDF, named by its title and when, saying in the PDF where
-// it came from. A device of the test's own stands in for a reMarkable, and a
-// renderer of its own makes the PDF, on a host of the test's own.
+// it came from. A device of the test's own stands in for a reMarkable (writing
+// where it came from and drawing comments in with the reMarkable's own code, the
+// PDF's text read by the host's PDF format: 0242), and a renderer of its own
+// makes the PDF, on a host of the test's own.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type Device, type Renderer, type SentItem } from '../../packages/run-kit/src/index.js';
+import { defineRunComponent, type Device, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { originOf } from '../../packages/host/src/devices.js';
-import { lineText, pdfText } from '../../packages/host/src/pdf-text.js';
+import { lineText, originOf, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
+import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
@@ -24,6 +26,8 @@ const SENT: { item: SentItem; file: Uint8Array }[] = [];
 /** Marks made on the tablet later, and who listens for it to sync. */
 const LATER: { kind: 'highlight'; id: string; text: string; colour: string }[] = [];
 const HEARING = new Set<() => void>();
+/** The notebook in the person's own folder as the tablet has it now, and how often it was read to show. */
+const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z', opened: 0 };
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const device: Device = {
@@ -36,7 +40,7 @@ const device: Device = {
     if (secret !== CODE) throw new Error('Tablet did not accept this code.');
     return { credential: TOKEN, account: { name: 'ana@example.org' } };
   },
-  open() {
+  open(_credential: string, ctx: DeviceContext) {
     return {
       // On the first page of what was sent: two passages of paper.md as rendered (curly quotes, no Markdown).
       marks: {
@@ -51,11 +55,13 @@ const device: Device = {
           ] }];
         },
       },
-      // A notebook in the Kuraa folder, to bring in.
+      // A notebook in the Kuraa folder, to bring in; and one in the person's own folder, found when asked (0233).
       captures: {
         async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
-        async take(_capture, filesDir: string) {
-          return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
+        async find(id: string) { return id === 'lib-nb' ? { id, version: 'v1', name: 'Thursday', folder: ['Books'] } : null; },
+        async take(capture, filesDir: string) {
+          const body = capture.id === 'lib-nb' ? '# At the bridge\n\n1. The water came up\n' : '# Thursday\n\n1. The bridge\n2. The school\n';
+          return { markdown: `${body}\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
         },
       },
       // Its whole library: a folder of the person's with a PDF and a notebook in it, Kuraa's folder with what was sent.
@@ -66,13 +72,14 @@ const device: Device = {
             ...SENT.map((s) => ({ id: s.item.id, name: s.item.name, parent: 'kuraa', folder: false, modified: null })),
             { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
             { id: 'lib-pdf', name: 'A book of my own', parent: 'books', folder: false, modified: null },
-            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: null },
+            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: THURSDAY.modified },
           ] };
         },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
+          if (id === 'lib-nb') THURSDAY.opened++;
           if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook' as const, pages: [[
-            { kind: 'text' as const, style: 'heading' as const, text: 'At the bridge' },
+            { kind: 'text' as const, style: 'heading' as const, text: THURSDAY.heading },
             { kind: 'text' as const, style: 'numbered' as const, text: 'The water came up', number: 1 },
             { kind: 'drawing' as const, svg: INK, share: 30 },
           ]] };
@@ -85,12 +92,20 @@ const device: Device = {
       },
       send: {
         formats: ['pdf'],
-        async send(file, _format, name, folder) {
+        async send(file, _format, name, folder, o): Promise<SentDocument> {
+          // As the reMarkable's component does: where it came from written in, its comments drawn in.
+          let bytes = o?.origin ? await withOrigin(file, o.origin) : file;
+          let drawn: { inMargin: number; atEnd: number } | null = null;
+          if (o?.comments?.length) {
+            const d = await withComments(bytes, o.comments, (pdf) => ctx.pdfText(pdf));
+            bytes = d.pdf;
+            drawn = { inMargin: d.inMargin, atEnd: d.atEnd };
+          }
           const item = { id: `doc-${SENT.length}`, version: 'v1', name, folder };
-          SENT.push({ item, file });
-          return item;
+          SENT.push({ item, file: bytes });
+          return { ...item, ...(drawn ?? {}) };
         },
-        async sent() { return SENT.map((s) => s.item); },
+        async sent() { return Promise.all(SENT.map(async (s) => ({ ...s.item, origin: await originOf(s.file) }))); },
         async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
       },
       close() {},
@@ -325,12 +340,11 @@ test('a notebook in the Kuraa folder brought in from Import…: a document in th
   await expect(page.getByTestId('editor')).toContainText('The bridge');
   expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toContain('![Handwriting](<field-notebook.md.files/page-1-1.svg>)');
   expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Field Notebook from Tablet');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Field Notebook from Tablet');
 });
 
-test('the Devices view in the strip: what was sent with its marks, a notebook brought in, the library browsed and opened', async ({ page }) => {
+test('the Devices view in the strip: the library browsed, filtered and opened, the filter first (0233)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  expect(SENT.length).toBeGreaterThan(0);
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
   await showView(page, 'devices:devices');
@@ -338,18 +352,11 @@ test('the Devices view in the strip: what was sent with its marks, a notebook br
   const tablet = view.getByTestId('device:tablet');
   await expect(tablet.getByTestId('devices-account')).toHaveText('Paired with ana@example.org');
 
-  // What was sent from here, each with its marks and how many are not kept; opened, the document it was made from.
-  const sent = tablet.getByTestId('devices-sent').first();
-  await expect(sent).toContainText('Field Note');
-  await expect(sent).toContainText('paper.md');
-  await expect(sent.getByTestId('devices-sent-marks')).toHaveText(/\d+ highlights? · 1 drawing/);
-  await sent.locator('button').click();
-  await expect(page.getByTestId('editor')).toContainText('Nobody came for us');
-
-  // A notebook in the Kuraa folder, brought in at the top level.
-  await expect(tablet.getByTestId('devices-notebook')).toHaveText(/Field Notebook/);
-  await tablet.getByTestId('devices-bring-in').click();
-  await expect(tablet.getByTestId('devices-brought')).toContainText(/Made field-notebook.*\.md\./);
+  // Nothing but the library: the filter straight after the device, no parts with headings.
+  await expect(tablet.locator('.devices-head + .devices-library > input')).toHaveAttribute('data-testid', 'devices-filter');
+  await expect(tablet.locator('summary')).toHaveCount(0);
+  await expect(tablet.getByTestId('devices-sent')).toHaveCount(0);
+  await expect(tablet.getByTestId('devices-notebook')).toHaveCount(0);
 
   // The library: Kuraa's folder open, the person's own folders to open; filtered by name.
   const library = tablet.getByTestId('devices-library');
@@ -368,38 +375,80 @@ test('the Devices view in the strip: what was sent with its marks, a notebook br
   await expect(nb.locator('h2')).toHaveText('At the bridge');
   await expect(nb.locator('.style-numbered')).toHaveAttribute('data-number', '1');
   await expect(nb.locator('img.device-notebook-drawing')).toHaveAttribute('alt', 'Handwriting');
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+  // Brought in from there, though it is in a folder of the person's own (0233): a copy at the top level.
+  await nb.getByTestId('device-bring-in').click();
+  await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday\.md\./);
+  expect(readFileSync(join(dir, 'thursday.md'), 'utf8')).toContain('# At the bridge');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Thursday from Tablet');
+  const broughtIn = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   // A PDF of the person's own, drawn by pdf.js.
   await tablet.getByTestId('devices-filter').fill('');
   await library.getByTestId('devices-entry:A book of my own').locator('button').click();
   await expect(page.getByTestId('device-document').getByTestId('pdf-pages')).toHaveText('1 page');
-  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(broughtIn);
 });
 
-test('a notebook linked from the Devices view (0191): read only, said above it, the workspace’s own once unlinked', async ({ page }) => {
+test('a notebook linked from its page in the library (0191, 0233): read only, said above it, the workspace’s own once unlinked', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
   await showView(page, 'devices:devices');
-  const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
-  await tablet.getByTestId('devices-link').click();
-  await expect(tablet.getByTestId('devices-brought')).toContainText(/Made field-notebook.*\.md\./);
-  await tablet.getByTestId('devices-open-brought').click();
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await nb.getByTestId('device-link').click();
+  await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday.*\.md\./);
+  // The page says it is linked, and Linked opens the document.
+  await expect(nb.getByTestId('device-link')).toHaveCount(0);
+  await nb.getByTestId('device-linked').click();
 
   // Opened: the notebook's text, read only, and above it what it is linked to.
   const editor = page.getByTestId('editor');
-  await expect(editor).toContainText('The bridge');
+  await expect(editor).toContainText('The water came up');
   const banner = page.getByTestId('outside-link');
-  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to the notebook Field Notebook on your Tablet');
-  await expect(banner.getByTestId('outside-link-way')).toContainText('read only here');
-  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to your Tablet');
+  await expect(banner).toContainText('Thursday');
+  await expect(banner.getByTestId('outside-link-read-only')).toHaveText('Read only');
+  await expect(banner.getByTestId('outside-link-by')).toHaveCount(0);
   await expect(editor).toHaveAttribute('contenteditable', 'false');
-  // The view says it is linked, and to which.
-  await expect(tablet.getByTestId('devices-linked')).toBeVisible();
 
   // Unlinked: the banner gone, and it may be typed in, as the workspace's own.
   await banner.getByTestId('outside-link-unlink').click();
   await banner.getByTestId('outside-link-unlink-yes').click();
   await expect(page.getByTestId('outside-link')).toHaveCount(0);
   await expect(editor).toHaveAttribute('contenteditable', 'true');
-  await expect(tablet.getByTestId('devices-link')).toBeVisible();
+});
+
+test('a notebook open from the library shown as it is now: read again once the tablet has synced it, not while it is unchanged', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  // A document open, as most of the time (the host's news of a sync comes to what has one open).
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await showView(page, 'devices:devices');
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+  const opened = THURSDAY.opened;
+  await expect.poll(() => HEARING.size).toBeGreaterThan(0);
+
+  // The tablet synced, the notebook unchanged: the library looked at, the notebook not read again.
+  for (const fn of [...HEARING]) fn();
+  await page.waitForTimeout(1500);
+  expect(THURSDAY.opened).toBe(opened);
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+
+  // Changed on the tablet, and synced: shown as it is now, unasked.
+  Object.assign(THURSDAY, { heading: 'Below the bridge', modified: '2026-12-02T09:00:00.000Z' });
+  try {
+    for (const fn of [...HEARING]) fn();
+    await expect(nb.locator('h2')).toHaveText('Below the bridge');
+    expect(THURSDAY.opened).toBe(opened + 1);
+  } finally {
+    Object.assign(THURSDAY, { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z' });
+  }
 });

@@ -14,14 +14,16 @@
 import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { commitSigner } from '../signing.js';
-import { digestOf } from './node.js';
+import { digestOf } from './gossip.js';
 import { clashWords } from './clashes.js';
 import { mergeTrailerValue } from '../merging.js';
 import { isoTime } from '../repository.js';
-import { PEER_SPACES } from './node.js';
+import { PEER_SPACES } from './transfer.js';
 import { spaceRef } from '../spaces.js';
 import { PROTOCOL, type PeerLink, type ServerHealth } from './link.js';
-import { kuraaVersion, PeerNode, type NodeEvents, type Via } from './node.js';
+import { PeerNode, type NodeEvents } from './node.js';
+import { kuraaVersion } from './versions.js';
+import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
 import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
 import type { Person, Vouched } from './person.js';
@@ -30,9 +32,10 @@ import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, t
 import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
+import { ANOTHER_COPY_HERE } from './identity.js';
 
-/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). */
-export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
+export { ANOTHER_COPY_HERE };
 
 /** How soon this device tells the others its outputs changed, in ms: sooner than branches, which come in bursts. */
 const OUTPUTS_ANNOUNCE_MS = 20;
@@ -588,7 +591,8 @@ export class Peers {
   private memberOptions() {
     return {
       git: this.host.git,
-      branch: () => this.host.branchName(),
+      // The branch a device joining checks out, as said in a welcome: HEAD where none is (0243).
+      branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
       person: this.opts.person,
@@ -710,19 +714,22 @@ export class Peers {
 
   /**
    * Whether a server this device relies on to pass a member's work on holds it
-   * (0121): its branch, as it said it, holds the member's latest, as the member
-   * said it. Else (a server showing each member only that member's work) the
-   * member's work is fetched from it directly after all.
+   * (0121): its branch, as fetched from it here, holds the member's latest, as the
+   * member said it. Not as the server says its branch (0243): a server's word alone
+   * changes nothing, and a member whose work no server's fetched branch has is
+   * fetched from directly (a server showing each member only that member's work,
+   * or saying it holds what it does not).
    */
   private async serverHoldsTheirs(link: PeerLink): Promise<boolean> {
     const n = this.node;
+    const git = this.host.git;
     const branch = await this.host.branchName().catch(() => null);
     const theirs = branch ? link.heads?.[branch] : undefined;
     if (!branch || !theirs) return true;
     for (const l of n.links.values()) {
-      if (!l.accepted || l.closed || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
-      const held = l.heads?.[branch];
-      if (held && (held === theirs || (await this.host.git.isAncestor(theirs, held)))) return true;
+      if (!l.accepted || l.closed || !l.remote || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
+      const fetched = await git.commitAt(`refs/remotes/${l.remote}/${branch}`);
+      if (fetched && (fetched === theirs || (await git.isAncestor(theirs, fetched)))) return true;
     }
     return false;
   }
@@ -864,12 +871,7 @@ export class Peers {
    */
   private async bringIn(link: PeerLink): Promise<boolean> {
     const remote = link.remote!;
-    // A server makes the merges (0099: it brings together work made apart, members never online at once), and a member
-    // takes its merges; between two others, people or servers, the lower key, as ever. Still one merger for each pair.
-    // Between two servers (0112), as between two people: the lower key, else both would merge each other's merges for ever.
-    const meServer = this.node.can(this.node.myKey, 'merge');
-    const themServer = this.node.can(link.key, 'merge');
-    const forwardOnly = meServer === themServer ? link.key < this.node.myKey : themServer;
+    const forwardOnly = this.takesMergesOf(link);
     let retry = false;
     // Each on its own (0071): one that fails (a file in the way, the policy not here yet) holds up none of the others.
     for (const { branch, oid } of await this.branchesOf(remote)) {
@@ -910,6 +912,36 @@ export class Peers {
     return retry;
   }
 
+  /**
+   * Whether this device only takes a device's merges, that one making the merges of the two (0077). A server makes the
+   * merges (0099: it brings together work made apart, members never online at once), and a member takes its merges;
+   * between two others, people or servers, the lower key, as ever. Still one merger for each pair. Between two servers
+   * (0112), as between two people: the lower key, else both would merge each other's merges for ever.
+   */
+  private takesMergesOf(link: PeerLink): boolean {
+    const meServer = this.node.can(this.node.myKey, 'merge');
+    const themServer = this.node.can(link.key, 'merge');
+    return meServer === themServer ? link.key < this.node.myKey : themServer;
+  }
+
+  /**
+   * Whether work a device has (`oid`) is held already by another device connected here whose merges this one takes
+   * (takesMergesOf), as it said or as it was fetched (`tips`): that one merges this device's work with it, and this one
+   * takes its merge then, rather than making one of its own (0077). One merger for each pair was not enough: of three
+   * devices, the middle one merged the lowest's merges as they came to it from the highest, which took them as they
+   * were, and the lowest merged the middle one's merges; each made a merge the other lacked, and went on so for ever.
+   */
+  private async mergerHolds(link: PeerLink, oid: string, tips: (l: PeerLink, remote: string) => Promise<(string | null | undefined)[]>): Promise<boolean> {
+    for (const l of this.node.links.values()) {
+      if (l.key === link.key || !l.accepted || l.closed || !l.remote || l.hello?.workspace !== this.node.ws.id || !this.takesMergesOf(l)) continue;
+      for (const tip of new Set(await tips(l, l.remote))) {
+        // A commit said and not fetched yet is not here: not its ancestor, as far as git can tell.
+        if (tip && (tip === oid || (await this.host.git.isAncestor(oid, tip)))) return true;
+      }
+    }
+    return false;
+  }
+
   /** Whether `mine` holds `theirs` already (nothing to bring in), or the commit is not here. */
   private async holds(mine: string, theirs: string): Promise<boolean> {
     return !!mine && (mine === theirs || (await this.host.git.isAncestor(theirs, mine)));
@@ -926,8 +958,9 @@ export class Peers {
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
       // Merging differently (0071): as for branches, only the other makes the merges.
-      if (forwardOnly && mine && !(await this.host.git.isAncestor(mine, oid))) {
-        if (!this.waiting.has(key) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${link.remote} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
+      const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`${PEER_SPACES}${remote}/${id}/heads/${branch}`).then((fetched) => [l.spaces?.[`${id}/${branch}`], fetched]);
+      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link, oid, merger)))) {
+        if (forwardOnly && !this.waiting.has(key) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${link.remote} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
         this.waiting.add(key);
         return false;
       }
@@ -970,8 +1003,10 @@ export class Peers {
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
       const from = link.remote ?? branch;
-      if (forwardOnly && mine && !(await this.host.git.isAncestor(mine, oid))) {
-        if (!this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
+      // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made.
+      const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`refs/remotes/${remote}/${branch}`).then((fetched) => [l.heads?.[branch], fetched]);
+      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link, oid, merger)))) {
+        if (forwardOnly && !this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
         this.waiting.add(`${from}/${branch}`);
         return false;
       }

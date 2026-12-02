@@ -9,10 +9,12 @@
 // one is not saved. With `deferred` (the host and access code, in Settings),
 // there is no button either: the window asks what changed as it closes
 // (pending), and uses it then.
-import { onBeforeUnmount, reactive, useTemplateRef } from 'vue';
+import { onBeforeUnmount, reactive, useId, useTemplateRef, watch } from 'vue';
+import DeviceOverride from './DeviceOverride.vue';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
+import type { DeviceOverrides } from './you.js';
 import { vFocus } from './vue.js';
 
 const props = withDefaults(defineProps<{
@@ -28,14 +30,32 @@ const props = withDefaults(defineProps<{
   /** No save button: whoever shows it asks what changed (pending), as it closes. */
   deferred?: boolean;
   /**
-   * Your settings kept in step among your computers (0205): which of name, email and colour are Only on this device
-   * (0201, step 2), and turning that on or off. Absent where they are this device's alone anyway.
+   * Your settings kept in step among your computers (0205): which are set differently on this device (0201, step 2,
+   * as 0241 shows it), and setting one so or giving that up. Absent where they are this device's alone anyway.
    */
-  here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
+  here?: DeviceOverrides | null;
 }>(), { part: 'all' });
-const emit = defineEmits<{ save: [settings: Settings]; cancel: [] }>();
+/** `change` (autosave): your name, email and colour, alone, as the rest may have changed since the form was shown. */
+const emit = defineEmits<{ save: [settings: Settings]; change: [profile: Profile]; cancel: [] }>();
+type Profile = Pick<Settings, 'name' | 'email' | 'color'>;
 
 const s = reactive({ ...props.initial });
+const id = useId();
+
+// Your name, email or colour changed from elsewhere (set differently here given up, or another computer of yours):
+// shown, unless that field is being typed in.
+watch(() => [props.initial.name, props.initial.email, props.initial.color] as const, ([name, email, color], [wasName, wasEmail, wasColor]) => {
+  const typing = (field: string) => document.activeElement === form.value?.elements.namedItem(field);
+  if (name !== wasName && !typing('name')) s.name = name;
+  if (email !== wasEmail && !typing('email')) s.email = email;
+  if (color !== wasColor) s.color = color;
+});
+
+/** A field set differently on this device: focused, to be changed. */
+function focusField(field: string) {
+  const el = form.value?.elements.namedItem(field);
+  if (el instanceof HTMLInputElement) el.focus();
+}
 
 const cleaned = (): Settings => ({ ...s, name: s.name.trim(), email: s.email.trim(), hostUrl: s.hostUrl.trim().replace(/\/$/, ''), token: s.token.trim() });
 
@@ -46,9 +66,9 @@ function submit() {
 const emailInput = useTemplateRef<HTMLInputElement>('emailInput');
 
 /** Your name, email and colour as they would be saved (autosave): each field that is not valid as it was saved; null if nothing differs. */
-function edited(): Settings | null {
+function edited(): Profile | null {
   const was = props.initial;
-  const next = { ...was, name: s.name.trim() || was.name, email: emailInput.value?.validity.valid === false ? was.email : s.email.trim(), color: s.color };
+  const next = { name: s.name.trim() || was.name, email: emailInput.value?.validity.valid === false ? was.email : s.email.trim(), color: s.color };
   return next.name === was.name && next.email === was.email && next.color === was.color ? null : next;
 }
 
@@ -66,22 +86,25 @@ function saveField(event: Event) {
     return;
   }
   const next = edited();
-  if (next) emit('save', next);
+  if (next) emit('change', next);
 }
 
 const form = useTemplateRef<HTMLFormElement>('form');
 
 /**
- * What changed, for whoever shows it to use as it closes (deferred): the
- * settings to use, null if nothing changed, or 'invalid' if a field is not
- * valid (said at it).
+ * What changed, for whoever shows it to use as it closes (deferred): the host
+ * and access code to use, null if neither changed, or 'invalid' if a field is
+ * not valid (said at it). Those two alone: the rest of this form's copy is as
+ * it was when it was shown, and your name, email and colour may have been
+ * changed since (in the profile's form beside it), here or on another computer
+ * of yours (0205).
  */
-function pending(): Settings | null | 'invalid' {
-  const next = cleaned();
+function pending(): Pick<Settings, 'hostUrl' | 'token'> | null | 'invalid' {
+  const { hostUrl, token } = cleaned();
   const was = props.initial;
-  if (next.hostUrl === was.hostUrl && next.token === was.token) return null;
+  if (hostUrl === was.hostUrl && token === was.token) return null;
   if (form.value && !form.value.reportValidity()) return 'invalid';
-  return next;
+  return { hostUrl, token };
 }
 defineExpose({ pending });
 
@@ -89,34 +112,35 @@ defineExpose({ pending });
 onBeforeUnmount(() => {
   if (!props.autosave) return;
   const next = edited();
-  if (next) emit('save', next);
+  if (next) emit('change', next);
 });
 </script>
 
 <template>
   <form ref="form" class="settings-form" @submit.prevent="autosave || deferred ? undefined : submit()" @change="saveField" @keydown.enter="autosave && saveField($event)">
     <template v-if="part !== 'connection'">
-      <label class="field">
-        <span>{{ S.settings.name }}</span>
-        <input v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
-      </label>
-      <label v-if="here" class="pref-check only-here" :title="S.settings.onlyHereAbout">
-        <input type="checkbox" :checked="here.on.includes('name')" data-testid="only-here-name" @change.stop="here.toggle('name', ($event.target as HTMLInputElement).checked)"> {{ S.settings.onlyHere }}
-      </label>
-      <label class="field">
-        <span>{{ S.settings.email }}</span>
-        <input ref="emailInput" v-model="s.email" name="email" type="email" autocomplete="email">
-      </label>
-      <label v-if="here" class="pref-check only-here" :title="S.settings.onlyHereAbout">
-        <input type="checkbox" :checked="here.on.includes('email')" data-testid="only-here-email" @change.stop="here.toggle('email', ($event.target as HTMLInputElement).checked)"> {{ S.settings.onlyHere }}
-      </label>
-      <label class="field">
-        <span>{{ S.settings.colour }}</span>
-        <input v-model="s.color" name="color" type="color">
-      </label>
-      <label v-if="here" class="pref-check only-here" :title="S.settings.onlyHereAbout">
-        <input type="checkbox" :checked="here.on.includes('color')" data-testid="only-here-color" @change.stop="here.toggle('color', ($event.target as HTMLInputElement).checked)"> {{ S.settings.onlyHere }}
-      </label>
+      <div class="field you-setting">
+        <div class="field-head">
+          <label :for="`${id}-name`">{{ S.settings.name }}</label>
+        </div>
+        <input :id="`${id}-name`" v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
+        <DeviceOverride v-if="here" setting="name" :overrides="here" part="note" />
+      </div>
+      <div class="field you-setting">
+        <div class="field-head">
+          <label :for="`${id}-email`">{{ S.settings.email }}</label>
+          <DeviceOverride v-if="here" setting="email" :overrides="here" part="offer" offered @set="focusField('email')" />
+        </div>
+        <input :id="`${id}-email`" ref="emailInput" v-model="s.email" name="email" type="email" autocomplete="email">
+        <DeviceOverride v-if="here" setting="email" :overrides="here" part="note" />
+      </div>
+      <div class="field you-setting">
+        <div class="field-head">
+          <label :for="`${id}-color`">{{ S.settings.colour }}</label>
+        </div>
+        <input :id="`${id}-color`" v-model="s.color" name="color" type="color">
+        <DeviceOverride v-if="here" setting="color" :overrides="here" part="note" kind="colour" />
+      </div>
     </template>
     <template v-if="part !== 'profile' && !shell.managesHost">
       <label class="field">

@@ -11,18 +11,29 @@
 // step 3 its ink (ink.ts), step 5 the notebooks put in the Kuraa folder
 // (notebook.ts). The Devices view lists the whole library, and reads a
 // document of it only when it is opened there.
+//
+// Since 0242 (run contract 2.0) what is drawn into a PDF sent and read from it is
+// the component's, not the core's: where it came from written in and read back
+// (origin.ts), its comments drawn in as a reMarkable shows them (comments.ts),
+// and ink placed by the words of the page it was made on (place.ts), the PDF's
+// text read by the format the host shows PDFs with (DeviceContext.pdfText).
 import { readFileSync } from 'node:fs';
-import { chmod, writeFile } from 'node:fs/promises';
+import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
 import { join } from 'node:path';
 import { auth, AuthError, register, RegisterError, remarkable, ResponseError, type RemarkableOptions } from 'rmapi-js';
-import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
+import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa/run-kit';
+import { withComments } from './comments.js';
 import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
+import { originOf, withOrigin } from './origin.js';
 
 export { DPI, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
+export { drawable, withComments } from './comments.js';
+export { ORIGIN_KEY, originOf, withOrigin } from './origin.js';
+export { lineText, placeInk } from './place.js';
 
 export interface RemarkableHosts {
   /** Where pairing and sessions are asked for (reMarkable's own, unless a test's). */
@@ -88,13 +99,16 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
   return {
     id: 'remarkable',
     label: 'reMarkable',
+    // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
+    // it travels only where its person allows it first (0206: one computer for now, to be tried).
+    travels: 'if-allowed',
     description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
     pairing: {
       label: 'One-time code',
       placeholder: 'abcdefgh',
       help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
     },
-    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in.',
+    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
 
     async pair(secret: string, _ctx: DeviceContext) {
       const code = secret.trim().toLowerCase();
@@ -155,12 +169,49 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       };
       const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi);
       const stops = new Set<() => void>();
+      // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
+      // in the component's own folder on this computer across restarts.
+      const originsFile = join(ctx.cacheDir, 'origins.json');
+      let origins: Promise<Map<string, PdfOrigin | null>> | null = null;
+      const knownOrigins = () => (origins ??= readFile(originsFile, 'utf8').then((t) => new Map(Object.entries(JSON.parse(t) as Record<string, PdfOrigin | null>)), () => new Map<string, PdfOrigin | null>()));
+      const keepOrigins = async (m: Map<string, PdfOrigin | null>) => {
+        try {
+          // It names the person's documents: readable only by them, as their pairing is.
+          await writeFile(originsFile, JSON.stringify(Object.fromEntries(m)), { mode: 0o600 });
+        } catch (e) {
+          ctx.log(`reMarkable: could not keep where what was sent came from: ${(e as Error).message}`);
+        }
+      };
+      // Each sent PDF's text where it lies, kept in memory (the most recent few), for placing ink on it.
+      const texts = new Map<string, Promise<PdfPage[] | null>>();
+      const textOf = (id: string) => (read: () => Promise<Uint8Array>) => {
+        let t = texts.get(id);
+        if (!t) {
+          t = read().then((b) => ctx.pdfText(b)).catch(() => null);
+          texts.set(id, t);
+          if (texts.size > 16) texts.delete(texts.keys().next().value!);
+        }
+        return t;
+      };
       return {
         send: {
           formats: ['pdf'],
-          async send(file, format, name, path) {
+          async send(file, format, name, path, sending): Promise<SentDocument> {
+            // Where it came from written in, then its comments drawn: in the file itself, before it goes.
+            let bytes = file;
+            let drawn: { inMargin: number; atEnd: number } | null = null;
+            if (format === 'pdf' && sending?.origin) bytes = await withOrigin(bytes, sending.origin);
+            if (format === 'pdf' && sending?.comments?.length) {
+              const d = await withComments(bytes, sending.comments, (pdf) => ctx.pdfText(pdf));
+              bytes = d.pdf;
+              drawn = { inMargin: d.inMargin, atEnd: d.atEnd };
+            }
             try {
-              return await (await folder()).add(file, format, name, path);
+              const item = await (await folder()).add(bytes, format, name, path);
+              const known = await knownOrigins();
+              known.set(item.id, format === 'pdf' ? sending?.origin ?? null : null);
+              void keepOrigins(known);
+              return { ...item, ...(drawn ?? {}) };
             } catch (e) {
               throw inWords(e, `when sending ${name}`);
             } finally {
@@ -169,7 +220,31 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
           },
           async sent() {
             try {
-              return (await (await folder()).documents()).filter((d) => d.format !== 'notebook').map(({ format: _f, ...d }) => d);
+              const f = await folder();
+              const docs = (await f.documents()).filter((d) => d.format !== 'notebook');
+              const known = await knownOrigins();
+              let read = false;
+              const out = [];
+              for (const d of docs) {
+                // A file that could not be read now is read again next time.
+                const origin = known.has(d.id) ? known.get(d.id)! : d.format === 'pdf' ? await f.fileOf(d).then(originOf, () => undefined) : null;
+                if (origin !== undefined && !known.has(d.id)) {
+                  known.set(d.id, origin);
+                  read = true;
+                }
+                const { format: _f, ...item } = d;
+                out.push({ ...item, origin: origin ?? null });
+              }
+              // What is no longer there forgotten.
+              const here = new Set(docs.map((d) => d.id));
+              for (const id of [...known.keys()]) {
+                if (!here.has(id)) {
+                  known.delete(id);
+                  read = true;
+                }
+              }
+              if (read) await keepOrigins(known);
+              return out;
             } catch (e) {
               throw inWords(e, 'when listing what was sent');
             } finally {
@@ -187,7 +262,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         marks: {
           async marks(item) {
             try {
-              return await (await folder()).marks(item);
+              return await (await folder()).marks(item, textOf(item.id));
             } catch (e) {
               throw inWords(e, `when reading the marks on ${item.name}`);
             } finally {
@@ -195,13 +270,23 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             }
           },
         },
-        // Notebooks put in the Kuraa folder (only there: what pairing said Kuraa reads), each as a document.
+        // Notebooks put in the Kuraa folder, listed; one anywhere in the library found when asked (0233: browsed, then
+        // brought in or linked); each as a document.
         captures: {
           async list() {
             try {
               return (await (await folder()).documents()).filter((d) => d.format === 'notebook').map(({ format: _f, ...d }) => d);
             } catch (e) {
               throw inWords(e, 'when listing the notebooks in the Kuraa folder');
+            } finally {
+              void keep();
+            }
+          },
+          async find(id) {
+            try {
+              return await (await folder()).findNotebook(id);
+            } catch (e) {
+              throw inWords(e, 'when looking for a notebook in your library');
             } finally {
               void keep();
             }

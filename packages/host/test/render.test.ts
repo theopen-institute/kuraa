@@ -11,8 +11,12 @@ import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import pandocComponent, { pandocWasm, typstParts } from '@kuraa/render-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { writeFile, readFile } from 'node:fs/promises';
+import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa/run-kit';
+import type { MadeFrom } from '@kuraa/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
-import type { RenderInfo, RenderState } from '../src/renders.js';
+import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
+import type { Runner } from '../src/runner.js';
 
 const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
 const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
@@ -216,5 +220,107 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
     expect(ran(await render('notes.md'))).toBe('Rendered to html.');
     // Where the engine cannot make a format, the built-in pandoc still does.
     expect(ran(await render('notes.md', 'epub'))).toBe('Rendered to EPUB.');
+  });
+});
+
+describe('renders at once', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const until = async (cond: () => boolean) => {
+    for (const end = Date.now() + 3000; !cond();) {
+      if (Date.now() > end) throw new Error('Timed out waiting');
+      await sleep(5);
+    }
+  };
+  const made = async (ctx: RendererContext): Promise<RenderResult> => {
+    await writeFile(join(ctx.scratch, 'out.html'), 'made');
+    return { ok: true, output: 'out.html', message: 'Rendered.', log: '' };
+  };
+  const closing: Renders[] = [];
+  afterEach(() => {
+    for (const r of closing.splice(0)) r.close();
+  });
+
+  /** Renders of a.md, b.md and c.md by a renderer of the test's own that needs no environment, with a runner that offers only it. */
+  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments'] } = {}): Renders {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
+    for (const name of ['a', 'b', 'c']) writeFileSync(join(dir, `${name}.md`), `# ${name}\n\nThe tide was out.\n`);
+    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}) };
+    const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
+    const renders = new Renders({
+      root: dir, stateDir: join(dir, '.state'), runner, flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
+      compile: async () => 'no', read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}),
+    });
+    closing.push(renders);
+    return renders;
+  }
+
+  it('asked for twice at once, render once, with the comments they were asked with (0216)', async () => {
+    const read: string[] = [];
+    const renders = setup(async (ctx, req) => {
+      read.push(await readFile(req.input, 'utf8'));
+      return made(ctx);
+    });
+    const comments = [{ quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [] }];
+    const [a, b] = await Promise.all([0, 1].map(() => renders.render('a.md', 'docx', null, undefined, comments)));
+    expect(b).toBe(a);
+    expect((await a!.done).state).toBe('done');
+    expect(read).toHaveLength(1);
+    expect(read[0]).toContain('{.comment-start id="0" author="Ed"}tide');
+  });
+
+  it('given to a renderer that takes them, described apart from any format; the document as it is; what it put in said (0242)', async () => {
+    const asked: RenderRequest[] = [];
+    const read: string[] = [];
+    const renders = setup(async (ctx, req) => {
+      asked.push(req);
+      read.push(await readFile(req.input, 'utf8'));
+      const r = await made(ctx);
+      return req.comments ? { ...r, comments: { placed: 1, atStart: 1 } } : r;
+    }, { takesComments: ['docx'] });
+    const comments = [{ quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [] }, { quote: null, by: 'Ana', text: 'Good.', replies: [] }];
+    const docx = await (await renders.render('a.md', 'docx', null, undefined, comments)).done;
+    expect(asked[0]!.comments).toEqual(comments);
+    expect(read[0]).toBe('# a\n\nThe tide was out.\n');
+    expect(docx.message).toBe('Rendered. With 2 comments (1 at the start: on the whole document, or their words not found).');
+    // A format it does not take them for: given none, and nothing said of them.
+    const html = await (await renders.render('a.md', 'html', null, undefined, comments)).done;
+    expect(asked[1]!.comments).toBeUndefined();
+    expect(html.message).toBe('Rendered.');
+  });
+
+  it('in documents that need no environment are so many on a host; the rest wait their turn, saying so (0107)', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let now = 0;
+    let most = 0;
+    const renders = setup(async (ctx) => {
+      most = Math.max(most, ++now);
+      await held;
+      now--;
+      return made(ctx);
+    });
+    const started = await Promise.all(['a.md', 'b.md', 'c.md'].map((p) => renders.render(p, 'html', null)));
+    await until(() => now === 2);
+    await sleep(30);
+    expect(now).toBe(2);
+    expect(started.filter((s) => s.state.progress === 'Waiting for another render…')).toHaveLength(1);
+    release();
+    for (const s of started) expect((await s.done).state).toBe('done');
+    expect(most).toBe(2);
+  });
+
+  it('one whose renderer never finishes is given up a while past its time limit, stopped, and the document renders again (0106)', async () => {
+    let first = true;
+    let stopped = false;
+    const renders = setup(async (ctx) => {
+      if (!first) return made(ctx);
+      first = false;
+      ctx.signal.addEventListener('abort', () => (stopped = true));
+      return new Promise<RenderResult>(() => undefined);
+    }, { timeLimitMs: 20, graceMs: 20 });
+    const hung = await renders.render('a.md', 'html', null);
+    expect(await hung.done).toMatchObject({ state: 'failed', message: 'The render did not finish in time (20 ms, the most this host allows), and was given up.' });
+    expect(stopped).toBe(true);
+    expect((await (await renders.render('a.md', 'html', null)).done).state).toBe('done');
   });
 });

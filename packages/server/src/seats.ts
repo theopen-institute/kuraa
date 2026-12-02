@@ -116,14 +116,25 @@ export interface SeatsOptions {
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
+/** The turn of the list of seats (`inTurn`), which no seat's id (hex) is. */
+const LIST = 'list';
 const SEAT_ID = /^[0-9a-f]{16}$/;
 
 export class Seats {
   private entries: SeatEntry[] = [];
   private readonly running = new Map<string, { hub: RunningHub; seen: number; sockets: number; looked: number }>();
   private readonly starting = new Map<string, Promise<RunningHub>>();
+  /** Seats' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
+  private readonly stopping = new Map<string, Promise<void>>();
+  /** Told when a seat's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the seat removed). */
+  private readonly ended: ((id: string) => Promise<void>)[] = [];
   private sweep: NodeJS.Timeout | null = null;
   private readonly root: string;
+  /**
+   * Each seat's files (and, under `LIST`, the list of seats) changed one at a time: read, changed and written back in
+   * one turn, so that none writes back what it read before another's change (a session ended, brought back).
+   */
+  private readonly turns = new Map<string, Promise<unknown>>();
 
   constructor(private readonly o: SeatsOptions) {
     this.root = join(o.data, 'seats');
@@ -153,8 +164,20 @@ export class Seats {
   async close(): Promise<void> {
     if (this.sweep) clearInterval(this.sweep);
     await Promise.all([...this.starting.values()].map((p) => p.catch(() => undefined)));
+    await Promise.all([...this.stopping.values()]);
     await Promise.all([...this.running.values()].map((r) => r.hub.close().catch(() => undefined)));
     this.running.clear();
+  }
+
+  /** `fn`, once every change to `key` asked for before it is done: what it reads, it reads after them. */
+  private inTurn<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const p = (this.turns.get(key) ?? Promise.resolve()).then(fn);
+    const after = p.then(() => undefined, () => undefined);
+    this.turns.set(key, after);
+    void after.then(() => {
+      if (this.turns.get(key) === after) this.turns.delete(key);
+    });
+    return p;
   }
 
   private async save(): Promise<void> {
@@ -197,21 +220,25 @@ export class Seats {
    */
   async approve(v: Vouched, pending: KeyPair): Promise<SeatEntry> {
     const { readVouched } = await personKeys();
-    let e = this.byPerson(v.id);
-    const key = e ? await this.key(e.id) : pending;
-    if (!readVouched(v, key.publicKey.toString('hex'))) throw new Error('This approval is not signed for this seat’s key');
-    if (e?.kind === 'held') throw new Error('This server keeps your identity: sign in with your passkey, or your recovery key');
-    if (e?.kind === 'browser') throw new Error('Your identity here is in your browser: sign in with your passkey, or your recovery key');
-    if (!e) {
-      e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
-      await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
-      await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key.publicKey.toString('hex'), secretKey: key.secretKey.toString('hex') }));
-      this.entries.push(e);
-    }
-    e.name = v.name;
-    await writePrivate(join(this.dir(e.id), 'vouch.json'), JSON.stringify(v));
-    await this.save();
-    await this.stop(e.id);
+    const e = await this.inTurn(LIST, async () => {
+      let e = this.byPerson(v.id);
+      const key = e ? await this.key(e.id) : pending;
+      if (!readVouched(v, key.publicKey.toString('hex'))) throw new Error('This approval is not signed for this seat’s key');
+      if (e?.kind === 'held') throw new Error('This server keeps your identity: sign in with your passkey, or your recovery key');
+      if (e?.kind === 'browser') throw new Error('Your identity here is in your browser: sign in with your passkey, or your recovery key');
+      if (!e) {
+        e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
+        await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
+        await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key.publicKey.toString('hex'), secretKey: key.secretKey.toString('hex') }));
+        this.entries.push(e);
+      }
+      e.name = v.name;
+      await writePrivate(join(this.dir(e.id), 'vouch.json'), JSON.stringify(v));
+      await this.save();
+      return e;
+    });
+    // Started again with it, next used: not waited for here (`stop`).
+    void this.stop(e.id);
     this.log(`${e.name}'s seat approved from their computer`);
     return e;
   }
@@ -227,22 +254,24 @@ export class Seats {
     if (!v || !v.held || v.events.length !== 1) throw new Error('Your identity’s word for your place here cannot be read: start again');
     const present = keys.readPresentVouch(o.present, v);
     if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
-    if (this.byPerson(v.id)) throw new Error('This identity has a place here already: sign in with your passkey');
-    const id = randomBytes(8).toString('hex');
-    const dir = this.dir(id);
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    try {
-      await writePrivate(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey, secretKey: o.pending.secretKey.toString('hex') }));
-      await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
-      await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
-      const seat: SeatEntry = { id, person: v.id, name: v.name, kind: 'browser', created: Date.now() };
-      this.entries.push(seat);
-      await this.save();
-      return { seat, undo: () => this.remove(id) };
-    } catch (e) {
-      await rm(dir, { recursive: true, force: true });
-      throw e;
-    }
+    return this.inTurn(LIST, async () => {
+      if (this.byPerson(v.id)) throw new Error('This identity has a place here already: sign in with your passkey');
+      const id = randomBytes(8).toString('hex');
+      const dir = this.dir(id);
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      try {
+        await writePrivate(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey, secretKey: o.pending.secretKey.toString('hex') }));
+        await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
+        await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
+        const seat: SeatEntry = { id, person: v.id, name: v.name, kind: 'browser', created: Date.now() };
+        this.entries.push(seat);
+        await this.save();
+        return { seat, undo: () => this.remove(id) };
+      } catch (e) {
+        await rm(dir, { recursive: true, force: true });
+        throw e;
+      }
+    });
   }
 
   /** The seat an identity has here, whose identity is in their browser or kept here (recovering it, 0174), and its key. */
@@ -277,15 +306,20 @@ export class Seats {
     const present = keys.readPresentVouch(o.present, v);
     if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
     await this.stop(seat.id);
-    await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
-    // Its present keys made anew: those before, vouched for by its old key, the rotation does not keep.
-    await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
-    for (const f of ['passkeys.json', 'sessions.json']) await writePrivate(join(dir, f), '[]');
-    await writePrivate(join(dir, 'vault.json'), '{}');
-    await rm(join(dir, 'person.json'), { force: true });
-    seat.kind = 'browser';
-    seat.name = v.name;
-    await this.save();
+    await this.inTurn(seat.id, async () => {
+      await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
+      // Its present keys made anew: those before, vouched for by its old key, the rotation does not keep.
+      await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
+      for (const f of ['passkeys.json', 'sessions.json']) await writePrivate(join(dir, f), '[]');
+      await writePrivate(join(dir, 'vault.json'), '{}');
+      await rm(join(dir, 'person.json'), { force: true });
+    });
+    await this.inTurn(LIST, async () => {
+      seat.kind = 'browser';
+      seat.name = v.name;
+      await this.save();
+    });
+    await this.sessionsEnded(seat.id);
     this.log(`${seat.name}'s identity recovered in their browser`);
     return seat;
   }
@@ -320,9 +354,12 @@ export class Seats {
     const v = await this.vouched(id);
     const present = v && (await personKeys()).readPresentVouch(given, v);
     if (!present) throw new Error('This key’s vouch cannot be read: sign in again');
-    const list = (await this.present(id)).filter((p) => p.key !== present.key);
-    await writePrivate(join(this.dir(id), 'present.json'), JSON.stringify([...list, present], null, 1));
-    await this.stop(id);
+    await this.inTurn(id, async () => {
+      const list = (await this.present(id)).filter((p) => p.key !== present.key);
+      await writePrivate(join(this.dir(id), 'present.json'), JSON.stringify([...list, present], null, 1));
+    });
+    // Started again with it, next used: not waited for here, as the browser that gave it waits for the answer (`stop`).
+    void this.stop(id);
   }
 
   /** Their keys, sealed in their browser by each passkey (0174): by the passkey's credential ID. */
@@ -338,10 +375,12 @@ export class Seats {
   /** Keep their keys as one of the seat's passkeys sealed them. */
   async seal(id: string, credential: string, sealed: unknown): Promise<void> {
     if (!isSealed(sealed)) throw new Error('Not sealed keys');
-    if (!(await this.passkeys(id)).some((p) => p.id === credential)) throw new Error('That passkey does not sign in here');
-    const v = await this.vault(id);
-    v[credential] = sealed;
-    await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
+    await this.inTurn(id, async () => {
+      if (!(await this.passkeys(id)).some((p) => p.id === credential)) throw new Error('That passkey does not sign in here');
+      const v = await this.vault(id);
+      v[credential] = sealed;
+      await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
+    });
   }
 
   /** A seat's identity, where it keeps one (someone who only uses a browser). */
@@ -352,12 +391,27 @@ export class Seats {
   /** A seat, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
   async remove(id: string): Promise<void> {
     await this.stop(id);
-    this.entries = this.entries.filter((e) => e.id !== id);
-    await this.save();
-    await rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 });
+    await this.inTurn(LIST, async () => {
+      this.entries = this.entries.filter((e) => e.id !== id);
+      await this.save();
+    });
+    await this.inTurn(id, () => rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 }));
+    await this.sessionsEnded(id);
   }
 
   // Passkeys and sessions ----------------------------------------------------
+
+  /**
+   * Call `fn` whenever sessions of a seat end, once what is left is on the disk: the web side closes the WebSockets
+   * those sessions opened, which a session's ending does not reach of itself (they are let in once, as they open).
+   */
+  onSessionsEnded(fn: (id: string) => Promise<void>): void {
+    this.ended.push(fn);
+  }
+
+  private async sessionsEnded(id: string): Promise<void> {
+    await Promise.all(this.ended.map((fn) => fn(id).catch((e: Error) => this.log(`could not close what ended sessions had open: ${e.message}`))));
+  }
 
   private async readList<T>(id: string, file: string): Promise<T[]> {
     try {
@@ -372,28 +426,35 @@ export class Seats {
     return this.readList<Passkey>(id, 'passkeys.json');
   }
 
-  async addPasskey(id: string, p: Passkey): Promise<void> {
-    const list = (await this.passkeys(id)).filter((x) => x.id !== p.id);
-    list.push(p);
-    await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+  addPasskey(id: string, p: Passkey): Promise<void> {
+    return this.inTurn(id, async () => {
+      const list = (await this.passkeys(id)).filter((x) => x.id !== p.id);
+      list.push(p);
+      await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+    });
   }
 
   /** A passkey removed (never the last), with its sealing and the sessions it signed in, but `keep`'s (the asking one). */
   async removePasskey(id: string, credential: string, o: { keep?: string } = {}): Promise<void> {
-    const list = await this.passkeys(id);
-    if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
-    await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list.filter((p) => p.id !== credential), null, 1));
-    // Its sealing of their keys goes with it.
-    const v = await this.vault(id);
-    if (credential in v) {
-      delete v[credential];
-      await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
-    }
-    // And wherever it signed in, but where it is being removed from: whoever had it is signed out.
-    const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
-    const sessions = await this.readList<Session>(id, 'sessions.json');
-    const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
-    if (left.length !== sessions.length) await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    const ended = await this.inTurn(id, async () => {
+      const list = await this.passkeys(id);
+      if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
+      await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list.filter((p) => p.id !== credential), null, 1));
+      // Its sealing of their keys goes with it.
+      const v = await this.vault(id);
+      if (credential in v) {
+        delete v[credential];
+        await writePrivate(join(this.dir(id), 'vault.json'), JSON.stringify(v, null, 1));
+      }
+      // And wherever it signed in, but where it is being removed from: whoever had it is signed out.
+      const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
+      const sessions = await this.readList<Session>(id, 'sessions.json');
+      const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
+      if (left.length === sessions.length) return false;
+      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+      return true;
+    });
+    if (ended) await this.sessionsEnded(id);
   }
 
   /** The seat and passkey a credential id is for, if any. */
@@ -406,13 +467,15 @@ export class Seats {
   }
 
   /** Note a passkey used (its counter, when). */
-  async usedPasskey(id: string, credential: string, counter: number): Promise<void> {
-    const list = await this.passkeys(id);
-    const p = list.find((x) => x.id === credential);
-    if (!p) return;
-    p.counter = counter;
-    p.lastUsed = Date.now();
-    await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+  usedPasskey(id: string, credential: string, counter: number): Promise<void> {
+    return this.inTurn(id, async () => {
+      const list = await this.passkeys(id);
+      const p = list.find((x) => x.id === credential);
+      if (!p) return;
+      p.counter = counter;
+      p.lastUsed = Date.now();
+      await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+    });
   }
 
   /**
@@ -422,13 +485,15 @@ export class Seats {
    */
   async newSession(id: string, label: string, o: { shared?: boolean; credential?: string; made?: boolean; present?: string } = {}): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    const now = Date.now();
-    const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
-    list.push({
-      hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), verified: now,
-      ...(o.shared ? { shared: true as const } : {}), ...(o.credential ? { credential: o.credential, ...(o.made ? { made: true as const } : {}) } : {}), ...(o.present ? { present: o.present } : {}),
+    await this.inTurn(id, async () => {
+      const now = Date.now();
+      const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
+      list.push({
+        hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), verified: now,
+        ...(o.shared ? { shared: true as const } : {}), ...(o.credential ? { credential: o.credential, ...(o.made ? { made: true as const } : {}) } : {}), ...(o.present ? { present: o.present } : {}),
+      });
+      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
     });
-    await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
     return `${id}.${token}`;
   }
 
@@ -436,11 +501,13 @@ export class Seats {
   async verified(cookie: string): Promise<void> {
     const m = /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/.exec(cookie);
     if (!m || !this.get(m[1]!)) return;
-    const list = await this.readList<Session>(m[1]!, 'sessions.json');
-    const s = list.find((x) => x.hash === hashOf(m[2]!));
-    if (!s) return;
-    s.verified = Date.now();
-    await writePrivate(join(this.dir(m[1]!), 'sessions.json'), JSON.stringify(list, null, 1));
+    await this.inTurn(m[1]!, async () => {
+      const list = await this.readList<Session>(m[1]!, 'sessions.json');
+      const s = list.find((x) => x.hash === hashOf(m[2]!));
+      if (!s) return;
+      s.verified = Date.now();
+      await writePrivate(join(this.dir(m[1]!), 'sessions.json'), JSON.stringify(list, null, 1));
+    });
   }
 
   /** The seat a session's token is for, while it lasts (as `sessionOf`). */
@@ -460,13 +527,18 @@ export class Seats {
     const hash = hashOf(m[2]!);
     const list = await this.readList<Session>(seat.id, 'sessions.json');
     const s = list.find((x) => x.hash === hash);
-    const now = Date.now();
-    if (!s || !live(s, now)) return null;
-    if (now - s.seen > (s.shared ? 60_000 : 3600_000)) {
+    if (!s || !live(s, Date.now())) return null;
+    if (Date.now() - s.seen <= (s.shared ? 60_000 : 3600_000)) return { seat, session: s };
+    // Noted as seen in its turn, in the list as it is then: a session ended meanwhile stays ended.
+    return this.inTurn(seat.id, async () => {
+      const now = Date.now();
+      const list = await this.readList<Session>(seat.id, 'sessions.json');
+      const s = list.find((x) => x.hash === hash);
+      if (!s || !live(s, now)) return null;
       s.seen = now;
       await writePrivate(join(this.dir(seat.id), 'sessions.json'), JSON.stringify(list.filter((x) => live(x, now)), null, 1)).catch(() => undefined);
-    }
-    return { seat, session: s };
+      return { seat, session: s };
+    });
   }
 
   async sessions(id: string): Promise<Session[]> {
@@ -479,15 +551,23 @@ export class Seats {
     const token = (c?: string) => (c ? /^[0-9a-f]{16}\.(.+)$/.exec(c)?.[1] : undefined);
     const only = token(o.only);
     const keep = token(o.keep);
-    const list = await this.readList<Session>(id, 'sessions.json');
-    const left = list.filter((s) => (only ? s.hash !== hashOf(only) : keep ? s.hash === hashOf(keep) : false));
-    await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    await this.inTurn(id, async () => {
+      const list = await this.readList<Session>(id, 'sessions.json');
+      const left = list.filter((s) => (only ? s.hash !== hashOf(only) : keep ? s.hash === hashOf(keep) : false));
+      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    });
+    await this.sessionsEnded(id);
   }
 
   // The seat's hub -----------------------------------------------------------
 
-  /** A seat's hub, started if it is not running: its person signed in, using it. */
+  /** A seat's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. */
   async open(id: string): Promise<RunningHub> {
+    const stopping = this.stopping.get(id);
+    if (stopping) {
+      await stopping;
+      return this.open(id);
+    }
     const r = this.running.get(id);
     if (r) {
       r.seen = Date.now();
@@ -577,13 +657,25 @@ export class Seats {
     }));
   }
 
-  /** Stop a seat's hub, if it runs. */
-  async stop(id: string): Promise<void> {
-    await this.starting.get(id)?.catch(() => undefined);
-    const r = this.running.get(id);
-    if (!r) return;
-    this.running.delete(id);
-    await r.hub.close().catch((e: Error) => this.log(`could not stop a seat: ${e.message}`));
+  /**
+   * Stop a seat's hub, if it runs (or is starting). Known as stopping at once: what asks for the seat meanwhile
+   * (`open`) waits for it, then starts it again, so that a caller may answer before it is done, and the next request
+   * finds the seat as it is now (a key it was given, taken), never the hub closing nor a second on its folder.
+   */
+  stop(id: string): Promise<void> {
+    const before = this.stopping.get(id);
+    const stopping: Promise<void> = (async () => {
+      await before;
+      await this.starting.get(id)?.catch(() => undefined);
+      const r = this.running.get(id);
+      if (!r) return;
+      this.running.delete(id);
+      await r.hub.close().catch((e: Error) => this.log(`could not stop a seat: ${e.message}`));
+    })().finally(() => {
+      if (this.stopping.get(id) === stopping) this.stopping.delete(id);
+    });
+    this.stopping.set(id, stopping);
+    return stopping;
   }
 
   /**

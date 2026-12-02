@@ -11,7 +11,8 @@ import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
 
 const ROOT = join(import.meta.dirname, '../../..');
-const CONTRACTS = ['editor-kit', 'feature-kit', 'run-kit'];
+// The contracts, and the type of lines the example feature makes its files' type with (0245): published as they are.
+const CONTRACTS = ['editor-kit', 'feature-kit', 'run-kit', 'text-type'];
 const PROSEMIRROR = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view'];
 
 let work: string;
@@ -85,7 +86,7 @@ describe('a component built outside the repository (0196)', () => {
       name: '@kuraa/feature-example',
       version: '1.0.0',
       type: 'module',
-      kuraa: { id: 'marks', host: './dist/host.js', client: './dist/client.js', contracts: { feature: '2.0' } },
+      kuraa: { id: 'marks', host: './dist/host.js', client: './dist/client.js', contracts: { feature: '3.0' } },
     }));
     // Nothing installed beside it: what it imports by name, the contracts and ProseMirror, are the host's own (step 6).
     const dir = join(work, 'workspace');

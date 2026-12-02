@@ -1,6 +1,10 @@
 // Files and names that work on every computer a workspace goes to, Windows too.
-import { constants } from 'node:fs';
-import { lstat, open, rename, type FileHandle } from 'node:fs/promises';
+import { isUtf8 } from 'node:buffer';
+import { randomBytes } from 'node:crypto';
+import { constants, lstatSync, readdirSync } from 'node:fs';
+import { lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { HttpError } from './errors.js';
 
 /** Names Windows keeps for devices, with or without an extension (nul.txt is the device too). */
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i;
@@ -68,3 +72,100 @@ export async function keepMode(fh: FileHandle, target: string, executable?: bool
   else if (executable === false) mode &= ~0o111;
   if (was || executable !== undefined) await fh.chmod(mode);
 }
+
+/**
+ * A workspace path (relative, with '/') as the disk names what it finds there (0158): where the file system takes a
+ * name in another case, or another form of its accents, for a file it has under another (macOS, Windows), the name
+ * it has, part by part; as given where the disk has it so, or has nothing there. So one file is never two (two rooms
+ * trading each other's writes as outside changes, and git, which minds case, committing neither).
+ */
+export function spelledOnDisk(dir: string, rel: string): string {
+  try {
+    lstatSync(join(dir, rel));
+  } catch {
+    return rel;
+  }
+  const fold = (n: string) => n.normalize('NFC').toLowerCase();
+  const parts: string[] = [];
+  let at = dir;
+  for (const part of rel.split('/')) {
+    let names: string[];
+    try {
+      names = readdirSync(at);
+    } catch {
+      return rel;
+    }
+    const name = names.includes(part) ? part : names.find((n) => n.normalize('NFC') === part.normalize('NFC')) ?? names.find((n) => fold(n) === fold(part));
+    if (name === undefined) return rel;
+    parts.push(name);
+    at = join(at, name);
+  }
+  return parts.join('/');
+}
+
+const notUtf8 = (path: string) => `${path} is not saved as UTF-8 text (perhaps Latin-1 or another older encoding): the app cannot edit it without changing its characters. Save it as UTF-8 elsewhere to edit it here.`;
+
+/** A workspace file's text; refused if it is not UTF-8 (it would come back with its characters changed). */
+export async function readText(abs: string, path: string): Promise<string> {
+  const bytes = await readNoFollow(abs);
+  if (!isUtf8(bytes)) throw new HttpError(415, notUtf8(path));
+  return bytes.toString('utf8');
+}
+
+/**
+ * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
+ * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
+ * as a commit has it (`executable`: a space's file brought in).
+ */
+export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean } = {}): Promise<void> {
+  const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
+  try {
+    const fh = await open(tmp, 'wx');
+    try {
+      await keepMode(fh, abs, o.executable);
+      await fh.writeFile(text);
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await renameOver(tmp, abs);
+  } catch (e) {
+    await rm(tmp, { force: true });
+    throw e;
+  }
+}
+
+/**
+ * A folder made where the folder it goes in is there, never that one too: a workspace's `.git/kuraa`, so that what is
+ * written there late (a record a device sent as the workspace was taken away) fails rather than make its folder again,
+ * holding nothing of git (0151). One there already is fine.
+ */
+export async function makeFolderIn(abs: string): Promise<void> {
+  try {
+    await mkdir(abs);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+  }
+}
+
+/** Whether a folder is at a path (not a link to one). */
+export function isFolder(abs: string): boolean {
+  try {
+    return lstatSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether something is at a path, not following a link there (a link to nothing is something). */
+export function present(abs: string): boolean {
+  try {
+    lstatSync(abs);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
+export const TREE_READ_MOST = 8 * 1024 * 1024;

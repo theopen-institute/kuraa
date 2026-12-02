@@ -1,11 +1,10 @@
-// Blocks drawn by block renderers in the editor (0196, §8, step 12). The page has Kuraa's own renderers (Mermaid) and
-// those of components' client halves; a fenced block whose language one claims is drawn by it, what it draws checked
+// Blocks drawn by block renderers in the editor (0196, §8, step 12). The page has the renderers its shell passes in
+// (0242: Mermaid, in Kuraa's own shells) and those of components' client halves; a fenced block whose language one claims is drawn by it, what it draws checked
 // before it is shown (`@kuraa/editor-kit/drawing`). Drawn in the person's scheme and theme to show; and, for renders,
 // in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
 // keeps), so that an export or Preview shows the block as it is drawn here.
 import { blockLanguage, drawingText, BLOCK_API_MINOR, BLOCK_API_VERSION, type BlockRenderer, type BlockRenderOptions } from '@kuraa/editor-kit';
 import { checkDrawing } from '@kuraa/editor-kit/drawing';
-import { mermaidRenderer } from '@kuraa/blocks-mermaid';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 
 /** A block drawn: SVG checked, or what is wrong (the block's, or the renderer's). */
@@ -20,25 +19,26 @@ export interface KeptDrawing {
   svg: string;
 }
 
-const renderers: BlockRenderer[] = [mermaidRenderer];
+const renderers: BlockRenderer[] = [];
 const changed = new Set<() => void>();
 
-/** The renderers the page has: Kuraa's own, then components'. */
+/** The renderers the page has: its shell's, then components'. */
 export const blockRenderers = (): readonly BlockRenderer[] => renderers;
 
 /**
- * A component's renderer, where the page serves its contract's version (else said, and left out); one claiming a
- * language another has claimed already is left out too, saying so: the first keeps it.
+ * A component's renderer (or the shell's: `from` null), where the page serves its contract's version (else said, and
+ * left out); one claiming a language another has claimed already is left out too, saying so: the first keeps it.
  */
-export function addBlockRenderer(r: BlockRenderer, from: string): void {
+export function addBlockRenderer(r: BlockRenderer, from: string | null): void {
   const minor = r.apiMinor ?? 0;
+  const whose = from === null ? 'the shell' : `the component ${from}`;
   if (r.apiVersion !== BLOCK_API_VERSION || minor > BLOCK_API_MINOR) {
-    console.warn(`[kuraa] the component ${from}'s block renderer ${r.id} was written for version ${r.apiVersion}.${minor} of the block API; this page speaks ${BLOCK_API_VERSION}.${BLOCK_API_MINOR}: not used`);
+    console.warn(`[kuraa] ${whose}'s block renderer ${r.id} was written for version ${r.apiVersion}.${minor} of the block API; this page speaks ${BLOCK_API_VERSION}.${BLOCK_API_MINOR}: not used`);
     return;
   }
   if (renderers.some((x) => x.id === r.id)) return;
   const taken = r.languages.filter((l) => renderers.some((x) => x.languages.includes(l)));
-  if (taken.length) console.warn(`[kuraa] the component ${from}'s block renderer ${r.id} claims ${taken.join(', ')}, which another draws already: not for those`);
+  if (taken.length) console.warn(`[kuraa] ${whose}'s block renderer ${r.id} claims ${taken.join(', ')}, which another draws already: not for those`);
   const own = r.languages.filter((l) => !taken.includes(l));
   if (!own.length) return;
   renderers.push({ ...r, languages: own });

@@ -362,7 +362,7 @@ the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none ope
 menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
 syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
 (else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
-left it. Commit ids and branch names are behind **Details**. A light left of the workspace's name
+left it. A light left of the workspace's name
 says whether you are connected (green), and its tooltip who else is here; while the connection is lost, a banner says so, with how many changes are waiting to be sent and
 **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
@@ -598,8 +598,10 @@ computer alone has nothing to sync with, so there is no setting for it
 have the same document open, they edit it together live, in one session of it; what is done apart
 reaches the other devices through git as soon as they meet, and their sessions become one
 ([0077](docs/decisions/0077-one-leader-per-room.md)). Merges read documents and never stop: a passage both
-sides changed differently stays in the document with both versions, to choose between there
-([0025](docs/decisions/0025-merging.md)).
+sides changed differently stays in the document with both versions and, below them, what both started
+from, to choose between there; a paragraph one side moved and the other changed is changed where it was
+moved to, and prose rewrapped on one side merges with words changed on the other
+([0025](docs/decisions/0025-merging.md), [0247](docs/decisions/0247-merge-version-9.md)).
 
 ```sh
 # On the first device (inviting makes the workspace shared; its host syncs it from then on):
@@ -692,7 +694,7 @@ connected and **Block…** (blocking its key, for good: your own, whether or not
 admin, its key revoked too where your identity is on this computer; anyone's, for admins), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
 lists invite links, to revoke; you rename this computer from your own view. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told; the owner hands the role on first),
+settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the line beside the greyed-out button says),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace with no way
@@ -820,7 +822,7 @@ from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are
 [a feature in a package](packages/host/test/fixtures/acme-cloud/).
 
 ```json
-"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "2.0" } }
+"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "3.0" } }
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
@@ -924,13 +926,23 @@ Kuraa --open ~/research/notes --engine none            # nothing runs code
 Kuraa --join http://192.168.1.20:4321 --token <token>
 ```
 
-The app runs a hub inside it, on the loopback address with a random token: your workspaces,
+The app runs a hub inside it, on the loopback address, with a port and token kept from one start to
+the next (any free port where its own is taken: [0244](docs/decisions/0244-kept-in-the-menu-bar.md)): your workspaces,
 added from the app (see above), each committing under its folder's git identity. **Open a
 folder…** (or `--open`) adds a folder and opens it. If the folder is not a git repository, the app asks
 before initialising one. The folder stays usable by other programs while it is open; their
 changes appear in the editor. Quitting writes and commits any pending edits.
 
 Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces.
+
+**Keep Kuraa in the Menu Bar** (in the Kuraa menu on a Mac; *Keep Kuraa in the System Tray* in File
+elsewhere) keeps the app running with its window closed, in the menu bar, the notification area or the
+system tray ([0244](docs/decisions/0244-kept-in-the-menu-bar.md)): closing the window hides it while
+your workspaces keep syncing, and Quit quits. The icon's menu opens the window again, opens your
+workspaces in your browser (**Open in Browser**: the address, with its access code, which the browser
+then keeps, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
+(`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
+where the desktop shows no tray, opening Kuraa again shows its window.
 
 **Settings…** is the client's dialog, as in a browser ([above](#settings)). What stays the
 desktop app's own: its native menus, the system's spell checker (with suggestions in the right-click
@@ -1024,18 +1036,30 @@ app, with its data ([0140](docs/decisions/0140-the-tauri-app-is-the-desktop-app.
 
 ```sh
 pnpm release 0.2.0              # or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
+pnpm release 0.2.0 --at <commit>  # a commit of origin's main other than the newest tested
 ```
 
-From `main`, with nothing uncommitted, it sets the app's version (`apps/tauri/package.json`), commits,
-tags `v0.2.0`, and pushes both. It says so when the protocol devices speak changed since the last
-release: then the release notes should say that every device must be updated to go on syncing. The
-push runs the **Check** workflow (lint, typecheck and the unit tests) once, on `main`; once it passes on
-a commit with a version tag, the **Release** workflow (`.github/workflows/release.yml`) builds it. If
-Check fails (a flaky test, say), re-running it starts the release once it passes.
+It releases a commit of origin's `main` that GitHub has tested, and nothing merged after it
+([0228](docs/decisions/0228-against-a-main-that-moves.md)): the newest on which **Check**, **Tauri**
+and **Browsers** passed since the last release (`--at` names another; `--untested` takes origin's `main`
+as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
+(`apps/tauri/package.json`) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
+`release/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
+next. Then it merges the release commit into `main` here, for the version (`pnpm release --into-main`
+does it later, if the main checkout had uncommitted changes then). Nothing is made in a working tree,
+so it can be run from any checkout while other work is merged. It says so when the protocol devices
+speak changed since the last release: then the release notes should say that every device must be
+updated to go on syncing. The push runs the **Check** workflow (lint, typecheck and the unit tests)
+once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
+(`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts
+the release once it passes.
 
-It releases only a commit GitHub has tested: it asks first that **Check**, **Tauri** and **Browsers**
-passed on it (push it and wait for them; `--untested` releases all the same). The release commit
-changes only the version, so Tauri and Browsers skip it rather than test the same code again.
+A candidate that failed CI can be fixed without what `main` has had since
+([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)): `pnpm release --fix 0.2.0 --at <commit>`
+makes the branch `candidate/v0.2.0` at that commit, in a worktree of its own. Commit the fix there and
+push it; Check, Tauri and Browsers run on it. Once they pass, `pnpm release 0.2.0 --at candidate/v0.2.0`
+releases that commit and its fix alone, and `merge-to-main` in the worktree brings the fix and the
+version into `main`.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with notes from the commits since the last (a pre-release for
@@ -1093,8 +1117,10 @@ pnpm exec vitest related <files> --run   # the unit tests the files' imports rea
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 ```
 
-While working, the tests a change reaches; before a merge, `pnpm test` and the specs `pnpm e2e-for`
-names; every spec in every engine is left to GitHub ([0193](docs/decisions/0193-tests-for-the-change.md)).
+While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
+for the host, the server and the peers, and the specs `pnpm e2e-for` names); the whole suite, every
+spec in every engine, is GitHub's, on each push to `main` ([0193](docs/decisions/0193-tests-for-the-change.md),
+[0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)).
 `pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
 start a host or a server or open network connections (most of the time), and *unit*, the rest.
 
@@ -1105,8 +1131,10 @@ There a test that fails is run once more: one that then passes is reported **fla
 attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
 or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first
 ([0188](docs/decisions/0188-flaky-tests.md)). On this computer a test is never run twice.
-Beside another checkout's run, give a run its own port, temporary folder and output folder:
-`KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output /private/tmp/k2/results`.
+Each worktree's run takes ports and a workspace folder of its own, from the worktree's path (`tests/e2e/env.ts`;
+the main checkout keeps 4400), so runs in two checkouts never meet. Two runs in one checkout need their own port,
+temporary folder and output folder: `KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output
+/private/tmp/k2/results` (`KURAA_E2E_DEV_PORT` for dev.spec's).
 
 The desktop tests run the app with its windows hidden, so they do not take over the screen;
 `KURAA_SHOW_WINDOWS=1 pnpm test:e2e` shows them, to watch. Each says what it is doing as it goes

@@ -192,7 +192,10 @@ export interface ConnectionInfo {
   peers: string[];
 }
 
-/** An item of a layout's own in the core's menu of workspaces (0190): checked where it is what is shown. */
+/**
+ * An item of a layout's own in a menu the core draws for it: the menu of workspaces (0190), or a menu of the layout's
+ * alone (`LayoutContext.menu`, 0232: the sidebar's views under their name). Checked where it is what is shown.
+ */
 export interface WorkspaceMenuItem {
   label: string;
   run(): void;
@@ -219,6 +222,11 @@ export interface LayoutContext extends FeatureClientContext {
    * drawn below the workspaces and apart from them (0190: the sidebar's views other than the files).
    */
   workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
+  /**
+   * A menu of the layout's own items, under an element, drawn as the core's menus are (0232: the sidebar's views,
+   * under the name of the one shown). @since 2.15
+   */
+  menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
   settings(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
@@ -874,7 +882,7 @@ export type DeviceNotebookBlock =
 /** A document of a device's library, read to show. */
 export type DeviceDocument =
   | { name: string; format: 'pdf' | 'epub'; blob: Blob }
-  | { name: string; format: 'notebook'; pages: DeviceNotebookBlock[][] };
+  | { name: string; format: 'notebook'; pages: DeviceNotebookBlock[][]; /** The document linked to it in this workspace (0191), if one is. */ linked?: string | null };
 
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {
@@ -927,7 +935,7 @@ export interface DeviceService {
   marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
   /** What can be brought in from the devices paired here (0181, step 5: notebooks in the Kuraa folder). */
   captures(): Promise<CaptureView[]>;
-  /** One brought in as a new document in `folder` ('' for the top level): its path. */
+  /** One brought in as a new document in `folder` ('' for the top level): its path. Any notebook of the library where the device can find it (0233). */
   take(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
   /**
    * One brought in as a document linked to it (0191), kept in step from the device and read only in Kuraa: its path
@@ -1017,6 +1025,11 @@ export interface ReferenceNoteEditing {
   markdown: string;
   /** Why it may not be edited here (a key that may not write, what the editor cannot keep the same); none where it may. */
   why: string[];
+  /**
+   * What of its form goes once it is saved, where it may be edited: written back as the library writes notes now, as
+   * the library itself would on an edit (0234: a note from an older editor of Zotero's). @since 2.17
+   */
+  rewritten?: string[];
   label: string;
   library: string;
   /** The title of the item it belongs to, if it belongs to one. */
@@ -1102,6 +1115,11 @@ export interface ReferenceService {
   copyNote(id: string, folder?: string): Promise<{ path: string; lost: string[] }>;
   /** A new note on an item, made from a document (it only adds): rejects, saying why, where the key may not write or the document holds what a note cannot. */
   newNote(item: string, path: string): Promise<{ note: ReferenceNoteView; linked: string | null }>;
+  /**
+   * A new note on an item, empty, to be written in place (0239): rejects, saying why, where the key may not write or
+   * editing the library's notes from Kuraa is off. @since 2.18
+   */
+  startNote(item: string): Promise<ReferenceNoteView>;
   /** A document made from a note and linked to it, kept in step both ways (0177, step 3); the one already linked to it, if there is one. Rejects, saying why, where the note cannot be kept in step. */
   linkNote(id: string, folder?: string): Promise<{ path: string; already?: boolean }>;
   /** The workspace's documents linked to notes, and how each stands; with `now`, kept in step first. */

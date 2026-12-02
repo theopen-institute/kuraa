@@ -143,6 +143,13 @@ test('opens a local folder, edits and commits; a reload keeps the connection; qu
     await app.menu('reload');
     await app.waitFor(`!window.__beforeReload && document.readyState === 'complete'`);
     await openNotes(app);
+    // Back on the window's first page (a mouse's back button, a Backspace the page did not catch, or reloaded there): the starting
+    // page, which shows the workspaces again rather than saying "Opening your workspaces…" for good. Loaded here, not by
+    // history.back(): WebKit need not keep an entry for the page before one the shell navigated to (CI's macOS did not).
+    await app.evaluate(`(window.__beforeBack = true, setTimeout(() => location.assign('${APP_PAGES}starting.html'), 50), true)`);
+    await app.waitFor(`!window.__beforeBack && location.protocol === 'http:' && document.readyState === 'complete'`, { timeout: 20_000 });
+    await openNotes(app);
+    await expect.poll(() => app.output()).toContain('[tauri] the window went back to the starting page');
 
     // The app manages this host: Settings has your name (git's) and no host or access code.
     await openSettings(app);
@@ -193,6 +200,53 @@ test('closing the window quits, saying so, with the last edits saved (0131)', as
   expect(app.output()).toContain('[tauri] closing: the window says so');
   expect(git(dir, 'status', '--porcelain', '--', 'notes.md')).toBe('');
   expect(git(dir, 'show', 'HEAD:notes.md')).toContain('Typed just before closing.');
+});
+
+test('kept in the menu bar, closing the window hides it: the hub runs on, at the port and code it keeps, and Quit still saves (0244)', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const dir = makeRepo();
+  const timings = { flushMs: 300, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 };
+  const hubOf = async (app: Launched) => new URL(await app.url()).port;
+  const kept = () => JSON.parse(readFileSync(join(data, 'hub-address.json'), 'utf8')) as { port: number; token: string };
+  let app = await launchTauri({ args: ['--open', dir], timings, data });
+  let port: string;
+  try {
+    await openNotes(app);
+    // The hub's address, kept with the app's data: the port the window shows it at, and a code for this user alone.
+    port = await hubOf(app);
+    expect(String(kept().port)).toBe(port);
+    await app.menu('keep');
+    expect(JSON.parse(readFileSync(join(data, 'menu-bar.json'), 'utf8'))).toEqual({ keep: true });
+    await typeAtEnd(app, 'Light rain', ' Typed before the window closed.');
+    await expect.poll(() => read(dir), { timeout: 10_000 }).toContain('Typed before the window closed.');
+    // The close button: the window hidden, the app and its hub running on (not quitting, nothing said of closing).
+    await app.closeWindow();
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(app.process.exitCode).toBeNull();
+    expect(app.output()).not.toContain('[tauri] closing');
+    const res = await fetch(`http://127.0.0.1:${port}/hub/api/workspaces`, { headers: { authorization: `Bearer ${kept().token}` } });
+    expect(res.status).toBe(200);
+    // Not committed yet: Quit commits it, as ever.
+    expect(git(dir, 'show', 'HEAD:notes.md')).not.toContain('Typed before the window closed.');
+  } finally {
+    await app.quit();
+  }
+  expect(git(dir, 'show', 'HEAD:notes.md')).toContain('Typed before the window closed.');
+
+  // Started again: the same port and code; still kept. Kept no longer, closing the window quits once more.
+  const { token } = kept();
+  app = await launchTauri({ args: ['--open', dir], timings, data });
+  try {
+    await openNotes(app);
+    expect(await hubOf(app)).toBe(port);
+    expect(kept()).toEqual({ port: Number(port), token });
+    await app.menu('keep');
+    expect(JSON.parse(readFileSync(join(data, 'menu-bar.json'), 'utf8'))).toEqual({ keep: false });
+    await app.close();
+  } finally {
+    await app.quit();
+  }
+  expect(app.output()).toContain('[tauri] closing: the window says so');
 });
 
 test('joins a shared host without starting one, showing its own pages', async () => {
@@ -347,6 +401,8 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     // A release that says where its notes are, ready (as updates.rs tells the window): Release Notes beside its buttons (0143).
     await app.evaluate(`window.__kuraaUpdates({ kind: 'ready', version: '9.9.9', notes: 'https://example.com/notes' }), true`, 'updates');
     await app.waitFor(`!document.getElementById('notes').hidden && document.getElementById('notes').textContent === 'Release Notes'`, { window: 'updates' });
+    // The window fits its page, not scrolled: its buttons all in view (on macOS 27 it was a title bar short).
+    await app.waitFor(`innerHeight >= Math.ceil(document.getElementById('main').getBoundingClientRect().height) && scrollY === 0`, { window: 'updates' });
     await app.evaluate(`window.__kuraaUpdates({ kind: 'off', why: '' }), true`, 'updates');
     // OK closes it.
     // Pressed a moment later: the window it closes would not answer.
@@ -375,7 +431,7 @@ const tauriCli = (...args: string[]) => {
  * this platform's code on its own, made from the code this app carries with a line of its own, signed with a key
  * made for the test. What was asked for, by path.
  */
-async function serveCodeRelease(version: string, o: { broken?: boolean } = {}): Promise<{ url: string; key: string; asked: string[]; close: () => void }> {
+async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its hub' } = {}): Promise<{ url: string; key: string; asked: string[]; close: () => void }> {
   const { codeFiles, codeManifest } = (await import('../../apps/tauri/scripts/code-package.mjs' as string)) as {
     codeFiles: (dir: string) => [string, string][];
     codeManifest: (files: [string, string][], shell: string, v: string) => object;
@@ -387,8 +443,14 @@ async function serveCodeRelease(version: string, o: { broken?: boolean } = {}): 
   // The code as built, with a line saying it is the code downloaded.
   const code = join(dir, 'code');
   cpSync(join(ROOT, 'apps/tauri/src-tauri/staged/host'), code, { recursive: true, filter: (p) => !p.includes('native') });
-  // Broken: it stops at once, before it has answered the shell.
-  const body = o.broken ? 'process.exit(3);\n' : readFileSync(join(code, 'kuraa-desktop.mjs'), 'utf8');
+  // Broken at once: it stops before it has answered the shell. Its hub: it answers hello as ever, and stops as it is
+  // asked to start its hub (hello does nothing else: 0145).
+  const built = readFileSync(join(code, 'kuraa-desktop.mjs'), 'utf8');
+  const body = {
+    'at once': 'process.exit(3);\n',
+    'its hub': `process.stdin.on('data', (d) => { if (String(d).includes('"op":"start"')) process.exit(4); });\n${built}`,
+    none: built,
+  }[o.broken ?? 'none'];
   writeFileSync(join(code, 'kuraa-desktop.mjs'), `console.error('[code-test] ${version} runs');\n${body}`);
   const files = codeFiles(code);
   const base = `Kuraa-${version}-code`;
@@ -476,58 +538,68 @@ async function attach(control: string): Promise<{ ask: <T>(r: object) => Promise
   return { ask: (r) => c.ask(r), quit: async () => (await c.ask({ op: 'quit' }).catch(() => undefined), await c.closed) };
 }
 
-test('updates: code downloaded that does not start is marked bad, the app starts again with its own, and that code is not taken again (0145)', async () => {
-  test.setTimeout(180_000);
-  const release = await serveCodeRelease('9.9.9', { broken: true });
-  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
-  const env = { KURAA_TEST_UPDATES: release.url, KURAA_TEST_UPDATER_PUBKEY: release.key };
-  try {
-    const app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+// Stopping before it answers the shell; and answering, then stopping as its hub starts, which hello alone did not show
+// (hello does nothing else): code is on trial until it has run a minute and its hub has started.
+for (const [broken, what] of [
+  ['at once', 'does not start'],
+  ['its hub', 'answers the shell, then stops as its hub starts,'],
+] as const) {
+  test(`updates: code downloaded that ${what} is marked bad, the app starts again with its own, and that code is not taken again (0145)`, async () => {
+    test.setTimeout(180_000);
+    const release = await serveCodeRelease('9.9.9', { broken });
+    const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+    const env = { KURAA_TEST_UPDATES: release.url, KURAA_TEST_UPDATER_PUBKEY: release.key };
     try {
-      await app.menu('updates');
-      await expect.poll(() => app.evaluate<string>(`document.getElementById('message')?.textContent ?? ''`, 'updates').catch(() => ''), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is ready.');
-    } finally {
-      await app.quit();
-    }
+      const app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+      try {
+        await app.menu('updates');
+        await expect.poll(() => app.evaluate<string>(`document.getElementById('message')?.textContent ?? ''`, 'updates').catch(() => ''), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is ready.');
+      } finally {
+        await app.quit();
+      }
 
-    // Started again: the code stops before it answers; marked bad, and the app starts again by itself, with its own.
-    const control = join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-control-')), 'control');
-    step('the app started on its downloaded code, which stops at once');
-    const first = spawn(TAURI_APP, ['--workspaces', mkdtempSync(join(tmpdir(), 'kuraa-tauri-workspaces-'))], {
-      env: { ...process.env, ...env, KURAA_TEST_CONTROL: control, KURAA_USER_DATA: data, KURAA_HIDDEN_WINDOWS: '1', KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-person-')), 'person.json') },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    // What it says is kept, for the report should this fail (the app it starts again says it in its log).
-    let firstSaid = '';
-    const hear = (d: Buffer) => {
-      firstSaid += d.toString();
-      if (process.env.DEBUG) process.stderr.write(d);
-    };
-    first.stdout!.on('data', hear);
-    first.stderr!.on('data', hear);
-    first.once('exit', (code, signal) => step(`the first app exited (${signal ?? `code ${code}`})`));
-    watchApp('the app on its downloaded code, and the one it started again', data, () => firstSaid);
-    await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 30_000 }).toBe(true);
-    step('its code is marked bad');
-    await expect.poll(() => first.exitCode !== null || first.signalCode !== null, { timeout: 30_000 }).toBe(true);
-    const again = await attach(control);
-    try {
-      await expect.poll(() => again.ask<string>({ op: 'eval', js: 'location.href', window: 'main' }).catch(() => ''), { timeout: 30_000 }).toMatch(/127\.0\.0\.1/);
-      // Started again once: the host stopping and its hello failing both say the code did not start (0145; twice, the app
-      // started twice, one copy then giving way to the other).
-      expect(appLog(data).match(/did not start/g)).toHaveLength(1);
-      // Asked again for updates: the same release, but not its code: the whole app (which this test does not serve).
-      const archives = release.asked.filter((p) => p.endsWith('-code.tar.gz')).length;
-      await again.ask({ op: 'menu', id: 'updates' });
-      await expect.poll(() => release.asked.includes('whole-app.tar.gz'), { timeout: 60_000 }).toBe(true);
-      expect(release.asked.filter((p) => p.endsWith('-code.tar.gz')).length).toBe(archives);
+      // Started again: the code stops (before it answers, or as its hub starts); marked bad, and the app starts again by
+      // itself, with its own.
+      const control = join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-control-')), 'control');
+      step(`the app started on its downloaded code, which stops ${broken}`);
+      const first = spawn(TAURI_APP, ['--workspaces', mkdtempSync(join(tmpdir(), 'kuraa-tauri-workspaces-'))], {
+        env: { ...process.env, ...env, KURAA_TEST_CONTROL: control, KURAA_USER_DATA: data, KURAA_HIDDEN_WINDOWS: '1', KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-tauri-person-')), 'person.json') },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      // What it says is kept, for the report should this fail (the app it starts again says it in its log).
+      let firstSaid = '';
+      const hear = (d: Buffer) => {
+        firstSaid += d.toString();
+        if (process.env.DEBUG) process.stderr.write(d);
+      };
+      first.stdout!.on('data', hear);
+      first.stderr!.on('data', hear);
+      first.once('exit', (code, signal) => step(`the first app exited (${signal ?? `code ${code}`})`));
+      watchApp('the app on its downloaded code, and the one it started again', data, () => firstSaid);
+      await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 30_000 }).toBe(true);
+      step('its code is marked bad');
+      await expect.poll(() => first.exitCode !== null || first.signalCode !== null, { timeout: 30_000 }).toBe(true);
+      const again = await attach(control);
+      try {
+        await expect.poll(() => again.ask<string>({ op: 'eval', js: 'location.href', window: 'main' }).catch(() => ''), { timeout: 30_000 }).toMatch(/127\.0\.0\.1/);
+        // Started again once: the host stopping and its hello (or its hub's start) failing both say the code did not start
+        // (0145; twice, the app started twice, one copy then giving way to the other). Said in the log by the copy that
+        // started again; and by the first, when its host had answered and so kept a log.
+        expect(appLog(data).match(/not running 9\.9\.9: it did not start before/g)).toHaveLength(1);
+        expect(appLog(data).match(/\[code\] 9\.9\.9 did not start \(/g) ?? []).toHaveLength(broken === 'its hub' ? 1 : 0);
+        // Asked again for updates: the same release, but not its code: the whole app (which this test does not serve).
+        const archives = release.asked.filter((p) => p.endsWith('-code.tar.gz')).length;
+        await again.ask({ op: 'menu', id: 'updates' });
+        await expect.poll(() => release.asked.includes('whole-app.tar.gz'), { timeout: 60_000 }).toBe(true);
+        expect(release.asked.filter((p) => p.endsWith('-code.tar.gz')).length).toBe(archives);
+      } finally {
+        await again.quit();
+      }
     } finally {
-      await again.quit();
+      release.close();
     }
-  } finally {
-    release.close();
-  }
-});
+  });
+}
 
 test('started again on the same data, it gives the folder it was to open to the app already running, and goes; on other data it is another app (0136)', async () => {
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));

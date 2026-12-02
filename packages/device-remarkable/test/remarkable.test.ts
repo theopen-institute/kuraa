@@ -8,9 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { register, remarkable } from 'rmapi-js';
+import { pdfFile } from '@kuraa/format-pdf';
 import type { DeviceConnection, DeviceContext, DeviceHighlight, DeviceInk, MarkedPage } from '@kuraa/run-kit';
-import { remarkableDevice, TOP, type Remarkable } from '../src/index.js';
+import { originOf, remarkableDevice, TOP, type Remarkable } from '../src/index.js';
+import { pdfSummary } from './pdf-summary.js';
+import { COMMENTS, ORIGIN } from './sent-fixture.js';
 import { FakeCloud } from './fake-cloud.js';
+
+/** A PDF's text where it lies, as the host gives it: by the PDF format's layout. */
+const pdfText = (pdf: Uint8Array) => pdfFile.layout!(pdf);
 
 const PDF = new TextEncoder().encode('%PDF-1.4\n% a document of the test’s own\n%%EOF\n');
 
@@ -37,7 +43,7 @@ describe('reMarkable, as a device (0181)', () => {
   beforeEach(async () => {
     cloud = await new FakeCloud().start();
     dir = mkdtempSync(join(tmpdir(), 'kuraa-rm-'));
-    ctx = { cacheDir: dir, log: () => {} };
+    ctx = { cacheDir: dir, log: () => {}, pdfText };
   });
   afterEach(async () => {
     for (const c of opened.splice(0)) c.close();
@@ -109,6 +115,35 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.send!.file({ id: mine.id, version: mine.hash, name: 'My own notes', folder: [] })).rejects.toThrow(/no longer in the Kuraa folder/);
   });
 
+  // Since 0242 (run contract 2.0) the component writes where a document came from and draws its comments into it, not
+  // the host. What it sends is the PDF the host made before, annotation by annotation (field-note-sent-before.json: the
+  // host's withOrigin and withComments, summarised by pdfSummary, at the commit before they moved).
+  it('writes where it came from and draws its comments into what it sends: the PDF the host made before; and says where each sent came from', async () => {
+    const field = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));
+    const before = JSON.parse(readFileSync(new URL('./fixtures/field-note-sent-before.json', import.meta.url), 'utf8')) as { inMargin: number; atEnd: number; pdf: unknown };
+    const c = await open();
+    const sent = await c.send!.send(field, 'pdf', 'Field Note (with comments)', ['Fieldwork'], { origin: ORIGIN, comments: COMMENTS });
+    expect([sent.inMargin, sent.atEnd]).toEqual([before.inMargin, before.atEnd]);
+    const there = await c.send!.file(sent);
+    expect(await pdfSummary(there)).toEqual(before.pdf);
+    expect(await originOf(there)).toEqual(ORIGIN);
+    // Sent with no comments: where it came from alone, the rest as rendered; with neither, as it was.
+    const plain = await c.send!.send(field, 'pdf', 'Field Note', ['Fieldwork'], { origin: ORIGIN });
+    expect([plain.inMargin, plain.atEnd]).toEqual([undefined, undefined]);
+    expect(await originOf(await c.send!.file(plain))).toEqual(ORIGIN);
+    const bare = await c.send!.send(field, 'pdf', 'Field Note bare', ['Fieldwork']);
+    expect(Buffer.from(await c.send!.file(bare)).equals(Buffer.from(field))).toBe(true);
+    // Where each came from, read from what is there (and remembered: once for each), by any computer paired.
+    const listed = await c.send!.sent();
+    const byName = (l: { name: string; origin?: unknown }[]) => l.map((x) => [x.name, x.origin]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    expect(byName(listed)).toEqual([['Field Note', ORIGIN], ['Field Note (with comments)', ORIGIN], ['Field Note bare', null]]);
+    const octx = { ...ctx, cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-rm-other-')) };
+    cloud.codes.add('qrstuvwx');
+    const other = device().open((await device().pair('qrstuvwx', octx)).credential, octx);
+    opened.push(other);
+    expect(byName(await other.send!.sent())).toEqual(byName(listed));
+  });
+
   it('finds its folder again where the one remembered is gone, and makes it where there is none', async () => {
     const c = await open();
     await c.send!.send(PDF, 'pdf', 'One', []);
@@ -149,7 +184,7 @@ describe('reMarkable, as a device (0181)', () => {
     // Another computer, with nothing kept: every item's metadata read, one of them never answered the first time.
     const other = mkdtempSync(join(tmpdir(), 'kuraa-rm-other-'));
     try {
-      const octx = { cacheDir: other, log: () => {} };
+      const octx = { cacheDir: other, log: () => {}, pdfText };
       cloud.codes.add('qrstuvwx');
       const fresh = device().open((await device().pair('qrstuvwx', octx)).credential, octx);
       opened.push(fresh);
@@ -189,8 +224,13 @@ describe('reMarkable, as a device (0181)', () => {
     const ink = first.marks.filter((m): m is DeviceInk => m.kind === 'ink');
     expect(ink.map((m) => [m.box && Math.round(m.box.x), m.box && Math.round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[-178, 514, 1], [97, 450, 1], [219, 238, 10], [226, 407, 2]]);
     for (const m of ink) expect(m.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+" width="[\d.]+" height="[\d.]+">(<path d="[ML\d. -]+" fill="none" stroke="#[0-9a-f]{6}" stroke-width="[\d.]+" stroke-linecap="round" stroke-linejoin="round"( stroke-opacity="0.4")?\/>)+<\/svg>$/);
+    // Each placed by the words of the page it is on (0242: the component's, the PDF's text read by the host's PDF
+    // format): what the owner said they marked, an underline and a circle, and the note and arrow beside their lines.
+    expect(ink.map((m) => m.about?.how)).toEqual(['over', 'over', 'beside', 'beside']);
+    expect(ink.slice(0, 2).map((m) => m.about?.text)).toEqual(['who had been helped before spoke', 'and some']);
+    expect(ink[3]!.about?.text).toBe('Café owners, fishermen and retired teachers all described the same sequence: the warning that');
     // On the added page, all of it written after the page had typed text: anchored to the text, so drawn, not placed.
-    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null)).toBe(true);
+    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null && m.about === undefined)).toBe(true);
     expect(added.marks.length).toBeGreaterThan(0);
     // Each by the page's id and the first fragment's or stroke's own, which never change.
     const marks = [...first.marks, ...added.marks];
@@ -211,11 +251,21 @@ describe('reMarkable, as a device (0181)', () => {
     // What was sent is not among them, nor is a notebook among what was sent.
     expect((await c.send!.sent()).map((s) => s.name)).toEqual(['Ours']);
     const taken = await c.captures!.take(notebooks[0]!, 'Notebook 3.md.files');
-    // Each drawing as wide as it was on the page, and no figure (no caption): its title says what it is.
-    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=(\d+)%\}\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-2\.svg> "Handwriting"\)\{width=(\d+)%\}\n$/);
-    const [, first, second] = /width=(\d+)%[^]*width=(\d+)%/.exec(taken.markdown)!;
-    expect(Number(first)).toBeGreaterThan(Number(second) * 3);
-    expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml'], ['page-1-2.svg', 'image/svg+xml']]);
+    // The handwriting one drawing, across the page's text as the text is across the page here, and no figure (no
+    // caption): its title says what it is. Its two groups, both anchored to the text's end, drawn where they were
+    // (0233): "text", a group of its own written after the rest, on the first line to the right of "handwritten", not
+    // under the rest.
+    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=100%\}\n$/);
+    expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml']]);
+    const svg = new TextDecoder().decode(taken.files[0]!.bytes);
+    const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!;
+    // The text is from -468 to 468 (x from the page's middle); the ink, its anchor's origin added, from -451 (under
+    // the text's start) to 476, a little past its right edge, which widens the drawing that much.
+    expect(Number(w)).toBeCloseTo(468 + 476 + 12, -1);
+    expect(Number(h)).toBeCloseTo(190 - 67 + 24, -1);
+    // Where it was across the page: its leftmost point just right of the text's start (the drawing's left edge, -468).
+    const xs = [...svg.matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1]));
+    expect(Math.min(...xs)).toBeCloseTo(-451 + 468, -1);
     for (const f of taken.files) expect(new TextDecoder().decode(f.bytes)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>(<path [^>]+\/>)+<\/svg>$/);
     // Taking a document Kuraa sent as a notebook is refused.
     const ours = (await c.send!.sent())[0]!;
@@ -260,12 +310,18 @@ describe('reMarkable, as a device (0181)', () => {
       ['heading', 'One item', null], ['numbered', 'Item', 1], ['numbered', 'Another', 2], ['numbered', 'Third', 3],
     ]);
     const drawings = blocks.filter((b) => b.kind === 'drawing');
-    expect(drawings).toHaveLength(2);
+    expect(drawings).toHaveLength(1);
     for (const d of drawings) if (d.kind === 'drawing') expect(d.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     // Something in the trash, or gone, is not opened, in words.
     await expect(c.library!.open(binned.id)).rejects.toThrow(/no longer in your reMarkable’s library/);
     await expect(c.library!.open('nothing')).rejects.toThrow(/no longer in your reMarkable’s library/);
-    // Browsing writes nothing.
+    // A notebook anywhere, found by its id to bring in or link (0233): its folders from the library's top, and taken
+    // as one in the Kuraa folder is. A PDF, one in the trash, or one gone: none.
+    const found = await c.captures!.find!(by('Notebook 3')!.id);
+    expect(found).toMatchObject({ name: 'Notebook 3', folder: ['Books'] });
+    expect((await c.captures!.take(found!, 'Notebook 3.md.files')).markdown).toMatch(/^# One item\n\n1\. Item\n/);
+    for (const none of [inBooks.id, binned.id, inOld.id, 'nothing']) expect(await c.captures!.find!(none)).toBeNull();
+    // Browsing, and finding, write nothing.
     expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
   });
 

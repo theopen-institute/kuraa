@@ -18,6 +18,9 @@
 //
 // One app runs on one data folder: started again, it brings the first one's
 // window forward, opens there the folder it was given (--open), and goes (0136).
+//
+// Kept in the menu bar (0244, tray.rs), closing the window hides it and the hub
+// runs on, until Quit; `Kuraa --background` (at login) starts with the window hidden.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
@@ -28,12 +31,14 @@ mod shell;
 mod spelling;
 mod strings;
 mod testing;
+mod tray;
 mod updates;
 
 use host::Host;
 use serde_json::{json, Value};
 use shell::{Shared, Shell};
 use std::sync::atomic::Ordering;
+use std::time::Instant;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, RunEvent, Theme, WebviewUrl, WebviewWindowBuilder};
 
@@ -60,8 +65,6 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // The version it says is the code's; its native addons are always the shell's.
     let mut env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_NATIVE_DIR", code::native_dir(app).to_string_lossy().to_string())];
-    // Answered hello: code downloaded that stops before it has is not run again.
-    let answered = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let git = resources.join("git");
     if git.exists() {
         env.push(("KURAA_GIT_DIR", git.to_string_lossy().to_string()));
@@ -85,19 +88,31 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     let on_exit = {
         let app = app.clone();
         let shell = shell.clone();
-        let answered = answered.clone();
         move |how: String| {
             if shell.host.get().is_some_and(|h| h.quitting.load(Ordering::SeqCst)) {
                 return;
             }
-            if !answered.load(Ordering::SeqCst) && code::running(&app).downloaded() {
-                return not_started(&app, &format!("it stopped: {how}"));
-            }
+            // Stopped on trial (0145): code downloaded gives way to the app's own; the app's own looks for a fix.
+            let look = match shell.trial.failed(code::running(&app).downloaded(), Instant::now()) {
+                code::Failed::RunOwn => return not_started(&app, &format!("it stopped: {how}")),
+                code::Failed::LookNow => true,
+                code::Failed::Say => false,
+            };
             // It stopped without being asked: say so, and how, in the log too (Help › Show Log File), and go (what it wrote is saved).
             shell::log(&app, format!("[tauri] the host stopped unexpectedly ({how})"));
             shell.stopped.store(true, Ordering::SeqCst);
+            // The app's own code stopped as it started: a release that fixes it is looked for, and downloaded, while
+            // that is said, and before the app goes, which puts it in place (else it would stop again at every start,
+            // each time before the first look, a minute in).
+            let looking = look.then(|| {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { look_now(&app).await })
+            });
             tauri::async_runtime::spawn(async move {
                 shell::error_box(&app, strings::errors::HOST_STOPPED, strings::errors::HOST_STOPPED_DETAIL).await;
+                if let Some(looking) = looking {
+                    let _ = looking.await;
+                }
                 app.exit(1);
             });
         }
@@ -112,10 +127,10 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn(async move {
         let hello = match host.ask("hello", json!({})).await {
             Ok(h) => h,
-            Err(e) if code::running(&app).downloaded() => return not_started(&app, &e),
+            Err(e) if failed_to_start(&app, &e) => return,
             Err(e) => return shell::error_box(&app, "Kuraa", &e).await,
         };
-        answered.store(true, Ordering::SeqCst);
+        shell.trial.answered(Instant::now());
         shell.set_log(hello["log"].as_str().map(Into::into), hello["home"].as_str().map(Into::into));
         let text = |k: &str| hello.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from);
         let shown = if let Some(folder) = text("open") {
@@ -144,7 +159,37 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Code downloaded did not start (0145): marked bad, and the app starts again with the code it carries.
+/// The host's hello, or its hub's start, failed: true if the app starts again (code downloaded, on trial, did not
+/// start: 0145); else the caller says what failed, and if the app's own code failed as it started, a release that
+/// fixes it is looked for meanwhile.
+pub fn failed_to_start(app: &AppHandle, why: &str) -> bool {
+    let shell = app.state::<Shared>().inner().clone();
+    match shell.trial.failed(code::running(app).downloaded(), Instant::now()) {
+        code::Failed::RunOwn => {
+            not_started(app, why);
+            true
+        }
+        code::Failed::LookNow => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { look_now(&app).await });
+            false
+        }
+        code::Failed::Say => false,
+    }
+}
+
+/// Look for an update now, and wait while it is looked for and downloaded (a few minutes at most).
+async fn look_now(app: &AppHandle) {
+    if updates::why_not(app).is_some() {
+        return;
+    }
+    shell::log(app, "[updates] Kuraa did not start: looking for a release that fixes it");
+    let shell = app.state::<Shared>().inner().clone();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5 * 60), shell.updates.look_now(app)).await;
+}
+
+/// Code downloaded did not start (0145): it stopped, or its hello or its hub's start failed, while on trial (code.rs,
+/// `Trial`). Marked bad, and the app starts again with the code it carries.
 /// Once: the host stopping and its hello failing both say so, often together, and each started the app again, so two
 /// copies started (one then giving way to the other, 0136) and a test attached to the one that went (seen on Windows).
 fn not_started(app: &AppHandle, why: &str) {
@@ -234,6 +279,9 @@ fn main() {
     // Tests run the app out of sight: its windows never shown, and on a Mac out of the Dock, never coming to the front.
     let hidden = std::env::var("KURAA_HIDDEN_WINDOWS").is_ok_and(|v| v == "1");
     let shell = Shell::new(hidden);
+    // Kept in the menu bar (0244): whether, and whether the window starts hidden (at login, or restarted so).
+    let menu_bar = tray::MenuBar::load(hidden);
+    let background = menu_bar.starts_hidden(&std::env::args().collect::<Vec<_>>());
     let mut context = tauri::generate_context!();
     // One app on one data folder (0136): a second launch started a second hub on the same list of workspaces, the
     // same folders and this device's identity. It hands what it was to open to the first and goes (Tauri's
@@ -256,7 +304,10 @@ fn main() {
         .plugin(tauri_plugin_single_instance::Builder::new().dbus_id(name).callback(shell::second_launch).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Open at login (0244): in the menu bar alone.
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![tray::BACKGROUND])))
         .manage(shell.clone())
+        .manage(menu_bar)
         .invoke_handler(tauri::generate_handler![
             bridge::open_folder,
             bridge::join,
@@ -282,6 +333,9 @@ fn main() {
             if hidden {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
+            if background {
+                tray::started_hidden(app.handle());
+            }
             spelling::check_as_you_type();
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -299,7 +353,7 @@ fn main() {
                 .title("Kuraa")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(640.0, 480.0)
-                .visible(!hidden)
+                .visible(!hidden && !background)
                 .devtools(true)
                 .initialization_script(shell::BRIDGE_JS)
                 // Files dropped on the page are the page's (images into the editor), not the shell's.
@@ -321,7 +375,7 @@ fn main() {
                 })
                 .on_page_load(move |w, payload| match payload.event() {
                     PageLoadEvent::Started => loading.page_loading(),
-                    PageLoadEvent::Finished => loading.page_loaded(w.app_handle()),
+                    PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
                 })
                 .on_download(move |_, event| download(&downloads, event))
                 .build()?;
@@ -329,6 +383,7 @@ fn main() {
             let dark = window.theme().map(|t| t == Theme::Dark).unwrap_or(false);
             let _ = window.set_background_color(Some(if dark { (0x17, 0x17, 0x16, 0xff).into() } else { (0xfb, 0xfa, 0xf8, 0xff).into() }));
             testing::start(app.handle());
+            tray::start(app.handle());
             if let Err(e) = start_host(app.handle()) {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
@@ -368,12 +423,23 @@ fn main() {
                 app.exit(code.unwrap_or(0));
             });
         }
-        // Closing the window quits the app, the window staying, saying so, while the host stops (0131).
+        // Closing the window quits the app, the window staying, saying so, while the host stops (0131); kept in the
+        // menu bar, it hides instead, the hub running on (0244). Closed again while quitting: as Quit Now.
         RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if label == "main" => {
             let shell = app.state::<Shared>().inner().clone();
             if !shell.stopped.load(Ordering::SeqCst) {
                 api.prevent_close();
-                app.exit(0);
+                if shell.quitting.load(Ordering::SeqCst) || !tray::hide_instead(app) {
+                    app.exit(0);
+                }
+            }
+        }
+        // The Dock's icon clicked, or the app opened again from the Finder, its window hidden (0244): shown.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { has_visible_windows: false, .. } => {
+            let shell = app.state::<Shared>().inner().clone();
+            if !shell.quitting.load(Ordering::SeqCst) {
+                tray::show_window(app);
             }
         }
         RunEvent::Exit => {

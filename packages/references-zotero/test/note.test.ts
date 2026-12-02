@@ -2,7 +2,7 @@
 // Zotero's editor saves them (schema versions 8 to 10), read and written again
 // unchanged; what one side cannot hold said, never written as the nearest thing.
 import { describe, expect, it } from 'vitest';
-import { markdownToNote, noteToMarkdown, roundTrip, type NoteWriting } from '../src/note.js';
+import { markdownToNote, noteToMarkdown, OLDER_EDITOR, roundTrip, type NoteWriting } from '../src/note.js';
 
 const enc = (v: unknown) => encodeURIComponent(JSON.stringify(v));
 const HALL = 'http://zotero.org/users/1/items/HALL0001';
@@ -93,7 +93,6 @@ describe('a Zotero note as Markdown', () => {
       ['<div data-schema-version="9"><table><tbody><tr><td colspan="2"><p>x</p></td></tr></tbody></table></div>', 'merged table cells'],
       ['<div data-schema-version="9"><p><img src="https://example.org/map.png" alt="a map"></p></div>', 'an image that is not one of its own attachments'],
       [`<div data-schema-version="9"><p><span class="citation" data-citation="${enc({ citationItems: [{ uris: ['http://zotero.org/users/1/items/GONE0001'] }], properties: {} })}">(Gone, 2001)</span></p></div>`, 'a citation of an item none of your libraries has'],
-      ['<p>A note from before Zotero 6</p>', 'a note written by an older editor of Zotero’s'],
       ['<div data-schema-version="11"><p>From a later Zotero</p></div>', 'a note saved by a version of Zotero’s editor this does not know (11)'],
     ];
     for (const [html, why] of cases) {
@@ -102,6 +101,32 @@ describe('a Zotero note as Markdown', () => {
     }
     // A citation of an item not known is kept as the text Zotero shows, not dropped.
     expect(noteToMarkdown(cases[4]![0], keyOf).markdown).toContain('(Gone, 2001)');
+  });
+
+  it('takes a note from an older editor of Zotero’s as one that goes both ways, its form written as Zotero writes notes now, as Zotero itself does once it is edited (0234)', () => {
+    // As Zotero 5 kept a note brought in from Evernote: no schema version, divs for paragraphs, bold by its style.
+    const html = '<div class="zotero-note znv1"><div><strong>Reading notes</strong></div>\n<div> </div>\n'
+      + '<div><span style="font-weight: bold;">## 1 - Everything you need to know</span></div>\n'
+      + '<div>Story of <span style="font-style: italic;">Niklas Luhmann</span>.</div>\n'
+      + '<ol>\n<li>\n<div>Make fleeting notes.</div>\n</li>\n</ol>\n'
+      + '<div><div class="csl-bib-body" style="margin-left: 2em; text-indent: -2em;"><div class="csl-entry">Latour, Bruno. “Visualization and Cognition.” <em>Knowledge and Society</em> 6 (1986).</div></div></div></div>';
+    const read = noteToMarkdown(html, keyOf);
+    expect(read.lost).toEqual([OLDER_EDITOR]);
+    expect(read.markdown).toContain('**## 1 - Everything you need to know**');
+    expect(read.markdown).toContain('Story of *Niklas Luhmann*.');
+    expect(roundTrip(html, keyOf, w)).toMatchObject({ same: true, why: [] });
+    const written = markdownToNote(read.markdown, w).html;
+    expect(written).toMatch(/^<div data-schema-version="\d+">/);
+    expect(written).toContain('<p><strong>## 1 - Everything you need to know</strong></p>');
+    expect(written).toContain('<p>Latour, Bruno. “Visualization and Cognition.” <em>Knowledge and Society</em> 6 (1986).</p>');
+    // Bold by a weight below bold is not bold.
+    expect(noteToMarkdown('<div data-schema-version="9"><p><span style="font-weight: 400">plain</span></p></div>', keyOf).markdown).toBe('plain\n');
+  });
+
+  it('takes an empty note (one just started, 0239) as nothing, from no editor older or newer: it loses nothing, and goes both ways', () => {
+    expect(noteToMarkdown('', keyOf)).toMatchObject({ markdown: '', lost: [] });
+    expect(roundTrip('', keyOf, w)).toMatchObject({ same: true, why: [] });
+    expect(markdownToNote('', w).html).toBe('');
   });
 
   it('keeps its own images, by their attachments’ keys and sizes, shown where it is told, and back the same', () => {

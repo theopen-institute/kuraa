@@ -8,7 +8,7 @@
 // someone out, and everyone is told; not the owner, who hands the role on first),
 // and, where the host allows it, Remove this device from this workspace (local:
 // this computer stops syncing it and takes it off its list; its folder stays, and
-// no one is told). Its name is
+// no one is told). Its branch and version are not shown here (0230). Its name is
 // the section's heading, renamed there (SettingsWindow, 0061). Which components
 // it uses (its features, and their settings; its online copy) is in Settings ›
 // Components, in its Workspace column (0095). Each of these is done at once,
@@ -77,14 +77,13 @@ async function leave() {
       <div v-show="!member" class="workspace-main">
       <DevicesSection :api="api" @invite="emit('invite')" @open="(w) => (member = w)" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
-      <details class="settings-part menu-details">
-        <summary>{{ S.common.details }}</summary>
-        <span class="menu-facts" data-testid="workspace-details">{{ S.menu.workspaceDetails(workspace.branch, workspace.head?.slice(0, 7) ?? null) }}</span>
-      </details>
       <section v-if="me || canRemove" class="settings-part settings-danger">
+        <!-- The owner's Leave is greyed out; why, and what to do, sits on its line (0230). -->
         <div v-if="me" class="pref-row leave-row">
-          <span><button type="button" class="danger" :disabled="me.role === 'owner' || leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" /></span>
-          <span v-if="me.role === 'owner'" class="pref-note">{{ S.menu.leaveOwner }}</span>
+          <span class="leave-line">
+            <button type="button" class="danger" :disabled="me.role === 'owner' || leaving" :title="me.role === 'owner' ? S.menu.leaveOwnerTitle : S.menu.leaveTitle" :aria-describedby="me.role === 'owner' ? 'leave-owner-note' : undefined" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
+            <span v-if="me.role === 'owner'" id="leave-owner-note" class="pref-note leave-owner" :title="S.menu.leaveOwnerTitle" data-testid="leave-owner">{{ S.menu.leaveOwner }}</span>
+          </span>
         </div>
         <div v-if="canRemove" class="pref-row leave-row">
           <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
@@ -99,4 +98,6 @@ async function leave() {
 
 <style scoped>
 .leave-row { display: grid; gap: var(--sp-4); justify-items: start; }
+.leave-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-8); row-gap: var(--sp-4); }
+.leave-owner::before { content: '← ' / ''; }
 </style>

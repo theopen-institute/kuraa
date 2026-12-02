@@ -96,6 +96,13 @@ describe('a drawing, checked', () => {
     expect(refused('<svg><rect style="background:url(https://example.com/x)"/></svg>')).toMatch(/outside it/);
     expect(ok('<svg><image href="data:image/png;base64,iVBORw0KGgo="/></svg>')).toContain('data:image/png');
     expect(refused('<svg><image href="data:image/svg+xml;base64,PHN2Zy8+"/></svg>')).toMatch(/outside it/);
+    // The other functions that load what a string names, or show another element (0243).
+    expect(refused('<svg><rect style="fill:image-set(\'https://example.com/a.png\' 1x)"/></svg>')).toMatch(/outside it/);
+    expect(refused('<svg><rect style="fill:-webkit-image-set(\'a.png\' 1x)"/></svg>')).toMatch(/outside it/);
+    expect(refused('<svg><rect style="fill:src(\'https://example.com/a.png\')"/></svg>')).toMatch(/outside it/);
+    expect(refused('<svg><rect style="fill:-moz-element(#app)"/></svg>')).toMatch(/outside it/);
+    expect(refused('<svg><rect fill="image(\'a.png\')"/></svg>')).toMatch(/outside it/);
+    expect(ok('<svg><rect style="fill:url(#g)"/></svg>')).toContain('url(#');
   });
 
   it('refuses styles for anything but itself', () => {

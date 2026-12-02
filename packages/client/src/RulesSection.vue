@@ -14,6 +14,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
+import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 
@@ -21,8 +22,8 @@ const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
 const rules = shallowRef<RulesInfo | null>(null);
 const people = shallowRef<PeopleInfo | null>(null);
-const busy = ref(false);
-const error = shallowRef<unknown>(null);
+// Busy while something is done, what went wrong said, the rules read again after (actions.ts).
+const { busy, error, act } = useAction(load);
 
 async function load() {
   try {
@@ -34,19 +35,6 @@ async function load() {
   }
 }
 onMounted(load);
-
-async function act(fn: () => Promise<unknown>) {
-  busy.value = true;
-  error.value = null;
-  try {
-    await fn();
-    await load();
-  } catch (e) {
-    error.value = e;
-  } finally {
-    busy.value = false;
-  }
-}
 
 /** Everyone a rule may name: the admins, each group, each person. */
 const choices = computed(() => [
@@ -106,7 +94,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     </form>
 
 
-    <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
+    <h3 class="rules-permissions">{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
     <!-- Every permission (0069): the whole workspace's first, then by path; each changed in its Permissions… -->
     <ul class="menu-devices permissions-list" data-testid="permission-list">
       <li data-testid="permission:*">
@@ -140,3 +128,8 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
     <ErrorBanner v-if="error" :error="error" inline />
   </section>
 </template>
+
+<style scoped>
+/* Groups and Permissions, one section, divided as the settings' parts are (0230). */
+.rules-permissions { border-top: 1px solid var(--border); padding-top: var(--sp-12); margin-top: var(--sp-4); }
+</style>

@@ -311,6 +311,9 @@ export async function startTheme(hostThemes: () => Promise<NamedTheme[]>, fonts:
   } catch {
     return;
   }
+  // Another chosen while the host was asked (or this one changed): that choice stands.
+  const still = chosenTheme();
+  if (still?.from !== 'host' || still.id !== chosen.id || JSON.stringify(still.theme) !== JSON.stringify(chosen.theme)) return;
   const now = offered.find((t) => t.id === chosen.id);
   if (!now || themeProblem(now.theme) !== null) chooseTheme(null);
   else if (JSON.stringify(now.theme) !== JSON.stringify(chosen.theme)) chooseTheme({ ...chosen, theme: now.theme });

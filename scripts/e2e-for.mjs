@@ -10,7 +10,9 @@
 // A file defining no other id leads to the specs AREAS names for its package (the host, the formats:
 // packages without ids of their own), else to what its package's other files lead to, unless that
 // is more than COMMON specs; a change that touches everything that way (a stylesheet, the shell)
-// leads to SMOKE. A spec leads to itself; the specs' shared setup (tests/e2e's other files,
+// leads to SMOKE. A source file may name its specs itself, where its ids do not lead to them (it
+// defines none: the page alone), in a comment line `// Browser specs: composition.spec.ts, …`.
+// A spec leads to itself; the specs' shared setup (tests/e2e's other files,
 // playwright.config.ts) to every spec. It is a choice for working, not a proof: CI runs them all.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
@@ -110,6 +112,12 @@ function changedFiles() {
   return [...new Set([...lines(git('diff', '--name-only', base)), ...lines(git('ls-files', '--others', '--exclude-standard'))])];
 }
 
+/** The specs a source file names itself (`// Browser specs: a.spec.ts, b.spec.ts`). */
+function named(text) {
+  const m = /^\s*\/\/ Browser specs?: (.+)$/m.exec(text);
+  return m ? [...m[1].matchAll(/([\w-]+)\.spec\.ts/g)].map((x) => x[1]).filter((s) => specs.includes(s)) : [];
+}
+
 /** The specs a changed file leads to, and why. */
 function choose(path) {
   const spec = path.match(/^tests\/e2e\/([^/]+)\.spec\.ts$/)?.[1];
@@ -120,6 +128,8 @@ function choose(path) {
   let exists = true;
   try { statSync(join(ROOT, path)); } catch { exists = false; }
   const own = exists ? defined(read(path)) : new Set();
+  const itself = exists ? named(read(path)) : [];
+  if (itself.length) return { specs: [...new Set([...itself, ...specsFor(own)])], why: 'the specs it names' };
   const byOwn = specsFor(own);
   if (byOwn.length) {
     const ids = telling(own);

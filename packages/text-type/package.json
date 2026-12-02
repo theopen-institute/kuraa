@@ -1,0 +1,33 @@
+{
+  "name": "@kuraa/text-type",
+  "version": "1.0.0",
+  "description": "A Kuraa document type of lines, whose round trip is exact: what the text format is built on, and what a component makes the type of its own files with.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs text-type"
+  },
+  "peerDependencies": {
+    "prosemirror-model": "^1.25.13"
+  },
+  "devDependencies": {
+    "@kuraa/kernel": "workspace:*",
+    "prosemirror-model": "^1.25.13"
+  }
+}

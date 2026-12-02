@@ -1,0 +1,126 @@
+// Files shown as they are (0198: a PDF, App.vue's): which those are, how each is drawn by its type's view with a layer
+// for features over it, and a search match brought into view in one once it offers its places (0213).
+import type { ComputedRef } from 'vue';
+import type { ShownType } from '@kuraa/kernel';
+import type { FilePlaces, FormatView } from '@kuraa/editor-kit';
+import type { HostApi, TreeFile } from './api.js';
+import { matchInShown, type MatchTarget } from './docActions.js';
+import { cachedMount, keepMount } from './mountCache.js';
+
+export interface ShownFilesContext {
+  api: () => HostApi;
+  /** The shown types that are on at the host and that this client has a view for (formats.ts). */
+  shownTypes: ComputedRef<ShownType[]>;
+  /** Each type's view, by its id. */
+  views: () => Record<string, FormatView>;
+  /** A file of the list, as shown, by path; and every file the host has, a document's own among them. */
+  fileAt: (p: string | null) => TreeFile | null;
+  files: () => TreeFile[];
+  /** What a file is called: its title, or its filename. */
+  nameOf: (p: string) => string;
+  /** Who is looking, as a type's service in the host is asked. */
+  person: () => { name: string; email: string; color?: string };
+  /** Where a tab left its shown file, and where it is now, kept with the tab (0214). */
+  placeOf: (tab: string) => unknown;
+  keepPlace: (tab: string, place: unknown) => void;
+  /** Each feature in use that acts on such a file, started on it; its stop. */
+  startFeatures: (p: string, type: string, places: FilePlaces, layer: HTMLElement) => () => void;
+}
+
+export function useShownFiles(ctx: ShownFilesContext) {
+  /** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
+  const shownPlaces = new Map<string, FilePlaces>();
+  /** A match to bring into view in a shown file once its view offers its places (it is still loading). */
+  const shownMatches = new Map<string, MatchTarget>();
+  const shownKey = (p: string) => `${ctx.api().baseUrl}|${p}`;
+  /** How long a match brought into view in a shown file stays marked. */
+  const MATCH_MARKED_MS = 2500;
+  let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
+  /**
+   * A search match brought into view in a shown file, by its place in the file's text (the text search found it in),
+   * and marked a moment (under search's layer).
+   */
+  function revealInShown(places: FilePlaces, target: MatchTarget) {
+    const at = matchInShown(places.text, target);
+    if (!at) return;
+    places.reveal(at.from);
+    if (matchMarked) {
+      clearTimeout(matchMarked.timer);
+      matchMarked.places.mark('search', []);
+    }
+    places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', title: target.query }]);
+    matchMarked = { places, timer: setTimeout(() => {
+      places.mark('search', []);
+      matchMarked = null;
+    }, MATCH_MARKED_MS) };
+  }
+  /** A search match in a shown file opened: brought into view now if its view offers its places, else once it does. */
+  function revealMatch(p: string, target: MatchTarget) {
+    const key = shownKey(p);
+    const places = shownPlaces.get(key);
+    if (places) revealInShown(places, target);
+    else {
+      shownMatches.clear();
+      shownMatches.set(key, target);
+    }
+  }
+
+  /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
+  const shownAt = (p: string | null): ShownType | undefined => {
+    // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
+    const id = (ctx.fileAt(p) ?? (p ? ctx.files().find((f) => f.path === p && f.of) : undefined))?.type;
+    return id ? ctx.shownTypes.value.find((t) => t.id === id) : undefined;
+  };
+  /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
+  const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
+  function shownMountOf(p: string, t: ShownType, tab: string | null) {
+    const key = `${ctx.api().baseUrl}|${t.id}|${p}|${tab ?? ''}`;
+    let m = cachedMount(shownMounts, key);
+    if (!m) {
+      const view = ctx.views()[t.id]!;
+      const host = ctx.api();
+      m = (element) => {
+        // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
+        const own = document.createElement('div');
+        own.className = 'shown-file-view';
+        const layer = document.createElement('div');
+        layer.className = 'shown-file-layer';
+        layer.dataset.testid = 'shown-file-layer';
+        element.append(own, layer);
+        let stopFeatures: (() => void) | null = null;
+        let closed = false;
+        let offered: FilePlaces | null = null;
+        const placesKey = `${host.baseUrl}|${p}`;
+        const unmount = view.mount(own, {
+          path: p,
+          name: ctx.nameOf(p),
+          file: (o) => host.rawFile(p, o?.signal),
+          // Its type's service in the host, if it has one (0219), asked as the person looking.
+          request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: ctx.person() }),
+          // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
+          ...(tab ? { place: ctx.placeOf(tab), keep: (place: unknown) => ctx.keepPlace(tab, place) } : {}),
+          // Its places, once it names them: each feature in use that acts on such a file started on it.
+          offer: (places) => {
+            if (closed) return;
+            offered = places;
+            shownPlaces.set(placesKey, places);
+            // A search match it was opened at (0213), now that it can be found.
+            const match = shownMatches.get(placesKey);
+            shownMatches.delete(placesKey);
+            if (match) revealInShown(places, match);
+            if (!stopFeatures) stopFeatures = ctx.startFeatures(p, t.id, places, layer);
+          },
+        });
+        return () => {
+          closed = true;
+          stopFeatures?.();
+          unmount();
+          if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
+        };
+      };
+      keepMount(shownMounts, key, m);
+    }
+    return m;
+  }
+  return { shownAt, shownMountOf, revealMatch };
+}

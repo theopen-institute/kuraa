@@ -30,8 +30,8 @@ import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from '.
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
 import HelpTip from './HelpTip.vue';
+import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
@@ -40,14 +40,15 @@ import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { ActiveFeature, FeatureRelations } from './features.js';
+import type { DeviceOverrides } from './you.js';
 
 const props = defineProps<{
   hub: HubApi;
   api: HostApi;
   shell: Shell;
   settings: Settings;
-  /** Only on this device, for your name, email and colour, where your settings are kept in step (0205). */
-  youHere?: { on: string[]; toggle: (key: 'name' | 'email' | 'color' | 'editorsOff' | 'featuresHidden', on: boolean) => void } | null;
+  /** Your settings set differently on this device (0241), where your settings are kept in step (0205). */
+  youHere?: DeviceOverrides | null;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -62,6 +63,8 @@ const props = defineProps<{
   header: { view: EditorView; spec: HeaderSpec; version: number; hidden?: string[] } | null;
   /** The open document's editor is not ready yet. */
   opening: boolean;
+  /** The open document's live view (none while its editor opens it, or opens it again). */
+  documentView: () => EditorView | null;
   workspace: WorkspaceInfo | null;
   canRemoveWorkspace: boolean;
   editors: Record<string, FormatEditor>;
@@ -82,7 +85,8 @@ const emit = defineEmits<{
   close: [];
   /** The host's settings were applied: the page starts again with them. */
   saved: [];
-  saveSettings: [settings: Settings];
+  /** Your settings changed: those given, the rest as they are now. */
+  saveSettings: [settings: Partial<Settings>];
   editorsOff: [ids: string[]];
   renameWorkspace: [];
   removeWorkspace: [];
@@ -121,7 +125,8 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
 /** The section's heading, who it applies to, and what more there is to say of that, behind a (?) (0152). */
 const heading = computed((): { title: string; scope: string; help?: string } => {
   switch (section.value) {
-    case 'you': return { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
+    // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
+    case 'you': return props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
     case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
@@ -170,16 +175,15 @@ function thenClose(then: () => void) {
   void close(then);
 }
 
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => {
+function onEscape() {
   if (section.value === 'document' && documentPart.value?.escape()) return;
   if (host.value?.picking) return;
   void close();
-});
+}
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="settings-title" @mousedown.self="close()">
+  <ModalDialog labelledby="settings-title" @escape="onEscape" @backdrop="close()">
     <div class="modal preferences settings" data-testid="settings-window">
       <div class="settings-layout">
         <nav class="settings-nav" :aria-label="S.sections.label">
@@ -216,7 +220,7 @@ useDialog(root, () => {
             :here="youHere ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
           />
-          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" />
+          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" />
           <SettingsWorkspace
             v-show="section === 'workspace'"
             :api="api"
@@ -269,5 +273,5 @@ useDialog(root, () => {
         <button type="button" class="primary" :disabled="busy" data-testid="settings-close" @click="close()">{{ busy ? S.preferences.applying : S.common.done }}</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>

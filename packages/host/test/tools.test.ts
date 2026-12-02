@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DATA_MARKER, startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
-import type { ToolInfo } from '../src/tools.js';
+import { PassThrough } from 'node:stream';
+import { DEFAULT_POLICY, type Environment, type Tool } from '@kuraa/run-kit';
+import { ToolStore, type ToolInfo } from '../src/tools.js';
 
 const TOOLS = join(import.meta.dirname, 'fixtures/tools.mjs');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -235,6 +237,20 @@ describe('tools', () => {
     expect(calls().filter((c) => c.argv[0] === 'typeset')).toHaveLength(1);
   });
 
+  it('tries a part the workspace records that cannot be added once, not again at every render', async () => {
+    const dir = workspace({
+      'second.md': '# Second\n\nNEEDS-PDF-TOOL\n',
+      '.kuraa/fake-packages.json': '{ "packages": ["boxes", "nosuch-thing"] }\n',
+    });
+    const { api } = await host(dir);
+    await post(api, '/api/tools/download', { id: 'fakepdf' });
+    await until(api, (t) => t.state === 'ready');
+    expect((await render(api, 'latex.md')).state).toBe('done');
+    expect((await render(api, 'second.md')).state).toBe('done');
+    // The two asked for before the first render; the one not there not asked for again before the second.
+    expect(calls().filter((c) => c.argv[0] === 'fake-add').map((c) => c.argv)).toEqual([['fake-add', 'boxes', 'nosuch-thing']]);
+  });
+
   it('are removed once no render uses them', async () => {
     const dir = workspace({ 'slow.md': '# Slow\n\nNEEDS-PDF-TOOL SLOW\n' });
     const { running, api } = await host(dir);
@@ -252,5 +268,43 @@ describe('tools', () => {
     expect(readdirSync(data)).toEqual([]);
     // Documents still render, offering the download again.
     expect((await render(api, 'latex.md')).needs).toMatchObject({ tool: 'fakepdf' });
+  });
+});
+
+describe('an install', () => {
+  it('is stopped as the host closes: its installer is told while it starts, and ended once it runs (0045)', async () => {
+    let killed = false;
+    let told: AbortSignal | undefined;
+    let started!: () => void;
+    const starting = new Promise<void>((r) => (started = r));
+    const environment: Environment = {
+      id: 'stuck', label: 'stuck', sandboxed: true, check: async () => ({ available: true, message: '' }),
+      async start(req) {
+        told = req.signal;
+        const [stdout, stderr] = [new PassThrough(), new PassThrough()];
+        let exit!: (v: { code: number | null; signal: string | null }) => void;
+        const exited = new Promise<{ code: number | null; signal: string | null }>((r) => (exit = r));
+        started();
+        const view = { workspace: '/work', scratch: req.scratch, files: req.files, inside: (p: string) => p, outside: (p: string) => p };
+        // An installer that never finishes by itself.
+        return { stdin: new PassThrough(), stdout, stderr, view, interrupt() {}, kill() {
+          killed = true;
+          stdout.end();
+          stderr.end();
+          exit({ code: null, signal: 'SIGKILL' });
+        }, exited };
+      },
+    };
+    const tool: Tool = {
+      id: 'stuck-tool', label: 'Stuck', description: '', version: '1', downloadBytes: 1, architectures: ['x86_64'], inside: '/opt/stuck', path: () => [],
+      installer: { image: { containerfile: 'FROM x\n' }, files: {}, install: () => ({ argv: ['install'] }) },
+    };
+    const closing = new AbortController();
+    const done = ToolStore.at(temp('data')).install(tool, { environment, options: undefined, policy: DEFAULT_POLICY, arch: 'x86_64', log: () => undefined, signal: closing.signal });
+    await starting;
+    expect(told).toBe(closing.signal);
+    closing.abort();
+    expect(await done).toMatchObject({ ok: false, message: 'Stuck could not be downloaded: it was stopped: this host is closing.' });
+    expect(killed).toBe(true);
   });
 });

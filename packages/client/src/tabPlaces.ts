@@ -1,0 +1,190 @@
+// The panes and where you were in each tab, kept for you in this browser per workspace (0178, App.vue's): read as a
+// workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
+import { nextTick, onBeforeUnmount, watch, type Ref, type ShallowRef } from 'vue';
+import { browserStorage } from '@kuraa/feature-kit/client';
+import type { HostApi } from './api.js';
+import type { Place } from './Editor.vue';
+import * as L from './layout.js';
+
+/** The file this tab had open, per workspace, before the main area had panes: opened as the first tab, once. */
+const OPEN_KEY = 'kuraa:open-file';
+/** The main area's panes, per workspace, kept for you in this browser (0178). */
+const LAYOUT_KEY = 'kuraa:layout';
+
+/**
+ * Where you were in each tab (0178), by tab and what it showed (0192: a tab goes back to where it was): a document's
+ * place (its selection, and how far it was scrolled), or how far a folder's view was scrolled. Put back as the tab
+ * shows it again, in its pane, by Back, or after a reload; kept for you in this browser, per workspace, beside the
+ * panes.
+ */
+export type TabPlace = { editor?: Place; scroll?: number; shown?: unknown };
+const PLACES_KEY = 'kuraa:tab-places';
+
+export interface TabPlacesContext {
+  api: Readonly<Ref<HostApi>>;
+  /** The workspace chosen, whose panes these are. */
+  chosen: Readonly<Ref<string | null>>;
+  layout: ShallowRef<L.Layout>;
+  tabOf: (group: string) => L.Tab | null;
+  placeKey: (tab: string, t: L.TabTarget) => string;
+  placeKeyOf: (t: L.Tab | null) => string | null;
+  /** Each pane's live editor: asked to tell where it is before a rename moves its tab. */
+  paneEditors: () => Iterable<{ tellPlace: () => void }>;
+  /** New documents with no file yet (0097): not kept. */
+  drafts: Readonly<Ref<Set<string>>>;
+  /** Renames and moves made here that the host has not answered yet: kept as made. */
+  renaming: () => Iterable<{ from: string; to: string }>;
+  /** The panes were read as kept from before: the next file list closes the tabs of files gone since. */
+  layoutRestored: () => void;
+}
+
+export function useTabPlaces(ctx: TabPlacesContext) {
+  const { api, chosen, layout, tabOf, placeKey, placeKeyOf, drafts } = ctx;
+
+  let tabPlaces = new Map<string, TabPlace>();
+  function readPlaces(key: string): Map<string, TabPlace> {
+    try {
+      const kept = JSON.parse(browserStorage().local.get(key) ?? '{}') as Record<string, TabPlace>;
+      return new Map(Object.entries(kept));
+    } catch {
+      return new Map();
+    }
+  }
+  let placesTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A tab's place, as told; kept a moment later (only the tabs there still are). */
+  function keepPlace(key: string, place: TabPlace) {
+    tabPlaces.set(key, { ...tabPlaces.get(key), ...place });
+    clearTimeout(placesTimer);
+    placesUnsaved = true;
+    placesTimer = setTimeout(savePlaces, 400);
+  }
+  let placesUnsaved = false;
+  /** The tabs' places written for this browser: a moment after the last change, or at once as the page is left (0214). */
+  function savePlaces() {
+    clearTimeout(placesTimer);
+    if (!placesUnsaved || layoutOf !== layoutKey()) return;
+    placesUnsaved = false;
+    // Only for what the tabs there are show, or may go back or forward to.
+    const keys = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.flatMap((t) => [t, ...(t.back ?? []), ...(t.forward ?? [])].map((x) => placeKey(t.id, x)))));
+    for (const k of [...tabPlaces.keys()]) if (!keys.has(k)) tabPlaces.delete(k);
+    browserStorage().local.set(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`, JSON.stringify(Object.fromEntries(tabPlaces)));
+  }
+  // Left (reloaded, closed, hidden): what was kept a moment ago is not lost to the wait.
+  const placesOnHide = () => savePlaces();
+  window.addEventListener('pagehide', placesOnHide);
+  const placesOnHidden = () => {
+    if (document.visibilityState === 'hidden') savePlaces();
+  };
+  document.addEventListener('visibilitychange', placesOnHidden);
+  onBeforeUnmount(() => {
+    clearTimeout(placesTimer);
+    window.removeEventListener('pagehide', placesOnHide);
+    document.removeEventListener('visibilitychange', placesOnHidden);
+  });
+  /** A tab's place, as kept, by its key. */
+  const tabPlace = (key: string): TabPlace | undefined => tabPlaces.get(key);
+  /**
+   * The tabs follow a file or folder renamed or moved (L.renamed), and where the person was in each with them (kept by
+   * what the tab shows): the documents shown tell where they are first, as a renamed one's editor is a new one, opened
+   * where its tab says.
+   */
+  function followRename(from: string, to: string, skip?: (t: L.Tab) => boolean) {
+    const was = layout.value;
+    for (const e of ctx.paneEditors()) e.tellPlace();
+    layout.value = L.renamed(was, from, to, skip);
+    for (const m of L.movedTargets(was, layout.value)) {
+      const key = placeKey(m.tab, m.from);
+      const place = tabPlaces.get(key);
+      if (!place) continue;
+      tabPlaces.delete(key);
+      keepPlace(placeKey(m.tab, m.to), place);
+    }
+  }
+  /** A document's place to put back as its tab is shown: the focus with it only in the active pane, which is the one worked in. */
+  function placeOf(tab: L.Tab | null, active: boolean): Place | null {
+    const p = tab ? tabPlaces.get(placeKey(tab.id, tab))?.editor : undefined;
+    return p ? (active ? p : { ...p, focus: null }) : null;
+  }
+  /** A folder view's scroll put back as its tab is shown (0178): once what it shows is tall enough, or after a second and a half. */
+  function restoreFolderScroll(group: string, key: string) {
+    const want = tabPlaces.get(key)?.scroll;
+    if (!want) return;
+    const started = Date.now();
+    const tryIt = () => {
+      if (placeKeyOf(tabOf(group)) !== key) return;
+      const el = document.querySelector<HTMLElement>(`[data-group="${group}"] .folder-view`);
+      if (el && el.scrollHeight - el.clientHeight >= want) el.scrollTop = want;
+      else if (Date.now() - started < 1500) requestAnimationFrame(tryIt);
+      else if (el) el.scrollTop = want;
+    };
+    requestAnimationFrame(tryIt);
+  }
+  // A pane shows a folder's view: its scroll as it was.
+  watch(() => Object.values(layout.value.groups).map((g) => `${g.id}:${placeKeyOf(L.shownTab(g)) ?? ''}`).join('\n'), (now, was) => {
+    const before = new Set((was ?? '').split('\n'));
+    for (const line of now.split('\n')) {
+      if (before.has(line)) continue;
+      const at = line.indexOf(':');
+      const g = line.slice(0, at);
+      const key = line.slice(at + 1);
+      if (g && key && (tabOf(g)?.kind === 'folder' || tabOf(g)?.kind === 'page')) void nextTick(() => restoreFolderScroll(g, key));
+    }
+  }, { immediate: true });
+  /** A folder view scrolled: kept for its tab. */
+  function folderScrolled(group: string, e: Event) {
+    const el = e.target as HTMLElement | null;
+    const t = tabOf(group);
+    if (!el?.classList?.contains('folder-view') || (t?.kind !== 'folder' && t?.kind !== 'page')) return;
+    keepPlace(placeKey(t.id, t), { scroll: el.scrollTop });
+  }
+
+  // The panes, per workspace, kept for you in this browser (0178): a reload, or the app opened again, shows them as
+  // they were left. Before there were panes, a tab kept its open file: that is the first tab, once.
+  const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
+  /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
+  let layoutOf: string | null = null;
+  watch(api, () => {
+    const key = layoutKey();
+    let kept = L.parse(browserStorage().local.get(key));
+    if (!kept) {
+      const open = browserStorage().tab.get(`${OPEN_KEY}:${api.value.baseUrl}`);
+      kept = open ? L.single({ kind: 'file', path: open }) : L.single();
+    }
+    layout.value = kept;
+    layoutOf = key;
+    ctx.layoutRestored();
+    tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
+  }, { immediate: true });
+  // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is.
+  function keepLayout() {
+    if (layoutOf !== layoutKey()) return;
+    let kept = L.closeWhere(layout.value, (t) => t.kind === 'file' && drafts.value.has(t.path));
+    for (const m of ctx.renaming()) kept = L.renamed(kept, m.from, m.to);
+    browserStorage().local.set(layoutOf, JSON.stringify(kept));
+  }
+  /**
+   * A divider being dragged (`holdLayout(true)`): the panes kept once it is let go, not written at every move of the
+   * pointer; kept a moment after the last, should it never say it was let go.
+   */
+  let held = false;
+  let heldTimer: ReturnType<typeof setTimeout> | undefined;
+  watch([layout, drafts], () => {
+    clearTimeout(heldTimer);
+    if (held) heldTimer = setTimeout(keepLayout, 500);
+    else keepLayout();
+  });
+  function holdLayout(on: boolean) {
+    held = on;
+    if (on) return;
+    clearTimeout(heldTimer);
+    keepLayout();
+  }
+  onBeforeUnmount(() => clearTimeout(heldTimer));
+  /** The open workspace left (leaveWorkspace): the panes as they were stay kept for it; nothing is open until the next one's are read. */
+  function leaveLayout() {
+    layoutOf = null;
+    layout.value = L.single();
+  }
+
+  return { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout };
+}

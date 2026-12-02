@@ -1,4 +1,4 @@
-// pdf.js's worker module ships no types of its own; the host only hands it to pdf.js (pdf-text.ts).
+// pdf.js's worker module ships no types of its own; the format only hands it to pdf.js (text.ts).
 declare module 'pdfjs-dist/legacy/build/pdf.worker.mjs' {
   export const WorkerMessageHandler: unknown;
 }

@@ -17,6 +17,7 @@ import type { NamedStyle } from '@kuraa/feature-kit/theme';
 import type { FolderPurpose, Shell } from './shell.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
+import { useForApi } from './forApi.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
@@ -45,13 +46,7 @@ watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
 }, { immediate: true });
 
 /** The styles its owner added (0212, step 4), to say what they may do. */
-const styles = shallowRef<NamedStyle[]>([]);
-watch(() => props.api, (api) => {
-  styles.value = [];
-  api.styles().then((s) => {
-    if (api === props.api) styles.value = s;
-  }, () => undefined);
-}, { immediate: true });
+const { value: styles } = useForApi<NamedStyle[]>(() => props.api, (api) => api.styles(), () => []);
 
 /** Choosing a folder: the shell's own dialog, else the page's. */
 const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);
@@ -77,9 +72,9 @@ defineExpose({ picking });
   <div class="settings-host">
     <form :data-testid="canChangeSettings ? 'preferences' : undefined" novalidate @submit.prevent>
       <div v-if="error" class="components-error" role="alert" data-testid="pref-error">{{ error }}</div>
-      <section class="settings-part" data-testid="host-settings">
+      <div class="settings-cards" data-testid="host-settings">
         <p v-if="!canChangeSettings" class="pref-note" data-testid="settings-owner-off">{{ ownerOff ?? S.preferences.notYours }}</p>
-        <fieldset v-if="!canChangeSettings && allows" class="pref-group" data-testid="host-allows">
+        <fieldset v-if="!canChangeSettings && allows" class="settings-part pref-group" data-testid="host-allows">
           <legend>{{ S.preferences.allows }}</legend>
           <ul class="host-allows">
             <li data-testid="host-allows-run">{{ allows.runCode ? S.preferences.allowsRun(allows.environment?.label ?? '', allows.environment?.sandboxed ?? true) : S.preferences.allowsNoRun }}</li>
@@ -91,7 +86,7 @@ defineExpose({ picking });
           </ul>
         </fieldset>
         <!-- Styles its owner added (0212, step 4): full access, said plainly, to its owner and everyone else. -->
-        <fieldset v-if="styles.length" class="pref-group" data-testid="host-styles">
+        <fieldset v-if="styles.length" class="settings-part pref-group" data-testid="host-styles">
           <legend>{{ S.style.hostLegend }}</legend>
           <p class="pref-note">{{ canChangeSettings ? S.style.hostOwner : S.style.hostOthers }}</p>
           <ul class="host-allows">
@@ -103,7 +98,7 @@ defineExpose({ picking });
           <p v-if="!view && !loadError" class="muted">{{ S.common.loading }}</p>
         </template>
         <template v-if="editable && view">
-          <fieldset class="pref-group">
+          <fieldset class="settings-part pref-group">
             <legend>{{ S.preferences.network }}<HelpTip :text="S.preferences.syncHint" :about="S.preferences.network" /></legend>
             <details data-testid="pref-network-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
@@ -122,7 +117,7 @@ defineExpose({ picking });
             </details>
           </fieldset>
 
-          <fieldset class="pref-group">
+          <fieldset class="settings-part pref-group">
             <legend>{{ S.preferences.running }}</legend>
             <label class="pref-check"><input v-model="f.allowInstalls" type="checkbox" :disabled="flagged('allowInstalls')" data-testid="pref-installs"> <span>{{ S.preferences.installs }}<HelpTip :text="S.preferences.installsHint" :about="S.preferences.installs" /></span>
               <span v-if="flagged('allowInstalls')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowInstalls!) }}</span>
@@ -171,7 +166,7 @@ defineExpose({ picking });
             </details>
           </fieldset>
 
-          <fieldset v-if="view.canAdd" class="pref-group">
+          <fieldset v-if="view.canAdd" class="settings-part pref-group">
             <legend>{{ S.preferences.workspaces }}</legend>
             <div class="pref-row">
               <input type="text" readonly :value="f.workspaces ?? view.defaultWorkspaces" :aria-label="S.preferences.whereNew" data-testid="pref-workspaces">
@@ -181,7 +176,7 @@ defineExpose({ picking });
             <span v-if="flagged('workspaces')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.workspaces!) }}</span>
           </fieldset>
 
-          <fieldset class="pref-group">
+          <fieldset class="settings-part pref-group">
             <legend>{{ S.preferences.saving }}</legend>
             <details data-testid="pref-saving-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
@@ -195,7 +190,7 @@ defineExpose({ picking });
             </details>
           </fieldset>
         </template>
-      </section>
+      </div>
     </form>
     <FolderPicker v-if="picking" :hub="hub" :title="picking.title" :start="picking.start" @chosen="(p) => chosen(picking!.purpose, p)" @cancel="picking = null" />
   </div>

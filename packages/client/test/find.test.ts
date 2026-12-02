@@ -18,9 +18,10 @@ const schema = new Schema({
 });
 const doc = (...paragraphs: string[]) => schema.node('doc', null, paragraphs.map((t) => schema.node('paragraph', null, t ? [schema.text(t)] : [])));
 
-/** Enough of a view for find's functions: its state, and dispatch. */
-function viewOf(d = doc()) {
+/** Enough of a view for find's functions: its state, whether it may be changed, and dispatch. */
+function viewOf(d = doc(), editable = true) {
   const view = {
+    editable,
     state: EditorState.create({ doc: d, plugins: [findPlugin()] }),
     dispatch(tr: Transaction) {
       view.state = view.state.apply(tr);
@@ -101,5 +102,13 @@ describe('find', () => {
     replaceAll(view, 'sea');
     expect(view.state.doc.textContent).toBe('İyi $1 sea\\n, seasea');
     expect(findMatches(view.state)).toEqual([]);
+  });
+
+  it('replaces nothing in a document that may not be changed (0066)', () => {
+    const view = viewOf(doc('one tide', 'two tide'), false);
+    setQuery(view, 'tide', false);
+    replaceOne(view, 'sea');
+    replaceAll(view, 'sea');
+    expect(view.state.doc.textContent).toBe('one tidetwo tide');
   });
 });

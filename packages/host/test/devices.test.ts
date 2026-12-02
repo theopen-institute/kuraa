@@ -1,18 +1,19 @@
 // Devices on a host (docs/decisions/0181-devices.md): a person's pairing kept
 // with their settings on this computer and never shown, only where the host
 // manages its person; and a document's latest PDF sent to the device, named by its
-// title and when, with where it came from written into the PDF, and nothing
-// written to the workspace. A device of the tests' own stands in for a
-// reMarkable, and a renderer of their own makes the PDF.
+// title and when, with where it came from given for the device to write into it
+// (0242), and nothing written to the workspace. A device of the tests' own stands
+// in for a reMarkable (placing its ink by the PDF's text the host gives it, as the
+// reMarkable's does), and a renderer of their own makes the PDF.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { defineRunComponent, type Device, type Renderer, type SentItem } from '@kuraa/run-kit';
+import { defineRunComponent, type Device, type DeviceContext, type PdfOrigin, type Renderer, type SentItem } from '@kuraa/run-kit';
+import { placeInk } from '@kuraa/device-remarkable';
 import { startHost, type RunningHost } from '../src/index.js';
-import { originOf, withOrigin } from '../src/devices.js';
 import { devicesFeature, sentStamp } from '@kuraa/devices';
 import { personFile } from '../src/peers/person.js';
 
@@ -21,8 +22,8 @@ const CODE = 'abcdefgh';
 const TOKEN = 'device-token-not-for-pages';
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
-/** What the test device was sent. */
-const SENT: { item: SentItem; file: Uint8Array }[] = [];
+/** What the test device was sent, and where it was told it came from. */
+const SENT: { item: SentItem; file: Uint8Array; origin: PdfOrigin | null }[] = [];
 /** Who listens for the test device's changes (its subscriptions, as made), and how many were made. */
 const HEARING = new Set<() => void>();
 let subscriptions = 0;
@@ -30,7 +31,8 @@ let serial = 0;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path d="M1 1L9 9" fill="none" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let cacheSeen: string | null = null;
 /** The notebook in the Kuraa folder, as the tablet has it now: changed by a test to see a linked document follow it. */
-const NOTEBOOK = { version: 'v1', name: 'Field Notebook', listed: true, heading: 'Thursday', drawings: 1 };
+/** The notebook: `listed` in the Kuraa folder; `findable`, found anywhere on the device (0233: a device that can, `find`). */
+const NOTEBOOK = { version: 'v1', name: 'Field Notebook', listed: true, findable: null as boolean | null, heading: 'Thursday', drawings: 1 };
 const notebookNow = () => ({ id: 'nb-1', version: NOTEBOOK.version, name: NOTEBOOK.name, folder: [] as string[] });
 
 function testDevice(): Device {
@@ -44,18 +46,23 @@ function testDevice(): Device {
       if (secret !== CODE) throw new Error('Tablet did not accept this code.');
       return { credential: TOKEN, account: { name: 'ana@example.org', limits: 'Kept for a month.' } };
     },
-    open(credential) {
+    open(credential, ctx: DeviceContext) {
       if (credential !== TOKEN) throw new Error('not paired');
       return {
         // Highlights on what was sent: on the first page of each, two passages of paper.md as rendered, and one of no document's.
         marks: {
           async marks(item) {
-            if (!SENT.some((s) => s.item.id === item.id)) throw new Error('not sent');
+            const sent = SENT.find((s) => s.item.id === item.id);
+            if (!sent) throw new Error('not sent');
+            // Its ink placed by the words of the page it is on: the PDF's text as the host reads it (the PDF format's).
+            const page = (await ctx.pdfText(sent.file))[0]!;
+            const box = { x: 0, y: 88, w: 80, h: 18 };
+            const about = placeInk(page, { x0: page.width / 2 + box.x, y0: box.y, x1: page.width / 2 + box.x + box.w, y1: box.y + box.h });
             return [{ id: 'p1', page: 0, marks: [
               { kind: 'highlight', id: 'p1:1', text: 'After the “flood”, the ﬁrst', colour: 'yellow' },
               { kind: 'highlight', id: 'p1:2', text: 'Something that was never in the field note at all', colour: 'green' },
               // A circle round the end of the line (from the page's middle, 88–106 points from its top).
-              { kind: 'ink', id: 'p1:3', svg: INK, box: { x: 0, y: 88, w: 80, h: 18 } },
+              { kind: 'ink', id: 'p1:3', svg: INK, box, about },
             ] }, { id: 'p2', page: null, marks: [
               // On a page added on the tablet, kept relative to typed text: about the page.
               { kind: 'ink', id: 'p2:1', svg: INK, box: null },
@@ -64,18 +71,22 @@ function testDevice(): Device {
         },
         send: {
           formats: ['pdf'],
-          async send(file, _format, name, folder) {
+          async send(file, _format, name, folder, o) {
             // An id never used before, as a device's are (what the host keeps of an item is by it).
             const item = { id: `doc-${++serial}`, version: 'v1', name, folder };
-            SENT.push({ item, file });
+            SENT.push({ item, file, origin: o?.origin ?? null });
             return item;
           },
-          async sent() { return SENT.map((s) => s.item); },
+          async sent() { return SENT.map((s) => ({ ...s.item, origin: s.origin })); },
           async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
         },
         // A notebook in the Kuraa folder, to bring in.
         captures: {
           async list() { return NOTEBOOK.listed ? [notebookNow()] : []; },
+          // Only where the test says the device finds one anywhere (null: a device with no `find`, as one before 1.6).
+          get find() {
+            return NOTEBOOK.findable === null ? undefined : async (id: string) => (NOTEBOOK.findable && id === 'nb-1' ? { ...notebookNow(), folder: ['Elsewhere'] } : null);
+          },
           async take(_capture, filesDir) {
             const pages = Array.from({ length: NOTEBOOK.drawings }, (_, i) => `page-${i + 1}-1.svg`);
             return {
@@ -154,7 +165,7 @@ describe('devices on a host', () => {
 
   beforeEach(async () => {
     SENT.length = 0;
-    Object.assign(NOTEBOOK, { version: 'v1', name: 'Field Notebook', listed: true, heading: 'Thursday', drawings: 1 });
+    Object.assign(NOTEBOOK, { version: 'v1', name: 'Field Notebook', listed: true, findable: null, heading: 'Thursday', drawings: 1 });
     dir = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -225,9 +236,9 @@ describe('devices on a host', () => {
     expect(said.name).toMatch(/^A Field Note on councils · \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/);
     expect(said.folder).toEqual([running.host.name]);
     expect(SENT).toHaveLength(1);
-    // The workspace by its first commit; the PDF by the one it was made from.
-    expect(await originOf(SENT[0]!.file)).toEqual({ workspace: git(dir, 'rev-list', '--max-parents=0', 'HEAD'), name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
-    // The PDF is otherwise the one rendered: its page and its text.
+    // The workspace by its first commit; the PDF by the one it was made from: given for the device to write in.
+    expect(SENT[0]!.origin).toEqual({ workspace: git(dir, 'rev-list', '--max-parents=0', 'HEAD'), name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
+    // The PDF the one rendered: its page and its text.
     expect((await PDFDocument.load(SENT[0]!.file)).getPageCount()).toBe(1);
     // Nothing of it in the workspace: no commit, no file.
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
@@ -324,7 +335,7 @@ describe('devices on a host', () => {
     }
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
     // Something sent from another workspace: not this one's to list.
-    SENT.push({ item: { id: `doc-${++serial}`, version: 'v1', name: 'Elsewhere', folder: [] }, file: await withOrigin((await PDFDocument.create().then(async (d) => (d.addPage(), d.save()))), { workspace: 'another', name: 'Another', path: 'x.md', commit: null, sent: new Date().toISOString() }) });
+    SENT.push({ item: { id: `doc-${++serial}`, version: 'v1', name: 'Elsewhere', folder: [] }, file: await PDFDocument.create().then(async (d) => (d.addPage(), d.save())), origin: { workspace: 'another', name: 'Another', path: 'x.md', commit: null, sent: new Date().toISOString() } });
     const head = git(dir, 'rev-parse', 'HEAD');
     let got = (await (await api('/api/devices/overview?fresh=1')).json()) as Overview;
     const tablet = got.devices[0]!;
@@ -377,7 +388,7 @@ describe('devices on a host', () => {
     expect(await r.json()).toEqual({ path: 'notes/field-notebook.md', files: 1 });
     expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toBe('---\ntitle: "Field Notebook"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
     expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Bring in Field Notebook from Tablet');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Copy Field Notebook from Tablet');
     expect(git(dir, 'log', '-1', '--format=%b')).toContain('Ana Lima <ana@example.org>');
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['notes/field-notebook.md', 'notes/field-notebook.md.files/page-1-1.svg']);
     expect(git(dir, 'status', '--porcelain')).toBe('');
@@ -449,14 +460,40 @@ describe('devices on a host', () => {
     expect(doc()).not.toContain('Saturday');
   }, 60_000);
 
-  it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {
-    const doc = await PDFDocument.create();
-    doc.addPage();
-    const plain = await doc.save();
-    expect(await originOf(plain)).toBeNull();
-    const origin = { workspace: 'abc', name: 'Fieldwork', path: 'book/', commit: null, sent: '2026-11-30T14:05:00.000Z' };
-    expect(await originOf(await withOrigin(plain, origin))).toEqual(origin);
-    expect(await originOf(new TextEncoder().encode('not a pdf'))).toBeNull();
+  it('brings in and links a notebook anywhere on a device that finds one (0233), kept in step wherever it is, until gone', async () => {
+    await start();
+    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    const by = { name: 'Ana Lima', email: 'ana@example.org' };
+    type View = { state: string; why?: string[] };
+    const link = async (path: string) => ((await (await api(`/api/outside-links?path=${path}`)).json()) as { link: View | null }).link;
+    const sync = () => post('/api/outside-links/sync', {});
+    // Not in the Kuraa folder, but on the device: brought in, and linked.
+    Object.assign(NOTEBOOK, { listed: false, findable: true });
+    expect((await (await api('/api/devices/captures')).json() as { captures: unknown[] }).captures).toEqual([]);
+    const taken = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(taken.status).toBe(200);
+    expect(readFileSync(join(dir, 'field-notebook.md'), 'utf8')).toContain('# Thursday');
+    const linked = await post('/api/devices/link', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(linked.status).toBe(200);
+    const { path } = await linked.json() as { path: string };
+    expect(path).not.toBe('field-notebook.md');
+    // Changed there: kept in step, though it is in no Kuraa folder.
+    Object.assign(NOTEBOOK, { version: 'v2', heading: 'Friday' });
+    await sync();
+    expect(readFileSync(join(dir, path), 'utf8')).toContain('# Friday');
+    expect(await link(path)).toMatchObject({ state: 'in-step' });
+    // Gone from the device: said so, and the document left as it is.
+    NOTEBOOK.findable = false;
+    const before = readFileSync(join(dir, path), 'utf8');
+    await sync();
+    expect(await link(path)).toMatchObject({ state: 'gone', why: [expect.stringMatching(/no longer on your Tablet/)] });
+    expect(readFileSync(join(dir, path), 'utf8')).toBe(before);
+    const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
+    expect(gone.status).toBe(422);
+    expect(((await gone.json()) as { error: string }).error).toBe('That is no longer on your Tablet.');
+  }, 60_000);
+
+  it('names what is sent by when', () => {
     expect(sentStamp(new Date(2026, 10, 30, 9, 5))).toBe('30 Nov 09:05');
   });
 });

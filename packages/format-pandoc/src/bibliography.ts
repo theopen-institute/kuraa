@@ -6,6 +6,7 @@
 // BibTeX and BibLaTeX (.bib), CSL JSON (.json) and CSL YAML (.yaml, .yml), and
 // `references:` in the document's own header.
 import { Document, isMap, parse as parseYaml, parseDocument } from 'yaml';
+import { bibliographyPaths } from '@kuraa/kernel';
 
 export interface BibEntry {
   key: string;
@@ -16,12 +17,8 @@ export interface BibEntry {
   title: string;
 }
 
-/** The bibliography files a document's header names (`bibliography:` one file, or a list), as written. */
-export function bibliographyPaths(meta: unknown): string[] {
-  const b = (meta && typeof meta === 'object' ? (meta as Record<string, unknown>).bibliography : undefined);
-  const list = Array.isArray(b) ? b : b === undefined || b === null ? [] : [b];
-  return list.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim());
-}
+/** The bibliography files a document's header names (`bibliography:` one file, or a list), as written: the kernel's. */
+export { bibliographyPaths };
 
 /**
  * A header's YAML with `path` among its bibliographies (0177: an entry cited from a reference library put in a file

@@ -48,6 +48,8 @@ import type { ActiveFeature, FeatureRelations } from './features.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { megabytes } from './labels.js';
 import { S } from './strings.js';
+import type { DeviceOverrides } from './you.js';
+import DeviceOverride from './DeviceOverride.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
@@ -56,6 +58,7 @@ import ReferencesSection from './ReferencesSection.vue';
 import PairedDevicesSection from './PairedDevicesSection.vue';
 import { DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
+import { useForApi } from './forApi.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -81,11 +84,11 @@ const props = defineProps<{
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
   /**
-   * Your settings kept in step among your computers (0205): which are Only on this device (0201, step 2), and turning
-   * that on or off; in the You tab, for formatting as you type and the features you hid. Absent where they are this
-   * device's alone anyway.
+   * Your settings kept in step among your computers (0205): which are set differently on this device (0201, step 2,
+   * as 0241 shows it), and setting one so or giving that up; in the You tab, for formatting as you type and the
+   * features you hid. Absent where they are this device's alone anyway.
    */
-  here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color' | 'editorsOff' | 'featuresHidden', on: boolean) => void } | null;
+  here?: DeviceOverrides | null;
   /** Where to open at (0183): a kind's tab, and one component's own settings, once the host has said it has it. */
   at?: ComponentsPlace | null;
 }>();
@@ -111,44 +114,18 @@ watch(subPart, (p) => {
 });
 
 // ── Syncs (the online copy): each one's settings, for the open workspace.
-const syncs = shallowRef<SyncInfo[]>([]);
-watch(() => props.api, (api) => {
-  syncs.value = [];
-  api.syncs().then((r) => {
-    if (api === props.api) syncs.value = r.syncs;
-  }, () => undefined);
-}, { immediate: true });
+const { value: syncs } = useForApi<SyncInfo[]>(() => props.api, (api) => api.syncs().then((r) => r.syncs), () => []);
 const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
 
 // ── Reference libraries (0177): your key for each, and which of its libraries are searched, in a subpanel (yours alone).
-const references = shallowRef<ReferencesInfo | null>(null);
-function loadReferences() {
-  const api = props.api;
-  api.references().then((r) => {
-    if (api === props.api) references.value = r;
-  }, () => undefined);
-}
-watch(() => props.api, () => {
-  references.value = null;
-  loadReferences();
-}, { immediate: true });
+const { value: references, load: loadReferences } = useForApi<ReferencesInfo | null>(() => props.api, (api) => api.references(), () => null);
 // A key added or a library switched in the subpanel (ReferencesSection says so) shows in its row.
 onMounted(() => window.addEventListener(REFERENCES_CHANGED, loadReferences));
 onBeforeUnmount(() => window.removeEventListener(REFERENCES_CHANGED, loadReferences));
 const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
 
 // ── Devices (0181): your pairing with each, in a subpanel (yours alone).
-const pairedDevices = shallowRef<PairedDevicesInfo | null>(null);
-function loadDevices() {
-  const api = props.api;
-  api.pairedDevices().then((r) => {
-    if (api === props.api) pairedDevices.value = r;
-  }, () => undefined);
-}
-watch(() => props.api, () => {
-  pairedDevices.value = null;
-  loadDevices();
-}, { immediate: true });
+const { value: pairedDevices, load: loadDevices } = useForApi<PairedDevicesInfo | null>(() => props.api, (api) => api.pairedDevices(), () => null);
 // A device paired or its pairing removed in the subpanel (PairedDevicesSection says so) shows in its row.
 onMounted(() => window.addEventListener(DEVICES_CHANGED, loadDevices));
 onBeforeUnmount(() => window.removeEventListener(DEVICES_CHANGED, loadDevices));
@@ -177,14 +154,19 @@ const inUse = computed(() => components.value?.environments.find((e) => e.on) ??
 const tools = shallowRef<ToolsInfo | null>(null);
 const toolError = shallowRef<unknown>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(timer));
+/** Gone: an answer that comes after sets nothing going again. */
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+  clearTimeout(timer);
+});
 const toolBusy = (t: ToolInfo) => t.state === 'downloading' || t.state === 'adding' || t.state === 'removing';
 /** How the tools stand; followed while one is being downloaded or removed. */
 async function loadTools() {
   clearTimeout(timer);
   try {
     tools.value = await props.api.tools();
-    if (tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
+    if (!gone && tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
   } catch (e) {
     toolError.value = e;
   }
@@ -377,9 +359,12 @@ function columnsFor(kind: Kind): Level[] {
 const heads = computed<Record<Level, { label: string; who: string; about: string }>>(() => ({
   host: owner.value ? { label: L.thisComputer, who: L.thisComputerWho, about: L.thisComputerAbout } : { label: L.host, who: L.hostWho, about: L.hostAbout },
   workspace: { label: L.workspace, who: L.workspaceWho, about: L.workspaceAbout },
-  you: { label: L.you, who: L.youWho, about: L.youAbout },
-  editing: { label: L.editing, who: L.editingWho, about: L.editingAbout },
+  // Yours: in this browser, or on every device of yours where they follow you (0205), or this device's where set differently here (0241).
+  you: { label: L.you, who: !props.here ? L.youWho : props.here.on.includes('featuresHidden') ? L.youWhoHere : L.youWhoKept, about: props.here && !props.here.on.includes('featuresHidden') ? L.youAboutKept : L.youAbout },
+  editing: { label: L.editing, who: L.editingWho, about: props.here && !props.here.on.includes('editorsOff') ? L.editingAboutKept : L.editingAbout },
 }));
+/** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
+const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
 </script>
 
 <template>
@@ -394,15 +379,15 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
         <SyncsSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="sub.kind === 'references'" class="settings-part" :data-testid="`subpanel-references:${sub.id}`">
-        <p class="pref-note">{{ S.components.featureSettingsYou }}</p>
+        <p class="pref-note">{{ featureSettingsYou }}</p>
         <ReferencesSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="sub.kind === 'devices'" class="settings-part" :data-testid="`subpanel-devices:${sub.id}`">
-        <p class="pref-note">{{ S.components.featureSettingsYou }}</p>
+        <p class="pref-note">{{ featureSettingsYou }}</p>
         <PairedDevicesSection :api="api" :only="sub.id" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
-        <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : S.components.featureSettingsYou }}</p>
+        <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : featureSettingsYou }}</p>
         <FeatureMount :key="`${sub.kind}:${sub.id}`" :mount="subPanel.mount" />
       </section>
     </template>
@@ -452,6 +437,7 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                 <span v-else-if="kind === 'engines' && components" class="component-kind-state">{{ S.components.onOf(components.engines.filter((e) => e.on).length, components.engines.length) }}</span>
                 <span v-else-if="kind === 'environments'" class="component-kind-state">{{ S.components.inUse(inUse ? envName(inUse.label) : null) }}</span>
                 <span v-else-if="kind === 'tools' && tools" class="component-kind-state">{{ S.components.downloadedOf(tools.tools.filter((t) => t.state === 'ready' || t.state === 'adding').length, tools.tools.length) }}</span>
+                <DeviceOverride v-if="tier === 'you' && here && (kind === 'formats' || kind === 'features')" :setting="kind === 'formats' ? 'editorsOff' : 'featuresHidden'" :overrides="here" part="offer" offered />
               </div>
               <!-- Languages: whether documents' code runs at all, its owner's switch for the kind. -->
               <div v-if="kind === 'engines' && editable" class="component-switches">
@@ -478,15 +464,8 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
                 <ErrorBanner v-if="toolError" :error="toolError" inline />
                 <p v-if="!tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
               </template>
-              <!-- Yours, Only on this device (0201, step 2), where your settings follow you (0205). -->
-              <label v-if="tier === 'you' && here && (kind === 'formats' || kind === 'features')" class="pref-check only-here" :title="S.settings.onlyHereAbout">
-                <input
-                  type="checkbox"
-                  :checked="here.on.includes(kind === 'formats' ? 'editorsOff' : 'featuresHidden')"
-                  :data-testid="`only-here-${kind}`"
-                  @change="here.toggle(kind === 'formats' ? 'editorsOff' : 'featuresHidden', checked($event))"
-                > {{ S.settings.onlyHere }}
-              </label>
+              <!-- Yours, set differently on this device (0201, step 2, as 0241 shows it), where your settings follow you (0205). -->
+              <DeviceOverride v-if="tier === 'you' && here && (kind === 'formats' || kind === 'features')" :setting="kind === 'formats' ? 'editorsOff' : 'featuresHidden'" :overrides="here" part="note" kind="choices" />
             </header>
 
             <table class="component-table">

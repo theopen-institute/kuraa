@@ -1,5 +1,7 @@
-# A release, of a commit on main with a version tag (pnpm release <version>
-# makes both and pushes them together; decision 0051). It starts once the Check
+# A release, of a commit with a version tag (decision 0051): pnpm release
+# <version> makes it on top of a commit of main GitHub has tested, changing the
+# version alone, and pushes it and its tag together to release/v<version>,
+# leaving out whatever main has had since (0228). It starts once the Check
 # workflow has passed on that commit, so lint, typecheck and the tests run once,
 # there, and nothing is built from a commit that failed them. Check failed (a
 # flaky test, say)? Re-run it: once it passes, this starts.
@@ -20,13 +22,13 @@
 #           key, added to the draft
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
-#           at the latest published release). If a build fails, the draft
-#           stays a draft.
+#           at the latest published release), and deletes release/<tag>, done
+#           with. If a build fails, the draft stays a draft.
 #   failed  says the release was not published, if a job failed or the run was
 #           cancelled
 #
 # Each release is one deployment to the `release` environment, which says how it
-# stands: made in progress by draft (linking to this run), a success once publish
+# stands: made in progress by draft (linking to this run), and again by a re-run's jobs, a success once publish
 # has published it (linking to the release), a failure if it was not. The jobs
 # that take the environment's signing secrets make none of their own
 # (deployment: false): that environment is where those secrets are, not a
@@ -37,7 +39,7 @@ on:
   workflow_run:
     workflows: [Check]
     types: [completed]
-    branches: [main]
+    branches: [main, 'release/**']
 
 permissions:
   contents: read
@@ -48,7 +50,7 @@ concurrency:
 
 jobs:
   tag:
-    # Check passed, on a push to main (not a pull request).
+    # Check passed, on a push (to main, or a release commit's to release/v<version>; not a pull request).
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     outputs:
@@ -76,7 +78,7 @@ jobs:
           echo "Releasing $tag ($SHA)."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  # Each job after this one is given the tag (TAG): the ref this runs on is main, not the tag.
+  # Each job after this one is given the tag (TAG): the ref this runs on is main (the default branch), not the tag.
   draft:
     needs: tag
     if: needs.tag.outputs.tag != ''
@@ -117,6 +119,7 @@ jobs:
       deployment: false
     permissions:
       contents: write
+      deployments: write
     strategy:
       fail-fast: false
       matrix:
@@ -148,6 +151,18 @@ jobs:
       KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
       TAG: ${{ needs.tag.outputs.tag }}
     steps:
+      # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
+      # rather than left a failure until publish (or failed) says otherwise.
+      - name: The release's deployment, in progress again
+        if: github.run_attempt > 1
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=release&ref=$TAG" --jq '.[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
@@ -268,7 +283,20 @@ jobs:
       KURAA_UPDATES: github:${{ github.repository }}
     permissions:
       contents: write
+      deployments: write
     steps:
+      # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
+      # rather than left a failure until publish (or failed) says otherwise.
+      - name: The release's deployment, in progress again
+        if: github.run_attempt > 1
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=release&ref=$TAG" --jq '.[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
@@ -316,7 +344,20 @@ jobs:
       TAG: ${{ needs.tag.outputs.tag }}
     permissions:
       contents: read
+      deployments: write
     steps:
+      # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
+      # rather than left a failure until publish (or failed) says otherwise.
+      - name: The release's deployment, in progress again
+        if: github.run_attempt > 1
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=release&ref=$TAG" --jq '.[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.tag.outputs.tag }}
@@ -348,7 +389,20 @@ jobs:
       TAG: ${{ needs.tag.outputs.tag }}
     permissions:
       contents: write
+      deployments: write
     steps:
+      # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
+      # rather than left a failure until publish (or failed) says otherwise.
+      - name: The release's deployment, in progress again
+        if: github.run_attempt > 1
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=release&ref=$TAG" --jq '.[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: server
@@ -407,6 +461,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+      # Its branch (release/<tag>) only started this run, which builds from the tag; published, it is done with, and
+      # the tag keeps the commit. One left (a release never published) goes at the next pnpm release, once in main.
+      - name: The release's branch, deleted
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/$TAG"
       - name: The release's deployment, a success, linking to the release
         env:
           GH_TOKEN: ${{ github.token }}

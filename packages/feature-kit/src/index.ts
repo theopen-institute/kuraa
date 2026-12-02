@@ -42,13 +42,14 @@ export type {
 /**
  * The feature contract's version, major and minor (0196). The major is bumped by any change a feature written for
  * the one before could break on; the host and the page refuse a feature written for another major. The minor is
- * bumped by what is added, each addition marked `@since 2.n`: a feature written for 2.n (`defineFeature` stamps the
+ * bumped by what is added, each addition marked `@since 3.n`: a feature written for 3.n (`defineFeature` stamps the
  * kit's) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
- * only because an older core lacks it.
+ * only because an older core lacks it. 3 since 0245: a document type for a feature's own files (`createTextType`)
+ * is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` were added in 2.x and are all there.
  */
-export const FEATURE_API_VERSION = 2;
+export const FEATURE_API_VERSION = 3;
 /** The feature contract's minor version (FEATURE_API_VERSION is its major). */
-export const FEATURE_API_MINOR = 14;
+export const FEATURE_API_MINOR = 0;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

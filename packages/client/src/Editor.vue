@@ -5,10 +5,10 @@
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, FILE_DRAG, type FeatureEditor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, FILE_DRAG, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
-import { EditorState, Selection, TextSelection } from 'prosemirror-state';
+import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { keymap } from 'prosemirror-keymap';
@@ -37,7 +37,8 @@ import { APP_KEYS, isMac, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
-import { guardPlugin } from './guardPlugin.js';
+import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
+import { readOnlyGuard } from './readOnly.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -136,7 +137,7 @@ const docVersion = ref(0);
 const tick = ref(0);
 let source: SourceEditor | null = null;
 /** What features do in this document (0082), with each one's state in the room (null where the room keeps none for it). */
-let featureEditors: { id: string; editor: FeatureEditor; state: FeatureState | null }[] = [];
+let featureEditors: RoomFeatureEditor[] = [];
 /** Goes up when a feature asks to be drawn again, or its state in the room changes. */
 const featureTick = ref(0);
 /** Goes up when the editor gains or loses the focus: what features offer beside a selection is drawn again (and only that). */
@@ -504,7 +505,9 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       if (doc) conn.apply(doc);
     }
     conn.settle();
-    const history = { undo: conn.undo, redo: conn.redo };
+    // Undoing is a change too, made to the room's text (and so not stopped by the guard below): none while read-only.
+    const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !props.readOnly && c(state, dispatch, v);
+    const history = { undo: unlessReadOnly(conn.undo), redo: unlessReadOnly(conn.redo) };
     const layout = type.editor?.layout;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
@@ -516,71 +519,26 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     const references = workspaceReferences(api, () => user.value);
     const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
-    // Features (0082): each given the room's state for it, where the room was started with it (else nothing it does here would be kept).
-    const stops: (() => void)[] = [];
-    featureEditors = (props.features ?? []).flatMap(({ feature, ctx: fctx }) => {
-      if (!feature.editor) return [];
-      // Yours: your own map in the room, where your device seeded it from your file (0082). A document you may not change
-      // is still yours to annotate.
-      const me = fctx.status().me;
-      const room = me ? conn.feature(feature.id, type.schema, me) : null;
-      const state: FeatureState | null = room?.seeded() ? room : null;
-      try {
-        const editor = feature.editor({
-          ...fctx, path, type, schema: type.schema, readOnly: !!props.readOnly, state,
-          companions: async (suffix) => (await api.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
-          sourceMap: (doc) => sourceMapOf(type, doc, type.parse(type.serialize(doc))),
-          redraw: () => featureTick.value++,
-        });
-        if (state) stops.push(state.observe(() => featureTick.value++));
-        // Seeded later (turned on, or your device came, while the room was open): opened again, with its state.
-        else if (room) {
-          const off = conn.onSeeded(() => {
-            if (!room.seeded() || cancelled) return;
-            off();
-            setTimeout(() => {
-              if (!cancelled) reopen();
-            }, 0);
-          });
-          stops.push(off);
-        }
-        return [{ id: feature.id, editor, state }];
-      } catch (e) {
-        console.error(`[kuraa] the feature ${feature.id} could not open ${path}`, e);
-        return [];
-      }
+    // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
+    const opened = openRoomFeatures({
+      features: props.features ?? [],
+      conn,
+      type,
+      path,
+      api,
+      readOnly: !!props.readOnly,
+      cancelled: () => cancelled,
+      reopen: () => reopen(),
+      redraw: () => void featureTick.value++,
     });
+    featureEditors = opened.editors;
     featuresHere.value = featureEditors.filter((f) => f.state).map((f) => f.id).join(' ');
     disposeFeatures = () => {
       featuresHere.value = '';
-      // A feature that fails to stop never keeps the document from closing (its room, its view) or another feature from stopping.
-      for (const stop of stops) {
-        try {
-          stop();
-        } catch (e) {
-          console.error(`[kuraa] a feature did not stop following ${path}`, e);
-        }
-      }
-      for (const f of featureEditors) {
-        try {
-          f.editor.destroy?.();
-        } catch (e) {
-          console.error(`[kuraa] the feature ${f.id} did not close ${path} cleanly`, e);
-        }
-      }
+      opened.stop();
       featureEditors = [];
     };
-    const featurePlugins = featureEditors.flatMap((f) => {
-      try {
-        // Each guarded (0189): one that throws is said once and does nothing more, the document edited and synced without it.
-        return (f.editor.plugins?.() ?? []).map((plugin) => guardPlugin(plugin, (e, where) => {
-          console.error(`[kuraa] the feature ${f.id}'s plugin failed (${where}) in ${path}; it is off in this document until it is opened again`, e);
-        }));
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.id} has no plugins for ${path}`, e);
-        return [];
-      }
-    });
+    const featurePlugins = opened.plugins();
     // Their commands' keys (0091), bound here once, done by the feature's editor in this document.
     const commandKeys = Object.fromEntries((props.featureCommands ?? [])
       .filter((c) => featureEditors.some((f) => f.id === c.feature && f.editor.commands?.[c.id]))
@@ -590,7 +548,9 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
       : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
-    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), ...plugins, findPlugin()] });
+    // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
+    const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
+    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !props.readOnly,
@@ -723,6 +683,10 @@ function tellPlace() {
   const p = placeNow();
   if (p) emit('place', p, props.path);
 }
+/** Where the person is, told now (as its file is renamed: 0178); not while it is still opening, as it goes. */
+function tellPlaceNow() {
+  if (!firstPlace) tellPlace();
+}
 function onScrolled() {
   clearTimeout(placeTimer);
   placeTimer = setTimeout(tellPlace, 250);
@@ -759,7 +723,7 @@ onBeforeUnmount(() => stopFileDrops?.());
 onBeforeUnmount(() => {
   scroller.value?.removeEventListener('scroll', onScrolled);
   // Not while it is still opening: it has no place of its own yet, and the one it was given stays.
-  if (!firstPlace) tellPlace();
+  tellPlaceNow();
   clearTimeout(placeTimer);
 });
 onMounted(() => {
@@ -996,12 +960,14 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
   }
 }
 
-defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, ...documentActions });
+defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
 
-// Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again.
+// Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again. A feature
+// given the document (told whether it is read-only as it opened it) opens it again, told anew, where the person was.
 watch(() => props.readOnly, () => {
   const v = view.value;
   if (!v) return;
+  if (featureEditors.length) return reopen();
   v.setProps({});
   // Its code blocks are editors of their own, asked nothing by that (0136).
   editableChanged(v);
@@ -1035,7 +1001,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
     </div>
-    <FindBar v-if="find && view && !showSource" :view="view" :tick="tick" :initial="find.initial" :focus-key="find.focus" @close="find = null" />
+    <FindBar v-if="find && view && !showSource" :view="view" :tick="tick" :initial="find.initial" :focus-key="find.focus" :editable="!readOnly" @close="find = null" />
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">

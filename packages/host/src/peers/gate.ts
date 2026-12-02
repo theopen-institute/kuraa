@@ -43,6 +43,7 @@
 // version of merging is checked for what it holds that neither parent did, and
 // for any change a side made that it does not hold (0112); one of more than two
 // parents, which Kuraa never makes, for whatever differs from any of them.
+import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
@@ -204,8 +205,11 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   if (!list.length) return none;
   const cutKeys = ctx.cutKeys ?? new Map<string, { person: string; heads: string[] }>();
   // Last refused change of each file (null once someone who may change it has), and the commit that proposes its text:
-  // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole.
-  let tainted = new Map<string, { commit: string; by: string | null } | null>();
+  // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole. A
+  // refusal carried to where the other side of a merge moved the file says the mover's version there (`moved`), to keep
+  // on a device without the file at that name.
+  type Taint = { commit: string; by: string | null; moved?: string | null } | null;
+  let tainted = new Map<string, Taint>();
   const states = new Map<string, typeof tainted>();
   const blobAt = async (commit: string, path: string) => (await git.objectAt(commit, path)) ?? '';
   /**
@@ -214,11 +218,18 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
    * change merged with an allowed one to the same file passed whenever the allowed one was listed last, which the
    * merge's maker chooses by the order of its parents). At a merge, what was refused on one side still is, unless the
    * merge has the file as it is on a side where nothing of it is refused: then the refused change is not in it.
+   *
+   * And where the other side moved the file (0222, merging's rule: the same content under a new name, or a recorded
+   * move), the refusal goes with it (`carried`): merging keeps the file there as the mover has it (followRenames), but a
+   * merge made otherwise (by version 7's git, or a program of its own) carries the refused change there, and making it
+   * again plainly carries it too, so nothing else would see it. It stands unless the merge has the file there as the
+   * mover has it.
    */
-  const inherited = async (c: string, parents: string[]): Promise<typeof tainted> => {
+  const inherited = async (c: string, parents: string[]): Promise<{ state: typeof tainted; carried: Map<string, Taint> }> => {
+    const carried = new Map<string, Taint>();
     // A parent before these commits: nothing refused there.
     const sides = parents.map((p) => states.get(p));
-    if (parents.length < 2) return new Map(sides[0] ?? []);
+    if (parents.length < 2) return { state: new Map(sides[0] ?? []), carried };
     const state: typeof tainted = new Map();
     for (const path of new Set(sides.flatMap((side) => (side ? [...side.keys()] : [])))) {
       const refusedOn = sides.map((side) => side?.get(path) ?? null);
@@ -230,12 +241,28 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       }
       state.set(path, stands ? t : null);
     }
-    return state;
+    // Merges of two only: Kuraa makes no other, and one of more is judged by what differs from any parent (mergeChanges).
+    if (parents.length === 2) {
+      for (const i of [0, 1]) {
+        const refused = [...(sides[i] ?? [])].filter(([, t]) => t);
+        if (!refused.length) continue;
+        const mover = parents[1 - i]!;
+        const renames = await renamesFollowed(git, mover, parents[i]!);
+        for (const [from, t] of refused) {
+          for (const to of renames.get(from) ?? []) {
+            if (state.get(to) || carried.has(to)) continue;
+            const [here, theirs] = [await blobAt(c, to), await blobAt(mover, to)];
+            if (here && here !== theirs) carried.set(to, { commit: t!.commit, by: t!.by, moved: theirs || null });
+          }
+        }
+      }
+    }
+    for (const [path, t] of carried) state.set(path, t);
+    return { state, carried };
   };
   // Write rules, or cutoffs, to judge by; else only what no one brings in this way (unsafePaths).
   // From a server or a device no one in (0099), every commit is looked at: one no one known signed is refused.
   const judging = ctx.policy.rules.size > 0 || cutKeys.size > 0 || ctx.policy.cutoffs.size > 0 || !!ctx.servers?.size || ctx.from === null;
-  type Taint = { commit: string; by: string | null } | null;
   // What each commit says of each file it changes, judged once (0099): a commit never changes, so with the same records,
   // the same space and the same device bringing it, the same; asked again for every merge and both sides of it, else.
   // People whose keys signed work here but who are not in the workspace yet, waited for (0121).
@@ -243,24 +270,29 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   for (const [c, ...parents] of list as [string, ...string[]][]) {
     const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}` : null;
     const known = key ? ctx.cache!.get(key) : undefined;
-    tainted = await inherited(c, parents);
+    const { state, carried } = await inherited(c, parents);
+    tainted = state;
     states.set(c, tainted);
     if (known) {
       for (const [path, t] of known) tainted.set(path, t);
-      continue;
+    } else {
+      const said: [string, Taint][] = [];
+      const strangerBefore = waitPeople.size;
+      await judgeOne(c, parents, (path, t) => {
+        tainted.set(path, t);
+        said.push([path, t]);
+      });
+      // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over.
+      if (key && waitPeople.size === strangerBefore) {
+        ctx.cache!.set(key, said);
+        // The oldest let go of, past so many.
+        if (ctx.cache!.size > GATE_CACHE_MAX) ctx.cache!.delete(ctx.cache!.keys().next().value!);
+      }
     }
-    const said: [string, Taint][] = [];
-    const strangerBefore = waitPeople.size;
-    await judgeOne(c, parents, (path, t) => {
-      tainted.set(path, t);
-      said.push([path, t]);
-    });
-    // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over.
-    if (key && waitPeople.size === strangerBefore) {
-      ctx.cache!.set(key, said);
-      // The oldest let go of, past so many.
-      if (ctx.cache!.size > GATE_CACHE_MAX) ctx.cache!.delete(ctx.cache!.keys().next().value!);
-    }
+    // A refusal carried to where the file was moved stands whoever made the merge: what it holds there beside the
+    // mover's version is the refused change (a merge made by another version holds it as a change of its own, by
+    // whoever signed it, who may change the file at its new name). Not part of the verdict kept: it is the parents'.
+    for (const [path, t] of carried) tainted.set(path, t);
   }
   async function judgeOne(c: string, parents: string[], set: (path: string, t: Taint) => void): Promise<void> {
     // A commit touching anyone's own files (0082) is judged, rules or none: they are their owners' alone.
@@ -309,7 +341,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   for (const [path, t] of [...tainted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!t) continue;
     const here = ours ? (await git.list(ours, { paths: [path] }))[0] : undefined;
-    keeps.set(path, here ? here.oid : null);
+    // A refusal carried to where the file was moved, on a device without the file at that name: the mover's version.
+    keeps.set(path, here ? here.oid : t.moved ?? null);
     refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null });
   }
   return { keeps, refused, waitFor: [] };

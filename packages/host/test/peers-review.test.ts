@@ -7,17 +7,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { PassThrough, duplexPair, type Duplex } from 'node:stream';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import Protomux from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
-import { BLOCKED_HERE, Identity, decodeLink, linkProofFor } from '../src/peers/identity.js';
+import { BLOCKED_HERE, Identity } from '../src/peers/identity.js';
+import { decodeLink, linkProofFor } from '../src/peers/invite.js';
 import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluate, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { PeerLink } from '../src/peers/link.js';
+import { PeerLink, ROOM_PROTOCOL } from '../src/peers/link.js';
 import { PeerNode } from '../src/peers/node.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
@@ -258,7 +260,7 @@ describe('edits passed on in a room', () => {
     const host = { sessionRelay: relay, roomView: () => room, liveRoom: () => room, liveRooms: () => [room], spaceOf: () => null, roomContributors: () => [], addContributors: () => undefined, commitSoon: () => undefined, features: { keepsRoomState: () => false, person: () => null } };
     const links = new Map<string, PeerLink>();
     const link = (key: string) => {
-      const l = { key, accepted: true, remote: key.slice(0, 4), hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
+      const l = { key, accepted: true, remote: key.slice(0, 4), hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
       links.set(key, l);
       return l;
     };
@@ -320,7 +322,7 @@ describe('the rooms a device says it has open', () => {
   // The audit of 2026-12: a device taken out was still sent the room's edits on the link it had.
   it('do not count a device out of the workspace among those with a document open', () => {
     const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
-    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
+    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
     const out = new Set<string>();
     const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: (k: string) => out.has(k) };
     const r = new Rooms(host as never, node as never);
@@ -332,7 +334,7 @@ describe('the rooms a device says it has open', () => {
 
   it('are counted up to a number no one has open, and the rest not kept; one closed makes room for another', () => {
     const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
-    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS }, sendRoom: () => true } as unknown as PeerLink;
+    const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
     const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: () => false };
     const r = new Rooms(host as never, node as never);
     const opened: string[] = [];
@@ -497,6 +499,57 @@ describe('a device on the local network', () => {
     const unaddressed = new Set([lanTag(key, device, 4000, '')]);
     expect(saidBy(unaddressed, key, device, 4000, '127.0.0.1')).toBe(true);
     expect(saidBy(unaddressed, key, device, 4000, '192.168.1.66')).toBe(false);
+  });
+});
+
+// The audit of 2026-12: a device closed while it was starting left its TCP listener taking connections, and itself on
+// the local network, for as long as the process ran (0071: nothing of a device outlives its closing).
+describe('a device closed while it starts', () => {
+  const freePort = () => new Promise<number>((resolve) => {
+    const srv = createServer().listen(0, () => {
+      const { port } = srv.address() as { port: number };
+      srv.close(() => resolve(port));
+    });
+  });
+  const portFree = (port: number) => new Promise<boolean>((resolve) => {
+    const srv = createServer().once('error', () => resolve(false)).listen(port, () => srv.close(() => resolve(true)));
+  });
+  const starting = async (lan: boolean) => {
+    const dir = tmp('closing');
+    git(dir, 'init', '-q', '-b', 'main');
+    const port = await freePort();
+    const node = new PeerNode({ dir, git: ProgramRepository.at(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
+    (node as unknown as { key: Key }).key = crypto.keyPair();
+    const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
+    return { node, inner, port };
+  };
+
+  it('stops taking connections over TCP, closed while it opened its port', async () => {
+    const { node, inner, port } = await starting(false);
+    const started = inner.startTcp();
+    await node.close();
+    await started;
+    expect(inner.tcp).toBeNull();
+    expect(await portFree(port)).toBe(true);
+  });
+
+  it('leaves the local network, closed while it joined it', async () => {
+    const { node, inner, port } = await starting(true);
+    // Closed once it listens, as it goes on to join the local network (before that is done: it waits on a socket).
+    let closed: Promise<void> | null = null;
+    let tcp: unknown = null;
+    Object.defineProperty(node, 'tcp', {
+      get: () => tcp,
+      set: (v) => {
+        tcp = v;
+        if (v) queueMicrotask(() => void (closed = node.close()));
+      },
+    });
+    await inner.startTcp();
+    await closed;
+    expect(closed).not.toBeNull();
+    expect(inner.lan).toBeNull();
+    expect(await portFree(port)).toBe(true);
   });
 });
 

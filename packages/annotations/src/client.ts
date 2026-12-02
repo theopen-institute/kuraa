@@ -17,11 +17,11 @@
 //   browser); and those no longer found, whose passages are gone.
 // - Recent comments (a panel of the workspace): everyone's newest, each opening
 //   at its passage.
-// - On the document as a whole (0082, revision): its comments and its codes at
-//   the top of the document, above its text: each comment's thread drawn as an
-//   inline comment's is, its codes as chips (each opening what a tag in the
-//   margin does). Begun from the ⋯ menu (Comment on the document, Code the
-//   document…), the Comments panel, or the chips' ＋ Code.
+// - On the document as a whole (0082, revision): its comments and its codes
+//   under its title, above its text: each comment's thread drawn as an inline
+//   comment's is, its codes as chips (each opening what a tag in the margin
+//   does). Begun from Comment and Code, shown under the title while it is
+//   pointed at, or from the Comments panel.
 // - Coding (where the workspace codes): # typed over a selection, or at the
 //   caret, opens a box to name a code (./codebox): those there are suggested,
 //   and Enter applies the one named, or makes it (Code beside a selection, and
@@ -142,9 +142,15 @@ interface Store {
 /** A device's mark, not kept, where it is in the text. */
 interface Placed { mark: DeviceMark; from: number; to: number }
 
-/** What is drawn at the top of the document about it as a whole: its codes, then its comments' threads. */
+/**
+ * What is drawn under the document's title about it as a whole: what begins a comment or a code on it (shown while the
+ * title is pointed at), its codes, then its comments' threads.
+ */
 interface TopBand {
   element: HTMLElement;
+  actions: HTMLElement;
+  comment: HTMLElement;
+  code: HTMLElement;
   codes: HTMLElement;
   threads: HTMLElement;
   /** What the codes' row shows, as it was last drawn. */
@@ -153,6 +159,9 @@ interface TopBand {
 
 /** The id of a comment on the document being begun, as its thread is known by. */
 const DOC_NEW = 'doc:new';
+
+/** The header block a document's format draws as its title (the Pandoc format's front matter), first in the document. */
+const HEADER_NODE = 'front_matter';
 
 /** A comment, or a highlight kept from a device: what is drawn at its passage and listed as a thread. */
 const threaded = (kind: Shown['kind']) => kind === 'comment' || kind === 'highlight';
@@ -953,32 +962,57 @@ function documentGroups(store: Store, codes: Codes, doc: Node): Group[] {
   return [...groups.values()].sort((a, b) => (a.code?.label ?? '￿').localeCompare(b.code?.label ?? '￿'));
 }
 
-/** The band at the top of the document (made once). */
+/** An action under the title: its icon, and its label, said in full to a screen reader and as its tooltip. */
+function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement {
+  const b = button('', run, testid, 'kuraa-top-action');
+  b.append(el('span', { cls: 'kuraa-top-icon', text: icon }), el('span', { text: label }));
+  b.title = full;
+  b.setAttribute('aria-label', full);
+  return b;
+}
+
+/** The band under the document's title (made once). */
 function topBand(store: Store): TopBand {
   if (store.top) return store.top;
+  const live = (fn: (view: EditorView) => void) => () => {
+    const view = store.view;
+    if (view && !view.isDestroyed) fn(view);
+  };
+  const comment = topAction('💬', 'Comment', 'Comment on the document', 'document-comment-add', live((view) => void beginDocumentComment(store, view)));
+  const code = topAction('#', 'Code', 'Code the document as a whole', 'document-code-add', live((view) => void openDocumentCoding(store, view)));
+  const actions = el('div', { cls: 'kuraa-top-actions', testid: 'document-actions' }, comment, code);
   const codes = el('div', { cls: 'kuraa-top-codes', testid: 'document-codes' });
   const threads = el('div', { cls: 'kuraa-top-threads' });
-  const element = el('div', { cls: 'kuraa-top', testid: 'document-annotations' }, codes, threads);
+  const element = el('div', { cls: 'kuraa-top', testid: 'document-annotations' }, actions, codes, threads);
   element.contentEditable = 'false';
   element.setAttribute('role', 'group');
   element.setAttribute('aria-label', 'On the document as a whole');
-  // Its keys are its own (a chip's Enter), not the editor's.
+  // Their keys are their own (a button's or a chip's Enter), not the editor's.
+  actions.addEventListener('keydown', (e) => e.stopPropagation());
   codes.addEventListener('keydown', (e) => e.stopPropagation());
-  store.top = { element, codes, threads, codesShown: '' };
+  store.top = { element, actions, comment, code, codes, threads, codesShown: '' };
   return store.top;
 }
 
 /**
- * Draw what is at the top of the document again, where it changed: its codes' chips, and its threads (each kept, so
- * what is typed in one stays). Whether there is anything to show there.
+ * Draw what is under the title again, where it changed: what begins a comment or a code on the document, its codes'
+ * chips, and its threads (each kept, so what is typed in one stays). Whether there is anything to draw there.
  */
 function drawTop(store: Store, view: EditorView, codes: Codes, doc: Node): boolean {
   const { ctx } = store;
   const groups = coding(ctx) ? documentGroups(store, codes, doc) : [];
   const ids = documentThreads(store, doc);
   const showCodes = coding(ctx) && (groups.length > 0 || store.codingDocument);
-  if (!showCodes && !ids.length) return false;
+  // What begins one: where yours can be written (the document need not be one you may change).
+  const canComment = !!ctx.state && commenting(ctx);
+  const canCode = !!ctx.state && coding(ctx);
+  if (!showCodes && !ids.length && !canComment && !canCode) return false;
   const band = topBand(store);
+  band.comment.hidden = !canComment;
+  band.code.hidden = !canCode;
+  band.actions.hidden = !canComment && !canCode;
+  // Nothing on it yet: only the actions, drawn over the space under the title, taking none of their own.
+  band.element.classList.toggle('kuraa-top-empty', !showCodes && !ids.length);
   const who = (g: Group) => [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
   const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.code?.label, g.code?.color, who(g)])]);
   if (shown !== band.codesShown) {
@@ -997,11 +1031,6 @@ function drawTop(store: Store, view: EditorView, codes: Codes, doc: Node): boole
         if (by.length > 1) chip.append(el('span', { cls: 'kuraa-top-count', text: String(by.length) }));
         chip.onclick = () => tagMenu(store, g, chip);
         band.codes.append(chip);
-      }
-      if (ctx.state) {
-        const add = button('＋ Code', () => void openDocumentCoding(store, view), 'document-code-add', 'kuraa-card-link');
-        add.title = 'Code the document as a whole';
-        band.codes.append(add);
       }
     }
   }
@@ -1344,12 +1373,15 @@ function editor(ctx: FeatureEditorContext) {
             if (store.inlineHover === t.id && t.to > t.from) decos.push(Decoration.inline(t.from, t.to, { class: 'kuraa-inline-passage' }));
           }
         }
-        // On the document as a whole: its codes and its comments' threads, at its top.
+        // On the document as a whole: its codes and its comments' threads, under its title. The title is the header,
+        // its first block, where it has one (drawn as its title), else drawn before the text (no header yet, or none).
         if (store.view) {
           const view = store.view;
           if (safely('draw what is on the document', false, () => drawTop(store, view, codes, state.doc))) {
             for (const id of documentThreads(store, state.doc)) kept.add(id);
-            decos.push(Decoration.widget(0, () => store.top!.element, { side: -1, key: 'document-top', ignoreSelection: true, stopEvent: () => true }));
+            const first = state.doc.firstChild;
+            const at = first?.type.name === HEADER_NODE ? first.nodeSize : 0;
+            decos.push(Decoration.widget(at, () => store.top!.element, { side: at ? -1 : 1, key: 'document-top', ignoreSelection: true, stopEvent: () => true }));
           }
         }
         // Threads no longer shown let go (what was typed in them is kept in the drafts).
@@ -2517,30 +2549,35 @@ export const annotationsClient = defineClientFeature({
     { id: 'codes', label: 'Codes', about: 'workspace', mount: mountCodes },
     { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },
   ],
-  documentMenu: (ctx) => {
-    // On the document as a whole: begun at its top, where it is open live and yours are kept.
-    const s = stores.get(ctx.path);
-    const live = s?.ctx.state && s.view && !s.view.isDestroyed ? { store: s, view: s.view } : null;
-    return [
-      // The comments' panel, under Show (0192); an inline comment is made at the selection (its actions, its keys).
-      ...(commenting(ctx) ? [
-        { command: 'panel:comments', testid: 'menu-comments' },
-        ...(live ? [{ label: 'Comment on the document', testid: 'menu-comment-document', run: () => void beginDocumentComment(live.store, live.view) }] : []),
-      ] : []),
-      ...(coding(ctx) ? [
-        { command: 'panel:codes', testid: 'menu-codes' },
-        ...(live ? [{ label: 'Code the document…', testid: 'menu-code-document', run: () => void openDocumentCoding(live.store, live.view) }] : []),
-      ] : []),
-    ];
-  },
+  // The comments' and codes' panels, under Show (0192). An inline comment is made at the selection (its actions, its
+  // keys); a comment or a code on the document as a whole, under its title (shown while it is pointed at).
+  documentMenu: (ctx) => [
+    ...(commenting(ctx) ? [{ command: 'panel:comments', testid: 'menu-comments' }] : []),
+    ...(coding(ctx) ? [{ command: 'panel:codes', testid: 'menu-codes' }] : []),
+  ],
   settings: { workspace: { label: 'Annotations', inline: true, mount: mountSettings } },
 });
 
 export const clients = { annotations: annotationsClient };
 
-/** On the document as a whole, at its top: set apart from the text, as an inline comment's thread is. */
+/**
+ * On the document as a whole, under its title: set apart from the text, as an inline comment's thread is. What begins
+ * one is drawn in the space between the title and what is under it, taking none of its own, shown while the title (or
+ * it) is pointed at or has the focus; always where nothing points (a touch screen), faintly.
+ */
 const TOP_CSS = `
-.kuraa-top { margin: 0 0 1.2em; display: flex; flex-direction: column; gap: 8px; font: 13.5px/1.45 var(--font, system-ui); white-space: normal; cursor: default; user-select: text; }
+.kuraa-top { position: relative; margin: 0 0 1.2em; display: flex; flex-direction: column; gap: 8px; font: 13.5px/1.45 var(--font, system-ui); white-space: normal; cursor: default; user-select: text; }
+.kuraa-top:not(.kuraa-top-empty) { padding-top: 6px; }
+.kuraa-top.kuraa-top-empty { display: block; margin: 0; }
+.kuraa-top-actions { position: absolute; left: -6px; bottom: 100%; display: flex; gap: 2px; visibility: hidden; opacity: 0; transition: opacity 0.15s, visibility 0s 0.15s; }
+.kuraa-top-actions[hidden] { display: none; }
+.ProseMirror:has(.doc-title-block:hover) .kuraa-top-actions, .ProseMirror:has(.doc-title-block:focus-within) .kuraa-top-actions, .kuraa-top-actions:hover, .kuraa-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
+@media (hover: none) { .kuraa-top-actions { visibility: visible; opacity: 0.7; } }
+.kuraa-top-action { all: unset; display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 6px; color: var(--muted, #666); font: 12px/18px var(--font, system-ui); cursor: pointer; white-space: nowrap; }
+.kuraa-top-action[hidden] { display: none; }
+.kuraa-top-action:hover, .kuraa-top-action:focus-visible { background: color-mix(in srgb, var(--text, #000) 8%, transparent); color: var(--text, inherit); }
+.kuraa-top-action:focus-visible { outline: 2px solid var(--accent, #4a7); outline-offset: -2px; }
+.kuraa-top-icon { font-size: 11px; opacity: 0.85; }
 .kuraa-top-codes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .kuraa-top-codes[hidden] { display: none; }
 .kuraa-top-label { color: var(--muted, #666); font-size: 12px; font-weight: 600; margin-right: 2px; }

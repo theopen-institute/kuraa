@@ -6,7 +6,7 @@
 // .kuraa/references.json, read with every document, named in no header, not in
 // the file list), and cites it. A source of the test's own stands in for Zotero, on a host of the
 // test's own.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type ReferenceItem, type ReferenceSource } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
-import { markdownToNote, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
+import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
 import { tinyPdf } from './pdfs.js';
@@ -44,6 +44,9 @@ const PDF_COMING = { asked: 0, rest: () => undefined as void };
 const NOTE_HTML = `<div data-schema-version="9"><h1>Reading notes</h1><p>On <strong>refuge</strong>, as <span class="citation" data-citation="${encodeURIComponent(JSON.stringify({ citationItems: [{ uris: ['http://refs.test/items/OKAF'], locator: '12', label: 'page' }], properties: {} }))}">(Okafor, 2020, p. 12)</span> says.</p></div>`;
 /** The note as Zotero has it now, changed by linking or by the test. */
 const ZOTERO_NOTE = { html: NOTE_HTML, version: 4 };
+/** A note started empty from Hall's page (0239), once it is: as Zotero has it now. */
+const BLANK_ID = 'http://refs.test/items/BLANK';
+const BLANK_NOTE = { made: false, html: '', version: 1 };
 const LIBRARIES = [
   { id: 'lib/1', name: 'My Library', read: true, notes: true, write: true },
   { id: 'lib/2', name: 'Refuge group', read: true, notes: false, write: false },
@@ -94,8 +97,15 @@ const source: ReferenceSource = {
         return { total: found.length, items: found.slice(q.start, q.start + q.limit) };
       },
       // Hall's one note, read through the real conversion from Zotero's HTML.
-      async notes(item) { return library === 'lib/1' && item === MINE[0]!.id ? [{ id: NOTE_ID, parent: item, title: 'Reading notes', version: 4 }] : []; },
+      async notes(item) {
+        if (library !== 'lib/1' || item !== MINE[0]!.id) return [];
+        return [{ id: NOTE_ID, parent: item, title: 'Reading notes', version: 4 }, ...(BLANK_NOTE.made ? [{ id: BLANK_ID, parent: item, title: noteTitle(BLANK_NOTE.html), version: BLANK_NOTE.version }] : [])];
+      },
       async note(id, keyOf) {
+        if (library === 'lib/1' && id === BLANK_ID && BLANK_NOTE.made) {
+          const read = noteToMarkdown(BLANK_NOTE.html, keyOf);
+          return { note: { id, parent: MINE[0]!.id, title: noteTitle(BLANK_NOTE.html), version: BLANK_NOTE.version }, markdown: read.markdown, shown: read.shown, cites: read.cites, lost: read.lost, why: [] };
+        }
         if (library !== 'lib/1' || id !== NOTE_ID) return null;
         const read = noteToMarkdown(ZOTERO_NOTE.html, keyOf);
         const byKey = new Map(read.cites.map((u) => [keyOf(u), u] as const).filter((e): e is [string, string] => !!e[0]));
@@ -106,6 +116,11 @@ const source: ReferenceSource = {
       async updateNote(id, markdown, version, w) {
         const written = markdownToNote(markdown, w);
         if (written.cannot.length) return { cannot: written.cannot };
+        if (id === BLANK_ID) {
+          if (version !== BLANK_NOTE.version) return { changed: true };
+          BLANK_NOTE.html = written.html;
+          return { version: ++BLANK_NOTE.version };
+        }
         if (version !== ZOTERO_NOTE.version) return { changed: true };
         ZOTERO_NOTE.html = written.html;
         ZOTERO_NOTE.version++;
@@ -116,6 +131,10 @@ const source: ReferenceSource = {
         const written = markdownToNote(markdown, w);
         if (written.cannot.length) return { cannot: written.cannot };
         ADDED_NOTES.push({ parent, html: written.html });
+        if (!markdown) {
+          Object.assign(BLANK_NOTE, { made: true, html: '', version: 1 });
+          return { note: { id: BLANK_ID, parent, title: '', version: 1 } };
+        }
         return { note: { id: 'http://refs.test/items/NEW1', parent, title: 'Reading notes', version: 5 } };
       },
       close() {},
@@ -304,7 +323,7 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toMatch(/\n\n.*\[@hall2017\].*\[@okafor2020borders\]/);
 });
 
-test('an item’s note read in the Library, and opened in the workspace as a document of its own (step 3)', async ({ page }) => {
+test('an item’s note listed in the Library, and opened in the workspace as a document of its own (step 3)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -313,11 +332,10 @@ test('an item’s note read in the Library, and opened in the workspace as a doc
   await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
   await hall.getByRole('button', { name: /Hall/ }).click();
-  // Its notes, on its page.
+  // Its notes, on its page: a row each, its title and what can be done with it (0239).
   const note = page.getByTestId('item-page').getByTestId('library-note:http://refs.test/items/NOTE');
-  await note.getByRole('button', { name: /Reading notes/ }).click();
-  // Read through the conversion, drawn from the Markdown's own schema.
-  await expect(note.getByTestId('library-note-text').locator('strong')).toHaveText('refuge');
+  await expect(note).toContainText('Reading notes');
+  await expect(note.getByRole('button')).toHaveText(['Edit', 'Link', 'Copy']);
 
   // Opened in the workspace: a copy, its citation by the key the workspace has, its title in its header.
   await note.getByTestId('library-note-copy').click();
@@ -347,7 +365,6 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const note = itemPage.getByTestId('library-note:http://refs.test/items/NOTE');
   const openNote = async () => {
     await hall.getByRole('button', { name: /Hall/ }).click();
-    await note.getByRole('button', { name: /Reading notes/ }).click();
   };
   await openNote();
 
@@ -356,13 +373,16 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const file = join(dir, 'reading-notes-2.md');
   await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`kuraa-reference-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
-  // Said above it (0191): what it is linked to, both ways, by whom.
+  // Said above it, briefly (0191, 0236): what it is linked to, the rest on hovering; its item, a link to its page;
+  // nothing to sync by hand, and no one else's to say.
   const banner = page.getByTestId('outside-link');
-  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to a note in Refs (My Library)');
-  await expect(banner.getByTestId('outside-link-way')).toContainText('Kept in step both ways');
-  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
-  await expect(banner.getByTestId('outside-link-sync')).toBeVisible();
-  await openNote();
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to Refs');
+  await expect(banner.getByTestId('outside-link-to')).toHaveAttribute('title', /^A note in Refs \(My Library\)\. Kept in step both ways/);
+  await expect(banner.getByTestId('outside-link-by')).toHaveCount(0);
+  await expect(banner.getByTestId('outside-link-sync')).toHaveCount(0);
+  await banner.getByTestId('outside-link-shown-at').click();
+  await expect(itemPage).toBeVisible();
+  await expect(note.getByRole('button')).toHaveText(['Edit', 'Open', 'Sync', 'Unlink']);
   await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
 
@@ -401,7 +421,6 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   const hall = library.getByTestId('library-item:http://refs.test/items/HALL');
   await hall.getByRole('button', { name: /Hall/ }).click();
   const note = page.getByTestId('item-page').getByTestId('library-note:http://refs.test/items/NOTE');
-  await note.getByRole('button', { name: /Reading notes/ }).click();
   await note.getByTestId('library-note-edit').click();
 
   // The note in the core's editor, in Zotero only.
@@ -421,6 +440,52 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   expect(execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' })).toBe(filesBefore);
   await win.getByTestId('note-close').click();
   await expect(win).toBeHidden();
+});
+
+test('a new note started from an item’s page (0239): empty in Zotero, opened in place, what is typed reaching it, then its title in the list', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await showView(page, 'library:library');
+    const library = page.getByTestId('library-view');
+    await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+    await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+    const item = page.getByTestId('item-page');
+    const before = ADDED_NOTES.length;
+    await item.getByTestId('item-start-note').click();
+
+    // Added empty, as Zotero's own New Note makes one, and opened to be written, nothing said against it.
+    await expect.poll(() => ADDED_NOTES.length).toBe(before + 1);
+    expect(ADDED_NOTES.at(-1)).toEqual({ parent: 'http://refs.test/items/HALL', html: '' });
+    const win = page.getByTestId('note-window');
+    await expect(win.getByRole('heading', { name: 'Untitled note', level: 2 })).toBeVisible();
+    await expect(win.getByTestId('note-state')).toHaveText('In Zotero');
+    await expect(win.getByTestId('note-why')).toHaveCount(0);
+    await expect(win.getByTestId('note-rewritten')).toHaveCount(0);
+    const editor = win.getByTestId('text-editor');
+    await expect(editor).toHaveAttribute('contenteditable', 'true');
+    // No title line: a note has no header to write one to; its first line is its title, as Zotero names it.
+    await expect(win.locator('.doc-title-block')).toBeHidden();
+    await page.keyboard.type('Fleeting thoughts');
+    await expect(win.getByRole('heading', { level: 2 })).toHaveText('Fleeting thoughts');
+    // ↑ from the first line goes nowhere hidden: what is typed next is in the note.
+    await page.keyboard.press('Home');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.type('Two ');
+    await expect(win.getByRole('heading', { level: 2 })).toHaveText('Two Fleeting thoughts');
+    await expect.poll(() => BLANK_NOTE.html, { timeout: 15_000 }).toContain('<p>Two Fleeting thoughts</p>');
+    await expect(win.getByTestId('note-state')).toHaveText('In Zotero');
+
+    // Closed: in the list by the title it was given, a row like the other.
+    await win.getByTestId('note-close').click();
+    const row = item.getByTestId(`library-note:${BLANK_ID}`);
+    await expect(row).toContainText('Two Fleeting thoughts');
+    await expect(row.getByRole('button')).toHaveText(['Edit', 'Link', 'Copy']);
+  } finally {
+    Object.assign(BLANK_NOTE, { made: false, html: '', version: 1 });
+  }
 });
 
 test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a new note made from the document, the two linked (step 3)', async ({ page }) => {
@@ -551,4 +616,71 @@ test('the Library without a key, or with every library off, links to where that 
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(library.getByTestId('library-choose')).toBeVisible();
+});
+
+/** The note (as the test's Zotero has it now) opened in place, in its window. */
+async function editInPlace(page: Page) {
+  await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await showView(page, 'library:library');
+  const library = page.getByTestId('library-view');
+  await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+  await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+  const note = page.getByTestId('item-page').getByTestId('library-note:http://refs.test/items/NOTE');
+  await note.getByTestId('library-note-edit').click();
+  const win = page.getByTestId('note-window');
+  return { win, editor: win.getByTestId('text-editor') };
+}
+
+test('a note from an older editor of Zotero’s, edited in place: saying its form goes, saved as Zotero writes notes now, its bold kept (0234)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const was = { ...ZOTERO_NOTE };
+  // As Zotero 5 kept a note brought in from Evernote: no schema version, divs for paragraphs, bold by its style.
+  ZOTERO_NOTE.html = '<div class="zotero-note znv1"><div><strong>Reading notes</strong></div><div> </div><div><span style="font-weight: bold;">## 1 - Everything</span></div><div>Writing does not begin with a blank page.</div></div>';
+  try {
+    const { win, editor } = await editInPlace(page);
+    await expect(editor).toContainText('blank page');
+    await expect(win.getByTestId('note-why')).toHaveCount(0);
+    await expect(win.getByTestId('note-rewritten')).toHaveText('A note written by an older editor of Zotero’s: saving writes it as Refs writes notes now, as Refs does once it is edited there, so its own layout may not all stay.');
+    await expect(editor).toHaveAttribute('contenteditable', 'true');
+    await editor.getByText('blank page').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Typed in place.');
+    await expect(win.getByTestId('note-state')).toHaveText('Not yet in Zotero');
+    await expect.poll(() => ZOTERO_NOTE.html, { timeout: 15_000 }).toContain('Typed in place.');
+    await expect(win.getByTestId('note-state')).toHaveText('In Zotero');
+    expect(ZOTERO_NOTE.html).toMatch(/^<div data-schema-version="\d+">/);
+    expect(ZOTERO_NOTE.html).toContain('<p><strong>## 1 - Everything</strong></p>');
+    expect(ZOTERO_NOTE.html).toContain('<p>Writing does not begin with a blank page. Typed in place.</p>');
+  } finally {
+    Object.assign(ZOTERO_NOTE, was);
+  }
+});
+
+test('a note opened in place read-only, saying why; Backspace in it never takes the window back a page (the desktop app went back to its starting page)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const was = { ...ZOTERO_NOTE };
+  // Saved by a Zotero later than Kuraa knows: read-only.
+  ZOTERO_NOTE.html = '<div data-schema-version="11"><p><strong>Reading notes</strong></p><p>Writing does not begin with a blank page.</p></div>';
+  try {
+    const { win, editor } = await editInPlace(page);
+    await expect(editor).toContainText('blank page');
+    await expect(win.getByTestId('note-why')).toContainText('a version of Zotero’s editor this does not know (11)');
+    await expect(win.getByTestId('note-rewritten')).toHaveCount(0);
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
+
+    // What became of each Backspace once the whole page had it: prevented, so WebKit does not go back.
+    await page.evaluate(() => {
+      const seen: boolean[] = ((window as unknown as { backspaces: boolean[] }).backspaces = []);
+      window.addEventListener('keydown', (e) => void (e.key === 'Backspace' && seen.push(e.defaultPrevented)));
+    });
+    await editor.getByText('blank page').click();
+    await page.keyboard.press('Backspace');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { backspaces: boolean[] }).backspaces)).toEqual([true]);
+    await expect(editor).toContainText('blank page.');
+    await expect(win).toBeVisible();
+  } finally {
+    Object.assign(ZOTERO_NOTE, was);
+  }
 });

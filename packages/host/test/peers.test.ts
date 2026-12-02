@@ -25,8 +25,11 @@ import type { RunOptions } from '../src/runner.js';
 import type { HostTimings } from '../src/host.js';
 import type { RunRecord } from '@kuraa/session/model';
 import { hashText } from '@kuraa/kernel';
-import { Identity, decodeLink, linkProofFor, topicsFor, withoutSecret } from '../src/peers/identity.js';
-import { setKuraaVersion, type PeerNode } from '../src/peers/node.js';
+import { Identity } from '../src/peers/identity.js';
+import { decodeLink, linkProofFor, withoutSecret } from '../src/peers/invite.js';
+import { topicsFor } from '../src/peers/topics.js';
+import type { PeerNode } from '../src/peers/node.js';
+import { setKuraaVersion } from '../src/peers/versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
@@ -1482,7 +1485,7 @@ describe('weekly topics', () => {
 describe('another version of kuraa', () => {
   it('say when a device runs a newer or older kuraa, and do not sync with it until one is updated', async () => {
     const { a, b } = await pair();
-    const { versionNews } = await import('../src/peers/node.js');
+    const { versionNews } = await import('../src/peers/versions.js');
     const newer: string[] = [];
     const heard = () => newer.push('newer');
     versionNews.on('newer', heard);

@@ -3,11 +3,11 @@
 // time, it is a short welcome: what to call you (and your email and colour),
 // with the host's address and access code only if the link did not bring
 // them. The menu has the same form.
-import { computed, useTemplateRef } from 'vue';
+import { computed } from 'vue';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
+import ModalDialog from './ModalDialog.vue';
 import SettingsForm from './SettingsForm.vue';
 
 const props = defineProps<{ initial: Settings; shell: Shell; cancellable: boolean }>();
@@ -17,14 +17,13 @@ const emit = defineEmits<{ save: [settings: Settings]; cancel: [] }>();
 const welcome = computed(() => !props.cancellable);
 /** Ask for the host only where the shell does not supply it and nothing brought it. */
 const part = computed(() => (props.shell.managesHost || (props.initial.hostUrl && props.initial.token) ? 'profile' : 'all'));
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => {
+function onEscape() {
   if (props.cancellable) emit('cancel');
-});
+}
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="settings-title">
+  <ModalDialog labelledby="settings-title" @escape="onEscape">
     <div class="modal settings-dialog" data-testid="settings">
       <template v-if="welcome">
         <h2 id="settings-title">{{ S.settings.welcome }}</h2>
@@ -43,5 +42,5 @@ useDialog(root, () => {
         @cancel="emit('cancel')"
       />
     </div>
-  </dialog>
+  </ModalDialog>
 </template>

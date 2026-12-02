@@ -16,21 +16,22 @@
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile, rename, rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { makeFolderIn } from '../files.js';
-import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, revocationCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import { writePrivate, type KeyPair } from '../keys.js';
-import { KURAA_SCHEME, WorkspaceConfig, fileStamp, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
-import { heldAdd, heldDrop, latestBy, saidKey, type Held } from './recordIndex.js';
+import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
+import { latestBy } from './recordIndex.js';
 import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type Who } from './who.js';
+import { RecordStore } from './recordStore.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 
 // The invite-link codec is invite.ts's; what the tests import of it from here, still here.
@@ -86,9 +87,12 @@ export class Identity {
 
   /** The repository's config, and what is beside it, that say what this workspace is (config.ts). */
   private readonly settings: WorkspaceConfig;
+  /** The records this device has made or accepted, and what is cached of them (recordStore.ts). */
+  private readonly store: RecordStore;
 
   constructor(private readonly git: Repository, private readonly stateDir: string) {
     this.settings = new WorkspaceConfig(git, stateDir);
+    this.store = new RecordStore(stateDir);
   }
 
   /** The workspace's identity, or null if this repository is not yet a peer workspace (config.ts). */
@@ -368,142 +372,9 @@ export class Identity {
 
   // Signed records (records.ts) --------------------------------------------
 
-  private get recordsFile(): string {
-    return join(this.stateDir, 'records.json');
-  }
-
-  private recordsCache: { stamp: string; value: MemberRecord[] } | null = null;
-
-  /** A cached value, if the file it was read from has not changed since (another process may change it: the CLI). */
-  private async fresh<T>(file: string, cache: { stamp: string; value: T } | null): Promise<{ value: T } | null> {
-    return cache && cache.stamp && cache.stamp === (await fileStamp(file)) ? cache : null;
-  }
-
-  /** Records kept while others are being taken (batch): written once, after, not the whole file again for each. */
-  private pending: { list: MemberRecord[]; changed: boolean } | null = null;
-
-  /**
-   * Keep the records `fn` keeps, and write them down once, after it. They stay
-   * the records read (pending) until they are written: a read while the file is
-   * being written would find it as it was, without them. Records kept while it
-   * is written are written after.
-   */
-  private async batch<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.pending) return fn();
-    this.pending = { list: await this.records(), changed: false };
-    try {
-      return await fn();
-    } finally {
-      try {
-        while (this.pending.changed) {
-          // Written as it is now; those kept while it is written, to a copy (keepRecord adds to the list where it is).
-          const list: MemberRecord[] = this.pending.list;
-          this.pending = { list: [...list], changed: false };
-          await this.writeRecords(list);
-        }
-      } finally {
-        this.pending = null;
-      }
-    }
-  }
-
-  private async writeRecords(list: MemberRecord[]): Promise<void> {
-    await makeFolderIn(this.stateDir);
-    // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
-    await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
-    // As written: not read again (each record's signatures checked) until another process changes the file.
-    const stamp = await fileStamp(this.recordsFile);
-    this.recordsCache = stamp ? { stamp, value: list } : null;
-  }
-
-  /** The records this device has made or accepted. */
-  async records(): Promise<MemberRecord[]> {
-    if (this.pending) return [...this.pending.list];
-    const cached = await this.fresh(this.recordsFile, this.recordsCache);
-    if (cached) return [...cached.value];
-    // None yet: none. Not readable for another reason (too many files open, the disk): said, never taken for none, as
-    // the next record kept would write over them all (0099). Damaged: set aside, beside it, and none.
-    const stamp = await fileStamp(this.recordsFile);
-    let text: string;
-    try {
-      text = await readFile(this.recordsFile, 'utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw new Error(`Could not read this workspace's records (${this.recordsFile}): ${(e as Error).message}`, { cause: e });
-    }
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-      if (!Array.isArray(raw)) throw new Error('not a list');
-    } catch (e) {
-      const aside = `${this.recordsFile}.damaged-${Date.now()}`;
-      await rename(this.recordsFile, aside).catch(() => undefined);
-      return [];
-      void e;
-    }
-    const list = (raw as unknown[]).map(readRecord).filter((r): r is MemberRecord => !!r);
-    this.recordsCache = { stamp, value: list };
-    return [...list];
-  }
-
-  /**
-   * What the records kept to (keepRecord) hold, looked up rather than each looked at again for every
-   * record kept (thousands come at once, from anyone, and each event would be hashed again): by
-   * signature, event and operation; what each device last said of itself; what each person said of
-   * each key. For the list it was made from (`of`), kept up to date as keepRecord changes it.
-   */
-  private held: Held | null = null;
-
-  private heldIn(list: MemberRecord[]): Held {
-    if (this.held?.of === list) return this.held;
-    const held: Held = { of: list, sigs: new Set(), events: new Set(), ops: new Set(), about: new Map(), said: new Map() };
-    for (const r of list) heldAdd(held, r);
-    this.held = held;
-    return held;
-  }
-
-  /** Keep a record; false if it is not kept (had already, or one that says the same is newer). */
-  private async keepRecord(r: MemberRecord): Promise<boolean> {
-    // The records being taken (batch) changed where they are, not copied for each; else this device's, copied once.
-    const list = this.pending ? this.pending.list : await this.records();
-    const held = this.heldIn(list);
-    if (held.sigs.has(r.sig)) return false;
-    let drop: MemberRecord[] = [];
-    if (aboutItself(r.kind)) {
-      // Only the latest of what a device says about itself is kept.
-      const said = held.about.get(`${r.kind}\0${r.by}`) ?? [];
-      const now = latestBy(r.kind, r.by, said);
-      if (now && (now.at > r.at || (now.at === r.at && now.sig > r.sig))) return false;
-      drop = said;
-    }
-    // An event of a person's identity, or a policy operation, once, whoever passed it on.
-    if (r.kind === 'key-event' && held.events.has(eventHash(r.event!))) return false;
-    if (r.kind === 'policy' && held.ops.has(r.subject)) return false;
-    // What a person says about a key, once, whoever passed it on (a vouch: the latest): once for
-    // each of their identity's keys, so what a key no longer theirs signs never pushes out what theirs did.
-    if (byPerson(r.kind)) {
-      const same = held.said.get(saidKey(r)) ?? [];
-      // A revocation, once from each of the person's devices (0071): each says the commits it had, and every
-      // device keeps them all (cutKeys takes them together), so all judge the key's commits alike.
-      if (r.kind === 'revoke-key') {
-        if (same.some((x) => x.by === r.by)) return false;
-      } else {
-        if (same.some((x) => x.at > r.at || (x.at === r.at && x.sig > r.sig))) return false;
-        drop = same;
-      }
-    }
-    if (drop.length) {
-      const gone = new Set(drop);
-      let at = 0;
-      for (const x of list) if (!gone.has(x)) list[at++] = x;
-      list.length = at;
-      for (const x of gone) heldDrop(held, x);
-    }
-    list.push(r);
-    heldAdd(held, r);
-    if (this.pending) this.pending.changed = true;
-    else await this.writeRecords(list);
-    return true;
+  /** The records this device has made or accepted (recordStore.ts). */
+  records(): Promise<MemberRecord[]> {
+    return this.store.records();
   }
 
   /** Each identity's log, as the events on record show it (kel.ts), by ID: worked out once for the same records. */
@@ -719,7 +590,7 @@ export class Identity {
     const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'link', 'revoke-link'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
-      await this.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
+      await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
       await rm(this.linksFile, { force: true });
@@ -1251,7 +1122,7 @@ export class Identity {
       if (!ws) throw new Error('This repository is not a workspace shared between devices');
       if (this.unapplied) await this.reconcileNow();
       const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, await this.deviceKey());
-      await this.keepRecord(r);
+      await this.store.keepRecord(r);
       await this.applyOrLater(r, { rethrow: true });
       await this.syncRemotesOrLater();
       return r;
@@ -1266,7 +1137,7 @@ export class Identity {
   takeRecords(list: unknown[]): Promise<MemberRecord[]> {
     return this.serial(async () => {
       // Kept all at once, written down once (not the whole file again for each).
-      const taken = await this.batch(async () => {
+      const taken = await this.store.batch(async () => {
         const was = await this.records();
         try {
           const kept = await this.takeNow(list);
@@ -1301,8 +1172,7 @@ export class Identity {
     // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
     if (this.refused.size > 100_000) this.refused.clear();
     for (const r of await this.records()) if (!had.has(r.sig)) this.refused.add(r.sig);
-    if (this.pending) this.pending = { list: was, changed: true };
-    else await this.writeRecords(was);
+    await this.store.restore(was);
     this.policyMemo = null;
     this.tooLarge = why.message;
     // What taking them did to git's settings (remotes, the secret), as the records kept say.
@@ -1331,7 +1201,7 @@ export class Identity {
         const verdict = judge(r, standing);
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
-          if (!(await this.keepRecord(r))) continue;
+          if (!(await this.store.keepRecord(r))) continue;
           // The secret, and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
           if (r.kind === 'secret' || CHANGES_WHO.has(r.kind)) secret = true;
           await this.applyOrLater(r, { rethrow: false, secretLater: true });
@@ -1348,7 +1218,7 @@ export class Identity {
     // (takeRecords). A count every device holding the same records comes to alike.
     if (taken.some((r) => PEOPLE_KINDS.has(r.kind))) {
       let people = 0;
-      for (const r of this.pending?.list ?? (await this.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
+      for (const r of this.store.batchList ?? (await this.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
       if (people > PEOPLE_RECORDS_MOST) throw new PeopleTooMany(people);
     }
     if (secret) {

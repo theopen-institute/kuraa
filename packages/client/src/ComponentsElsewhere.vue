@@ -104,8 +104,8 @@ const brings = (c: ComponentInfo) => c.brings.map((b) => S.elsewhere.brings[b] ?
 </template>
 
 <style scoped>
-.elsewhere-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.elsewhere-item { display: grid; gap: 2px; }
-.elsewhere-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.elsewhere-problem { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.elsewhere-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); }
+.elsewhere-item { display: grid; gap: var(--sp-2); }
+.elsewhere-head { display: flex; gap: var(--sp-8); align-items: baseline; flex-wrap: wrap; }
+.elsewhere-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

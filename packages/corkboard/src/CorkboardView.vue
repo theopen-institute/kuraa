@@ -385,26 +385,26 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
 </template>
 
 <style>
-.cork { padding: 14px 20px 30px; }
-.cork-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.cork-head h2 { margin: 0; font-size: 18px; }
+.cork { padding: var(--sp-14) var(--sp-20) var(--sp-30); }
+.cork-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 14px; }
+.cork-head h2 { margin: 0; font-size: var(--fs-18); }
 /* The folders above, from the workspace down: each shown here when clicked. */
-.cork-crumbs { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.cork-crumb { border: 0; background: none; padding: 0; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer; }
+.cork-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; min-width: 0; }
+.cork-crumb { border: 0; background: none; padding: 0; font: inherit; font-size: var(--fs-15); color: var(--muted); cursor: pointer; }
 .cork-crumb:hover { color: var(--text); text-decoration: underline; }
 .cork-crumb-sep { color: var(--muted); }
-.cork-summary { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.cork-summary { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .cork-views { margin-left: auto; display: inline-flex; gap: 0; }
-.cork-views button { border-radius: 0; font-size: 12px; padding: 3px 10px; }
-.cork-views button:first-child { border-radius: 6px 0 0 6px; }
-.cork-views button:last-child { border-radius: 0 6px 6px 0; }
+.cork-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
+.cork-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
+.cork-views button:last-child { border-radius: 0 var(--r-6) var(--r-6) 0; }
 .cork-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
 .cork-empty, .cork-muted { color: var(--muted); }
-.cork-muted { font-size: 12px; margin: 0; }
-.cork-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.cork-muted { font-size: var(--fs-12); margin: 0; }
+.cork-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--sp-14); }
 .cork-card {
-  position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 10px 12px;
-  background: var(--panel); border: 1px solid var(--border); border-top: 4px solid var(--label, var(--border)); border-radius: 6px;
+  position: relative; display: flex; flex-direction: column; gap: var(--sp-6); min-height: 150px; padding: var(--sp-10) var(--sp-12);
+  background: var(--panel); border: 1px solid var(--border); border-top: 4px solid var(--label, var(--border)); border-radius: var(--r-6);
   box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); cursor: grab;
 }
 /* A folder: a stack of cards, of its own colour, its name beside a folder's icon. */
@@ -418,36 +418,36 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
 .cork-icon { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; color: var(--muted); flex: none; }
 .cork-card.cork-folder .cork-icon, .cork-row.cork-folder .cork-icon { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
 .cork-card.dragging, .cork-row.dragging { opacity: 0.45; }
-.cork-card.drop-before::before, .cork-card.drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--accent); }
+.cork-card.drop-before::before, .cork-card.drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: var(--r-2); background: var(--accent); }
 .cork-card.drop-before::before { left: -9px; }
 .cork-card.drop-after::after { right: -9px; }
 .cork-card-title { border: 0; background: none; padding: 0; text-align: left; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
 .cork-card-title:hover { text-decoration: underline; }
-.cork-synopsis { flex: 1; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: 13px; line-height: 1.4; color: var(--text); cursor: text; white-space: pre-wrap; overflow: hidden; }
+.cork-synopsis { flex: 1; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: var(--fs-13); line-height: 1.4; color: var(--text); cursor: text; white-space: pre-wrap; overflow: hidden; }
 /* Its field: where the synopsis was, its text not moving (the field's padding and border taken back by its margin), the card no taller. */
 .cork-synopsis-edit {
-  flex: 1; box-sizing: border-box; min-height: 0; margin: -3px -5px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 4px;
-  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; line-height: 1.4; resize: none;
+  flex: 1; box-sizing: border-box; min-height: 0; margin: -3px -5px; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-4);
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-13); line-height: 1.4; resize: none;
 }
-.cork-card-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; font-size: 11px; color: var(--muted); }
+.cork-card-foot { display: flex; gap: var(--sp-8); flex-wrap: wrap; align-items: baseline; font-size: var(--fs-11); color: var(--muted); }
 .cork-label { color: var(--text); }
 .cork-words { margin-left: auto; font-variant-numeric: tabular-nums; }
-.cork-rows { font-size: 13px; }
-.cork-rows-head, .cork-row { display: grid; grid-template-columns: minmax(12em, 3fr) minmax(8em, 2fr) minmax(8em, 2fr) 6em 7em; column-gap: 10px; align-items: center; }
-.cork-rows-head { font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--border); }
-.cork-row { padding: 4px 6px 6px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: grab; position: relative; }
+.cork-rows { font-size: var(--fs-13); }
+.cork-rows-head, .cork-row { display: grid; grid-template-columns: minmax(12em, 3fr) minmax(8em, 2fr) minmax(8em, 2fr) 6em 7em; column-gap: var(--sp-10); align-items: center; }
+.cork-rows-head { font-size: var(--fs-11); font-weight: 600; color: var(--muted); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--border); }
+.cork-row { padding: var(--sp-4) var(--sp-6) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: grab; position: relative; }
 /* A folder's row: tinted, its name in the folder's colour. */
 .cork-row.cork-folder { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .cork-row.cork-folder .cork-row-title button { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
 .cork-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
-.cork-rows input { width: 100%; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: 2px 4px; }
+.cork-rows input { width: 100%; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); }
 .cork-rows input:hover, .cork-rows input:focus { border-color: var(--border); background: var(--panel); }
 .cork-rows input.num { text-align: right; }
 /* The synopsis: a second line of its own, under the title, indented. */
-.cork-row-synopsis { grid-column: 1 / -1; padding-left: 22px; }
-.cork-row-synopsis input { color: var(--muted); font-size: 12px; }
+.cork-row-synopsis { grid-column: 1 / -1; padding-left: var(--sp-22); }
+.cork-row-synopsis input { color: var(--muted); font-size: var(--fs-12); }
 .cork-row-synopsis input:focus { color: var(--text); }
-.cork-row-synopsis.cork-muted { padding-top: 2px; }
+.cork-row-synopsis.cork-muted { padding-top: var(--sp-2); }
 .cork-row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cork-row-title button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
 .cork-row-title button:hover { text-decoration: underline; }

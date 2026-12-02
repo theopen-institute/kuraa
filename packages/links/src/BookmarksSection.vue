@@ -160,23 +160,23 @@ const kindOf = (b: string) => bookmarkKind(b);
 </template>
 
 <style>
-.bookmarks { display: grid; gap: 6px; }
-.bookmarks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.bookmarks-list li { display: flex; align-items: center; gap: 6px; border-radius: 5px; padding: 1px 2px 1px 4px; }
+.bookmarks { display: grid; gap: var(--sp-6); }
+.bookmarks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.bookmarks-list li { display: flex; align-items: center; gap: var(--sp-6); border-radius: var(--r-5); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); }
 .bookmarks-list li:hover { background: var(--selected); }
 .bookmarks-list li.missing .bookmarks-open { color: var(--muted); text-decoration: line-through; }
 .bookmarks-kind { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--accent); }
 .bookmarks-kind.web { background: none; border: 1px solid var(--muted); }
-.bookmarks-open { flex: 1; min-width: 0; border: 0; background: none; padding: 2px 0; font: inherit; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.bookmarks-remove { flex: none; border: 0; background: none; color: var(--muted); padding: 0 4px; visibility: hidden; }
+.bookmarks-open { flex: 1; min-width: 0; border: 0; background: none; padding: var(--sp-2) 0; font: inherit; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.bookmarks-remove { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); visibility: hidden; }
 .bookmarks-list li:hover .bookmarks-remove, .bookmarks-remove:focus-visible { visibility: visible; }
 .bookmarks-add { position: relative; }
 .bookmarks-add input { width: 100%; box-sizing: border-box; font: inherit; }
 .bookmarks-options {
-  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 3px; list-style: none;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: var(--sp-3); list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
 }
-.bookmarks-options li { display: grid; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+.bookmarks-options li { display: grid; padding: var(--sp-3) var(--sp-6); border-radius: var(--r-4); cursor: pointer; }
 .bookmarks-options li.active { background: var(--selected); }
-.bookmarks-option-path { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bookmarks-option-path { color: var(--muted); font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

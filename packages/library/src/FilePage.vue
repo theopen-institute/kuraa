@@ -92,6 +92,6 @@ const percent = () => (total.value ? Math.min(100, Math.floor((got.value / total
 .file-coming p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .file-coming-title { font-weight: 600; }
 .file-progress { width: 100%; margin: 14px 0 6px; }
-.item-image { flex: 1; overflow: auto; padding: 16px; text-align: center; }
+.item-image { flex: 1; overflow: auto; padding: var(--sp-16); text-align: center; }
 .item-image img { max-width: 100%; }
 </style>

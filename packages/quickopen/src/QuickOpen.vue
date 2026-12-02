@@ -155,16 +155,16 @@ function onKey(e: KeyboardEvent) {
 <style>
 /* Always as tall: the core centres its dialogs, so a box that grew and shrank with the list would move the field as letters are typed. */
 .quick-open { width: min(600px, 92vw); display: grid; grid-template-rows: auto minmax(0, 1fr); height: min(440px, 70vh); }
-.quick-open input { margin: 12px; font-size: 15px; padding: 8px 10px; }
-.quick-open-list { list-style: none; margin: 0; padding: 0 6px 8px; overflow: auto; }
-.quick-open-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.quick-open input { margin: 12px; font-size: var(--fs-15); padding: var(--sp-8) var(--sp-10); }
+.quick-open-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-8); overflow: auto; }
+.quick-open-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }
 .quick-open-list li.chosen { background: var(--selected); }
 .quick-open-list .file-icon { align-self: center; }
 .quick-open-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quick-open-where { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-open-where { font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-open-list mark { background: none; color: inherit; font-weight: 700; }
-.quick-open-empty { margin: 0; padding: 4px 16px 16px; font-size: 13px; }
+.quick-open-empty { margin: 0; padding: var(--sp-4) var(--sp-16) var(--sp-16); font-size: var(--fs-13); }
 /* The commands (0192): the name, whose it is, its keys at the right. */
 .quick-open-commands li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
-.quick-open-keys { font: inherit; font-size: 12px; white-space: nowrap; }
+.quick-open-keys { font: inherit; font-size: var(--fs-12); white-space: nowrap; }
 </style>

@@ -98,5 +98,5 @@ async function leave() {
 </template>
 
 <style scoped>
-.leave-row { display: grid; gap: 4px; justify-items: start; }
+.leave-row { display: grid; gap: var(--sp-4); justify-items: start; }
 </style>

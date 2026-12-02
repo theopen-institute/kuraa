@@ -114,5 +114,5 @@ function remove(): void {
 
 <style scoped>
 .theme-choice select { max-width: 100%; }
-.theme-problem { margin: 0; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.theme-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

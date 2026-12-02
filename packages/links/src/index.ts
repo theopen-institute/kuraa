@@ -14,7 +14,7 @@
 //                GET linked-from?path=   the documents that link to one ({ documents: { path, title }[] })
 //                GET headings?path=      a document's headings as it is now, and what they were renamed from
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
-import { defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks } from '@kuraa/feature-kit/host';
+import { WORKSPACE_INDEX_SERVICE, defineFeature, type FeatureContext, type FeatureResponse, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import { idFields, idInHeader, newDocumentId, type IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';
@@ -88,6 +88,8 @@ export const linksFeature = defineFeature({
   label: S.label,
   description: S.description,
   onByDefault: true,
+  // The workspace's index (0196, step 14): what links to a document, read once for every component.
+  uses: [WORKSPACE_INDEX_SERVICE],
   // The workspace's bookmarks (0210), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
   open(ctx) {
@@ -258,6 +260,14 @@ export const linksFeature = defineFeature({
             if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
             await ready;
             await queue;
+            // The workspace's index (0196, step 14), which reads each document once as it changes, for every component:
+            // those linking to it by its path or by the id it carries.
+            const index = ctx.service<WorkspaceIndexService>(WORKSPACE_INDEX_SERVICE);
+            if (index) {
+              const documents = (await index.linksTo(path)).map((d) => ({ path: d.path, title: d.title }));
+              return { body: { documents } };
+            }
+            // A core without the index (none before 2.14): each document read and parsed here.
             const id = ids.idOf(path);
             const documents: { path: string; title: string | null }[] = [];
             const all = (await ctx.list()).sort();

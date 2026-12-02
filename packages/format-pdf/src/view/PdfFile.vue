@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
 <style>
 .pdf-file { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .pdf-file > .pdf-view { flex: 1; }
-.pdf-file-failed { padding: 16px; font-size: 13px; }
+.pdf-file-failed { padding: var(--sp-16); font-size: var(--fs-13); }
 .pdf-file-failed p { margin: 0 0 8px; color: var(--warn, #b45309); }
-.pdf-file-loading { padding: 16px; margin: 0; font-size: 13px; }
+.pdf-file-loading { padding: var(--sp-16); margin: 0; font-size: var(--fs-13); }
 </style>

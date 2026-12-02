@@ -790,10 +790,31 @@ index 7e2eb69..e6eec07 100644
 +  }
 +}
 diff --git a/src/remote.rs b/src/remote.rs
-index 115ef31..5c0a567 100644
+index 115ef31..5fa0110 100644
 --- a/src/remote.rs
 +++ b/src/remote.rs
-@@ -972,6 +972,26 @@ impl Repository {
+@@ -338,6 +338,10 @@ pub struct FetchOptions {
+   pub follow_redirects: Option<RemoteRedirect>,
+   /// Set extra headers for this fetch operation.
+   pub custom_headers: Option<Vec<String>>,
++  /// Set whether to write the results to FETCH_HEAD.
++  ///
++  /// Defaults to `true`.
++  pub update_fetchhead: Option<bool>,
+ }
+ 
+ trait ApplyRemoteCallbacks {
+@@ -439,6 +443,9 @@ impl<'a> FetchOptions {
+     if let Some(custom_headers) = &self.custom_headers {
+       fetch.custom_headers(&custom_headers.iter().map(|x| x.as_str()).collect::<Vec<_>>());
+     }
++    if let Some(update) = self.update_fetchhead {
++      fetch.update_fetchhead(update);
++    }
+     fetch
+   }
+ }
+@@ -972,6 +979,26 @@ impl Repository {
      Ok(remotes)
    }
  
@@ -1206,10 +1227,16 @@ index 0000000..ad68117
 +  });
 +});
 diff --git a/tests/remote.spec.ts b/tests/remote.spec.ts
-index 6cfc31c..617bf1e 100644
+index 6cfc31c..b60ea7d 100644
 --- a/tests/remote.spec.ts
 +++ b/tests/remote.spec.ts
-@@ -27,6 +27,18 @@ describe('remote', () => {
+@@ -1,3 +1,5 @@
++import { existsSync, readFileSync } from 'node:fs';
++import path from 'node:path';
+ import { describe, expect, it, vi } from 'vitest';
+ import { cloneRepository, initRepository, openRepository } from '../index';
+ import { isTarget } from './env';
+@@ -27,6 +29,18 @@ describe('remote', () => {
      expect(remote.name()).toEqual('origin');
    });
  
@@ -1228,6 +1255,27 @@ index 6cfc31c..617bf1e 100644
    it('create remote with fetch refspec', async () => {
      const p = await useFixture('empty');
      const repo = await openRepository(p);
+@@ -51,6 +65,20 @@ describe('remote', () => {
+     expect(branch).toEqual('refs/heads/main');
+   });
+ 
++  it('fetch without writing FETCH_HEAD', async () => {
++    const remotePath = await useFixture('commits');
++    const localPath = await makeTmpDir('fetch-no-head');
++    const localRepo = await initRepository(localPath);
++    const remote = localRepo.createRemote('origin', remotePath);
++    await remote.fetch(['+refs/heads/*:refs/remotes/origin/*'], { fetch: { updateFetchhead: false } });
++    expect(localRepo.findReference('refs/remotes/origin/main')).not.toBeNull();
++    // libgit2 empties FETCH_HEAD on each fetch whatever it is asked (git_remote_update_tips): nothing written in it.
++    const head = () => (existsSync(path.join(localRepo.path(), 'FETCH_HEAD')) ? readFileSync(path.join(localRepo.path(), 'FETCH_HEAD'), 'utf8') : '');
++    expect(head()).toBe('');
++    await remote.fetch(['+refs/heads/*:refs/remotes/origin/*']);
++    expect(head()).toContain("branch 'main'");
++  });
++
+   it('push remote to local bare repository', async () => {
+     const localPath = await useFixture('commits');
+     const remotePath = await makeTmpDir('remote-bare');
 diff --git a/tests/status.spec.ts b/tests/status.spec.ts
 index 97a0dbc..75cdc16 100644
 --- a/tests/status.spec.ts

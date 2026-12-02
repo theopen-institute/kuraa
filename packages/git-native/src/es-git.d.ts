@@ -8384,6 +8384,12 @@ export interface FetchOptions {
   followRedirects?: RemoteRedirect
   /** Set extra headers for this fetch operation. */
   customHeaders?: Array<string>
+  /**
+   * Set whether to write the results to FETCH_HEAD.
+   *
+   * Defaults to `true`.
+   */
+  updateFetchhead?: boolean
 }
 
 /**

@@ -9,13 +9,18 @@
 // The working tree and index too (status, staging, the index as a tree, checkouts, fast-forwards), as the git
 // program does them with the settings the host runs it with (0253); and settings and remotes (0255).
 //
+// Fetching from and pushing to remotes too, where there is no git program (0257); where there is one, git's own
+// (the person's credential helpers and SSH settings).
+//
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
-// where not: a log limited to paths or by its messages, renames found by likeness, a zip, the network, and
-// serving other devices. Each is for a later step (a phone's own, 0221).
+// where not: a log limited to paths or by its messages, renames found by likeness, a zip, and serving other
+// devices by git's protocol. Each is for a later step (a phone's own, 0221).
+import { existsSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Duplex } from 'node:stream';
-import type { Config as EsConfig, Index as EsIndex, IndexEntry, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
+import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
 import {
   NotHere, parseCommit,
   type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
@@ -1134,12 +1139,92 @@ export class LibgitRepository implements Repository {
     for (const r of this.merging.values()) r.opened = null;
   }
 
-  async fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult> {
-    return this.other('Fetching').fetch(remote, refspecs, o);
+  async fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean; checkObjects?: boolean } = {}): Promise<NetworkResult> {
+    // Git's own where there is a git program: the person's credential helpers and SSH settings (0248).
+    if (this.program) return this.program.fetch(remote, refspecs, o);
+    // Every object checked as git checks a fetch from a device: devices fetch by packs where there is no program
+    // (peers/packs.ts, which checks them so).
+    if (o.checkObjects) throw new NotHere('Fetching from another device by git\'s own protocol');
+    const repo = await this.repo();
+    const r = repo.getRemote(remote);
+    return this.network(o, async (signal, callbacks) => {
+      // As `git fetch --prune --no-write-fetch-head`: refs the remote no longer has taken away where the refspecs put
+      // them, FETCH_HEAD not written (two fetches at once would contend for it).
+      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url()), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true } } }, signal);
+      return '';
+    });
   }
 
-  async push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult> {
-    return this.other('Pushing').push(remote, refspecs, o);
+  async push(remote: string, refspecs: string[], o: NetworkOptions = {}): Promise<NetworkResult> {
+    if (this.program) return this.program.push(remote, refspecs, o);
+    const repo = await this.repo();
+    const r = repo.getRemote(remote);
+    // What the remote said of each ref (null: taken), said as `git push --porcelain` says it: online copies read it.
+    const answers = new Map<string, string | null>();
+    const result = await this.network(o, async (signal, callbacks) => {
+      await r.push(refspecs, {
+        callbacks: { ...callbacks, pushUpdateReference: (ref, status) => answers.set(ref, status) },
+        credential: credentialFor(r.url()),
+        proxy: { auto: true },
+      }, signal);
+      return '';
+    });
+    // libgit2 refuses a push that is not a fast-forward before sending anything (where it knows what the remote has),
+    // as one whole: each ref said refused, as git says it of the refs it would not move.
+    const notForward = !result.ok && /non-?fast-?forward|not present locally|fetch first/i.test(result.said);
+    const lines = refspecs.map((spec) => {
+      const dst = spec.slice(spec.lastIndexOf(':') + 1);
+      const said = answers.get(dst);
+      if (notForward) return `!\t${spec.replace(/^\+/, '')}\t[rejected] (non-fast-forward)`;
+      if (said) return `!\t${spec.replace(/^\+/, '')}\t[remote rejected] (${said})`;
+      return `${result.ok && answers.has(dst) ? ' ' : '!'}\t${spec.replace(/^\+/, '')}\t${result.ok && answers.has(dst) ? 'pushed' : '[rejected] (not pushed)'}`;
+    });
+    const out = `To ${shownRemote(r.url())}\n${lines.join('\n')}\nDone\n`;
+    const refused = lines.some((l) => l.startsWith('!'));
+    return { ok: result.ok && !refused, out, said: result.ok ? (refused ? lines.filter((l) => l.startsWith('!')).join('\n') : '') : result.said };
+  }
+
+  /**
+   * A fetch or push by libgit2, given what lets it be stopped and what it says as it goes: stopped (and said to have
+   * failed) past `timeoutMs`, or once it has said nothing for `idleMs`. A failure is said, not thrown, as the
+   * program's network calls say theirs.
+   */
+  private async network(o: NetworkOptions, run: (signal: AbortSignal, callbacks: RemoteCallbacks) => Promise<string>): Promise<NetworkResult> {
+    const stop = new AbortController();
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const going = () => {
+      if (!o.idleMs) return;
+      clearTimeout(idle);
+      idle = setTimeout(() => stop.abort(new Error(`It said nothing for ${Math.round(o.idleMs! / 1000)} s, and was stopped.`)), o.idleMs);
+    };
+    const total = o.timeoutMs ? setTimeout(() => stop.abort(new Error(`It took longer than ${Math.round(o.timeoutMs! / 1000)} s, and was stopped.`)), o.timeoutMs) : undefined;
+    going();
+    const say = (what: string) => {
+      going();
+      o.onProgress?.(what);
+    };
+    const callbacks: RemoteCallbacks = {
+      sidebandProgress: (data) => {
+        const last = Buffer.from(data).toString('utf8').split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1);
+        if (last) say(last);
+        else going();
+      },
+      transferProgress: (p) => say(`Receiving objects: ${p.receivedObjects}/${p.totalObjects}`),
+      pushTransferProgress: (current, all) => say(`Writing objects: ${current}/${all}`),
+      packProgress: () => going(),
+    };
+    // Where libgit2 does not stop when asked (in a call that does not look), it is no longer waited for.
+    const stopped = new Promise<never>((_, reject) => stop.signal.addEventListener('abort', () => reject(stop.signal.reason as Error), { once: true }));
+    try {
+      return { ok: true, out: await Promise.race([run(stop.signal, callbacks), stopped]), said: '' };
+    } catch (e) {
+      return { ok: false, out: '', said: (e as Error).message ?? String(e) };
+    } finally {
+      clearTimeout(idle);
+      clearTimeout(total);
+      stopped.catch(() => undefined);
+      stop.abort();
+    }
   }
 
   async serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
@@ -1221,4 +1306,23 @@ function cleanMessage(message: string): string {
   for (const l of lines) if (l || (out.length && out.at(-1))) out.push(l);
   while (out.length && !out.at(-1)) out.pop();
   return out.length ? `${out.join('\n')}\n` : '';
+}
+
+// —— The network's helpers ——
+
+/** An address as it may be said: no user:password@ in it. */
+const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1');
+
+/**
+ * What libgit2 offers a remote that asks who this is, where there is no git program and so no credential helper.
+ * Over SSH: the SSH agent where one runs, else the person's own key (as ssh would try it). Over https: nothing
+ * offered here; a user and password (a token) in the remote's address is used by libgit2 itself.
+ */
+export function credentialFor(url: string): Credential | undefined {
+  const ssh = /^ssh:\/\//i.exec(url) ? /^ssh:\/\/(?:([^@/]+)@)?/i.exec(url) : /^(?:([^@/:]+)@)?[^/:]+:(?!\/\/)/.exec(url);
+  if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;
+  const username = ssh[1] ?? 'git';
+  if (process.env.SSH_AUTH_SOCK) return { type: 'SSHKeyFromAgent', username };
+  const key = ['id_ed25519', 'id_ecdsa', 'id_rsa'].map((k) => join(homedir(), '.ssh', k)).find((k) => existsSync(k));
+  return key ? { type: 'SSHKeyFromPath', username, privateKeyPath: key, ...(existsSync(`${key}.pub`) ? { publicKeyPath: `${key}.pub` } : {}) } : undefined;
 }

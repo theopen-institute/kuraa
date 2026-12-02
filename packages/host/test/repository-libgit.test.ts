@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa/git-native';
 import type { Entry, Repository, Signature } from '../src/repository.js';
-import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const lg = libgit();
@@ -101,6 +101,9 @@ function filesOf(dir: string): Record<string, string> {
   walk('');
   return out;
 }
+
+/** What FETCH_HEAD holds ('' where there is none: libgit2 empties it on each fetch whatever it is asked). */
+const fetchHead = (dir: string) => (existsSync(join(dir, '.git', 'FETCH_HEAD')) ? readFileSync(join(dir, '.git', 'FETCH_HEAD'), 'utf8') : '');
 
 /** What `git status` says of a copy, by the git program, for both to be compared by. */
 const gitStatus = (dir: string) => git(dir, '-c', 'diff.ignoreSubmodules=all', 'status', '--porcelain', '--untracked-files=all');
@@ -532,6 +535,81 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       const head = await m.b.head();
       await m.b.init(m.branch);
       expect(await m.b.head()).toBe(head);
+    }
+  });
+
+  it('pushes to and fetches from a remote as git does, where there is no git program', async () => {
+    const { p, n, pd, nd } = twins(history());
+    // A remote each, as an online copy is: a bare repository, here on the disk.
+    const bare = (d: string) => {
+      const b = `${d}-remote.git`;
+      dirs.push(b);
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', b]);
+      return b;
+    };
+    const [pb, nb] = [bare(pd), bare(nd)];
+    await p.addRemote('copy', pb);
+    await n.addRemote('copy', nb);
+    const branches = async (r: Repository) => (await r.refs('refs/heads/')).map((x) => `${x.oid}:${x.name}`);
+    // Each branch at the commit it is at, as online copies push.
+    const first = [await p.push('copy', await branches(p)), await n.push('copy', await branches(n))];
+    expect(first.map((r) => r.ok)).toEqual([true, true]);
+    expect(first[1]!.out.split('\n').filter((l) => l.startsWith('!'))).toEqual([]);
+    expect(git(nb, 'for-each-ref')).toBe(git(pb, 'for-each-ref'));
+    expect(fetchHead(nd)).toBe('');
+
+    // Another device pushes first: this one's push is refused, said as online copies look for it.
+    inBoth([pb, nb], (b) => {
+      const other = `${b}-other`;
+      dirs.push(other);
+      execFileSync('git', ['clone', '-q', b, other]);
+      execFileSync('git', ['-C', other, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '--allow-empty', '-m', 'Elsewhere'], { env: { ...process.env, GIT_AUTHOR_DATE: '@1700002000 +0000', GIT_COMMITTER_DATE: '@1700002000 +0000' } });
+      execFileSync('git', ['-C', other, 'push', '-q', 'origin', 'main']);
+      execFileSync('git', ['-C', other, 'push', '-q', 'origin', '--delete', 'side']);
+    });
+    const ours = (await n.head())!;
+    const tree = (await n.treeAt('HEAD'))!;
+    const mine = { tree, parents: [ours], message: 'Here\n', author: ada, committer: ada };
+    const [pc, nc] = [await p.writeCommit(mine), await n.writeCommit(mine)];
+    const refused = [await p.push('copy', [`${pc}:refs/heads/main`]), await n.push('copy', [`${nc}:refs/heads/main`])];
+    expect(refused.map((r) => r.ok)).toEqual([false, false]);
+    for (const r of refused) {
+      const rejected = r.out.split('\n').filter((l) => l.startsWith('!'));
+      expect(rejected.length, r.out).toBe(1);
+      expect(rejected.every((l) => /\[rejected\]|non-fast-forward|fetch first/.test(l)), r.out).toBe(true);
+    }
+
+    // Fetched: what the remote has, under the remote's name; a branch it no longer has, taken away.
+    const spec = ['+refs/heads/*:refs/remotes/copy/*'];
+    const fetched = [await p.fetch('copy', spec), await n.fetch('copy', spec)];
+    expect(fetched.map((r) => r.ok)).toEqual([true, true]);
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(git(pd, 'for-each-ref', 'refs/remotes'));
+    expect((await n.fetch('copy', spec)).ok).toBe(true);
+    expect(git(nd, 'for-each-ref', '--format=%(refname)', 'refs/remotes')).toBe('refs/remotes/copy/main');
+    expect(fetchHead(nd)).toBe('');
+
+    // A remote not there: said, not thrown.
+    await n.addRemote('gone', join(nd, 'no-such-remote.git'));
+    const none = await n.fetch('gone', spec, { timeoutMs: 30_000 });
+    expect(none.ok).toBe(false);
+    expect(none.said).not.toBe('');
+    // Every object checked as git checks a device's: only by the program (devices fetch by packs without one).
+    await expect(n.fetch('copy', spec, { checkObjects: true })).rejects.toThrow('not something this device\'s git does');
+  });
+
+  it('offers a remote over SSH the agent or the person\'s key, and nothing over https', () => {
+    const agent = process.env.SSH_AUTH_SOCK;
+    try {
+      process.env.SSH_AUTH_SOCK = '/tmp/agent.sock';
+      expect(credentialFor('git@github.com:ada/notes.git')).toEqual({ type: 'SSHKeyFromAgent', username: 'git' });
+      expect(credentialFor('ssh://ada@example.org/notes.git')).toEqual({ type: 'SSHKeyFromAgent', username: 'ada' });
+      expect(credentialFor('https://github.com/ada/notes.git')).toBeUndefined();
+      expect(credentialFor('https://ada:token@github.com/ada/notes.git')).toBeUndefined();
+      expect(credentialFor('/srv/git/notes.git')).toBeUndefined();
+      expect(credentialFor('C:\\copies\\notes.git')).toBeUndefined();
+    } finally {
+      if (agent === undefined) delete process.env.SSH_AUTH_SOCK;
+      else process.env.SSH_AUTH_SOCK = agent;
     }
   });
 

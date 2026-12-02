@@ -8,7 +8,7 @@
 > [0226](0226-what-the-audit-found-next.md), *Not done*). Rooms are shared only between devices of the same room
 > protocol (2, said in `hello`); no `PROTOCOL` bump.
 
-**Status: accepted; steps 1 and 2 built.** The audit found that room leadership is worked out from each device's
+**Status: accepted; steps 1 to 3 built.** The audit found that room leadership is worked out from each device's
 own connections. The owner chose the way out: the leader is worked out over the union of what the devices of a session
 see, so that every device in it agrees on one leader even where they do not all see each other; and when the leader
 writes nothing, another device takes over. Shown this proposal, the owner chose as it recommends: devices of another
@@ -140,8 +140,11 @@ Each device in a session says which of the session's devices it is linked to, an
   not cover. Each new commit covering what was owed then starts the count again from what is owed now; one covering
   everything ends it.
 - **Proof, not word.** A commit counts once it is here (git brings it, through any device) and is signed with the
-  holder's key (signing.ts; the gate already tells whose a commit is). A holder saying it committed what it did not
-  gains nothing.
+  holder's key (signing.ts, `commitSigner`, against the key the records say the holder signs with). A holder saying it
+  committed what it did not gains nothing. Every commit a holder makes says how far the session went in it (`sv`: the
+  room's state as last written, `committedSv`), not only one made with nothing typed since. A commit of no change of
+  text (only what features keep, say) is made by no one: it counts where it holds the room's text as it is here, the
+  room being as it was then. A commit said and not yet here gives the holder `stallMs` more from when it was said, once.
 - **Over how long.** A holder commits at most `maxCommitMs` after an edit while people type, `idleCommitMs` after
   they stop. A device finds the holder **stalled** when its room has owed for `stallMs`: by default `maxCommitMs` and
   twice `idleCommitMs`, six minutes. Each device measures with its own clock; no times are compared between devices.
@@ -155,8 +158,11 @@ Each device in a session says which of the session's devices it is linked to, an
   time, the one that passed it over goes on in a fork, as for a holder gone, and the others follow it once they too
   find the holder stalled (they hold the same edits and commits, so within moments). The holder, if it stays, stays
   alone in the old session; it and the fork meet in git.
-- **Passed over is remembered** for the session and its forks while this device is in it: such a device ranks after
-  every other (not out: where every writer has been passed over, the rank is as before).
+- **Passed over is remembered** for the session and its forks while this device has the room: such a device ranks after
+  every other (not out: where every writer has been passed over, the rank is as before). A session it leads is joined
+  only where there is no other, and met as any: a device moves to another session only once that one holds its commit,
+  which a holder that writes nothing never does (so the devices do not go round, into its session and out again; the
+  model test found it). Holding a session this device comes to again, it is watched as any holder.
 - **Never two holders on the way:** the lead moves from a holder that does not write only by its handing on, or by a
   fork.
 
@@ -224,9 +230,11 @@ A model of the rule alone (leadership.test.ts: the views, who is with whom, who 
 sessions meeting, on leadership.ts's functions; links that deliver in order after a while and lose what is on its way
 when cut; no git): 200 histories made at random from seeds (`KURAA_LEAD_SEED`), of three to six devices opening and
 leaving the document, holders leaving and naming the next, links cut and mended, for eight seconds; then every link
-mended and thirty seconds of nothing. In every one: never two holders of one session at any moment; at the end, one
-session, one holder, every device naming it. Ten seconds. (1,200 seeds were run while building it.) Step 3 adds holders
-stalling, and a device passed over never next while another is not.
+mended and thirty seconds of nothing. Since step 3, holders also stop writing now and then, half of them handing the
+lead on when passed over, the rest paying no heed. In every one: never two holders of one session at any moment;
+never one passed over chosen next while another is not; at the end, one session, one holder, every device naming it
+(but a holder that writes nothing and will not hand on, alone in its own). Some twenty-five seconds. (1,200 seeds were
+run while building each step.)
 
 The random test of three devices (seed 77) also cuts single links, and makes a holder stall, and runs two seeds more.
 
@@ -247,11 +255,15 @@ base, handing on without a commit, `stallMs`), `hello` one field. Each step merg
 2. **The lead held and known across the session** (*built*): views (`view`, `views`), who is with whom (leadership.ts),
    the holder kept until it hands on (`lead`, `Rooms.handOn`), the next by the session's order, forks by those together,
    `base` and named versions passed on through the session, meeting and joining only a session led, by its id; room
-   protocol 2 in `hello` (link.ts, `ROOM_PROTOCOL`). The lowest key that joins no longer takes the lead (`awaiting` and
-   `HANDOVER_MS` gone). The model test; the cases of partial links, the middle leaving, a holder missed and an older
+   protocol 2 in `hello` (link.ts, `ROOM_PROTOCOL`). The lowest key that joins no longer takes the lead (`awaiting` gone; its
+   `HANDOVER_MS` now step 3's). The model test; the cases of partial links, the middle leaving, a holder missed and an older
    device (sessions.test.ts, *the lead of a session, where not every device sees every other*).
-3. **A holder that writes nothing**: what is owed, commits as proof, `stallMs`, passing it on oneself, `pass` and a
-   fork from a holder that will not, passed over remembered; the two cases of it, and a made key.
+3. **A holder that writes nothing** (*built*): what is owed (`Rooms.owes`, `stallCheck`), commits as proof (`prove`;
+   `committedSv`, `committedSvOf`), `stallMs` (from the timings, no setting of its own), handing on when it cannot save
+   (`cannotSave`, looked at every `idleCommitMs`, twice in a row), `pass` and a fork from a holder that will not
+   (`HANDOVER_MS`, 10 seconds), passed over remembered. Its cases in sessions.test.ts (*a holder that writes nothing*):
+   one that cannot save (a rebase under way there), one that writes nothing and pays no heed, a made key; and the
+   model test's holders stopping, half of them handing on when passed over.
 4. **The random test widened**: single links cut, a holder stalling, seeds beside 77.
 
 ## The random test's missing commit

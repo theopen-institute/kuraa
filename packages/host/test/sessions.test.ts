@@ -6,7 +6,7 @@
 // and every file, and every device ends in one session.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -18,6 +18,7 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
 import type { HostTimings } from '../src/host.js';
+import { first } from '../src/peers/leadership.js';
 
 const NOTES = '---\ntitle: Field notes\n---\n\n# Day one\n\nThe tide was out.\n\nWe counted crabs.\n\nThe wind rose.\n\n# Day two\n\nIt rained.\n\nClouds came.\n\nNight fell.\n';
 const FAST: Partial<HostTimings> = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 120_000, rejoinMs: 600 };
@@ -149,7 +150,16 @@ async function start(net: Net, dir: string, timings: Partial<HostTimings> = {}):
 }
 
 /** Devices of one workspace: the first's, and others joined by invite links, all online. */
-async function workspace(n: number, timings: Partial<HostTimings> = {}): Promise<{ net: Net; devices: Device[] }> {
+/** A key made to sort before almost any other (0246): tried until it begins with four zeros. */
+function madeKey(): { publicKey: Buffer; secretKey: Buffer } {
+  for (;;) {
+    const k = crypto.keyPair();
+    if (k.publicKey.toString('hex').startsWith('0000')) return k;
+  }
+}
+
+/** Devices of one workspace (`made`: the one of them, past the first, whose key is made to sort first). */
+async function workspace(n: number, timings: Partial<HostTimings> = {}, made?: number): Promise<{ net: Net; devices: Device[] }> {
   const net = new Net();
   const first = await start(net, repo(), timings);
   const names = ['bee', 'cee', 'dee'];
@@ -158,7 +168,7 @@ async function workspace(n: number, timings: Partial<HostTimings> = {}): Promise
     dirs.push(parent);
     const dir = join(parent, 'notes');
     const invitation = await first.host.host.peers!.inviteLink({ hours: 1, once: true });
-    await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dir, names[i - 1]), signing: signingFor(dir) });
+    await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dir, names[i - 1]), signing: signingFor(dir), ...(i === made ? { deviceKey: madeKey() } : {}) });
     git(dir, 'config', 'user.name', names[i - 1]!);
     git(dir, 'config', 'user.email', `${names[i - 1]}@example.org`);
     await start(net, dir, timings);
@@ -628,6 +638,83 @@ describe('the lead of a session, where not every device sees every other (0246)'
       throw e;
     });
     for (const t of [pa.text(), pb.text(), file(a)]) for (const token of ['A1 ', 'B1 ']) expect(count(t, token), token).toBe(1);
+  });
+});
+
+describe('a holder that writes nothing (0246)', () => {
+  const local = (d: Device) => {
+    const room = d.host.host.liveRooms()[0];
+    const rooms = d.host.host.peers!.rooms as unknown as { local: Map<string, { passedOver: Set<string> }> };
+    return room ? rooms.local.get(room.key) : undefined;
+  };
+
+  it('one that cannot save (a rebase under way there) hands the lead on; what was typed is committed by the next, and once the rebase is done, every edit once', async () => {
+    const { devices } = await workspace(2);
+    const [h, o] = devices as [Device, Device];
+    const ph = await person(h, ADA);
+    const po = await person(o, BO);
+    await settled(devices, [ph, po]);
+    expect(leading(h)).toBe(true);
+    const rebase = join(h.dir, '.git', 'rebase-merge');
+    mkdirSync(rebase);
+    ph.type('We counted', 'H1 ');
+    po.type('The tide', 'O1 ');
+    await until(() => leading(o) && !leading(h) && session(o) === session(h), 20_000, 'the lead handed on, in the session');
+    await until(() => file(o).includes('O1 ') && file(o).includes('H1 ') && clean(o), 20_000, 'committed by the one it was handed to');
+    rmSync(rebase, { recursive: true });
+    await settled(devices, [ph, po], 40_000);
+    for (const t of [ph.text(), po.text(), file(h), file(o)]) for (const token of ['H1 ', 'O1 ']) expect(count(t, token), token).toBe(1);
+  });
+
+  it('one that writes nothing and will not hand the lead on: the others go on without it in a fork, commit what was typed, and pass it over there', async () => {
+    const { devices } = await workspace(3);
+    const [h, x, y] = devices as [Device, Device, Device];
+    const ph = await person(h, ADA);
+    const px = await person(x, BO);
+    const py = await person(y, CY);
+    await settled(devices, [ph, px, py]);
+    expect(leading(h)).toBe(true);
+    const before = session(h);
+    // It commits nothing more, and pays no heed to being passed over.
+    h.host.host.commitNow = async () => null;
+    const rooms = h.host.host.peers!.rooms;
+    const message = rooms.message.bind(rooms);
+    rooms.message = (link, raw) => {
+      if (raw.op !== 'pass') message(link, raw);
+    };
+    px.type('The tide', 'X1 ');
+    py.type('The wind', 'Y1 ');
+    await until(() => session(x) !== before && session(x) === session(y) && (leading(x) || leading(y)), 40_000, 'the others going on in a fork of their own');
+    expect(session(h)).toBe(before);
+    expect(leading(h)).toBe(true);
+    for (const p of [px, py]) await p.follow();
+    await until(() => [x, y].every((d) => file(d).includes('X1 ') && file(d).includes('Y1 ') && clean(d)), 30_000, 'what was typed committed by the others');
+    for (const d of [x, y]) expect(local(d)?.passedOver.has(h.key)).toBe(true);
+    for (const t of [file(x), file(y)]) for (const token of ['X1 ', 'Y1 ']) expect(count(t, token), token).toBe(1);
+  });
+
+  it('a key made to sort first joins a session under way and does not take the lead; the next, as the holder leaves, is the session’s own first', async () => {
+    const { devices } = await workspace(3, { dropMs: 300 }, 2);
+    const [a, b, m] = devices as [Device, Device, Device];
+    expect(m.key < a.key && m.key < b.key).toBe(true);
+    const pa = await person(a, ADA);
+    const pb = await person(b, BO);
+    await until(() => session(a) !== null && session(b) === session(a) && named(b) === a.key, 20_000, 'A and B in one session, A leading');
+    const pm = await person(m, CY);
+    await until(() => devices.every((d) => session(d) === session(a)) && devices.every((d) => named(d) === a.key), 20_000, 'the made key in the session, A leading');
+    await sleep(2000);
+    expect(leading(m)).toBe(false);
+    expect(devices.map(named)).toEqual(devices.map(() => a.key));
+    const before = session(a)!;
+    const next = first(before, [b.key, m.key]) === b.key ? b : m;
+    pm.type('The tide', 'M1 ');
+    await settled(devices, [pa, pb, pm]);
+    pa.leave();
+    await until(() => !a.host.host.liveRooms().length, 10_000, 'A left');
+    await until(() => leading(next) && session(next) === before && [b, m].every((d) => named(d) === next.key), 20_000, 'the first in the session’s own order leading it');
+    pb.type('We counted', 'B1 ');
+    await settled(devices, [pb, pm]);
+    for (const t of [pb.text(), pm.text(), file(a), file(b), file(m)]) for (const token of ['M1 ', 'B1 ']) expect(count(t, token), token).toBe(1);
   });
 });
 

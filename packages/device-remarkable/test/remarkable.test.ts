@@ -211,11 +211,15 @@ describe('reMarkable, as a device (0181)', () => {
     // What was sent is not among them, nor is a notebook among what was sent.
     expect((await c.send!.sent()).map((s) => s.name)).toEqual(['Ours']);
     const taken = await c.captures!.take(notebooks[0]!, 'Notebook 3.md.files');
-    // Each drawing as wide as it was on the page, and no figure (no caption): its title says what it is.
-    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=(\d+)%\}\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-2\.svg> "Handwriting"\)\{width=(\d+)%\}\n$/);
-    const [, first, second] = /width=(\d+)%[^]*width=(\d+)%/.exec(taken.markdown)!;
-    expect(Number(first)).toBeGreaterThan(Number(second) * 3);
-    expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml'], ['page-1-2.svg', 'image/svg+xml']]);
+    // The handwriting one drawing, as wide as it was on the page, and no figure (no caption): its title says what it is.
+    // Its two groups, both anchored to the text's end, drawn where they were (0228): "text", a group of its own written
+    // after the rest, on the first line to the right of "handwritten", not under the rest; the drawing as wide as both.
+    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=66%\}\n$/);
+    expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml']]);
+    const svg = new TextDecoder().decode(taken.files[0]!.bytes);
+    const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!;
+    expect(Number(w)).toBeCloseTo(817 + 110 + 24, -1);
+    expect(Number(h)).toBeCloseTo(190 - 67 + 24, -1);
     for (const f of taken.files) expect(new TextDecoder().decode(f.bytes)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>(<path [^>]+\/>)+<\/svg>$/);
     // Taking a document Kuraa sent as a notebook is refused.
     const ours = (await c.send!.sent())[0]!;
@@ -260,7 +264,7 @@ describe('reMarkable, as a device (0181)', () => {
       ['heading', 'One item', null], ['numbered', 'Item', 1], ['numbered', 'Another', 2], ['numbered', 'Third', 3],
     ]);
     const drawings = blocks.filter((b) => b.kind === 'drawing');
-    expect(drawings).toHaveLength(2);
+    expect(drawings).toHaveLength(1);
     for (const d of drawings) if (d.kind === 'drawing') expect(d.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     // Something in the trash, or gone, is not opened, in words.
     await expect(c.library!.open(binned.id)).rejects.toThrow(/no longer in your reMarkable’s library/);

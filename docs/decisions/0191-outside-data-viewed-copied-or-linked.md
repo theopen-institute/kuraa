@@ -127,6 +127,8 @@ the link is what was asked for.
 
 ## As built
 
+> Revised by [0228](0228-the-devices-view-is-for-browsing.md): the Devices view no longer lists notebooks, so its **Link** and **Bring in** are gone; Link has no other place in the app yet.
+
 - **The host**: `outside-links.ts` holds what links share: who linked a document (`linkerOf`,
   `linkerFields`, `whose`), finding linked documents by header field (`linkedBy`, each header read
   again only when its file changes), and the routes. `GET /api/outside-links[?path=]` lists every link

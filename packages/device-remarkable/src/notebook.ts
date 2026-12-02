@@ -11,9 +11,10 @@
 //   paragraph, so nothing typed is lost. Inline formats (numbers among the runs)
 //   are not yet known, and are left out.
 // - Handwriting: on a page with typed text, ink is in groups anchored to a
-//   character of it (the end, written after it); each group is a drawing after
-//   the paragraph holding its character. Ink not anchored (a page with no typed
-//   text) is one drawing after the page's text.
+//   character of it (the end, written after it); the groups anchored to one
+//   character are one drawing, each where it was, after the paragraph holding
+//   it (0228). Ink not anchored (a page with no typed text) is one drawing after
+//   the page's text.
 // - Pages: one after another, a rule between.
 import { crdtKey } from 'rmapi-js';
 import { strokesOf, svgOf, type Stroke } from './ink.js';
@@ -81,26 +82,32 @@ function pageBlocks(scene: Scene): Placed[] {
     if (current) paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
   }
   // Drawings: each anchored group after its paragraph; the rest of the ink after the page's text.
-  const anchorOf = new Map<string, string>();
+  // The tablet makes a new group as you write on (a word added at the end of a line
+  // written earlier is in a group of its own), so groups anchored to one character
+  // are one drawing, each where it was: their points made relative to the same
+  // origin (0228).
+  const anchorOf = new Map<string, { id: string; originX: number }>();
   for (const b of scene.blocks) {
-    const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: { id: { value: Parameters<typeof crdtKey>[0] } } };
-    if (n.type === 'treeNode' && n.nodeId && n.anchor) anchorOf.set(crdtKey(n.nodeId), crdtKey(n.anchor.id.value));
+    const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: { id: { value: Parameters<typeof crdtKey>[0] }; originX?: { value: number } } };
+    if (n.type === 'treeNode' && n.nodeId && n.anchor) anchorOf.set(crdtKey(n.nodeId), { id: crdtKey(n.anchor.id.value), originX: n.anchor.originX?.value ?? 0 });
   }
   const groups = new Map<string, Stroke[]>();
   for (const s of strokesOf(scene.blocks)) {
-    const key = s.anchored && s.group ? s.group : '';
-    groups.set(key, [...(groups.get(key) ?? []), s]);
+    const anchor = s.anchored && s.group ? anchorOf.get(s.group) : undefined;
+    const key = anchor ? `@${anchor.id}` : '';
+    const placed = anchor?.originX ? { ...s, points: s.points.map((p) => ({ ...p, x: p.x + anchor.originX })) } : s;
+    groups.set(key, [...(groups.get(key) ?? []), placed]);
   }
   const after: Placed[] = [];
   // The page's width in a stroke's units, as its scene says (else a page's as most say it).
   const pageWidth = scene.paperSize?.[0] ?? 1404;
   let k = 0;
-  for (const [group, set] of groups) {
+  for (const [key, set] of groups) {
     // As wide as it was on the page: its share of the page's width.
     const xs = set.flatMap((st) => st.points.map((pt) => pt.x));
     const share = Math.max(5, Math.min(100, Math.round(((Math.max(...xs) - Math.min(...xs)) / pageWidth) * 100)));
     const drawing: Placed = { kind: 'drawing', svg: svgOf(set), share, k: ++k };
-    const anchor = group ? anchorOf.get(group) : undefined;
+    const anchor = key ? key.slice(1) : undefined;
     const at = anchor && anchor !== END ? paragraphOf.get(anchor) : undefined;
     if (at !== undefined && paragraphs[at]) paragraphs[at]!.drawings.push(drawing);
     else after.push(drawing);

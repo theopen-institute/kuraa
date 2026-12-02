@@ -32,6 +32,15 @@ function repo(): { dir: string; repo: ProgramRepository } {
   return { dir, repo: r };
 }
 
+describe('a time as git writes it (%aI)', () => {
+  it('says no offset as Z, and any other as ±hh:mm, whatever zone the computer is in', () => {
+    const at = { name: 'A', email: 'a@example.org', time: 1764642314 };
+    expect(isoTime({ ...at, zone: '+0000' })).toBe('2025-12-02T02:25:14Z');
+    expect(isoTime({ ...at, zone: '+0545' })).toBe('2025-12-02T08:10:14+05:45');
+    expect(isoTime({ ...at, zone: '-0500' })).toBe('2025-12-01T21:25:14-05:00');
+  });
+});
+
 describe('the repository through the git program', () => {
   it('reads objects by id through one git kept running, and sees objects written after it started', async () => {
     const { dir, repo: r } = repo();

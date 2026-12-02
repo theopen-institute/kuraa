@@ -238,7 +238,7 @@ export type ControlMessage =
       signer?: string;
       /**
        * And (0121) the link's own key's word that this signing key is its holder's
-       * (identity.ts, linkProofFor): the link shown lacks the key's secret half, so
+       * (invite.ts, linkProofFor): the link shown lacks the key's secret half, so
        * a device it is shown to cannot join by it with a key of its own.
        */
       linkProof?: string;

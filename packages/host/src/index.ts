@@ -66,7 +66,7 @@ export async function copyFromDevice(o: import('./peers/join.js').CopyOptions) {
 
 /** An invite link, read (its workspace, expiry, grant), unchecked: refused if it is not one (0170: joining from a browser). */
 export async function readInviteLink(code: string) {
-  return (await import('./peers/identity.js')).decodeLink(code);
+  return (await import('./peers/invite.js')).decodeLink(code);
 }
 
 export interface RunningHost {

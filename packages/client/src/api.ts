@@ -226,21 +226,31 @@ export interface OutsideLinkView {
   state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
   why?: string[];
   at?: string;
+  /** Where it is, as a page of the feature that keeps it (the Library's item a note is on): the banner's link to it. */
+  shownAt?: { feature: string; page: string; arg: Json; label: string };
 }
 /** Whose a reference key is, and what it reaches: never the key itself. */
 export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
 export interface ReferenceMatchInfo { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }
 /** The reference sources the host's components bring (Zotero), whose key each has here, and its libraries. */
 /** Devices (0181): each the host has, whose account it reaches here (never the pairing), and what it can be sent once paired. */
+/** How a credential stands for being on all your computers (0206). */
+export interface CredentialSharing {
+  travels: boolean | 'if-allowed';
+  allowed: boolean;
+  shared: boolean;
+  why: string | null;
+}
+
 export interface PairedDevicesInfo {
   canPair: boolean;
-  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[];
+  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null; sharing: CredentialSharing | null }[];
 }
 
 export interface ReferencesInfo {
   /** Keys are added here: the host manages its person (0047). */
   canConnect: boolean;
-  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null }[];
+  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null; sharing: CredentialSharing | null }[];
 }
 
 /** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */
@@ -480,6 +490,8 @@ export class HostApi {
   /** Devices (0181): whose account each reaches here (never the pairing), and what each can be sent. */
   pairedDevices() { return this.json<PairedDevicesInfo>('/api/devices'); }
   pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
+  /** A pairing on all your computers or not, or allowed to be (0206). */
+  shareDevice(device: string, change: { on?: boolean; allow?: boolean }) { return this.json<{ sharing: CredentialSharing }>('/api/devices/share', { method: 'POST', body: JSON.stringify({ device, ...change }) }); }
   unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** What can be brought in from the devices paired here (0181, step 5). */
@@ -513,6 +525,8 @@ export class HostApi {
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
   connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
+  /** A key on all your computers or not (0206). */
+  shareReferences(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/references/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
   disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
   /** A library your key reaches switched on (searched when you type @) or off. */
   setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
@@ -590,10 +604,6 @@ export class HostApi {
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
   async outsideLink(path: string) {
     return (await this.json<{ link: OutsideLinkView | null }>(`/api/outside-links?path=${encodeURIComponent(path)}`)).link;
-  }
-  /** Every link this computer keeps, kept in step now: how each stands after. */
-  async syncOutsideLinks() {
-    return (await this.json<{ links: OutsideLinkView[] }>('/api/outside-links/sync', { method: 'POST', body: '{}' })).links;
   }
   /** A document unlinked: what it is linked to taken out of its header; the document stays, the workspace's own. */
   async unlinkOutside(path: string, by: { name: string; email: string }) {

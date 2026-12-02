@@ -26,6 +26,8 @@ import type { Host } from './host.js';
 interface Kept {
   credential: string;
   account: DeviceAccount;
+  /** Taken from your settings' store (0206): forgotten here when it is taken out there. */
+  fromStore?: boolean;
 }
 
 /** This computer's person's pairings, and each device opened once, shared by every workspace a process serves. */
@@ -53,6 +55,17 @@ export class PersonDevices {
     // Whoever was listening for it hears the new pairing's changes.
     void this.hear(device);
     return account;
+  }
+
+  /**
+   * A pairing taken from your settings' store (0206), sealed there by another computer of yours: kept as if it had
+   * been made here, marked as the store's, so that it is forgotten here when it is taken out there; whoever was
+   * listening for the device hears it through this pairing.
+   */
+  async adopt(device: Device, travelled: { credential: string; account: DeviceAccount }): Promise<void> {
+    this.forget(device.id);
+    await this.store.keep(device.id, { credential: travelled.credential, account: travelled.account, fromStore: true });
+    void this.hear(device);
   }
 
   /** The pairing removed from this computer, with what the component remembered. */

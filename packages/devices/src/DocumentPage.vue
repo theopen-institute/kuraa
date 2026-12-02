@@ -2,7 +2,7 @@
 // A document of a device's library, in a tab of its own (0181, the Devices
 // view): read from the device as it is shown, never before and never into the
 // workspace. A PDF drawn by pdf.js (as a library item's is, 0185); a notebook's
-// pages, its typed text in its styles and its handwriting drawn, with Bring in
+// pages, its typed text in its styles and its handwriting drawn, with Copy
 // (a copy) and Link (kept in step, 0191) above them: the device is the source,
 // the workspace gets a copy or a link from here (0233); an EPUB, which Kuraa
 // does not show, saved as a copy where asked. Its tab closed while it comes, the

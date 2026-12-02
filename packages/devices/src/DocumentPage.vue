@@ -16,7 +16,8 @@
 //
 // Since step 3, where the person allows their pages to be written (Settings): a pen
 // and an eraser over them (InkBar.vue), each edit shown at once and written to the
-// device a moment later (inkEdits.ts); Undo (⌘Z) takes back the last.
+// device a moment later (inkEdits.ts); Undo (⌘Z) takes back the last. On a PDF
+// (step 4), the highlighter: the words selected on a page highlighted there.
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { DeviceDocument, DevicePages, DeviceService, FeaturePageContext } from '@kuraa/feature-kit/client';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
@@ -190,6 +191,63 @@ async function bringIn(link: boolean) {
   }
 }
 
+/** Each PDF page's size in points, from 1, as its layer was put over it. */
+const pdfSizes = new Map<number, { width: number; height: number }>();
+
+type Rect = { x: number; y: number; w: number; h: number };
+/** Rectangles on one line made one, as the tablet keeps a highlight: a rectangle a line. */
+function byLine(rects: Rect[]): Rect[] {
+  const out: Rect[] = [];
+  for (const r of [...rects].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const line = out.find((o) => Math.abs(o.y + o.h / 2 - (r.y + r.h / 2)) < Math.min(o.h, r.h) / 2);
+    if (!line) {
+      out.push({ ...r });
+      continue;
+    }
+    const right = Math.max(line.x + line.w, r.x + r.w), bottom = Math.max(line.y + line.h, r.y + r.h);
+    line.x = Math.min(line.x, r.x);
+    line.y = Math.min(line.y, r.y);
+    line.w = right - line.x;
+    line.h = bottom - line.y;
+  }
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return out.map((r) => ({ x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h) }));
+}
+
+/** The highlighter let go: the words selected on each PDF page highlighted there, in its colour; the selection gone. */
+function highlightSelection() {
+  // Once the selection has settled (as the PDF view reads it).
+  setTimeout(() => {
+    const d = drawn.value;
+    if (ink.tool.mode !== 'highlighter' || !editable.value || d?.format !== 'pdf' || !root.value) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+    const range = sel.getRangeAt(0);
+    const k = d.dpi / 72;
+    for (const slot of root.value.querySelectorAll<HTMLElement>('.pdf-page')) {
+      const text = slot.querySelector<HTMLElement>('.textLayer');
+      const n = Number(slot.dataset.page);
+      const size = pdfSizes.get(n);
+      const page = d.pages.find((x) => x.pdfPage === n - 1);
+      if (!text || !size || !page || !range.intersectsNode(text)) continue;
+      // This page's part of the selection.
+      const mine = range.cloneRange();
+      if (!text.contains(mine.startContainer)) mine.setStart(text, 0);
+      if (!text.contains(mine.endContainer)) mine.setEnd(text, text.childNodes.length);
+      const words = mine.toString().replace(/\s+/g, ' ').trim();
+      if (!words) continue;
+      const box = slot.getBoundingClientRect();
+      const W = size.width * k, H = size.height * k;
+      const rects = byLine([...mine.getClientRects()].filter((c) => c.width > 0.5 && c.height > 0.5).map((c) => ({
+        x: ((c.left - box.left) / box.width - 0.5) * W, y: ((c.top - box.top) / box.height) * H,
+        w: (c.width / box.width) * W, h: (c.height / box.height) * H,
+      })));
+      if (rects.length) ink.highlight(page.id, words, rects, ink.tool.marker);
+    }
+    sel.removeAllRanges();
+  });
+}
+
 const marked = (x: DevicePages['pages'][number]) => !!(x.strokes.length || x.groups.length || x.highlights.length || x.text);
 /**
  * What is put over a PDF's pages: made again only when what decides it changes (pages that may be drawn on: every
@@ -208,6 +266,7 @@ const overlay = computed(() => {
     const first = pageOf();
     if (!first || (!drawn.value!.editable && !marked(first))) return;
     const k = drawn.value!.dpi / 72;
+    pdfSizes.set(n, size);
     const app = createApp({
       render: () => {
         const page = pageOf();
@@ -233,11 +292,11 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 </script>
 
 <template>
-  <div ref="root" class="device-doc" data-testid="device-document">
-    <InkBar v-if="pdf && editable" :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)" />
+  <div ref="root" class="device-doc" data-testid="device-document" @pointerup="highlightSelection">
+    <InkBar v-if="pdf && editable" highlights :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)" />
     <p v-else-if="pdf && drawn" class="device-doc-added muted" data-testid="ink-off">{{ S.ink.off(label) }}</p>
     <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
-    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" :overlay-active="editable && ink.tool.mode !== 'look'" />
+    <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" :overlay-active="editable && (ink.tool.mode === 'pen' || ink.tool.mode === 'eraser')" />
     <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
       <p class="device-doc-title">{{ doc.name }}</p>
       <p class="muted" data-testid="device-epub">{{ S.epub }}</p>

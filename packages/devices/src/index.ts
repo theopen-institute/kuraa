@@ -23,8 +23,9 @@
 //   GET  pages      ?device=&id=: one document of its library, its pages as the device draws them (0252, step 2):
 //                   each stroke, highlight and line of typed text where it is; null where the device cannot say;
 //                   `editable`, whether its pages may be written from here now
-//   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, step 3): its new
-//                   version and the ids of the strokes added; refused while the person has not allowed it
+//   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, steps 3 and 4): its
+//                   new version and the ids of the strokes and highlights added; refused while the person has not
+//                   allowed it
 import { LINKED_DOCUMENTS_SERVICE, companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
@@ -78,6 +79,11 @@ function editsOf(v: unknown): PageEdit[] | null {
     if (!e || typeof e !== 'object' || !s(e.page, 100)) return null;
     if (e.kind === 'delete') {
       if (!s(e.id, 60)) return null;
+    } else if (e.kind === 'highlight') {
+      const rects = e.rects;
+      if (!s(e.text, 5000) || !/^#[0-9a-f]{6}$/i.test(String(e.colour))) return null;
+      if (!Array.isArray(rects) || !rects.length || rects.length > 200) return null;
+      if (!rects.every((r: Record<string, unknown>) => r && typeof r === 'object' && n(r.x) && n(r.y) && n(r.w) && n(r.h))) return null;
     } else if (e.kind === 'stroke') {
       const pts = e.points;
       if (!s(e.pen, 40) || !/^#[0-9a-f]{6}$/i.test(String(e.colour)) || !n(e.width) || (e.width as number) <= 0) return null;

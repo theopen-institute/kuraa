@@ -415,9 +415,9 @@ export class KuraaFolder {
       try {
         if (!known) ref = await within(this.limits.callMs, `with ${item.name}`, writer.updateDocument(ref, { cPages: { ...content.cPages, uuids: [...uuids, { first: KURAA_AUTHOR, second: author }] } } as never, true));
         ref = await within(this.limits.callMs, `when writing to ${item.name}`, writer.putRmPages(ref, written, true));
-        // In the order the edits were given: each page's strokes in its turn, as they were given.
-        const order = edits.filter((e) => e.kind === 'stroke');
-        const byOrder = [...byPage.entries()].flatMap(([page, mine]) => mine.filter((e) => e.kind === 'stroke').map((e) => ({ page, e })));
+        // In the order the edits were given: each page's strokes and highlights in its turn, as they were given.
+        const order = edits.filter((e) => e.kind !== 'delete');
+        const byOrder = [...byPage.entries()].flatMap(([page, mine]) => mine.filter((e) => e.kind !== 'delete').map((e) => ({ page, e })));
         const ids = order.map((e) => added[byOrder.findIndex((x) => x.e === e)]!);
         return { version: ref.hash, added: ids };
       } catch (e) {

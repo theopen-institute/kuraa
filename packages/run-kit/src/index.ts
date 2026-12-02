@@ -1511,12 +1511,14 @@ export interface DrawnDocument {
 }
 
 /**
- * An edit of a device's page, made in Kuraa (0252, step 3): a stroke drawn (in the page's units, on the page itself:
- * `x` from its middle, `y` from its top; a pen and colour the device has, as `DrawnPage` names them, and how wide), or
- * a mark deleted by its id. @since 2.1
+ * An edit of a device's page, made in Kuraa (0252, steps 3 and 4): a stroke drawn (in the page's units, on the page
+ * itself: `x` from its middle, `y` from its top; a pen and colour the device has, as `DrawnPage` names them, and how
+ * wide); a highlight made on a PDF's page (its words, its colour, a rectangle for each line of them, in the same
+ * units); or a mark (a stroke, a highlight) deleted by its id. @since 2.1
  */
 export type PageEdit =
   | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
   | { kind: 'delete'; page: string; id: string };
 
 /**
@@ -1529,7 +1531,7 @@ export interface DevicePages {
   /**
    * Edits made to a document's pages, written to the device as edits of their own (never a page replaced): to the
    * document as the device has it now, whatever changed there meanwhile, so a mark gone meanwhile is not deleted again.
-   * Its new version, and the id each stroke added has there (in the order given). Throws, in words, where it cannot.
+   * Its new version, and the id each stroke or highlight added has there (in the order given). Throws, in words, where it cannot.
    * Absent where the device cannot be written; the core gives it only while the person allows it (0252).
    */
   edit?(id: string, edits: PageEdit[]): Promise<{ version: string; added: string[] }>;

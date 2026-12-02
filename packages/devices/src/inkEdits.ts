@@ -6,17 +6,20 @@
 //   its own; one erased before it was written is never written.
 // - Undo takes back the last edit: a stroke drawn is deleted; a stroke erased is
 //   drawn again where it was (a new stroke, on the page itself: one that hung from
-//   the typed text is drawn where it hung).
+//   the typed text is drawn where it hung). A highlight (step 4) likewise.
 // - A write that fails is said, and the pages read again, as the device has them.
 import { reactive, ref, type ShallowRef } from 'vue';
-import type { DevicePageEdit, DevicePageStroke, DevicePages } from '@kuraa/feature-kit/client';
+import type { DevicePageEdit, DevicePageHighlight, DevicePageStroke, DevicePages } from '@kuraa/feature-kit/client';
 import type { InkTool } from './PageInk.vue';
 
 /** How long after the last edit the edits waiting are written. */
 const WRITE_AFTER_MS = 400;
 
 type Waiting = { edit: DevicePageEdit; made?: string };
-type Done = { kind: 'drew'; page: string; id: string } | { kind: 'erased'; page: string; stroke: DevicePageStroke };
+type Done =
+  | { kind: 'drew'; page: string; id: string }
+  | { kind: 'erased'; page: string; stroke: DevicePageStroke }
+  | { kind: 'unhighlighted'; page: string; highlight: DevicePageHighlight };
 
 export function inkEdits(o: {
   drawn: ShallowRef<DevicePages | null>;
@@ -24,7 +27,7 @@ export function inkEdits(o: {
   /** The pages read again, as the device has them. */
   reread: () => Promise<void>;
 }) {
-  const tool = reactive<InkTool>({ mode: 'look', pen: 'ballpoint', colour: '#000000', width: 2 });
+  const tool = reactive<InkTool>({ mode: 'look', pen: 'ballpoint', colour: '#000000', width: 2, marker: '#f2d300' });
   const writing = ref(false);
   const failed = ref<string | null>(null);
   const undoable = ref(0);
@@ -59,13 +62,17 @@ export function inkEdits(o: {
     try {
       const edits = ready.map((w) => (w.edit.kind === 'delete' ? { ...w.edit, id: real(w.edit.id) } : w.edit));
       const { added } = await o.write(edits);
-      // Each stroke drawn here, by the id the device gave it.
-      const strokes = ready.filter((w) => w.edit.kind === 'stroke');
-      strokes.forEach((w, i) => {
+      // Each stroke and highlight made here, by the id the device gave it.
+      const made = ready.filter((w) => w.edit.kind !== 'delete');
+      made.forEach((w, i) => {
         const id = added[i];
         if (!w.made || !id) return;
         named.set(w.made, id);
-        withPage(w.edit.page, (p) => ({ ...p, strokes: p.strokes.map((s) => (s.id === w.made ? { ...s, id } : s)) }));
+        withPage(w.edit.page, (p) => ({
+          ...p,
+          strokes: p.strokes.map((s) => (s.id === w.made ? { ...s, id } : s)),
+          highlights: p.highlights.map((h) => (h.id === w.made ? { ...h, id } : h)),
+        }));
       });
     } catch (e) {
       failed.value = e instanceof Error ? e.message : String(e);
@@ -98,22 +105,36 @@ export function inkEdits(o: {
     later();
   }
 
-  /** A stroke erased (`points`: where it is on the page itself): taken away, and deleted there a moment later. */
+  /** A highlight made (a PDF's page: its words, a rectangle a line, in the page's units): shown, and written a moment later. */
+  function highlight(page: string, text: string, rects: DevicePageHighlight['rects'], colour: string, keep = true) {
+    const id = `new:${++made}`;
+    withPage(page, (p) => ({ ...p, highlights: [...p.highlights, { id, text, colour, rects }] }));
+    waiting.push({ edit: { kind: 'highlight', page, colour, text, rects }, made: id });
+    if (keep) remember({ kind: 'drew', page, id });
+    later();
+  }
+
+  /**
+   * A stroke or highlight erased (a stroke's `points`: where it is on the page itself): taken away, and deleted there a
+   * moment later.
+   */
   function erase(page: string, id: string, points: number[], keep = true) {
     const d = o.drawn.value;
     const p = d?.pages.find((x) => x.id === page);
+    const h = p?.highlights.find((x) => x.id === id);
     const s = p?.strokes.find((x) => x.id === id) ?? p?.groups.flatMap((g) => g.strokes).find((x) => x.id === id);
-    if (!p || !s) return;
+    if (!p || (!s && !h)) return;
     withPage(page, (x) => ({
       ...x,
       strokes: x.strokes.filter((y) => y.id !== id),
       groups: x.groups.map((g) => ({ ...g, strokes: g.strokes.filter((y) => y.id !== id) })),
+      highlights: x.highlights.filter((y) => y.id !== id),
     }));
     // Drawn here and not yet written: never written.
     const unwritten = waiting.findIndex((w) => w.made === id);
     if (unwritten >= 0) waiting.splice(unwritten, 1);
     else waiting.push({ edit: { kind: 'delete', page, id } });
-    if (keep) remember({ kind: 'erased', page, stroke: { ...s, points } });
+    if (keep) remember(h ? { kind: 'unhighlighted', page, highlight: h } : { kind: 'erased', page, stroke: { ...s!, points } });
     later();
   }
 
@@ -132,8 +153,11 @@ export function inkEdits(o: {
       const id = real(last.id);
       const p = o.drawn.value?.pages.find((x) => x.id === last.page);
       const s = p?.strokes.find((x) => x.id === id || x.id === last.id);
+      const h = p?.highlights.find((x) => x.id === id || x.id === last.id);
       if (s) erase(last.page, s.id, s.points, false);
-    } else drawAgain(last.page, last.stroke);
+      else if (h) erase(last.page, h.id, [], false);
+    } else if (last.kind === 'erased') drawAgain(last.page, last.stroke);
+    else highlight(last.page, last.highlight.text, last.highlight.rects, last.highlight.colour, false);
   }
 
   /** Whether edits are waiting or being written: the pages shown are not read again meanwhile. */
@@ -144,5 +168,5 @@ export function inkEdits(o: {
     void flush();
   }
 
-  return { tool, writing, failed, undoable, draw, erase, undo, busy, stop };
+  return { tool, writing, failed, undoable, draw, highlight, erase, undo, busy, stop };
 }

@@ -7,6 +7,8 @@ import { S } from './strings.js';
 
 defineProps<{
   tool: InkTool;
+  /** A PDF's text may be highlighted (step 4). */
+  highlights?: boolean;
   /** How many edits Undo can take back. */
   undoable: number;
   writing: boolean;
@@ -26,6 +28,8 @@ const COLOURS = [
   { css: '#000000', label: S.ink.black }, { css: '#7f7f7f', label: S.ink.grey },
   { css: '#2f6fd6', label: S.ink.blue }, { css: '#d63a2f', label: S.ink.red },
 ];
+/** A highlighter's colours, as the tablet draws them. */
+const MARKERS = [{ css: '#f2d300', label: S.ink.yellow }, { css: '#3faa4f', label: S.ink.green }, { css: '#e0408a', label: S.ink.pink }];
 /** How wide, in the page's units (the tablet's ballpoint at its thinnest: 2). */
 const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w: 8, label: S.ink.thick }];
 </script>
@@ -35,7 +39,22 @@ const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w:
     <span class="ink-modes" role="group" :aria-label="S.ink.tools">
       <button type="button" :aria-pressed="tool.mode === 'look'" data-testid="ink-look" @click="emit('set', { mode: 'look' })">{{ S.ink.look }}</button>
       <button type="button" :aria-pressed="tool.mode === 'pen'" data-testid="ink-pen" @click="emit('set', { mode: 'pen' })">{{ S.ink.pen }}</button>
+      <button v-if="highlights" type="button" :aria-pressed="tool.mode === 'highlighter'" :title="S.ink.highlighterTitle" data-testid="ink-highlighter" @click="emit('set', { mode: 'highlighter' })">{{ S.ink.highlighter }}</button>
       <button type="button" :aria-pressed="tool.mode === 'eraser'" data-testid="ink-eraser" @click="emit('set', { mode: 'eraser' })">{{ S.ink.eraser }}</button>
+    </span>
+    <span v-if="tool.mode === 'highlighter'" class="ink-colours" role="group" :aria-label="S.ink.colour">
+      <button
+        v-for="c in MARKERS"
+        :key="c.css"
+        type="button"
+        class="ink-colour"
+        :style="{ '--ink': c.css }"
+        :aria-pressed="tool.marker === c.css"
+        :aria-label="c.label"
+        :title="c.label"
+        :data-testid="`ink-marker:${c.css}`"
+        @click="emit('set', { marker: c.css })"
+      />
     </span>
     <template v-if="tool.mode === 'pen'">
       <select :value="tool.pen" :aria-label="S.ink.penKind" data-testid="ink-pen-kind" @change="emit('set', { pen: ($event.target as HTMLSelectElement).value })">

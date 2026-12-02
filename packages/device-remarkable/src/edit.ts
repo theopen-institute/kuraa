@@ -11,6 +11,9 @@
 // - A stroke is added at the end of the page's first layer; deleted, it is kept in
 //   its place with no value and a deleted length of one, as the tablet deletes (it
 //   rewrites that as a tombstone of its own when it next saves the page).
+// - A highlight (step 4) is added there too, as the tablet keeps one on a Paper Pro: a
+//   glyph item with its words, colour code and a rectangle a line, its offset in the
+//   page's text left out (the tablet does not check it: the spike's second round).
 // - A page with no file yet (nothing on it) is given one: the skeleton the tablet
 //   writes (copied from another page of the document where there is one).
 import { crdtKey, rmBrushes, rmColors } from 'rmapi-js';
@@ -40,7 +43,7 @@ const BIGGEST = 2 ** 40;
 const PENS: Record<string, number> = {};
 for (const [code, name] of Object.entries(rmBrushes) as [string, string][]) PENS[name] = Math.max(PENS[name] ?? 0, Number(code));
 
-/** The colour code nearest a CSS colour, among the tablet's pen colours. */
+/** The colour code nearest a CSS colour, among the tablet's pen colours (a highlighter's too: yellow, green, pink). */
 function colourCode(css: string): number {
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const want = /^#[0-9a-f]{6}$/i.test(css) ? rgb(css) : [0, 0, 0];
@@ -125,8 +128,8 @@ export function blankScene(from: readonly Block[] | null): Block[] {
 
 /**
  * A page's blocks with the edits made to it (those for it alone), as Kuraa writes them, `author` being Kuraa's number
- * in the document. The page given is not changed. The ids of the strokes added, in order; a mark to delete that is not
- * there (gone meanwhile) is let be.
+ * in the document. The page given is not changed. The ids of the strokes and highlights added, in order; a mark to
+ * delete that is not there (gone meanwhile) is let be.
  */
 export function editedPage(blocks: readonly Block[], edits: PageEdit[], author: number): { blocks: Block[]; added: string[] } {
   const out = [...blocks];
@@ -154,6 +157,14 @@ export function editedPage(blocks: readonly Block[], edits: PageEdit[], author: 
     let left = END;
     for (const b of out) if ('parentId' in b && 'item' in b && crdtKey(b.parentId) === crdtKey(layer)) left = b.item.itemId;
     const itemId = mint();
+    if (e.kind === 'highlight') {
+      out.push({
+        type: 'sceneGlyphItem', ...common(1, 1), parentId: layer,
+        item: { itemId, leftId: left, rightId: END, deletedLength: 0, value: { length: e.text.length, color: colourCode(e.colour) as never, text: e.text, rectangles: e.rects } },
+      } as Block);
+      added.push(crdtKey(itemId));
+      continue;
+    }
     out.push({
       type: 'sceneLineItem', ...common(2, 2), parentId: layer,
       item: {

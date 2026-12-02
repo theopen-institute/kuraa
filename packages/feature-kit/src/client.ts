@@ -924,9 +924,13 @@ export interface DevicePages {
   editable: boolean;
 }
 
-/** An edit of a device's page made here (0252, step 3): a stroke drawn, in the page's units on the page itself, or a mark deleted. */
+/**
+ * An edit of a device's page made here (0252, steps 3 and 4): a stroke drawn, in the page's units on the page itself; a
+ * highlight made on a PDF's page (its words, a rectangle a line); or a mark deleted.
+ */
 export type DevicePageEdit =
   | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
   | { kind: 'delete'; page: string; id: string };
 
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
@@ -1005,8 +1009,8 @@ export interface DeviceService {
    */
   pages(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DevicePages | null>;
   /**
-   * Edits made here written to a document's pages (0252, step 3): its new version, and the id each stroke added has
-   * there. Rejects, saying why (writing to the device is off, the document is gone).
+   * Edits made here written to a document's pages (0252, steps 3 and 4): its new version, and the id each stroke or
+   * highlight added has there. Rejects, saying why (writing to the device is off, the document is gone).
    */
   edit(device: string, id: string, edits: DevicePageEdit[]): Promise<{ version: string; added: string[] }>;
   /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. */

@@ -6,7 +6,7 @@
 > edit. Leaves [0251](0251-a-tablets-marks-written-to-zotero.md)'s one-way link as it is, and gives its *other
 > direction, later* the writer it would need.
 
-**Status: decided; steps 2 and 3 built (3 to be tried on the tablet).** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
+**Status: decided; steps 2, 3 and 4 built (3 tried on the tablet; 4 to be).** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
 *The spike, as run*); the owner, shown what is decided below (writing switched on device by device, anywhere on the
 device but only the pages edited; ink edited in the Devices view; a linked notebook's typed text both ways, its
 handwriting read only there; highlights on PDFs alone): *"they stand, start step 2"*.
@@ -168,8 +168,15 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
      here; the tablet's line heights are not known exactly (rmc's, an established reader of the format, are used), to
      be set by eye against the tablet.
    - **The owner, against their tablet**: *"The lines I wrote are a bit higher in kuraa than in the notebook, but
-     roughly similar."* To be set from a measure, not by eye: a line drawn on the tablet just under a typed line is
-     kept relative to its character, so its height says where the tablet hangs a group from that line.
+     roughly similar."* Then measured, on reMarkable's own export of the test notebook (a PDF, read by
+     `spikes/remarkable/frame.ts`): the page is 1404 by 1872 units from its top centre, as read (a stroke on the page
+     itself lands where its file says); plain text 32 units tall, a heading 64; baselines 69.6 apart (70.5 after a
+     heading's), a heading's first 63.4 below the text block's top; a list item's words 48 in; and **a group hangs from
+     its character's baseline** (the text's end: the last line's), to within two units for every group measured. The view
+     had hung groups from the top of the line, so higher. Since then the view lays the typed text out itself
+     (`typedLayout.ts`, its numbers tested against the export's) and draws it as SVG text at those baselines; the
+     template's small dots are 42.5 units apart from the page's top left, as the export draws them. Not measured, and
+     guessed: a first line that is not a heading, bold, a bullet's and a checkbox's indent, where the tablet wraps.
    - **Not yet**: a PDF's pages added on the tablet (said, not shown); a page's template as the tablet draws it (its
      own images); each point's own width (a stroke is as wide as its points on average, as 0181's drawings are).
 3. *Built; to be tried on the tablet.* **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes,
@@ -198,7 +205,12 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
      takes back the last (a stroke erased is drawn again where it was, on the page itself). A write that fails is said,
      and the pages read again. Over a PDF, the layer is above the page's text only while a pen or the eraser is held
      (`PdfView`'s `overlayActive`). Where writing is off, the view says where to switch it on.
-4. **Highlights** on PDFs: made from a selection of the PDF's text, deleted.
+4. *Built; to be tried on the tablet.* **Highlights** on PDFs: made from a selection of the PDF's text, deleted. As
+   built: `PageEdit`'s `highlight` (its words, colour, a rectangle a line, in the page's units); written as the spike's
+   second round found the tablet keeps them (a glyph item in the page's first layer, its colour code, no offset in the
+   page's text, no packed colour); *Highlighter* beside *Pen* on a PDF, in yellow, green or pink: the words selected on
+   a page, as the PDF's text layer has them, made one highlight there, a rectangle a line (the selection's boxes on one
+   line joined); the eraser deletes a highlight it touches; Undo takes either back.
 5. **A linked notebook's typed text, both ways**: the merge, the document no longer read only, what a notebook cannot
    hold said.
 6. Later, if wanted: erasing part of a stroke; adding pages; strokes on a page with typed text anchored to the

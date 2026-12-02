@@ -512,10 +512,10 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   await expect(drawn.locator('[data-paragraph]')).toHaveText(['One item', 'Item', 'Another', 'Third']);
   await expect(drawn.locator('[data-paragraph="1"]')).toHaveAttribute('data-number', '1');
   await expect(drawn.locator('svg path')).toHaveCount(23);
-  await expect(drawn.locator('svg g')).toHaveCount(2);
-  for (const g of await drawn.locator('svg g').all()) await expect(g).toBeVisible();
+  await expect(drawn.locator('svg g.page-ink-group')).toHaveCount(2);
+  for (const g of await drawn.locator('svg g.page-ink-group').all()) await expect(g).toBeVisible();
   const third = (await drawn.locator('[data-paragraph="3"]').boundingBox())!;
-  for (const g of await drawn.locator('svg g').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
+  for (const g of await drawn.locator('svg g.page-ink-group').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
   // Nothing of the old view: no drawings as images.
   await expect(nb.locator('img.device-notebook-drawing')).toHaveCount(0);
 
@@ -628,4 +628,57 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(doc.getByTestId('ink-off')).toBeVisible();
   // Nothing of it in the workspace.
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+});
+
+test('highlighting a PDF’s words from the Devices view (0252, step 4): the words selected highlighted on the tablet, erased again, Undo', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  expect((await writes(true)).ok).toBe(true);
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+    await library.getByTestId('devices-entry:Books').locator('button').click();
+    await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+    const doc = page.getByTestId('device-document');
+    const bar = doc.getByTestId('ink-bar');
+    const first = doc.getByTestId('pdf-page:1');
+    const marks = first.locator('.pdf-overlay rect.page-ink-highlight');
+    await expect(marks).toHaveCount(5);
+    const real = async () => (await remarkableOpened.pages!.read(DRAWN.get('drawn-pdf')!)).pages.find((x) => x.pdfPage === 0)!.highlights;
+
+    // The highlighter in green, the words of a line selected: highlighted here, and on the tablet as a highlight of its own.
+    await bar.getByTestId('ink-highlighter').click();
+    await bar.getByTestId('ink-marker:#3faa4f').click();
+    const line = first.locator('.textLayer span').filter({ hasText: 'Three themes run through every interview' }).first();
+    const b = (await line.boundingBox())!;
+    await page.mouse.move(b.x + 1, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await expect(marks).toHaveCount(6);
+    await expect.poll(async () => (await real()).map((h) => [h.text, h.colour]).at(-1)).toEqual([expect.stringContaining('Three themes run through every interview'), '#3faa4f']);
+    // Over its words: one rectangle, on their line.
+    const lit = (await real()).at(-1)!;
+    expect(lit.rects).toHaveLength(1);
+    const shown = (await marks.last().boundingBox())!;
+    expect(shown.y + shown.height / 2).toBeGreaterThan(b.y);
+    expect(shown.y + shown.height / 2).toBeLessThan(b.y + b.height);
+
+    // The eraser across it: gone, here and on the tablet; Undo: there again.
+    await bar.getByTestId('ink-eraser').click();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 4, b.y + b.height / 2, { steps: 3 });
+    await page.mouse.up();
+    await expect(marks).toHaveCount(5);
+    await expect.poll(async () => (await real()).length).toBe(5);
+    await bar.getByTestId('ink-undo').click();
+    await expect(marks).toHaveCount(6);
+    await expect.poll(async () => (await real()).length).toBe(6);
+    await expect(bar.getByTestId('ink-failed')).toHaveCount(0);
+  } finally {
+    await writes(false);
+  }
 });

@@ -435,6 +435,18 @@ describe('reMarkable, as a device (0181)', () => {
     const drawn = await c.pages!.edit!(note, [{ kind: 'stroke', page: second.id, pen: 'ballpoint', colour: '#000000', width: 2, points: [-900, 300, -900, 600] }]);
     expect((await c.pages!.read(note)).pages.find((x) => x.pdfPage === 1)!.strokes.map((s) => s.id)).toEqual(drawn.added);
 
+    // A highlight on the field note's first page (step 4): its words, colour and a rectangle a line, as the tablet keeps
+    // one; then deleted, as the tablet deletes one.
+    const firstPage = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === 0)!;
+    const rect = { x: 243, y: 559, w: 386, h: 35 };
+    const lit = await c.pages!.edit!(note, [{ kind: 'highlight', page: firstPage.id, colour: '#3faa4f', text: 'Nobody came for three days.', rects: [rect] }]);
+    expect(lit.added).toHaveLength(1);
+    const shown = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === 0)!.highlights;
+    expect(shown).toHaveLength(firstPage.highlights.length + 1);
+    expect(shown.at(-1)).toEqual({ id: lit.added[0], text: 'Nobody came for three days.', colour: '#3faa4f', rects: [rect] });
+    await c.pages!.edit!(note, [{ kind: 'delete', page: firstPage.id, id: lit.added[0]! }]);
+    expect((await c.pages!.read(note)).pages.find((x) => x.pdfPage === 0)!.highlights.map((h) => h.id)).toEqual(firstPage.highlights.map((h) => h.id));
+
     // A page the document has not got: refused, in words, nothing written.
     await expect(c.pages!.edit!(note, [{ kind: 'delete', page: 'no-such-page', id: '1:1' }])).rejects.toThrow(/no longer in the document/);
   });

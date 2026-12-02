@@ -9,7 +9,7 @@ import type { ImageToAdd } from '@kuraa/editor-kit';
 import { LARGE_FILE_BYTES } from '@kuraa/kernel';
 import { candidate, chosenChoice, MAX_SOURCE_BYTES, prepare, type ImageCandidate, type SizeChoice } from './imagePrep.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
   images: ImageToAdd[];
@@ -64,14 +64,12 @@ function submit() {
   emit('done', addable.value.map((c) => ({ file: chosenChoice(c)!.file!, name: c.name, alt: c.alt.replace(/\s+/g, ' ').trim() })));
 }
 
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('done', null));
 const firstAlt = useTemplateRef<HTMLInputElement[]>('alt');
 onMounted(() => firstAlt.value?.[0]?.focus());
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="add-images-title" @mousedown.self="emit('done', null)">
+  <ModalDialog labelledby="add-images-title" @escape="emit('done', null)" @backdrop="emit('done', null)">
     <form class="modal add-images" data-testid="add-images" @submit.prevent="submit">
       <h2 id="add-images-title">{{ S.images.title(candidates.length) }}</h2>
       <ul class="add-images-list">
@@ -127,5 +125,5 @@ onMounted(() => firstAlt.value?.[0]?.focus());
         <button type="submit" class="primary" :disabled="!ready" data-testid="add-images-ok">{{ S.images.add(addable.length || candidates.length) }}</button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>

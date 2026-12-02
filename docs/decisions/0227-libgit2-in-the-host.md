@@ -144,7 +144,8 @@ phone's); else by git's fetch, as before. Git's way stays: for devices on an old
   it only for serving `/git` and housekeeping ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md)). Likewise packs: a computer fetches by them
   where told to, until they have run beside git's fetch for a while; then by default, git's kept for
   older devices and the command line.
-- **A serving device's pack is made whole in memory** (libgit2's `writeBuffer`; the git program's
+- **A serving device's pack is made whole in memory** (since written to a file as made and sent from it:
+  [0259](0259-packs-sent-as-made.md)) (libgit2's `writeBuffer`; the git program's
   streams): a first copy of a large workspace is held whole while it is sent. To come: written as it is
   made.
 - **Negotiation** is simpler than git's: a device says the tips of its refs, not every commit it has,

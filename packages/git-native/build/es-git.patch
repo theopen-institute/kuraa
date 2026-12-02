@@ -537,10 +537,10 @@ index 0000000..b56fc99
 +}
 diff --git a/src/packbuilder.rs b/src/packbuilder.rs
 new file mode 100644
-index 0000000..5949c3d
+index 0000000..4d3a8af
 --- /dev/null
 +++ b/src/packbuilder.rs
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,235 @@
 +use crate::repository::Repository;
 +use crate::revwalk::Revwalk;
 +use napi::bindgen_prelude::*;
@@ -707,6 +707,47 @@ index 0000000..5949c3d
 +    let mut buf = git2::Buf::new();
 +    self.inner.write_buf(&mut buf)?;
 +    Ok(buf.to_vec().into())
++  }
++
++  #[napi]
++  /// Write the pack to a file, as it is made: never whole in memory.
++  ///
++  /// The file is made (or emptied) and written in the pieces the builder gives.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   writeFile(path: string): number;
++  /// }
++  /// ```
++  ///
++  /// @param {string} path - Where to write the pack.
++  /// @returns How many bytes the pack has.
++  pub fn write_file(&mut self, path: String) -> crate::Result<f64> {
++    use std::io::Write;
++    let file = std::fs::File::create(&path)
++      .map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    let mut out = std::io::BufWriter::new(file);
++    let mut failed: Option<std::io::Error> = None;
++    let mut written: u64 = 0;
++    self.inner.foreach(|piece| match out.write_all(piece) {
++      Ok(()) => {
++        written += piece.len() as u64;
++        true
++      }
++      Err(e) => {
++        failed = Some(e);
++        false
++      }
++    })?;
++    if let Some(e) = failed {
++      return Err(crate::Error::Io(format!("{path}: {e}")));
++    }
++    out
++      .flush()
++      .map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    Ok(written as f64)
 +  }
 +}
 +
@@ -1169,13 +1210,16 @@ index 0000000..eb757f2
 +});
 diff --git a/tests/packbuilder.spec.ts b/tests/packbuilder.spec.ts
 new file mode 100644
-index 0000000..ad68117
+index 0000000..851c4e0
 --- /dev/null
 +++ b/tests/packbuilder.spec.ts
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,72 @@
++import { readFileSync } from 'node:fs';
++import path from 'node:path';
 +import { describe, expect, it } from 'vitest';
 +import { openRepository } from '../index';
 +import { useFixture } from './fixtures';
++import { makeTmpDir } from './tmp';
 +
 +describe('packbuilder', () => {
 +  it('builds a pack of what a walk reaches, and no more', async () => {
@@ -1201,6 +1245,22 @@ index 0000000..ad68117
 +    expect(pack.subarray(0, 4).toString()).toBe('PACK');
 +    expect(pack.readUInt32BE(8)).toBe(since.objectCount());
 +    expect(since.written()).toBe(since.objectCount());
++  });
++
++  it('writes a pack to a file as it is made, the same as one written whole', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const build = () => {
++      const pb = repo.packBuilder();
++      const walk = repo.revwalk();
++      walk.push(repo.head().target()!);
++      pb.insertWalk(walk);
++      return pb;
++    };
++    const whole = build().writeBuffer();
++    const file = path.join(await makeTmpDir('pack-file'), 'out.pack');
++    expect(build().writeFile(file)).toBe(whole.length);
++    expect(readFileSync(file).equals(whole)).toBe(true);
++    expect(() => build().writeFile(path.join(file, 'not-a-folder', 'x.pack'))).toThrow();
 +  });
 +
 +  it('takes objects one at a time, with their paths', async () => {

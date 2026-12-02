@@ -1222,15 +1222,16 @@ export class LibgitRepository implements Repository {
 
   // —— Other computers: the git program's ——
 
-  async packFor(want: string[], have: string[]): Promise<Buffer> {
+  async writePack(want: string[], have: string[], file: string): Promise<number> {
     const repo = await this.repo();
     const walk = repo.revwalk();
     for (const w of want) walk.push(w);
     for (const h of have) walk.hide(h);
     const pb = repo.packBuilder();
-    // What the walk reaches, each tree and file with its path (deltas looked for among files of like names).
+    // What the walk reaches, each tree and file with its path (deltas looked for among files of like names); written
+    // to the file in the pieces libgit2 makes it in.
     pb.insertWalk(walk);
-    return asBuffer(pb.writeBuffer());
+    return pb.writeFile(file);
   }
 
   async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {

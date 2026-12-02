@@ -5,7 +5,7 @@ import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
+import { isShownType, mergeLines, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -14,8 +14,8 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
-import { HttpError, NotAllowed } from './errors.js';
-import { isFolder, present, readNoFollow, readText, spelledOnDisk, unportablePath, writeAtomic } from './files.js';
+import { HttpError } from './errors.js';
+import { isFolder, present, readNoFollow, readText, spelledOnDisk, writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache, type Unsaved } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
@@ -50,6 +50,7 @@ import { SpaceMoves } from './space-moves.js';
 import { describeOutcome, Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { FileMaking } from './file-making.js';
+import { FileEdits } from './file-edits.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -278,6 +279,14 @@ export class Host {
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
+  /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
+  private readonly edits = new FileEdits(this, {
+    roomHere: (path) => this.roomHere(path),
+    roomAt: (branch, path) => this.records.at(branch, path),
+    current: (rec) => this.current(rec),
+    applyOutside: (rec, text, quiet) => this.applyOutside(rec, text, quiet),
+    applyDoc: (rec, doc, text) => this.applyDoc(rec, doc, text),
+  });
   private readonly files = new FileList(this, {
     facts: () => this.factsCache,
     roomAt: (branch, path) => this.records.at(branch, path),
@@ -2359,129 +2368,34 @@ export class Host {
     return this.files.filesOfDocument(doc);
   }
 
-  // -------------------------------------------------------------------------
-  // Titles
-
-  /**
-   * Check that a document can take this title: it has titles, the title is not
-   * empty, and its header can be edited. Throws an HttpError (400) if not. `as`:
-   * the path it will have, when a rename makes it another kind of file (a text
-   * file becoming a document, given its first title).
-   */
-  async checkTitle(path: string, title: string, as = path): Promise<void> {
-    const type = this.typeFor(as);
-    if (!type?.title) throw new HttpError(400, `${as} is not a document with a title`);
-    try {
-      type.title.write(await readText(this.resolvePath(path), path), title);
-    } catch (e) {
-      throw new HttpError(400, (e as Error).message);
-    }
+  /** Check that a document can take this title; an HttpError (400) if not (file-edits.ts). */
+  checkTitle(path: string, title: string, as = path): Promise<void> {
+    return this.edits.checkTitle(path, title, as);
   }
 
-  /**
-   * Give a document a new title, on disk and in its open room, if it has one;
-   * people editing it see the change, as anyone's edit. Call inside serial().
-   */
-  /**
-   * Set fields of a document's header (0096: a corkboard's synopsis, an
-   * outline's status), as its type writes them (its `header`, 0123), open or
-   * not: written to the file, and where it is open, the room takes it
-   * (everyone sees it at once). Not committed here.
-   */
-  async setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
-    const header = this.typeFor(path)?.header;
-    if (!header) throw new HttpError(400, `${path} is not a document with a header`);
-    return this.editText(path, (text) => {
-      try {
-        return header.write(text, fields);
-      } catch (e) {
-        throw new HttpError(409, (e as Error).message);
-      }
-    });
+  /** Give a document a new title, on disk and in its open room, if it has one. Call inside serial(). */
+  setTitle(path: string, title: string): Promise<void> {
+    return this.edits.setTitle(path, title);
   }
 
-  /**
-   * Change a document's file as the app does (a header's fields, its title, a citation's bibliography), open or not:
-   * where it is open, its room's edits written first (by the device that writes them), then the file, and the room
-   * takes the change after (takeEdit). `change` gets the text and returns the new text, or the same to change
-   * nothing. Whether it changed. Not committed here.
-   */
-  private async editText(path: string, change: (text: string) => string): Promise<boolean> {
-    const rec = await this.roomHere(path);
-    if (rec) await this.flushNow(rec);
-    const abs = this.resolvePath(path);
-    const text = await readText(abs, path);
-    const next = change(text);
-    if (next === text) return false;
-    await writeAtomic(abs, next);
-    if (rec) await this.takeEdit(rec, next, change);
-    return true;
+  /** Set fields of a document's header (0096), as its type writes them, open or not. Not committed here. */
+  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
+    return this.edits.setHeader(path, fields);
   }
 
-  /**
-   * A change the app made to an open document's file (`next`, made by `change` from the file's text) taken into its
-   * room, made to the room's text as it is now. Where that is not the file's (a room another device leads (0077),
-   * holding others' edits not yet committed, which this device's file has not; anywhere, edits a moment before they
-   * are said to the host), the room told the file's new text would take them back, for everyone. Merged as a change
-   * from outside where `change` cannot be made to the room's text.
-   */
-  private async takeEdit(rec: RoomRecord, next: string, change: (text: string) => string): Promise<void> {
-    const live = rec.type.serialize(this.current(rec), rec.previous);
-    if (!rec.dirty && live === rec.previous.text) return this.applyOutside(rec, next, true);
-    let ours: string;
-    try {
-      ours = change(live);
-    } catch {
-      return this.applyOutside(rec, next, true);
-    }
-    fileSeen(rec, next);
-    if (ours !== live) this.applyDoc(rec, rec.type.parse(ours).doc, ours);
-    // The room holds more than the file: written from it by the device that leads it.
-    rec.dirty = true;
-    if (leads(rec)) await this.flushNow(rec);
+  /** Change a file that is there, as setHeader changes a header (0177): its room's edits written first, the room told after. */
+  changeText(path: string, change: (text: string) => string): Promise<boolean> {
+    return this.edits.changeText(path, change);
   }
 
-  /**
-   * Change a file that is there, as setHeader changes a header (0177: the bibliography a citation is put in):
-   * where it is open, its room's edits written first and the room told after. `change` gets the text and
-   * returns the new text, or the same to change nothing. Not committed here.
-   */
-  async changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    return this.editText(path, change);
+  /** A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit), and committed. */
+  editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
+    return this.edits.editFile(path, change, o);
   }
 
-  /**
-   * A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit). Where it is
-   * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
-   * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
-   */
-  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
-    const rel = this.relPath(path);
-    const why = unportablePath(rel);
-    if (why) throw new HttpError(400, why);
-    if (this.peers && !(await this.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}`);
-    const abs = this.resolvePath(rel);
-    const coAuthors = o.by && o.by.email ? [o.by] : [];
-    if (existsSync(abs)) {
-      return this.serial(async () => {
-        await this.requireWritable();
-        // Its own files first (a linked notebook's drawings), the text after, one commit for both.
-        const files = o.files ? await this.replaceOwnFiles(rel, o.files) : [];
-        const changed = await this.changeText(rel, (text) => change(text) ?? text);
-        if (changed || files.length) await this.commitPaths([rel, ...files], o.message, coAuthors);
-        return changed || files.length > 0;
-      });
-    }
-    const text = change(null);
-    if (text === null) return false;
-    // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
-    const space = this.peers ? await this.peers.spaceForNew(rel) : null;
-    return this.serial(async () => {
-      await this.requireWritable();
-      if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
-      await this.makeFiles([{ path: rel, abs, data: text }], () => (space ? this.commitIntoSpace(space, [rel], o.message, coAuthors) : this.commitPaths([rel], o.message, coAuthors)));
-      return true;
-    });
+  /** References written again after files moved (0109). Not committed here. Call inside serial(). */
+  rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
+    return this.edits.rewriteReferences(moves, mayChange);
   }
 
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
@@ -2524,65 +2438,6 @@ export class Host {
   /** This host's person: their identity's ID, read now; null where there is none. */
   async personId(): Promise<string | null> {
     return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
-  }
-
-  /**
-   * References written again after files moved (0109): in each document that
-   * names a file or folder that moved (`moves`, as moved already), and in each
-   * document that moved itself, whose relative references are written from its
-   * new place. A document open in a room takes the change there too (everyone
-   * sees it at once); a document this person may not change (`mayChange`, asked of
-   * where it was) is left as it is. Not committed here: the caller commits the documents
-   * changed with the move. Call inside serial().
-   */
-  async rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
-    const moved = movedBy(moves);
-    // Where a document was before the move, if it moved itself.
-    const before = (path: string) => movedBy(moves.map(([from, to]) => [to, from] as const))(path) ?? path;
-    const names = moves.map(([from]) => from.slice(from.lastIndexOf('/') + 1));
-    const branch = await this.branchName();
-    const changed: string[] = [];
-    const left: string[] = [];
-    for (const path of await this.listFiles()) {
-      const type = this.typeFor(path);
-      if (!type?.references || this.belongsTo(path)) continue;
-      const abs = this.resolvePath(path, { link: 'self' });
-      if (!present(abs) || lstatSync(abs).isSymbolicLink()) continue;
-      const was = before(path);
-      const rec = this.records.at(branch, path);
-      let text: string;
-      try {
-        if (rec) await this.flushNow(rec);
-        text = await readText(abs, path);
-      } catch {
-        continue;
-      }
-      // Only documents that moved, or whose text names something that did, are read through.
-      if (was === path && !names.some((n) => text.includes(n) || text.includes(encodeURI(n)))) continue;
-      const next = rewriteReferences(text, type.references(text), was, path, moved);
-      if (next === null) continue;
-      if (!(await mayChange(was))) {
-        left.push(path);
-        continue;
-      }
-      await writeAtomic(abs, next);
-      if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
-      changed.push(path);
-    }
-    return { changed, left };
-  }
-
-  async setTitle(path: string, title: string): Promise<void> {
-    const type = this.typeFor(path);
-    if (!type?.title) throw new HttpError(400, `${path} is not a document with a title`);
-    const titled = type.title;
-    await this.editText(path, (text) => {
-      try {
-        return titled.write(text, title);
-      } catch (e) {
-        throw new HttpError(400, (e as Error).message);
-      }
-    });
   }
 
   /**

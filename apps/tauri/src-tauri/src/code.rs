@@ -115,16 +115,23 @@ pub fn why_not(app: &AppHandle) -> Option<&'static str> {
 /// The app's data folder, as the host has it (src/host.ts, appDataFolder): KURAA_USER_DATA, else `kuraa` where
 /// the system keeps apps' data (the Electron app's userData, which this app keeps using).
 pub fn data_folder() -> Option<PathBuf> {
-    if let Some(given) = std::env::var_os("KURAA_USER_DATA").filter(|d| !d.is_empty()) {
+    let os = if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" };
+    data_folder_for(os, |name| std::env::var_os(name))
+}
+
+/// The data folder on a system (`macos`, `windows`, or another), its environment read through `var` (0243): a
+/// variable set but empty counts as not set, and XDG_CONFIG_HOME also where it is not absolute, as the XDG spec says
+/// (and the host does: src/dataFolder.ts).
+fn data_folder_for(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let set = |name: &str| var(name).filter(|v| !v.is_empty());
+    if let Some(given) = set("KURAA_USER_DATA") {
         return std::path::absolute(PathBuf::from(given)).ok();
     }
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)?;
-    Some(if cfg!(target_os = "macos") {
-        home.join("Library").join("Application Support").join("kuraa")
-    } else if cfg!(windows) {
-        std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData").join("Roaming")).join("kuraa")
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| home.join(".config")).join("kuraa")
+    let home = set(if os == "windows" { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)?;
+    Some(match os {
+        "macos" => home.join("Library").join("Application Support").join("kuraa"),
+        "windows" => set("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData").join("Roaming")).join("kuraa"),
+        _ => set("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home.join(".config")).join("kuraa"),
     })
 }
 
@@ -514,6 +521,20 @@ mod tests {
 
     fn bundled() -> Running {
         Running { version: "0.14.1".into(), folder: None }
+    }
+
+    #[test]
+    fn the_data_folder_is_the_hosts() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| std::ffi::OsString::from(*v));
+        let linux = |pairs: &'static [(&'static str, &'static str)]| data_folder_for("linux", env(pairs)).unwrap();
+        // XDG_CONFIG_HOME empty, or not absolute: as not set (the host took an empty one as the current folder).
+        assert_eq!(linux(&[("HOME", "/home/ada"), ("XDG_CONFIG_HOME", "")]), PathBuf::from("/home/ada/.config/kuraa"));
+        assert_eq!(linux(&[("HOME", "/home/ada"), ("XDG_CONFIG_HOME", "conf")]), PathBuf::from("/home/ada/.config/kuraa"));
+        assert_eq!(linux(&[("HOME", "/home/ada"), ("XDG_CONFIG_HOME", "/xdg")]), PathBuf::from("/xdg/kuraa"));
+        assert_eq!(linux(&[("HOME", "/home/ada"), ("KURAA_USER_DATA", "")]), PathBuf::from("/home/ada/.config/kuraa"));
+        assert_eq!(data_folder_for("macos", env(&[("HOME", "/Users/ada")])).unwrap(), PathBuf::from("/Users/ada/Library/Application Support/kuraa"));
+        let win = data_folder_for("windows", env(&[("USERPROFILE", "C:/Users/ada"), ("APPDATA", "")])).unwrap();
+        assert_eq!(win, PathBuf::from("C:/Users/ada").join("AppData").join("Roaming").join("kuraa"));
     }
 
     #[test]

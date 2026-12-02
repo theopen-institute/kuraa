@@ -34,8 +34,8 @@
       "nsis": { "installMode": "currentUser", "installerHooks": "windows/hooks.nsh" }
     },
     "linux": {
-      "deb": { "depends": [] },
-      "rpm": { "depends": [] }
+      "deb": { "depends": [], "recommends": ["libayatana-appindicator3-1"] },
+      "rpm": { "depends": [], "recommends": ["libayatana-appindicator-gtk3"] }
     }
   }
 }

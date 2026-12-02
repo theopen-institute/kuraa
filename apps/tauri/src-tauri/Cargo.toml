@@ -13,7 +13,7 @@ test-control = []
 tauri-build = { version = "2.5", features = [] }
 
 [dependencies]
-tauri = { version = "2.12", features = ["devtools"] }
+tauri = { version = "2.12", features = ["devtools", "tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-updater = "2"
@@ -24,6 +24,8 @@ url = "2"
 getrandom = "0.3"
 tokio = { version = "1", features = ["sync", "time"] }
 tauri-plugin-single-instance = "2"
+# Open at login, from the menu bar (src/tray.rs, decision 0244): a LaunchAgent on a Mac, the registry's Run on Windows, XDG autostart on Linux.
+tauri-plugin-autostart = "2"
 # Code-only updates (src/code.rs, decision 0145): the same as Tauri's updater uses, so nothing more is built.
 minisign-verify = "0.3"
 sha2 = "0.10"
@@ -32,6 +34,10 @@ flate2 = "1"
 tar = "0.4"
 # TLS as the updater has it (rustls, its crypto provider installed by the updater before anything is downloaded).
 reqwest = { version = "0.13", default-features = false }
+
+# Whether the tray's library loads, before the tray is offered (src/tray.rs): its crate would panic without it.
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.7"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

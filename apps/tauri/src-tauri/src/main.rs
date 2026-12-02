@@ -18,6 +18,9 @@
 //
 // One app runs on one data folder: started again, it brings the first one's
 // window forward, opens there the folder it was given (--open), and goes (0136).
+//
+// Kept in the menu bar (0244, tray.rs), closing the window hides it and the hub
+// runs on, until Quit; `Kuraa --background` (at login) starts with the window hidden.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
@@ -28,6 +31,7 @@ mod shell;
 mod spelling;
 mod strings;
 mod testing;
+mod tray;
 mod updates;
 
 use host::Host;
@@ -275,6 +279,9 @@ fn main() {
     // Tests run the app out of sight: its windows never shown, and on a Mac out of the Dock, never coming to the front.
     let hidden = std::env::var("KURAA_HIDDEN_WINDOWS").is_ok_and(|v| v == "1");
     let shell = Shell::new(hidden);
+    // Kept in the menu bar (0244): whether, and whether the window starts hidden (at login, or restarted so).
+    let menu_bar = tray::MenuBar::load(hidden);
+    let background = menu_bar.starts_hidden(&std::env::args().collect::<Vec<_>>());
     let mut context = tauri::generate_context!();
     // One app on one data folder (0136): a second launch started a second hub on the same list of workspaces, the
     // same folders and this device's identity. It hands what it was to open to the first and goes (Tauri's
@@ -297,7 +304,10 @@ fn main() {
         .plugin(tauri_plugin_single_instance::Builder::new().dbus_id(name).callback(shell::second_launch).build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Open at login (0244): in the menu bar alone.
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![tray::BACKGROUND])))
         .manage(shell.clone())
+        .manage(menu_bar)
         .invoke_handler(tauri::generate_handler![
             bridge::open_folder,
             bridge::join,
@@ -323,6 +333,9 @@ fn main() {
             if hidden {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             }
+            if background {
+                tray::started_hidden(app.handle());
+            }
             spelling::check_as_you_type();
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -340,7 +353,7 @@ fn main() {
                 .title("Kuraa")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(640.0, 480.0)
-                .visible(!hidden)
+                .visible(!hidden && !background)
                 .devtools(true)
                 .initialization_script(shell::BRIDGE_JS)
                 // Files dropped on the page are the page's (images into the editor), not the shell's.
@@ -370,6 +383,7 @@ fn main() {
             let dark = window.theme().map(|t| t == Theme::Dark).unwrap_or(false);
             let _ = window.set_background_color(Some(if dark { (0x17, 0x17, 0x16, 0xff).into() } else { (0xfb, 0xfa, 0xf8, 0xff).into() }));
             testing::start(app.handle());
+            tray::start(app.handle());
             if let Err(e) = start_host(app.handle()) {
                 let handle = app.handle().clone();
                 tauri::async_runtime::spawn(async move {
@@ -409,12 +423,23 @@ fn main() {
                 app.exit(code.unwrap_or(0));
             });
         }
-        // Closing the window quits the app, the window staying, saying so, while the host stops (0131).
+        // Closing the window quits the app, the window staying, saying so, while the host stops (0131); kept in the
+        // menu bar, it hides instead, the hub running on (0244). Closed again while quitting: as Quit Now.
         RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if label == "main" => {
             let shell = app.state::<Shared>().inner().clone();
             if !shell.stopped.load(Ordering::SeqCst) {
                 api.prevent_close();
-                app.exit(0);
+                if shell.quitting.load(Ordering::SeqCst) || !tray::hide_instead(app) {
+                    app.exit(0);
+                }
+            }
+        }
+        // The Dock's icon clicked, or the app opened again from the Finder, its window hidden (0244): shown.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { has_visible_windows: false, .. } => {
+            let shell = app.state::<Shared>().inner().clone();
+            if !shell.quitting.load(Ordering::SeqCst) {
+                tray::show_window(app);
             }
         }
         RunEvent::Exit => {

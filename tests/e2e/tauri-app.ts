@@ -53,6 +53,8 @@ export interface Launched {
   quit(): Promise<void>;
   /** Close the window, as its close button does (the app quits), and wait for it to go. */
   close(): Promise<void>;
+  /** Press the window's close button, and not wait: kept in the menu bar (0244), the app runs on. */
+  closeWindow(): Promise<void>;
   process: ChildProcess;
   /** The file the app says where it listens in (port and code, on one line): an app it starts again (0145) says it there too. */
   control: string;
@@ -285,6 +287,7 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     control,
     quit: () => stop('quit'),
     close: () => stop('close'),
+    closeWindow: () => ask<unknown>({ op: 'close' }).then(() => undefined),
     stop,
     process: child,
   };

@@ -924,13 +924,23 @@ Kuraa --open ~/research/notes --engine none            # nothing runs code
 Kuraa --join http://192.168.1.20:4321 --token <token>
 ```
 
-The app runs a hub inside it, on the loopback address with a random token: your workspaces,
+The app runs a hub inside it, on the loopback address, with a port and token kept from one start to
+the next (any free port where its own is taken: [0244](docs/decisions/0244-kept-in-the-menu-bar.md)): your workspaces,
 added from the app (see above), each committing under its folder's git identity. **Open a
 folder…** (or `--open`) adds a folder and opens it. If the folder is not a git repository, the app asks
 before initialising one. The folder stays usable by other programs while it is open; their
 changes appear in the editor. Quitting writes and commits any pending edits.
 
 Joining a shared host or hub runs none of the app's own; the launcher leads back to your workspaces.
+
+**Keep Kuraa in the Menu Bar** (in the Kuraa menu on a Mac; *Keep Kuraa in the System Tray* in File
+elsewhere) keeps the app running with its window closed, in the menu bar, the notification area or the
+system tray ([0244](docs/decisions/0244-kept-in-the-menu-bar.md)): closing the window hides it while
+your workspaces keep syncing, and Quit quits. The icon's menu opens the window again, opens your
+workspaces in your browser (**Open in Browser**: the address, with its access code, which the browser
+then keeps, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
+(`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
+where the desktop shows no tray, opening Kuraa again shows its window.
 
 **Settings…** is the client's dialog, as in a browser ([above](#settings)). What stays the
 desktop app's own: its native menus, the system's spell checker (with suggestions in the right-click

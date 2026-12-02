@@ -7,15 +7,15 @@
 // commits itself, as git writes them, so their ids are git's.
 //
 // The working tree and index too (status, staging, the index as a tree, checkouts, fast-forwards), as the git
-// program does them with the settings the host runs it with (0253).
+// program does them with the settings the host runs it with (0253); and settings and remotes (0254).
 //
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
-// where not: settings, a log limited to paths or by its messages, renames found by likeness, a zip, the
-// network, and serving other devices. Each is for a later step (a phone's own, 0221).
+// where not: a log limited to paths or by its messages, renames found by likeness, a zip, the network, and
+// serving other devices. Each is for a later step (a phone's own, 0221).
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Duplex } from 'node:stream';
-import type { Index as EsIndex, IndexEntry, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
+import type { Config as EsConfig, Index as EsIndex, IndexEntry, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
 import {
   NotHere, parseCommit,
   type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
@@ -26,6 +26,11 @@ import { quarantineOf } from './quarantine.js';
 import { existsExactly, nestedRepos } from './worktree-paths.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+
+/** A pattern no value matches (a setting added beside the others, not in place of one). */
+const NOTHING = 'a^';
+/** How long a change to settings that finds them locked is tried again for (as the program's: git.ts). */
+const SETTINGS_LOCK_WAIT_MS = 2000;
 const TYPES: Record<string, string> = { Blob: 'blob', Tree: 'tree', Commit: 'commit', Tag: 'tag' };
 
 /** A tree's entry as stored: its mode as git writes it (40000 for a folder), its name and object. */
@@ -164,8 +169,10 @@ export class LibgitRepository implements Repository {
   }
 
   async init(branch?: string): Promise<void> {
-    await this.other('Making a repository').init(branch);
-    this.opened = null;
+    // As `git init`: the branch named, else as the settings say (init.defaultBranch), else git's; again over one
+    // already here, nothing lost. libgit2 sets what git sets (whether file modes hold here, names' case).
+    this.opened = await this.lg.initRepository(this.dir, branch ? { initialHead: branch } : {});
+    this.asStored = false;
   }
 
   async objectFormat(): Promise<string> {
@@ -200,46 +207,96 @@ export class LibgitRepository implements Repository {
     this.opened = null;
   }
 
-  // —— Settings: the git program's, here ——
+  // —— Settings ——
+  // As `git config` reads them (the computer's, the person's, the repository's own, and what they include) and
+  // writes them (to the repository's own).
 
   async setting(key: string): Promise<string | null> {
-    return this.other('Reading settings').setting(key);
+    try {
+      const e = (await this.repo()).config().findEntry(key);
+      return e ? (e.value ?? '') : null;
+    } catch {
+      return null;
+    }
   }
 
   async settings(key: string): Promise<string[]> {
-    return this.other('Reading settings').settings(key);
+    try {
+      return [...(await this.repo()).config().multivar(key)].map((e) => e.value ?? '').filter(Boolean);
+    } catch {
+      return [];
+    }
   }
 
   async settingsMatching(pattern: string): Promise<[string, string][]> {
-    return this.other('Reading settings').settingsMatching(pattern);
+    try {
+      return [...(await this.repo()).config().entries(pattern)].map((e) => [e.name, e.value ?? '']);
+    } catch {
+      return [];
+    }
   }
 
   async ownSettings(): Promise<[string, string][]> {
-    return this.other('Reading settings').ownSettings();
+    try {
+      const own = this.lg.openConfig(join(await this.gitDir(), 'config'));
+      return [...own.entries()].map((e) => [e.name.toLowerCase(), (e.value ?? '').trim()]);
+    } catch {
+      return [];
+    }
   }
 
   async setSetting(key: string, value: string): Promise<void> {
-    return this.other('Changing settings').setSetting(key, value);
+    await this.changeSettings(key, (config) => config.setString(key, value));
   }
 
   async addSetting(key: string, value: string): Promise<void> {
-    return this.other('Changing settings').addSetting(key, value);
+    // Every value that matches a pattern nothing matches replaced: none, and this one added.
+    await this.changeSettings(key, (config) => config.setMultivar(key, NOTHING, value));
   }
 
-  async unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void> {
-    return this.other('Changing settings').unsetSetting(key, o);
+  async unsetSetting(key: string, o: { all?: boolean; value?: string } = {}): Promise<void> {
+    // As the program's: nothing said where there was nothing to take away, or (one alone) several were there.
+    await this.changeSettings(key, (config) => {
+      if (o.all || o.value !== undefined) config.removeMultivar(key, o.value ?? '.*');
+      else config.remove(key);
+    }).catch(() => undefined);
+  }
+
+  /**
+   * A change to the repository's settings. One that finds them locked (another process writing them at that
+   * moment) tried again a little later, for up to two seconds, as the program's (git.ts, run). After a change to
+   * git's own (`core.…`) the repository is opened again: libgit2 keeps what those said as it first read them.
+   */
+  private async changeSettings(key: string, change: (config: EsConfig) => void): Promise<void> {
+    const until = Date.now() + SETTINGS_LOCK_WAIT_MS;
+    for (;;) {
+      try {
+        change((await this.repo()).config());
+        break;
+      } catch (e) {
+        if (Date.now() >= until || !/\block|\.lock\b/i.test((e as Error).message)) throw e;
+        await new Promise((res) => setTimeout(res, 25 + Math.random() * 50));
+      }
+    }
+    if (/^core\./i.test(key)) {
+      this.opened = null;
+      this.asStored = false;
+    }
   }
 
   async remotes(): Promise<string[]> {
-    return this.other('Listing remotes').remotes();
+    return (await this.repo()).remoteNames();
   }
 
   async addRemote(name: string, url: string): Promise<void> {
-    return this.other('Adding a remote').addRemote(name, url);
+    (await this.repo()).createRemote(name, url);
   }
 
   async removeRemote(name: string): Promise<void> {
-    return this.other('Removing a remote').removeRemote(name);
+    // With its remote-tracking refs and its settings, as `git remote remove`; nothing said where there is none.
+    try {
+      (await this.repo()).deleteRemote(name);
+    } catch { /* none */ }
   }
 
   // —— Refs ——

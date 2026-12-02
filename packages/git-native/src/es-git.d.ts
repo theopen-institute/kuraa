@@ -4614,6 +4614,23 @@ export declare class Repository {
    */
   remoteNames(): Array<string>
   /**
+   * Delete an existing persisted remote.
+   *
+   * All remote-tracking branches and configuration settings for the remote will be removed.
+   *
+   * @category Repository/Methods
+   * @signature
+   * ```ts
+   * class Repository {
+   *   deleteRemote(name: string): void;
+   * }
+   * ```
+   *
+   * @param {string} name - The name of the remote to delete.
+   * @throws Throws error if the remote does not exist.
+   */
+  deleteRemote(name: string): void
+  /**
    * Get remote from repository.
    *
    * @category Repository/Methods

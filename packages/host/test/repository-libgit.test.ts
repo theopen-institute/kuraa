@@ -439,14 +439,110 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(existsSync(join(nd, '.git', 'index.lock'))).toBe(false);
   });
 
+  it('reads and writes settings as git config does', async () => {
+    const { p, n, pd, nd } = twins(history());
+    // Several values of one, one in a section of its own, one with no value, one the person's own git has too.
+    inBoth([pd, nd], (d) => {
+      git(d, 'config', '--add', 'kuraa.online', 'origin');
+      git(d, 'config', '--add', 'kuraa.online', 'backup');
+      git(d, 'config', 'remote.Origin.url', 'https://example.org/a.git');
+      git(d, 'config', 'remote.backup.url', 'https://example.org/b.git');
+      writeFileSync(join(d, '.git', 'config'), `${readFileSync(join(d, '.git', 'config'), 'utf8')}[kuraa]\n\tflag\n`);
+    });
+    const reads = async (r: Repository) => ({
+      name: await r.setting('user.name'),
+      last: await r.setting('kuraa.online'),
+      all: await r.settings('kuraa.online'),
+      flag: await r.setting('kuraa.flag'),
+      none: await r.setting('kuraa.none'),
+      bad: await r.setting('nosection'),
+      noneAll: await r.settings('kuraa.none'),
+      urls: await r.settingsMatching('^remote\\..*\\.url$'),
+      own: byName((await r.ownSettings()).filter(([k]) => !k.startsWith('core.'))),
+    });
+    // Each setting's values, in their order: where in the file a new one goes (which section of a name that is there
+    // twice) is libgit2's and git's own, and nothing reads settings by their place.
+    const byName = (all: [string, string][]) => {
+      const out: Record<string, string[]> = {};
+      for (const [k, v] of all) (out[k] ??= []).push(v);
+      return out;
+    };
+    const listed = (d: string) => byName(git(d, 'config', '--local', '--list').split('\n').filter(Boolean).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    expect(await reads(n)).toEqual(await reads(p));
+    const steps: [string, (r: Repository) => Promise<void>][] = [
+      ['set', (r) => r.setSetting('kuraa.genesis', 'abc')],
+      ['set again', (r) => r.setSetting('kuraa.genesis', 'def')],
+      ['add', (r) => r.addSetting('kuraa.removed', 'k1')],
+      ['add another', (r) => r.addSetting('kuraa.removed', 'k2')],
+      ['unset one of several (nothing)', (r) => r.unsetSetting('kuraa.removed')],
+      ['unset by value', (r) => r.unsetSetting('kuraa.online', { value: '^origin$' })],
+      ['unset all', (r) => r.unsetSetting('kuraa.removed', { all: true })],
+      ['unset one', (r) => r.unsetSetting('kuraa.genesis')],
+      ['unset none', (r) => r.unsetSetting('kuraa.none', { all: true })],
+    ];
+    for (const [what, step] of steps) {
+      await step(p);
+      await step(n);
+      expect(await reads(n), what).toEqual(await reads(p));
+      expect(listed(nd), what).toEqual(listed(pd));
+    }
+    // One value of several: neither sets it.
+    await n.addSetting('kuraa.two', 'a');
+    await n.addSetting('kuraa.two', 'b');
+    await expect(n.setSetting('kuraa.two', 'c')).rejects.toThrow();
+  });
+
+  it('adds and removes remotes as git remote does, and makes repositories as git init does', async () => {
+    const { p, n, pd, nd } = twins(history());
+    for (const r of [p, n]) {
+      await r.addRemote('origin', 'https://example.org/a.git');
+      await r.addRemote('backup', '/somewhere/else');
+    }
+    expect(await n.remotes()).toEqual(await p.remotes());
+    expect(git(nd, 'config', '--local', '--list')).toBe(git(pd, 'config', '--local', '--list'));
+    await expect(n.addRemote('origin', 'https://example.org/c.git')).rejects.toThrow();
+    inBoth([pd, nd], (d) => git(d, 'update-ref', 'refs/remotes/origin/main', 'HEAD'));
+    for (const r of [p, n]) {
+      await r.removeRemote('origin');
+      await r.removeRemote('none');
+    }
+    expect(await n.remotes()).toEqual(['backup']);
+    expect(await n.remotes()).toEqual(await p.remotes());
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe('');
+    expect(git(nd, 'config', '--local', '--list')).toBe(git(pd, 'config', '--local', '--list'));
+
+    const made = (branch?: string) => {
+      const [a, b] = [mkdtempSync(join(tmpdir(), 'kuraa-libgit-')), mkdtempSync(join(tmpdir(), 'kuraa-libgit-'))];
+      dirs.push(a, b);
+      return { a: ProgramRepository.at(a), b: new LibgitRepository(lg!, b), ad: a, bd: b, branch };
+    };
+    for (const m of [made('main'), made()]) {
+      opened.push(m.a, m.b);
+      await m.a.init(m.branch);
+      await m.b.init(m.branch);
+      expect(await m.b.isRepoTop()).toBe(true);
+      expect(git(m.bd, 'symbolic-ref', 'HEAD')).toBe(git(m.ad, 'symbolic-ref', 'HEAD'));
+      expect(await m.b.head()).toBeNull();
+      // Its settings as git's own (what each computer's git probes for), none missing.
+      const keys = (d: string) => git(d, 'config', '--local', '--list', '--name-only').split('\n').sort();
+      expect(keys(m.bd)).toEqual(expect.arrayContaining(keys(m.ad).filter((k) => k !== 'core.logallrefupdates')));
+      // And made again over itself, nothing lost.
+      writeFileSync(join(m.bd, 'kept.md'), 'kept\n');
+      await m.b.commitAll('First');
+      const head = await m.b.head();
+      await m.b.init(m.branch);
+      expect(await m.b.head()).toBe(head);
+    }
+  });
+
   it('hands what libgit2 is not asked here to the git program, and says so where there is none', async () => {
     const dir = history();
     const [, n] = both(dir);
-    expect(await n.setting('user.name')).toBe('Ada');
-    expect(await n.files()).toEqual(await ProgramRepository.at(dir).files());
+    const tree = (await n.treeAt('HEAD'))!;
+    expect((await n.zip(tree, 'w/')).length).toBeGreaterThan(0);
     const alone = new LibgitRepository(lg!, dir);
     opened.push(alone);
-    await expect(alone.setting('user.name')).rejects.toThrow('not something this device\'s git does');
+    await expect(alone.zip(tree, 'w/')).rejects.toThrow('not something this device\'s git does');
     expect(await alone.head()).toBe(await n.head());
   });
 });

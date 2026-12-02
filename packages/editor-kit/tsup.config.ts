@@ -1,9 +1,9 @@
 // The format contract built to be published (0196, steps 5 and 7): JavaScript and declarations in dist/. What it takes
-// from packages that are not published (the kernel's types, the text format's createTextType) is built into it;
+// from packages that are not published (the kernel's types) is built into it;
 // ProseMirror is the page's and the host's, never copied.
 import { defineConfig } from 'tsup';
 
-const unpublished = /^@kuraa\/(kernel|format-text)(\/|$)/;
+const unpublished = /^@kuraa\/kernel(\/|$)/;
 
 export default defineConfig({
   entry: { index: 'src/index.ts', drawing: 'src/drawing.ts' },

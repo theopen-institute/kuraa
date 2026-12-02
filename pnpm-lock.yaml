@@ -302,15 +302,15 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -380,6 +380,9 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       '@lezer/common':
         specifier: ^1.5.5
         version: 1.5.5
@@ -485,6 +488,9 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       '@types/semver':
         specifier: 7.8.0
         version: 7.8.0
@@ -628,9 +634,6 @@ importers:
         specifier: ^8.5.33
         version: 8.5.33
     devDependencies:
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -661,6 +664,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -677,9 +683,6 @@ importers:
         specifier: workspace:*
         version: link:../editor-kit
     devDependencies:
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -952,6 +955,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1019,6 +1025,9 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       '@scure/bip39':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1666,6 +1675,15 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+
+  packages/text-type:
+    devDependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
 
   packages/theme-editor:
     dependencies:

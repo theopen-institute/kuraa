@@ -7,12 +7,20 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "files": ["dist", "assets"],
-  "bin": { "kuraa-component": "./dist/cli.js" },
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "bin": {
+    "kuraa-component": "./dist/cli.js"
+  },
   "publishConfig": {
     "access": "public",
     "exports": {
-      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
     }
   },
   "scripts": {
@@ -23,9 +31,10 @@
     "udx-native": "1.22.1"
   },
   "peerDependencies": {
-    "@kuraa/editor-kit": "^1.0.0",
-    "@kuraa/feature-kit": "^2.2.0",
-    "@kuraa/run-kit": "^1.2.0",
+    "@kuraa/editor-kit": "^2.0.0",
+    "@kuraa/feature-kit": "^3.0.0",
+    "@kuraa/run-kit": "^2.0.0",
+    "@kuraa/text-type": "^1.0.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5"
@@ -35,6 +44,7 @@
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/host": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
+    "@kuraa/text-type": "workspace:*",
     "@types/semver": "7.8.0",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

@@ -5,6 +5,7 @@
     "@kuraa/feature-kit/host",
     "@kuraa/run-kit",
     "@kuraa/editor-kit",
+    "@kuraa/text-type",
     "prosemirror-model",
     "prosemirror-state",
     "prosemirror-transform"

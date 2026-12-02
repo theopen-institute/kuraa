@@ -1,7 +1,7 @@
 // Invite links: signed by the device that made them, checked by any member.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { checkLink, decodeLink, encodeLink, type InviteLink } from '../src/peers/identity.js';
+import { checkLink, decodeLink, encodeLink, type InviteLink } from '../src/peers/invite.js';
 
 const issuer = crypto.keyPair();
 const ws = { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null };

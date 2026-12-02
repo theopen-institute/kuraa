@@ -85,6 +85,43 @@ describe.skipIf(!pandocWasm())('a Word file made with them', () => {
     expect(back.comments?.map((x) => [x.author, x.body])).toEqual([['Ana', 'On the document: Overall, good.'], ['Ed', 'Which one?'], ['Ana', 'The north one.']]);
   });
 
+  // Since 0242 pandoc's renderer takes the comments itself (RenderRequest.comments), put into its tree; the host's
+  // markup above is for a renderer that does not. Both make the same Word file, read back.
+  it('the same when the renderer puts them in itself (0242) as when the host did', async () => {
+    const ctx = (scratch: string, workspace: string) => ({ scratch, workspace, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} });
+    const wordOf = async (md: string, comments: Parameters<typeof withWordComments>[1], by: 'host' | 'renderer') => {
+      const s = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
+      writeFileSync(join(s, 'in.md'), by === 'host' ? withWordComments(md, comments).text : md);
+      const made = await pandocRenderer.render(ctx(join(s, 'r'), s) as never, { input: join(s, 'in.md'), format: 'docx', ...(by === 'renderer' ? { comments: [...comments] } : {}) });
+      expect(made.ok).toBe(true);
+      const c2 = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
+      writeFileSync(join(c2, 'in.docx'), readFileSync(join(s, 'r', made.output!)));
+      const back = await pandocRenderer.convert!(ctx(c2, c2) as never, { input: join(c2, 'in.docx'), comments: true });
+      const xml = execFileSync('unzip', ['-p', join(s, 'r', made.output!), 'word/comments.xml'], { encoding: 'utf8' });
+      return { markdown: back.markdown, comments: back.comments?.map((x) => [x.author, x.body]), xml: xml.replace(/ w:date="[^"]*"/g, ''), put: made.comments };
+    };
+    const cases: [string, Parameters<typeof withWordComments>[1]][] = [
+      ['# Arrival\n\nWe came to the **old harbour** at dawn, and waited.\n', [c('old harbour', 'Which one?', 'Ed', {}, [{ by: 'Ana', text: 'The north one.' }]), c(null, 'Overall, good.', 'Ana')]],
+      ['The sea. Then the sea again.\n', [c('the sea', 'This one.', 'Ed', { prefix: 'Then ', suffix: ' again' })]],
+      ['| a | the quay |\n|---|---|\n', [c('the quay', 'See [this] | that', 'Ed', {}, [{ by: 'Ana "A"', text: 'Agreed.\n\nYes.' }])]],
+      ['---\ntitle: T\n---\n\nRun `make all` now.\n\n```\nin code\n```\n', [
+        c('make', 'Which target?'), c('in code', 'In a block.'), c('nowhere here at all', 'Gone.'), c(null, 'Overall, good.'),
+        { quote: { exact: 'now' }, by: 'Ed', text: '', highlightOnly: true, replies: [] },
+      ]],
+      ['# The *Old* Harbour\n\nText, with [a link](https://example.com/x) in it.\n', [c('Old Harbour', 'Rename?'), c('a link in', 'Where?'), c(null, 'Overall.')]],
+      ['A \\*starred\\* word.\n', [c('*starred*', 'Odd.')]],
+      ['He said "the tide -- it turns" and left. The tide turned at dusk, slowly.\n', [c('the tide - it turns', 'Quote?'), c('The tide turnd at dusk, slowly', 'Typo here.')]],
+      ['The quay.\n', [c('quay', 'See `<w:r><w:t>X</w:t></w:r>`{=openxml} ![i](http://e.x/i.png) *now*', 'Ed"} x')]],
+    ];
+    for (const [md, comments] of cases) {
+      const before = await wordOf(md, comments, 'host');
+      const now = await wordOf(md, comments, 'renderer');
+      expect({ md, ...now, put: undefined }).toEqual({ md, ...before, put: undefined });
+      const counted = withWordComments(md, comments);
+      expect(now.put).toEqual({ placed: counted.placed, atStart: counted.atStart });
+    }
+  });
+
   it('carries what a comment says as its text, raw Word XML and all', async () => {
     const raw = '`<w:r><w:t>INJECTED</w:t></w:r>`{=openxml}';
     const { text } = withWordComments('We came to the quay.\n', [c('quay', `See ${raw} and *this*`, 'Ed"} x')]);

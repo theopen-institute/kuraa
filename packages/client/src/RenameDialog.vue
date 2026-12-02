@@ -4,11 +4,12 @@
 // typed; once changed by hand it stays as typed, and "Match the title" makes it
 // follow again. Choosing another kind changes the filename's extension (a
 // document becomes a text file, or the other way round, with the same text).
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { FileTypeChoice } from './tree.js';
 import { pathForTitle } from './filenames.js';
 import { S } from './strings.js';
-import { useDialog, vFocus } from './vue.js';
+import { vFocus } from './vue.js';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
   path: string;
@@ -95,13 +96,10 @@ function submit() {
   }
   emit('rename', titled.value ? { to, title: t } : { to });
 }
-
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('cancel'));
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="rename-title" @mousedown.self="emit('cancel')">
+  <ModalDialog labelledby="rename-title" @escape="emit('cancel')" @backdrop="emit('cancel')">
     <form class="modal naming" data-testid="rename" @submit.prevent="submit">
       <h2 id="rename-title">{{ S.rename.title }}</h2>
       <label class="field">
@@ -135,5 +133,5 @@ useDialog(root, () => emit('cancel'));
         <button type="submit" class="primary">{{ S.common.rename }}</button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>

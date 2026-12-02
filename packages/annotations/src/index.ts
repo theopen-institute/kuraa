@@ -8,7 +8,7 @@
 // annotation id: { item } (the annotation as JSON-LD), with anchors at its
 // passage's ends ({ from, to }) while it is found, or `lost` once its passage
 // is gone (kept, never dropped).
-import { createTextType } from '@kuraa/format-text';
+import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
 import { OWN_NAME, contributeOpened, defineFeature, ownerOf, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';

@@ -52,10 +52,13 @@ type RoomMessage =
   | { type: 'room'; op: 'sync'; key: string; session: string; sv: Bytes; update: Bytes; base?: string | null; people?: PresenceUser[] }
   | { type: 'room'; op: 'update'; key: string; update: Bytes; by?: PresenceUser | null; /** The device the edit was made on, where it was passed on. */ origin?: string }
   | { type: 'room'; op: 'awareness'; key: string; update: Bytes }
-  /** Left its session, having committed what it was to: `base`, for the next to build on. */
-  | { type: 'room'; op: 'close'; key: string; base?: string | null }
-  /** The session's text is held in `commit` (exactly as it was at `sv`, where said); `handover`: its last as leader. */
-  | { type: 'room'; op: 'base'; key: string; session: string; commit: string; sv?: Bytes; handover?: boolean }
+  /** Left its session, having committed what it was to: `base`, for the next to build on (`at`: as in `base`). */
+  | { type: 'room'; op: 'close'; key: string; base?: string | null; at?: Bytes }
+  /**
+   * The session's text is held in `commit` (exactly as it was at `sv`, where said); `handover`: its last as leader.
+   * `at` (0246): the room's state vector when it held it, so a device builds on it only once its room holds as much.
+   */
+  | { type: 'room'; op: 'base'; key: string; session: string; commit: string; sv?: Bytes; handover?: boolean; at?: Bytes }
   | { type: 'room'; op: 'want'; key: string; id: string }
   | { type: 'room'; op: 'state'; key: string; id: string; session?: string | null; state?: Bytes; base?: string | null }
   /** A named version of the session's text, asked of its leader. */
@@ -118,6 +121,9 @@ export function bytesOf(v: unknown): Uint8Array {
 }
 
 const EMPTY = new Uint8Array();
+
+/** What a device said its room's state vector was as it held a commit (0246): null if it said none (one of an earlier version), as before. */
+const atOf = (v: unknown): Uint8Array | null => (v instanceof Uint8Array && v.length ? v : null);
 
 /** What the relay is told an edit came through (applyPeerUpdate's `peer`): the device passing it on, and the one it was made on. */
 const through = (link: string, origin: string) => (origin === link ? link : `${link}>${origin}`);
@@ -468,11 +474,11 @@ export class Rooms {
     this.review(room.key);
   }
 
-  /** This device left a room's session (its last commit `base`, if it led it): the others are told. */
-  left(key: string, base: string | null): void {
+  /** This device left a room's session (its last commit `base`, if it led it; `at`, its room's state vector as it left): the others are told. */
+  left(key: string, base: string | null, at: Uint8Array | null = null): void {
     this.forget(key);
     // Only to this workspace's devices (0071): a fork's are not told what is open here.
-    for (const link of this.linksFor(pathOf(key))) this.send(link, { type: 'room', op: 'close', key, base });
+    for (const link of this.linksFor(pathOf(key))) this.send(link, { type: 'room', op: 'close', key, base, ...(base && at ? { at } : {}) });
   }
 
   /** The room's text was committed here, or a commit brought into it: the others are told. */
@@ -485,7 +491,10 @@ export class Rooms {
       if (!commit) return;
       const now = this.host.roomView(name);
       if (now?.session !== room.session) return;
-      for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'base', key: room.key, session: room.session!, commit, ...(exact ? { sv: exact.sv } : {}), ...(handover ? { handover } : {}) });
+      // The room holds the commit now (committed from it, or brought into it): what it holds, so the others build on it
+      // only once theirs holds as much (0246; the edits that brought it in may be on their way).
+      const at = this.host.roomVector(name);
+      for (const link of this.linksFor(room.path)) this.send(link, { type: 'room', op: 'base', key: room.key, session: room.session!, commit, ...(exact ? { sv: exact.sv } : {}), ...(handover ? { handover } : {}), ...(at ? { at } : {}) });
       void this.meet(room.key);
     })().catch((e: Error) => this.log(`could not say ${room.path} was committed: ${e.message}`));
   }
@@ -631,7 +640,7 @@ export class Rooms {
           const l = this.localOf(m.key);
           // It led the session: the next to lead builds on its last commit.
           const base = commitId(m.base);
-          if (base && (l.leader === link.key || l.awaiting?.key === link.key || l.lost?.key === link.key)) this.host.roomHolds(room.name, base);
+          if (base && (l.leader === link.key || l.awaiting?.key === link.key || l.lost?.key === link.key)) this.host.roomHolds(room.name, base, atOf(m.at));
           if (l.awaiting?.key === link.key) {
             clearTimeout(l.awaiting.timer);
             l.awaiting = null;
@@ -652,7 +661,7 @@ export class Rooms {
         if (m.sv !== undefined) said.committed = { commit, sv: bytesOf(m.sv) };
         if (room && room.session === m.session && this.node.mayWrite(link.key, room.path)) {
           const l = this.localOf(m.key);
-          this.host.roomHolds(room.name, commit);
+          this.host.roomHolds(room.name, commit, atOf(m.at));
           if (m.handover && l.awaiting?.key === link.key) {
             clearTimeout(l.awaiting.timer);
             l.awaiting = null;

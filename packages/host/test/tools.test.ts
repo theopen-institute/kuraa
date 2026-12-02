@@ -237,6 +237,20 @@ describe('tools', () => {
     expect(calls().filter((c) => c.argv[0] === 'typeset')).toHaveLength(1);
   });
 
+  it('tries a part the workspace records that cannot be added once, not again at every render', async () => {
+    const dir = workspace({
+      'second.md': '# Second\n\nNEEDS-PDF-TOOL\n',
+      '.kuraa/fake-packages.json': '{ "packages": ["boxes", "nosuch-thing"] }\n',
+    });
+    const { api } = await host(dir);
+    await post(api, '/api/tools/download', { id: 'fakepdf' });
+    await until(api, (t) => t.state === 'ready');
+    expect((await render(api, 'latex.md')).state).toBe('done');
+    expect((await render(api, 'second.md')).state).toBe('done');
+    // The two asked for before the first render; the one not there not asked for again before the second.
+    expect(calls().filter((c) => c.argv[0] === 'fake-add').map((c) => c.argv)).toEqual([['fake-add', 'boxes', 'nosuch-thing']]);
+  });
+
   it('are removed once no render uses them', async () => {
     const dir = workspace({ 'slow.md': '# Slow\n\nNEEDS-PDF-TOOL SLOW\n' });
     const { running, api } = await host(dir);

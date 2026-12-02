@@ -107,7 +107,8 @@ export class Integrator {
         if (lstatSync(this.host.resolvePath(path)).isFile()) inTheWay.push(path);
       } catch { /* gone, or not to be read: left to git */ }
     }
-    const branch = await this.host.branchName();
+    // Rooms are kept by branch, HEAD for none (where no room is: 0243).
+    const branch = (await this.host.branchName()) ?? 'HEAD';
     for (const path of inTheWay) {
       const rec = this.port.rooms().at(branch, path);
       if (rec) {

@@ -109,10 +109,21 @@ export class RecordStore {
     return held;
   }
 
+  /**
+   * The list records are kept to, changed where it is: the records being taken (batch); else those read, as cached,
+   * so that what they hold (heldIn) is looked up again, not worked out again for each record kept.
+   */
+  private async keptList(): Promise<MemberRecord[]> {
+    if (this.pending) return this.pending.list;
+    const cached = await this.fresh(this.recordsFile, this.recordsCache);
+    if (cached) return cached.value;
+    const read = await this.records();
+    return this.recordsCache?.value ?? read;
+  }
+
   /** Keep a record; false if it is not kept (had already, or one that says the same is newer). */
   async keepRecord(r: MemberRecord): Promise<boolean> {
-    // The records being taken (batch) changed where they are, not copied for each; else this device's, copied once.
-    const list = this.pending ? this.pending.list : await this.records();
+    const list = await this.keptList();
     const held = this.heldIn(list);
     if (held.sigs.has(r.sig)) return false;
     let drop: MemberRecord[] = [];
@@ -149,7 +160,16 @@ export class RecordStore {
     list.push(r);
     heldAdd(held, r);
     if (this.pending) this.pending.changed = true;
-    else await this.writeRecords(list);
+    else {
+      try {
+        await this.writeRecords(list);
+      } catch (e) {
+        // The cached list was changed, the file not: read again next time, not taken as written.
+        this.recordsCache = null;
+        this.held = null;
+        throw e;
+      }
+    }
     return true;
   }
 

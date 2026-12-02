@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@kuraa/blocks-mermaid": "workspace:*",
     "@kuraa/client": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/features": "workspace:*",

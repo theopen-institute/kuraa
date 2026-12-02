@@ -4,11 +4,11 @@
 // shell with a folder dialog of its own (the desktop app) uses that instead.
 // It lists folders only, starting at home, never following links; hidden ones
 // only when asked for.
-import { ref, shallowRef, useTemplateRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import type { FolderListing, HubApi } from './api.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{ hub: HubApi; title: string; start?: string | null }>();
 const emit = defineEmits<{ chosen: [path: string]; cancel: [] }>();
@@ -43,13 +43,10 @@ void go(props.start ?? null).then(() => {
   // A folder that is not there yet (a default not made yet): start at home instead.
   if (error.value && props.start) void go(null);
 });
-
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('cancel'));
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="folder-picker-title" @mousedown.self="emit('cancel')">
+  <ModalDialog labelledby="folder-picker-title" @escape="emit('cancel')" @backdrop="emit('cancel')">
     <form class="modal folder-picker" data-testid="folder-picker" @submit.prevent="go(typed.trim() || null)">
       <h2 id="folder-picker-title">{{ title }}</h2>
       <div class="folder-picker-bar">
@@ -77,5 +74,5 @@ useDialog(root, () => emit('cancel'));
         <button type="button" class="primary" :disabled="busy || !listing" data-testid="folder-picker-choose" @click="emit('chosen', listing!.path)">{{ S.folderPicker.choose }}</button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>

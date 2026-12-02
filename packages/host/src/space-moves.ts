@@ -173,7 +173,7 @@ export class SpaceMoves {
     const moved = this.host.spaces?.entries().filter(([p]) => (isFolder ? p.startsWith(`${from}/`) : p === from)) ?? [];
     if (!moved.length) return;
     const branch = await this.host.branchName();
-    if (!branch) return;
+    if (!branch) throw new Error('No branch is checked out');
     const bySpace = new Map<string, { path: string; content?: null }[]>();
     for (const [p, id] of moved) {
       const next = isFolder ? `${to}/${p.slice(from.length + 1)}` : to;
@@ -199,7 +199,7 @@ export class SpaceMoves {
     const to = await this.host.git.treeAt(next);
     const added = to ? await this.host.git.changes(from, to).catch(() => []) : [];
     const coming = new Set(added.filter((c) => !c.old).map((c) => c.path));
-    const branch = await this.host.branchName();
+    const branch = (await this.host.branchName()) ?? 'HEAD';
     for (const [path, space] of this.host.spaces.entries()) {
       if (!coming.has(path)) continue;
       const rec = this.port.roomAt(branch, path);
@@ -234,7 +234,7 @@ export class SpaceMoves {
    * out and `next` (what is coming). Call inside serial().
    */
   async setAsideInSpace(path: string, space: string, bytes: Buffer, by: string, o: { executable?: boolean; next?: string } = {}): Promise<string> {
-    const branch = await this.host.git.branch();
+    const branch = await this.host.branchName();
     if (!branch) throw new Error('No branch is checked out');
     const inGit = async (ref: string, p: string) => (await this.host.git.objectAt(ref, p)) !== null;
     const taken = async (p: string) => present(this.host.resolvePath(p, { link: 'self' })) || !!this.host.spaces.spaceOf(p) || (await inGit('HEAD', p)) || (!!o.next && (await inGit(o.next, p)));

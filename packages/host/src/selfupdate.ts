@@ -26,8 +26,10 @@
 // a newer kuraa, as the two do not sync until then. `install --service` writes
 // the service (systemd on Linux, launchd on macOS) that does the starting.
 import { createHash, createPublicKey, verify as verifySignature, randomBytes } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { chmodSync, closeSync, cpSync, existsSync, openSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { chmodSync, closeSync, cpSync, existsSync, fsyncSync, openSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PROTOCOL } from './peers/link.js';
@@ -141,16 +143,34 @@ export function installedRoot(here: string): string | null {
 /** The version `current` names. */
 export const currentVersion = (root: string) => readFileSync(join(root, 'current'), 'utf8').trim();
 
-/** Name a version as the one to run: the next start runs it. Written whole, then put in place. */
-function setCurrent(root: string, version: string): void {
-  writeFileSync(join(root, 'current.next'), `${version}\n`);
-  renameSync(join(root, 'current.next'), join(root, 'current'));
+/**
+ * A file of the folder's written whole and on the disk before it is put in place: a power cut leaves the one before,
+ * never an empty one (which the launcher could not start from).
+ */
+function writeWhole(file: string, text: string): void {
+  const next = `${file}.next`;
+  const fd = openSync(next, 'w');
+  try {
+    writeSync(fd, text);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(next, file);
 }
 
-/** Keep the version to run, the one before it and the last good one; remove the rest. */
-function prune(root: string, keep: string[]): void {
+/** Name a version as the one to run: the next start runs it. Written whole, then put in place. */
+function setCurrent(root: string, version: string): void {
+  writeWhole(join(root, 'current'), `${version}\n`);
+}
+
+/**
+ * Keep the version to run, the one before it, the last good one and the one running (`running`: this process's,
+ * which may be none of those, an update put in place twice before it restarted); remove the rest.
+ */
+function prune(root: string, keep: string[], running?: string): void {
   const good = readMark(root, 'good');
-  const kept = good ? [...keep, good] : keep;
+  const kept = [...keep, ...(good ? [good] : []), ...(running ? [running] : [])];
   for (const v of readdirSync(join(root, 'versions'))) if (!kept.includes(v)) rmSync(join(root, 'versions', v), { recursive: true, force: true });
 }
 
@@ -165,8 +185,7 @@ function readMark(root: string, name: string): string | null {
 
 /** Write a mark whole. */
 function writeMark(root: string, name: string, value: string): void {
-  writeFileSync(join(root, `${name}.next`), `${value}\n`);
-  renameSync(join(root, `${name}.next`), join(root, name));
+  writeWhole(join(root, name), `${value}\n`);
 }
 
 /**
@@ -224,39 +243,44 @@ export function uncountStart(here: string): void {
   if (tries > 0) writeMark(root, 'tries', String(tries - 1));
 }
 
-/** Name an installed version as the one to run from the next start, its tries counted afresh, the old ones let go of. */
-export function placeVersion(root: string, version: string): void {
+/**
+ * Name an installed version as the one to run from the next start, its tries counted afresh, the old ones let go of
+ * (but `running`, the version this process runs, where it knows it).
+ */
+export function placeVersion(root: string, version: string, running?: string): void {
   // Not one that is not there (0121): named, it would not start, and the launcher would go back from it, marked failed.
   if (!existsSync(join(root, 'versions', version, 'kuraa-host.mjs'))) throw new Error(`kuraa ${version} is not in place to run`);
   const before = existsSync(join(root, 'current')) ? currentVersion(root) : null;
   setCurrent(root, version);
   writeMark(root, 'tries', '0');
-  prune(root, [version, ...(before && before !== version ? [before] : [])]);
+  prune(root, [version, ...(before && before !== version ? [before] : [])], running);
 }
 
 /**
- * Unpack a release beside the others and (`place`) name it as the one to run.
- * Not placed: held there, to be placed later (placeVersion).
+ * Unpack a release beside the others and (`place`) name it as the one to run (`running`: the version this process
+ * runs, kept). Not placed: held there, to be placed later (placeVersion). Without holding up the process meanwhile:
+ * an archive may be large, and a server goes on serving while it updates.
  */
-export function installArchive(root: string, archive: Buffer, version: string, place = true): void {
-  const tmp = mkdtempSync(join(root, 'versions', '.incoming-'));
+export async function installArchive(root: string, archive: Buffer, version: string, place = true, running?: string): Promise<void> {
+  const tmp = await mkdtemp(join(root, 'versions', '.incoming-'));
   try {
     const file = join(tmp, archiveName(version));
-    writeFileSync(file, archive);
-    execFileSync('tar', ['-xzf', file, '-C', tmp]);
+    await writeFile(file, archive);
+    await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
-    if (!existsSync(join(unpacked, 'kuraa-host.mjs')) || readFileSync(join(unpacked, 'VERSION'), 'utf8').trim() !== version) throw new Error('The archive is not the server it says it is');
+    const said = await readFile(join(unpacked, 'VERSION'), 'utf8').catch(() => null);
+    if (!existsSync(join(unpacked, 'kuraa-host.mjs')) || said?.trim() !== version) throw new Error('The archive is not the server it says it is');
     // One that needs a newer Node than runs it would not start (the service names this Node): not put in place.
     const needs = nodeNeeded(unpacked);
     const have = Number(process.versions.node.split('.')[0]);
     if (needs !== null && have < needs) throw new Error(`kuraa ${version} needs Node ${needs} or later, and this is Node ${process.versions.node}: update Node, then run kuraa-host install again`);
     const to = join(root, 'versions', version);
-    rmSync(to, { recursive: true, force: true });
-    renameSync(unpacked, to);
+    await rm(to, { recursive: true, force: true });
+    await rename(unpacked, to);
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    await rm(tmp, { recursive: true, force: true });
   }
-  if (place) placeVersion(root, version);
+  if (place) placeVersion(root, version, running);
 }
 
 /**
@@ -292,14 +316,14 @@ export async function updateFrom(o: {
     checksum: r.checksum,
   });
   if (why) throw new Error(`Not updating to ${r.version}: ${why}`);
-  installArchive(o.root, archive, r.version, !o.hold);
+  await installArchive(o.root, archive, r.version, !o.hold, o.build.version);
   if (o.hold) {
     const protocol = protocolOf(join(o.root, 'versions', r.version));
     if (protocol !== PROTOCOL) {
       o.hold(r.version, protocol);
       return null;
     }
-    placeVersion(o.root, r.version);
+    placeVersion(o.root, r.version, o.build.version);
   }
   return r.version;
 }
@@ -312,14 +336,32 @@ const LAUNCHER = `// Starts the kuraa version named in ./current (kuraa-host upd
 // (selfupdate.ts, decisions 0052 and 0099). Only a start that updates itself counts (--auto-update, as a
 // service runs it): it alone writes ./good, so a command run by hand (--version, update, server status)
 // is no start that failed, and a version put in place by hand is not gone back from for never saying so (0136).
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (name) => { try { return readFileSync(join(root, name), 'utf8').trim() || null; } catch { return null; } };
-const write = (name, value) => { writeFileSync(join(root, name + '.next'), value + '\\n'); renameSync(join(root, name + '.next'), join(root, name)); };
+// Written whole and on the disk, then put in place: a power cut leaves the mark before, never an empty one.
+const write = (name, value) => {
+  const next = join(root, name + '.next');
+  const fd = openSync(next, 'w');
+  try { writeSync(fd, value + '\\n'); fsyncSync(fd); } finally { closeSync(fd); }
+  renameSync(next, join(root, name));
+};
+const there = (v) => !!v && existsSync(join(root, 'versions', v, 'kuraa-host.mjs'));
 let version = read('current');
 const good = read('good');
+// ./current empty, or naming a version not there (cut short as it was written): the last good one, said, not a crash.
+if (!there(version)) {
+  if (!there(good)) {
+    console.error('[kuraa] ./current names no version that is here (' + (version || 'it is empty') + '), and none has run well here: install kuraa again (kuraa-host install)');
+    process.exit(1);
+  }
+  console.error('[kuraa] ./current names no version that is here (' + (version || 'it is empty') + '): starting ' + good + ', the last that ran well');
+  write('current', good);
+  write('tries', '0');
+  version = good;
+}
 const counted = process.argv.slice(2).some((a) => a === '--auto-update' || a === '--auto-update-all');
 if (counted && version && good && version !== good) {
   const tries = (Number(read('tries')) || 0) + 1;
@@ -563,7 +605,7 @@ export function autoUpdate(o: {
     keepHeld();
     try {
       if (!existsSync(join(root, 'versions', h.version, 'kuraa-host.mjs'))) throw new Error('it is no longer in place');
-      placeVersion(root, h.version);
+      placeVersion(root, h.version, o.build.version);
       o.log(`${why}: kuraa ${h.version}, which syncs with them, is in place`);
       ready = h.version;
       outdated = true;

@@ -1,6 +1,6 @@
 // Types shared by the client's components.
 import type { FormatType } from '@kuraa/kernel';
-import type { FormatEditor, FormatView } from '@kuraa/editor-kit';
+import type { BlockRenderer, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import type { ClientFeature } from '@kuraa/feature-kit/client';
 import type { ConnectionStatus, Peer } from '@kuraa/session/client';
 import type { RoomInfo } from './api.js';
@@ -26,6 +26,11 @@ export interface AppProps {
   views?: Record<string, FormatView>;
   /** Features' client halves, by id (0082): used where the host has the feature on for the workspace. */
   features?: Record<string, ClientFeature>;
+  /**
+   * Block renderers the shell has (0196, step 12; 0242): a fenced block whose language one claims is drawn by it.
+   * Each is taken as a component's is, before any component's (the first to claim a language keeps it).
+   */
+  blocks?: BlockRenderer[];
 }
 
 export interface Notice {

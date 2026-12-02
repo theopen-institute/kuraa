@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { createTextType } from '@kuraa/format-text';
+import { createTextType } from '@kuraa/text-type';
 import type { DocumentType, FormatType } from '@kuraa/kernel';
 import { HttpError } from './errors.js';
 import { renameOver } from './files.js';
@@ -302,7 +302,7 @@ export class YouKeeper {
     if (!h || !node || !ws?.secret) return null;
     const seal = await readSealKey();
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.branchName(), records: await node.identity.records() },
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.branchName()) ?? 'HEAD', records: await node.identity.records() },
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
       ...(seal ? { seal: seal.toString('hex') } : {}),
     };

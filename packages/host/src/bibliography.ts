@@ -14,8 +14,7 @@
 // this device may not change keeps naming it.
 import { existsSync } from 'node:fs';
 import { lstat, readFile, rm } from 'node:fs/promises';
-import { bibliographyPaths } from '@kuraa/format-pandoc';
-import { workspacePath } from '@kuraa/kernel';
+import { bibliographyPaths, workspacePath } from '@kuraa/kernel';
 import type { CslItem } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { DEFAULT_BIBLIOGRAPHY, entriesText, readEntries, TOP_BIBLIOGRAPHY } from './references.js';

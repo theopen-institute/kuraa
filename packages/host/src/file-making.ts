@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { cleanImage, filesFolderOf } from '@kuraa/kernel';
+import { cleanImage, filesFolderOf, isOwnFileName } from '@kuraa/kernel';
 import type { PresenceUser } from '@kuraa/session/server';
 import type { ConvertedFile } from '@kuraa/feature-kit/host';
 import { HttpError } from './errors.js';
@@ -136,6 +136,9 @@ export class FileMaking {
    */
   async replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
     const folder = filesFolderOf(doc);
+    // Names a component gives (a device's drawings): each in the document's folder, never another file of the workspace.
+    const bad = files.find((f) => !isOwnFileName(f.name));
+    if (bad) throw new HttpError(400, `${JSON.stringify(bad.name)} is not a name for one of ${doc}'s own files.`);
     const changed: string[] = [];
     const keep = new Set(files.map((f) => `${folder}/${f.name}`));
     for (const f of files) {

@@ -4,10 +4,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from 'pdf-lib';
-import { drawable, withComments, type SentComment } from '../src/device-comments.js';
-import { lineText, pdfText } from '../src/pdf-text.js';
+import { pdfFile } from '@kuraa/format-pdf';
+import type { SentComment } from '@kuraa/run-kit';
+import { drawable, withComments as drawn } from '../src/comments.js';
+import { lineText } from '../src/place.js';
 
-const PDF = new Uint8Array(readFileSync(new URL('./field-note.pdf', import.meta.url)));
+const PDF = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));
+/** The PDF's text where it lies, as the host gives it a device: the PDF format's. */
+const pdfText = (pdf: Uint8Array) => pdfFile.layout!(pdf);
+const withComments = (pdf: Uint8Array, comments: SentComment[]) => drawn(pdf, comments, pdfText);
 const COMMENTS: SentComment[] = [
   { quote: { exact: 'I never trusted the council' }, by: 'Ana', text: 'Is this the 2019 council, or the new one?', replies: [{ by: 'Ben', text: 'The new one: she moved in 2021.' }] },
   { quote: { exact: 'Nobody came for three days.' }, by: 'Ana', text: 'Three days is in every account. Ελέγξτε τις ημερομηνίες.', replies: [] },

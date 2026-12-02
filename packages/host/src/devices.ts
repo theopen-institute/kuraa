@@ -8,16 +8,19 @@
 //   page is told only whose account it reaches.
 // - A device's data stays with the device. Sending adds a document there; nothing
 //   of the device comes into the workspace by sending, and the workspace keeps no
-//   record of what was sent: the PDF itself says where it came from (its document
-//   information, `KuraaOrigin`), so any of the person's computers paired with the
-//   device can tell.
+//   record of what was sent: the PDF itself says where it came from, written in by
+//   the device's component (0242: `DeviceSendOptions.origin`), so any of the
+//   person's computers paired with the device can tell.
+// - What is drawn into a PDF sent, or read from one, is the device component's
+//   (0242); the core gives it the PDF's text where it lies, as the format it shows
+//   PDFs with reads it (`DeviceContext.pdfText`).
 //
 // What is done with the devices (sending, the marks made on what was sent, their
 // libraries, notebooks brought in and linked) is the Devices feature's (0196, step
 // 10), given them as the core's `devices` service (devices-service.ts).
 import { dirname, join } from 'node:path';
-import { PDFDict, PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { readWorkspaceFile, type Device, type DeviceAccount, type DeviceConnection, type PdfOrigin } from '@kuraa/run-kit';
+import { shownTypeFor, type ShownType } from '@kuraa/kernel';
+import { readWorkspaceFile, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
 import { PersonCredentials } from './credentials.js';
 import { personFile } from './peers/person.js';
 import { bookName } from './renders.js';
@@ -38,8 +41,24 @@ export class PersonDevices {
   private readonly listeners = new Map<string, Set<() => void>>();
   private readonly hearing = new Map<string, () => void>();
 
+  /** The formats PDFs are read with (0242): the shown types of a host this process serves, the last to say. */
+  shown: () => readonly ShownType[] = () => [];
+
   constructor(dir: string, private readonly log: (m: string) => void = () => undefined) {
     this.store = new PersonCredentials<Kept>(dir, (v) => !!v.account && typeof v.account.name === 'string');
+  }
+
+  /** What a device's component is given: its folder, the log, and the PDF format's reading of a PDF's text, bounded. */
+  private async context(device: string): Promise<DeviceContext> {
+    return {
+      cacheDir: await this.store.cacheDir(device),
+      log: this.log,
+      pdfText: async (pdf) => {
+        const type = shownTypeFor(this.shown().filter((t) => !!t.layout), 'sent.pdf');
+        if (!type?.layout) throw new Error('No format here reads PDFs: the PDF format is off, or not here.');
+        return type.layout(pdf, { signal: AbortSignal.timeout(PDF_TEXT_MS) });
+      },
+    };
   }
 
   /** The device's pairing and account, as kept here; null if it is not paired. */
@@ -49,7 +68,7 @@ export class PersonDevices {
 
   /** Pair with what the person entered, and keep the pairing: whose account it reaches. */
   async pair(device: Device, secret: string): Promise<DeviceAccount> {
-    const { credential, account } = await device.pair(secret, { cacheDir: await this.store.cacheDir(device.id), log: this.log });
+    const { credential, account } = await device.pair(secret, await this.context(device.id));
     this.forget(device.id);
     await this.store.keep(device.id, { credential, account });
     // Whoever was listening for it hears the new pairing's changes.
@@ -121,51 +140,34 @@ export class PersonDevices {
     if (have) return have;
     const k = await this.paired(device.id);
     if (!k) return null;
-    const c = device.open(k.credential, { cacheDir: await this.store.cacheDir(device.id), log: this.log });
+    const ctx = await this.context(device.id);
+    // Asked for twice at once: the one opened while this waited is the one, not a second connection beside it.
+    const meanwhile = this.open.get(device.id);
+    if (meanwhile) return meanwhile;
+    const c = device.open(k.credential, ctx);
     this.open.set(device.id, c);
     return c;
   }
 }
 
+/** The longest a PDF's text may take to read for a device. */
+const PDF_TEXT_MS = 60_000;
+
 const people = new Map<string, PersonDevices>();
-/** This computer's person's devices, shared by every workspace a process serves (beside their key). */
-export function personDevices(log?: (m: string) => void): PersonDevices {
+/**
+ * This computer's person's devices, shared by every workspace a process serves (beside their key); `shown`, the
+ * formats of the host asking, which PDFs given to a device's component are read with.
+ */
+export function personDevices(log?: (m: string) => void, shown?: () => readonly ShownType[]): PersonDevices {
   const dir = join(dirname(personFile()), 'devices');
   let p = people.get(dir);
   if (!p) people.set(dir, (p = new PersonDevices(dir, log)));
+  if (shown) p.shown = shown;
   return p;
 }
 
 // ---------------------------------------------------------------------------
-// Where a document sent came from, in the PDF itself
-
-/** The key in a PDF's document information that says where Kuraa made it from. */
-export const ORIGIN_KEY = 'KuraaOrigin';
-
-export type Origin = PdfOrigin;
-
-/** A PDF's document information (pdf-lib's own, made where there is none: private in its types, public in its code). */
-const infoOf = (doc: PDFDocument): PDFDict => (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
-
-/** The PDF with where it came from in its document information. Nothing else of it is changed. */
-export async function withOrigin(pdf: Uint8Array, origin: Origin): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(pdf, { updateMetadata: false });
-  infoOf(doc).set(PDFName.of(ORIGIN_KEY), PDFString.of(JSON.stringify(origin)));
-  return doc.save();
-}
-
-/** Where a PDF says it came from; null where it says nothing Kuraa wrote. */
-export async function originOf(pdf: Uint8Array): Promise<Origin | null> {
-  try {
-    const doc = await PDFDocument.load(pdf, { updateMetadata: false });
-    const v = infoOf(doc).lookup(PDFName.of(ORIGIN_KEY));
-    if (!(v instanceof PDFString)) return null;
-    const o = JSON.parse(v.decodeText()) as Partial<Origin>;
-    return typeof o.workspace === 'string' && typeof o.path === 'string' ? (o as Origin) : null;
-  } catch {
-    return null;
-  }
-}
+// What a document sent is made from
 
 /** The workspace's first commit: what names it in every copy (shared or not); null before anything is committed. */
 export async function workspaceOrigin(host: Host): Promise<string | null> {
@@ -191,7 +193,7 @@ export async function titleOf(host: Host, path: string): Promise<string> {
  * is told its marks may be others (`device-marks`), so the page asks the Devices feature again. Returns how to stop.
  */
 export function watchDevices(host: Host): () => void {
-  const people = personDevices((m) => host.log(m));
+  const people = personDevices((m) => host.log(m), () => host.shown);
   const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
     host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
     // And every page, through its change feed (0204): a notebook of the device's library shown alone has no room.

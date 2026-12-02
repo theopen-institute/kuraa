@@ -2,7 +2,7 @@
 // and waits; and the table of the rooms open here, by file and branch and by their names in the relay.
 import { randomBytes } from 'node:crypto';
 import type { DocumentType, ParsedDocument } from '@kuraa/kernel';
-import type { PresenceUser } from '@kuraa/session/server';
+import { covers, type PresenceUser } from '@kuraa/session/server';
 import type { Mine } from './features.js';
 import { blobId } from './git.js';
 
@@ -42,6 +42,11 @@ export interface RoomRecord {
   baseCommit: string | null;
   /** Commits the room has said it holds, newest last (baseCommit among them): a new leader builds on the newest it has. */
   bases: string[];
+  /**
+   * Of those another device said its room held (0246): its room's state vector then. The room here holds such a
+   * commit only once its own state covers that (heldBase): until the edits that brought it in have come here too.
+   */
+  basesAt: Map<string, Uint8Array>;
   /** The room's state vector when its text was last known to be the file's. */
   flushedSv: Uint8Array | null;
   /** The file text as last written or seen, parsed. */
@@ -128,6 +133,7 @@ export function newRecord(init: Pick<RoomRecord, 'key' | 'path' | 'branch' | 'ty
     session: null,
     leading: true,
     bases: init.baseCommit ? [init.baseCommit] : [],
+    basesAt: new Map(),
     flushedSv: null,
     dirty: false,
     uncommitted: false,
@@ -157,11 +163,38 @@ export function leads(rec: RoomRecord): boolean {
   return !rec.session || rec.leading;
 }
 
-/** A commit the room holds now: what it is based on, and among those a new leader may build on. */
-export function noteBase(rec: RoomRecord, commit: string | null): void {
+/**
+ * A commit the room holds now: what it is based on, and among those a new leader may build on. Said by another
+ * device (`at`: its room's state vector when it held it), held here only once this room's state covers that (0246):
+ * noted, and not yet what the room is based on.
+ */
+export function noteBase(rec: RoomRecord, commit: string | null, at: Uint8Array | null = null): void {
   if (!commit) return;
-  rec.baseCommit = commit;
+  if (at && rec.bases.includes(commit) && !rec.basesAt.has(commit)) return;
+  if (at) rec.basesAt.set(commit, at);
+  else {
+    rec.basesAt.delete(commit);
+    rec.baseCommit = commit;
+  }
   if (rec.bases.at(-1) !== commit) rec.bases = [...rec.bases.filter((b) => b !== commit), commit].slice(-8);
+  for (const b of rec.basesAt.keys()) if (!rec.bases.includes(b)) rec.basesAt.delete(b);
+}
+
+/** Whether the room holds a commit it noted, its state being `vector` (null: not known, so only those noted as held here). */
+export function holdsBase(rec: RoomRecord, commit: string, vector: Uint8Array | null): boolean {
+  const at = rec.basesAt.get(commit);
+  return !at || (!!vector && covers(vector, at));
+}
+
+/** The newest commit the room holds (its state being what `vector` gives): what it says it is based on. */
+export function heldBase(rec: RoomRecord, vector: () => Uint8Array | null): string | null {
+  let v: Uint8Array | null | undefined;
+  for (let i = rec.bases.length - 1; i >= 0; i--) {
+    const b = rec.bases[i]!;
+    if (!rec.basesAt.has(b)) return b;
+    if (holdsBase(rec, b, (v ??= vector()))) return b;
+  }
+  return rec.baseCommit;
 }
 
 // A room's session, and whether this device leads it (0077), change only through these: a room in no session is always
@@ -217,6 +250,7 @@ export function moveToSession(rec: RoomRecord, session: string, state: Uint8Arra
   stopTimers(rec, ['flush', 'commit', 'max', 'lead']);
   rec.editingSince = null;
   rec.bases = [];
+  rec.basesAt.clear();
   noteBase(rec, base);
 }
 
@@ -307,15 +341,13 @@ export class RoomTable {
     return from;
   }
 
-  /** A room forgotten here (Host.forget): by its key, if it is still the room there, and by its name. */
+  /**
+   * A room forgotten here (Host.forget), or closed for good, its file gone (closeGone): by its key and by its name,
+   * each only where it is still the room there. A room opened since at the same file (one made again under its
+   * name, while this one's closing waited) is another room, and stays.
+   */
   forget(rec: RoomRecord): void {
     if (this.byKey.get(rec.key) === rec) this.byKey.delete(rec.key);
-    this.byName.delete(rec.room);
-  }
-
-  /** A room closed for good, its file gone (Host.closeGone): whatever room is at its key, and its name. */
-  remove(rec: RoomRecord): void {
-    this.byKey.delete(rec.key);
-    this.byName.delete(rec.room);
+    if (this.byName.get(rec.room) === rec) this.byName.delete(rec.room);
   }
 }

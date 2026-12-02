@@ -9,6 +9,7 @@
   "types": "./src/index.ts",
   "dependencies": {
     "@kuraa/kernel": "workspace:*",
+    "@kuraa/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13"
   },
   "devDependencies": {

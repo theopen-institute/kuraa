@@ -12,7 +12,8 @@
 //
 // markLengthsFeature, below, is a second example: a component that builds on
 // this one, contributing a note to each mark (its length), and nothing else.
-import { contribute, createTextType, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { contribute, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { createTextType } from '@kuraa/text-type';
 import { MARK_NOTES } from './contract.js';
 import { OWN_NAME } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, describeMarks, findQuote, mergeMarks, readMarks, writeMarks } from './marks.js';

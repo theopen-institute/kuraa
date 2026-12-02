@@ -30,7 +30,7 @@ import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryProgram.js';
 import { syncGitOf } from '../syncGit.js';
 import { loadRunComponents } from '../components.js';
-import { Identity } from './identity.js';
+import { ANOTHER_COPY_HERE, Identity } from './identity.js';
 import { decodeLink, type LinkHints } from './invite.js';
 import { branchTips } from './tips.js';
 import { readFile } from 'node:fs/promises';
@@ -271,12 +271,16 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       const { git, id } = await identityAt(values.dir!);
       const m = (await id.members()).find((x) => x.name === arg || x.key === arg);
       if (!m) throw new Error(`No paired device called ${arg}`);
+      // What the app refuses (peers.ts, removeDevice), refused here too.
+      const me = (await id.deviceKey()).publicKey.toString('hex');
+      if (await id.isServerDevice(m.key)) throw new Error('This is a server’s device: remove the server from its view under People in the app instead');
       // An admin, or whoever it is: one's own lost or retired computer (0068).
-      if (!(await id.mayRemove((await id.deviceKey()).publicKey.toString('hex'), m.key))) throw new Error('Only an admin of this workspace, or whoever it is, can remove a computer');
+      if (!(await id.mayRemove(me, m.key))) throw new Error('Only an admin of this workspace, or whoever it is, can remove a computer');
       // Its signing key dropped here (0072), with the commits this device has: what it signed among them still counts.
       const { key } = await asPerson(git, id, false);
       const target = await id.signingKeyOf(m.key);
       if (!target) throw new Error(`${m.name} has said no key it signs with`);
+      if (target === key.publicKey.toString('hex')) throw new Error(ANOTHER_COPY_HERE);
       const tips = await branchTips(git);
       await id.dropKey(target, tips, key);
       // It knew the workspace's secret: a new one, so it can no longer find the others (0050).

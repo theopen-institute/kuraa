@@ -23,7 +23,7 @@ const environment = (id, { sandboxed = true, available = true } = {}) => ({
 });
 
 export default {
-  apiVersion: 1,
+  apiVersion: 2,
   name: 'test-environments',
   environments: [environment('fake'), environment('bare', { sandboxed: false }), environment('down', { available: false })],
 };

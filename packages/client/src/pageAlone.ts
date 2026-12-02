@@ -1,6 +1,7 @@
 // The page alone (0120, App.vue's): asked by a component (composition mode). All else hidden (style.css), full screen
 // where the platform allows; left by Escape (where nothing else takes it), by leaving full screen, or when no document
 // is open.
+// Browser specs: composition.spec.ts (it defines no test id: `pnpm e2e-for` finds the spec by this line)
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import type { EditorView as PMView } from 'prosemirror-view';
 

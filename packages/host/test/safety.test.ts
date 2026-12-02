@@ -382,6 +382,9 @@ describe('host safety', () => {
     // Stops on the conflict in other.md: HEAD detached, .git/rebase-merge there.
     await gitAsync(dir, 'rebase', 'other').catch(() => undefined);
     expect(existsSync(join(dir, '.git', 'rebase-merge'))).toBe(true);
+    // No branch checked out, as the host says it everywhere (0243): no name made up for one, and none in a key.
+    expect(await running.host.branchName()).toBeNull();
+    expect(((await (await api('/api/workspace')).json()) as { branch: string }).branch).toBe('HEAD');
     await until(() => a.messages.some((m) => m.type === 'save-status' && m.state === 'paused'), 15_000, 'paused');
     a.write(insertAt(a.read(), 'Light rain', 'Mid-rebase: '));
     await sleep(1500);
@@ -394,6 +397,7 @@ describe('host safety', () => {
     await until(() => a.messages.some((m) => m.type === 'save-status' && m.state === 'ok'), 15_000, 'resumed');
     await until(() => git(dir, 'show', 'main:notes.md').includes('Mid-rebase: Light rain'), 15_000, 'saved after');
     expect(git(dir, 'symbolic-ref', '--short', 'HEAD')).toBe('main');
+    expect(await running.host.branchName()).toBe('main');
   });
 
   it('a file not in UTF-8 is not opened, keeps its bytes, and merges as binary', async () => {

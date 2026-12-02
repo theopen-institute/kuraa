@@ -8,6 +8,7 @@ import type { Peers } from './peers/peers.js';
 import { POLICY_TRAILER } from './peers/gate.js';
 import type { Entry, Repository } from './repository.js';
 import { commitSigned, signCommitObject } from './signing.js';
+import type { GitState } from './git-state.js';
 import type { Spaces } from './spaces.js';
 import { ownWords, oneLine } from './messages.js';
 
@@ -20,6 +21,8 @@ export interface CommitterHost {
   readonly tmpDir: string;
   readonly features: Pick<HostFeatures, 'emit'>;
   requireWritable(): Promise<void>;
+  /** Where git is: the branch checked out, read from git's own files (git-state.ts). */
+  readGitState(): Promise<GitState>;
   resolvePath(path: string, o?: { link?: 'self' }): string;
   filesChanged(paths: readonly string[] | null, o?: { rooms?: boolean }): void;
   log(msg: string): void;
@@ -52,8 +55,9 @@ export class Committer {
    */
   private async commitSpaces(paths: string[], message: string): Promise<{ rest: string[]; commit: string | null }> {
     if (!this.host.spaces?.entries().length) return { rest: paths, commit: null };
+    // Never a space file left for the workspace's own commit for want of a branch.
     const branch = await this.branchName();
-    if (!branch) return { rest: paths, commit: null };
+    if (!branch) throw new Error('No branch is checked out');
     const bySpace = new Map<string, string[]>();
     const rest: string[] = [];
     for (const p of paths) {
@@ -163,9 +167,12 @@ export class Committer {
     return commit;
   }
 
-  /** The branch checked out, or HEAD where none is (its commit checked out alone). */
-  async branchName(): Promise<string> {
-    return (await this.host.git.branch()) ?? 'HEAD';
+  /**
+   * The branch checked out, or null where none is (an earlier commit checked out alone): read from git's own files,
+   * as what may be written is (readGitState), the one notion of it (0243). A key that needs a name says `?? 'HEAD'`.
+   */
+  async branchName(): Promise<string | null> {
+    return (await this.host.readGitState()).branch;
   }
 
   /** A file's text as committed at `rev`, or null where it is not there. */

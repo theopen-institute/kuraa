@@ -1,7 +1,7 @@
 // The core's `devices` service (0196 §5, step 10): the person's devices, with their own pairing, for the feature that
 // sends to them, places the marks made on what was sent, browses their libraries and brings notebooks in (the Devices
-// feature). What stays the core's is the person's (their pairings) and rendering's: the PDF a document is sent as
-// (where it came from written in, comments drawn in: devices.ts, device-comments.ts), and a PDF's text (pdf-text.ts).
+// feature). What stays the core's is the person's (their pairings) and rendering's: the PDF a document is sent as,
+// as rendered, and where it came from. What is drawn into it and read from it is the device component's (0242).
 // Apart from the routes (device-routes.ts), which the host's HTTP table holds: the host makes this service as it
 // starts, before that table is there.
 import { createHash } from 'node:crypto';
@@ -11,12 +11,10 @@ import type { DevicesService, KeptFile } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
-import { originOf, personDevices, titleOf, withOrigin, workspaceOrigin } from './devices.js';
-import { withComments } from './device-comments.js';
-import { pdfText, placeInk } from './pdf-text.js';
+import { personDevices, titleOf, workspaceOrigin } from './devices.js';
 import { HttpError } from './errors.js';
 
-const devicesOf = (host: Host) => personDevices((m) => host.log(m));
+const devicesOf = (host: Host) => personDevices((m) => host.log(m), () => host.shown);
 
 /** A name for a file kept beside the person's pairings: lowercase words, digits and dashes, in folders. */
 const KEPT_NAME = /^[a-z0-9][a-z0-9-]{0,80}(?:\/[a-z0-9][a-z0-9-]{0,80}){0,2}$/;
@@ -62,20 +60,16 @@ export function devicesService(host: Host): DevicesService {
     },
     connection: (id) => devicesOf(host).connection(device(id)),
     onChange: (id, fn) => devicesOf(host).onChange(device(id), fn),
-    sendable: async (asked, comments) => {
+    rendered: async (asked) => {
       const path = pathOf(host, asked);
       const pdf = await host.renders.output(path, 'pdf');
       if (!pdf) throw new HttpError(422, 'Render it as a PDF first.');
       const workspace = await workspaceOrigin(host);
       const made = await host.renders.madeFrom(path, 'pdf');
-      const stamped = await withOrigin(new Uint8Array(pdf), { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: new Date().toISOString() });
-      const drawn = comments?.length ? await withComments(stamped, comments) : null;
-      return { pdf: drawn?.pdf ?? stamped, title: await titleOf(host, path), workspace: host.name, ...(drawn ? { inMargin: drawn.inMargin, atEnd: drawn.atEnd } : {}) };
+      const origin = { workspace: workspace ?? '', name: host.name, path, commit: made?.commit ?? null, sent: new Date().toISOString() };
+      return { pdf: new Uint8Array(pdf), title: await titleOf(host, path), workspace: host.name, origin };
     },
-    origin: (pdf) => originOf(pdf),
     workspace: () => workspaceOrigin(host),
-    pdfText: (pdf) => pdfText(pdf),
-    placeInk: (page, box) => placeInk(page, box),
     kept: (name, o) => keptFile(host, name, !!o?.workspace),
   };
 }

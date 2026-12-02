@@ -13,9 +13,9 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
   `.dev-workspaces/`, so its `pnpm dev` has workspaces of its own.
 - **Never take port 5173**, the user's `pnpm dev`: run `pnpm dev --port 5174` (or another free
   port).
-- **Browser tests on a port of their own**: `KURAA_E2E_PORT=<free port> TMPDIR=/private/tmp/<short>
-  pnpm test:e2e` (the default 4400 may be another checkout's; the TMPDIR must be short, as tsx makes
-  a socket in it).
+- **Browser tests**: `TMPDIR=/private/tmp/<short> pnpm test:e2e` (the TMPDIR must be short, as tsx makes a
+  socket in it). Each worktree has ports of its own, from its path (`tests/e2e/env.ts`; the main checkout keeps
+  4400): leave `KURAA_E2E_PORT` unset.
 - **Commit on the worktree's branch**; merge into `main` only when the user asks (below). At the end
   of the task, say whether the worktree is kept, where, and on which branch.
 

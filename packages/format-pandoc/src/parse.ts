@@ -1,6 +1,6 @@
 import type { Mark, Node as PMNode, Schema } from 'prosemirror-model';
 import type { ParsedDocument } from '@kuraa/kernel';
-import { DOC_SCHEME, documentLinkOf } from './schema.js';
+import { DOC_SCHEME, documentLinkOf } from '@kuraa/kernel';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmTable } from 'micromark-extension-gfm-table';
 import { gfmTableFromMarkdown } from 'mdast-util-gfm-table';

@@ -265,6 +265,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@kuraa/blocks-mermaid':
+        specifier: workspace:*
+        version: link:../../packages/blocks-mermaid
       '@kuraa/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -299,15 +302,15 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -362,9 +365,6 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
-      '@kuraa/blocks-mermaid':
-        specifier: workspace:*
-        version: link:../blocks-mermaid
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -380,6 +380,9 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       '@lezer/common':
         specifier: ^1.5.5
         version: 1.5.5
@@ -485,6 +488,9 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       '@types/semver':
         specifier: 7.8.0
         version: 7.8.0
@@ -572,12 +578,28 @@ importers:
 
   packages/device-remarkable:
     dependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      '@pdf-lib/fontkit':
+        specifier: 1.1.1
+        version: 1.1.1
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       rmapi-js:
         specifier: 14.4.3
         version: 14.4.3
+    devDependencies:
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
 
   packages/devices:
     dependencies:
@@ -587,9 +609,6 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pandoc':
-        specifier: workspace:*
-        version: link:../format-pandoc
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -615,9 +634,6 @@ importers:
         specifier: ^8.5.33
         version: 8.5.33
     devDependencies:
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -648,6 +664,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -664,9 +683,6 @@ importers:
         specifier: workspace:*
         version: link:../editor-kit
     devDependencies:
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -909,6 +925,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@pdf-lib/standard-fonts':
+        specifier: 1.0.0
+        version: 1.0.0
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
@@ -936,6 +955,9 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -988,9 +1010,6 @@ importers:
       '@kuraa/features':
         specifier: workspace:*
         version: link:../features
-      '@kuraa/format-text':
-        specifier: workspace:*
-        version: link:../format-text
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../formats
@@ -1006,12 +1025,9 @@ importers:
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
-      '@pdf-lib/fontkit':
-        specifier: 1.1.1
-        version: 1.1.1
-      '@pdf-lib/standard-fonts':
-        specifier: 1.0.0
-        version: 1.0.0
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
       '@scure/bip39':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1045,12 +1061,6 @@ importers:
       lib0:
         specifier: 0.2.120
         version: 0.2.120
-      pdf-lib:
-        specifier: 1.17.1
-        version: 1.17.1
-      pdfjs-dist:
-        specifier: 6.5.438
-        version: 6.5.438
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1088,6 +1098,9 @@ importers:
       '@kuraa/details':
         specifier: workspace:*
         version: link:../details
+      '@kuraa/device-remarkable':
+        specifier: workspace:*
+        version: link:../device-remarkable
       '@kuraa/devices':
         specifier: workspace:*
         version: link:../devices
@@ -1106,6 +1119,9 @@ importers:
       '@kuraa/format-rmarkdown':
         specifier: workspace:*
         version: link:../format-rmarkdown
+      '@kuraa/format-text':
+        specifier: workspace:*
+        version: link:../format-text
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
@@ -1148,6 +1164,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       prosemirror-transform:
         specifier: ^1.12.5
         version: 1.12.5
@@ -1263,9 +1282,6 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pandoc':
-        specifier: workspace:*
-        version: link:../format-pandoc
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1287,9 +1303,6 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
-      '@kuraa/format-pandoc':
-        specifier: workspace:*
-        version: link:../format-pandoc
       '@kuraa/inspector':
         specifier: workspace:*
         version: link:../inspector
@@ -1311,6 +1324,10 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+    devDependencies:
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
 
   packages/office:
     dependencies:
@@ -1413,6 +1430,9 @@ importers:
       '@myriaddreamin/typst-ts-web-compiler':
         specifier: 0.8.0-rc4
         version: 0.8.0-rc4
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -1655,6 +1675,15 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+
+  packages/text-type:
+    devDependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
 
   packages/theme-editor:
     dependencies:

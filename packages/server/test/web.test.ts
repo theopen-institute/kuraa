@@ -544,6 +544,29 @@ describe('a server’s web side (0170)', () => {
     expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
   }, 120_000);
 
+  it('tells no one but whoever can recover an identity whether it has a place here', async () => {
+    const s = await server();
+    const browser = new Browser(s.origin);
+    // Someone's identity, a place for which this server does not keep: answered as one it keeps, the same each time.
+    const recovery = await web.newKey();
+    const keys = await personKeys();
+    const someone = await keys.createPersonFor('Eve', recovery.publicKey, join(tmp('eve'), 'person.json'));
+    const first = await browser.call<{ seatKey: string }>('/auth/api/recover/seat', { id: someone.id });
+    expect(first.status).toBe(200);
+    expect(first.body.seatKey).toMatch(/^[0-9a-f]{64}$/);
+    expect((await new Browser(s.origin).call<{ seatKey: string }>('/auth/api/recover/seat', { id: someone.id })).body.seatKey).toBe(first.body.seatKey);
+    expect((await browser.call('/auth/api/recover/seat', { id: 'not-an-id' })).status).toBe(400);
+    // Her recovery key says it: then she is told.
+    const line = recoveryLine('Eve', recovery, someone.events);
+    const was = JSON.parse(Buffer.from(line.slice('kuraa-recovery:'.length), 'base64url').toString('utf8')) as { secretKey: string; events: web.KeyEvent[] };
+    const key = await web.keyFromSecret(was.secretKey);
+    const events = [...was.events, await web.rotate(was.events, key, (await web.newKey()).publicKey, [first.body.seatKey])];
+    const pv = await web.vouchPresent(key, someone.id, events, 'Eve', await web.newKey());
+    const r = await browser.call<{ error: string }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, someone.id, events, 'Eve', first.body.seatKey, true), present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toContain('does not keep a place for that identity');
+  }, 60_000);
+
   it('counts against an address only what guesses or costs at signing in: a page waiting for its code asks as often as it likes', async () => {
     const s = await server();
     const b = new Browser(s.origin);

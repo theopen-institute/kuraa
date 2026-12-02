@@ -1,7 +1,7 @@
 // A document's live editor drawn in a component's element (0148: `mountEditor`, App.vue's): the app's own editor,
 // embedded (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs,
 // the features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
-import { getCurrentInstance, h, render } from 'vue';
+import { defineComponent, getCurrentInstance, h, render } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
 import type { EmbeddedEditor as EmbeddedEditorHandle, EmbedOptions, FeatureMenuEntry, FeatureMenuItem } from '@kuraa/feature-kit/client';
@@ -30,8 +30,8 @@ export interface EmbedContext {
   spelling: () => Spelling | undefined;
   /** As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules. */
   writableUntilKnown: () => boolean;
-  /** A link ⌘-clicked in it: the app's to follow. */
-  openLink: (href: string) => void;
+  /** A link ⌘-clicked in it: the app's to follow, a relative one from the document it is in (`from`). */
+  openLink: (href: string, from: string) => void;
 }
 
 /** `mountEditor` for components, made in the app's setup (its context is the app's). */
@@ -41,26 +41,38 @@ export function useEmbedEditor(ctx: EmbedContext) {
     const id = ctx.fileType(p);
     const t = id ? ctx.registry().get(id) : undefined;
     if (!t) throw new Error(S.editor.cannotEmbed(p));
-    const vnode = h(EmbeddedEditor, {
-      api: ctx.api(),
-      settings: ctx.settings(),
-      path: p,
-      type: t,
-      run: ctx.run(),
-      formatEditor: ctx.formatEditor(t.id),
-      features: ctx.features(),
-      featureCommands: ctx.featureCommands(),
-      featureItems: ctx.featureItems,
-      spelling: ctx.spelling(),
-      writableUntilKnown: ctx.writableUntilKnown(),
-      onGone: (to: string | null) => o?.onGone?.(to),
-      compact: !!o?.compact,
-      onOpenLink: ctx.openLink,
+    // Its host, file and type as it was made; the rest read each time it is drawn, so that it follows the app as the
+    // open document's editor does (settings changed, a feature turned on, what the host runs), not as they were.
+    const api = ctx.api();
+    let inner: { view?: () => PMView | null } | null = null;
+    const Live = defineComponent({
+      name: 'LiveEmbeddedEditor',
+      setup: () => () => h(EmbeddedEditor, {
+        ref: (el: unknown) => {
+          inner = el as typeof inner;
+        },
+        api,
+        settings: ctx.settings(),
+        path: p,
+        type: t,
+        run: ctx.run(),
+        formatEditor: ctx.formatEditor(t.id),
+        features: ctx.features(),
+        featureCommands: ctx.featureCommands(),
+        featureItems: ctx.featureItems,
+        spelling: ctx.spelling(),
+        writableUntilKnown: ctx.writableUntilKnown(),
+        onGone: (to: string | null) => o?.onGone?.(to),
+        compact: !!o?.compact,
+        // A link written relative to this document, not to the one open in the pane.
+        onOpenLink: (href: string) => ctx.openLink(href, p),
+      }),
     });
+    const vnode = h(Live);
     vnode.appContext = appContext;
     render(vnode, element);
     let gone = false;
-    const view = (): PMView | null => (gone ? null : ((vnode.component?.exposed as { view?: () => PMView | null } | null)?.view?.() ?? null));
+    const view = (): PMView | null => (gone ? null : (inner?.view?.() ?? null));
     return {
       view,
       focus(at = 'start') {

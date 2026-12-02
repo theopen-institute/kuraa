@@ -15,10 +15,11 @@
 //   a computer of theirs on the server;
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
+import { createServer as createTcpServer } from 'node:net';
 import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
@@ -135,6 +136,15 @@ export interface ServerAddress {
   updates?: 'off' | 'compatible' | 'all';
 }
 
+/** Whether this computer can listen on IPv6 (a container or a VPS may have it turned off, and '::' then fails). */
+export function hasIpv6(): Promise<boolean> {
+  return new Promise((done) => {
+    const probe = createTcpServer();
+    probe.once('error', () => done(false));
+    probe.listen({ host: '::', port: 0, ipv6Only: true }, () => probe.close(() => done(true)));
+  });
+}
+
 /** A server's signing key: made the first time, in its folder, and kept (0099: one for all its workspaces). */
 export function serverKey(data = defaultServerData()): Promise<KeyPair> {
   return keptKey(join(resolve(data), 'signing.json'));
@@ -203,7 +213,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!!w.tlsCert !== !!w.tlsKey) throw new Error('--tls-cert and --tls-key go together');
       if (w.behindProxy && w.tlsCert) throw new Error('Behind a proxy, the proxy has the certificates: --behind-proxy, or --tls-cert and --tls-key, not both');
       const port = w.port ?? (w.behindProxy ? WEB_PROXIED_PORT : 443);
-      const host = w.host ?? (w.behindProxy ? '127.0.0.1' : '::');
+      // Every address, IPv6's and IPv4's ('::'), where this computer has IPv6; else IPv4's alone, not a start that fails.
+      const host = w.host ?? (w.behindProxy ? '127.0.0.1' : (await hasIpv6()) ? '::' : '0.0.0.0');
+      if (!w.host && !w.behindProxy && host === '0.0.0.0') o.log?.('web: this computer has no IPv6: listening on IPv4 alone');
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
@@ -212,7 +224,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
       }
-      site = new Web({ domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, name, log: o.log });
+      site = new Web({ domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };

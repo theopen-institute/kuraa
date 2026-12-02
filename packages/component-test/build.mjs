@@ -27,5 +27,3 @@ await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist',
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
-// device-comments.ts looks for it at ../assets beside the bundle (dist/).
-cpSync(join(ROOT, 'packages/host/assets'), join(HERE, 'assets'), { recursive: true });

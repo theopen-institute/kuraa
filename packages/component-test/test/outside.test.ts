@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '../../..');
-const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'component-test'];
+const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and esbuild. */
 const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'esbuild'];
 

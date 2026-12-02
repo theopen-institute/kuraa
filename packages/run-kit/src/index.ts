@@ -51,14 +51,19 @@ export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './
 export { emptiedDir, emptyDir } from './scratch.js';
 export { APT_UPDATE } from './apt.js';
 
-/** Bumped whenever this contract changes incompatibly. */
-export const RUN_API_VERSION = 1;
+/**
+ * The run contract's major version: bumped whenever it changes incompatibly, and a component written for another is
+ * refused. 2 since 0242: a device draws a document's comments and writes where it came from into what it is sent, and
+ * places ink by the PDF's text itself; the core's `devices` service no longer makes or reads PDFs. Members marked
+ * `@since 1.n` were added in 1.x and are all there in 2.0.
+ */
+export const RUN_API_VERSION = 2;
 /**
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
- * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
+ * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 6;
+export const RUN_API_MINOR = 0;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -536,6 +541,14 @@ export interface RenderRequest {
    * hold is the header's file's.
    */
   bibliography?: string[];
+  /**
+   * A document's comments (0216, 0242), described apart from any format, to put into what it makes as that format's
+   * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
+   * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
+   * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
+   * markup of the document's format. Given only for a format the renderer names in `takesComments`. @since 1.7
+   */
+  comments?: SentComment[];
 }
 
 export interface RenderResult {
@@ -555,6 +568,11 @@ export interface RenderResult {
    * here may download: the app offers to, and renders again when it is there.
    */
   needs?: { tool: string };
+  /**
+   * Where it was given `comments`: how many it put on their words, and how many at the start (on the whole document,
+   * or their words not found). The host says so after its message. @since 1.7
+   */
+  comments?: { placed: number; atStart: number };
 }
 
 /**
@@ -579,6 +597,12 @@ export interface Renderer {
   unavailable(format: RenderFormat): Promise<string | null>;
   /** Why this render is better made where code runs (a PDF asking for LaTeX), or null. */
   prefersEngine?(req: RenderRequest): Promise<string | null>;
+  /**
+   * The formats it puts a document's comments into, as their own (`RenderRequest.comments`): ['docx']. To a renderer
+   * without, the host gives none; where it renders Pandoc's Markdown to Word, the host puts them into a copy of the
+   * text as pandoc's markup for Word's comments, as it did before 1.7. @since 1.7
+   */
+  takesComments?: RenderFormat[];
   render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;
   /**
    * File extensions it converts into Markdown, lower case, with the dot
@@ -691,6 +715,8 @@ export interface DocumentRenderer {
   formats: RenderFormat[];
   /** The formats it renders to that are not Kuraa's own, described (0196, step 9). @since 1.2 */
   describes?: RenderFormatInfo[];
+  /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. @since 1.7 */
+  takesComments?: RenderFormat[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
 
@@ -831,13 +857,6 @@ export interface SyncNetworkResult {
 export interface SyncGit {
   /** The workspace folder. */
   readonly dir: string;
-  /**
-   * Run the git program there. Fails (throws) on a non-zero exit unless `allowFail`; past `timeoutMs`, git and what
-   * it started are stopped. Only where the device has the git program (not a phone's host, where it throws): what
-   * follows says the same in Kuraa's terms, and works everywhere.
-   * @deprecated since 1.5: the methods below.
-   */
-  run(args: string[], opts?: { allowFail?: boolean; env?: Record<string, string>; timeoutMs?: number }): Promise<{ stdout: string; stderr: string; code: number }>;
   /** A setting's value, or null. @since 1.5 */
   setting(key: string): Promise<string | null>;
   /** Every value a setting has. @since 1.5 */
@@ -1220,11 +1239,17 @@ export interface KeptFile {
 // made on the device), are later steps, added as optional members: marks are
 // steps 2 and 3's (highlights, then ink), captures step 5's (notebooks).
 
-/** What the host gives a device's component: a folder of its own for what it remembers, and a log. */
+/** What the host gives a device's component: a folder of its own for what it remembers, a log, and a reader of PDFs. */
 export interface DeviceContext {
   /** A folder of its own on this computer (made before it is given), removed with the pairing. Never in a workspace. */
   cacheDir: string;
   log(message: string): void;
+  /**
+   * A PDF's text where it lies, page by page (0242): read by the format the host shows PDFs with (its shown type's
+   * `layout`), given the bytes alone, bounded in time. For drawing comments beside their passages and placing ink by
+   * the words under it. Rejects where no format here reads PDFs, or the file is not one it reads.
+   */
+  pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
 }
 
 /** Whose device a pairing reaches, as people know them; and what their plan keeps, in words, where that matters. */
@@ -1243,6 +1268,29 @@ export interface SentItem {
   name: string;
   /** The folders below the component's own place it is in. */
   folder: string[];
+  /**
+   * Where it came from, as the file says (written when it was sent: `DeviceSendOptions.origin`); null where it says
+   * nothing Kuraa wrote. Given by `sent()`, which reads it once for each item and remembers it (what was sent never
+   * changes); absent from what `send` and captures give.
+   */
+  origin?: PdfOrigin | null;
+}
+
+/** What a document is sent with (0242): where it came from, and its comments. */
+export interface DeviceSendOptions {
+  /** Written into the file, so that any computer reading it from the device can tell where it came from (`SentItem.origin`). */
+  origin?: PdfOrigin;
+  /**
+   * A document's comments, drawn into the file as the device shows them (a reMarkable: highlights on their passages,
+   * the comments beside them in the margin, those with no room or no place on a page at the end).
+   */
+  comments?: SentComment[];
+}
+
+/** A document sent: the item it is on the device; where comments were given, how many beside their passages and how many at the end. */
+export interface SentDocument extends SentItem {
+  inMargin?: number;
+  atEnd?: number;
 }
 
 /** Being sent a document. */
@@ -1253,10 +1301,10 @@ export interface DeviceSend {
    * Add a file in the component's own place on the device, `folder` below it (made if not there), named `name`.
    * Never replaces, moves or changes anything already there. Throws, in words for people.
    */
-  send(file: Uint8Array, format: 'pdf' | 'epub', name: string, folder: string[]): Promise<SentItem>;
-  /** What is in its own place, each item with its current version. */
+  send(file: Uint8Array, format: 'pdf' | 'epub', name: string, folder: string[], o?: DeviceSendOptions): Promise<SentDocument>;
+  /** What is in its own place, each item with its current version and where it came from. */
   sent(): Promise<SentItem[]>;
-  /** An item's file, as sent: the core reads where it came from in it. */
+  /** An item's file, as it is there. */
   file(item: SentItem): Promise<Uint8Array>;
 }
 
@@ -1289,6 +1337,12 @@ export interface DeviceInk {
    * typed text, anchored to the text).
    */
   box: { x: number; y: number; w: number; h: number } | null;
+  /**
+   * What text it is about (0242: placed by the component, by the text of the page it was made on, `DeviceContext.pdfText`):
+   * the words it lies over, the line beside it, or what it was near. Absent where it is about the page alone: on a
+   * page added on the device, anchored to typed text, or a page whose text could not be read.
+   */
+  about?: InkPlace;
 }
 
 /** A page of what was sent, with the marks made on it. */
@@ -1415,9 +1469,10 @@ export interface Device {
 /**
  * The core's `devices` service (0196 §5, step 10): the person's devices, reached with their own pairing, given to a
  * feature that `uses` it (`ctx.service<DevicesService>(DEVICES_SERVICE)`), only on a host that is its person's own
- * (null elsewhere: nobody uses another's pairing). Their pairings stay the core's (Settings), and so does making the
- * PDF a document is sent as, and reading a PDF's text, which rendering does; what is done with the devices (sending,
- * the marks made on what was sent, their libraries, notebooks brought in and linked) is the feature's. @since 1.4
+ * (null elsewhere: nobody uses another's pairing). Their pairings stay the core's (Settings), and so does rendering
+ * the PDF a document is sent as; what is done with the devices (sending, the marks made on what was sent, their
+ * libraries, notebooks brought in and linked) is the feature's, and what is drawn into a PDF sent, or read from one,
+ * the device's (2.0, 0242). @since 1.4
  */
 export const DEVICES_SERVICE = 'devices';
 
@@ -1435,7 +1490,7 @@ export interface PdfOrigin {
   sent: string;
 }
 
-/** A comment drawn into a PDF sent (0181, step 4), as the annotations feature gives one. @since 1.4 */
+/** A comment, as the annotations feature gives one: drawn into a PDF sent (0181, step 4), or put into a render (0216: `RenderRequest.comments`, @since 1.7). @since 1.4 */
 export interface SentComment {
   quote: { exact: string; prefix?: string; suffix?: string } | null;
   by: string;
@@ -1445,14 +1500,14 @@ export interface SentComment {
   replies: { by: string; text: string }[];
 }
 
-/** A PDF's text (DevicesService.pdfText): each page's lines, each line's characters where they are, in points from its top left. @since 1.4 */
+/** A PDF's text where it lies (DeviceContext.pdfText; the kernel's ShownPage, as the PDF format reads it): each page's lines, each line's characters where they are, in points from its top left. @since 1.4 */
 export interface PdfPage {
   width: number;
   height: number;
   lines: { y0: number; y1: number; chars: { ch: string; x0: number; x1: number }[] }[];
 }
 
-/** What text ink is about (DevicesService.placeInk): the words it lies over, the line beside it, or what it was near. @since 1.4 */
+/** What text ink is about (DeviceInk.about): the words it lies over, the line beside it, or what it was near. @since 1.4 */
 export type InkPlace = { how: 'over' | 'beside'; text: string } | { how: 'near'; text: string | null };
 
 /** The core's `devices` service (DEVICES_SERVICE). @since 1.4 */
@@ -1466,20 +1521,14 @@ export interface DevicesService {
   /** Be told when a paired device says it changed (a tablet synced). Returns how to stop. */
   onChange(device: string, fn: () => void): () => void;
   /**
-   * The PDF a document is sent as: its latest render as a PDF (a folder compiled: its path ending in `/`), with where
-   * it came from written into it, and the comments given drawn in (how many in the margin, how many at the end); its
-   * title, and the workspace's name, for its name and folder on the device. Throws, in words, where there is none
+   * The PDF a document is sent as (0242): its latest render as a PDF (a folder compiled: its path ending in `/`), as
+   * it was rendered; where it came from, for the device to write into it (`DeviceSendOptions.origin`, `sent` now);
+   * its title, and the workspace's name, for its name and folder on the device. Throws, in words, where there is none
    * (not rendered as a PDF yet).
    */
-  sendable(path: string, comments?: SentComment[]): Promise<{ pdf: Uint8Array; title: string; workspace: string; inMargin?: number; atEnd?: number }>;
-  /** Where a PDF says Kuraa made it from; null where it says nothing Kuraa wrote. */
-  origin(pdf: Uint8Array): Promise<PdfOrigin | null>;
+  rendered(path: string): Promise<{ pdf: Uint8Array; title: string; workspace: string; origin: PdfOrigin }>;
   /** This workspace as a PDF's origin names it (its first commit); null before anything is committed. */
   workspace(): Promise<string | null>;
-  /** A PDF's text, page by page. Throws where it is not a PDF. */
-  pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
-  /** What ink on a page is about, from where it is (in points from the page's top left). */
-  placeInk(page: PdfPage, box: { x0: number; y0: number; x1: number; y1: number }): InkPlace;
   /**
    * A file of the person's own, kept beside their pairings on this computer, never in a workspace (what keeps a linked
    * notebook in step): by a name of lowercase words, digits and dashes, for this workspace alone where `workspace` is

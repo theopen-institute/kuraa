@@ -58,6 +58,7 @@ import ReferencesSection from './ReferencesSection.vue';
 import PairedDevicesSection from './PairedDevicesSection.vue';
 import { DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
+import { useForApi } from './forApi.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -113,44 +114,18 @@ watch(subPart, (p) => {
 });
 
 // ── Syncs (the online copy): each one's settings, for the open workspace.
-const syncs = shallowRef<SyncInfo[]>([]);
-watch(() => props.api, (api) => {
-  syncs.value = [];
-  api.syncs().then((r) => {
-    if (api === props.api) syncs.value = r.syncs;
-  }, () => undefined);
-}, { immediate: true });
+const { value: syncs } = useForApi<SyncInfo[]>(() => props.api, (api) => api.syncs().then((r) => r.syncs), () => []);
 const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
 
 // ── Reference libraries (0177): your key for each, and which of its libraries are searched, in a subpanel (yours alone).
-const references = shallowRef<ReferencesInfo | null>(null);
-function loadReferences() {
-  const api = props.api;
-  api.references().then((r) => {
-    if (api === props.api) references.value = r;
-  }, () => undefined);
-}
-watch(() => props.api, () => {
-  references.value = null;
-  loadReferences();
-}, { immediate: true });
+const { value: references, load: loadReferences } = useForApi<ReferencesInfo | null>(() => props.api, (api) => api.references(), () => null);
 // A key added or a library switched in the subpanel (ReferencesSection says so) shows in its row.
 onMounted(() => window.addEventListener(REFERENCES_CHANGED, loadReferences));
 onBeforeUnmount(() => window.removeEventListener(REFERENCES_CHANGED, loadReferences));
 const subReferences = computed(() => (sub.value?.kind === 'references' ? references.value?.sources.find((x) => x.id === sub.value!.id) ?? null : null));
 
 // ── Devices (0181): your pairing with each, in a subpanel (yours alone).
-const pairedDevices = shallowRef<PairedDevicesInfo | null>(null);
-function loadDevices() {
-  const api = props.api;
-  api.pairedDevices().then((r) => {
-    if (api === props.api) pairedDevices.value = r;
-  }, () => undefined);
-}
-watch(() => props.api, () => {
-  pairedDevices.value = null;
-  loadDevices();
-}, { immediate: true });
+const { value: pairedDevices, load: loadDevices } = useForApi<PairedDevicesInfo | null>(() => props.api, (api) => api.pairedDevices(), () => null);
 // A device paired or its pairing removed in the subpanel (PairedDevicesSection says so) shows in its row.
 onMounted(() => window.addEventListener(DEVICES_CHANGED, loadDevices));
 onBeforeUnmount(() => window.removeEventListener(DEVICES_CHANGED, loadDevices));
@@ -179,14 +154,19 @@ const inUse = computed(() => components.value?.environments.find((e) => e.on) ??
 const tools = shallowRef<ToolsInfo | null>(null);
 const toolError = shallowRef<unknown>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(timer));
+/** Gone: an answer that comes after sets nothing going again. */
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+  clearTimeout(timer);
+});
 const toolBusy = (t: ToolInfo) => t.state === 'downloading' || t.state === 'adding' || t.state === 'removing';
 /** How the tools stand; followed while one is being downloaded or removed. */
 async function loadTools() {
   clearTimeout(timer);
   try {
     tools.value = await props.api.tools();
-    if (tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
+    if (!gone && tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
   } catch (e) {
     toolError.value = e;
   }

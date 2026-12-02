@@ -14,14 +14,16 @@
 import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { commitSigner } from '../signing.js';
-import { digestOf } from './node.js';
+import { digestOf } from './gossip.js';
 import { clashWords } from './clashes.js';
 import { mergeTrailerValue } from '../merging.js';
 import { isoTime } from '../repository.js';
-import { PEER_SPACES } from './node.js';
+import { PEER_SPACES } from './transfer.js';
 import { spaceRef } from '../spaces.js';
 import { PROTOCOL, type PeerLink, type ServerHealth } from './link.js';
-import { kuraaVersion, PeerNode, type NodeEvents, type Via } from './node.js';
+import { PeerNode, type NodeEvents } from './node.js';
+import { kuraaVersion } from './versions.js';
+import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
 import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
 import type { Person, Vouched } from './person.js';
@@ -30,9 +32,10 @@ import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, t
 import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
+import { ANOTHER_COPY_HERE } from './identity.js';
 
-/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). */
-export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
+export { ANOTHER_COPY_HERE };
 
 /** How soon this device tells the others its outputs changed, in ms: sooner than branches, which come in bursts. */
 const OUTPUTS_ANNOUNCE_MS = 20;
@@ -588,7 +591,8 @@ export class Peers {
   private memberOptions() {
     return {
       git: this.host.git,
-      branch: () => this.host.branchName(),
+      // The branch a device joining checks out, as said in a welcome: HEAD where none is (0243).
+      branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
       person: this.opts.person,
@@ -710,19 +714,22 @@ export class Peers {
 
   /**
    * Whether a server this device relies on to pass a member's work on holds it
-   * (0121): its branch, as it said it, holds the member's latest, as the member
-   * said it. Else (a server showing each member only that member's work) the
-   * member's work is fetched from it directly after all.
+   * (0121): its branch, as fetched from it here, holds the member's latest, as the
+   * member said it. Not as the server says its branch (0243): a server's word alone
+   * changes nothing, and a member whose work no server's fetched branch has is
+   * fetched from directly (a server showing each member only that member's work,
+   * or saying it holds what it does not).
    */
   private async serverHoldsTheirs(link: PeerLink): Promise<boolean> {
     const n = this.node;
+    const git = this.host.git;
     const branch = await this.host.branchName().catch(() => null);
     const theirs = branch ? link.heads?.[branch] : undefined;
     if (!branch || !theirs) return true;
     for (const l of n.links.values()) {
-      if (!l.accepted || l.closed || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
-      const held = l.heads?.[branch];
-      if (held && (held === theirs || (await this.host.git.isAncestor(theirs, held)))) return true;
+      if (!l.accepted || l.closed || !l.remote || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
+      const fetched = await git.commitAt(`refs/remotes/${l.remote}/${branch}`);
+      if (fetched && (fetched === theirs || (await git.isAncestor(theirs, fetched)))) return true;
     }
     return false;
   }

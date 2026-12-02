@@ -14,6 +14,8 @@ const offer = shallowRef<PairingOffer | null>(null);
 const state = ref<PairingState>('waiting');
 const error = shallowRef<unknown>(null);
 let poll: ReturnType<typeof setInterval> | undefined;
+/** Closed: a code asked for meanwhile is let go of, and nothing is asked again. */
+let gone = false;
 
 const stop = () => {
   clearInterval(poll);
@@ -25,13 +27,16 @@ async function start() {
   offer.value = null;
   error.value = null;
   state.value = 'waiting';
+  let made: PairingOffer;
   try {
-    offer.value = await props.source.start();
+    made = await props.source.start();
   } catch (e) {
-    error.value = e;
+    if (!gone) error.value = e;
     return;
   }
-  const id = offer.value.id;
+  if (gone) return void props.source.cancel(made.id).catch(() => undefined);
+  offer.value = made;
+  const id = made.id;
   poll = setInterval(() => {
     void props.source.state(id).then((s) => {
       if (offer.value?.id !== id) return;
@@ -47,6 +52,7 @@ async function start() {
 
 onMounted(start);
 onBeforeUnmount(() => {
+  gone = true;
   stop();
   if (offer.value && state.value === 'waiting') void props.source.cancel(offer.value.id).catch(() => undefined);
 });

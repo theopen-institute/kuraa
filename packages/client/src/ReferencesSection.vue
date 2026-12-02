@@ -26,6 +26,8 @@ const error = shallowRef<{ id: string; error: unknown } | null>(null);
 
 /** A copy being made for the first time is looked at again until it is made (or fails). */
 let poll: ReturnType<typeof setTimeout> | null = null;
+/** Gone: an answer that comes after sets nothing going again. */
+let gone = false;
 const copying = (i: ReferencesInfo | null) => !!i?.sources.some((s) => s.account?.libraries.some((l) => l.on && l.copy && !l.copy.updated && !l.copy.problem));
 
 async function load() {
@@ -35,7 +37,7 @@ async function load() {
     info.value = null;
   }
   if (poll) clearTimeout(poll);
-  poll = copying(info.value) ? setTimeout(() => void load(), 2000) : null;
+  poll = !gone && copying(info.value) ? setTimeout(() => void load(), 2000) : null;
 }
 // The component's row under Settings › Components says whose key is here: it hears of a change by this event.
 const CHANGED = REFERENCES_CHANGED;
@@ -45,6 +47,7 @@ onMounted(() => {
   window.addEventListener(CHANGED, reload);
 });
 onBeforeUnmount(() => {
+  gone = true;
   window.removeEventListener(CHANGED, reload);
   if (poll) clearTimeout(poll);
 });

@@ -8,7 +8,7 @@
 > [0226](0226-what-the-audit-found-next.md), *Not done*). Rooms are shared only between devices of the same room
 > protocol (2, said in `hello`); no `PROTOCOL` bump.
 
-**Status: accepted; steps 1 to 3 built.** The audit found that room leadership is worked out from each device's
+**Status: accepted; built (steps 1 to 4).** The audit found that room leadership is worked out from each device's
 own connections. The owner chose the way out: the leader is worked out over the union of what the devices of a session
 see, so that every device in it agrees on one leader even where they do not all see each other; and when the leader
 writes nothing, another device takes over. Shown this proposal, the owner chose as it recommends: devices of another
@@ -147,7 +147,10 @@ Each device in a session says which of the session's devices it is linked to, an
   room being as it was then. A commit said and not yet here gives the holder `stallMs` more from when it was said, once.
 - **Over how long.** A holder commits at most `maxCommitMs` after an edit while people type, `idleCommitMs` after
   they stop. A device finds the holder **stalled** when its room has owed for `stallMs`: by default `maxCommitMs` and
-  twice `idleCommitMs`, six minutes. Each device measures with its own clock; no times are compared between devices.
+  twice `idleCommitMs`, six minutes, and never under a minute (`HostTimings.stallMs` sets another: the tests' short
+  timings would otherwise pass over a holder slowed by a busy computer). Each device measures with its own clock; no
+  times are compared between devices. A device that may not change the document finds no one stalled: its own edits,
+  refused, are in its room and never committed.
 - **A holder that cannot save passes it on itself**: saving paused (a rebase under way), or failing, for
   `idleCommitMs` while it owes, and another writer with it: it hands the lead to the next, as on leaving, without the
   commit it cannot make. The next commits; the commit reaches it by git.
@@ -236,7 +239,7 @@ never one passed over chosen next while another is not; at the end, one session,
 (but a holder that writes nothing and will not hand on, alone in its own). Some twenty-five seconds. (1,200 seeds were
 run while building each step.)
 
-The random test of three devices (seed 77) also cuts single links, and makes a holder stall, and runs two seeds more.
+The random test of three devices (seed 77) is kept as it was; beside it, the same widened (step 4).
 
 ## Size, and the steps
 
@@ -259,12 +262,18 @@ base, handing on without a commit, `stallMs`), `hello` one field. Each step merg
    `HANDOVER_MS` now step 3's). The model test; the cases of partial links, the middle leaving, a holder missed and an older
    device (sessions.test.ts, *the lead of a session, where not every device sees every other*).
 3. **A holder that writes nothing** (*built*): what is owed (`Rooms.owes`, `stallCheck`), commits as proof (`prove`;
-   `committedSv`, `committedSvOf`), `stallMs` (from the timings, no setting of its own), handing on when it cannot save
+   `committedSv`, `committedSvOf`), `stallMs` (from the timings; at least a minute, step 4), handing on when it cannot save
    (`cannotSave`, looked at every `idleCommitMs`, twice in a row), `pass` and a fork from a holder that will not
    (`HANDOVER_MS`, 10 seconds), passed over remembered. Its cases in sessions.test.ts (*a holder that writes nothing*):
    one that cannot save (a rebase under way there), one that writes nothing and pays no heed, a made key; and the
    model test's holders stopping, half of them handing on when passed over.
-4. **The random test widened**: single links cut, a holder stalling, seeds beside 77.
+4. **The random test widened** (*built*): sessions.test.ts, *the lead of a session, at random*: the history of the seed-77
+   test (`atRandom`), with one link alone cut now and then (the three in one session through the third) and a device's
+   git busy a while (a rebase under way: leading, it cannot save and hands on), for seeds 77, 1 and 2
+   (`KURAA_SESSION_SEEDS`). And no test gains a flake from passing over: a holder is given at least a minute
+   (`stallMs`), so a busy computer under the tests' short timings is not taken for one that writes nothing; only the
+   case of a holder that writes nothing sets it short. The cases that look at who leads take whichever device does
+   where opening at once may decide it.
 
 ## The random test's missing commit
 

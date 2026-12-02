@@ -158,6 +158,8 @@ const ASK_MS = 5000;
 const MEET_MS = 250;
 /** How long one that passed a holder over waits for it to hand the lead on, before going on without it (0246). */
 const HANDOVER_MS = 10_000;
+/** The least time a holder is given to commit before it is passed over (HostTimings.stallMs): a busy computer is slow, not stalled. */
+const STALL_LEAST_MS = 60_000;
 /** How many commits said, not yet proven, a room keeps. */
 const CLAIMS_MOST = 8;
 /** How many ids of messages passed on through sessions are remembered, so each is passed on once. */
@@ -358,9 +360,13 @@ export class Rooms {
     return room.leading || (!!l?.granted && l.session === room.session);
   }
 
-  /** How long a room may owe the holder's commits before the holder is found to write nothing (0246): a commit at most maxCommitMs after an edit, idleCommitMs after the last; twice that, and more. */
+  /**
+   * How long a room may owe the holder's commits before the holder is found to write nothing (0246): a commit comes at
+   * most maxCommitMs after an edit, idleCommitMs after the last; so that and twice idleCommitMs, never under a minute.
+   */
   private get stallMs(): number {
-    return this.host.timings.maxCommitMs + 2 * this.host.timings.idleCommitMs;
+    const t = this.host.timings;
+    return t.stallMs ?? Math.max(STALL_LEAST_MS, t.maxCommitMs + 2 * t.idleCommitMs);
   }
 
   private fresh(session: string | null): Local {
@@ -466,7 +472,8 @@ export class Rooms {
     };
     // (Not while going on without it, or waiting for it to hand on: it is passed over already. One passed over before, in
     // a session this device came to since, is watched as any.)
-    if (room.leading || !holder || holder === this.node.myKey || l.granted || l.goingOn || l.passing) return clear();
+    // Nor on a device that may not change the document: its own edits, refused, are in its room and never committed.
+    if (room.leading || !holder || holder === this.node.myKey || l.granted || l.goingOn || l.passing || !this.node.mayWrite(this.node.myKey, room.path)) return clear();
     if (l.provenBy !== holder) {
       l.proven = null;
       l.provenBy = holder;

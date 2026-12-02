@@ -669,7 +669,8 @@ describe('a holder that writes nothing (0246)', () => {
   });
 
   it('one that writes nothing and will not hand the lead on: the others go on without it in a fork, commit what was typed, and pass it over there', async () => {
-    const { devices } = await workspace(3);
+    // Passed over after maxCommitMs and twice idleCommitMs, not the least a host gives (a minute: load in other tests).
+    const { devices } = await workspace(3, { stallMs: (FAST.maxCommitMs ?? 0) + 2 * (FAST.idleCommitMs ?? 0) });
     const people = [await person(devices[0]!, ADA), await person(devices[1]!, BO), await person(devices[2]!, CY)];
     await settled(devices, people);
     await until(() => devices.filter(leading).length === 1, 10_000, 'one device leading');
@@ -733,77 +734,136 @@ function rng(seed: number): () => number {
   };
 }
 
+/**
+ * A history made at random on three devices, from a seed: people typing, leaving and coming back; the network split
+ * (one device apart) and healed; commits from elsewhere brought in at a device. Widened (0246): also one link alone cut
+ * (each device still reaching the others through the third), and a device's git busy a while (a rebase under way: it
+ * cannot save, so leading, it hands the lead on). At the end, all mended: the same everywhere, each edit once.
+ */
+async function atRandom(seed: number, widened: boolean): Promise<void> {
+  const random = rng(seed);
+  const pick = <T>(xs: T[]) => xs[Math.floor(random() * xs.length)]!;
+  const { net, devices } = await workspace(3);
+  // Each device types in a paragraph of its own; commits from elsewhere change a fourth: edits made apart never clash.
+  const anchors = ['The tide', 'We counted', 'The wind'];
+  const outside = ['It rained', 'Clouds came', 'Night fell'];
+  const users = [ADA, BO, CY];
+  const names = ['ada', 'bee', 'cee'];
+  const ps: (Someone | null)[] = [null, null, null];
+  const typed: string[] = [];
+  const rebasing = new Set<number>();
+  const rebase = (i: number) => join(devices[i]!.dir, '.git', 'rebase-merge');
+  let n = 0;
+  let apart = false;
+  let cutOne = false;
+  // The draws a step's action is made by: as the history before widening, or with the widened ones among them.
+  const [TYPE, LEAVE, SPLIT, CUT, BUSY] = widened ? [0.4, 0.52, 0.62, 0.72, 0.8] : [0.45, 0.6, 0.75, 0.75, 0.75];
+  for (let step = 0; step < 24; step++) {
+    const i = Math.floor(random() * 3);
+    const d = devices[i]!;
+    let r = random();
+    const p = ps[i];
+    if (p) await p.follow();
+    // Not brought in where git is busy (bringing in refuses it, as it should): typed there instead.
+    if (r >= BUSY && rebasing.has(i)) r = 0;
+    if (process.env.PEER_LOG) console.log(`STEP ${step} device ${names[i]} r=${r.toFixed(2)} apart=${apart} cut=${cutOne} busy=${[...rebasing]}`);
+    if (r < TYPE) {
+      // A document does not open where git is busy (no branch to save to): typed only by one who has it open there.
+      if (!p && rebasing.has(i)) continue;
+      const q = p ?? (ps[i] = await person(d, users[i]));
+      const token = `t${n++}x `;
+      q.type(anchors[i]!, token);
+      typed.push(token);
+      // The host has it before anything else happens to the person (an edit never sent is not this test's).
+      await until(() => (roomText(d) ?? '').includes(token), 10_000, `${token} at its host`);
+    } else if (r < LEAVE && p) {
+      p.leave();
+      ps[i] = null;
+    } else if (r < SPLIT) {
+      if (apart || cutOne) net.heal();
+      else {
+        // Split once what is in the rooms is committed: edits not yet committed when the network parts are in both
+        // sides' rooms, and committed by both, which git may keep as a conflict where both sides go on editing beside them.
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        net.split([pick(devices)]);
+      }
+      apart = !apart && !cutOne;
+      cutOne = false;
+      await sleep(200);
+    } else if (r < CUT) {
+      // One link alone cut: the two still reach each other through the third, in one session (the third has the
+      // document open, so it is in the session; and, as for a split, once the rooms are committed, should a fork be made
+      // all the same: edits made on both sides of one were not this test's).
+      if (apart || cutOne) net.heal();
+      else {
+        const k = (i + 1 + Math.floor(random() * 2)) % 3;
+        const third = 3 - i - k;
+        // (Not where git is busy: a document does not open there.)
+        if (!ps[third] && rebasing.has(third)) continue;
+        ps[third] ??= await person(devices[third]!, users[third]);
+        await until(() => session(devices[third]!) !== null && devices.every((d) => session(d) === null || session(d) === session(devices[third]!)), 20_000, 'one session').catch((e: Error) => {
+          console.log(`SESSIONS ${devices.map((d) => `${d.key.slice(0, 6)}=${session(d)}:${d.host.host.liveRooms().map((r) => `${r.key.replace(/\0/g, '|')} lead=${r.leading}`)}`).join(' ')}`);
+          throw e;
+        });
+        await until(() => devices.every((d) => rebasing.has(devices.indexOf(d)) || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
+        net.cut(d, devices[k]!);
+      }
+      cutOne = !apart && !cutOne;
+      apart = false;
+      await sleep(200);
+    } else if (r < BUSY) {
+      if (rebasing.delete(i)) rmSync(rebase(i), { recursive: true, force: true });
+      else {
+        mkdirSync(rebase(i));
+        rebasing.add(i);
+      }
+    } else {
+      // A commit from elsewhere (the online copy, say), brought in at this device.
+      const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-session-elsewhere-'));
+      dirs.push(elsewhere);
+      git(elsewhere, 'clone', '-q', d.dir, '.');
+      const token = `o${n++}x `;
+      writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(outside[i]!, `${token}${outside[i]}`));
+      git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
+      git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
+      // Not swallowed: a token this test expects that never came in is said, with why (it then fails below).
+      await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
+        console.error(`BRING ${token.trim()} at ${names[i]} failed: ${e.stack ?? e.message}`);
+      });
+      typed.push(token);
+    }
+    await sleep(Math.floor(random() * 300));
+  }
+  for (const i of rebasing) rmSync(rebase(i), { recursive: true, force: true });
+  net.heal();
+  await until(() => net.connected(), 30_000, 'connected again');
+  for (let i = 0; i < 3; i++) ps[i] ??= await person(devices[i]!, users[i]);
+  const all = ps as Someone[];
+  await settled(devices, all, 50_000);
+  const text = file(devices[0]!);
+  // A token missing, or there twice: on each device, the commits that added or took it away (git log -S), so whether
+  // it came in at all, and what lost it, can be told from the log.
+  for (const t of typed.filter((t) => count(text, t) !== 1)) {
+    for (const [j, d] of devices.entries()) console.error(`MISSING ${t.trim()} on ${names[j]}:\n${git(d.dir, 'log', '--all', '--format=%h %p %an %s', `-S${t.trim()}`) || '(no commit added or took it away)'}`);
+  }
+  for (const t of typed) expect(count(text, t), t).toBe(1);
+  expect(count(text, 'Day one')).toBe(1);
+  for (const o of outside) expect(count(text, o)).toBe(1);
+}
+
 describe('one leader per session, at random (0077)', () => {
   const SEED = Number(process.env.KURAA_SESSION_SEED ?? 77);
   it(`edits, comings and goings, splits and outside commits on three devices end the same everywhere, each edit once (seed ${SEED})`, async () => {
-    const random = rng(SEED);
-    const pick = <T>(xs: T[]) => xs[Math.floor(random() * xs.length)]!;
-    const { net, devices } = await workspace(3);
-    // Each device types in a paragraph of its own; commits from elsewhere change a fourth: edits made apart never clash.
-    const anchors = ['The tide', 'We counted', 'The wind'];
-    const outside = ['It rained', 'Clouds came', 'Night fell'];
-    const users = [ADA, BO, CY];
-    const ps: (Someone | null)[] = [null, null, null];
-    const typed: string[] = [];
-    let n = 0;
-    let apart = false;
-    for (let step = 0; step < 24; step++) {
-      const i = Math.floor(random() * 3);
-      const d = devices[i]!;
-      const r = random();
-      const p = ps[i];
-      if (p) await p.follow();
-      if (process.env.PEER_LOG) console.log(`STEP ${step} device ${['ada', 'bee', 'cee'][i]} r=${r.toFixed(2)} apart=${apart}`);
-      if (r < 0.45) {
-        const q = p ?? (ps[i] = await person(d, users[i]));
-        const token = `t${n++}x `;
-        q.type(anchors[i]!, token);
-        typed.push(token);
-        // The host has it before anything else happens to the person (an edit never sent is not this test's).
-        await until(() => (roomText(d) ?? '').includes(token), 10_000, `${token} at its host`);
-      } else if (r < 0.6 && p) {
-        p.leave();
-        ps[i] = null;
-      } else if (r < 0.75) {
-        if (apart) net.heal();
-        else {
-          // Split once what is in the rooms is committed: edits not yet committed when the network parts are in both
-          // sides' rooms, and committed by both, which git may keep as a conflict where both sides go on editing beside them.
-          await until(() => devices.every((d) => !d.host.host.liveRooms().length || (roomText(d) ?? '').trim() === git(d.dir, 'show', 'HEAD:notes.md')), 20_000, 'the rooms committed');
-          net.split([pick(devices)]);
-        }
-        apart = !apart;
-        await sleep(200);
-      } else {
-        // A commit from elsewhere (the online copy, say), brought in at this device.
-        const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-session-elsewhere-'));
-        dirs.push(elsewhere);
-        git(elsewhere, 'clone', '-q', d.dir, '.');
-        const token = `o${n++}x `;
-        writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(outside[i]!, `${token}${outside[i]}`));
-        git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
-        git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
-        // Not swallowed: a token this test expects that never came in is said, with why (it then fails below).
-        await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
-          console.error(`BRING ${token.trim()} at ${['ada', 'bee', 'cee'][i]} failed: ${e.stack ?? e.message}`);
-        });
-        typed.push(token);
-      }
-      await sleep(Math.floor(random() * 300));
-    }
-    net.heal();
-    await until(() => net.connected(), 30_000, 'connected again');
-    for (let i = 0; i < 3; i++) ps[i] ??= await person(devices[i]!, users[i]);
-    const all = ps as Someone[];
-    await settled(devices, all, 50_000);
-    const text = file(devices[0]!);
-    // A token missing, or there twice: on each device, the commits that added or took it away (git log -S), so whether
-    // it came in at all, and what lost it, can be told from the log.
-    for (const t of typed.filter((t) => count(text, t) !== 1)) {
-      for (const [j, d] of devices.entries()) console.error(`MISSING ${t.trim()} on ${['ada', 'bee', 'cee'][j]}:\n${git(d.dir, 'log', '--all', '--format=%h %p %an %s', `-S${t.trim()}`) || '(no commit added or took it away)'}`);
-    }
-    for (const t of typed) expect(count(text, t), t).toBe(1);
-    expect(count(text, 'Day one')).toBe(1);
-    for (const o of outside) expect(count(text, o)).toBe(1);
+    await atRandom(SEED, false);
   }, 120_000 * SLOW);
+});
+
+describe('the lead of a session, at random (0246)', () => {
+  // Seed 77, and two more; KURAA_SESSION_SEEDS="5,6" runs others.
+  const SEEDS = (process.env.KURAA_SESSION_SEEDS ?? '77,1,2').split(',').map(Number);
+  for (const seed of SEEDS) {
+    it(`the same, with single links cut and a device's git busy a while (seed ${seed})`, async () => {
+      await atRandom(seed, true);
+    }, 120_000 * SLOW);
+  }
 });

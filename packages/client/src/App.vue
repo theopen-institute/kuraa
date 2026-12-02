@@ -2,10 +2,10 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
-import type { FileAccess, TreeFile, WorkspaceInfo } from './api.js';
+import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -16,7 +16,7 @@ import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
-import { useVersions, type Viewing } from './versions.js';
+import { useVersions } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
@@ -25,13 +25,15 @@ import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { useRenames } from './renames.js';
 import { useNewFiles } from './newFiles.js';
+import { usePanes } from './panes.js';
+import { usePaneCommands } from './paneCommands.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
-import type { AppProps, EditorStatus } from './types.js';
+import type { AppProps } from './types.js';
 import Editor, { type Place } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
@@ -67,7 +69,6 @@ import NavDivider from './NavDivider.vue';
 import TabStrip, { type ShownTab } from './TabStrip.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
-import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 
@@ -121,49 +122,9 @@ const orders = shallowRef<Record<string, string[]>>({});
 const marksAsked = ref(0);
 const historyKey = ref(0);
 
-/**
- * The main area's panes (0178): groups of tabs in a tree of splits (layout.ts). The active group's tab shown is
- * what is open: a document (`path`), or a folder in one of the folder views (`mainView`).
- */
-const layout = shallowRef<L.Layout>(L.single());
-/** Each group's own, beside its tabs: what its editor says of itself, who may change its file, a past version shown in its place, its Source view. */
-interface Pane {
-  status: EditorStatus | null;
-  viewing: Viewing | null;
-  showSource: boolean;
-  /** Who may change the file shown (0066), and which file that was said of; null until known. */
-  access: FileAccess | null;
-  accessKnown: boolean;
-  accessOf: string | null;
-  accessAsked: number;
-  viewAsked: number;
-}
-const panes = shallowReactive(new Map<string, Pane>());
-const newPane = (): Pane => reactive({ status: null, viewing: null, showSource: false, access: null, accessKnown: false, accessOf: null, accessAsked: 0, viewAsked: 0 }) as Pane;
-/** A group's own: made with it, gone with it. */
-watch(() => Object.keys(layout.value.groups).join('\n'), () => {
-  const ids = new Set(Object.keys(layout.value.groups));
-  for (const id of ids) if (!panes.has(id)) panes.set(id, newPane());
-  for (const id of [...panes.keys()]) if (!ids.has(id)) panes.delete(id);
-}, { immediate: true });
-const NO_PANE = newPane();
-const paneOf = (group: string): Pane => panes.get(group) ?? NO_PANE;
-const activePane = computed(() => paneOf(layout.value.active));
-/** A group's tab shown, and the file it shows (null for a folder's view, or none). */
-const tabOf = (group: string): L.Tab | null => L.shownTab(layout.value.groups[group]);
-/** What a tab's place (0178) is kept by: the tab, and what it shows (0192). */
-const placeKey = (tab: string, t: L.TabTarget): string => `${tab}|${JSON.stringify(L.targetOf(t))}`;
-const placeKeyOf = (t: L.Tab | null): string | null => (t ? placeKey(t.id, t) : null);
-const pathOf = (group: string): string | null => {
-  const t = tabOf(group);
-  return t?.kind === 'file' ? t.path : null;
-};
-/** The open document: the active group's file. */
-const path = computed(() => pathOf(layout.value.active));
-/** The active pane's, as one value to read and set. */
-const status = computed({ get: () => activePane.value.status, set: (s) => (activePane.value.status = s) });
-const viewing = computed({ get: () => activePane.value.viewing, set: (v) => (activePane.value.viewing = v) });
-const showSource = computed({ get: () => activePane.value.showSource, set: (v) => (activePane.value.showSource = v) });
+// The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs, and each pane's
+// live editor; the active group's tab shown is what is open (panes.ts).
+const { layout, panes, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource, paneEditors, editorRefs, editorRef, editor } = usePanes();
 /** A file's permissions, open (0066, 0067): its path, and what it is called. */
 const permissionsFor = shallowRef<{ path: string; name: string } | null>(null);
 function openPermissions(p: string) {
@@ -474,26 +435,6 @@ const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, link
   madeHere: (p) => madeHere.value.has(p),
 });
 
-/** Each pane's live editor, by group (0178). */
-type EditorInstance = InstanceType<typeof Editor>;
-const paneEditors = shallowReactive(new Map<string, EditorInstance>());
-/** Each group's ref, made once, so a render does not take it down and set it again. */
-const editorRefs = new Map<string, (c: unknown) => void>();
-function editorRef(group: string) {
-  let r = editorRefs.get(group);
-  if (!r) {
-    r = (c) => {
-      const e = (c as EditorInstance | null) ?? null;
-      if (e) {
-        if (paneEditors.get(group) !== e) paneEditors.set(group, e);
-      } else if (paneEditors.has(group)) paneEditors.delete(group);
-    };
-    editorRefs.set(group, r);
-  }
-  return r;
-}
-/** The open document's live editor (the active pane's): its find bar, outline and format commands, for the menu. */
-const editor = computed(() => paneEditors.get(layout.value.active) ?? null);
 /** What can be done to files (0087): the core's, whatever shows them. */
 const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
 /** A file to show at its first conflict once open (its count in the file list was clicked). */
@@ -636,45 +577,6 @@ useAppKeys({
   commandKey: (e) => fh.commandKey(e),
 });
 
-/**
- * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
- * tab shows (`here`, the way back kept), a tab of its own (`tab`), or beside (`beside`); in a group said, if one is.
- */
-function openTarget(target: L.TabTarget, o: { in?: OpenIn; group?: string } = {}) {
-  if (o.in === 'beside' && !o.group) layout.value = L.beside(layout.value, target);
-  else layout.value = L.open(layout.value, target, { group: o.group, tab: o.in === 'tab' });
-}
-/** Open a file (0178, 0192), as `openTarget`. */
-function select(next: string | null, o: { in?: OpenIn; group?: string } = {}) {
-  if (next === null) return;
-  // What a renamed file's editor left for the editor at its new name (0136) is for that file alone.
-  if (carriedEdits.value && carriedEdits.value.path !== next) carriedEdits.value = null;
-  openTarget({ kind: 'file', path: next }, o);
-}
-/**
- * A folder in one of its views, opened (0096, 0178, 0192): in place of the same folder's tab in another view, where
- * that is shown, and of files chosen together where others were (0150: choosing one more is no step to go back to).
- */
-function openFolderTab(target: Extract<L.TabTarget, { kind: 'folder' }>, how: OpenIn = 'here') {
-  const g = layout.value.active;
-  const t = tabOf(g);
-  const same = t?.kind === 'folder' && t.folder === target.folder && (t.paths ?? []).join('\n') === (target.paths ?? []).join('\n');
-  const chosenAgain = t?.kind === 'folder' && !!t.paths && !!target.paths;
-  if (how === 'here' && ((same && t.view !== target.view) || chosenAgain)) layout.value = L.retarget(layout.value, g, t!.id, target);
-  else openTarget(target, { in: how });
-}
-// A pane shows another tab: what it had of the one before (its editor's word, a past version, the Source view) goes.
-watch(() => L.groupOrder(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?? ''}`).join('\n'), (now, was) => {
-  const before = new Set((was ?? '').split('\n'));
-  for (const line of now.split('\n')) {
-    if (before.has(line)) continue;
-    const p = panes.get(line.slice(0, line.indexOf(':')));
-    if (!p) continue;
-    p.status = null;
-    p.viewing = null;
-    p.showSource = false;
-  }
-});
 
 /**
  * What the main area shows instead of a document (0096): a folder, in one of
@@ -1160,47 +1062,17 @@ onBeforeUnmount(() => fh.dispose());
 const placed = computed(() => L.place(layout.value));
 /** The panes in the order they are drawn: as they were made, so one's moving in the tree never draws it again. */
 const groupIds = computed(() => Object.keys(layout.value.groups));
-/** A pane made the active one (a click or the focus in it): what is open is its tab's. */
-function activateGroup(group: string) {
-  if (layout.value.active !== group && layout.value.groups[group]) layout.value = L.activate(layout.value, group);
-}
-function showTab(group: string, tab: string) {
-  layout.value = L.activate(layout.value, group, tab);
-}
-function closeTab(group: string, tab: string) {
-  layout.value = L.close(layout.value, group, tab);
-}
-/** Whether what a tab showed before is still there to go back to: its file, its folder view, its page (0192). */
-function stillThere(t: L.TabTarget): boolean {
-  if (t.kind === 'file') return files.value.some((f) => f.path === t.path);
-  if (t.kind === 'page') return fh.pages.value.some((p) => p.key === t.page);
-  return fh.folderViews.value.some((v) => v.key === t.view) && (!t.folder || files.value.some((f) => f.path.startsWith(`${t.folder}/`)));
-}
-/** Back (-1) or forward (1) in the active pane's tab (0192), as a browser's tab goes. */
-function goTab(dir: -1 | 1, group = layout.value.active) {
-  layout.value = L.go(layout.value, group, dir, stillThere);
-}
-/** The pane beside closed by ⌘' (0192), to be opened again as it was by the next. */
-let closedBeside: L.Group | null = null;
-/**
- * ⌘' (0192): the pane beside, opened or closed, the pane worked in staying the one worked in. Opened: as it was when
- * last closed, else what the active pane shows, again; closed: the one not worked in.
- */
-function toggleBeside() {
-  const order = L.groupOrder(layout.value);
-  const here = layout.value.active;
-  if (order.length > 1) {
-    const other = order.find((g) => g !== here)!;
-    closedBeside = layout.value.groups[other] ?? null;
-    layout.value = L.removeGroup(layout.value, other);
-    return;
-  }
-  const again = closedBeside?.tabs.filter((t) => stillThere(t)) ?? [];
-  closedBeside = null;
-  let next = again.length ? L.split(layout.value, here, 'right', again[0]!) : L.beside(layout.value, null);
-  for (const t of again.slice(1)) next = L.open(next, t, { tab: true });
-  layout.value = L.activate(next, here);
-}
+// What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
+// drops, a split resized (paneCommands.ts).
+const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit } = usePaneCommands({
+  layout,
+  tabOf,
+  files,
+  pages: () => fh.pages.value,
+  folderViews: () => fh.folderViews.value,
+  carriedEdits,
+  coreMenu,
+});
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { commandList } = useAppCommands({
   layout,
@@ -1226,59 +1098,6 @@ const { commandList } = useAppCommands({
   openSettings: (section) => openSettings(section),
   toggleHelp,
   featureCommands: () => fh.featureCommandList(),
-});
-/** Open beside (a file's menu, ⌥-click): in the other pane, else in a new one at the right (0192). */
-function openToSide(p: string) {
-  select(p, { in: 'beside' });
-}
-/** A pane closed, with all its tabs (0192: its × while there are two); the one beside then all of the area. */
-function closePane(group: string) {
-  closedBeside = layout.value.groups[group] ?? null;
-  layout.value = L.removeGroup(layout.value, group);
-}
-/** A tab's right-click menu. */
-function tabMenu(group: string, tab: string, at: { x: number; y: number }) {
-  const t = layout.value.groups[group]?.tabs.find((x) => x.id === tab);
-  if (!t) return;
-  const two = L.groupOrder(layout.value).length > 1;
-  const other = L.groupOrder(layout.value).find((g) => g !== group);
-  const items: MenuItem[] = [
-    { label: S.panes.closeTab, run: () => closeTab(group, tab), testid: 'tab-menu:close' },
-    { label: S.panes.closeOthers, run: () => (layout.value = L.closeOthers(layout.value, group, tab)), testid: 'tab-menu:close-others' },
-    two
-      ? { label: S.panes.moveBeside, run: () => (layout.value = L.move(layout.value, group, tab, other!)), testid: 'tab-menu:move-beside', divided: true }
-      : { label: S.panes.openBeside, run: () => (layout.value = L.split(layout.value, group, 'right', t)), testid: 'tab-menu:open-beside', divided: true },
-  ];
-  coreMenu.value = { x: at.x, y: at.y, items };
-}
-/**
- * Drops on the panes (0178): a tab or a file from the file tree, into a pane, or a new one at its side. The layout
- * takes any; what the app offers (0192) is a pane beside, to the left or right, while there is one.
- */
-const drops = usePaneDrops({
-  sides: () => (L.groupOrder(layout.value).length < L.MAX_GROUPS ? ['left', 'right'] : []),
-  onlyTab: (group, tab) => {
-    const g = layout.value.groups[group];
-    return !!g && g.tabs.length === 1 && g.tabs[0]!.id === tab;
-  },
-  onPane: (d, z: DropZone) => {
-    if (d.kind === 'tab') {
-      layout.value = z.side === 'middle' ? L.move(layout.value, d.group, d.tab, z.group) : L.moveToSide(layout.value, d.group, d.tab, z.group, z.side);
-    } else if (z.side === 'middle') select(d.path, { group: z.group, in: 'tab' });
-    else layout.value = L.split(layout.value, z.group, z.side, { kind: 'file', path: d.path });
-  },
-  onStrip: (d, group, index) => {
-    if (d.kind === 'tab') {
-      // Within its own strip, an index past itself counts without it.
-      const from = layout.value.groups[d.group]?.tabs.findIndex((t) => t.id === d.tab) ?? -1;
-      layout.value = L.move(layout.value, d.group, d.tab, group, d.group === group && from >= 0 && from < index ? index - 1 : index);
-    } else {
-      select(d.path, { group, in: 'tab' });
-      // Where it was dropped among the tabs.
-      const g = layout.value.groups[group]!;
-      layout.value = L.move(layout.value, group, g.shown!, group, index);
-    }
-  },
 });
 /** Each pane's tabs as its strip draws them: by title (a document's, as it is being written), its type's icon. */
 function shownTabs(group: string): ShownTab[] {
@@ -1351,10 +1170,6 @@ watch(groupIds, (ids) => {
   for (const id of [...bodyRefs.keys()]) if (!ids.includes(id)) bodyRefs.delete(id);
   for (const id of [...editorRefs.keys()]) if (!ids.includes(id)) editorRefs.delete(id);
 });
-/** A split's shares, as its divider was dragged. */
-function resizeSplit(at: number[], sizes: number[]) {
-  layout.value = L.resize(layout.value, at, sizes);
-}
 /** The style that puts a pane where the layout places it. */
 function paneStyle(group: string) {
   const r = placed.value.groups[group];

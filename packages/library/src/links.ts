@@ -792,6 +792,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     //
     //   POST note/new   { item, file }: a new note on an item, made from a document (it only adds; refused, saying why,
     //                   where a note cannot hold it), the document linked to it
+    //   POST note/start { item }: a new note on an item, empty, to be written in place (0239: refused, saying why,
+    //                   where the key may not write or editing the library's notes from Kuraa is off)
     //   POST note/copy  { id, folder }: made a document of its own (a copy, not linked), what it cites put in the
     //                   bibliography first
 
@@ -811,6 +813,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       const title = pandocTitle.read(text);
       const bodyText = text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, '').replace(/^\s*\n/, '');
       const markdown = `${title ? `# ${title}\n\n` : ''}${bodyText}`;
+      if (!markdown.trim()) return fail(422, `Not sent to ${l.source.label}: the document has no text.`);
       // Its citations by the keys the workspace's bibliographies give them, each item's data with it, for its library to show.
       const byKey = new Map<string, Cited>();
       for (const c of await citedIn()) if (c.source === l.source.id && !byKey.has(c.key)) byKey.set(c.key, c);
@@ -836,6 +839,21 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
         linkedTo = null;
       }
       return { body: { note: r.note as unknown as Json, linked: linkedTo } };
+    }),
+
+    // Started from the item's page (0239), as Zotero's own New Note: empty, then opened to be written in place, which
+    // is why it is only made where what is typed in it may go to the library.
+    route('POST', 'note/start', async ({ body }): Promise<FeatureResponse> => {
+      const { refs, libs } = await personal();
+      const found = await findItem(libs, str(((body ?? {}) as { item?: unknown }).item));
+      if (!found) return fail(404, 'None of your libraries switched on has that item.');
+      const l = found.l;
+      if (!l.library.addNote || !l.library.updateNote) return fail(409, `${l.source.label} cannot be given notes here.`);
+      if (!l.info.write) return fail(403, `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again under Settings › Components › Reference libraries.`);
+      if (!(await refs.editsOn(l))) return fail(409, editsOff(l.source.label, l.info.name));
+      const r = await l.library.addNote(found.item.id, '', { uriOf: () => null });
+      if ('cannot' in r) return fail(422, `Not sent to ${l.source.label}: ${r.cannot.join('; ')}.`);
+      return { body: { note: r.note as unknown as Json } };
     }),
 
     route('POST', 'note/copy', async ({ body, person }): Promise<FeatureResponse> => {

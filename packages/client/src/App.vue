@@ -15,6 +15,7 @@ import { isComplete, loadSettings, saveSettings, type Settings } from './setting
 import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
+import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -330,55 +331,12 @@ watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);
 });
 
-// Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
-// quieter page; ⌘\ (Ctrl+\) shows it again, as does the layout drawn narrow meanwhile where it has a narrow form
-// (0180), else the quiet button at its lower left (0190). Kept for you in this browser.
-const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
-const navHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
-function setNavHidden(hidden: boolean) {
-  if (hidden === navHidden.value) return;
-  // Put away with the focus in it: the focus to the page, where the writing is.
-  const inside = hidden && !!document.activeElement?.closest('.layout-area');
-  navHidden.value = hidden;
-  if (hidden) browserStorage().local.set(NAV_HIDDEN_KEY, '1');
-  else browserStorage().local.remove(NAV_HIDDEN_KEY);
-  if (inside) {
-    (document.activeElement as HTMLElement | null)?.blur();
-    editor.value?.view?.focus();
-  }
-}
-// Navigation's width (0186): its column's edge dragged (NavDivider), between NAV_MIN and NAV_MAX (and never more
-// than leaves the page NAV_PAGE_MIN), kept for you in this browser; none chosen, the column's first width (--nav).
-const NAV_WIDTH_KEY = 'kuraa:navigation-width';
-const NAV_MIN = 180;
-const NAV_MAX = 640;
-const NAV_PAGE_MIN = 360;
-const readNavWidth = () => {
-  const n = Number(browserStorage().local.get(NAV_WIDTH_KEY) ?? NaN);
-  return Number.isFinite(n) && n >= NAV_MIN && n <= NAV_MAX ? n : null;
-};
-const navWidth = ref<number | null>(readNavWidth());
-const windowWidth = ref(window.innerWidth);
-const onWindowResize = () => (windowWidth.value = window.innerWidth);
-window.addEventListener('resize', onWindowResize);
-onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
-const navMax = computed(() => Math.max(NAV_MIN, Math.min(NAV_MAX, windowWidth.value - NAV_PAGE_MIN)));
-/** The column as drawn: the width chosen, else the first (280px; 236px in a narrow window, as the stylesheet has it). */
-const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= 900 ? 236 : 280), navMax.value));
-/** The column's style: put away, its narrow form's width (0180), where it has one; else the width chosen, if any. */
-const navStyle = computed(() => {
-  if (!layoutMount.value) return undefined;
-  if (navHidden.value) return navNarrow.value !== null ? { '--nav': `${navNarrow.value}px` } : undefined;
-  return navWidth.value !== null ? { '--nav': `${navDrawn.value}px` } : undefined;
+// Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
+const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
+  drawn: () => !!layoutMount.value,
+  narrow: () => navNarrow.value,
+  focusPage: () => editor.value?.view?.focus(),
 });
-function navWidthDone() {
-  if (navWidth.value === null) browserStorage().local.remove(NAV_WIDTH_KEY);
-  else browserStorage().local.set(NAV_WIDTH_KEY, String(navWidth.value));
-}
-function navWidthReset() {
-  navWidth.value = null;
-  navWidthDone();
-}
 // The search asked for (⇧⌘F) is in the sidebar, as is a view asked for by its keys (0176): shown for it.
 onBeforeUnmount(fh.onSearchAsked(() => setNavHidden(false)));
 onBeforeUnmount(fh.onViewAsked(() => setNavHidden(false)));

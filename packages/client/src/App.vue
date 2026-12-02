@@ -5,7 +5,7 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
-import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
+import { ApiError, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
@@ -17,6 +17,7 @@ import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
+import { useVersions, type Viewing } from './versions.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -50,7 +51,7 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import { keepingFields, type MatchTarget } from './docActions.js';
+import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -122,8 +123,6 @@ const historyKey = ref(0);
  * what is open: a document (`path`), or a folder in one of the folder views (`mainView`).
  */
 const layout = shallowRef<L.Layout>(L.single());
-/** What is shown in place of a live document: a past version from the history, or the copy of an outside edit the host kept beside the file (`outside`, its path), each comparable with now and restorable. */
-type Viewing = { commit: CommitInfo | null; outside?: string; text: string; compare?: boolean };
 /** Each group's own, beside its tabs: what its editor says of itself, who may change its file, a past version shown in its place, its Source view. */
 interface Pane {
   status: EditorStatus | null;
@@ -654,31 +653,6 @@ const accessTimer = setInterval(() => {
   loadAllLinks();
 }, 10_000);
 onBeforeUnmount(() => clearInterval(accessTimer));
-
-/** Make the document read as the version shown (a past one, or an outside edit's copy), as this person's edit. */
-async function restoreVersion() {
-  const v = viewing.value;
-  if (!v) return;
-  const date = v.commit ? S.versions.date(v.commit.date) : null;
-  const paused = editor.value?.savePaused();
-  if (paused) {
-    notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
-    return;
-  }
-  const ok = date
-    ? await askConfirm(S.versions.restoreAsk(date), S.versions.restore)
-    : await askConfirm(S.versions.useOutsideAsk(v.outside ?? ''), S.versions.useOutside);
-  if (!ok || viewing.value !== v) return;
-  // What components keep through a restore as it is now (0182: the document's id, which links name it by).
-  const now = editor.value?.text();
-  const text = type.value && now != null ? keepingFields(type.value, v.text, now, fh.restoreKeeps()) : v.text;
-  if (!editor.value?.replaceText(text)) {
-    notice.value = { kind: 'warn', text: S.versions.cannotRestore, document: true };
-    return;
-  }
-  void view(null);
-  notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside, document: true };
-}
 
 /** Each pane's live editor, by group (0178). */
 type EditorInstance = InstanceType<typeof Editor>;
@@ -1772,73 +1746,23 @@ function reconnect() {
   else location.reload();
 }
 
-/** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
-async function view(commit: CommitInfo | null, group = layout.value.active) {
-  const pane = paneOf(group);
-  const n = ++pane.viewAsked;
-  const p = pathOf(group);
-  if (!commit || !p) {
-    pane.viewing = null;
-    return;
-  }
-  try {
-    const text = await api.value.textAt(commit.hash, commit.path || p);
-    if (n === pane.viewAsked && p === pathOf(group)) pane.viewing = { commit, text };
-  } catch (e) {
-    if (n === pane.viewAsked) fail(e);
-  }
-}
-
-/** Show changes of this person's that were not kept (0072), as the history has them: to read, and compare with now. */
-async function showNotKept(commit: string) {
-  const p = path.value;
-  if (!p) return;
-  try {
-    const entry = (await api.value.history(p)).find((c) => c.hash === commit);
-    if (entry && p === path.value) await view(entry);
-  } catch (e) {
-    fail(e);
-  }
-}
-
-/** Show the copy of an outside edit the host kept beside a pane's file (decision 0037), to read or compare with now. */
-async function viewOutside(savedAs: string, compare: boolean, group = layout.value.active) {
-  const pane = paneOf(group);
-  const n = ++pane.viewAsked;
-  const p = pathOf(group);
-  try {
-    const text = await api.value.fileText(savedAs);
-    if (n === pane.viewAsked && p === pathOf(group)) pane.viewing = { commit: null, outside: savedAs, text, compare };
-  } catch (e) {
-    if (n === pane.viewAsked) fail(e);
-  }
-}
-function outsideConflict(savedAs: string, group = layout.value.active) {
-  const name = savedAs.slice(savedAs.lastIndexOf('/') + 1);
-  notice.value = {
-    kind: 'warn',
-    text: S.editor.outsideConflict(name),
-    document: true,
-    actions: [
-      { label: S.common.open, run: () => void viewOutside(savedAs, false, group), testid: 'outside-open' },
-      { label: S.common.compare, run: () => void viewOutside(savedAs, true, group), testid: 'outside-compare' },
-    ],
-  };
-}
-
-async function saveVersion() {
-  const p = path.value;
-  if (!p) return;
-  const message = (await askText(S.versions.namePrompt, S.versions.defaultName(fileName.value ?? p), S.versions.saveVersion))?.trim();
-  if (!message) return;
-  try {
-    await api.value.version(p, message);
-    notice.value = { kind: 'info', text: S.versions.saved(message), document: true };
-    historyKey.value++;
-  } catch (e) {
-    fail(e);
-  }
-}
+// Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
+// (versions.ts).
+const { view, showNotKept, outsideConflict, restoreVersion, saveVersion } = useVersions({
+  api: () => api.value,
+  activeGroup: () => layout.value.active,
+  paneOf,
+  pathOf,
+  path: () => path.value,
+  type: () => type.value,
+  fileName: () => fileName.value,
+  editor: () => editor.value,
+  viewing: () => viewing.value,
+  notice,
+  fail,
+  restoreKeeps: () => fh.restoreKeeps(),
+  historyKey,
+});
 
 /** Rename the workspace, for everyone in it (0061): the host commits its new name, which syncs to every device. */
 async function renameWorkspace() {

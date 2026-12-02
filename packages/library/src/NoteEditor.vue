@@ -130,6 +130,8 @@ onBeforeUnmount(() => {
 });
 
 const said = computed(() => S.noteState[state.value]);
+/** Why the last save was not sent, less what is already said above (editing off is said on opening, and again by a save of a draft). */
+const notSent = computed(() => why.value.filter((w) => !info.value?.why.includes(w)));
 
 async function keepInWorkspace() {
   if (!refs || !id) return;
@@ -162,7 +164,7 @@ async function keepInWorkspace() {
     <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
     <p v-for="w in info?.why ?? []" :key="w" class="note-warn" data-testid="note-why">{{ w }}</p>
     <p v-for="w in info?.rewritten ?? []" :key="w" class="note-said muted" data-testid="note-rewritten">{{ w }}</p>
-    <p v-for="w in why" :key="w" class="note-warn" data-testid="note-not-sent">{{ w }}</p>
+    <p v-for="w in notSent" :key="w" class="note-warn" data-testid="note-not-sent">{{ w }}</p>
     <div ref="box" class="note-body" />
     <footer class="note-foot">
       <button type="button" :disabled="!info" :title="S.keepTooTitle" data-testid="note-keep-too" @click="keepInWorkspace">{{ S.keepToo }}</button>

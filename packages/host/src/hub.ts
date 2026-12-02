@@ -1510,11 +1510,21 @@ export class Hub {
     const out = request({ host: target.hostname, port: target.port, method: req.method, path, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
+      // The workspace's answer cut off part way: so is the client's, which would otherwise wait for the rest for ever.
+      answer.on('aborted', () => res.destroy());
+      answer.on('error', () => res.destroy());
     });
     out.on('error', (e) => {
+      if (res.destroyed || res.writableEnded) return;
       if (!res.headersSent) send(res, 502, { error: e.message });
       else res.destroy();
     });
+    // The client gone (a clone cancelled, a page left with a long poll open): so is the request to the workspace, whose
+    // work for it (git's http-backend, a format service's poll) stops then, not when it would have finished.
+    res.on('close', () => {
+      if (!res.writableFinished) out.destroy();
+    });
+    req.on('aborted', () => out.destroy());
     req.pipe(out);
   }
 

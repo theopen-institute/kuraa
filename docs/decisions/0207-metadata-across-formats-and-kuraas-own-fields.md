@@ -86,7 +86,7 @@ Kuraa's fields would be one field, so two people changing different ones at once
 | --- | --- |
 | `document-id` | `kuraa-document-id` |
 | `linked-by`, `linked-by-id` | `kuraa-linked-by`, `kuraa-linked-by-id` |
-| `zotero-note` | `kuraa-zotero-note` |
+| `zotero-note` | `kuraa-zotero-note` (and since [0196](0196-components-from-elsewhere.md), step 10: `kuraa-reference-note`, any library's; the two before still read) |
 | `<device>-notebook` (`remarkable-notebook`) | `kuraa-<device>-notebook` |
 
 - **One rule, in the kernel** (`fields.ts`): `kuraaField(name)` gives a field's name now;

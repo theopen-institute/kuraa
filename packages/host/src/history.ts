@@ -18,7 +18,7 @@ export function coAuthors(message: string): CommitPerson[] {
 }
 
 /** A path as git takes it in a revision (`<commit>:<path>`): one line, nothing that would be read as more. */
-const askable = (f: FileAt) => COMMIT.test(f.commit) && !!f.path && !/[\n\r]/.test(f.path) && !f.path.startsWith('/');
+const askable = (f: FileAt) => (COMMIT.test(f.commit) || f.commit === 'HEAD') && !!f.path && !/[\n\r]/.test(f.path) && !f.path.startsWith('/');
 
 export function gitHistory(git: Repository): FeatureHistory {
   return {

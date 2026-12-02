@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
-import { COMPANIONS_FILE, FEATURES_FILE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
+import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { NON_INTERACTIVE } from './git.js';
 import type { Entry, Repository } from './repository.js';
@@ -25,6 +25,10 @@ import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceN
 import { Runner, type RunOptions } from './runner.js';
 import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
+import { referencesService } from './references-service.js';
+import { devicesService } from './devices-service.js';
+import { linkedDocumentsService } from './linked-documents.js';
+import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
@@ -40,7 +44,7 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import type { Device, ReferenceSource, Sync, SyncSession } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -389,10 +393,8 @@ export class Host {
   private gitCheck: Promise<void> | null = null;
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
-  private linkSync: (() => void) | undefined;
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
-  private notebookSync: (() => void) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -458,6 +460,17 @@ export class Host {
     this.onBranch = this.gitState.branch;
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
     await this.spaces.refresh(this.onBranch);
+    // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
+    // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
+    // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
+    // its person's own, as their key is.
+    this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
+    // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as their pairing is.
+    this.coreServices.set(DEVICES_SERVICE, () => (this.options.managePerson ? devicesService(this) : null));
+    // The workspace's documents linked outside it (0191), for the features that keep links.
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
+    // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
+    this.coreServices.set(WORKSPACE_INDEX_SERVICE, () => this.workspaceIndex.service());
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
@@ -573,18 +586,11 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
-    if (this.options.managePerson && this.referenceSources.size) {
-      // Loaded here, not imported above: it reaches the routes, which reach the host.
-      const { startLinks } = await import('./reference-links.js');
-      this.linkSync = startLinks(this);
-    }
     if (this.options.managePerson && this.devices.size) {
-      // Loaded here, as the links are: it reaches the routes, which reach the host.
-      const { watchDevices } = await import('./device-marks.js');
+      // Loaded here, not imported above: it reaches the routes, which reach the host. Everyone with a document open
+      // told when a device changes, so its marks are asked of the Devices feature again.
+      const { watchDevices } = await import('./devices.js');
       this.deviceWatch = watchDevices(this);
-      // Notebooks linked into the workspace (0191), kept in step from the device.
-      const { startNotebookLinks } = await import('./device-links.js');
-      this.notebookSync = startNotebookLinks(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
@@ -611,9 +617,7 @@ export class Host {
     // Office documents and the like save what they hold first (0219), committing as anything here does.
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
-    this.linkSync?.();
     this.deviceWatch?.();
-    this.notebookSync?.();
     for (const t of this.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
@@ -3190,7 +3194,7 @@ export class Host {
    * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
    * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
    */
-  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null }): Promise<boolean> {
+  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
     const rel = this.relPath(path);
     const why = unportablePath(rel);
     if (why) throw new HttpError(400, why);
@@ -3200,9 +3204,11 @@ export class Host {
     if (existsSync(abs)) {
       return this.serial(async () => {
         await this.requireWritable();
+        // Its own files first (a linked notebook's drawings), the text after, one commit for both.
+        const files = o.files ? await this.replaceOwnFiles(rel, o.files) : [];
         const changed = await this.changeText(rel, (text) => change(text) ?? text);
-        if (changed) await this.commitPaths([rel], o.message, coAuthors);
-        return changed;
+        if (changed || files.length) await this.commitPaths([rel, ...files], o.message, coAuthors);
+        return changed || files.length > 0;
       });
     }
     const text = change(null);
@@ -3216,6 +3222,17 @@ export class Host {
       return true;
     });
   }
+
+  /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
+  async liveTextOf(path: string): Promise<string | undefined> {
+    // Most files have no room: answered without asking git which branch is checked out.
+    if (![...this.records.values()].some((r) => r.path === path)) return undefined;
+    const rec = this.records.get(`${await this.branchName()}:${path}`);
+    return rec ? this.roomText(rec.room) : undefined;
+  }
+
+  /** The shared index of the workspace (0196, step 14: workspace-index.ts), the core's `workspace-index` service. */
+  readonly workspaceIndex = new WorkspaceIndex(this);
 
   /**
    * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here
@@ -3720,12 +3737,7 @@ export class Host {
       history: gitHistory(this.git),
       edited: () => this.editedDocuments(),
       gitDir: () => this.git.gitDir(),
-      liveText: async (p) => {
-        // Most files have no room: answered without asking git which branch is checked out.
-        if (![...this.records.values()].some((r) => r.path === p)) return undefined;
-        const rec = this.records.get(`${await this.branchName()}:${p}`);
-        return rec ? this.roomText(rec.room) : undefined;
-      },
+      liveText: (p) => this.liveTextOf(p),
       shownText: (p) => this.shownText(p),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       tell: (feature, message, path) => {

@@ -351,17 +351,17 @@ const status = computed(() => {
 
 <style>
 .render-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.render-needs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.render-needs { display: flex; flex-wrap: wrap; gap: var(--sp-8); align-items: center; margin-top: 6px; }
 .render-made-from { margin-top: 6px; }
 .render-made-from button { font-size: inherit; }
-.render-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
-.render-actions .muted { margin-left: 6px; font-size: 12px; }
+.render-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); padding: var(--sp-8) var(--sp-12); border-bottom: 1px solid var(--border); }
+.render-actions .muted { margin-left: 6px; font-size: var(--fs-12); }
 .render-actions [data-export] { transition: box-shadow 0.3s; }
 .render-actions.exporting [data-export]:not(:disabled) { box-shadow: 0 0 0 2px var(--accent-soft, rgba(46, 107, 90, 0.25)); }
-.render-on-save { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); margin-left: auto; }
-.render-status { padding: 7px 12px; font-size: 13px; border-bottom: 1px solid var(--border); }
+.render-on-save { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); margin-left: auto; }
+.render-status { padding: var(--sp-7) var(--sp-12); font-size: var(--fs-13); border-bottom: 1px solid var(--border); }
 .render-status.failed { background: var(--warn-soft); color: var(--warn); }
 .render-log summary { cursor: pointer; margin-top: 4px; color: var(--muted); }
-.render-log pre { max-height: 260px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; color: var(--text); background: var(--surface); padding: 6px; border: 1px solid var(--border); border-radius: 4px; }
+.render-log pre { max-height: 260px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; color: var(--text); background: var(--surface); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); }
 .render-frame { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
 </style>

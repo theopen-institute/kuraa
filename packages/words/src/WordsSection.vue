@@ -44,9 +44,9 @@ function saveTarget() {
 </template>
 
 <style>
-.words-section { display: grid; gap: 8px; }
+.words-section { display: grid; gap: var(--sp-8); }
 .words-section-count { margin: 0; }
-.words-section-count strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.words-section .words-progress { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.words-section-count strong { font-size: var(--fs-18); font-weight: 600; font-variant-numeric: tabular-nums; }
+.words-section .words-progress { height: 6px; border-radius: var(--r-3); background: var(--border); overflow: hidden; }
 .words-section .words-progress > span { display: block; height: 100%; background: var(--accent); }
 </style>

@@ -12,7 +12,8 @@ import { dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { defineRunComponent, type Device, type Renderer, type SentItem } from '@kuraa/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
-import { originOf, sentStamp, withOrigin } from '../src/devices.js';
+import { originOf, withOrigin } from '../src/devices.js';
+import { devicesFeature, sentStamp } from '@kuraa/devices';
 import { personFile } from '../src/peers/person.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -134,11 +135,20 @@ const testRenderer: Renderer = {
 describe('devices on a host', () => {
   let dir: string;
   let running: RunningHost;
+  // What is done with the devices is the Devices feature's routes now (0196, step 10): those paths go there, a body as
+  // a feature's route takes one (its own, and who asks). Pairing stays the core's.
+  const moved = (path: string) => {
+    const m = /^\/api\/devices\/(send|marks|captures|take|link|overview|library|document)(?=\?|$)(.*)$/.exec(path);
+    return m ? `/api/features/devices/${m[1]}${m[2]}` : null;
+  };
   const api = (path: string, init: RequestInit = {}) =>
-    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
-  const post = (path: string, b: object) => api(path, { method: 'POST', body: JSON.stringify(b) });
+    fetch(running.url + (moved(path) ?? path), { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const post = (path: string, b: object) => {
+    const { by, ...rest } = b as { by?: unknown };
+    return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
+  };
   const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
   };
   type Listed = { canPair: boolean; devices: { id: string; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
@@ -267,7 +277,7 @@ describe('devices on a host', () => {
     const other = mkdtempSync(join(tmpdir(), 'kuraa-devices-'));
     git(other, 'init', '-q', '-b', 'main');
     git(other, 'commit', '-q', '--allow-empty', '-m', 'Initial');
-    const second = await startHost({ dir: other, timings: FAST, managePerson: true, run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+    const second = await startHost({ dir: other, timings: FAST, managePerson: true, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
     try {
       // Not paired: nothing to hear. Paired: one subscription for both.
       expect(subscriptions).toBe(0);
@@ -340,7 +350,7 @@ describe('devices on a host', () => {
     const pdf = await api('/api/devices/document?device=tablet&id=lib-pdf');
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
     expect(pdf.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(decodeURIComponent(pdf.headers.get('x-kuraa-name')!)).toBe('A book');
+    expect(pdf.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''A%20book");
     expect(new TextDecoder().decode(await pdf.arrayBuffer())).toBe('%PDF-1.4\n%%EOF\n');
     const epub = await api('/api/devices/document?device=tablet&id=lib-epub');
     expect(epub.headers.get('content-type')).toBe('application/epub+zip');

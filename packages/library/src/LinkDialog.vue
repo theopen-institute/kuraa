@@ -130,7 +130,7 @@ async function newNote() {
 
 <style>
 .link-window { display: flex; flex-direction: column; width: min(520px, 92vw); max-height: min(70vh, 640px); }
-.link-body { padding: 10px 18px 16px; overflow: auto; display: grid; gap: 8px; }
-.link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.link-item-title { margin: 0; font-weight: 600; font-size: 13px; }
+.link-body { padding: var(--sp-10) var(--sp-18) var(--sp-16); overflow: auto; display: grid; gap: var(--sp-8); }
+.link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.link-item-title { margin: 0; font-weight: 600; font-size: var(--fs-13); }
 </style>

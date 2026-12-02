@@ -107,7 +107,7 @@ describe('the repository through the git program', () => {
 describe('no git command line outside the repository (0221, step 2)', () => {
   it('asks git only through the Repository: none of the host’s, the server’s or the sync’s sources runs it', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
-    // The git program's own place, and the sync contract's run for syncs written before 1.4.
+    // The git program's own place, and the sync contract's run for syncs written before 1.5.
     const allowed = new Set(['host/src/git.ts', 'host/src/repositoryProgram.ts', 'host/src/syncGit.ts']);
     const found: string[] = [];
     const walk = (d: string): void => {

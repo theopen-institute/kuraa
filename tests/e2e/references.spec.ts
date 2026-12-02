@@ -354,7 +354,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   // Linked: a document of its own (beside the copy made before), its header naming the note; opened.
   await note.getByTestId('library-note-link').click();
   const file = join(dir, 'reading-notes-2.md');
-  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`kuraa-zotero-note: ${NOTE_ID}`);
+  await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`kuraa-reference-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
   // Said above it (0191): what it is linked to, both ways, by whom.
   const banner = page.getByTestId('outside-link');
@@ -381,7 +381,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   await page.keyboard.type(' And in Kuraa.');
   await expect(added).toHaveText('Added in Zotero. And in Kuraa.');
   await expect.poll(async () => {
-    await fetch(`${host.url}/api/references/links/sync`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: '{}' });
+    await fetch(`${host.url}/api/features/library/links/sync`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: {} }) });
     return ZOTERO_NOTE.html;
   }, { timeout: 20_000 }).toContain('<p>Added in Zotero. And in Kuraa.</p>');
   await openNote();
@@ -440,7 +440,7 @@ test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a ne
   await expect(win).toBeHidden();
   await expect.poll(() => ADDED_NOTES.length).toBe(before + 1);
   expect(ADDED_NOTES.at(-1)!.html).toContain('To be a note.');
-  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('kuraa-zotero-note: http://refs.test/items/NEW1');
+  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('kuraa-reference-note: http://refs.test/items/NEW1');
 });
 
 test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in its place, or a tab of its own, how far it has come shown as it comes (0179, 0185, 0192)', async ({ page }) => {

@@ -236,24 +236,24 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.import-dialog { display: grid; gap: 10px; padding: 14px 16px; width: min(460px, 90vw); }
-.import-heading { margin: 0; font-size: 15px; }
-.import-note { margin: 0; color: var(--muted); font-size: 12px; }
-.import-drop { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 18px 12px; border: 1.5px dashed var(--border); border-radius: 8px; }
+.import-dialog { display: grid; gap: var(--sp-10); padding: var(--sp-14) var(--sp-16); width: min(460px, 90vw); }
+.import-heading { margin: 0; font-size: var(--fs-15); }
+.import-note { margin: 0; color: var(--muted); font-size: var(--fs-12); }
+.import-drop { display: grid; gap: var(--sp-8); justify-items: center; text-align: center; padding: var(--sp-18) var(--sp-12); border: 1.5px dashed var(--border); border-radius: var(--r-8); }
 .import-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .import-drop > p { margin: 0; }
-.import-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.import-actions { display: flex; gap: var(--sp-8); flex-wrap: wrap; }
 .import-chosen { margin: 0; }
 .import-chosen .link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
-.import-field { display: grid; gap: 3px; }
-.import-field > span { color: var(--muted); font-size: 12px; }
-.import-status { margin: 0; font-size: 13px; }
+.import-field { display: grid; gap: var(--sp-3); }
+.import-field > span { color: var(--muted); font-size: var(--fs-12); }
+.import-status { margin: 0; font-size: var(--fs-13); }
 .import-made { margin: 0; }
-.import-left { margin: 0; padding-left: 18px; font-size: 13px; }
-.import-warn { margin: 0; color: var(--warn); font-size: 13px; }
-.import-device { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 10px; }
-.import-device h4 { margin: 0; font-size: 13px; }
-.import-captures { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.import-captures li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.import-left { margin: 0; padding-left: var(--sp-18); font-size: var(--fs-13); }
+.import-warn { margin: 0; color: var(--warn); font-size: var(--fs-13); }
+.import-device { display: grid; gap: var(--sp-6); border-top: 1px solid var(--border); padding-top: var(--sp-10); }
+.import-device h4 { margin: 0; font-size: var(--fs-13); }
+.import-captures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4); }
+.import-captures li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-13); }
 .import-made .link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
 </style>

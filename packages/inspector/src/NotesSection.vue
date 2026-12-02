@@ -103,12 +103,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.inspector-notes { display: grid; gap: 6px; }
+.inspector-notes { display: grid; gap: var(--sp-6); }
 .inspector-notes-new {
-  text-align: left; padding: 10px; border: 1px dashed var(--border); border-radius: 6px;
-  background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: text;
+  text-align: left; padding: var(--sp-10); border: 1px dashed var(--border); border-radius: var(--r-6);
+  background: none; color: var(--muted); font: inherit; font-size: var(--fs-13); cursor: text;
 }
 .inspector-notes-new:hover { color: var(--text); border-color: var(--muted); }
-.inspector-notes-editor { min-height: 5em; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 14px; overflow: hidden; }
+.inspector-notes-editor { min-height: 5em; border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); font-size: var(--fs-14); overflow: hidden; }
 .inspector-notes-editor .editor-pane, .inspector-notes-editor .ProseMirror { min-height: 5em; }
 </style>

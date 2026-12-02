@@ -1,23 +1,29 @@
-// The shell's fingerprint (decision 0145): what code downloaded on its own (a
-// release's host and web client, without the rest of the app) must have been
-// made for, to run on this app. Everything in the app but that code is the
-// shell; its fingerprint is a sha256 of
+// The shell's fingerprint (decision 0145, narrowed by 0223): what code downloaded on its own (a
+// release's host and web client, without the rest of the app) must have been made for, to run on
+// this app. Everything in the app but that code is the shell; its fingerprint is a sha256 of each
+// thing the shell is made from:
 //
-//   the shell's sources       every file git has in src-tauri/ (the Rust program, its configuration,
-//                             capabilities, icons, entitlements) and linux/, and the scripts that build
-//                             and package the app
+//   its sources               every file git has in src-tauri/ (the Rust program, its configuration,
+//                             capabilities, icons, entitlements) and linux/, and the scripts that make
+//                             the app from them (build.mjs, package-mac.mjs) and this one
 //   what it carries, built    build/: the app's own pages and the bridges put in its windows
-//   what it carries, fetched  the Node program (by pinned hashes), git as staged, the native addons
-//   the code's edges with it  src/host.ts (the messages the shell sends the host, and its events), and
-//                             the bridge's contract with the client (packages/client/src/shell.ts,
-//                             apps/web/src/shell.ts)
+//   what it carries, fetched  the Node program (by pinned hashes), and everything staged that is not
+//                             the code: git, the native addons, and whatever else is put there
+//
+// Not the scripts whose every part of the shell is hashed itself, as it is made (stage.mjs, fetch-*.mjs,
+// build-node.mjs); not the code, nor the code's side of its edges with the shell (src/host.ts,
+// the client's shell.ts): a shell made from the same things is the same shell, and the release that
+// carries the code carries it whole on that very shell, so code taken on its own is never run on a
+// shell its release did not ship it with (0223). Whatever the shell is made from must be in here: what
+// is left out could let new code run on a shell it does not fit; so it takes in more than may matter (a
+// comment in build.mjs makes a full update), never less.
 //
 // It is by sources and what is fetched by pinned hashes, not by the programs built, which differ from one
-// build to the next (signing alone changes them). What it leaves out could let new code run on a shell it
-// does not fit, so it takes in more than may matter (a comment in a build script makes a full update),
-// never less. The app's version is in none of it: the shell is given the code's.
+// build to the next (signing alone changes them). The app's version is in none of it: the shell is given
+// the code's.
 //
-//   node scripts/shell-fingerprint.mjs [target]     this computer's (or mac-arm64, win-x64, …), once staged
+//   node scripts/shell-fingerprint.mjs [target]          this computer's (or mac-arm64, win-x64, …), once staged
+//   node scripts/shell-fingerprint.mjs --files [target]  each file it takes in, with its sha256
 //
 // Run after stage.mjs and fetch-node.mjs: what it hashes is what they made.
 import { createHash } from 'node:crypto';
@@ -36,16 +42,12 @@ export const SOURCES = [
   'apps/tauri/src-tauri',
   'apps/tauri/linux',
   'apps/tauri/scripts/build.mjs',
-  'apps/tauri/scripts/build-node.mjs',
-  'apps/tauri/scripts/fetch-git.mjs',
-  'apps/tauri/scripts/fetch-node.mjs',
   'apps/tauri/scripts/package-mac.mjs',
-  'apps/tauri/scripts/stage.mjs',
   'apps/tauri/scripts/shell-fingerprint.mjs',
-  'apps/tauri/src/host.ts',
-  'packages/client/src/shell.ts',
-  'apps/web/src/shell.ts',
 ];
+
+/** The code, in what is staged (code-package.mjs's): the host folder but its native addons. Everything else staged is the shell's. */
+const isCode = (staged) => staged.startsWith('host/') && !staged.startsWith('host/native/');
 
 const posix = (p) => p.split(sep).join('/');
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -77,12 +79,14 @@ export function shellFiles(target = hereTarget(), root = ROOT) {
     .map((f) => [f, join(root, f)]);
   const node = join(app, 'src-tauri/binaries', `node-${entry[1]}${target.startsWith('win-') ? '.exe' : ''}`);
   if (!existsSync(node)) throw new Error(`No Node for ${target}: node apps/tauri/scripts/fetch-node.mjs ${target}`);
+  const staged = join(app, 'src-tauri/staged');
+  // What every shell carries, there before anything is hashed: a fingerprint without them would be another shell's.
+  for (const part of ['git', 'host/native']) if (!existsSync(join(staged, part))) throw new Error(`apps/tauri/src-tauri/staged/${part} is not there: stage the app first (pnpm --filter @kuraa/tauri gather)`);
   const files = [
     ...sources,
     ...walk(join(app, 'build'), root),
     [posix(relative(root, node)), node],
-    ...walk(join(app, 'src-tauri/staged/git'), root),
-    ...walk(join(app, 'src-tauri/staged/host/native'), root),
+    ...walk(staged, root).filter(([, abs]) => !isCode(posix(relative(staged, abs)))),
   ];
   const hashes = new Map();
   for (const [path, abs] of files) {
@@ -100,5 +104,7 @@ export function shellFingerprint(target = hereTarget(), root = ROOT) {
 }
 
 if (argv[1] && import.meta.url === pathToFileURL(resolve(argv[1])).href) {
-  stdout.write(`${shellFingerprint(argv[2])}\n`);
+  const target = argv.slice(2).find((a) => !a.startsWith('--'));
+  if (argv.includes('--files')) for (const [path, hash] of shellFiles(target)) stdout.write(`${hash}  ${path}\n`);
+  else stdout.write(`${shellFingerprint(target)}\n`);
 }

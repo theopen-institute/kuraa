@@ -123,17 +123,17 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
 </template>
 
 <style>
-.saved-page { padding: 14px 20px 30px; font-size: 13px; overflow: auto; height: 100%; box-sizing: border-box; }
-.saved-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-.saved-head h2 { margin: 0; font-size: 18px; }
-.saved-query { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.saved-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.saved-refresh { margin-left: auto; font-size: 12px; padding: 3px 10px; }
+.saved-page { padding: var(--sp-14) var(--sp-20) var(--sp-30); font-size: var(--fs-13); overflow: auto; height: 100%; box-sizing: border-box; }
+.saved-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 10px; }
+.saved-head h2 { margin: 0; font-size: var(--fs-18); }
+.saved-query { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-12); color: var(--muted); overflow-wrap: anywhere; }
+.saved-count { font-size: var(--fs-12); color: var(--muted); font-variant-numeric: tabular-nums; }
+.saved-refresh { margin-left: auto; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
 .saved-list { border-collapse: collapse; width: 100%; }
-.saved-list th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); padding: 0; }
-.saved-list th button { border: 0; background: none; padding: 4px 6px; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.saved-list th { text-align: left; font-size: var(--fs-11); font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); padding: 0; }
+.saved-list th button { border: 0; background: none; padding: var(--sp-4) var(--sp-6); font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .saved-list th button:hover { color: var(--text); }
-.saved-list td { padding: 3px 6px; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); vertical-align: baseline; }
+.saved-list td { padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); vertical-align: baseline; }
 .saved-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .saved-open:hover { color: var(--accent); text-decoration: underline; }
 .saved-muted { color: var(--muted); }

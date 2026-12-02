@@ -28,12 +28,12 @@ took 37 s through the interface at first, about what they took before it. Then q
 became 306. The merges then took 38.1 s against version 7's 33.2 s in the same run, within 15%, the
 same tree every time. Much of what is left is documents merged as documents (0222).
 
-## The run contract: 1.4
+## The run contract: 1.5
 
 A sync component (the personal backup) was given the repository's raw git (`SyncGit.run`). It now
 gets the same in Kuraa's terms: settings, remotes, refs, how far ahead the branches are, fetch and
-push. That is an addition, so the contract goes to 1.4 (0196) and nothing already published breaks.
-`run` stays for syncs written before 1.4, marked deprecated. It works only where the device has the
+push. That is an addition, so the contract goes to 1.5 (0196) and nothing already published breaks.
+`run` stays for syncs written before 1.5, marked deprecated. It works only where the device has the
 git program, and on a phone it throws. `@kuraa/sync-git` uses only the new methods.
 
 ## What changes, small as it is

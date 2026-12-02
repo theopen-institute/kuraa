@@ -58,7 +58,7 @@ export const RUN_API_VERSION = 1;
  * marked `@since 1.n`. A component written for 1.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older.
  */
-export const RUN_API_MINOR = 4;
+export const RUN_API_MINOR = 5;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
@@ -825,32 +825,32 @@ export interface SyncGit {
    * Run the git program there. Fails (throws) on a non-zero exit unless `allowFail`; past `timeoutMs`, git and what
    * it started are stopped. Only where the device has the git program (not a phone's host, where it throws): what
    * follows says the same in Kuraa's terms, and works everywhere.
-   * @deprecated since 1.4: the methods below.
+   * @deprecated since 1.5: the methods below.
    */
   run(args: string[], opts?: { allowFail?: boolean; env?: Record<string, string>; timeoutMs?: number }): Promise<{ stdout: string; stderr: string; code: number }>;
-  /** A setting's value, or null. @since 1.4 */
+  /** A setting's value, or null. @since 1.5 */
   setting(key: string): Promise<string | null>;
-  /** Every value a setting has. @since 1.4 */
+  /** Every value a setting has. @since 1.5 */
   settings(key: string): Promise<string[]>;
-  /** The settings whose names match (a regular expression, as git takes it), with their values. @since 1.4 */
+  /** The settings whose names match (a regular expression, as git takes it), with their values. @since 1.5 */
   settingsMatching(pattern: string): Promise<[string, string][]>;
-  /** @since 1.4 */
+  /** @since 1.5 */
   setSetting(key: string, value: string): Promise<void>;
-  /** @since 1.4 */
+  /** @since 1.5 */
   addSetting(key: string, value: string): Promise<void>;
-  /** A setting taken away: every value, or those matching `value` (a regular expression). @since 1.4 */
+  /** A setting taken away: every value, or those matching `value` (a regular expression). @since 1.5 */
   unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void>;
-  /** @since 1.4 */
+  /** @since 1.5 */
   addRemote(name: string, url: string): Promise<void>;
-  /** @since 1.4 */
+  /** @since 1.5 */
   removeRemote(name: string): Promise<void>;
-  /** The refs under these prefixes (`refs/heads/`), with the commits they point to. @since 1.4 */
+  /** The refs under these prefixes (`refs/heads/`), with the commits they point to. @since 1.5 */
   refs(...prefixes: string[]): Promise<{ name: string; oid: string }[]>;
-  /** How many commits the local branches have that a remote's (as last fetched) lack. @since 1.4 */
+  /** How many commits the local branches have that a remote's (as last fetched) lack. @since 1.5 */
   ahead(remote: string): Promise<number>;
-  /** Fetch from a remote (hooks off, `env` for its credentials). @since 1.4 */
+  /** Fetch from a remote (hooks off, `env` for its credentials). @since 1.5 */
   fetch(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
-  /** Push to a remote (hooks off, `--porcelain`). @since 1.4 */
+  /** Push to a remote (hooks off, `--porcelain`). @since 1.5 */
   push(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
 }
 
@@ -962,7 +962,7 @@ export interface ReferenceLibraryInfo {
 
 /** Who a credential is, and the libraries it reaches. */
 export interface ReferenceAccount {
-  /** Its name at the source: the Zotero username. */
+  /** Its name at the source, as people know the account there (Zotero: the username). */
   name: string;
   libraries: ReferenceLibraryInfo[];
 }
@@ -971,7 +971,7 @@ export interface ReferenceAccount {
 export interface ReferenceItem {
   /** Its address, which never changes: `http://zotero.org/users/123/items/ABCD2345`. */
   id: string;
-  /** The citation key the item says it has (Zotero 8's own field, or Better BibTeX's in Extra), if any. */
+  /** The citation key the item says it has at its source, if any (Zotero: its own field, or Better BibTeX's in Extra). */
   citationKey: string | null;
   /** The item as CSL JSON, whole: the host leaves out what it does not write into a workspace. */
   csl: CslItem;
@@ -1138,6 +1138,60 @@ export interface ReferenceSource {
    * minute instead).
    */
   watch?(credential: string, onChange: (library: string) => void, ctx: ReferenceContext): () => void;
+}
+
+/**
+ * The core's `references` service (0196 §5, step 10): the person's reference libraries, reached with their own key,
+ * given to a feature that `uses` it (`ctx.service<ReferencesService>(REFERENCES_SERVICE)`), only on a host that is
+ * its person's own (null elsewhere: nobody uses another's key). Their keys, and which of their libraries are on, stay
+ * the core's (Settings); what is done with the libraries (citing, browsing, notes) is the feature's. @since 1.4
+ */
+export const REFERENCES_SERVICE = 'references';
+
+/** One of the person's libraries switched on, opened: its source, what it is, and its copy. @since 1.4 */
+export interface OpenedLibrary {
+  source: { id: string; label: string };
+  info: ReferenceLibraryInfo;
+  library: ReferenceLibrary;
+}
+
+/** The core's `references` service (REFERENCES_SERVICE). @since 1.4 */
+export interface ReferencesService {
+  /** The reference sources this host has, by id and name, whether the person has a key for one or not. */
+  sources(): { id: string; label: string }[];
+  /** The person's libraries switched on, each opened, in the order their sources are listed: none without a key. */
+  opened(): Promise<OpenedLibrary[]>;
+  /**
+   * A library's copy brought up to date: now, waited for (`now`), or else in the background, begun only where it was
+   * never made or is stale.
+   */
+  refresh(l: OpenedLibrary, o?: { now?: boolean }): Promise<void>;
+  /** What went wrong the last time a library's copy was brought up to date, in words; null if nothing did. */
+  problem(l: OpenedLibrary): string | null;
+  /** Why no library can be searched, in words, where none can: no key, every library switched off, no source here. */
+  whyNone(): Promise<string>;
+  /** Whether the person lets Kuraa change a library's notes as they edit them (Settings: theirs to switch on). */
+  editsOn(l: OpenedLibrary): Promise<boolean>;
+  /**
+   * Be told, as it happens, that one of the person's libraries changed, where a source can tell (ReferenceSource.watch,
+   * with their key, watched again as their keys change); else nothing is said. Returns how to stop.
+   */
+  watch(onChange: () => void): () => void;
+  /**
+   * A file of the person's own, kept beside their key on this computer, never in a workspace (0191: what keeps a link
+   * in step, a note's text not yet sent): by a name of lowercase words, digits and dashes (`drafts/1f3a…`), for this
+   * workspace alone where `workspace` is said.
+   */
+  kept(name: string, o?: { workspace?: boolean }): KeptFile;
+}
+
+/** A file kept beside the person's key (ReferencesService.kept). @since 1.4 */
+export interface KeptFile {
+  /** Its text, or null where there is none. */
+  read(): Promise<string | null>;
+  /** Written whole, readable by this computer's person alone. */
+  write(text: string): Promise<void>;
+  remove(): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -1323,6 +1377,82 @@ export interface Device {
   pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
   /** Open it with a kept credential. */
   open(credential: string, ctx: DeviceContext): DeviceConnection;
+}
+
+/**
+ * The core's `devices` service (0196 §5, step 10): the person's devices, reached with their own pairing, given to a
+ * feature that `uses` it (`ctx.service<DevicesService>(DEVICES_SERVICE)`), only on a host that is its person's own
+ * (null elsewhere: nobody uses another's pairing). Their pairings stay the core's (Settings), and so does making the
+ * PDF a document is sent as, and reading a PDF's text, which rendering does; what is done with the devices (sending,
+ * the marks made on what was sent, their libraries, notebooks brought in and linked) is the feature's. @since 1.4
+ */
+export const DEVICES_SERVICE = 'devices';
+
+/** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). @since 1.4 */
+export interface PdfOrigin {
+  /** The workspace, by its first commit: the same in every copy of it, shared or not. */
+  workspace: string;
+  /** What it is called, for people reading the PDF's properties. */
+  name: string;
+  /** The document, or the folder compiled (ending in `/`, the top level `/`: 0093). */
+  path: string;
+  /** The commit it was rendered at (null: none yet). */
+  commit: string | null;
+  /** When it was sent (ISO). */
+  sent: string;
+}
+
+/** A comment drawn into a PDF sent (0181, step 4), as the annotations feature gives one. @since 1.4 */
+export interface SentComment {
+  quote: { exact: string; prefix?: string; suffix?: string } | null;
+  by: string;
+  text: string;
+  /** A highlight kept, with nothing written: only its passage highlighted, no box. */
+  highlightOnly?: boolean;
+  replies: { by: string; text: string }[];
+}
+
+/** A PDF's text (DevicesService.pdfText): each page's lines, each line's characters where they are, in points from its top left. @since 1.4 */
+export interface PdfPage {
+  width: number;
+  height: number;
+  lines: { y0: number; y1: number; chars: { ch: string; x0: number; x1: number }[] }[];
+}
+
+/** What text ink is about (DevicesService.placeInk): the words it lies over, the line beside it, or what it was near. @since 1.4 */
+export type InkPlace = { how: 'over' | 'beside'; text: string } | { how: 'near'; text: string | null };
+
+/** The core's `devices` service (DEVICES_SERVICE). @since 1.4 */
+export interface DevicesService {
+  /** The devices this host has, by id and name. */
+  devices(): { id: string; label: string }[];
+  /** The account a device's pairing reaches, where it is paired here; null where it is not. */
+  paired(device: string): Promise<{ account: string } | null>;
+  /** A device opened with the person's pairing, once for every workspace; null where it is not paired. */
+  connection(device: string): Promise<DeviceConnection | null>;
+  /** Be told when a paired device says it changed (a tablet synced). Returns how to stop. */
+  onChange(device: string, fn: () => void): () => void;
+  /**
+   * The PDF a document is sent as: its latest render as a PDF (a folder compiled: its path ending in `/`), with where
+   * it came from written into it, and the comments given drawn in (how many in the margin, how many at the end); its
+   * title, and the workspace's name, for its name and folder on the device. Throws, in words, where there is none
+   * (not rendered as a PDF yet).
+   */
+  sendable(path: string, comments?: SentComment[]): Promise<{ pdf: Uint8Array; title: string; workspace: string; inMargin?: number; atEnd?: number }>;
+  /** Where a PDF says Kuraa made it from; null where it says nothing Kuraa wrote. */
+  origin(pdf: Uint8Array): Promise<PdfOrigin | null>;
+  /** This workspace as a PDF's origin names it (its first commit); null before anything is committed. */
+  workspace(): Promise<string | null>;
+  /** A PDF's text, page by page. Throws where it is not a PDF. */
+  pdfText(pdf: Uint8Array): Promise<PdfPage[]>;
+  /** What ink on a page is about, from where it is (in points from the page's top left). */
+  placeInk(page: PdfPage, box: { x0: number; y0: number; x1: number; y1: number }): InkPlace;
+  /**
+   * A file of the person's own, kept beside their pairings on this computer, never in a workspace (what keeps a linked
+   * notebook in step): by a name of lowercase words, digits and dashes, for this workspace alone where `workspace` is
+   * said.
+   */
+  kept(name: string, o?: { workspace?: boolean }): KeptFile;
 }
 
 // ---------------------------------------------------------------------------

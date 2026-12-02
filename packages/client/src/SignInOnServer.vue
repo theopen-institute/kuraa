@@ -73,6 +73,6 @@ function cancel(): void {
 </template>
 
 <style scoped>
-.server-sign-in .field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.server-sign-in .field { display: flex; flex-direction: column; gap: var(--sp-4); margin: 8px 0; }
 .server-sign-in .error { color: var(--danger, #c4302b); }
 </style>

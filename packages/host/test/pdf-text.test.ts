@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lineText, pdfText, placeInk, type PdfPage } from '../src/pdf-text.js';
-import { placeHighlight } from '../src/device-marks.js';
+import { readable, readableQuote } from '@kuraa/kernel';
 
 const PDF = new Uint8Array(readFileSync(new URL('./field-note.pdf', import.meta.url)));
 const NOTE = readFileSync(new URL('./field-note.md', import.meta.url), 'utf8');
@@ -41,9 +41,9 @@ describe('placing ink by a PDF’s text (0181, step 3)', () => {
     expect(note.text).toMatch(/^were spread\. “They did what they could/);
     const arrow = placeInk(page, at(page, ARROW));
     expect(arrow).toEqual({ how: 'beside', text: 'Café owners, fishermen and retired teachers all described the same sequence: the warning that' });
-    // Each then found in the source, as a highlight is.
-    expect(placeHighlight(NOTE, note.text!)?.exact).toMatch(/^were spread\. "They did what they could with what they had," he said, "which wasn't much\."/);
-    expect(placeHighlight(NOTE, arrow.text!)?.exact).toBe('Café owners, fishermen and retired teachers all described the same sequence: the warning that');
+    // Each in the source as a reader reads it, where the Devices feature then places it as a highlight is (0196, step 10).
+    expect(readable(NOTE).text).toContain(readableQuote(note.text!).slice(0, 60));
+    expect(readable(NOTE).text).toContain(readableQuote(arrow.text!));
   });
 
   it('says only what ink was near where it is far from any text, and nothing on a page with none', async () => {

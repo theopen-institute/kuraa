@@ -171,16 +171,16 @@ async function keepInWorkspace() {
 
 <style>
 .note-window { display: flex; flex-direction: column; width: min(760px, 92vw); height: min(80vh, 900px); }
-.note-head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px 8px; border-bottom: 1px solid var(--border); }
+.note-head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-14) var(--sp-18) var(--sp-8); border-bottom: 1px solid var(--border); }
 .note-title { flex: 1; min-width: 0; }
-.note-title h2 { margin: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note-title p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.note-title h2 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-title p { margin: 2px 0 0; font-size: var(--fs-12); color: var(--muted); }
 .note-in { color: var(--accent); }
-.note-state { font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 3px; }
+.note-state { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; padding-top: var(--sp-3); }
 .note-state-conflict, .note-state-not-sent { color: var(--warn, #b45309); }
-.note-close { border: 0; background: none; font-size: 20px; line-height: 1; padding: 0 2px; color: var(--muted); }
-.note-warn { margin: 6px 18px 0; font-size: 12px; color: var(--warn, #b45309); }
-.note-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 18px; }
+.note-close { border: 0; background: none; font-size: var(--fs-20); line-height: 1; padding: 0 var(--sp-2); color: var(--muted); }
+.note-warn { margin: 6px 18px 0; font-size: var(--fs-12); color: var(--warn, #b45309); }
+.note-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-8) var(--sp-18); }
 .note-body .prose { min-height: 100%; outline: none; }
-.note-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 18px 12px; border-top: 1px solid var(--border); }
+.note-foot { display: flex; justify-content: flex-end; gap: var(--sp-8); padding: var(--sp-8) var(--sp-18) var(--sp-12); border-top: 1px solid var(--border); }
 </style>

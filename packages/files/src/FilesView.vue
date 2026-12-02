@@ -624,8 +624,8 @@ revealFolderOf(selected.value);
 .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
 .tree li { position: relative; }
 .tree-row {
-  display: flex; width: 100%; gap: 6px; text-align: left; border: 0; border-radius: 0;
-  padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  display: flex; width: 100%; gap: var(--sp-6); text-align: left; border: 0; border-radius: 0;
+  padding: var(--sp-3) var(--sp-8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
 .tree [role='treeitem'] { outline: none; }
 .tree [role='treeitem']:focus-visible > .tree-row, .tree [role='treeitem']:focus-visible > .tree-dir-row { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -653,7 +653,7 @@ revealFolderOf(selected.value);
 /* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */
 .tree-dir.shown > .tree-dir-row { background: var(--selected); }
 .tree-dir.shown > .tree-dir-row .tree-folder { color: var(--text); font-weight: 600; }
-.tree-fold { display: inline-flex; align-items: center; border-radius: 3px; }
+.tree-fold { display: inline-flex; align-items: center; border-radius: var(--r-3); }
 .tree-fold:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .tree-file.untyped > .tree-row { color: var(--muted); }
 .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -665,7 +665,7 @@ revealFolderOf(selected.value);
 .tree .dragging { opacity: 0.45; }
 /* Where a dragged row would land (0093): a line at the row's edge, from its indent. */
 .tree li.drop-before::before, .tree li.drop-after::after {
-  content: ''; position: absolute; left: var(--drop-indent, 8px); right: 4px; height: 2px; border-radius: 1px;
+  content: ''; position: absolute; left: var(--drop-indent, 8px); right: 4px; height: 2px; border-radius: var(--r-1);
   background: var(--accent); pointer-events: none; z-index: 1;
 }
 .tree li.drop-before::before { top: -1px; }
@@ -677,5 +677,5 @@ revealFolderOf(selected.value);
 .tree-file.muted > .tree-row .tree-name, .tree-dir.muted > .tree-dir-row .tree-name { opacity: 0.5; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .tree [draggable='true'] { cursor: grab; }
 /* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
-.tree-conflict { margin-left: 4px; color: var(--warn); font-size: 11px; cursor: pointer; text-decoration: underline dotted; }
+.tree-conflict { margin-left: 4px; color: var(--warn); font-size: var(--fs-11); cursor: pointer; text-decoration: underline dotted; }
 .tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }</style>

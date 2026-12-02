@@ -214,6 +214,13 @@ jobs:
             node apps/tauri/scripts/smoke.mjs
           fi
 
+      # Whether copies of the last release take this one's code alone, or the whole app and for what in the shell
+      # (shell-changes.mjs, 0223): in the run's summary, never failing the release.
+      - name: Code alone, or the whole app
+        continue-on-error: true
+        shell: bash
+        run: node apps/tauri/scripts/shell-changes.mjs ${{ matrix.target }}
+
       # The downloads, for the draft; and this platform's parts of what the release says to installed copies
       # (updater-manifest.mjs), for the manifests job to merge: latest.json (the Tauri app's updater) and the .yml
       # files copies of the Electron app read, which name these same builds (0140).

@@ -12,8 +12,9 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { arch, argv, platform, stdout } from 'node:process';
 
 const RELEASE = 'v2.56.0-2';
@@ -48,13 +49,18 @@ function prune(dir) {
   }
 }
 
+/** Whether `dir` holds the build of git pinned above, as its stamp says: fetched again when that changes. */
+export function fetched(dir) {
+  const stamp = join(dir, '.kuraa-git');
+  return existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === BUILD;
+}
+
 async function fetchGit(target) {
   const known = TARGETS[target];
   if (!known) throw new Error(`Unknown target ${target}. Known: ${Object.keys(TARGETS).join(', ')}`);
   const [name, sha256] = known;
   const dir = join(VENDOR, target);
-  const stamp = join(dir, '.kuraa-git');
-  if (existsSync(stamp)) return stdout.write(`git: ${target} already there\n`);
+  if (fetched(dir)) return stdout.write(`git: ${target} already there\n`);
   const url = `https://github.com/desktop/dugite-native/releases/download/${RELEASE}/${BUILD}-${name}.tar.gz`;
   stdout.write(`git: fetching ${target}\n`);
   const res = await globalThis.fetch(url);
@@ -72,8 +78,10 @@ async function fetchGit(target) {
     rmSync(archive, { force: true });
   }
   prune(dir);
-  writeFileSync(stamp, `${BUILD}\n`);
+  writeFileSync(join(dir, '.kuraa-git'), `${BUILD}\n`);
 }
 
-const targets = argv.slice(2).length ? argv.slice(2) : [`${OS[platform]}-${arch}`];
-for (const t of targets) await fetchGit(t);
+if (argv[1] && import.meta.url === pathToFileURL(resolve(argv[1])).href) {
+  const targets = argv.slice(2).length ? argv.slice(2) : [`${OS[platform]}-${arch}`];
+  for (const t of targets) await fetchGit(t);
+}

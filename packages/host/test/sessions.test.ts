@@ -516,7 +516,10 @@ describe('one leader per session, at random (0077)', () => {
         writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(outside[i]!, `${token}${outside[i]}`));
         git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
         git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
-        await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch(() => undefined);
+        // Not swallowed: a token this test expects that never came in is said, with why (it then fails below).
+        await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main')).catch((e: Error) => {
+          console.error(`BRING ${token.trim()} at ${['ada', 'bee', 'cee'][i]} failed: ${e.stack ?? e.message}`);
+        });
         typed.push(token);
       }
       await sleep(Math.floor(random() * 300));
@@ -527,6 +530,11 @@ describe('one leader per session, at random (0077)', () => {
     const all = ps as Someone[];
     await settled(devices, all, 50_000);
     const text = file(devices[0]!);
+    // A token missing, or there twice: on each device, the commits that added or took it away (git log -S), so whether
+    // it came in at all, and what lost it, can be told from the log.
+    for (const t of typed.filter((t) => count(text, t) !== 1)) {
+      for (const [j, d] of devices.entries()) console.error(`MISSING ${t.trim()} on ${['ada', 'bee', 'cee'][j]}:\n${git(d.dir, 'log', '--all', '--format=%h %p %an %s', `-S${t.trim()}`) || '(no commit added or took it away)'}`);
+    }
     for (const t of typed) expect(count(text, t), t).toBe(1);
     expect(count(text, 'Day one')).toBe(1);
     for (const o of outside) expect(count(text, o)).toBe(1);

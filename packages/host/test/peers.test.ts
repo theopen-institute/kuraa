@@ -26,7 +26,7 @@ import type { HostTimings } from '../src/host.js';
 import type { RunRecord } from '@kuraa/session/model';
 import { hashText } from '@kuraa/kernel';
 import { Git } from '../src/git.js';
-import { Identity, decodeLink, topicsFor } from '../src/peers/identity.js';
+import { Identity, decodeLink, linkProofFor, topicsFor, withoutSecret } from '../src/peers/identity.js';
 import { setKuraaVersion, type PeerNode } from '../src/peers/node.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
 import { dialTcp } from '../src/peers/tcp.js';
@@ -1211,6 +1211,42 @@ describe('invite links', () => {
     // Used up on every device: Bo's device learns it too, and lets no one else in by it.
     await until(async () => (await b.host.peers!.node.identity.revokedLinks()).includes(decodeLink(link).id), 15_000, 'Bo’s device learns it was used');
     await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
+  });
+
+  // The audit of 2026-12: a device joining whose connection was replaced while it was let in had its link for one person
+  // used up, and was let in on the next one silently: it waited for a welcome that never came, then could not join again.
+  it('for one person: welcome a device joining on the connection it has, its first gone while it was let in', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    // Only what it is told is looked at here: the app's part (fetching, rooms) is not.
+    node.events = {};
+    const ticket = await inviteFrom(a);
+    const l = decodeLink(ticket);
+    const signer = crypto.keyPair().publicKey.toString('hex');
+    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)! } as ControlMessage;
+    const key = crypto.keyPair().publicKey.toString('hex');
+    const connection = () => {
+      const said: ControlMessage[] = [];
+      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), close: () => void (link.closed = true) };
+      return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
+    };
+    // Its hello taken, and its connection gone at once.
+    const first = connection();
+    const heard = first.message(hello);
+    first.link.closed = true;
+    await heard;
+    expect(first.link.accepted).toBe(false);
+    // On the one it has now: welcomed.
+    const second = connection();
+    await second.message(hello);
+    expect(second.said.map((m) => m.type)).toContain('welcome');
+    expect(second.link.accepted).toBe(true);
+    // Gone again once let in, before its join came: welcomed again on the next.
+    second.link.closed = true;
+    const third = connection();
+    await third.message(hello);
+    expect(third.said.map((m) => m.type)).toContain('welcome');
+    expect(third.said.map((m) => m.type)).not.toContain('bye');
   });
 
   it('stop working once revoked (on every device) or expired, whichever admin made them', async () => {

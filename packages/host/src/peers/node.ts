@@ -1892,13 +1892,15 @@ export class PeerNode {
     }
     // A device in already, joining again by a link (0099: a server whose join got as far as its join, then stopped,
     // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
-    if (member && same && typeof h.link === 'string' && typeof h.signer === 'string' && !link.accepted) {
-      const others = (await this.identity.members()).filter((x) => x.key !== link.key);
-      link.send({ type: 'welcome', name: this.name, members: others.map((x) => ({ key: x.key, name: x.name })), branch: await this.o.branch(), records: await this.identity.records(), secret: this.ws.secret });
-    }
+    if (member && same && typeof h.link === 'string' && typeof h.signer === 'string' && !link.accepted) await this.welcome(link);
     // Let in by a link here a moment ago, connecting again before its join came (0072).
     const recently = this.letIn.get(link.key);
-    if (!member && same && recently && recently.until > Date.now()) member = { key: link.key, name: recently.name };
+    if (!member && same && recently && recently.until > Date.now()) {
+      member = { key: link.key, name: recently.name };
+      // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
+      // connection it had, replaced meanwhile, so it is welcomed on this one, or it would wait for it in vain (0225).
+      if (typeof h.link === 'string' && typeof h.signer === 'string' && !link.belongs) await this.welcome(link);
+    }
     if (!member) {
       // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
@@ -1921,6 +1923,9 @@ export class PeerNode {
         // no one in by a link from before, which has no key: whoever saw one could be let in by it.
         if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
         if (this.can(this.myKey, 'exposed') && l.grant && !l.grant.linkKey) return { why: 'the link was made by an older kuraa, and a server lets no one in by one: ask for a new link' };
+        // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
+        // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
+        if (link.closed) return { why: 'its connection closed' };
         const name = await this.admit(link.key, h.name ?? 'device');
         if (!name) return { why: 'this device was removed from the workspace' };
         // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
@@ -1935,12 +1940,13 @@ export class PeerNode {
       member = { key: link.key, name };
       await this.refresh();
       this.o.log(`peers: paired with ${name} (${link.key.slice(0, 8)}…), ${how}`);
-      const members = (await this.identity.members()).filter((x) => x.key !== link.key);
-      // With the workspace's secret, which the link no longer carries (0050).
-      link.send({ type: 'welcome', name: this.name, members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.o.branch(), records: await this.identity.records(), secret: this.ws.secret });
+      await this.welcome(link);
       // Not waited for, and so caught: it may still be going when this device closes (its folder gone, say).
       void this.membersChanged(link).catch((e: Error) => this.logUnlessClosing(e));
     }
+    // Its connection closed while it was being let in: not let in on it (it would be counted connected, and never
+    // gone, as its closing came first); a device let in by a link is welcomed on the one it has now (letIn).
+    if (link.closed) return;
     link.accepted = true;
     // Let in: the listener counts it no longer (0121).
     this.settles.get(link.conn)?.();
@@ -1960,6 +1966,12 @@ export class PeerNode {
     this.events.accepted?.(link);
     this.tellPresence();
     this.sayAlso(link);
+  }
+
+  /** Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the link no longer carries (0050). */
+  private async welcome(link: PeerLink): Promise<void> {
+    const members = (await this.identity.members()).filter((x) => x.key !== link.key);
+    link.send({ type: 'welcome', name: this.name, members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.o.branch(), records: await this.identity.records(), secret: this.ws.secret });
   }
 
   /**

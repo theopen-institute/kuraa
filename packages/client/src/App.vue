@@ -2,10 +2,8 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
-import { Selection } from 'prosemirror-state';
-import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { workspacePath, type ShownType } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -16,6 +14,8 @@ import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { usePageAlone } from './pageAlone.js';
+import { useEmbedEditor } from './embedEditor.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -25,7 +25,6 @@ import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
-import EmbeddedEditor from './EmbeddedEditor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -284,52 +283,21 @@ const inspectorPanel = fh.inspectorPanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
-// The page alone (0120): asked by a component (composition mode). All else hidden (style.css), full screen where the
-// platform allows; left by Escape (where nothing else takes it), by leaving full screen, or when no document is open.
-const pageAlone = fh.pageAlone;
-let wentFull = false;
-watch(pageAlone, (on) => {
-  if (on) {
-    wentFull = false;
-    void document.documentElement.requestFullscreen?.().then(() => (wentFull = true), () => undefined);
-    // Writing is what it is for: the page has the focus (the menu it was asked from may have had it). Not given
-    // again where it has it: that would put back a selection the editor has not yet read from a click.
-    void nextTick(() => {
-      const v = editor.value?.view;
-      if (v && !v.hasFocus()) v.focus();
-    });
-  } else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+// The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
+// document is open (pageAlone.ts).
+const { pageAlone } = usePageAlone({
+  pageAlone: fh.pageAlone,
+  setPageAlone: (on) => fh.setPageAlone(on),
+  view: () => editor.value?.view,
+  shown: () => !!path.value && !!type.value,
 });
-function onFullscreen() {
-  if (!document.fullscreenElement && wentFull && pageAlone.value) fh.setPageAlone(false);
-  if (!document.fullscreenElement) wentFull = false;
-}
-function onPageAloneKey(e: KeyboardEvent) {
-  if (!pageAlone.value || e.key !== 'Escape') return;
-  // A menu or a dialog over the page takes Escape first; otherwise it is the page alone's, before the editor's own.
-  if (document.querySelector('dialog[open], [role="menu"], [role="dialog"]')) return;
-  e.preventDefault();
-  e.stopPropagation();
-  fh.setPageAlone(false);
-}
 // Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
 // to its starting page): once everything on the page has had the key.
 function onBackspace(e: KeyboardEvent) {
   if (backspaceGoesBack(e)) e.preventDefault();
 }
-onMounted(() => {
-  document.addEventListener('fullscreenchange', onFullscreen);
-  window.addEventListener('keydown', onPageAloneKey, true);
-  window.addEventListener('keydown', onBackspace);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreen);
-  window.removeEventListener('keydown', onPageAloneKey, true);
-  window.removeEventListener('keydown', onBackspace);
-});
-watch(() => !!path.value && !!type.value, (shown) => {
-  if (!shown) fh.setPageAlone(false);
-});
+onMounted(() => window.addEventListener('keydown', onBackspace));
+onBeforeUnmount(() => window.removeEventListener('keydown', onBackspace));
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
@@ -1574,71 +1542,21 @@ function openLink(href: string, from: string | null = path.value) {
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
-/**
- * A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own editor, embedded
- * (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs, the
- * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
- */
-const appContext = getCurrentInstance()!.appContext;
-function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
-  const id = files.value.find((f) => f.path === p)?.type;
-  const t = id ? registry.value.get(id) : undefined;
-  if (!t) throw new Error(S.editor.cannotEmbed(p));
-  const vnode = h(EmbeddedEditor, {
-    api: api.value,
-    settings: settings.value,
-    path: p,
-    type: t,
-    run: workspace.value?.run ?? null,
-    formatEditor: editorFor(t.id),
-    features: features.value,
-    featureCommands: fh.editorCommands.value,
-    featureItems: fh.menuItems,
-    spelling: props.shell.spelling,
-    // As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules.
-    writableUntilKnown: sharedKnown.value && !sharedWithDevices.value,
-    onGone: (to: string | null) => o?.onGone?.(to),
-    compact: !!o?.compact,
-    onOpenLink: openLink,
-  });
-  vnode.appContext = appContext;
-  render(vnode, element);
-  let gone = false;
-  const view = (): PMView | null => (gone ? null : ((vnode.component?.exposed as { view?: () => PMView | null } | null)?.view?.() ?? null));
-  return {
-    view,
-    focus(at = 'start') {
-      const go = (tries: number) => {
-        if (gone) return;
-        const v = view();
-        if (!v) {
-          if (tries < 400) setTimeout(() => go(tries + 1), 25);
-          return;
-        }
-        // Its start is its title, where the page shows one (0055).
-        const title = at === 'start' ? v.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') : null;
-        if (title) {
-          title.focus();
-          const r = document.createRange();
-          r.setStart(title, 0);
-          r.collapse(true);
-          window.getSelection()?.removeAllRanges();
-          window.getSelection()?.addRange(r);
-          title.scrollIntoView({ block: 'nearest' });
-          return;
-        }
-        v.dispatch(v.state.tr.setSelection(at === 'start' ? Selection.atStart(v.state.doc) : Selection.atEnd(v.state.doc)).scrollIntoView());
-        v.focus();
-      };
-      go(0);
-    },
-    destroy() {
-      if (gone) return;
-      gone = true;
-      render(null, element);
-    },
-  };
-}
+// A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own, embedded (embedEditor.ts).
+const { mountEmbedded } = useEmbedEditor({
+  api: () => api.value,
+  settings: () => settings.value,
+  fileType: (p) => files.value.find((f) => f.path === p)?.type,
+  registry: () => registry.value,
+  run: () => workspace.value?.run ?? null,
+  formatEditor: editorFor,
+  features: () => features.value,
+  featureCommands: () => fh.editorCommands.value,
+  featureItems: fh.menuItems,
+  spelling: () => props.shell.spelling,
+  writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
+  openLink,
+});
 
 /** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */
 const syncing = ref(false);

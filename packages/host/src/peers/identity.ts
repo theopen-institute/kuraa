@@ -16,13 +16,13 @@
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
 import { createHash, randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { reservedName } from '../files.js';
+import { makeFolderIn, reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
@@ -231,9 +231,9 @@ export class Identity {
     await this.write((g) => g.setSetting('kuraa.devicename', remoteName(name)));
   }
 
-  /** This device's key pair, made the first time it is asked for (keys.ts). */
+  /** This device's key pair, made the first time it is asked for (keys.ts): never where the workspace is gone (0151). */
   deviceKey(): Promise<KeyPair> {
-    return keptKey(join(this.stateDir, 'device.json'));
+    return keptKey(join(this.stateDir, 'device.json'), { parents: false });
   }
 
   /** The devices in the workspace, this one aside (0072): as the records say, each by its remote's name. */
@@ -569,7 +569,7 @@ export class Identity {
   }
 
   private async writeRecords(list: MemberRecord[]): Promise<void> {
-    await mkdir(this.stateDir, { recursive: true });
+    await makeFolderIn(this.stateDir);
     // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
     await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
     // As written: not read again (each record's signatures checked) until another process changes the file.
@@ -1692,7 +1692,7 @@ export class Identity {
     const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash), key.secretKey).toString('hex');
     const list = await this.links();
     list.push({ id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) });
-    await mkdir(this.stateDir, { recursive: true });
+    await makeFolderIn(this.stateDir);
     await writePrivate(this.linksFile, JSON.stringify(list));
     await this.decide('link', id, { topic, expires });
     return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
@@ -1878,7 +1878,7 @@ export class Identity {
   }
 
   async setJoinedLink(link: string): Promise<void> {
-    await mkdir(this.stateDir, { recursive: true });
+    await makeFolderIn(this.stateDir);
     await writeFile(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
   }
 }

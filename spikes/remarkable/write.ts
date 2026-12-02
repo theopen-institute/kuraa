@@ -32,7 +32,6 @@ const PDF = { name: 'Write test PDF', dir: join(FIX, 'field-note'), id: '554d7af
 /** Kuraa's author, as `.content` names it; the page files hold the same 16 bytes with the first three fields swapped. */
 const KURAA_UUID = '4b757261-6100-4a5e-9c0d-3a7f1e2b5c61';
 const KURAA_AUTHOR = 2;
-const DPI = 229;
 const log = (...a: unknown[]) => console.log(...a);
 
 const swapGuid = (u: string) => {

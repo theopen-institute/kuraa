@@ -10,7 +10,8 @@ export { countWords, liveWords, proseWords, targetOf, wordChange } from './words
 export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { folderName, pathForTitle, slugify } from './filenames.js';
-export { fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
+export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
+export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
 export { readable, readableQuote } from './readable.js';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
@@ -259,6 +260,17 @@ export interface DocumentHeaderFields {
    * read as fields, rather than write over it.
    */
   write(text: string, fields: Record<string, unknown>): string;
+  /**
+   * The text after its header: the header, and the blank lines after it, taken away; the whole text where it has
+   * none. Never throws. For what keeps a document's body in step with something outside it (a note in a reference
+   * library, a notebook on a device) and leaves its header alone. @since 1.3 (the format contract)
+   */
+  body?(text: string): string;
+  /**
+   * The text with this body after its header, the header kept as it was, a blank line between; the body alone where
+   * there is no header. Never throws. @since 1.3 (the format contract)
+   */
+  withBody?(text: string, body: string): string;
 }
 
 export class TypeRegistry {

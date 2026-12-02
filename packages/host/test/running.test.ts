@@ -29,6 +29,7 @@ function setup(o: {
   /** Told of each run as it reaches its session, with a way to end that session as a process that dies would. */
   running?: (code: string, end: (why: string) => void) => void;
   madeFrom?: (path: string) => Promise<MadeFrom>;
+  settleMs?: number;
 } = {}) {
   const opened: Opened[] = [];
   const engine: Engine = {
@@ -64,7 +65,7 @@ function setup(o: {
     components: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map() },
     options: { engines: ['fake'], ...o.options },
     broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
-    hidden: o.hidden, madeFrom: o.madeFrom,
+    hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs,
   });
   runners.push(runner);
   const by = { name: 'Ada', email: '', color: '#000' };
@@ -301,5 +302,26 @@ describe('an interrupt', () => {
     answer({} as MadeFrom);
     expect((await t.finished(record)).state).toBe('cancelled');
     expect(t.opened[0]!.ran).toEqual([]);
+  });
+});
+
+describe('a run its engine never finishes', () => {
+  const hang = (code: string) => (code === 'hang' ? new Promise<void>(() => undefined) : Promise.resolve());
+  const gaveUp = { state: 'failed', outputs: [{ type: 'error', text: 'Its session stopped, and the engine never said how this run ended.' }] };
+
+  it('is given up a while after its session is stopped, and the document runs again (0136)', async () => {
+    const t = setup({ settleMs: 50, reply: hang });
+    const hung = t.run('hang');
+    await until(() => !!t.opened[0]?.ran.includes('hang'));
+    await t.runner.restart('doc.Rmd');
+    expect(await t.finished(hung)).toMatchObject(gaveUp);
+    expect((await t.finished(t.run('next'))).state).toBe('done');
+  });
+
+  it('is given up a while after its session has ended by itself (0136)', async () => {
+    const t = setup({ settleMs: 50, reply: hang, running: (code, end) => void (code === 'hang' && setTimeout(() => end('It crashed.'), 10)) });
+    expect(await t.finished(t.run('hang'))).toMatchObject(gaveUp);
+    expect((await t.finished(t.run('next'))).state).toBe('done');
+    expect(t.opened).toHaveLength(2);
   });
 });

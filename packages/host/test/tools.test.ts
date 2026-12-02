@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DATA_MARKER, startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
-import type { ToolInfo } from '../src/tools.js';
+import { PassThrough } from 'node:stream';
+import { DEFAULT_POLICY, type Environment, type Tool } from '@kuraa/run-kit';
+import { ToolStore, type ToolInfo } from '../src/tools.js';
 
 const TOOLS = join(import.meta.dirname, 'fixtures/tools.mjs');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -252,5 +254,43 @@ describe('tools', () => {
     expect(readdirSync(data)).toEqual([]);
     // Documents still render, offering the download again.
     expect((await render(api, 'latex.md')).needs).toMatchObject({ tool: 'fakepdf' });
+  });
+});
+
+describe('an install', () => {
+  it('is stopped as the host closes: its installer is told while it starts, and ended once it runs (0045)', async () => {
+    let killed = false;
+    let told: AbortSignal | undefined;
+    let started!: () => void;
+    const starting = new Promise<void>((r) => (started = r));
+    const environment: Environment = {
+      id: 'stuck', label: 'stuck', sandboxed: true, check: async () => ({ available: true, message: '' }),
+      async start(req) {
+        told = req.signal;
+        const [stdout, stderr] = [new PassThrough(), new PassThrough()];
+        let exit!: (v: { code: number | null; signal: string | null }) => void;
+        const exited = new Promise<{ code: number | null; signal: string | null }>((r) => (exit = r));
+        started();
+        const view = { workspace: '/work', scratch: req.scratch, files: req.files, inside: (p: string) => p, outside: (p: string) => p };
+        // An installer that never finishes by itself.
+        return { stdin: new PassThrough(), stdout, stderr, view, interrupt() {}, kill() {
+          killed = true;
+          stdout.end();
+          stderr.end();
+          exit({ code: null, signal: 'SIGKILL' });
+        }, exited };
+      },
+    };
+    const tool: Tool = {
+      id: 'stuck-tool', label: 'Stuck', description: '', version: '1', downloadBytes: 1, architectures: ['x86_64'], inside: '/opt/stuck', path: () => [],
+      installer: { image: { containerfile: 'FROM x\n' }, files: {}, install: () => ({ argv: ['install'] }) },
+    };
+    const closing = new AbortController();
+    const done = ToolStore.at(temp('data')).install(tool, { environment, options: undefined, policy: DEFAULT_POLICY, arch: 'x86_64', log: () => undefined, signal: closing.signal });
+    await starting;
+    expect(told).toBe(closing.signal);
+    closing.abort();
+    expect(await done).toMatchObject({ ok: false, message: 'Stuck could not be downloaded: it was stopped: this host is closing.' });
+    expect(killed).toBe(true);
   });
 });

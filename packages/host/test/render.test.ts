@@ -248,7 +248,7 @@ describe('renders at once', () => {
     const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
     const renders = new Renders({
       root: dir, stateDir: join(dir, '.state'), runner, flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
-      compile: async () => 'no', read: async () => null, log: () => undefined,
+      compile: async () => 'no', read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}),
     });
     closing.push(renders);
     return renders;
@@ -287,5 +287,20 @@ describe('renders at once', () => {
     release();
     for (const s of started) expect((await s.done).state).toBe('done');
     expect(most).toBe(2);
+  });
+
+  it('one whose renderer never finishes is given up a while past its time limit, stopped, and the document renders again (0106)', async () => {
+    let first = true;
+    let stopped = false;
+    const renders = setup(async (ctx) => {
+      if (!first) return made(ctx);
+      first = false;
+      ctx.signal.addEventListener('abort', () => (stopped = true));
+      return new Promise<RenderResult>(() => undefined);
+    }, { timeLimitMs: 20, graceMs: 20 });
+    const hung = await renders.render('a.md', 'html', null);
+    expect(await hung.done).toMatchObject({ state: 'failed', message: 'The render did not finish in time (20 ms, the most this host allows), and was given up.' });
+    expect(stopped).toBe(true);
+    expect((await (await renders.render('a.md', 'html', null)).done).state).toBe('done');
   });
 });

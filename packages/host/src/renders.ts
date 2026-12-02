@@ -45,6 +45,15 @@ const MAX_REPAIRS = 4;
 const MAX_OUTPUT = 256 * 1024 * 1024;
 /** The most of a render's log kept and sent. */
 const MAX_LOG = 200_000;
+/** How long past its time limit a render is given before it is given up (backstop()). */
+const GRACE_MS = 60_000;
+/**
+ * What a render where code runs may take besides (backstop()), which its time limit does not count: building the
+ * environment (Podman's limit is an hour) and adding to its tools (tools.ts': half an hour).
+ */
+const BUILDING_MS = 90 * 60_000;
+/** A length of time, as people read it. */
+const span = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 120_000 ? `${Math.round(ms / 1000)} seconds` : `${Math.round(ms / 60_000)} minutes`);
 /** The most renders with no environment (0107) at once on a host: each a worker in the host's process, with pandoc's memory. */
 const STANDALONE_RENDERS = 2;
 
@@ -208,6 +217,8 @@ export class Renders {
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
     drawings?: Drawings;
     log(m: string): void;
+    /** How long past its time limit a render is given before it is given up (default GRACE_MS; the tests' is shorter). */
+    graceMs?: number;
   }) {}
 
   /**
@@ -484,23 +495,25 @@ export class Renders {
       else if ('alone' in route) {
         // Rendered with no environment (0107): given what it reads, as the host lets it have it.
         const r = route.alone;
-        result = await r.render({
+        result = await this.backstop(0, (signal) => r.render({
           scratch,
           workspace: this.o.root,
           read: (file) => this.o.read(asRendered(path), file),
           timeLimitMs: this.o.runner.renderTimeLimitMs,
-          signal: this.closing.signal,
+          signal,
           log: (m) => this.o.log(`${r.id} render: ${m}`),
           status: progress,
-        }, { input, format, ...extra });
+        }, { input, format, ...extra }));
       } else {
         const found = route.engine;
         tools = this.o.runner.renderTools(person && person.email ? person : null, progress);
         const added: string[] = [];
         for (let round = 0; ; round++) {
-          const ctx = await this.o.runner.renderContext(found.engine, scratch, this.closing.signal, progress, tools, asRendered(path));
-          result = await found.renderer.render(ctx, { input: round ? await prepare() : input, format, ...extra });
-          if (result.ok || round >= MAX_REPAIRS || this.closing.signal.aborted) break;
+          const from = round ? await prepare() : input;
+          const used = tools;
+          const made = await this.backstop(BUILDING_MS, async (signal) => found.renderer.render(await this.o.runner.renderContext(found.engine, scratch, signal, progress, used, asRendered(path)), { input: from, format, ...extra }));
+          result = made;
+          if (made.ok || made.givenUp || round >= MAX_REPAIRS || this.closing.signal.aborted) break;
           // Parts its tools lacked (LaTeX packages): added, then rendered again.
           const repair = await tools.repair(result.log);
           if (!repair) break;
@@ -542,6 +555,30 @@ export class Renders {
       state.progress = null;
       state.finishedAt = new Date().toISOString();
       await emptyDir(scratch).catch(() => undefined);
+    }
+  }
+
+  /**
+   * A renderer's render, given up if it has not finished a while past the host's time limit (0106): the contract asks
+   * a renderer to stop at the limit, and one that does not, or never settles, keeps no document's renders waiting for
+   * ever. The signal it was given is aborted then, to end what it started. `beyond`: what may take longer besides
+   * (building an environment and adding to tools, where code runs, which the limit does not count).
+   */
+  private async backstop(beyond: number, render: (signal: AbortSignal) => Promise<RenderResult>): Promise<RenderResult & { givenUp?: true }> {
+    const limit = this.o.runner.renderTimeLimitMs;
+    const stop = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const givenUp = new Promise<RenderResult & { givenUp: true }>((resolve) => {
+      timer = setTimeout(() => {
+        stop.abort();
+        resolve({ ok: false, message: `The render did not finish in time (${span(limit)}, the most this host allows), and was given up.`, log: '', givenUp: true });
+      }, limit + (this.o.graceMs ?? GRACE_MS) + beyond);
+      timer.unref();
+    });
+    try {
+      return await Promise.race([render(AbortSignal.any([this.closing.signal, stop.signal])), givenUp]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

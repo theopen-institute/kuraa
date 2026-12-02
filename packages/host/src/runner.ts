@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import {
   DEFAULT_POLICY, emptiedDir, parseSize, readWorkspaceFile, writeWorkspaceFile,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
-  type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent,
+  type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent, type RunResult,
   type RendererDownload, type Tool, type ToolUse,
 } from '@kuraa/run-kit';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
@@ -138,6 +138,8 @@ export const DEFAULT_MAX_SESSIONS = 8;
 const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
 const MAX_STEPS = 1000;
+/** How long an engine has, once a session has stopped or ended, to say how the run it was given ended (settled()). */
+const SETTLE_MS = 15_000;
 
 /** A run waiting for its turn, or running. */
 interface Job {
@@ -173,6 +175,8 @@ interface Session {
   opened: Promise<EngineSession>;
   /** Restarted, stopped or ended: no longer the document's session, and not to be opened. */
   dropped: boolean;
+  /** Told once it is dropped (drop()). */
+  whenGone: Set<() => void>;
   /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
   hide: string[] | null;
   /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
@@ -222,6 +226,8 @@ export class Runner {
     commit: (paths: string[], message: string, by: PresenceUser | null) => Promise<void>;
     log: (m: string) => void;
     idleMs?: number;
+    /** How long an engine has to settle a run once its session has stopped (default SETTLE_MS; the tests' is shorter). */
+    settleMs?: number;
     /** Workspace files code run for a document must not see (0066: files not everyone who reads the document reads). */
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
@@ -523,6 +529,7 @@ export class Runner {
       policy: this.policy({}),
       arch: arch ?? null,
       log: (m) => this.o.log(`tools: ${m}`),
+      signal: this.closing.signal,
     };
   }
 
@@ -869,15 +876,45 @@ export class Runner {
   private forget(s: Session, state: 'stopped' | 'failed', why: string | null): boolean {
     if (this.sessions.get(s.key) !== s) return false;
     this.sessions.delete(s.key);
-    s.dropped = true;
+    this.drop(s);
     s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message: why, id: null, steps: [] };
     this.o.broadcast(s.path, { type: 'run-session', session: s.info });
     return true;
   }
 
+  /** No longer the document's session, nor to be opened: a run waiting on its engine is told (settled()). */
+  private drop(s: Session): void {
+    if (s.dropped) return;
+    s.dropped = true;
+    for (const fn of s.whenGone) fn();
+    s.whenGone.clear();
+  }
+
+  /**
+   * A run's result as its engine gives it; or, if its session has been stopped or has ended and the engine has still
+   * not said how the run ended a while later, an error saying so. The contract asks an engine to settle a run as its
+   * session stops (run-kit's EngineSession.run); one that does not leaves no document's runs waiting for ever (0136).
+   */
+  private settled(s: Session, run: Promise<RunResult>): Promise<RunResult> {
+    return new Promise((resolve, reject) => {
+      let timer: NodeJS.Timeout | undefined;
+      const gone = () => {
+        timer = setTimeout(() => reject(new Error('Its session stopped, and the engine never said how this run ended.')), this.o.settleMs ?? SETTLE_MS);
+        timer.unref();
+      };
+      const over = () => {
+        clearTimeout(timer);
+        s.whenGone.delete(gone);
+      };
+      if (s.dropped) gone();
+      else s.whenGone.add(gone);
+      run.then((r) => (over(), resolve(r)), (e: unknown) => (over(), reject(e)));
+    });
+  }
+
   /** Stop a session's process, even one still opening (it then never starts). */
   private stopSession(s: Session): Promise<void> {
-    s.dropped = true;
+    this.drop(s);
     return s.session ? s.session.stop().catch((e: Error) => this.o.log(`could not stop ${s.engine.id} (${s.path}): ${e.message}`)) : Promise.resolve();
   }
 
@@ -912,7 +949,7 @@ export class Runner {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -1076,7 +1113,7 @@ export class Runner {
     this.setInfo(s, 'busy');
     job.reached = true;
     try {
-      const result = await session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) });
+      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) }));
       record.outputs = tidy(result.outputs);
       if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
       record.state = result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';

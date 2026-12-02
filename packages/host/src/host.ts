@@ -15,7 +15,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError } from './errors.js';
-import { isFolder, present, readNoFollow, readText, spelledOnDisk, writeAtomic } from './files.js';
+import { isFolder, readNoFollow, readText, spelledOnDisk, writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache, type Unsaved } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
@@ -52,6 +52,7 @@ import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
+import { RoomClosing } from './room-closing.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -185,9 +186,6 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-/** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
-const CLOSING_TRIES = 3;
-
 /** Rooms kept warm with nobody in them, at most (Host.scheduleDrop). */
 const MAX_IDLE_ROOMS = 24;
 
@@ -247,7 +245,7 @@ export class Host {
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.records.at(branch, path),
     current: (rec) => this.current(rec),
-    closeGone: (rec, to) => this.closeGone(rec, to),
+    closeGone: (rec, to) => this.closing.closeGone(rec, to),
     checkOutside: (rec) => this.outside.checkOutside(rec),
     unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
     policyTrailer: () => this.commits.policyTrailer(),
@@ -278,6 +276,19 @@ export class Host {
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
+  /** Rooms closed for good, their file gone (room-closing.ts): given the host, and these of its own. */
+  private readonly closing: RoomClosing = new RoomClosing(this, {
+    rooms: () => this.records,
+    relay: () => this.relay,
+    current: (rec) => this.current(rec),
+    broadcast: (rec, message) => this.broadcast(rec, message),
+    unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
+    removeUnsaved: (key) => this.roomCache.removeUnsaved(key),
+    discardUnsaved: (key) => this.roomCache.discardUnsaved(key),
+    setAsideInSpace: (path, space, bytes, by) => this.spaceMoves.setAsideInSpace(path, space, bytes, by),
+    addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
+    takenByCommit: (path) => this.integrator.takenByCommit(path),
+  });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
     rooms: () => this.records,
@@ -285,8 +296,8 @@ export class Host {
     current: (rec) => this.current(rec),
     broadcast: (rec, message) => this.broadcast(rec, message),
     roomHere: (path) => this.roomHere(path),
-    folderGone: (rec) => this.folderGone(rec),
-    closeGone: (rec, to) => this.closeGone(rec, to),
+    folderGone: (rec) => this.closing.folderGone(rec),
+    closeGone: (rec, to) => this.closing.closeGone(rec, to),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
   });
   /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
@@ -1155,7 +1166,7 @@ export class Host {
     }
     // Opened for a space's readers, its file read by others now: what it holds is kept in that space, never written here.
     const space = this.reads.widened(rec);
-    if (space) return this.keepAside(rec, space);
+    if (space) return this.closing.keepAside(rec, space);
     let abs: string;
     let disk: Buffer | null;
     try {
@@ -1166,7 +1177,7 @@ export class Host {
       throw e;
     }
     // Its folder renamed or deleted outside the app: the file is gone, not to be made again there (folderGone).
-    if (!disk && !rec.draft && !isFolder(dirname(abs))) return this.folderGone(rec);
+    if (!disk && !rec.draft && !isFolder(dirname(abs))) return this.closing.folderGone(rec);
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
       // Changed outside the app since it was last seen: merged in first (applyOutside writes the result).
@@ -1268,7 +1279,7 @@ export class Host {
     // Opened for a space's readers, its file read by others now: never committed for them (keepAside).
     const space = st.branch === rec.branch ? this.reads.widened(rec) : null;
     if (space) {
-      await this.keepAside(rec, space);
+      await this.closing.keepAside(rec, space);
       return null;
     }
     stopTimers(rec, ['commit', 'max', 'retry']);
@@ -1287,7 +1298,7 @@ export class Host {
     try {
       // Written and not committed, its folder since renamed or deleted outside the app: no commit of its file taken away.
       if (st.branch === rec.branch && rec.uncommitted && !rec.draft && !isFolder(dirname(this.resolvePath(rec.path)))) {
-        await this.folderGone(rec);
+        await this.closing.folderGone(rec);
         return null;
       }
       if (st.branch === rec.branch) {
@@ -1316,7 +1327,7 @@ export class Host {
             rec.dirty = false;
             return null;
           }
-          await this.branchGone(rec, now);
+          await this.closing.branchGone(rec, now);
           return null;
         }
         if (text === undefined) {
@@ -1358,100 +1369,6 @@ export class Host {
     // The devices in the session (and any other with the file open) hear of it: the next to lead builds on it.
     if (rec.session) this.peers?.rooms.committed(rec.room);
     return committed;
-  }
-
-  /**
-   * A room's branch deleted outside the app while the room held what is not on it: that text kept on the branch
-   * checked out, beside where the file was (`draft.from-feature.md`), the room closed and its people sent there.
-   * Nothing is lost, and nothing waits for a branch that will not come back. Call inside serial().
-   */
-  private async branchGone(rec: RoomRecord, text: string): Promise<void> {
-    const aside = await this.keepBeside(rec, text, rec.path, `from-${rec.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
-    // This person's own files written from it (0082) are the branch checked out's again: put back as it has them.
-    for (const c of rec.companions) {
-      if (await this.git.has(`HEAD:${c}`)) await this.git.checkoutFiles('HEAD', [c]);
-      else await this.features.removeOwn(c);
-    }
-    rec.companions.clear();
-    // Nothing of it left to keep for the next start (a room let go of keeps what it holds dirty: drop).
-    rec.dirty = rec.uncommitted = false;
-    await this.roomCache.unmarkWritten(rec);
-    await this.roomCache.removeUnsaved(rec.key);
-    this.log(`the branch ${rec.branch} is gone: what ${rec.path}'s room held on it is kept as ${aside}, and the room is closed`);
-    this.closeGone(rec, aside);
-  }
-
-  /**
-   * A room's file gone with its folder (renamed or deleted in another program, or by a commit), which the watcher may
-   * not have said of the file: as a file renamed or deleted (closeGone), never a save failing again and again, nor its
-   * folder made again. Where it went, where that is known (a commit's rename, or the file as last written under its name
-   * in a folder no commit has: movedOutside), its people go, and what the room held is written there; else what it held
-   * is kept in the nearest folder of it still there (keepBeside). Call inside serial().
-   */
-  private async folderGone(rec: RoomRecord): Promise<void> {
-    const text = rec.type.serialize(this.current(rec), rec.previous);
-    let to = (await this.integrator.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
-    if (rec.dirty || rec.uncommitted || text !== rec.previous.text) {
-      let there: Buffer | null = null;
-      try {
-        there = to ? await readNoFollow(this.resolvePath(to)) : null;
-      } catch { /* not there, or not to be read */ }
-      // Only over the file as this room last wrote it (moved): anything else there is someone's, and kept.
-      if (to && there && blobId(there) === rec.lastHash) {
-        if (text !== rec.previous.text) await writeAtomic(this.resolvePath(to), text);
-      } else to = await this.keepBeside(rec, text, to ?? rec.path, 'unsaved');
-    }
-    // Nothing of it left to keep for the next start: it is where it went, or beside.
-    rec.dirty = rec.uncommitted = false;
-    await this.roomCache.unmarkWritten(rec);
-    await this.roomCache.removeUnsaved(rec.key);
-    this.log(`${rec.path} is gone with its folder: its room is closed${to ? `, what it held at ${to}` : ''}`);
-    this.closeGone(rec, to);
-  }
-
-  /** Where a room's file went in another program, if that can be told: a file of its name, as the room last wrote it, in no commit. */
-  private async movedOutside(rec: RoomRecord): Promise<string | null> {
-    const name = basename(rec.path);
-    for (const p of new Set(await this.git.files({ others: true }))) {
-      if (!p || p === rec.path || basename(p) !== name) continue;
-      if (await this.git.has(`HEAD:${p}`)) continue;
-      try {
-        if (blobId(await readNoFollow(this.resolvePath(p))) === rec.lastHash) return p;
-      } catch { /* gone, or not to be read */ }
-    }
-    return null;
-  }
-
-  /**
-   * Keep text a room holds that cannot go to its file (its branch deleted, its folder gone) as a file of its own,
-   * beside where the file was (`notes.<tag>.md`, `notes.<tag>-2.md` where that is taken), in the nearest folder of it
-   * still there, on the branch checked out: into the space the room was opened for, where it was one (0066), never
-   * for more readers; else left for whoever keeps it to commit, as an outside version kept beside is (0037). Its
-   * path. Call inside serial().
-   */
-  private async keepBeside(rec: RoomRecord, text: string, near: string, tag: string): Promise<string> {
-    let folder = dirname(near);
-    while (folder !== '.' && !isFolder(this.resolvePath(folder, { link: 'self' }))) folder = dirname(folder);
-    const name = basename(near);
-    const dot = name.lastIndexOf('.');
-    const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
-    const named = (n: number) => `${folder === '.' ? '' : `${folder}/`}${stem}.${tag}${n > 1 ? `-${n}` : ''}${ext}`;
-    const taken = async (p: string) => present(this.resolvePath(p, { link: 'self' })) || !!this.spaces?.spaceOf(p) || (await this.git.has(`HEAD:${p}`));
-    let aside = named(1);
-    for (let n = 2; await taken(aside); n++) aside = named(n);
-    const abs = this.resolvePath(aside);
-    await writeAtomic(abs, text);
-    if (rec.openedIn && this.spaces) {
-      try {
-        await this.commitIntoSpace(rec.openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
-      } catch (e) {
-        // Never left where plain git would commit it for everyone: kept in the room, and tried again.
-        await rm(abs, { force: true });
-        throw e;
-      }
-    }
-    this.filesChanged([aside], { rooms: true });
-    return aside;
   }
 
   /**
@@ -2156,20 +2073,6 @@ export class Host {
     });
   }
 
-  /**
-   * What a room opened for a space's readers holds, its file now read by others (widened): kept in that space beside
-   * the file (setAsideInSpace), never written to the file or committed for others; the room closed, and its people
-   * sent there (they carry what they had not sent yet). Call inside serial().
-   */
-  private async keepAside(rec: RoomRecord, space: string): Promise<void> {
-    const text = rec.type.serialize(this.current(rec), rec.previous);
-    const own = await this.spaceMoves.addedBy('HEAD', rec.path);
-    const aside = await this.spaceMoves.setAsideInSpace(rec.path, space, Buffer.from(text, 'utf8'), own ?? space);
-    await this.roomCache.unmarkWritten(rec);
-    this.log(`${rec.path} is read by others now than when its room was opened: what the room held kept for its readers as ${aside}`);
-    this.closeGone(rec, aside);
-  }
-
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
   listFiles(): Promise<string[]> {
     return this.files.listFiles();
@@ -2267,73 +2170,14 @@ export class Host {
     return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
   }
 
-  /**
-   * Close a file's room and forget its cache (before a rename or delete): saved
-   * first, and whoever has it open is told where it went (`to`, null if deleted).
-   */
-  async dropRoom(path: string, to: string | null = null): Promise<void> {
-    const key = recordKey(await this.branchName(), path);
-    const rec = this.records.get(key);
-    if (rec) {
-      // Written and committed until the file holds all the room does (0136): a commit is several git commands
-      // long, and what was typed during the one before the room closed was in neither the file nor any room after.
-      // Someone who goes on typing is moved on first (told, and let go of), so that it ends; what the host has of
-      // theirs is then written, and what it has not their page carries to the file's new room.
-      let told = false;
-      for (let tries = 1; ; tries++) {
-        await this.flushNow(rec);
-        await this.commitNow(rec);
-        // Nothing is waited for between this look and the room's closing.
-        if (told || !this.holdsUnwritten(rec)) break;
-        if (tries >= CLOSING_TRIES) {
-          this.tellGone(rec, to);
-          told = true;
-          rec.dirty = true;
-        }
-      }
-      this.closeGone(rec, to, told);
-    }
-    await this.roomCache.discardUnsaved(key);
-  }
-
-  /**
-   * Whether a room this device writes holds something its file does not: edits said to the host (`dirty`),
-   * or in the room's document a moment before they are said (the relay says so after it has taken them).
-   */
-  private holdsUnwritten(rec: RoomRecord): boolean {
-    if (!leads(rec)) return false;
-    return rec.dirty || rec.type.serialize(this.current(rec), rec.previous) !== rec.previous.text;
-  }
-
-  /** Tell a room's people its file is gone (renamed to `to`, or deleted), and let go of them: nothing more comes from them. */
-  private tellGone(rec: RoomRecord, to: string | null): void {
-    this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
-    this.relay.closeRoom(rec.room);
+  /** Close a file's room and forget its cache (before a rename or delete): saved first, its people told where it went (room-closing.ts). */
+  dropRoom(path: string, to: string | null = null): Promise<void> {
+    return this.closing.dropRoom(path, to);
   }
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
-  async dropRoomsUnder(folder: string, to: string | null = null): Promise<void> {
-    const prefix = `${folder.replace(/\/+$/, '')}/`;
-    const paths = [...new Set([...this.records.values()].map((r) => r.path).filter((p) => p.startsWith(prefix)))];
-    for (const p of paths) await this.dropRoom(p, to === null ? null : `${to.replace(/\/+$/, '')}/${p.slice(prefix.length)}`);
-  }
-
-  /**
-   * A room whose file is gone (renamed to `to`, or deleted): its people told,
-   * its session left, and the room closed, never written again. Its file must
-   * not come back from it: a room left open would write the old path again on
-   * its next save, and a new file given the old name would join its session.
-   */
-  private closeGone(rec: RoomRecord, to: string | null, told = false): void {
-    if (!told) this.broadcast(rec, { type: 'gone', at: new Date().toISOString(), to });
-    clearTimers(rec);
-    // Its session left here: the other devices are told.
-    if (rec.session) this.peers?.rooms.left(roomKey(rec), rec.baseCommit);
-    if (!told) this.relay.closeRoom(rec.room);
-    // Whatever was set going for it before (a save on its people leaving) finds it closed, and writes nothing.
-    rec.gone = true;
-    this.records.remove(rec);
-    this.relay.release(rec.room);
+  dropRoomsUnder(folder: string, to: string | null = null): Promise<void> {
+    return this.closing.dropRoomsUnder(folder, to);
   }
 
   /**

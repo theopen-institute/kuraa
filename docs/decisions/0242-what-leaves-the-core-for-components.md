@@ -6,7 +6,7 @@
 > [0189](0189-what-a-review-of-the-components-found.md)/[0196](0196-components-from-elsewhere.md) (contracts, services,
 > components passed in). Adds to the format contract (1.3). No `PROTOCOL` bump; nothing a workspace keeps changes.
 
-**Status: step 1 built.** Code that had leaked into the core (the host, the page, the contracts) goes to the
+**Status: steps 1 and 2 built.** Code that had leaked into the core (the host, the page, the contracts) goes to the
 components it belongs to, one step at a time, each merged on its own. Nothing a person sees changes.
 
 ## Step 1: Pandoc's helpers reached through the type
@@ -43,6 +43,19 @@ Left where they are, as they are about Pandoc's Markdown on purpose: the importe
 (render-pandoc, engine-r), Compile's book (made of documents whose type says `markdown`: 0123), and a reference
 source turning its notes into Markdown (references-zotero).
 
+## Step 2: Mermaid passed in by the shell
+
+The page imported `@kuraa/blocks-mermaid` itself, so Kuraa's own block renderer was the one a component could not
+leave out or replace. Now the shell passes it in, as it passes formats and features:
+
+- **`AppProps.blocks`**: the block renderers the shell has. Each is taken as a component's is (`addBlockRenderer`:
+  its contract's version checked, a language claimed already left to the first), before any component's, so
+  Mermaid keeps ```` ```mermaid ```` as before.
+- **The web shell passes `[mermaidRenderer]`.** The desktop app and the hub serve the same web build
+  (`apps/web/dist`), so all three have it; the client no longer depends on `@kuraa/blocks-mermaid`.
+- **The client imports no format, formats list or block renderer** (lint: `@kuraa/format-*`, `@kuraa/formats*`,
+  `@kuraa/blocks-*`), as it imports no feature.
+
 ## Contracts
 
 - **The format contract 1.3** (`FORMAT_API_MINOR`): `DocumentHeaderFields.body?` and `withBody?`, optional. A format
@@ -50,3 +63,5 @@ source turning its notes into Markdown (references-zotero).
 - **The kernel** gains `DOC_SCHEME`, `DOCUMENT_ID`, `HEADING_ANCHOR`, `documentLinkOf`, `documentIdOf` and
   `bibliographyPaths`: additions. The links contract's `DOC_SCHEME` and `DOCUMENT_ID`, and the Pandoc format's
   exports of all six, are the same values, re-exported.
+- **The page's `AppProps`** gains `blocks?`, optional: a shell that passes none has no block renderers but its
+  components'.

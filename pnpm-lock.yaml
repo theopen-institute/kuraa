@@ -265,6 +265,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@kuraa/blocks-mermaid':
+        specifier: workspace:*
+        version: link:../../packages/blocks-mermaid
       '@kuraa/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -362,9 +365,6 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
-      '@kuraa/blocks-mermaid':
-        specifier: workspace:*
-        version: link:../blocks-mermaid
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit

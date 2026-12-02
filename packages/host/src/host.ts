@@ -5,10 +5,10 @@ import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { isShownType, mergeLines, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
+import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
-import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -40,7 +40,7 @@ import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
-import { watchTree, type TreeWatcher } from './watch.js';
+import type { TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
@@ -51,6 +51,7 @@ import { describeOutcome, Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
+import { OutsideChanges } from './outside.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -236,18 +237,18 @@ export class Host {
   private readonly reads = new SpaceReads(this);
   /** Spaces' files moved, carried and brought in (space-moves.ts): given the host, and these of its own. */
   /** Work brought in, and merges made (integrate.ts): given the host, and these of its own. */
-  private readonly integrator = new Integrator(this, {
+  private readonly integrator: Integrator = new Integrator(this, {
     mergeTypes: () => this.mergeTypes,
     rooms: () => this.records,
-    checkOutside: (rec) => this.checkOutside(rec),
+    checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
     moveBibliography: () => moveBibliography(this),
   });
-  private readonly spaceMoves = new SpaceMoves(this, {
+  private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.records.at(branch, path),
     current: (rec) => this.current(rec),
     closeGone: (rec, to) => this.closeGone(rec, to),
-    checkOutside: (rec) => this.checkOutside(rec),
+    checkOutside: (rec) => this.outside.checkOutside(rec),
     unmarkWritten: (rec) => this.roomCache.unmarkWritten(rec),
     policyTrailer: () => this.commits.policyTrailer(),
     signRaw: (raw) => this.commits.signRaw(raw),
@@ -265,7 +266,6 @@ export class Host {
   formatServices!: FormatServices;
   /** Blocks' drawings, sent by pages and kept for renders (0196, step 12: drawings.ts). */
   drawings!: Drawings;
-  private watcher: TreeWatcher | null = null;
   /** Every page of the workspace told when its files change, a document open or not (0204). */
   changes: ChangeFeed | null = null;
   private cacheDir = '';
@@ -273,21 +273,31 @@ export class Host {
   private readonly roomCache = new RoomCache(() => this.cacheDir);
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
-  private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, FileFacts>();
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
+  /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
+  private readonly outside: OutsideChanges = new OutsideChanges(this, {
+    rooms: () => this.records,
+    relay: () => this.relay,
+    current: (rec) => this.current(rec),
+    broadcast: (rec, message) => this.broadcast(rec, message),
+    roomHere: (path) => this.roomHere(path),
+    folderGone: (rec) => this.folderGone(rec),
+    closeGone: (rec, to) => this.closeGone(rec, to),
+    takenByCommit: (path) => this.integrator.takenByCommit(path),
+  });
   /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
-  private readonly edits = new FileEdits(this, {
+  private readonly edits: FileEdits = new FileEdits(this, {
     roomHere: (path) => this.roomHere(path),
     roomAt: (branch, path) => this.records.at(branch, path),
     current: (rec) => this.current(rec),
-    applyOutside: (rec, text, quiet) => this.applyOutside(rec, text, quiet),
-    applyDoc: (rec, doc, text) => this.applyDoc(rec, doc, text),
+    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+    applyDoc: (rec, doc, text) => this.outside.applyDoc(rec, doc, text),
   });
-  private readonly files = new FileList(this, {
+  private readonly files: FileList = new FileList(this, {
     facts: () => this.factsCache,
     roomAt: (branch, path) => this.records.at(branch, path),
     current: (rec) => this.current(rec),
@@ -494,7 +504,7 @@ export class Host {
       }
       rec.mine.set(id, set);
     });
-    if (this.options.watchFiles !== false) this.startWatcher();
+    if (this.options.watchFiles !== false) this.outside.startWatcher();
     // Branches switched and operations run outside the app are seen here (and by the watcher, sooner).
     this.gitPoll = setInterval(() => {
       if (this.records.size) void this.checkGit();
@@ -532,7 +542,7 @@ export class Host {
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.deviceWatch?.();
-    for (const t of this.watchTimers.values()) clearTimeout(t);
+    for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
     await this.serial(async () => {
@@ -757,7 +767,7 @@ export class Host {
     }
     const prep = await this.prepareRecord(path, branch, draft);
     const rec = this.installRecord(prep);
-    if (rec.needsOutsideCheck) await this.applyOutside(rec, prep.text);
+    if (rec.needsOutsideCheck) await this.outside.applyOutside(rec, prep.text);
     else this.noteCommitted(rec, prep.text);
     return rec;
   }
@@ -1160,10 +1170,10 @@ export class Host {
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
       // Changed outside the app since it was last seen: merged in first (applyOutside writes the result).
-      return this.applyOutside(rec, disk.toString('utf8'));
+      return this.outside.applyOutside(rec, disk.toString('utf8'));
     }
     // Made something that is not text outside the app: keep that beside it, and write the room.
-    if (notText) await this.saveBeside(rec, disk!);
+    if (notText) await this.outside.saveBeside(rec, disk!);
     // The room as written: its text, and how far its edits go (for devices moving to another session: rooms.ts).
     const sv = this.relay.stateVector(rec.room);
     const doc = this.current(rec);
@@ -1590,7 +1600,7 @@ export class Host {
         if (rec.branch !== st.branch) continue;
         rec.baseCommit = head;
         try {
-          await this.checkOutside(rec);
+          await this.outside.checkOutside(rec);
           await this.flushNow(rec);
           if (rec.uncommitted) this.commitSoon(rec.room);
         } catch (e) {
@@ -1613,7 +1623,7 @@ export class Host {
     for (const rec of [...this.records.values()]) {
       if (rec.branch === to) {
         // Back on a branch whose rooms are still here: the files may have moved on meanwhile.
-        await this.checkOutside(rec).catch((e) => this.log(`could not bring ${rec.path} up to date: ${e}`));
+        await this.outside.checkOutside(rec).catch((e) => this.log(`could not bring ${rec.path} up to date: ${e}`));
         continue;
       }
       if (rec.dirty || rec.uncommitted) await this.commitNow(rec).catch(() => undefined); // failures are retried, and said
@@ -1630,202 +1640,19 @@ export class Host {
     this.filesChanged(null, { rooms: true });
   }
 
-  // -------------------------------------------------------------------------
-  // Outside changes
-
-  private startWatcher(): void {
-    try {
-      this.watcher = watchTree(this.dir, (rel) => {
-        // A branch switched, or an operation begun or ended, outside the app: follow it (and the poll does, if this is missed).
-        const gitFile = /^\.git\/(HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_LOG|rebase-merge|rebase-apply)$/.test(rel);
-        if (!gitFile && (rel.startsWith('.git/') || rel === '.git' || rel.includes('.kuraa-tmp-'))) return;
-        const prev = this.watchTimers.get(rel);
-        if (prev) clearTimeout(prev);
-        this.watchTimers.set(rel, setTimeout(() => {
-          this.watchTimers.delete(rel);
-          // Features are told of a file's change on the disk (0154: Search keeps its index by it).
-          if (!gitFile) void this.features.emit('disk', { paths: [rel], all: false });
-          // And the pages (0204): a file made, changed, renamed or deleted outside the app. Not a room's file, which
-          // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
-          if (!gitFile && !this.records.hasPath(rel)) this.filesChanged([rel]);
-          (gitFile ? this.checkGit() : this.checkPath(rel)).catch((e) => this.log(`checking ${rel} failed: ${e}`));
-        }, 50));
-      }, (err) => {
-        // Watches run out (Linux, a large folder): said once, the watching given up, rather than an error nothing catches
-        // each time a file is made.
-        this.log(`file watching stopped: ${err.message} (edits made outside the app are taken up when the app next saves the file)`);
-        this.watcher = null;
-      }, {
-        // Where folders are watched one by one (Linux): git's own folder, not the thousands inside it (objects, refs);
-        // what matters there (HEAD, an operation's files and folders) is in .git itself.
-        skip: (rel) => rel.startsWith('.git/'),
-      });
-    } catch (err) {
-      this.log(`file watching unavailable: ${err}`);
-    }
-  }
-
-  async checkPath(path: string): Promise<void> {
-    // What a Kuraa must know to change the workspace (0208), changed outside the app: saving may pause, or start again.
-    if (path === FORMAT_FILE) await this.checkGit();
-    // Which features are on, changed outside the app (0082).
-    if (path === FEATURES_FILE || path === COMPANIONS_FILE) {
-      await this.features.refresh();
-      await this.seedOpenRooms();
-    }
-    // A folder renamed or deleted (the watcher, on macOS, says the folder alone): each room in it looks at its file.
-    if (!present(join(this.dir, path))) {
-      const inFolder = [...this.records.values()].filter((r) => r.path.startsWith(`${path}/`));
-      const branch = inFolder.length ? await this.git.branch() : null;
-      for (const r of inFolder) if (r.branch === branch) await this.serial(() => this.checkOutside(r));
-    }
-    // Most changes are to files no one has open (a build, an install): don't ask git which branch this is for those.
-    if (!this.records.hasPath(path)) return;
-    const rec = await this.roomHere(path);
-    if (!rec) return;
-    await this.serial(() => this.checkOutside(rec));
+  /** Look again at a file changed outside the app, or a folder renamed or deleted (outside.ts). */
+  checkPath(path: string): Promise<void> {
+    return this.outside.checkPath(path);
   }
 
   /** Re-check every open room against its file, e.g. after a git operation: each of them, even if one fails. */
-  async checkAll(): Promise<void> {
-    for (const rec of [...this.records.values()]) {
-      await this.checkOutside(rec).catch((e) => this.log(`could not check ${rec.path} against its file: ${(e as Error).message}`));
-    }
+  checkAll(): Promise<void> {
+    return this.outside.checkAll();
   }
 
-  /**
-   * Take a change made to a room's file outside the app into the room. Only for
-   * rooms of the branch checked out, and not while git is in the middle of an
-   * operation (its half-done files are taken once it is done). A file become a
-   * link, or not text, is not read: the room's next write keeps it beside.
-   * A room another device leads (0077) is never changed here: an edit made
-   * outside the app on this device's disk is committed as it is, and reaches
-   * the room through the device that leads it, by git.
-   */
-  private async checkOutside(rec: RoomRecord): Promise<void> {
-    const st = await this.readGitState();
-    if (pausedBecause(st) || st.branch !== rec.branch) return;
-    const abs = this.resolvePath(rec.path);
-    if (!existsSync(abs)) {
-      // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
-      if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.folderGone(rec);
-      // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
-      // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
-      if (rec.uncommitted || (rec.dirty && leads(rec))) return;
-      const to = await this.integrator.takenByCommit(rec.path);
-      if (to === undefined) return;
-      this.log(`${rec.path} was ${to ? `renamed to ${to}` : 'deleted'} by a commit: its room is closed`);
-      this.closeGone(rec, to);
-      return;
-    }
-    const bytes = await readNoFollow(abs);
-    if (!isUtf8(bytes)) {
-      if (!leads(rec)) return;
-      rec.dirty = true;
-      return this.flushNow(rec);
-    }
-    const text = bytes.toString('utf8');
-    if (blobId(text) === rec.lastHash) return;
-    if (!leads(rec)) return this.commitOutside(rec, text);
-    await this.applyOutside(rec, text);
-  }
-
-  /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */
-  private async commitOutside(rec: RoomRecord, text: string): Promise<void> {
-    const was = await this.textAt(this.refFor(rec.path), rec.path);
-    fileSeen(rec, text);
-    if (was === text) return;
-    await this.commitPaths([rec.path], describeEdit(rec.type, rec.path, was, text, []));
-    this.log(`outside change to ${rec.path} committed, for the device that leads its room`);
-  }
-
-  /** Keep a version of a room's file made outside the app beside it (name.outside-<time>), and say so. */
-  private async saveBeside(rec: RoomRecord, content: string | Buffer): Promise<string> {
-    const at = new Date().toISOString();
-    const savedAs = `${rec.path}.outside-${at.replace(/[:.]/g, '-')}`;
-    await writeAtomic(this.resolvePath(savedAs), content);
-    this.broadcast(rec, { type: 'conflict', at, savedAs });
-    this.log(`outside change to ${rec.path} kept beside it as ${savedAs}`);
-    return savedAs;
-  }
-
-  /**
-   * Merge an outside version of the file into the room. Where the room holds
-   * what the file as last seen does, apply it as a minimal difference. Otherwise merge three ways, by
-   * its type (blocks, then words) or by line. Where that conflicts: a version another program wrote is saved beside
-   * the file, and the live session wins (0037); one that came in a commit (a
-   * merge, a push, git outside the app) is merged as commits are (0025), both
-   * versions of what met kept in the document (0136).
-   * Quiet: the change was made in the app (a new title), so no one is told of
-   * an outside change.
-   */
-  private async applyOutside(rec: RoomRecord, text: string, quiet = false): Promise<void> {
-    rec.needsOutsideCheck = false;
-    const at = new Date().toISOString();
-    const theirs = rec.type.parse(text);
-    // Told by the room's text, not by `dirty` alone: edits a moment before they are said to the host, and, in a room
-    // another device leads (0077), others' that this device's file has not (just joined, nothing said since), would
-    // be taken back by a minimal difference from the room to the file's new text.
-    const ours = rec.type.serialize(this.current(rec), rec.previous);
-    if (!rec.dirty && ours === rec.previous.text) {
-      rec.previous = theirs;
-      this.applyDoc(rec, theirs.doc, text);
-      rec.lastHash = blobId(text);
-      if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: false });
-      this.log(`outside change applied to ${rec.path}`);
-      // The room is the file again.
-      rec.flushedSv = this.relay.stateVector(rec.room);
-      return;
-    }
-    const base = rec.previous.text;
-    // As commits are merged (0222): by the document's type (blocks, then words), else by lines.
-    const plain: [MergeSide, MergeSide] = [{ by: 'Being written' }, { by: 'Changed outside' }];
-    const merged = rec.type.merge ? rec.type.merge(base, ours, text, plain) : mergeLines(base, ours, text, plain);
-    fileSeen(rec, text, theirs);
-    if (merged.conflicts === 0) {
-      this.applyDoc(rec, rec.type.parse(merged.text).doc, merged.text);
-      if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
-      this.log(`outside change merged into ${rec.path}`);
-    } else {
-      const from = await this.committedBy(rec.path, text);
-      if (from) {
-        // The file as committed: set aside, the room's next commit would take out of the file everything that
-        // commit changed in it, with nobody having chosen to. Merged as two commits are, what met kept to choose from.
-        const names = [...rec.contributors.values()].map((u) => oneLine(u.name)).filter(Boolean);
-        const sides: [MergeSide, MergeSide] = [{ by: names.join(', ') || 'Not yet committed' }, from];
-        const kept = rec.type.merge ? rec.type.merge(base, ours, text, sides) : mergeLines(base, ours, text, sides);
-        this.applyDoc(rec, rec.type.parse(kept.text).doc, kept.text);
-        if (!quiet) this.broadcast(rec, { type: 'outside-change', at, merged: true });
-        this.log(`change to ${rec.path} from ${from.commit!.slice(0, 7)} merged into what is being written${kept.conflicts ? ` (${kept.conflicts} conflict${kept.conflicts === 1 ? '' : 's'} kept in it)` : ''}`);
-      } else await this.saveBeside(rec, text);
-    }
-    // The room now differs from the file: write it back soon.
-    rec.dirty = true;
-    await this.flushNow(rec);
-  }
-
-  /**
-   * Whether a file's text is what is committed for it on the branch checked out (it came in a commit, not
-   * from another program's save): then who last changed the file there, and in which commit; else null.
-   */
-  private async committedBy(path: string, text: string): Promise<MergeSide | null> {
-    const ref = this.refFor(path);
-    if ((await this.git.objectAt(ref, path)) !== blobId(text)) return null;
-    const [last] = await this.git.log({ from: [ref], paths: [path], max: 1 });
-    if (last) return { by: oneLine(last.author.name) || 'A commit', commit: last.oid };
-    const head = await this.git.commitAt(ref);
-    return head ? { by: 'A commit', commit: head } : null;
-  }
-
-  /**
-   * Make a document (`text`, parsed) the room's. Open: as a minimal difference,
-   * which reaches everyone in its session; only the device that leads it does
-   * this (0077), so a change from git is made in the session once. In no
-   * session: the text is kept to write, and to start the next session from.
-   */
-  private applyDoc(rec: RoomRecord, doc: ReturnType<DocumentType['parse']>['doc'], text: string): void {
-    if (this.relay.isOpen(rec.room) && this.relay.apply(rec.room, doc)) return;
-    rec.state = text === rec.previous.text ? null : encodeDoc(doc);
+  /** The folder's watcher, while it watches (outside.ts). */
+  private get watcher(): TreeWatcher | null {
+    return this.outside.watcher;
   }
 
   /**
@@ -2271,7 +2098,7 @@ export class Host {
       rec.committedHash = null;
       if (baseText !== null && disk !== null && disk !== baseText) {
         fileSeen(rec, baseText);
-        await this.applyOutside(rec, disk, true);
+        await this.outside.applyOutside(rec, disk, true);
       } else {
         if (disk !== null) {
           fileSeen(rec, disk);

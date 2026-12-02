@@ -34,6 +34,9 @@ const sixDigits = (mode: string) => mode.padStart(6, '0');
 const sortKey = (name: string, mode: string) => Buffer.from(isTree(mode) ? `${name}/` : name, 'utf8');
 const byKey = (a: Buffer, b: Buffer) => Buffer.compare(a, b);
 
+/** Bytes from the module as a Buffer: under Bare, Node-API's buffers are plain Uint8Arrays (wrapped, not copied). */
+const asBuffer = (b: Uint8Array): Buffer => (Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength));
+
 function parseTree(data: Buffer, idBytes: number): Raw[] {
   const out: Raw[] = [];
   let i = 0;
@@ -245,7 +248,7 @@ export class LibgitRepository implements Repository {
   /** An object's type and content, by id; null where it is not here. */
   private async object(oid: string): Promise<{ type: string; data: Buffer } | null> {
     const got = (await this.repo()).odb().find(oid);
-    return got ? { type: TYPES[got.type] ?? got.type.toLowerCase(), data: got.data } : null;
+    return got ? { type: TYPES[got.type] ?? got.type.toLowerCase(), data: asBuffer(got.data) } : null;
   }
 
   async commitAt(rev: string): Promise<string | null> {

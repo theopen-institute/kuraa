@@ -1,10 +1,12 @@
 // Builds the libgit2 the host may ask in place of the git program (0221, step 3): es-git (toss/es-git, MIT, a
 // Node-API binding of libgit2 through git2-rs), at the commit sources.json pins, with Kuraa's additions in
 // es-git.patch (the object database, packs built and taken in, ref transactions, a commit's parents, ancestry;
-// offered upstream).
+// written as es-git's own, not offered upstream yet).
 //
 //   node packages/git-native/build/build-es-git.mjs [--target <rust triple>]
 //     → packages/git-native/native/es-git.<platform>-<arch>[-abi].node, and src/es-git.d.ts as it generates it
+//   … --target aarch64-apple-ios (and aarch64-apple-ios-sim), then --xcframework
+//     → native/ios/<target>/es-git.framework, then native/es-git.xcframework (needs Xcode)
 //
 // Needs Rust (rustup: es-git's rust-toolchain.toml picks the version), corepack (Yarn 4, es-git's), and a C
 // compiler: libgit2 and OpenSSL are built from source, about a minute. The work folder (KURAA_ES_GIT_WORK, else
@@ -13,7 +15,7 @@
 // The patch is made again from a working clone of es-git whose branch has Kuraa's additions on the pinned commit:
 //   node packages/git-native/build/build-es-git.mjs --make-patch <clone>
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { argv, arch, env, exit, platform, stdout } from 'node:process';
 
@@ -82,9 +84,43 @@ const target = option('--target');
 run('corepack', ['yarn', 'build', ...(target ? ['--target', target] : [])], { cwd: SRC, env: buildEnv });
 
 mkdirSync(NATIVE, { recursive: true });
-const built = readdirSync(SRC).filter((f) => f.startsWith('es-git.') && f.endsWith('.node'));
-for (const f of built) copyFileSync(join(SRC, f), join(NATIVE, f));
-say(`built ${built.join(', ')} → ${NATIVE}`);
+if (target?.includes('-apple-ios')) {
+  // On iOS, Bare loads no native module from disk: native code is linked into the app ahead of time and named
+  // by `linked:` specifiers, `<name>.framework/<name>` on Apple's systems (bare-kit). So each iOS target's library
+  // is made a framework of its own (native/ios/<target>/es-git.framework), and --xcframework makes the device's and
+  // the simulator's one es-git.xcframework for the app to link. Not yet built here: it needs Xcode's iOS SDK.
+  const fw = join(NATIVE, 'ios', target, 'es-git.framework');
+  rmSync(fw, { recursive: true, force: true });
+  mkdirSync(fw, { recursive: true });
+  copyFileSync(join(SRC, 'target', target, 'release', 'libes_git.dylib'), join(fw, 'es-git'));
+  run('install_name_tool', ['-id', '@rpath/es-git.framework/es-git', join(fw, 'es-git')]);
+  writeFileSync(join(fw, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>es-git</string>
+  <key>CFBundleIdentifier</key><string>org.kuraa.es-git</string>
+  <key>CFBundleName</key><string>es-git</string>
+  <key>CFBundlePackageType</key><string>FMWK</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>MinimumOSVersion</key><string>15.0</string>
+</dict>
+</plist>
+`);
+  say(`built ${fw}`);
+} else {
+  const built = readdirSync(SRC).filter((f) => f.startsWith('es-git.') && f.endsWith('.node'));
+  for (const f of built) copyFileSync(join(SRC, f), join(NATIVE, f));
+  say(`built ${built.join(', ')} → ${NATIVE}`);
+}
+if (argv.includes('--xcframework')) {
+  const frameworks = existsSync(join(NATIVE, 'ios')) ? readdirSync(join(NATIVE, 'ios')).map((t) => join(NATIVE, 'ios', t, 'es-git.framework')).filter((f) => existsSync(f)) : [];
+  const out = join(NATIVE, 'es-git.xcframework');
+  rmSync(out, { recursive: true, force: true });
+  run('xcodebuild', ['-create-xcframework', ...frameworks.flatMap((f) => ['-framework', f]), '-output', out]);
+  say(`made ${out} of ${frameworks.length} framework(s)`);
+}
 
 // The types as es-git generates them, for the host to type-check against without a build of its own.
 const types = join(PKG, 'src', 'es-git.d.ts');

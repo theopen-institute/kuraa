@@ -12,8 +12,8 @@ it is as fast on a phone without a JIT as with one.
 
 It is reached through **es-git** (toss/es-git, MIT), a Node-API binding of libgit2 through git2-rs. A
 Node-API module loads under Bare too (measured: es-git's own, on a Mac). es-git did not reach all
-of libgit2 that Kuraa asks, so Kuraa adds it, in es-git's own style, with its tests, to be offered
-upstream:
+of libgit2 that Kuraa asks, so Kuraa adds it, in es-git's own style, with its tests, so that it could
+be offered upstream (not yet: the owner's call):
 
 - the object database (`repo.odb()`): an object read by id, its type and size, any object written, and
   a pack taken in as it comes (`packwriter`);
@@ -68,16 +68,23 @@ devices.
   tests that reached for the git program behind the repository, now through it, and the component kit,
   which carries the host but not libgit2 and is now run without `KURAA_GIT`.
 - CI runs the suite again with `KURAA_GIT=libgit2` (check.yml, `libgit2`), building es-git first.
+- Under Bare (1.39, on the Mac), every addition, as under Node and as fast: an object read and written,
+  a commit's parents, refs listed and changed in a transaction, a pack of 506 objects built (0.23 s) and
+  taken into another repository. One difference: Bare's Node-API gives bytes as a plain `Uint8Array`,
+  not a Node `Buffer`; the repository wraps them (no copy).
 - Kuraa's own merges (merge version 8, 0222), over the 320 merges in Kuraa's repository: the same tree
   through both, every one; 29.3 s through libgit2 against 47.3 s through the git program in the same
   run (median 43 ms against 123 ms).
 
 ## Not yet
 
-- **iOS.** napi-rs's command line does not list iOS among its targets; Rust builds for it
-  (`aarch64-apple-ios`) and cargo can build the crate so, which needs Xcode, and how Bare on iOS loads
-  a native module (bare-kit links them into the app) is to be tried with it. Android's targets es-git
-  builds already.
-- **Upstream.** The additions are to be offered to es-git; until they are taken, Kuraa builds its own.
+- **iOS.** napi-rs's command line takes the target (`--target aarch64-apple-ios`, and `-sim`), and the
+  build goes as far as libgit2's C, which needs the iOS SDK: Xcode. On iOS, Bare loads no native module
+  from disk; native code is linked into the app ahead of time, named by `linked:` specifiers
+  (`<name>.framework/<name>`). So the build script makes each iOS target's library a framework, and
+  `--xcframework` one `es-git.xcframework` for the app to link: written, not yet run. Still to try with
+  Xcode: whether the library's Node-API names, left for the app to provide as on a Mac, link there, and
+  loading it in bare-kit. Android's targets es-git builds already.
+- **Upstream.** Not offered yet; until it is, and taken, Kuraa builds its own.
 - **The default.** The git program stays the host's git on computers; libgit2 becomes it where it
   answers everything the host asks, as the steps above say.

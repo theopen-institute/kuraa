@@ -1,5 +1,6 @@
 // Files and names that work on every computer a workspace goes to, Windows too.
-import { rename } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, rename, type FileHandle } from 'node:fs/promises';
 
 /** Names Windows keeps for devices, with or without an extension (nul.txt is the device too). */
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i;
@@ -40,4 +41,30 @@ export async function renameOver(from: string, to: string): Promise<void> {
       await new Promise((r) => setTimeout(r, wait));
     }
   }
+}
+
+/** A file's bytes, refusing a symbolic link as its last part (where the system can tell). */
+export async function readNoFollow(abs: string): Promise<Buffer> {
+  const fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    return await fh.readFile();
+  } finally {
+    await fh.close();
+  }
+}
+
+/**
+ * Give a file written to be renamed over another (`fh`, open) the permissions
+ * that one has: a script stays one, a file only its owner reads stays so, and
+ * git sees no change of mode. Where nothing is there, or a link, the new file's
+ * own, as the umask makes them. `executable`: as a commit has the file (a
+ * space's, brought in: 0066), execute set where it may be read, or taken away.
+ */
+export async function keepMode(fh: FileHandle, target: string, executable?: boolean): Promise<void> {
+  const there = await lstat(target).catch(() => null);
+  const was = there?.isFile() ? there : null;
+  let mode = (was ?? (await fh.stat())).mode & 0o7777;
+  if (executable === true) mode |= (mode & 0o444) >> 2;
+  else if (executable === false) mode &= ~0o111;
+  if (was || executable !== undefined) await fh.chmod(mode);
 }

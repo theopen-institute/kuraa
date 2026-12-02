@@ -226,9 +226,9 @@ export class Rooms {
     return this.node.mayReadSpace(link.key, this.host.spaceOf(path));
   }
 
-  /** Connected devices of this workspace that may read a document. */
+  /** Connected devices of this workspace that may read a document: none out of it, its link being let go of (0072). */
   private linksFor(path: string | null): PeerLink[] {
-    return [...this.node.links.values()].filter((l) => l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id && (path === null || this.reads(l, path)));
+    return [...this.node.links.values()].filter((l) => l.accepted && !l.closed && !this.node.isOut(l.key) && l.hello?.workspace === this.node.ws.id && (path === null || this.reads(l, path)));
   }
 
   private said(device: string, key: string): Said | undefined {
@@ -572,7 +572,8 @@ export class Rooms {
   }
 
   private handle(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void {
-    if (link.hello?.workspace !== this.node.ws.id) return;
+    // Nothing taken from, or answered to, a device out of the workspace (0072), its link being let go of.
+    if (link.hello?.workspace !== this.node.ws.id || this.node.isOut(link.key)) return;
     const m = raw as unknown as RoomMessage;
     if (typeof m.key !== 'string') return;
     // A document in a space: nothing taken from, or given to, a device whose person may not read it (0066).

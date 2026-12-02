@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -141,6 +141,25 @@ describe('host', () => {
     c.write(pandocMarkdown.parse(`${typed}\n`).doc);
     await until(() => file('drafts/harbour.md').includes(typed), 15_000, 'the file written');
     await until(() => git(dir, 'log', '--format=%H', '--', 'drafts/harbour.md') !== '', 15_000, 'the file committed');
+  });
+
+  it('a save keeps the file’s permissions: a script stays one, a file only its owner reads stays so', async () => {
+    chmodSync(join(dir, 'notes.md'), 0o755);
+    writeFileSync(join(dir, 'secret.md'), '# Secret\n');
+    chmodSync(join(dir, 'secret.md'), 0o600);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A script, and a secret');
+    const mode = (name: string) => statSync(join(dir, name)).mode & 0o777;
+    // Written from its room, and committed.
+    const c = await connect('notes.md');
+    c.write(insertAt(c.read(), 'Light rain', 'Typed: '));
+    await until(() => git(dir, 'show', 'HEAD:notes.md').includes('Typed: '), 15_000, 'the edit committed');
+    expect(mode('notes.md')).toBe(0o755);
+    expect(git(dir, 'ls-files', '-s', 'notes.md')).toMatch(/^100755 /);
+    // Written by the app (a new title).
+    await running.host.serial(() => running.host.setTitle('secret.md', 'Hidden'));
+    expect(readFileSync(join(dir, 'secret.md'), 'utf8')).toContain('Hidden');
+    expect(mode('secret.md')).toBe(0o600);
   });
 
   it('M2: two clients converge and see each other', async () => {

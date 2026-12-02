@@ -20,7 +20,7 @@ export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './words.js'
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { serveStaticFrom } from './http.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
-export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
+export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';
 export type { PeerOptions, PeersStatus, DeviceInfo, LinkInfo } from './peers/peers.js';
 

@@ -134,14 +134,44 @@ export function resolve(events: KeyEvent[], id?: string): IdentityState | null {
   const icp = events.find((e): e is Inception => e.t === 'icp' && (!id || identityId(e) === id));
   if (!icp) return null;
   const which = identityId(icp);
-  const chain: KeyEvent[] = [icp];
   const rotations = events.filter((e): e is Rotation => e.t === 'rot' && e.id === which);
+  return follow(icp, which, (prior) => rotations.filter((r) => r.prior === prior));
+}
+
+/**
+ * Every identity's log from whatever events are known, by ID: each as resolve
+ * makes it (the first inception of each ID, followed as far as each next event
+ * is known), with each event hashed once. Not each identity sought among all
+ * the events again (0066): thousands of identities, which anyone can make, would
+ * cost as many times thousands of hashes.
+ */
+export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
+  const inceptions = new Map<string, Inception>();
+  const after = new Map<string, Rotation[]>();
+  for (const e of events) {
+    if (e.t === 'icp') {
+      const id = identityId(e);
+      if (!inceptions.has(id)) inceptions.set(id, e);
+    } else {
+      const same = after.get(e.prior);
+      if (same) same.push(e);
+      else after.set(e.prior, [e]);
+    }
+  }
+  const out = new Map<string, IdentityState>();
+  for (const [id, icp] of inceptions) out.set(id, follow(icp, id, (prior) => after.get(prior) ?? []));
+  return out;
+}
+
+/** An identity's log from its inception, as far as each next event is known: `after`, the rotations naming an event as the one before them. */
+function follow(icp: Inception, which: string, after: (prior: string) => Rotation[]): IdentityState {
+  const chain: KeyEvent[] = [icp];
   for (;;) {
     const last = chain[chain.length - 1]!;
     const seq = last.t === 'icp' ? 1 : last.seq + 1;
     const prior = eventHash(last);
     const next = new Map<string, Rotation>();
-    for (const r of rotations) if (r.seq === seq && r.prior === prior && nextDigest(r.key) === last.next) next.set(eventHash(r), r);
+    for (const r of after(prior)) if (r.id === which && r.seq === seq && nextDigest(r.key) === last.next) next.set(eventHash(r), r);
     if (next.size > 1) return { id: which, events: chain, current: last.key, disputed: true };
     const r = [...next.values()][0];
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };

@@ -141,10 +141,17 @@ describe('settings', () => {
     await expect(store.save({ ...store.saved, memory: 'lots' })).rejects.toMatchObject({ status: 400, message: expect.stringContaining('memory limit') });
     // Nothing is kept from a refused save.
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: 'lots' });
-    // A flag's setting may be saved, but the flag still wins; changing only it changes nothing that applies.
+    // A flag's setting keeps what was saved, whatever is sent: the flag wins only while the host runs (0047).
     expect(await store.save({ ...store.saved, runCode: true })).toBe(false);
     expect(await store.save({ ...store.saved, memory: '2g' })).toBe(true);
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: '2g', runCode: true });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: '2g', runCode: false, allowNetwork: false });
+    // As Preferences saves them: every setting as shown, the flags' among them, one changed.
+    expect(await store.save({ ...store.current, memory: '3g' })).toBe(true);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: '3g', runCode: false, allowNetwork: false, allowWrite: true });
+    expect(store.saved).toMatchObject({ runCode: false, allowNetwork: false });
+    expect(store.current).toMatchObject({ runCode: true, allowNetwork: true, memory: '3g' });
+    // Started again without the flags, what was saved applies.
+    expect(new SettingsStore(file).current).toMatchObject({ runCode: false, allowNetwork: false, memory: '3g' });
     // A file that is not JSON is the defaults.
     writeFileSync(file, '{ nope');
     expect(new SettingsStore(file).current).toEqual(DEFAULT_SETTINGS);
@@ -231,6 +238,18 @@ describe('a hub’s settings', () => {
     expect(good.status).toBe(200);
     expect(((await good.json()) as { settings: { memory: string } }).settings.memory).toBe('3g');
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: '3g' });
+  });
+
+  it('keep, as Preferences saves them, none of what flags set at start (0047)', async () => {
+    const elsewhere = temp('kuraa-hub-flagged-');
+    const { h, file } = await ownHub({ allowNetwork: true, allowWrite: true, workspaces: elsewhere });
+    // Preferences shows what applies, the flags' among it, and sends it all back with one thing changed.
+    const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
+    expect(view.settings).toMatchObject({ allowNetwork: true, allowWrite: true, workspaces: elsewhere });
+    const saved = await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, saveSeconds: 5 }) });
+    expect(saved.status).toBe(200);
+    expect(((await saved.json()) as { settings: Record<string, unknown> }).settings).toMatchObject({ allowNetwork: true, allowWrite: true, workspaces: elsewhere, saveSeconds: 5 });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...DEFAULT_SETTINGS, saveSeconds: 5 });
   });
 
   it('apply at once: every workspace reopens with them, at the same address and access code, its edits committed first', async () => {
@@ -394,6 +413,23 @@ describe('pnpm host', () => {
     await Promise.all(Array.from({ length: 12 }, (_, i) => writeSettings(file, { ...DEFAULT_SETTINGS, saveSeconds: i + 1 })));
     expect(JSON.parse(readFileSync(file, 'utf8')).saveSeconds).toBeGreaterThan(0);
     expect(readdirSync(dir)).toEqual(['settings.json']);
+  });
+
+  it('refuses an empty access code at start, as a service file with KURAA_TOKEN= left empty gives', () => {
+    const r = (() => {
+      try {
+        // Its own settings, and a time to give up: started, it would run until stopped.
+        const settings = join(temp('kuraa-empty-token-'), 'settings.json');
+        execFileSync(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/host/src/cli.ts', '--settings', settings, '--port', '0', '--host', '0.0.0.0'], {
+          cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8', stdio: 'pipe', env: { ...process.env, KURAA_TOKEN: '', KURAA_YOU: 'off' }, timeout: 30_000,
+        });
+        return { status: 0, stderr: '' };
+      } catch (e) {
+        return e as { status: number; stderr: string };
+      }
+    })();
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('The access code (--token, or KURAA_TOKEN) is empty');
   });
 
   it('refuses the flags that are gone, saying why', () => {

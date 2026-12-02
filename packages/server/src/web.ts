@@ -16,6 +16,8 @@
 // with its access code, which the browser never sees. The page and requests that change anything must
 // come from this origin; a session is a cookie (HttpOnly, Secure, SameSite), its token kept hashed.
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createServer as createHttp, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
@@ -23,7 +25,7 @@ import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
 import { SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
 import crypto from 'hypercore-crypto';
-import type { Seats, SeatEntry } from './seats.js';
+import type { Seats, SeatEntry, Session } from './seats.js';
 import { SESSION_MOST_MS } from './seats.js';
 
 export interface WebOptions {
@@ -54,6 +56,12 @@ const COOKIE = '__Host-kuraa';
 const PENDING_MS = 10 * 60_000;
 /** Requests to the sign-in API, from one address, a minute. */
 const TRIES_A_MINUTE = 60;
+/**
+ * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
+ * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
+ * enough for what would outlast it.
+ */
+const FRESH_MS = 5 * 60_000;
 
 interface Pairing {
   id: string;
@@ -88,6 +96,8 @@ interface Asked {
   seat?: string;
   /** Signing in as on a shared or public computer (0173). */
   shared?: boolean;
+  /** Their passkey asked for again, by a session of this seat (`/confirm`): not a question a passkey is made by. */
+  confirm?: true;
 }
 
 export class Web {
@@ -96,6 +106,8 @@ export class Web {
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
   private readonly sockets = new Set<Socket>();
+  /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
+  private readonly pageScripts = new Map<string, string>();
   private timer: NodeJS.Timeout | null = null;
   address: AddressInfo | null = null;
 
@@ -210,8 +222,9 @@ export class Web {
       return this.api(req, res, path.slice('/auth/api'.length), method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
-    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/.
-    if (path.startsWith('/auth/assets/')) {
+    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, and the modules the
+    // page shares (0196, step 6) under /auth/shared/.
+    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/')) {
       req.url = (req.url ?? '').slice('/auth'.length);
       serveStaticFrom(this.o.staticDir, req, res);
       return;
@@ -235,10 +248,28 @@ export class Web {
 
   /** A page of the sign-in app, from the built client, with a policy of its own. */
   private page(req: IncomingMessage, res: ServerResponse, file: string): void {
-    res.setHeader('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    // The page's own import map (0196, step 6) is an inline script its policy lets in by its hash: this policy, sent
+    // as well, must let it in too (a browser holds a page to both), or the page's modules never load and it is empty.
+    res.setHeader('content-security-policy', `default-src 'self'; script-src 'self'${this.scriptsOf(file)}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
     res.setHeader('cache-control', 'no-store');
     req.url = file;
     serveStaticFrom(this.o.staticDir, req, res);
+  }
+
+  /** The hashes of inline scripts a built page's own policy names (` 'sha256-…'` each), or none where it cannot be read. */
+  private scriptsOf(file: string): string {
+    let kept = this.pageScripts.get(file);
+    if (kept === undefined) {
+      try {
+        const html = readFileSync(join(this.o.staticDir, file), 'utf8');
+        const policy = /script-src([^;"]*)/.exec(html)?.[1] ?? '';
+        kept = (policy.match(/'sha256-[A-Za-z0-9+/=]+'/g) ?? []).map((h) => ` ${h}`).join('');
+      } catch {
+        kept = '';
+      }
+      this.pageScripts.set(file, kept);
+    }
+    return kept;
   }
 
   // The sign-in API ----------------------------------------------------------
@@ -274,7 +305,7 @@ export class Web {
   private async registered(id: string, response: unknown, req: IncomingMessage): Promise<{ asked: Asked; passkey: import('./seats.js').Passkey }> {
     const asked = this.asked.get(id);
     this.asked.delete(id);
-    if (!asked || Date.now() - asked.created > PENDING_MS) throw new Refused(400, 'This took too long: start again');
+    if (!asked || asked.confirm || Date.now() - asked.created > PENDING_MS) throw new Refused(400, 'This took too long: start again');
     const v = await verifyRegistrationResponse({ response: response as RegistrationResponseJSON, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false }).catch((e: Error) => {
       throw new Refused(400, `The passkey was not accepted: ${e.message}`);
     });
@@ -286,9 +317,12 @@ export class Web {
     };
   }
 
-  /** Signed in: a session, as a cookie (on a shared computer, one the browser lets go of as it closes: 0173). */
-  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false): Promise<void> {
-    const token = await this.o.seats.newSession(seat.id, labelOf(req), { shared });
+  /**
+   * Signed in: a session, as a cookie (on a shared computer, one the browser lets go of as it closes: 0173); with the
+   * passkey it was signed in by, and a shared computer's own key, as its approval named it.
+   */
+  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false, o: { credential?: string; made?: boolean; present?: string } = {}): Promise<void> {
+    const token = await this.o.seats.newSession(seat.id, labelOf(req), { shared, ...o });
     const age = shared ? '' : `; Max-Age=${Math.floor(SESSION_MOST_MS / 1000)}`;
     res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${age}`);
   }
@@ -325,7 +359,7 @@ export class Web {
         // A shared computer: the approval signs it in, for this visit; no passkey is left on it (0173).
         if (p.shared) {
           this.pairings.delete(p.id);
-          await this.signIn(res, seat, req, true);
+          await this.signIn(res, seat, req, true, p.present ? { present: p.present } : {});
           this.log(`${seat.name} signed in on a shared computer`);
           return send(res, 200, { state: 'signed-in', name: seat.name, ...given });
         }
@@ -344,7 +378,7 @@ export class Web {
         this.pairings.delete(p.id);
         const seat = this.o.seats.get(p.seat)!;
         await this.o.seats.addPasskey(seat.id, passkey);
-        await this.signIn(res, seat, req);
+        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true });
         this.log(`${seat.name} signed in, with a new passkey`);
         return send(res, 200, { name: seat.name, credential: passkey.id });
       }
@@ -370,7 +404,7 @@ export class Web {
         }).catch(() => ({ verified: false as const, authenticationInfo: null }));
         if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
         await this.o.seats.usedPasskey(found.seat.id, found.passkey.id, v.authenticationInfo.newCounter);
-        await this.signIn(res, found.seat, req, shared === true);
+        await this.signIn(res, found.seat, req, shared === true, { credential: found.passkey.id });
         return send(res, 200, { name: found.seat.name });
       }
 
@@ -413,7 +447,7 @@ export class Web {
           await made.undo();
           return send(res, 400, { error: `Could not join: ${(e as Error).message}` });
         }
-        await this.signIn(res, made.seat, req, asked.shared === true);
+        await this.signIn(res, made.seat, req, asked.shared === true, { credential: passkey.id, made: true });
         this.log(`${made.seat.name} joined from a browser`);
         return send(res, 200, { name: made.seat.name, credential: passkey.id });
       }
@@ -444,7 +478,7 @@ export class Web {
         const seat = asked.seat ? this.o.seats.get(asked.seat) : null;
         if (!seat) return send(res, 400, { error: 'Start again' });
         await this.o.seats.addPasskey(seat.id, passkey);
-        await this.signIn(res, seat, req, asked.shared === true);
+        await this.signIn(res, seat, req, asked.shared === true, { credential: passkey.id, made: true });
         return send(res, 200, { name: seat.name, credential: passkey.id });
       }
 
@@ -452,11 +486,38 @@ export class Web {
       const cookie = cookieOf(req);
       const signedIn = await this.o.seats.sessionOf(cookie);
       if (!signedIn) return send(res, 401, { error: 'Sign in first' });
-      const { seat } = signedIn;
+      const { seat, session } = signedIn;
       if (path === '/me' && method === 'GET') {
         const passkeys = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed }));
-        // Its id: whose storage in this browser to forget on signing out (0173).
-        return send(res, 200, { name: seat.name, kind: seat.kind, passkeys, sessions: (await this.o.seats.sessions(seat.id)).length, server: this.o.name, seat: seat.id, shared: signedIn.session.shared === true });
+        // Its id: whose storage in this browser to forget on signing out (0173). `confirmed`: whether what changes how
+        // they sign in is open to them now, or asks for their passkey first (`mayChange`).
+        return send(res, 200, { name: seat.name, kind: seat.kind, passkeys, sessions: (await this.o.seats.sessions(seat.id)).length, server: this.o.name, seat: seat.id, shared: session.shared === true, confirmed: !session.shared && fresh(session) });
+      }
+      // Their passkey again, for what changes how they sign in (`mayChange`): one of this seat's own, with user
+      // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
+      if (path === '/confirm' && method === 'POST') {
+        const allowCredentials = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
+        const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials });
+        const id = randomBytes(16).toString('base64url');
+        this.asked.set(id, { challenge: options.challenge, created: Date.now(), seat: seat.id, confirm: true });
+        return send(res, 200, { ask: id, options });
+      }
+      if (path === '/confirm/finish' && method === 'POST') {
+        const { ask, response } = await readJson(req);
+        const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
+        if (typeof ask === 'string') this.asked.delete(ask);
+        const r = response as AuthenticationResponseJSON | undefined;
+        if (!asked?.confirm || asked.seat !== seat.id || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
+        const passkey = (await this.o.seats.passkeys(seat.id)).find((p) => p.id === r.id);
+        if (!passkey) return send(res, 403, { error: 'This passkey does not sign in to your place here' });
+        const v = await verifyAuthenticationResponse({
+          response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
+          credential: { id: passkey.id, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')), counter: passkey.counter, ...(passkey.transports ? { transports: passkey.transports } : {}) },
+        }).catch(() => ({ verified: false as const, authenticationInfo: null }));
+        if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
+        await this.o.seats.usedPasskey(seat.id, passkey.id, v.authenticationInfo.newCounter);
+        await this.o.seats.verified(cookie!);
+        return send(res, 200, { ok: true });
       }
       // Their keys, sealed in their browser by each passkey (0174, step 2): what this server keeps of them, unread.
       if (path === '/vault' && method === 'GET') {
@@ -465,6 +526,8 @@ export class Web {
       }
       if (path === '/vault' && method === 'POST') {
         const { credential, sealed } = await readJson(req);
+        // On a shared computer, only for the passkey made as it signed in (joining, recovering there), as it did.
+        if (!(session.shared && session.made && credential === session.credential && fresh(session))) this.mayChange(session);
         if (typeof credential !== 'string' || !(await this.o.seats.present(seat.id)).length) return send(res, 400, { error: 'Your keys are not kept in your browser here' });
         try {
           await this.o.seats.seal(seat.id, credential, sealed);
@@ -474,12 +537,15 @@ export class Web {
         return send(res, 200, { ok: true });
       }
       if (path === '/passkeys' && method === 'POST') {
+        this.mayChange(session);
         const r = await this.registration(seat.name, seat);
         return send(res, 200, { ask: r.id, options: r.options });
       }
       if (path === '/passkeys/finish' && method === 'POST') {
         const { ask, response } = await readJson(req);
         if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
+        // Asked for by a session that may (`/passkeys`); never finished on a shared computer.
+        if (session.shared) this.mayChange(session);
         const { asked, passkey } = await this.registered(ask, response, req);
         if (asked.seat !== seat.id) return send(res, 400, { error: 'Start again' });
         await this.o.seats.addPasskey(seat.id, passkey);
@@ -487,8 +553,9 @@ export class Web {
       }
       const passkey = /^\/passkeys\/([A-Za-z0-9_-]{1,512})$/.exec(path);
       if (passkey && method === 'DELETE') {
+        this.mayChange(session);
         try {
-          await this.o.seats.removePasskey(seat.id, passkey[1]!);
+          await this.o.seats.removePasskey(seat.id, passkey[1]!, { keep: cookie });
         } catch (e) {
           return send(res, 409, { error: (e as Error).message });
         }
@@ -497,8 +564,11 @@ export class Web {
       // A browser's own present key (0174, step 3), its identity's word for it given to it (by the app approving it, or
       // a browser holding the identity), with the key's own: theirs from now on, signing changes from that browser.
       if (path === '/present' && method === 'POST') {
+        const given = await readJson(req);
+        // On a shared computer, only the key its approval named, as it signs in.
+        if (!(session.shared && session.present && given.key === session.present && fresh(session))) this.mayChange(session);
         try {
-          await this.o.seats.addPresent(seat.id, await readJson(req));
+          await this.o.seats.addPresent(seat.id, given);
         } catch (e) {
           return send(res, 400, { error: (e as Error).message });
         }
@@ -506,12 +576,14 @@ export class Web {
       }
       // Approving another browser: first which one is waiting, and where to seal keys for it (0174, step 3).
       if (path === '/approve-here/ask' && method === 'POST') {
+        this.mayChange(session);
         const { code } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
         return send(res, 200, { browser: p.browser, box: p.box ?? null, present: p.present ?? null });
       }
       if (path === '/approve-here' && method === 'POST') {
+        this.mayChange(session);
         const { code, keys } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
@@ -533,9 +605,20 @@ export class Web {
       void url;
       return send(res, 404, { error: 'Not found' });
     } catch (e) {
-      if (e instanceof Refused) return send(res, e.status, { error: e.message });
+      if (e instanceof Refused) return send(res, e.status, { error: e.message, ...e.more });
       throw e;
     }
+  }
+
+  /**
+   * Whether a session may change how its seat is signed in to, or the keys it keeps: a passkey added or removed, a
+   * browser approved, a key kept (refused, if not). Never on a shared computer (0173), whose page the next person at
+   * it may find still signed in; elsewhere, only with the person's passkey used lately (`FRESH_MS`, `/confirm`), so
+   * that neither a page left open nor a cookie taken leaves a way in that outlasts it.
+   */
+  private mayChange(session: Session): void {
+    if (session.shared) throw new Refused(403, 'Signed in as on a shared computer: do this from a computer or phone of your own');
+    if (!fresh(session)) throw new Refused(403, 'Confirm it is you with your passkey first', { confirm: true });
   }
 
   /** The browser waiting with the code typed (read as words.ts reads words), if one is. */
@@ -656,10 +739,13 @@ export class Web {
 }
 
 class Refused extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly more: Record<string, unknown> = {}) {
     super(message);
   }
 }
+
+/** Whether a session's person showed it was them lately (`FRESH_MS`). */
+const fresh = (s: Session) => typeof s.verified === 'number' && Date.now() - s.verified < FRESH_MS;
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);

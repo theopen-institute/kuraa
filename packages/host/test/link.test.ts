@@ -162,4 +162,37 @@ describe('git streams between devices', () => {
       y.destroy();
     }
   });
+
+  // The audit of 2026-12: each request on a channel was served, so one channel could start any number of git
+  // upload-packs (or tunnels), MAX_STREAMS counting only the channels.
+  it('serve one request a channel: asked again on it, nothing more is served, and the stream is closed', async () => {
+    for (const protocol of ['kuraa/git/1', 'kuraa/tunnel/1']) {
+      const [x, y] = duplexPair();
+      const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
+      a.accepted = true;
+      const served: import('node:stream').Duplex[] = [];
+      a.onGit((_service, _protocol, stream) => served.push(stream));
+      a.onTunnel((_ask, stream) => served.push(stream));
+      const mux = Protomux.from(y);
+      mux.createChannel({ protocol: 'kuraa/control/1' })!.open();
+      let closed = false;
+      const channel = mux.createChannel({ protocol, id: Buffer.alloc(16, 5), onclose: () => (closed = true) })!;
+      const request = channel.addMessage({ encoding: c.json, onmessage: () => undefined });
+      channel.addMessage({ encoding: c.buffer, onmessage: () => undefined });
+      channel.addMessage({ encoding: c.buffer, onmessage: () => undefined });
+      channel.addMessage({ encoding: c.uint, onmessage: () => undefined });
+      channel.open();
+      const ask = protocol === 'kuraa/git/1' ? { service: 'git-upload-pack', protocol: '' } : { to: 'a'.repeat(64), from: 'b'.repeat(64) };
+      request.send(ask);
+      for (let i = 0; i < 200 && !served.length; i++) await new Promise((r) => setTimeout(r, 10));
+      expect(served).toHaveLength(1);
+      for (let i = 0; i < 100; i++) request.send(ask);
+      for (let i = 0; i < 200 && !closed; i++) await new Promise((r) => setTimeout(r, 10));
+      expect(closed).toBe(true);
+      expect(served).toHaveLength(1);
+      expect(served[0]!.destroyed).toBe(true);
+      a.close();
+      y.destroy();
+    }
+  });
 });

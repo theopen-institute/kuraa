@@ -3,7 +3,7 @@
 // its routes are asked here, where the host has its type, and closed when the host stops. Its routes are under
 // /api/formats/<type>/<path>; what it reads and writes is only ever files of its own type in the workspace, never
 // through a link, and what it writes is committed as the host commits anything, in the file's space.
-import { lstat, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, lstat, readFile, rm, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, join } from 'node:path';
 import type { FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa/run-kit';
@@ -72,6 +72,8 @@ export class FormatServices {
       const temp = join(dirname(abs), `.${basename(abs)}.${randomBytes(4).toString('hex')}.kuraa-saving`);
       await writeFile(temp, bytes, { flag: 'wx' });
       try {
+        // With the permissions the file had: git would commit a change of mode.
+        if (there) await chmod(temp, there.mode & 0o7777);
         await renameOver(temp, abs);
       } catch (e) {
         await rm(temp, { force: true });

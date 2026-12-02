@@ -110,6 +110,11 @@ describe('merging documents', () => {
     expect(merge(base, moved, doc('# Notes', 'One!', 'Two.', 'Three.', 'Four.')).text).toBe(doc('# Notes', 'One!', 'Three.', 'Four.', 'Two.'));
   });
 
+  it('follows a move that reads either way: B put before A is A put after B, and B the one changed', () => {
+    // Found by merge-properties.test.ts: the block beside the one moved was the one the other side changed.
+    expect(merge(doc('A.', 'B.', 'C.'), doc('B.', 'A.', 'C.'), doc('A.', 'B, edited.', 'C.'))).toEqual({ text: doc('B, edited.', 'A.', 'C.'), conflicts: 0 });
+  });
+
   it('keeps the order of several blocks moved together, one of them changed on the other side', () => {
     const o = doc('# A', 'One.', 'Two.', 'Three.', '# B', 'Four.');
     const moved = doc('# A', '# B', 'Four.', 'One.', 'Two.', 'Three.');

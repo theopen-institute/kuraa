@@ -59,6 +59,24 @@ them (lines and documents). 48 s for all with either. None of Kuraa's own merges
 other side changed, or rewrapped one; those are shown by tests (`format-pandoc/test/merge.test.ts`,
 `kernel/test/merge.test.ts`), and the original in the editor by `tests/e2e/conflicts.spec.ts`.
 
+## How merging is checked from now on
+
+- **`pnpm merge-history`** makes every two-parent merge on `main` again with the checkout's merging, in a copy of
+  the repository (nothing written to it), and holds each file both sides changed against what was committed: kept
+  a conflict, merged as committed, merged otherwise. `--save` keeps a run; `--against` a saved run lists each file
+  the two merge otherwise, both held against what was committed. A change to merging is run against the code
+  before it (`merging.ts` says so where `MERGE_VERSION` is): better is fewer conflicts and more as committed, not
+  "as before". Over 599 merges, version 9: 1,009 files both sides changed, 265 kept conflicts, 536 merged as
+  committed, 208 merged otherwise (most changed by hand after); with node-diff3's matching, 270, 534 and 205.
+- **Properties, over changes made at random** (fast-check, fixed seeds, `KURAA_FUZZ_SEED`;
+  `kernel/test/merge-properties.test.ts`, `format-pandoc/test/merge-properties.test.ts`): the one side that changed
+  anything is taken, and either where both changed alike; the same either way round, but for a conflict's order;
+  nothing either side put in is lost, and what neither changed keeps its order; changes either side of a line both
+  left alone merge; prose rewrapped on one side merges with any change of words on the other, to the other's
+  words, and no word is matched across a paragraph's end; a paragraph one side moved and the other changed is
+  changed where it was moved to, once. They found one case at once: B put before A is A put after B, and the block
+  a move is put beside may be the one the other side changed (now followed; `merge.test.ts` keeps the case).
+
 ## Devices on 8 and 9 together
 
 As between 7 and 8 (0222): no `PROTOCOL` bump. Devices whose merge signatures differ are kept from making each

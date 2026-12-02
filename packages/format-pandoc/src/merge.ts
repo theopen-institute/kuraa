@@ -135,13 +135,16 @@ function followMoves(o: Block[], x: Block[], y: Block[]): { o: Block[]; y: Block
   const y2 = y.filter((b) => !gone.has(b));
   const movedFrom = new Set(moves.map((m) => m.i));
   for (const m of moves) {
-    // After the nearest block before it in `x` that is in all three, or that was moved there already; else first.
+    // After the nearest block before it in `x` that is in the base and in `y` (kept there, or changed in place), or
+    // that was moved there already; else first. A block `y` changed counts: a move reads either way (B put before A
+    // is A put after B), and the block beside it may be the one `y` changed.
     let after: [Block, Block] | null = null;
     for (let j = m.j - 1; j >= 0 && !after; j--) {
       const earlier = movedTo.get(j);
       const p = oOfX[j]!;
+      const inY = p >= 0 ? (my[p]! >= 0 ? my[p]! : yChanged[p]!) : -1;
       if (earlier) after = [o[earlier.i]!, y[earlier.yv]!];
-      else if (p >= 0 && !movedFrom.has(p) && my[p]! >= 0) after = [o[p]!, y[my[p]!]!];
+      else if (p >= 0 && !movedFrom.has(p) && inY >= 0 && !gone.has(y[inY]!)) after = [o[p]!, y[inY]!];
     }
     o2.splice(after ? o2.indexOf(after[0]) + 1 : 0, 0, o[m.i]!);
     y2.splice(after ? y2.indexOf(after[1]) + 1 : 0, 0, y[m.yv]!);

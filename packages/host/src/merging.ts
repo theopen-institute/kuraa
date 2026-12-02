@@ -24,7 +24,9 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 /**
  * Bumped whenever merging two commits can give another result than before:
  * here, or in the kernel's line and word merges. (A type's own merge is
- * covered by its version.)
+ * covered by its version.) Before bumping it, `pnpm merge-history --against`
+ * a run saved from the code before (0247): every merge in Kuraa's history made
+ * again, each file held against what was committed.
  */
 // 3: files someone may not change keep this side's version (0066, keeps).
 // 4: a merge says which version made it (Kuraa-Merge), so others can make it again to check it (0066).

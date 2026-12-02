@@ -47,10 +47,15 @@ const boxOf = (s: Stroke): Box => ({
 });
 const near = (a: Box, b: Box) => a.x0 - NEAR <= b.x1 && b.x0 - NEAR <= a.x1 && a.y0 - NEAR <= b.y1 && b.y0 - NEAR <= a.y1;
 
-/** The strokes drawn as an SVG: one path each, in its colour, as wide as its pen; nothing else in it. */
-export function svgOf(strokes: Stroke[]): string {
-  const b = strokes.map(boxOf).reduce((a, x) => ({ x0: Math.min(a.x0, x.x0), y0: Math.min(a.y0, x.y0), x1: Math.max(a.x1, x.x1), y1: Math.max(a.y1, x.y1) }));
+/**
+ * The strokes drawn as an SVG: one path each, in its colour, as wide as its pen; nothing else in it. As wide as the
+ * strokes, or, given `across`, as wide as that span too (a page's text, so where they were across it is kept).
+ */
+export function svgOf(strokes: Stroke[], across?: { x0: number; x1: number }): string {
+  const ink = strokes.map(boxOf).reduce((a, x) => ({ x0: Math.min(a.x0, x.x0), y0: Math.min(a.y0, x.y0), x1: Math.max(a.x1, x.x1), y1: Math.max(a.y1, x.y1) }));
   const pad = 12;
+  // Across a span, its edges are the drawing's (its pad outside them), unless ink goes past them.
+  const b = across ? { ...ink, x0: Math.min(ink.x0, across.x0 + pad), x1: Math.max(ink.x1, across.x1 - pad) } : ink;
   const w = r1(b.x1 - b.x0 + 2 * pad);
   const h = r1(b.y1 - b.y0 + 2 * pad);
   const paths = strokes.map((s) => {

@@ -2,7 +2,7 @@
 // A document of a device's library, in a tab of its own (0181, the Devices
 // view): read from the device as it is shown, never before and never into the
 // workspace. A PDF drawn by pdf.js (as a library item's is, 0185); a notebook's
-// pages, its typed text in its styles and its handwriting drawn, with Bring in
+// pages, its typed text in its styles and its handwriting drawn, with Copy
 // (a copy) and Link (kept in step, 0191) above them: the device is the source,
 // the workspace gets a copy or a link from here (0233); an EPUB, which Kuraa
 // does not show, saved as a copy where asked. Its tab closed while it comes, the
@@ -31,22 +31,73 @@ const doc = shallowRef<DeviceDocument | null>(null);
 const failed = ref<string | null>(null);
 let stop: AbortController | null = null;
 
+/** When the library says the document last changed, as it said before the copy shown was read. */
+let shownModified: string | null | undefined;
+/** When the library says it last changed now; undefined where the library could not be read, null where it gives no time. */
+async function modifiedNow(): Promise<string | null | undefined> {
+  try {
+    return (await devices!.library(arg.device!)).entries.find((e) => e.id === arg.id)?.modified;
+  } catch {
+    return undefined;
+  }
+}
+
 async function read() {
   if (!devices?.open || !arg.device || !arg.id) return void (failed.value = S.none);
   failed.value = null;
   stop = new AbortController();
   const signal = stop.signal;
   try {
+    shownModified = await modifiedNow();
     const d = await devices.open(arg.device, arg.id, { signal });
     if (!signal.aborted) doc.value = d;
   } catch (e) {
     if (!signal.aborted) failed.value = e instanceof Error ? e.message : String(e);
   }
 }
+
+/**
+ * A notebook as it is now, as it changes on the device: looked at once the device has synced (the host says so), every
+ * minute while it is in view (that news is not sure to come), and on coming back to it. Read again only where the
+ * library says it changed (else looking costs the list, never the pages); the copy shown stays until the new one comes.
+ */
+let looking = false;
+async function lookAgain() {
+  if (looking || stop?.signal.aborted || doc.value?.format !== 'notebook' || !devices?.open || !devices.library) return;
+  looking = true;
+  try {
+    const now = await modifiedNow();
+    // Where the library gives no time, it cannot say whether it changed: read again.
+    if (now != null && now === shownModified) return;
+    const signal = stop!.signal;
+    const d = await devices.open(arg.device!, arg.id!, { signal });
+    if (signal.aborted) return;
+    shownModified = now;
+    doc.value = d;
+  } catch {
+    // The copy shown stays; the next look tries again.
+  } finally {
+    looking = false;
+  }
+}
+const LOOK_EVERY_MS = 60_000;
+const inView = () => document.visibilityState === 'visible';
+const timer = setInterval(() => {
+  if (inView()) void lookAgain();
+}, LOOK_EVERY_MS);
+const onVisible = () => {
+  if (inView()) void lookAgain();
+};
+const stops = [devices?.onMarks(() => void lookAgain()), devices?.onChange(() => void lookAgain())];
+document.addEventListener('visibilitychange', onVisible);
+
 onMounted(read);
 let saved: string | null = null;
 onBeforeUnmount(() => {
   stop?.abort();
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', onVisible);
+  for (const s of stops) s?.();
   if (saved) URL.revokeObjectURL(saved);
 });
 

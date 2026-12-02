@@ -250,6 +250,16 @@ describe('a new note (0177, step 3: it only adds)', () => {
     expect((await lib.notes!(HALL)).map((n) => n.title)).toEqual(['Thoughts']);
   });
 
+  it('is added empty, as Zotero’s own New Note makes one, to be written in place (0239)', async () => {
+    z.access.write = true;
+    z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });
+    const lib = open();
+    await lib.update();
+    const r = await lib.addNote!(HALL, '', w);
+    expect('note' in r && r.note).toMatchObject({ parent: HALL, title: '' });
+    expect(z.posted[0]!.objects[0]).toMatchObject({ itemType: 'note', parentItem: 'AAAA1111', note: '' });
+  });
+
   it('is not sent where the document holds what a note cannot, and says what', async () => {
     z.access.write = true;
     z.put('users/4242', { key: 'AAAA1111', itemType: 'journalArticle', csl: article('Hall', 2017, 'The City as a Refuge') });

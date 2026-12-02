@@ -24,6 +24,8 @@ const SENT: { item: SentItem; file: Uint8Array }[] = [];
 /** Marks made on the tablet later, and who listens for it to sync. */
 const LATER: { kind: 'highlight'; id: string; text: string; colour: string }[] = [];
 const HEARING = new Set<() => void>();
+/** The notebook in the person's own folder as the tablet has it now, and how often it was read to show. */
+const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z', opened: 0 };
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const device: Device = {
@@ -68,13 +70,14 @@ const device: Device = {
             ...SENT.map((s) => ({ id: s.item.id, name: s.item.name, parent: 'kuraa', folder: false, modified: null })),
             { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
             { id: 'lib-pdf', name: 'A book of my own', parent: 'books', folder: false, modified: null },
-            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: null },
+            { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: THURSDAY.modified },
           ] };
         },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
+          if (id === 'lib-nb') THURSDAY.opened++;
           if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook' as const, pages: [[
-            { kind: 'text' as const, style: 'heading' as const, text: 'At the bridge' },
+            { kind: 'text' as const, style: 'heading' as const, text: THURSDAY.heading },
             { kind: 'text' as const, style: 'numbered' as const, text: 'The water came up', number: 1 },
             { kind: 'drawing' as const, svg: INK, share: 30 },
           ]] };
@@ -327,7 +330,7 @@ test('a notebook in the Kuraa folder brought in from Import…: a document in th
   await expect(page.getByTestId('editor')).toContainText('The bridge');
   expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toContain('![Handwriting](<field-notebook.md.files/page-1-1.svg>)');
   expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Field Notebook from Tablet');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Field Notebook from Tablet');
 });
 
 test('the Devices view in the strip: the library browsed, filtered and opened, the filter first (0233)', async ({ page }) => {
@@ -367,7 +370,7 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await nb.getByTestId('device-bring-in').click();
   await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday\.md\./);
   expect(readFileSync(join(dir, 'thursday.md'), 'utf8')).toContain('# At the bridge');
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Thursday from Tablet');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Thursday from Tablet');
   const broughtIn = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   // A PDF of the person's own, drawn by pdf.js.
   await tablet.getByTestId('devices-filter').fill('');
@@ -406,4 +409,36 @@ test('a notebook linked from its page in the library (0191, 0233): read only, sa
   await banner.getByTestId('outside-link-unlink-yes').click();
   await expect(page.getByTestId('outside-link')).toHaveCount(0);
   await expect(editor).toHaveAttribute('contenteditable', 'true');
+});
+
+test('a notebook open from the library shown as it is now: read again once the tablet has synced it, not while it is unchanged', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  // A document open, as most of the time (the host's news of a sync comes to what has one open).
+  await page.getByTestId('file:paper.md').click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await showView(page, 'devices:devices');
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+  const opened = THURSDAY.opened;
+  await expect.poll(() => HEARING.size).toBeGreaterThan(0);
+
+  // The tablet synced, the notebook unchanged: the library looked at, the notebook not read again.
+  for (const fn of [...HEARING]) fn();
+  await page.waitForTimeout(1500);
+  expect(THURSDAY.opened).toBe(opened);
+  await expect(nb.locator('h2')).toHaveText('At the bridge');
+
+  // Changed on the tablet, and synced: shown as it is now, unasked.
+  Object.assign(THURSDAY, { heading: 'Below the bridge', modified: '2026-12-02T09:00:00.000Z' });
+  try {
+    for (const fn of [...HEARING]) fn();
+    await expect(nb.locator('h2')).toHaveText('Below the bridge');
+    expect(THURSDAY.opened).toBe(opened + 1);
+  } finally {
+    Object.assign(THURSDAY, { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z' });
+  }
 });

@@ -588,6 +588,10 @@ export class HostApi {
   newReferenceNote(item: string, file: string, by: { name: string; email: string }) {
     return this.json<{ note: ReferenceNoteView; linked: string | null }>(`${LIBRARY}/note/new`, { method: 'POST', body: JSON.stringify({ body: { item, file }, by }) });
   }
+  /** A new note on an item, empty, to be written in place (0239). */
+  async startReferenceNote(item: string) {
+    return (await this.json<{ note: ReferenceNoteView }>(`${LIBRARY}/note/start`, { method: 'POST', body: JSON.stringify({ body: { item } }) })).note;
+  }
   /** Linked documents (0177, step 3): one made from a note, how each stands (kept in step first, `now`), one unlinked. */
   linkReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
     return this.json<{ path: string; already?: boolean }>(`${LIBRARY}/note/link`, { method: 'POST', body: JSON.stringify({ body: { id, folder }, by }) });

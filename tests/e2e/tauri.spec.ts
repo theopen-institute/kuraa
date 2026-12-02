@@ -143,9 +143,10 @@ test('opens a local folder, edits and commits; a reload keeps the connection; qu
     await app.menu('reload');
     await app.waitFor(`!window.__beforeReload && document.readyState === 'complete'`);
     await openNotes(app);
-    // Back to the window's first page (a mouse's back button, a Backspace the page did not catch): the starting page, which shows
-    // the workspaces again rather than saying "Opening your workspaces…" for good.
-    await app.evaluate(`(window.__beforeBack = true, setTimeout(() => history.back(), 50), true)`);
+    // Back on the window's first page (a mouse's back button, a Backspace the page did not catch, or reloaded there): the starting
+    // page, which shows the workspaces again rather than saying "Opening your workspaces…" for good. Loaded here, not by
+    // history.back(): WebKit need not keep an entry for the page before one the shell navigated to (CI's macOS did not).
+    await app.evaluate(`(window.__beforeBack = true, setTimeout(() => location.assign('${APP_PAGES}starting.html'), 50), true)`);
     await app.waitFor(`!window.__beforeBack && location.protocol === 'http:' && document.readyState === 'complete'`, { timeout: 20_000 });
     await openNotes(app);
     await expect.poll(() => app.output()).toContain('[tauri] the window went back to the starting page');

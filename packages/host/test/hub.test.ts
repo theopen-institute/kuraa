@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
+import { createServer, request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -484,6 +484,114 @@ describe('a hub', () => {
     expect((await call(h, `/w/${opened.workspace.id}/api/peers/links`, { method: 'POST', body: JSON.stringify({ hours: 1 }) })).status).toBe(201);
     expect(git(old, 'log', '-1', '--format=%s')).toBe(`Name the workspace “${basename(old)}”`);
     expect(await (await call(h, `/w/${opened.workspace.id}/api/workspace`)).json()).toMatchObject({ name: basename(old), named: true });
+  });
+});
+
+/** A workspace's host stood in for by a server of the test's own, on the hub's list as `fake`: what reaches it, as it reaches it. */
+async function behindHub(answer: (req: IncomingMessage, res: import('node:http').ServerResponse) => void): Promise<{ h: RunningHub; port: number; closed: Promise<void> }> {
+  const h = await hub();
+  let closedNow!: () => void;
+  const closed = new Promise<void>((r) => (closedNow = r));
+  const inner = createServer((req, res) => {
+    res.on('close', closedNow);
+    answer(req, res);
+  });
+  await new Promise<void>((r) => inner.listen(0, '127.0.0.1', r));
+  const port = (inner.address() as { port: number }).port;
+  (h.hub as unknown as { hosts: Map<string, unknown> }).hosts.set('fake', { url: `http://127.0.0.1:${port}`, close: async () => void inner.close(), host: {} });
+  running.push({ close: async () => void inner.closeAllConnections() } as RunningHub);
+  return { h, port, closed };
+}
+
+describe('the hub passing requests to a workspace', () => {
+  it('passes on a client gone: what the workspace was answering stops with it', async () => {
+    // A long answer (a clone's pack, a format service's long poll), begun and not ended.
+    const { h, closed } = await behindHub((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.write('first part');
+    });
+    const req = request(`${h.url}/w/fake/slow`, { headers: { authorization: `Bearer ${h.token}` } }, (res) => res.once('data', () => req.destroy()));
+    req.on('error', () => undefined);
+    req.end();
+    await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error('the workspace never heard the client had gone')), 3000))]);
+  });
+
+  it('passes on a client gone while it sends: the workspace stops reading', async () => {
+    const { h, closed } = await behindHub((req) => void req.resume());
+    const req = request(`${h.url}/w/fake/upload`, { method: 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-length': '1000000' } });
+    req.on('error', () => undefined);
+    req.write('a'.repeat(1000));
+    setTimeout(() => req.destroy(), 200);
+    await Promise.race([closed, new Promise((_, reject) => setTimeout(() => reject(new Error('the workspace never heard the client had gone')), 3000))]);
+  });
+
+  it('cuts off the client where the workspace’s answer is cut off, rather than leave it waiting for the rest', async () => {
+    const { h } = await behindHub((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain', 'content-length': '1000' });
+      res.write('only some', () => setTimeout(() => res.destroy(), 50));
+    });
+    const outcome = await new Promise<string>((resolveOutcome) => {
+      const req = request(`${h.url}/w/fake/cut`, { headers: { authorization: `Bearer ${h.token}` } }, (res) => {
+        res.on('data', () => undefined);
+        res.on('end', () => resolveOutcome('ended'));
+        res.on('aborted', () => resolveOutcome('cut off'));
+        res.on('error', () => resolveOutcome('cut off'));
+      });
+      req.on('error', () => resolveOutcome('cut off'));
+      req.end();
+      setTimeout(() => resolveOutcome('left waiting'), 3000);
+    });
+    expect(outcome).toBe('cut off');
+  });
+});
+
+describe('the hub opening its workspaces again', () => {
+  it('has what is asked of a workspace wait while it is opened again, as at start: never told there is none (0103)', async () => {
+    const h = await hub();
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    // Its host slow to close (writing and committing its edits, say).
+    const was = h.hub.hostOf('thesis')!;
+    const close = was.close.bind(was);
+    was.close = async (o) => {
+      await new Promise((r) => setTimeout(r, 300));
+      return close(o);
+    };
+    // Opened again (settings saved, a component added): asked meanwhile, again and again.
+    const again = (h.hub as unknown as { reconfigure(): Promise<void> }).reconfigure();
+    const asked: number[] = [];
+    let done = false;
+    void again.finally(() => (done = true));
+    while (!done) asked.push((await call(h, '/w/thesis/api/workspace')).status);
+    await again;
+    asked.push((await call(h, '/w/thesis/api/workspace')).status);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked.filter((s) => s !== 200)).toEqual([]);
+    expect(h.hub.list()[0]).not.toHaveProperty('opening');
+  });
+});
+
+describe('the owner’s routes', () => {
+  it('refuse someone not the owner before reading what they send, and a component’s id that is not one', async () => {
+    const root = temp('kuraa-hub-seat-');
+    const h = await startHub({ root, owner: false, settings: new SettingsStore(join(temp('kuraa-hub-seat-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    running.push(h);
+    // A body said to be large, never sent whole: refused at once, not read first.
+    for (const [method, path] of [['PUT', '/hub/api/settings'], ['POST', '/hub/api/components'], ['POST', '/hub/api/workspaces/open']] as const) {
+      const status = await new Promise<number | string>((resolveStatus) => {
+        const req = request(`${h.url}${path}`, { method, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json', 'content-length': String(60 * 1024 * 1024) } }, (res) => {
+          res.resume();
+          resolveStatus(res.statusCode ?? 0);
+          req.destroy();
+        });
+        req.on('error', () => undefined);
+        req.write('{"');
+        setTimeout(() => resolveStatus('still reading'), 2000);
+      });
+      expect(status, path).toBe(403);
+    }
+    // An id whose escapes are not UTF-8: a bad request, not the hub's fault.
+    const own = await hub();
+    expect((await call(own, '/hub/api/components/%E0', { method: 'DELETE' })).status).toBe(400);
   });
 });
 

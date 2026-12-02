@@ -1,4 +1,4 @@
-// Decision 0250's spike: a highlight's rectangles and offset, worked out from pdf.js the way Kuraa would make one,
+// Decision 0252's spike: a highlight's rectangles and offset, worked out from pdf.js the way Kuraa would make one,
 // against those the tablet wrote for the same words (the field note's recorded page). Run from the repository's top:
 //   node_modules/.bin/tsx spikes/remarkable/calibrate.ts
 import { readFileSync } from 'node:fs';

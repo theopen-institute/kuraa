@@ -1,4 +1,4 @@
-// Decision 0250's spike: how the tablet counts a PDF page's characters (a highlight's `start`), from the highlights it
+// Decision 0252's spike: how the tablet counts a PDF page's characters (a highlight's `start`), from the highlights it
 // wrote on the field note's first page, against pdf.js's text. Run from the repository's top:
 //   node_modules/.bin/tsx spikes/remarkable/offsets.ts
 import { readFileSync } from 'node:fs';

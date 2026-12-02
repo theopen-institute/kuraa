@@ -1,4 +1,4 @@
-// Decision 0250's spike: a `.rm` page file's blocks as the tablet wrote them, one line each, to see its
+// Decision 0252's spike: a `.rm` page file's blocks as the tablet wrote them, one line each, to see its
 // conventions (authors, the tree, where strokes and highlights hang, how deletions are written).
 //   node_modules/.bin/tsx spikes/remarkable/dump.ts <file.rm> [...]
 import { readFileSync } from 'node:fs';

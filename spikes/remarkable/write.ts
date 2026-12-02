@@ -1,4 +1,4 @@
-// Decision 0250's spike: does a reMarkable take what Kuraa writes into its pages? Strokes added and deleted,
+// Decision 0252's spike: does a reMarkable take what Kuraa writes into its pages? Strokes added and deleted,
 // highlights added and deleted, typed text added, each as an edit of the page's CRDT by an author of Kuraa's own,
 // never a page rewritten. Not part of the app. Run from the repository's top:
 //

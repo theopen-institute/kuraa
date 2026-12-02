@@ -27,7 +27,7 @@ import { isRelayKey, useRelay } from './relay.js';
 import { Identity, MAX_PROOF } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import { belongs } from './topics.js';
-import { checkLink, decodeLink, linkProven } from './invite.js';
+import { decodeLink, linkProven } from './invite.js';
 import { joinLan } from './lan.js';
 import { addressGroup, listenTcp } from './tcp.js';
 import { revokeKeyMessage } from './records.js';
@@ -43,6 +43,7 @@ import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { Hellos } from './hellos.js';
+import { Admission } from './admission.js';
 // Which records a device holds, as one hash, is gossip.ts's; what peers.ts and the tests import of it from here, still here.
 export { digestOf } from './gossip.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
@@ -126,9 +127,6 @@ export interface NodeOptions {
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
 export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile'>;
 
-/** How long a device let in by an invite link is let in again, connecting anew, before its join comes (0072). */
-const LET_IN_MS = 10 * 60_000;
-
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
 
@@ -162,10 +160,6 @@ const MAX_VERSIONS = 256;
  * more meanwhile, twice over. Past them, the link is closed.
  */
 const MAX_HELLOS_WAITING = 8;
-
-/** How often a device not known to be in has the records it shows weighed, at most, and how many devices' a minute (node.ts, mayWeigh). */
-const PROOF_EACH_MS = 1_000;
-const PROOF_PER_MINUTE = 60;
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
@@ -202,6 +196,8 @@ export class PeerNode {
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
   readonly bridge: GitBridge;
+  /** Letting a device in: by a link, one at a time; weighing what a stranger shows (admission.ts). */
+  private readonly admission: Admission;
   /** What this device says to another: its hello, the link it shows, what shows it is in (hellos.ts). */
   private readonly hellos: Hellos;
   /** Who is in, passed on between devices (gossip.ts). */
@@ -259,6 +255,15 @@ export class PeerNode {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
+    // Letting a device in, and what it reaches of this node.
+    this.admission = new Admission({
+      identity: this.identity,
+      closing: () => this.closing,
+      myKey: () => this.myKey,
+      workspace: () => this.ws.id,
+      can: (device, cap) => this.can(device, cap),
+      logUnlessClosing: (e) => this.logUnlessClosing(e),
+    });
     // What this device says to another, and what saying it reaches of this node.
     this.hellos = new Hellos({
       identity: this.identity,
@@ -921,68 +926,8 @@ export class PeerNode {
     await writeAllowedSigners(this.o.git, join(this.o.stateDir, 'allowed_signers'), signers).catch((e: Error) => this.o.log(`peers: allowed signers: ${e.message}`));
   }
 
-  private admitting: Promise<unknown> = Promise.resolve();
-
   /** Joining: let in, and in the workspace with its own join (welcomed); before, records saying it is out wait for that. */
   private joinedIn = false;
-
-  /**
-   * Devices let in by an invite link here, and until when (0072): a device
-   * joining may connect again (a second connection, by the workspace's topic,
-   * once it has the secret) before its join reaches this device; it is let in
-   * again meanwhile, not checked against a link it has used up.
-   */
-  private readonly letIn = new Map<string, { name: string; until: number }>();
-
-  /** Run `fn` after any other run so has finished. */
-  private oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.admitting.then(fn, fn);
-    this.admitting = run.catch(() => undefined);
-    return run;
-  }
-
-  /**
-   * Whether to weigh the proof a device not known to be in sends with its hello
-   * (Identity.proven): each costs working the policy out anew, and anyone can
-   * connect. At most once in PROOF_EACH_MS for each device, and PROOF_PER_MINUTE
-   * in all; past that it is turned away, and shows its proof again next time.
-   */
-  private mayWeigh(key: string): boolean {
-    const now = Date.now();
-    if ((this.weighed.get(key) ?? 0) > now - PROOF_EACH_MS) return false;
-    this.weighings = this.weighings.filter((t) => t > now - 60_000);
-    if (this.weighings.length >= PROOF_PER_MINUTE) return false;
-    this.weighings.push(now);
-    this.weighed.delete(key);
-    this.weighed.set(key, now);
-    // The oldest forgotten: any device can connect.
-    if (this.weighed.size > MAX_VERSIONS) this.weighed.delete(this.weighed.keys().next().value!);
-    return true;
-  }
-
-  private readonly weighed = new Map<string, number>();
-  private weighings: number[] = [];
-
-  /**
-   * Let in a device by an invite link (0072): for as long as it is connected,
-   * with a remote to fetch from. It is in for good, on every device, once its
-   * person's join (the link's grant) is in the policy.
-   */
-  private async admit(key: string, name: string): Promise<string | null> {
-    if ((await this.identity.removed()).includes(key)) return null;
-    const remote = await this.identity.addRemote(key, name);
-    if (remote) this.letIn.set(key, { name: remote, until: Date.now() + LET_IN_MS });
-    // A server lets go of the remote of one whose join never came (0112), once the time to come is over.
-    if (remote && this.can(this.myKey, 'exposed')) {
-      setTimeout(() => {
-        if (this.closing) return;
-        const now = Date.now();
-        for (const [k, v] of this.letIn) if (v.until <= now) this.letIn.delete(k);
-        void this.identity.pruneRemotes(new Set(this.letIn.keys())).catch((e: Error) => this.logUnlessClosing(e));
-      }, LET_IN_MS + 5000).unref();
-    }
-    return remote;
-  }
 
   /**
    * Whether to turn a device away before it says anything: a removed one. Only
@@ -1055,19 +1000,6 @@ export class PeerNode {
     const heads: Record<string, string> = {};
     for (const { name, oid } of await this.o.git.refs('refs/heads/')) heads[name.slice('refs/heads/'.length)] = oid;
     return heads;
-  }
-
-  /** Why an invite link does not let a device in here, or null if it does. */
-  private async refuseLink(code: string): Promise<string | null> {
-    let l;
-    try {
-      l = decodeLink(code);
-    } catch (e) {
-      return (e as Error).message;
-    }
-    // Any member's links (0038), if an admin's grant lets its holder in (0066).
-    const members = [this.myKey, ...(await this.identity.members()).map((m) => m.key)];
-    return checkLink(l, { workspace: this.ws.id, members, revoked: await this.identity.revokedLinks() }) ?? this.identity.refuseGrant(l);
   }
 
   /**
@@ -1238,7 +1170,7 @@ export class PeerNode {
     // A device this one does not know to be in, showing it is (0072): of its records, those about it, taken only if
     // they show it is in, and it is judged again. Nothing else a stranger sends is kept, or passed on.
     // Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
-    if (!member && same && link.belongs && Array.isArray(h.proof) && h.proof.length && this.mayWeigh(link.key)) {
+    if (!member && same && link.belongs && Array.isArray(h.proof) && h.proof.length && this.admission.mayWeigh(link.key)) {
       const proven = await this.identity.proven(link.key, h.proof.slice(0, MAX_PROOF));
       if (proven.length) await this.takeRecords(link, proven);
       member = (await this.identity.members()).find((x) => x.key === link.key);
@@ -1247,7 +1179,7 @@ export class PeerNode {
     // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
     if (member && same && typeof h.link === 'string' && typeof h.signer === 'string' && !link.accepted) await this.welcome(link);
     // Let in by a link here a moment ago, connecting again before its join came (0072).
-    const recently = this.letIn.get(link.key);
+    const recently = this.admission.letIn.get(link.key);
     if (!member && same && recently && recently.until > Date.now()) {
       member = { key: link.key, name: recently.name };
       // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
@@ -1265,8 +1197,8 @@ export class PeerNode {
       const code = h.link;
       // One device let in by a link at a time here (0071): two at once by a link for one person would both
       // pass the check before either used it up.
-      const admitted = await this.oneAtATime(async (): Promise<{ why: string } | { l: ReturnType<typeof decodeLink>; name: string }> => {
-        const why = await this.refuseLink(code);
+      const admitted = await this.admission.oneAtATime(async (): Promise<{ why: string } | { l: ReturnType<typeof decodeLink>; name: string }> => {
+        const why = await this.admission.refuseLink(code);
         if (why) return { why: `not paired with this device, and ${why}` };
         const l = decodeLink(code);
         // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
@@ -1279,7 +1211,7 @@ export class PeerNode {
         // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
         // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
         if (link.closed) return { why: 'its connection closed' };
-        const name = await this.admit(link.key, h.name ?? 'device');
+        const name = await this.admission.admit(link.key, h.name ?? 'device');
         if (!name) return { why: 'this device was removed from the workspace' };
         // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
         if (l.once) await this.identity.useLink(l.id);

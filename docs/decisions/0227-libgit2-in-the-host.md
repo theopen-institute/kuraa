@@ -151,9 +151,15 @@ phone's); else by git's fetch, as before. Git's way stays: for devices on an old
   so a commit it got from a third device may be sent again. More is sent, never less.
 - **A phone's housekeeping.** libgit2 does not repack: with no git program, the packs a phone keeps
   are gathered by nothing yet. To come: Kuraa's own, by libgit2's pack builder.
-- **One test, now and then, by packs.** A server's web side (`web.test.ts`, a browser joining and
-  changing who reads a file) timed out waiting for the readers on the owner's computer in about one run
-  in five by packs through the git program, mostly with other tests running beside it (never in eight
-  by git under the same load). Traced, each fetch by packs did as it should; traced, it did not fail
-  in sixteen runs. Not found yet: why the change sometimes is not taken in. Until it is, packs stay
-  where asked for.
+
+## Found by packs: a space before the move that fills it
+
+A server's web side (`web.test.ts`, a browser joining and changing who reads a file) timed out waiting for the
+readers on the owner's computer in one run in three to five by packs under load, never by git's fetch. Not packs':
+a fetch by packs takes 0.1 s, so it brought the space that the file was moved into alone, a moment before the
+server's branch with the move, where git's slower fetch brought both together. Brought in that order, the file was
+still on the workspace's own branch when the space came, so it stayed the workspace's (spaces.ts, `refresh`) and
+its file was never written; and bringing in the branch that then took it out made nothing of the space again. Now
+it does (`space-moves.ts`, `showWhatOwnGaveUp`, the other way round from `makeWayForOwn`): a path the own branch
+gives up that a space holds is the space's, its file written where it was (`spaces.test.ts`: the space first, then
+the move). Then twelve runs in twelve, under load.

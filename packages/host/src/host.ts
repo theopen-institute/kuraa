@@ -237,6 +237,7 @@ export class Host {
     rooms: () => this.records,
     checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
+    showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     moveBibliography: () => moveBibliography(this),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {

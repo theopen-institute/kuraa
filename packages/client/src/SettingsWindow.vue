@@ -30,8 +30,8 @@ import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from '.
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
 import HelpTip from './HelpTip.vue';
+import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
@@ -175,16 +175,15 @@ function thenClose(then: () => void) {
   void close(then);
 }
 
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => {
+function onEscape() {
   if (section.value === 'document' && documentPart.value?.escape()) return;
   if (host.value?.picking) return;
   void close();
-});
+}
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="settings-title" @mousedown.self="close()">
+  <ModalDialog labelledby="settings-title" @escape="onEscape" @backdrop="close()">
     <div class="modal preferences settings" data-testid="settings-window">
       <div class="settings-layout">
         <nav class="settings-nav" :aria-label="S.sections.label">
@@ -274,5 +273,5 @@ useDialog(root, () => {
         <button type="button" class="primary" :disabled="busy" data-testid="settings-close" @click="close()">{{ busy ? S.preferences.applying : S.common.done }}</button>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>

@@ -22,8 +22,8 @@
 #           key, added to the draft
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
-#           at the latest published release). If a build fails, the draft
-#           stays a draft.
+#           at the latest published release), and deletes release/<tag>, done
+#           with. If a build fails, the draft stays a draft.
 #   failed  says the release was not published, if a job failed or the run was
 #           cancelled
 #
@@ -461,6 +461,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+      # Its branch (release/<tag>) only started this run, which builds from the tag; published, it is done with, and
+      # the tag keeps the commit. One left (a release never published) goes at the next pnpm release, once in main.
+      - name: The release's branch, deleted
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/$TAG"
       - name: The release's deployment, a success, linking to the release
         env:
           GH_TOKEN: ${{ github.token }}

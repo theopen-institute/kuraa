@@ -1,10 +1,10 @@
 // A server's certificates for its web side (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md),
 // as whoever runs it chooses: its own files (`--tls-cert`, `--tls-key`), read again when they change;
-// or, with neither, from Let's Encrypt (ACME, acme-client), kept in its folder and renewed a month
-// before they end, a server starting meanwhile serving the one it has while it asks: Let's Encrypt
-// out of reach stops nothing. Let's Encrypt asks over plain HTTP on port 80 (its http-01 challenge),
-// where the server answers that and sends everything else to HTTPS. Behind a proxy that does HTTPS
-// (`--behind-proxy`), none of this: the proxy has the certificates.
+// or, with neither, from Let's Encrypt (ACME, acme-client), kept in its folder (staging's apart) and
+// renewed a month before they end, a server starting meanwhile serving the one it has while it asks:
+// Let's Encrypt out of reach stops nothing. Let's Encrypt asks over plain HTTP on port 80 (its
+// http-01 challenge), where the server answers that and sends everything else to HTTPS. Behind a
+// proxy that does HTTPS (`--behind-proxy`), none of this: the proxy has the certificates.
 import { createHash } from 'node:crypto';
 import { watchFile, unwatchFile } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -86,8 +86,9 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
   const log = o.log ?? (() => undefined);
   const dir = join(o.data, 'tls');
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const certFile = join(dir, `${o.domain}.crt`);
-  const keyFile = join(dir, `${o.domain}.key`);
+  // Staging's certificates, which no browser trusts, kept apart: a start without --acme-staging never serves one.
+  const certFile = join(dir, o.staging ? `${o.domain}.staging.crt` : `${o.domain}.crt`);
+  const keyFile = join(dir, o.staging ? `${o.domain}.staging.key` : `${o.domain}.key`);
   const accountFile = join(dir, o.staging ? 'account-staging.key' : 'account.key');
   // Port 80: Let's Encrypt's questions; anything else sent to HTTPS.
   const answers = new Map<string, string>();
@@ -112,6 +113,8 @@ export async function fromAcme(o: AcmeOptions): Promise<Certificates> {
       const cert = await readFile(certFile);
       const key = await readFile(keyFile);
       const info = acme.crypto.readCertificateInfo(cert);
+      // One of staging's under production's names (they were not kept apart before): not taken, but asked for anew.
+      if (!o.staging && (info.issuer.commonName ?? '').includes('(STAGING)')) return null;
       const ends = info.notAfter.getTime();
       return ends > Date.now() ? { tls: { cert, key }, ends } : null;
     } catch {

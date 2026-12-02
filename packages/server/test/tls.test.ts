@@ -50,4 +50,16 @@ describe('certificates from Let’s Encrypt', () => {
     expect(said.join('\n')).toMatch(/the certificate kept for localhost ends on \d{4}-\d\d-\d\d: served while a new one is asked for/);
     await expect.poll(() => said.join('\n'), { timeout: 10_000 }).toMatch(/could not renew the certificate for localhost, which ends in (9|10) days/);
   });
+
+  it('keeps staging’s certificates apart: a start without --acme-staging never serves one', async () => {
+    // Kept by a server that tried staging first, under production's names (before they were apart): not served.
+    const before = withCertificate('localhost', 60, '(STAGING) Ersatz Edamame E1');
+    await expect(start(before, [])).rejects.toThrow('Could not get a certificate for localhost');
+    // Staging's own, where staging keeps it now: served with --acme-staging, and only then.
+    const data = withCertificate('localhost.staging', 60, '(STAGING) Ersatz Edamame E1');
+    const said: string[] = [];
+    expect(String((await start(data, said, true)).current.cert)).toBe(readFileSync(join(data, 'tls', 'localhost.staging.crt'), 'utf8'));
+    expect(said).toEqual([]);
+    await expect(start(data, [])).rejects.toThrow('Could not get a certificate for localhost');
+  });
 });

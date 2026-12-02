@@ -15,7 +15,7 @@
 // Everything else, with a session, is their seat's hub: passed to it, HTTP and the rooms' WebSocket,
 // with its access code, which the browser never sees. The page and requests that change anything must
 // come from this origin; a session is a cookie (HttpOnly, Secure, SameSite), its token kept hashed.
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer as createHttp, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -46,6 +46,11 @@ export interface WebOptions {
   /** The server's hub, its key and what it is called. */
   server: Hub;
   serverKey: string;
+  /**
+   * A secret of the server's own, the same at every start (index.ts: from its signing key): what it answers for an
+   * identity it keeps no place for is made from it. None: one of this process's.
+   */
+  secret?: Buffer;
   name: string;
   log?: (m: string) => void;
 }
@@ -56,6 +61,18 @@ const COOKIE = '__Host-kuraa';
 const PENDING_MS = 10 * 60_000;
 /** Requests to the sign-in API that guess or cost (`counted`), from one address, a minute. */
 const TRIES_A_MINUTE = 60;
+/**
+ * The most codes, passkeys' questions and sign-ups waiting at once, and addresses counted: past it, the one waiting
+ * longest is let go of. Each address is limited (TRIES_A_MINUTE); many addresses (IPv6 gives anyone thousands) are not.
+ */
+const PENDING_MOST = 10_000;
+
+/** Set a value in a map kept to `most`: those set longest ago let go of first. */
+function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > most) map.delete(map.keys().next().value as K);
+}
 /**
  * What of the sign-in API counts against an address: what guesses (a code typed) or costs (a pairing, or a passkey's
  * question, kept; a passkey checked). Not a page asking after its own code, which it does every second and a half
@@ -165,6 +182,14 @@ export class Web {
     await closed;
   }
 
+  private secret: Buffer | null = null;
+
+  /** A key of no seat, for an identity this server keeps no place for: a key as a seat's is, the same each time. */
+  private standIn(identity: string): string {
+    this.secret ??= this.o.secret ?? randomBytes(32);
+    return crypto.keyPair(createHmac('sha256', this.secret).update(`kuraa-no-seat\0${identity}`).digest()).publicKey.toString('hex');
+  }
+
   /** Codes, questions and counts gone stale. */
   private forget(): void {
     const now = Date.now();
@@ -191,7 +216,7 @@ export class Web {
     const now = Date.now();
     const t = this.tries.get(who);
     if (!t || now - t.since > 60_000) {
-      this.tries.set(who, { n: 1, since: now });
+      keepAtMost(this.tries, who, { n: 1, since: now });
       return false;
     }
     t.n++;
@@ -309,7 +334,7 @@ export class Web {
       ...(shared ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
     });
     const id = randomBytes(16).toString('base64url');
-    this.asked.set(id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}), ...(shared ? { shared } : {}) });
+    keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}), ...(shared ? { shared } : {}) });
     return { id, options };
   }
 
@@ -351,7 +376,7 @@ export class Web {
         const id = randomBytes(16).toString('base64url');
         // Words, read aloud or typed (0172): as pairing words are (words.ts).
         const code = formatWords(randomWords(SIGN_IN_WORDS));
-        this.pairings.set(id, {
+        keepAtMost(this.pairings, id, {
           id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair(), ...(shared === true ? { shared: true } : {}),
           // Its own key for changes to the workspace (0174, step 3), and where keys may be sealed for it.
           ...(typeof present === 'string' && /^[0-9a-f]{64}$/.test(present) ? { present } : {}),
@@ -399,7 +424,7 @@ export class Web {
       if (path === '/signin' && method === 'POST') {
         const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' });
         const id = randomBytes(16).toString('base64url');
-        this.asked.set(id, { challenge: options.challenge, created: Date.now() });
+        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now() });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/signin/finish' && method === 'POST') {
@@ -468,9 +493,11 @@ export class Web {
       // recovery key, which never comes here (0174, step 2). First the key of their place here, to vouch for.
       if (path === '/recover/seat' && method === 'POST') {
         const { id } = await readJson(req);
-        const found = typeof id === 'string' && /^[0-9a-f]{64}$/.test(id) ? await this.o.seats.seatOfIdentity(id) : null;
-        if (!found) return send(res, 404, { error: 'This server does not keep a place for that identity: recover it in the Kuraa app, and sign in from there' });
-        return send(res, 200, { seatKey: found.key });
+        if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) return send(res, 400, { error: 'Which identity? Its id' });
+        // An identity it keeps no place for is answered as one it does, with a key of no seat (the same each time it
+        // is asked): whose identity has a place here is told no one who cannot recover it (the recovery says it, below).
+        const found = await this.o.seats.seatOfIdentity(id);
+        return send(res, 200, { seatKey: found?.key ?? this.standIn(id) });
       }
       if (path === '/recover' && method === 'POST') {
         const { events, seatVouch, present, shared } = await readJson(req);
@@ -511,7 +538,7 @@ export class Web {
         const allowCredentials = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
         const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials });
         const id = randomBytes(16).toString('base64url');
-        this.asked.set(id, { challenge: options.challenge, created: Date.now(), seat: seat.id, confirm: true });
+        keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), seat: seat.id, confirm: true });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/confirm/finish' && method === 'POST') {

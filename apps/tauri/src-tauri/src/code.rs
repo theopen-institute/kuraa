@@ -13,6 +13,12 @@
 // files match it; else the code it carries. Code that did not start is marked
 // bad (`bad` in its folder) and not run again.
 //
+// Code is on trial at each start (`Trial`) until it has run a minute and its hub,
+// if asked for meanwhile, has started: its hello does nothing, and the hub starts
+// only when asked (`start`), so code that answers hello and then stops, or whose
+// hub does not start, had been taken as working, run again at every start, and
+// never replaced (the next update looked for only a minute later).
+//
 // Not in a build without a fingerprint (KURAA_SHELL: run from the repository, the
 // tests' build) or a key to check signatures with (no KURAA_UPDATES).
 use base64::Engine;
@@ -22,7 +28,8 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 /// This shell's fingerprint, built in (scripts/build.mjs); none: it takes no code on its own.
@@ -331,6 +338,94 @@ pub fn mark_bad(running: &Running) {
     }
 }
 
+/// How long code runs, at each start, before it is taken as working here.
+pub const TRIAL: Duration = Duration::from_secs(60);
+
+/// Whether the code running has shown, this start, that it works: it has answered hello, run a minute, and its hub,
+/// if asked for in that minute, has started (however long that takes). Until then, its stopping unasked, or its hub
+/// not starting, is its not starting. Each start of code downloaded is on trial again: code that worked yesterday
+/// and stops today as it starts (on a workspace it cannot open, say) gives way to the app's own as well.
+pub struct Trial {
+    state: Mutex<TrialState>,
+}
+
+struct TrialState {
+    since: Instant,
+    answered: bool,
+    hub: Hub,
+    passed: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Hub {
+    NotAsked,
+    Asked,
+    Started,
+}
+
+/// What a failure on starting comes to.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Failed {
+    /// Code downloaded, on trial: marked bad, and the app starts again with its own.
+    RunOwn,
+    /// The app's own code, on trial: there is nothing to go back to, so a release that fixes it is looked for at once.
+    LookNow,
+    /// Code that had shown it works: said, as any failure is.
+    Say,
+}
+
+impl Trial {
+    /// On trial from `since` (the host started).
+    pub fn new(since: Instant) -> Trial {
+        Trial { state: Mutex::new(TrialState { since, answered: false, hub: Hub::NotAsked, passed: false }) }
+    }
+
+    /// Passed, if it has by `now`: kept, so a hub asked for later (from the launcher, an hour on) is not on trial.
+    fn settle(s: &mut TrialState, now: Instant) {
+        if !s.passed && s.answered && s.hub != Hub::Asked && now.duration_since(s.since) >= TRIAL {
+            s.passed = true;
+        }
+    }
+
+    pub fn answered(&self, now: Instant) {
+        let mut s = self.state.lock().unwrap();
+        Self::settle(&mut s, now);
+        s.answered = true;
+    }
+
+    /// Its hub asked to start (`start`), unless it has started already.
+    pub fn hub_asked(&self, now: Instant) {
+        let mut s = self.state.lock().unwrap();
+        Self::settle(&mut s, now);
+        if s.hub == Hub::NotAsked {
+            s.hub = Hub::Asked;
+        }
+    }
+
+    pub fn hub_started(&self, now: Instant) {
+        let mut s = self.state.lock().unwrap();
+        s.hub = Hub::Started;
+        Self::settle(&mut s, now);
+    }
+
+    /// Whether it is still on trial.
+    pub fn on_trial(&self, now: Instant) -> bool {
+        let mut s = self.state.lock().unwrap();
+        Self::settle(&mut s, now);
+        !s.passed
+    }
+
+    /// What a failure (the host stopping unasked, its hello or its hub's start failing) comes to, for the code
+    /// running (`downloaded` or the app's own).
+    pub fn failed(&self, downloaded: bool, now: Instant) -> Failed {
+        match (self.on_trial(now), downloaded) {
+            (false, _) => Failed::Say,
+            (true, true) => Failed::RunOwn,
+            (true, false) => Failed::LookNow,
+        }
+    }
+}
+
 /// Put code downloaded in place, in `dir`/<version>: the manifest (with its signature, checked again here), and
 /// the archive (a .tar.gz of its files), unpacked file by file, nothing but what the manifest lists, then checked.
 /// Unpacked first into <version>.partial, renamed once whole.
@@ -518,5 +613,41 @@ mod tests {
         choose(&dir, "shell-for-tests", KEY, bundled());
         assert!(!dir.join("9.9.10.partial").exists());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn code_is_on_trial_until_it_has_run_a_minute_and_its_hub_has_started() {
+        let at = Instant::now();
+        let s = |secs: u64| at + Duration::from_secs(secs);
+        // Before hello, and after it: code downloaded that stops, or whose hub does not start, gives way to the app's
+        // own; the app's own looks for a release that fixes it.
+        let trial = Trial::new(at);
+        assert_eq!(trial.failed(true, s(1)), Failed::RunOwn);
+        trial.answered(s(1));
+        assert_eq!(trial.failed(true, s(2)), Failed::RunOwn);
+        assert_eq!(trial.failed(false, s(2)), Failed::LookNow);
+        trial.hub_asked(s(2));
+        trial.hub_started(s(5));
+        assert_eq!(trial.failed(true, s(30)), Failed::RunOwn);
+        // A minute on, its hub started: it works, and a failure is said, as any is.
+        assert_eq!(trial.failed(true, s(61)), Failed::Say);
+        assert_eq!(trial.failed(false, s(61)), Failed::Say);
+        assert!(!trial.on_trial(s(62)));
+        // Its hub still starting at a minute: on trial until it has.
+        let trial = Trial::new(at);
+        trial.answered(s(1));
+        trial.hub_asked(s(1));
+        assert_eq!(trial.failed(true, s(90)), Failed::RunOwn);
+        trial.hub_started(s(100));
+        assert_eq!(trial.failed(true, s(101)), Failed::Say);
+        // Its hub not asked for in its first minute (the launcher, a host joined): it has passed, and a hub asked for
+        // later is not on trial.
+        let trial = Trial::new(at);
+        trial.answered(s(1));
+        trial.hub_asked(s(3600));
+        assert_eq!(trial.failed(true, s(3601)), Failed::Say);
+        // Never answered hello: on trial however long.
+        let trial = Trial::new(at);
+        assert_eq!(trial.failed(true, s(600)), Failed::RunOwn);
     }
 }

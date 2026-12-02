@@ -60,6 +60,9 @@ declare module 'protomux' {
     createChannel(opts: { protocol: string; id?: Buffer | null; unique?: boolean; onopen?(): void; onclose?(): void; ondestroy?(): void; ondrain?(): void }): Channel | null;
     pair(opts: { protocol: string; id?: Buffer | null }, fn: (id: Buffer | null) => void): void;
     unpair(opts: { protocol: string; id?: Buffer | null }): void;
+    /** Batch what is sent until uncork, into one frame. */
+    cork(): void;
+    uncork(): void;
   }
 }
 

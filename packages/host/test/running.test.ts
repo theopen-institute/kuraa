@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
+import type { MadeFrom, RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
 import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa/run-kit';
 import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
 
-interface Opened { ctx: EngineContext; stopped: boolean }
+interface Opened { ctx: EngineContext; stopped: boolean; ran: string[] }
 
 const roots: string[] = [];
 const runners: Runner[] = [];
@@ -20,17 +20,33 @@ afterEach(async () => {
 });
 
 /** A runner with one engine, whose sessions answer with the code they were given. */
-function setup(o: { hidden?: (path: string) => Promise<string[]>; options?: Partial<RunOptions>; reply?: (code: string) => Promise<void> } = {}) {
+function setup(o: {
+  hidden?: (path: string) => Promise<string[]>;
+  options?: Partial<RunOptions>;
+  reply?: (code: string) => Promise<void>;
+  /** How each session starts: its `ready` (rejected, as a process that could not start: the session ends with why). */
+  ready?: () => Promise<string>;
+  /** Told of each run as it reaches its session, with a way to end that session as a process that dies would. */
+  running?: (code: string, end: (why: string) => void) => void;
+  madeFrom?: (path: string) => Promise<MadeFrom>;
+  settleMs?: number;
+} = {}) {
   const opened: Opened[] = [];
   const engine: Engine = {
     id: 'fake', label: 'Fake', handles: ['fake'],
     open(ctx) {
-      const s: Opened = { ctx, stopped: false };
+      const s: Opened = { ctx, stopped: false, ran: [] };
       opened.push(s);
+      let end!: (why: string) => void;
+      const ended = new Promise<string>((r) => (end = r));
+      const ready = o.ready ? o.ready() : Promise.resolve('fake 1');
+      ready.catch((e: Error) => end(e.message));
       const session: EngineSession = {
-        ready: Promise.resolve('fake 1'),
-        ended: new Promise(() => undefined),
+        ready,
+        ended,
         run: async (req) => {
+          s.ran.push(req.code);
+          o.running?.(req.code, end);
           await o.reply?.(req.code);
           return { outputs: [{ type: 'text', text: req.code }], interrupted: false };
         },
@@ -49,7 +65,7 @@ function setup(o: { hidden?: (path: string) => Promise<string[]>; options?: Part
     components: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map() },
     options: { engines: ['fake'], ...o.options },
     broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
-    hidden: o.hidden,
+    hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs,
   });
   runners.push(runner);
   const by = { name: 'Ada', email: '', color: '#000' };
@@ -210,6 +226,9 @@ describe('sessions at once', () => {
     const refused = await t.finished(t.run('1', { path: 'd.Rmd' }));
     expect(refused).toMatchObject({ state: 'failed', outputs: [{ type: 'error', text: 'This host runs code for 2 documents at once, and all are busy now. Run this again when one of them has finished.' }] });
     expect(t.opened).toHaveLength(3);
+    // It ran nothing: it is not kept as the chunk's output.
+    await sleep(30);
+    expect(await t.runner.outputs('d.Rmd')).toEqual([]);
     release();
     expect((await t.finished(a)).state).toBe('done');
     expect((await t.finished(c)).state).toBe('done');
@@ -247,5 +266,62 @@ describe('what an engine is given to start with', () => {
     expect(ctx.signal?.aborted).toBe(false);
     await on.runner.close();
     expect(ctx.signal?.aborted).toBe(true);
+  });
+});
+
+describe('a session that cannot start', () => {
+  it('fails the runs queued for it with why, starting it no more, and leaves each chunk its last output (0136)', async () => {
+    let failing = false;
+    const t = setup({ ready: () => (failing ? Promise.reject(new Error('The image could not be built.')) : Promise.resolve('fake 1')) });
+    for (const index of [0, 1, 2]) await t.finished(t.run(`ok ${index}`, { index }));
+    await t.runner.restart('doc.Rmd');
+    failing = true;
+    // Run all: the first finds the session cannot start, and the rest are failed with it.
+    const runs = [0, 1, 2].map((index) => t.run(`again ${index}`, { index }));
+    for (const r of runs) await t.finished(r);
+    expect(runs.map((r) => [r.state, r.outputs])).toEqual([0, 1, 2].map(() => ['failed', [{ type: 'error', text: 'The image could not be built.' }]]));
+    expect(t.opened).toHaveLength(2);
+    // What each chunk last made stays its output, and so what other devices are given.
+    await sleep(30);
+    expect((await t.runner.outputs('doc.Rmd')).map((r) => r.outputs)).toEqual([0, 1, 2].map((i) => [{ type: 'text', text: `ok ${i}` }]));
+    // Asked again, it is tried again.
+    failing = false;
+    expect((await t.finished(t.run('later'))).state).toBe('done');
+  });
+});
+
+describe('an interrupt', () => {
+  it('as a run starts, while what it reads is asked, is not lost: the run never reaches its session (0136)', async () => {
+    let asked!: () => void;
+    const asking = new Promise<void>((r) => (asked = r));
+    let answer!: (made: MadeFrom) => void;
+    const t = setup({ madeFrom: () => { asked(); return new Promise((r) => (answer = r)); } });
+    const record = t.run('a');
+    await asking;
+    t.runner.interrupt('doc.Rmd');
+    answer({} as MadeFrom);
+    expect((await t.finished(record)).state).toBe('cancelled');
+    expect(t.opened[0]!.ran).toEqual([]);
+  });
+});
+
+describe('a run its engine never finishes', () => {
+  const hang = (code: string) => (code === 'hang' ? new Promise<void>(() => undefined) : Promise.resolve());
+  const gaveUp = { state: 'failed', outputs: [{ type: 'error', text: 'Its session stopped, and the engine never said how this run ended.' }] };
+
+  it('is given up a while after its session is stopped, and the document runs again (0136)', async () => {
+    const t = setup({ settleMs: 50, reply: hang });
+    const hung = t.run('hang');
+    await until(() => !!t.opened[0]?.ran.includes('hang'));
+    await t.runner.restart('doc.Rmd');
+    expect(await t.finished(hung)).toMatchObject(gaveUp);
+    expect((await t.finished(t.run('next'))).state).toBe('done');
+  });
+
+  it('is given up a while after its session has ended by itself (0136)', async () => {
+    const t = setup({ settleMs: 50, reply: hang, running: (code, end) => void (code === 'hang' && setTimeout(() => end('It crashed.'), 10)) });
+    expect(await t.finished(t.run('hang'))).toMatchObject(gaveUp);
+    expect((await t.finished(t.run('next'))).state).toBe('done');
+    expect(t.opened).toHaveLength(2);
   });
 });

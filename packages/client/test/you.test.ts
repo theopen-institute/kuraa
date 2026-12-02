@@ -108,6 +108,49 @@ describe('your settings in the page (0205)', () => {
     expect(you.featureSettings('words')).toEqual({ target: 900 });
   });
 
+  it('shows no change of a burst undone by an answer older than it, nor by one given before the hub had it', async () => {
+    // A hub that answers each request when told, with what it is told.
+    const asked: { change?: YouSettings; answer: (s: YouSettings) => void }[] = [];
+    const hub = {
+      you: () => new Promise<YouSettings>((answer) => asked.push({ answer })),
+      changeYou: (change: YouSettings) => new Promise<YouSettings>((answer) => asked.push({ change, answer })),
+    } as unknown as HubApi;
+    let page: YouSettings = {};
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: (s) => (page = s) });
+    await settle();
+    asked.shift()!.answer({ name: 'Ada' });
+    await settle();
+    expect(page).toEqual({ name: 'Ada' });
+    // Asked again (another computer's change told), then feature A hidden, then B, the page showing each as made.
+    const first = you.load();
+    const made = (featuresHidden: string[]) => {
+      page = { ...page, featuresHidden };
+      you.change({ featuresHidden });
+    };
+    made(['a']);
+    made(['a', 'b']);
+    const [ask, changeA, changeB] = asked.splice(0);
+    // The answer to asking, sent before both changes: older than them, not shown.
+    ask!.answer({ name: 'Ada' });
+    await first;
+    expect(page.featuresHidden).toEqual(['a', 'b']);
+    // Asked again, answered before the hub had B: B, not answered yet, laid over it.
+    const second = you.load();
+    asked.shift()!.answer({ name: 'Ada', featuresHidden: ['a'] });
+    await second;
+    expect(page.featuresHidden).toEqual(['a', 'b']);
+    // The changes answered, the older last: the newest one's answer stands.
+    changeB!.answer({ name: 'Ada', featuresHidden: ['a', 'b'] });
+    changeA!.answer({ name: 'Ada', featuresHidden: ['a'] });
+    await settle();
+    expect(page.featuresHidden).toEqual(['a', 'b']);
+    // And another computer's change, in a newest change's answer, is shown.
+    made(['a', 'b', 'c']);
+    asked.shift()!.answer({ name: 'Ada L.', featuresHidden: ['a', 'b', 'c'] });
+    await settle();
+    expect(page).toEqual({ name: 'Ada L.', featuresHidden: ['a', 'b', 'c'] });
+  });
+
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
     const none = fakeHub(null);
     const a = useYou({ hub: () => none.hub, owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });

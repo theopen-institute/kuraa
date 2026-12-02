@@ -67,6 +67,53 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await page.reload();
   await openFile(page, path);
   await expect(page.getByTestId('peers')).toHaveText('Renamed Again (you)');
+
+  // The access code changed, the name changed beside it while Settings was open: the code is taken as the window
+  // closes, and the name stays as changed, not put back to what it was as Settings opened (0205).
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByTestId('settings-tab-you').click();
+  await settings.getByLabel('Your name').fill('Named Last');
+  await settings.getByLabel('Your name').press('Enter');
+  await expect(page.getByTestId('peers')).toHaveText('Named Last (you)');
+  await settings.getByTestId('settings-connection').getByLabel('Access code').fill('another-code');
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; tokens?: Record<string, string> });
+  expect(kept.name).toBe('Named Last');
+  expect(kept.tokens?.[new URL(E2E.url).origin]).toBe('another-code');
+});
+
+test('the desktop menu’s Open Folder waits while a dialog is open: no other workspace beneath it', async ({ page }) => {
+  // The desktop app's bridge (window.kuraa), as its preload gives it: its menu's Open Folder told to the page here.
+  await page.addInitScript(({ url, token }) => {
+    const w = window as unknown as { kuraa: unknown; openFolderMenu?: () => void };
+    w.kuraa = {
+      config: () => ({ hostUrl: url, token, name: 'Desk', email: '', managesHost: false }),
+      openFolder: async () => undefined,
+      join: async () => null,
+      leave: async () => undefined,
+      home: async () => undefined,
+      onOpenFolder: (show: () => void) => {
+        w.openFolderMenu = show;
+      },
+    };
+  }, { url: E2E.url, token: E2E.token });
+  await page.goto('/');
+  await expect(page.getByTestId('workspace-name')).toBeVisible();
+  const openFolderMenu = () => page.evaluate(() => (window as unknown as { openFolderMenu: () => void }).openFolderMenu());
+  const opening = page.getByTestId('notice').or(page.getByTestId('folder-picker'));
+  await page.keyboard.press('ControlOrMeta+,');
+  const settings = page.getByTestId('settings-window');
+  await expect(settings).toBeVisible();
+  await openFolderMenu();
+  await page.waitForTimeout(500);
+  await expect(opening).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  // Settings closed: the menu's Open Folder is taken (a folder to choose, or, on a host of one workspace, said not to be).
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await openFolderMenu();
+  await expect(opening).toBeVisible();
 });
 
 test('a named version is committed; a past version reads as rendered or source', async ({ page }) => {

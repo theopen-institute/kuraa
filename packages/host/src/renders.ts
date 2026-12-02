@@ -45,6 +45,59 @@ const MAX_REPAIRS = 4;
 const MAX_OUTPUT = 256 * 1024 * 1024;
 /** The most of a render's log kept and sent. */
 const MAX_LOG = 200_000;
+/** How long past its time limit a render is given before it is given up (backstop()). */
+const GRACE_MS = 60_000;
+/**
+ * What a render where code runs may take besides (backstop()), which its time limit does not count: building the
+ * environment (Podman's limit is an hour) and adding to its tools (tools.ts': half an hour).
+ */
+const BUILDING_MS = 90 * 60_000;
+/** A length of time, as people read it. */
+const span = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 120_000 ? `${Math.round(ms / 1000)} seconds` : `${Math.round(ms / 60_000)} minutes`);
+/** The most renders with no environment (0107) at once on a host: each a worker in the host's process, with pandoc's memory. */
+const STANDALONE_RENDERS = 2;
+
+/** So many at a time; the rest wait their turn, in order. */
+class Slots {
+  private used = 0;
+  private readonly waiting: (() => void)[] = [];
+
+  constructor(private readonly most: () => number) {}
+
+  /**
+   * A slot, once one is free, as the function that gives it back; `waits` is called if it must wait. Rejects if
+   * `signal` is aborted first (the host closing).
+   */
+  take(signal: AbortSignal, waits: () => void): Promise<() => void> {
+    let given = false;
+    const release = () => {
+      if (given) return;
+      given = true;
+      // Handed on to whoever waited longest, else free.
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.used--;
+    };
+    if (this.used < this.most()) {
+      this.used++;
+      return Promise.resolve(release);
+    }
+    if (signal.aborted) return Promise.reject(new Error('The host is closing.'));
+    waits();
+    return new Promise((resolve, reject) => {
+      const go = () => {
+        signal.removeEventListener('abort', stop);
+        resolve(release);
+      };
+      const stop = () => {
+        this.waiting.splice(this.waiting.indexOf(go), 1);
+        reject(new Error('The host is closing.'));
+      };
+      this.waiting.push(go);
+      signal.addEventListener('abort', stop, { once: true });
+    });
+  }
+}
 
 export interface RenderState {
   path: string;
@@ -127,11 +180,21 @@ export const bookName = (path: string): string => (path === '/' ? 'book' : path.
 /** How a render is made: by a renderer with no environment (0107), by an engine where code runs, or why not. */
 type RenderRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> } | { why: string };
 
+/** What one render was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216). */
+interface Asked {
+  compile?: Json;
+  comments?: readonly SentComment[];
+}
+
 export class Renders {
   private readonly current = new Map<string, { state: RenderState; done: Promise<RenderState> }>();
   /** One render at a time per document. */
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly closing = new AbortController();
+  /** Renders where code runs, at once on this host: as many as its sessions. */
+  private readonly engines = new Slots(() => this.o.runner.maxSessions);
+  /** Renders with no environment (0107), at once on this host. */
+  private readonly alone = new Slots(() => STANDALONE_RENDERS);
 
   constructor(private readonly o: {
     root: string;
@@ -154,6 +217,8 @@ export class Renders {
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
     drawings?: Drawings;
     log(m: string): void;
+    /** How long past its time limit a render is given before it is given up (default GRACE_MS; the tests' is shorter). */
+    graceMs?: number;
   }) {}
 
   /**
@@ -183,11 +248,6 @@ export class Renders {
     }
     return { found: [...found.values()], undrawn };
   }
-
-  /** What a render of a folder (a path ending in `/`, the top level `/`: 0093) compiles, as it was asked. */
-  private readonly compiling = new Map<string, Json>();
-  /** The comments a document's Word render puts in, as Word's (0216), as it was asked. */
-  private readonly commenting = new Map<string, readonly SentComment[]>();
 
   private dir(path: string): string {
     return join(this.o.stateDir, 'renders', createHash('sha1').update(path).digest('hex').slice(0, 20));
@@ -299,38 +359,49 @@ export class Renders {
     const key = `${path}\0${format}`;
     const under = this.current.get(key);
     if (under) return under;
-    if (path.endsWith('/')) this.compiling.set(key, compile ?? {});
-    else if (format === 'docx' && comments?.length) this.commenting.set(key, comments);
-    const route = await this.route(path, format);
-    const previous = await this.saved(path, format);
+    // Listed before anything is awaited: asked again meanwhile, it is this render that is joined, not a second one
+    // started that would take the first's place (and the first, finishing, take away what the second was asked with).
     const now = new Date().toISOString();
     const state: RenderState = {
       path, format, state: 'rendering', message: 'Waiting to render…', progress: null, log: '', by,
-      startedAt: now, finishedAt: null, output: previous?.output ?? null,
+      startedAt: now, finishedAt: null, output: null,
     };
-    if ('why' in route) {
-      this.compiling.delete(key);
-      this.commenting.delete(key);
-      const failed = { ...state, state: 'failed' as const, message: route.why, finishedAt: now };
-      return { state: failed, done: Promise.resolve(failed) };
+    let finish!: (s: RenderState) => void;
+    const entry = { state, done: new Promise<RenderState>((r) => (finish = r)) };
+    this.current.set(key, entry);
+    const over = () => {
+      if (this.current.get(key) === entry) this.current.delete(key);
+    };
+    // What it was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216): this render's own.
+    const asked: Asked = path.endsWith('/') ? { compile: compile ?? {} } : format === 'docx' && comments?.length ? { comments } : {};
+    let route: RenderRoute;
+    try {
+      route = await this.route(path, format);
+      state.output = (await this.saved(path, format))?.output ?? null;
+    } catch (e) {
+      over();
+      finish(Object.assign(state, { state: 'failed' as const, message: (e as Error).message, finishedAt: now }));
+      throw e;
     }
-    const job = (this.queues.get(path) ?? Promise.resolve()).then(() => this.run(state, person));
+    if ('why' in route) {
+      over();
+      finish(Object.assign(state, { state: 'failed' as const, message: route.why, finishedAt: now }));
+      return entry;
+    }
+    const job = (this.queues.get(path) ?? Promise.resolve()).then(() => this.run(state, person, asked));
     const done = job.then(() => state, (e: Error) => {
       Object.assign(state, { state: 'failed', message: e.message, finishedAt: new Date().toISOString(), progress: null });
       return state;
     }).then(async (s) => {
-      this.current.delete(key);
-      this.compiling.delete(key);
-      this.commenting.delete(key);
+      over();
       await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
       return s;
     });
     this.queues.set(path, done);
-    void done.then(() => {
+    void done.then((s) => {
       if (this.queues.get(path) === done) this.queues.delete(path);
+      finish(s);
     });
-    const entry = { state, done };
-    this.current.set(key, entry);
     return entry;
   }
 
@@ -342,11 +413,11 @@ export class Renders {
     return this.o.links({ text, path: joined ? null : path, anchors: joined?.anchors ?? {} });
   }
 
-  private async run(state: RenderState, person: PresenceUser | null): Promise<void> {
+  private async run(state: RenderState, person: PresenceUser | null, asked: Asked): Promise<void> {
     const { path, format } = state;
     state.message = 'Rendering…';
     // A folder (0093): its documents joined, each as it is now, into one in scratch.
-    const compile = this.compiling.get(`${path}\0${format}`);
+    const { compile } = asked;
     let joined: CompiledBook | null = null;
     if (compile !== undefined) {
       state.message = 'Putting the documents together…';
@@ -374,7 +445,7 @@ export class Renders {
       return { found: [], undrawn: 0 };
     });
     // A document's comments, as Word's (0216): put into a copy of its text in scratch, never into the workspace.
-    const comments = joined ? undefined : this.commenting.get(`${path}\0${format}`);
+    const comments = joined ? undefined : asked.comments;
     let commented: Commented | null = null;
     if (comments) commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
@@ -409,31 +480,40 @@ export class Renders {
     const bibliography = (await lstat(own).catch(() => null))?.isFile() ? { bibliography: [own] } : {};
     const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}) };
     let tools: ReturnType<Runner['renderTools']> | null = null;
+    let release: (() => void) | null = null;
     try {
       let result: RenderResult;
       const input = await prepare();
       const route = await this.route(path, format, input);
+      if (!('why' in route)) {
+        // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
+        // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
+        release = await ('alone' in route ? this.alone : this.engines).take(this.closing.signal, () => progress('Waiting for another render…'));
+        state.progress = null;
+      }
       if ('why' in route) result = { ok: false, message: route.why, log: '' };
       else if ('alone' in route) {
         // Rendered with no environment (0107): given what it reads, as the host lets it have it.
         const r = route.alone;
-        result = await r.render({
+        result = await this.backstop(0, (signal) => r.render({
           scratch,
           workspace: this.o.root,
           read: (file) => this.o.read(asRendered(path), file),
           timeLimitMs: this.o.runner.renderTimeLimitMs,
-          signal: this.closing.signal,
+          signal,
           log: (m) => this.o.log(`${r.id} render: ${m}`),
           status: progress,
-        }, { input, format, ...extra });
+        }, { input, format, ...extra }));
       } else {
         const found = route.engine;
         tools = this.o.runner.renderTools(person && person.email ? person : null, progress);
         const added: string[] = [];
         for (let round = 0; ; round++) {
-          const ctx = await this.o.runner.renderContext(found.engine, scratch, this.closing.signal, progress, tools, asRendered(path));
-          result = await found.renderer.render(ctx, { input: round ? await prepare() : input, format, ...extra });
-          if (result.ok || round >= MAX_REPAIRS || this.closing.signal.aborted) break;
+          const from = round ? await prepare() : input;
+          const used = tools;
+          const made = await this.backstop(BUILDING_MS, async (signal) => found.renderer.render(await this.o.runner.renderContext(found.engine, scratch, signal, progress, used, asRendered(path)), { input: from, format, ...extra }));
+          result = made;
+          if (made.ok || made.givenUp || round >= MAX_REPAIRS || this.closing.signal.aborted) break;
           // Parts its tools lacked (LaTeX packages): added, then rendered again.
           const repair = await tools.repair(result.log);
           if (!repair) break;
@@ -471,9 +551,34 @@ export class Renders {
       } else state.state = 'failed';
     } finally {
       tools?.release();
+      release?.();
       state.progress = null;
       state.finishedAt = new Date().toISOString();
       await emptyDir(scratch).catch(() => undefined);
+    }
+  }
+
+  /**
+   * A renderer's render, given up if it has not finished a while past the host's time limit (0106): the contract asks
+   * a renderer to stop at the limit, and one that does not, or never settles, keeps no document's renders waiting for
+   * ever. The signal it was given is aborted then, to end what it started. `beyond`: what may take longer besides
+   * (building an environment and adding to tools, where code runs, which the limit does not count).
+   */
+  private async backstop(beyond: number, render: (signal: AbortSignal) => Promise<RenderResult>): Promise<RenderResult & { givenUp?: true }> {
+    const limit = this.o.runner.renderTimeLimitMs;
+    const stop = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const givenUp = new Promise<RenderResult & { givenUp: true }>((resolve) => {
+      timer = setTimeout(() => {
+        stop.abort();
+        resolve({ ok: false, message: `The render did not finish in time (${span(limit)}, the most this host allows), and was given up.`, log: '', givenUp: true });
+      }, limit + (this.o.graceMs ?? GRACE_MS) + beyond);
+      timer.unref();
+    });
+    try {
+      return await Promise.race([render(AbortSignal.any([this.closing.signal, stop.signal])), givenUp]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

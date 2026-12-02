@@ -31,15 +31,39 @@ window.__kuraaUpdates = (status) => {
 // the shorter height, its buttons cut off. The latest height asked for is the last one sent.
 let wanted: number | null = null;
 let sizing = false;
+/** The last height the window was given. */
+let given: number | null = null;
 const fit = async () => {
   sizing = true;
   let sent: number | null = null;
   while (wanted !== null && wanted !== sent) {
     sent = wanted;
     await invoke('updates_size', { height: sent });
+    given = sent;
   }
   sizing = false;
 };
+
+// The page's height, and how much less of the window the page gets than the height asked for:
+// on macOS 27 a window given the page's height showed it a title bar short, the buttons cut off
+// (and scrolled up a little, to the focused one). What is short is seen once the window is
+// sized, as the page's own height (innerHeight), and the window asked for again with it added.
+let page: number | null = null;
+let short = 0;
+const want = () => {
+  if (page === null) return;
+  wanted = Math.ceil(page + short);
+  if (!sizing) void fit();
+};
+window.addEventListener('resize', () => {
+  if (given === null) return;
+  const seen = given - window.innerHeight;
+  // Only ever more (a page given more than asked for fits already), and within reason.
+  if (seen >= 0 && seen < 200 && Math.abs(seen - short) >= 1) {
+    short = seen;
+    want();
+  }
+});
 
 Object.defineProperty(window, 'updates', {
   value: Object.freeze({
@@ -50,8 +74,8 @@ Object.defineProperty(window, 'updates', {
     },
     choose: (choice: UpdateChoice) => void invoke('updates_choose', { choice }),
     size: (height: number) => {
-      wanted = height;
-      if (!sizing) void fit();
+      page = height;
+      want();
     },
   }),
 });

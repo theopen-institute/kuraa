@@ -70,7 +70,8 @@
           button.addEventListener('click', () => window.updates.choose(b.choice));
           return button;
         }));
-        $('buttons').querySelector('.default')?.focus();
+        // Without scrolling to it: the page fits the window, and is never drawn scrolled.
+        $('buttons').querySelector('.default')?.focus({ preventScroll: true });
       }
     });
     $('notes').addEventListener('click', () => window.updates.choose('notes'));

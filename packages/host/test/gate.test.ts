@@ -7,12 +7,12 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { isShownType, TypeRegistry } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
-import { Git } from '../src/git.js';
 import { commitSigned } from '../src/signing.js';
-import { MERGE_VERSION, mergeCommits, mergeTrailerValue } from '../src/merging.js';
+import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { startHost } from '../src/index.js';
 import { evaluate, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const WS = 'ab'.repeat(16);
 const registry = new TypeRegistry();
@@ -28,7 +28,7 @@ const ada = person();
 const bo = person();
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
-function repo(): { dir: string; git: Git; base: string } {
+function repo(): { dir: string; git: ProgramRepository; base: string } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-gate-'));
   dirs.push(dir);
   run(dir, 'init', '-q', '-b', 'main');
@@ -38,11 +38,11 @@ function repo(): { dir: string; git: Git; base: string } {
   writeFileSync(join(dir, 'free.md'), 'Anyone may.\n');
   run(dir, 'add', '-A');
   run(dir, 'commit', '-q', '-m', 'Base');
-  return { dir, git: new Git(dir), base: run(dir, 'rev-parse', 'HEAD') };
+  return { dir, git: ProgramRepository.at(dir), base: run(dir, 'rev-parse', 'HEAD') };
 }
 
 /** Commit a file's text, signed with a key. */
-async function commit(r: { dir: string; git: Git }, path: string, text: string, key: { publicKey: Buffer; secretKey: Buffer }): Promise<string> {
+async function commit(r: { dir: string; git: ProgramRepository }, path: string, text: string, key: { publicKey: Buffer; secretKey: Buffer }): Promise<string> {
   writeFileSync(join(r.dir, path), text);
   return commitSigned(r.git, [path], `Change ${path}`, key, join(r.dir, '.git', 'tmp'));
 }
@@ -327,6 +327,58 @@ describe('the gate, step 4', () => {
       expect((await gate(r.git, r.base, onAdas.commit, remakeCtx)).refused.map((x) => x.commit)).not.toContain(onAdas.commit);
     } finally {
       await h.close();
+    }
+  });
+
+  it('refuses a change kept out where a merge made otherwise carried it to where the other side moved the file (0222)', async () => {
+    const r = repo();
+    const server = crypto.keyPair();
+    const tmp = join(r.dir, '.git', 'tmp');
+    const typeFor = (p: string, h: string) => registry.resolve(p, h);
+    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor, tmpDir: tmp })).commit}^{tree}`);
+    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), servers: new Set([hex(server)]), remake, mergeTrailer: String(MERGE_VERSION) };
+    // Bo, who may not change notes.md, changes it where it was.
+    run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
+    const bos = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
+    // Ada moves it: the same content under a new name; or, as the host records a move, with a new title too.
+    const moves: [string, string][] = [];
+    for (const [text, message] of [['# Notes\n\nThe tide was out.\n', 'Rename notes.md to field.md'], ['# Field notes\n\nThe tide was out.\n', `Rename notes.md to field.md\n\n${movedTrailer('notes.md', 'field.md')}`]]) {
+      run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
+      rmSync(join(r.dir, 'notes.md'));
+      writeFileSync(join(r.dir, 'field.md'), text!);
+      moves.push([await commitSigned(r.git, ['notes.md', 'field.md'], message!, ada.key, tmp), text!]);
+    }
+    for (const [adas, moved] of moves) {
+      // Merged plainly (as version 7's git did, or a program of its own), Bo's change goes where Ada moved the file.
+      const tree = await remake(adas, bos);
+      expect(run(r.dir, 'show', `${tree}:field.md`)).toContain('Bo’s tide.');
+      const kept = run(r.dir, 'rev-parse', `${adas}:field.md`);
+      const elsewhere = `Merge\n\nKuraa-Merge: ${mergeTrailerValue('merge@7 git@2.39.5')}`;
+      const merges = [
+        // Naming this version: made again here, it is the same.
+        { name: 'this version', merge: run(r.dir, 'commit-tree', tree, '-p', adas, '-p', bos, '-m', `Merge\n\nKuraa-Merge: ${MERGE_VERSION}`), from: undefined },
+        // Naming another, from Ada's device: not made again, and what it holds at field.md would be her own change.
+        { name: 'version 7', merge: run(r.dir, 'commit-tree', tree, '-p', bos, '-p', adas, '-m', elsewhere), from: ada.id },
+        // A server's: made again here whatever it names.
+        { name: 'a server’s', merge: run(r.dir, 'commit-tree', tree, '-p', adas, '-p', bos, '-m', elsewhere), from: hex(server) },
+      ];
+      for (const { name, merge, from } of merges) {
+        // On a device that has neither side, and on Ada's: Bo's change refused where it went, the file kept as Ada has it.
+        for (const ours of [r.base, adas]) {
+          const g = await gate(r.git, ours, merge, { ...ctx, from });
+          expect(g.refused.map((x) => [x.path, x.commit, x.by]), `${name}, from ${ours === r.base ? 'the start' : 'Ada’s'}`).toEqual([['field.md', bos, 'Bo']]);
+          expect([...g.keeps]).toEqual([['field.md', kept]]);
+          // The merge this device makes of it holds field.md as Ada moved it, and says why.
+          const out = await mergeCommits(r.git, ours, merge, { typeFor, tmpDir: tmp, keeps: g.keeps, refused: g.refused });
+          expect(run(r.dir, 'show', `${out.commit}:field.md`)).toBe(moved.trimEnd());
+          expect(run(r.dir, 'ls-tree', '--name-only', out.commit).split('\n')).toEqual(['field.md', 'free.md']);
+          expect(run(r.dir, 'log', '-1', '--format=%B', out.commit)).toContain('Kept field.md as it was: not Bo to change');
+        }
+      }
+      // A merge that kept Bo's change out, as merging does now, has nothing refused: field.md is as Ada moved it.
+      const honest = await mergeCommits(r.git, adas, bos, { typeFor, tmpDir: tmp, keeps: new Map([['notes.md', null]]), refused: [{ commit: bos, path: 'notes.md', by: 'Bo' }] });
+      expect(run(r.dir, 'rev-parse', `${honest.commit}:field.md`)).toBe(kept);
+      for (const ours of [r.base, adas]) expect((await gate(r.git, ours, honest.commit, ctx)).keeps.size).toBe(0);
     }
   });
 });

@@ -1,14 +1,14 @@
 // Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
 // the second taking it from the first by what the identity's line carries, with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa/formats';
 import { createPerson, exportPerson, youOfLine, type Person } from '../src/peers/person.js';
-import { YouKeeper } from '../src/youStore.js';
+import { takeLock, YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from '../src/index.js';
 import { Git } from '../src/git.js';
 
@@ -92,6 +92,20 @@ describe('your settings’ workspace (0205)', () => {
     await k.open();
     expect(await k.read()).toEqual({});
     expect(readFileSync(`${dir}.lock`, 'utf8')).toBe(String(process.pid));
+  });
+
+  it('is held by one alone where several take over a lock left by one gone at once', async () => {
+    const file = join(temp('kuraa-you-lock-'), 'you.lock');
+    // Each round: a lock left by a holder gone, and eight taking it over at once, each holding its own name live.
+    for (let round = 0; round < 100; round++) {
+      writeFileSync(file, 'gone');
+      const takers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+      const took = await Promise.all(takers.map((me) => takeLock(file, me, (text) => text !== 'gone')));
+      expect(took.filter(Boolean), `round ${round}`).toHaveLength(1);
+      expect(readFileSync(file, 'utf8')).toBe(takers[took.indexOf(true)]);
+    }
+    // None half made: what is there names its holder whole, from the moment it is there.
+    expect(readdirSync(dirname(file))).toEqual(['you.lock']);
   });
 
   it('is taken by your other computer from the identity’s line, and kept in step both ways', async () => {

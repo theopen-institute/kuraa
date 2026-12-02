@@ -245,10 +245,10 @@ describe('what the review of the host found', () => {
 
       // A client that goes away in the middle of a download: the backend is stopped, not left writing to nobody.
       const started: ChildProcess[] = [];
-      const spawn = running.host.git.spawn.bind(running.host.git);
-      running.host.git.spawn = (...a: Parameters<typeof spawn>) => {
-        const child = spawn(...a);
-        started.push(child);
+      const serve = running.host.git.serveHttp.bind(running.host.git);
+      running.host.git.serveHttp = (...a: Parameters<typeof serve>) => {
+        const child = serve(...a);
+        started.push(child as unknown as ChildProcess);
         return child;
       };
       await new Promise<void>((done, fail) => {
@@ -264,7 +264,7 @@ describe('what the review of the host found', () => {
       });
       expect(started).toHaveLength(1);
       await until(() => started[0]!.exitCode !== null || started[0]!.signalCode !== null, 8000, 'the backend to be stopped');
-      running.host.git.spawn = spawn;
+      running.host.git.serveHttp = serve;
       expect(uncaught).toEqual([]);
 
       // A push: the other devices and the online copies hear of its commits at once.

@@ -6,13 +6,13 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { Git } from '../src/git.js';
 import { HELD_HERE, Identity, decodeLink } from '../src/peers/identity.js';
 import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { makeOp } from '../src/peers/policy.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const WS = 'ab'.repeat(16);
 const ada = crypto.keyPair();
@@ -370,10 +370,10 @@ const signsWith = (ws: string, key: { publicKey: Buffer; secretKey: Buffer }) =>
 const revokeFor = (ws: string, key: { publicKey: Buffer }, p: TestIdentity) =>
   signRecord({ kind: 'revoke-key', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key) }, bo);
 
-function repo(): { dir: string; git: Git; id: Identity } {
+function repo(): { dir: string; git: ProgramRepository; id: Identity } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-records-'));
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-  const git = new Git(dir);
+  const git = ProgramRepository.at(dir);
   return { dir, git, id: new Identity(git, join(dir, '.git', 'kuraa')) };
 }
 
@@ -588,7 +588,7 @@ describe('a device and its records', () => {
     const later = signRecord({ kind: 'secret', workspace: ws.id, subject: 'cd'.repeat(32), at: Date.now() + 1000 }, bo);
     const older = signRecord({ kind: 'secret', workspace: ws.id, subject: 'ef'.repeat(32), at: Date.now() - 60_000 }, bo);
     await id.takeRecords([later, older]);
-    expect((await git.out(['config', 'kuraa.secret']))).toBe('cd'.repeat(32));
+    expect((await git.git.out(['config', 'kuraa.secret']))).toBe('cd'.repeat(32));
     if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
   });
 
@@ -681,8 +681,8 @@ describe('a device and its records', () => {
     expect(open()).toBe(0);
     // Forked: the secret of the one it came from is kept there too.
     chmodSync(config, 0o644);
-    await git.run(['commit', '-q', '--allow-empty', '-m', 'first'], { env: { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } });
-    await id.fork(await git.out(['rev-parse', 'HEAD']));
+    await git.git.run(['commit', '-q', '--allow-empty', '-m', 'first'], { env: { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } });
+    await id.fork(await git.git.out(['rev-parse', 'HEAD']));
     expect(await id.originSecret()).toMatch(/^[0-9a-f]{64}$/);
     expect(open()).toBe(0);
     // A device joining: closed before the secret is written.
@@ -727,18 +727,18 @@ describe('signed commits', () => {
     writeFileSync(join(dir, 'other.md'), 'not this one\n');
     const tmp = join(dir, '.git', 'kuraa', 'tmp');
     const first = await commitSigned(git, ['notes.md'], 'First\n\nCo-authored-by: Bo <bo@example.org>\n', ada, tmp);
-    expect(await git.out(['rev-parse', 'HEAD'])).toBe(first);
+    expect(await git.git.out(['rev-parse', 'HEAD'])).toBe(first);
     expect(await commitSigner(git, first)).toBe(hex(ada));
     // Only the paths given, as `git commit -- <paths>`; the index agrees, and the other file waits.
-    expect(await git.out(['ls-tree', '--name-only', 'HEAD'])).toBe('notes.md');
-    expect(await git.out(['status', '--porcelain'])).toBe('?? other.md');
-    expect(await git.out(['log', '-1', '--format=%an%n%B'])).toBe('Ada\nFirst\n\nCo-authored-by: Bo <bo@example.org>');
+    expect(await git.git.out(['ls-tree', '--name-only', 'HEAD'])).toBe('notes.md');
+    expect(await git.git.out(['status', '--porcelain'])).toBe('?? other.md');
+    expect(await git.git.out(['log', '-1', '--format=%an%n%B'])).toBe('Ada\nFirst\n\nCo-authored-by: Bo <bo@example.org>');
     writeFileSync(join(dir, 'notes.md'), '# Ünïcode notes, again\n');
     const signed = await commitSigned(git, ['notes.md'], 'Second', ada, tmp);
-    expect(await git.out(['rev-parse', 'HEAD^'])).toBe(first);
+    expect(await git.git.out(['rev-parse', 'HEAD^'])).toBe(first);
     expect(sshPublicKey(ada.publicKey)).toMatch(/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA/);
     await writeAllowedSigners(git, join(dir, '.git', 'kuraa', 'allowed_signers'), [{ name: 'ada-laptop', key: hex(ada) }]);
-    const v = await git.run(['verify-commit', signed], { allowFail: true });
+    const v = await git.git.run(['verify-commit', signed], { allowFail: true });
     expect(v.code).toBe(0);
     expect(v.stderr).toContain('Good "git" signature for ada-laptop');
   });
@@ -755,16 +755,16 @@ describe('signed commits', () => {
     renameSync(join(dir, 'name.md'), join(dir, 'sub', 'name.md'));
     await git.stage(['name.md', 'sub/name.md']);
     await commitSigned(git, ['name.md', 'sub/name.md'], 'Move name.md to sub/', ada, tmp);
-    expect(await git.out(['ls-tree', '-r', '--name-only', 'HEAD'])).toBe('sub/name.md');
-    expect(await git.out(['status', '--porcelain'])).toBe('');
+    expect(await git.git.out(['ls-tree', '-r', '--name-only', 'HEAD'])).toBe('sub/name.md');
+    expect(await git.git.out(['status', '--porcelain'])).toBe('');
     // A file staged but never committed, moved away: nothing of it is left behind.
     writeFileSync(join(dir, 'draft.md'), 'draft\n');
-    await git.run(['add', '--', 'draft.md']);
+    await git.git.run(['add', '--', 'draft.md']);
     renameSync(join(dir, 'draft.md'), join(dir, 'sub', 'draft.md'));
     await git.stage(['draft.md', 'sub/draft.md']);
     await commitSigned(git, ['draft.md', 'sub/draft.md'], 'Move draft.md to sub/', ada, tmp);
-    expect((await git.out(['ls-tree', '-r', '--name-only', 'HEAD'])).split('\n')).toEqual(['sub/draft.md', 'sub/name.md']);
-    expect(await git.out(['status', '--porcelain'])).toBe('');
+    expect((await git.git.out(['ls-tree', '-r', '--name-only', 'HEAD'])).split('\n')).toEqual(['sub/draft.md', 'sub/name.md']);
+    expect(await git.git.out(['status', '--porcelain'])).toBe('');
   });
 
   it('are not taken for another device’s', async () => {
@@ -775,7 +775,7 @@ describe('signed commits', () => {
     const signed = await commitSigned(git, ['x.md'], 'x', bo, join(dir, '.git', 'kuraa', 'tmp'));
     expect(await commitSigner(git, signed)).toBe(hex(bo));
     expect(await commitSigner(git, signed)).not.toBe(hex(ada));
-    const unsigned = await git.out(['commit-tree', `${signed}^{tree}`, '-m', 'y'], { env: { GIT_AUTHOR_NAME: 'A', GIT_AUTHOR_EMAIL: 'a@b', GIT_COMMITTER_NAME: 'A', GIT_COMMITTER_EMAIL: 'a@b' } });
+    const unsigned = await git.git.out(['commit-tree', `${signed}^{tree}`, '-m', 'y'], { env: { GIT_AUTHOR_NAME: 'A', GIT_AUTHOR_EMAIL: 'a@b', GIT_COMMITTER_NAME: 'A', GIT_COMMITTER_EMAIL: 'a@b' } });
     expect(await commitSigner(git, unsigned)).toBeNull();
   });
 });

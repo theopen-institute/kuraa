@@ -1,0 +1,349 @@
+// What the host asks of a workspace's git, said in Kuraa's terms (decision 0221,
+// step 2): its objects (files, folders, commits), its refs, its history, its
+// working tree and index, its settings, and the packs it sends and takes. The
+// host asks through this and never builds a git command line, so another git
+// can stand behind it: the git program (repositoryProgram.ts) on computers, an
+// in-process git on phones (step 3).
+//
+// Ids are git's object ids, as hex. A `rev` is anything git takes for a commit
+// (an id, a ref, HEAD); object ids are what the repository hands back.
+import type { Duplex, Readable, Writable } from 'node:stream';
+
+/** A file in a tree: its mode (100644, 100755, a link's 120000, a submodule's 160000) and object. */
+export interface Entry { mode: string; oid: string }
+
+/** An entry of a tree as listed: a file, a folder, or a submodule, with its path from the tree's top. */
+export interface TreeEntry extends Entry {
+  type: 'blob' | 'tree' | 'commit';
+  path: string;
+  /** A file's size in bytes, where asked for (`sizes`). */
+  size?: number;
+}
+
+/** A path that differs between two trees: what it was and what it is (null: not there). */
+export interface Change {
+  path: string;
+  old: Entry | null;
+  new: Entry | null;
+  /** Where git took it to be renamed from (only where renames were asked for). */
+  from?: string;
+}
+
+/** Who made a commit, and when. */
+export interface Signature { name: string; email: string; /** Seconds since 1970. */ time: number; /** As +0100. */ zone: string }
+
+/** A commit as read. */
+export interface Commit {
+  oid: string;
+  tree: string;
+  parents: string[];
+  author: Signature;
+  committer: Signature;
+  /** Its message, whole (subject, body and trailers). */
+  message: string;
+}
+
+/** A ref and the object it points to. */
+export interface Ref { name: string; oid: string }
+
+/** A file as the working tree's status says it: its two letters (index, working tree), as git's short status. */
+export interface Status { path: string; code: string }
+
+/** A change to a ref, made with others at once (setRefs). */
+export interface RefUpdate { name: string; oid: string | null; /** What it must be now; null: not there. Left out: whatever it is. */ expect?: string | null }
+
+/** What asking the network said. */
+export interface NetworkResult { ok: boolean; out: string; said: string }
+
+export interface NetworkOptions {
+  /** Stopped after this long, whatever it is doing. */
+  timeoutMs?: number;
+  /** Stopped once nothing has been said for this long. */
+  idleMs?: number;
+  /** What it says of its progress, as it comes. */
+  onProgress?(said: string): void;
+  /** For it: credentials, no prompts (git.ts, NON_INTERACTIVE), where remote helpers are. */
+  env?: Record<string, string>;
+}
+
+/** Where history is walked from, and what it leaves out. */
+export interface LogOptions {
+  /** Walked from these (refs or ids). */
+  from: string[];
+  /** Not what these hold. */
+  not?: string[];
+  /** Only commits that changed these paths (each by its name alone). */
+  paths?: string[];
+  /** At most this many. */
+  max?: number;
+  /** Only merges, or none. */
+  merges?: 'only' | 'none';
+  /** Only commits since this moment. */
+  since?: Date;
+  /** Only commits whose message has a line matching this (a regular expression, as git takes it). */
+  grep?: string;
+  /** Only commits that deleted one of `paths`. */
+  deleted?: boolean;
+  /** Only commits that added one of `paths`. */
+  added?: boolean;
+}
+
+/** A process the repository started that something talks to (http-backend). */
+export interface Served {
+  readonly stdin: Writable;
+  readonly stdout: Readable;
+  readonly stderr: Readable;
+  on(event: 'close', listener: (code: number | null, signal: NodeJS.Signals | null) => void): this;
+  on(event: 'error', listener: (e: Error) => void): this;
+  /** Stopped, and anything it started. */
+  stop(): void;
+}
+
+export interface Repository {
+  /** The working tree's folder. */
+  readonly dir: string;
+
+  // —— Where it is, and making one ——
+
+  /** The repository's own folder (`.git`), absolute. */
+  gitDir(): Promise<string>;
+  /** Whether `dir` is in a repository's working tree. */
+  isRepo(): Promise<boolean>;
+  /** Whether `dir` is a repository's top: not only inside one. */
+  isRepoTop(): Promise<boolean>;
+  /** The top of the repository `dir` is in (as git says it), or null where it is in none. */
+  topLevel(): Promise<string | null>;
+  /** Make a repository here, its first branch named `branch` (else the settings' default). */
+  init(branch?: string): Promise<void>;
+  /** sha1 or sha256. */
+  objectFormat(): Promise<string>;
+  /** Who commits made here are by, where not said otherwise. */
+  setAuthor(who: { name: string; email: string }): void;
+  /**
+   * The same objects, asked as every device asks when merging (0025): none of
+   * this computer's or this repository's settings or attributes.
+   */
+  forMerging(tmpDir: string): Promise<Repository>;
+  /** Anything it keeps running (a reader of objects), stopped. */
+  close(): void;
+
+  // —— Settings ——
+
+  /** A setting's value (the last, where there are several), or null. */
+  setting(key: string): Promise<string | null>;
+  /** Every value a setting has. */
+  settings(key: string): Promise<string[]>;
+  /** The settings whose names match (a regular expression, as git takes it), with their values. */
+  settingsMatching(pattern: string): Promise<[string, string][]>;
+  /** The repository's own settings, every one, names in lower case. */
+  ownSettings(): Promise<[string, string][]>;
+  setSetting(key: string, value: string): Promise<void>;
+  addSetting(key: string, value: string): Promise<void>;
+  /** A setting taken away: every value, or those matching `value` (a regular expression). */
+  unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void>;
+  remotes(): Promise<string[]>;
+  addRemote(name: string, url: string): Promise<void>;
+  removeRemote(name: string): Promise<void>;
+
+  // —— Refs ——
+
+  /** What a rev names, or null: `rev`, `rev^{commit}`, `rev:path` as git takes them. */
+  resolve(rev: string): Promise<string | null>;
+  /** The commit a rev names, or null. */
+  commitAt(rev: string): Promise<string | null>;
+  /** The tree of a commit, or null. */
+  treeAt(rev: string): Promise<string | null>;
+  /** The object at `path` in a commit (or tree), or null where nothing is. */
+  objectAt(rev: string, path: string): Promise<string | null>;
+  /** The commits several revs name, in order (null where not one), at once. */
+  commitsAt(revs: string[]): Promise<(string | null)[]>;
+  /** The branch checked out (its short name), or null. */
+  branch(): Promise<string | null>;
+  /** The commit checked out, or null (no commit yet). */
+  head(): Promise<string | null>;
+  /** The refs under these prefixes (`refs/heads/`), with what they point to. */
+  refs(...prefixes: string[]): Promise<Ref[]>;
+  /**
+   * A ref set to `oid`, where it is `expect` now (null: not there; left out:
+   * whatever it is). False where it was not (and `mayFail`); else an error.
+   */
+  setRef(name: string, oid: string, o?: { expect?: string | null; reason?: string; mayFail?: boolean }): Promise<boolean>;
+  deleteRef(name: string, o?: { mayFail?: boolean }): Promise<boolean>;
+  /** Several refs changed at once, each where it is what it is expected to be. */
+  setRefs(updates: RefUpdate[], o?: { mayFail?: boolean }): Promise<boolean>;
+
+  // —— Objects ——
+
+  /** Whether an object is here (an id, or `rev:path`). */
+  has(rev: string): Promise<boolean>;
+  /** A file's bytes at `path` in a commit, or null. */
+  fileAt(rev: string, path: string): Promise<Buffer | null>;
+  /** An object's bytes (a blob's contents), by id. */
+  read(oid: string): Promise<Buffer>;
+  /** Objects' bytes, by id or `rev:path`, all at once: null where there is none. */
+  readMany(names: string[]): Promise<Map<string, { type: string; data: Buffer } | null>>;
+  /** What kind each object is (null: not here), all at once. */
+  typesOf(oids: string[]): Promise<Map<string, string | null>>;
+  /** A commit, read; null where there is none. */
+  commit(rev: string): Promise<Commit | null>;
+  /** A commit's object, as stored (to sign, or check a signature). */
+  rawCommit(oid: string): Promise<Buffer | null>;
+  /** Several commits, read at once, in order. */
+  commits(revs: string[]): Promise<Commit[]>;
+  /**
+   * What is in a tree (a commit's, or `rev:folder`): its top only, or every
+   * file in it (`recursive`), or only these paths (each by its name alone).
+   * An error where there is no such tree, unless `mayFail` (then none).
+   */
+  list(rev: string, o?: { recursive?: boolean; paths?: string[]; sizes?: boolean; mayFail?: boolean }): Promise<TreeEntry[]>;
+  /** A blob stored, its id. */
+  writeBlob(bytes: Buffer | string): Promise<string>;
+  /** Blobs stored, their ids in order (one write for all). */
+  writeBlobs(contents: (Buffer | string)[], tmpDir: string): Promise<string[]>;
+  /** What files' ids would be, as they are on disk (`paths` from the working tree), byte for byte. */
+  hashFiles(paths: string[]): Promise<(string | null)[]>;
+  /** A tree: `from`'s (null: an empty one) with these files set (null: taken out). */
+  writeTree(from: string | null, edits: Map<string, Entry | null>, tmpDir: string): Promise<string>;
+  /** The empty tree's id. */
+  emptyTree(): Promise<string>;
+  /**
+   * A commit made and stored: of `tree`, on `parents`, with this message; by
+   * the repository's author unless said; signed by `sign` (given the commit's
+   * object, it gives it back signed). Its id.
+   */
+  writeCommit(o: {
+    tree: string;
+    parents: string[];
+    /** As it is to be stored, its last line ended. */
+    message: string;
+    author?: Signature;
+    committer?: Signature;
+    sign?: (raw: Buffer) => Buffer | Promise<Buffer>;
+    /** False: never signed by git's own settings (commit.gpgSign), whoever's they are. */
+    gitSigns?: boolean;
+  }): Promise<string>;
+  /** A commit's object stored as it is (made and signed elsewhere): its id. */
+  writeRawCommit(raw: Buffer): Promise<string>;
+  /** A commit of these files and nothing else, with no parent: one write, however many files (outputs). */
+  writeSnapshot(files: { path: string; content?: Buffer; oid?: string }[], o: { message: string; committer: string; time: number }): Promise<string>;
+  /** A tree as a zip, its files under `prefix/`. */
+  zip(tree: string, prefix: string): Promise<Buffer>;
+  /** How much the repository takes on disk, in bytes (null where it cannot say). */
+  size(): Promise<number | null>;
+
+  // —— History ——
+
+  isAncestor(a: string, b: string): Promise<boolean>;
+  /** The best common ancestors of `first` and the others (all at once), in order of their ids. */
+  mergeBases(first: string, others: string[]): Promise<string[]>;
+  /** One best common ancestor of two, or null. */
+  mergeBase(a: string, b: string): Promise<string | null>;
+  /** Commits, newest first. */
+  log(o: LogOptions): Promise<Commit[]>;
+  /**
+   * A file's history from `rev`, newest first, followed back through renames
+   * (as git finds them, by likeness): each commit with the path the file had in it.
+   */
+  fileLog(rev: string, path: string, o?: { max?: number }): Promise<(Commit & { path: string })[]>;
+  /** Commits' ids and parents, oldest first, each after its parents. */
+  walk(from: string[], not?: string[]): Promise<{ oid: string; parents: string[] }[]>;
+  /** How many commits, as a log would list them. */
+  count(o: LogOptions): Promise<number>;
+  /** The commits with no parent that HEAD holds. */
+  roots(): Promise<string[]>;
+  /**
+   * What differs between two trees (or commits), each file: `from` null is the
+   * empty tree. Renames found by git's likeness only where asked (`renames`).
+   * An error where either is not here.
+   */
+  changes(from: string | null, to: string, o?: { renames?: boolean }): Promise<Change[]>;
+  /** What each commit changed against its parent (all of it for a first commit; nothing for a merge), several at once. */
+  changesOf(commits: string[], o?: { renames?: boolean }): Promise<Map<string, Change[]>>;
+
+  // —— Working tree and index ——
+
+  /**
+   * The working tree's files as git sees them: tracked, and (`others`) untracked
+   * ones not ignored; only those at `paths` (each by its name alone, a folder's
+   * files under it), or matching `pattern`.
+   */
+  files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string; index?: string }): Promise<string[]>;
+  /** Files that differ from HEAD, in the index or the working tree, untracked ones each. */
+  status(o?: { quiet?: boolean }): Promise<Status[]>;
+  /** These paths put in the index as they are in the working tree (`index`: another index file). */
+  stage(paths: string[], o?: { index?: string }): Promise<void>;
+  /** These paths taken out of the index, left in the working tree. */
+  unstage(paths: string[], o?: { index?: string }): Promise<void>;
+  /** Whether the index differs from HEAD at these paths. */
+  staged(paths: string[]): Promise<boolean>;
+  /** The index written as a tree (`index`: another index file). */
+  indexTree(o?: { index?: string }): Promise<string>;
+  /**
+   * A tree: `base`'s (null: an empty one) with these paths as they are in the
+   * working tree (as `stage` takes them), from an index of its own: the
+   * repository's index is not touched.
+   */
+  treeWithFiles(base: string | null, paths: string[], tmpDir: string): Promise<string>;
+  /** These paths as they are in a commit, written in the working tree and index. */
+  checkoutFiles(rev: string, paths: string[]): Promise<void>;
+  /** A branch made (or moved) at `start` and checked out. */
+  checkoutBranch(branch: string, start: string): Promise<void>;
+  /** The branch checked out moved on to `commit`, the working tree with it, where that is only forward. */
+  fastForward(commit: string): Promise<{ ok: boolean; said: string }>;
+  /** A first commit of the working tree as it is (making a workspace). */
+  commitAll(message: string): Promise<void>;
+
+  // —— Other computers ——
+
+  fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult>;
+  push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult>;
+  /** Let another device fetch over `stream` (upload-pack, protocol v0): none of the refs under `hidden`. */
+  /** Serve a device's fetch over `stream` (upload-pack, protocol v0, `hidden` refs not offered): settles when it ends. */
+  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void>;
+  /** git's smart HTTP, for one request (http-backend): pushes run the hooks in `hooks`. */
+  serveHttp(env: Record<string, string>, o: { hooks: string }): Served;
+}
+
+/** What a repository cannot do here (a phone's git has no network program, say). */
+export class NotHere extends Error {
+  constructor(what: string) {
+    super(`${what} is not something this device's git does`);
+  }
+}
+
+/** A commit's object read: its headers and message. Signatures (gpgsig) are left in the raw object, not here. */
+export function parseCommit(oid: string, raw: Buffer | string): Commit {
+  const text = typeof raw === 'string' ? raw : raw.toString('utf8');
+  const end = text.indexOf('\n\n');
+  const head = end < 0 ? text : text.slice(0, end);
+  const message = end < 0 ? '' : text.slice(end + 2);
+  let tree = '';
+  const parents: string[] = [];
+  let author: Signature = { name: '', email: '', time: 0, zone: '+0000' };
+  let committer = author;
+  for (const line of head.split('\n')) {
+    if (line.startsWith(' ')) continue; // a header's next line (gpgsig)
+    const sp = line.indexOf(' ');
+    const key = line.slice(0, sp);
+    const value = line.slice(sp + 1);
+    if (key === 'tree') tree = value;
+    else if (key === 'parent') parents.push(value);
+    else if (key === 'author') author = parseSignature(value);
+    else if (key === 'committer') committer = parseSignature(value);
+  }
+  return { oid, tree, parents, author, committer, message };
+}
+
+/** `Name <email> 1700000000 +0100`. */
+export function parseSignature(s: string): Signature {
+  const m = /^(.*?) ?<([^>]*)> (\d+) ([+-]\d{4})$/.exec(s);
+  return m ? { name: m[1]!, email: m[2]!, time: Number(m[3]), zone: m[4]! } : { name: s, email: '', time: 0, zone: '+0000' };
+}
+
+/** A signature's time as ISO 8601 with its own offset, as git's `%aI` says it. */
+export function isoTime(s: Signature): string {
+  const sign = s.zone[0] === '-' ? -1 : 1;
+  const offset = sign * (Number(s.zone.slice(1, 3)) * 60 + Number(s.zone.slice(3, 5)));
+  const local = new Date((s.time + offset * 60) * 1000).toISOString().slice(0, 19);
+  return `${local}${s.zone.slice(0, 3)}:${s.zone.slice(3)}`;
+}

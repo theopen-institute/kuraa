@@ -5,8 +5,10 @@
 // in place when the app quits, or at once when the person says so (Restart now).
 //
 // It looks a minute after starting, every four hours, when the app's menu asks
-// (Check for Updates…, whose window shows how it goes), and when a device of a
-// workspace runs a newer kuraa than this one (the host says so). Whoever listens
+// (Check for Updates…, whose window shows how it goes), when a device of a
+// workspace runs a newer kuraa than this one (the host says so), and at once when
+// the app's own code fails as it starts (main.rs, `look_now`: else a release
+// whose host stops within its first minute would never be replaced). Whoever listens
 // (shell.rs) hears how updating stands as it changes: looking, downloading and how
 // far, ready, failed; in the shape the updates window's page draws (the Electron
 // app's update-view.ts: UpdateStatus). Downloading and ready carry where the
@@ -186,6 +188,14 @@ impl Updates {
                 crate::shell::log(app, format!("[updates] {e}"));
                 self.set(app, json!({ "kind": "failed", "message": e }));
             }
+        }
+    }
+
+    /// Look now, as if asked, and wait until looking, and the download it begins, are over (whoever began them).
+    pub async fn look_now(&self, app: &AppHandle) {
+        self.check(app, true).await;
+        while *self.checking.lock().unwrap() {
+            tokio::time::sleep(Duration::from_millis(200)).await;
         }
     }
 

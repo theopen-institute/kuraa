@@ -21,6 +21,8 @@ const props = defineProps<{
   api: HostApi;
   files: TreeFile[];
   selected: string | null;
+  /** The files the panes show (0178, 0192), the selected one among them: one is left once none shows it. */
+  shown?: string[];
   /** The document types this client opens; offered when creating a file. */
   registry: TypeRegistry;
   /** The workspace is shared with other people's devices: Permissions… is offered (0066, 0067). */
@@ -106,6 +108,11 @@ const byHand = new Set<string>();
  */
 const waiting = new Map<string, { api: HostApi; at: number }>();
 const WAIT_MS = 2 * 60_000;
+/**
+ * New documents no longer the one worked in, but still shown in another pane (0192): not left yet (a click into the
+ * pane beside would otherwise rename one and open it again at its top), named once no pane shows them.
+ */
+const aside = new Map<string, HostApi>();
 
 /** Five letters or digits, by chance (getRandomValues: there in pages served over plain http too). */
 const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
@@ -130,9 +137,11 @@ async function create(folder = ''): Promise<string | null> {
   return path;
 }
 
-// A new document's title, while it is open; once it is left, its filename is made from that title. Followed from
-// when it is opened, before the file list has it: left before the list has its title, it is named once it does.
-watch(() => [props.selected, props.files] as const, ([selected, files]) => {
+// A new document's title, while it is open; once it is left (shown in no pane), its filename is made from that title.
+// Followed from when it is opened, before the file list has it: left before the list has its title, it is named once
+// it does.
+watch(() => [props.selected, props.files, props.shown] as const, ([selected, files, shownNow]) => {
+  const shown = new Set([...(shownNow ?? []), ...(selected ? [selected] : [])]);
   const left = open && open.path !== selected ? open : null;
   const file = selected ? files.find((f) => f.path === selected) : undefined;
   if (selected && (!file || 'title' in file) && named(selected) && !byHand.has(selected)) {
@@ -140,8 +149,20 @@ watch(() => [props.selected, props.files] as const, ([selected, files]) => {
     if (file) open.title = file.title ?? null;
   } else if (left || selected !== open?.path) open = null;
   if (left) {
-    if (left.title && paths.value.includes(left.path)) void nameAfterTitle(left);
+    if (shown.has(left.path)) aside.set(left.path, left.api);
+    else if (left.title && paths.value.includes(left.path)) void nameAfterTitle(left);
     else waiting.set(left.path, { api: left.api, at: Date.now() });
+  }
+  // Those still shown in another pane: followed again if worked in, left once no pane shows them.
+  for (const [path, api] of aside) {
+    if (path === selected || byHand.has(path) || api !== props.api) aside.delete(path);
+    else if (!shown.has(path)) {
+      aside.delete(path);
+      const listed = files.find((f) => f.path === path);
+      const title = listed && 'title' in listed ? listed.title : null;
+      if (title) void nameAfterTitle({ path, title, api });
+      else waiting.set(path, { api, at: Date.now() });
+    }
   }
   // Those left before the list had them with their title: named once it has, unless opened again (then followed as
   // open), renamed by hand, or of another workspace (named when left there).

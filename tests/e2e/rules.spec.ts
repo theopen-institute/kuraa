@@ -100,6 +100,21 @@ test('an admin says who can change a document; to someone else it is read only, 
     await bo.getByTestId('document-menu-button').click();
     await expect(bo.getByTestId('menu-history')).toBeVisible();
     await bo.keyboard.press('Escape');
+    // Nor does anything else on the page change it, typing or not (0066, as one rule): a target set in the Words
+    // panel, which would be kept in its header, is not; its text, as Source shows it, as it was.
+    await bo.getByTestId('document-menu-button').click();
+    await bo.getByTestId('words-footer').click();
+    await bo.getByTestId('words-document-target').fill('1,000');
+    await bo.getByTestId('words-document-target').press('Enter');
+    await bo.keyboard.press('Escape');
+    await expect(bo.getByTestId('words-panel')).toBeHidden();
+    await bo.getByTestId('document-menu-button').click();
+    await bo.getByTestId('toggle-source').click();
+    await expect(bo.locator('.source-view')).toContainText('title: Field notes');
+    await expect(bo.locator('.source-view')).not.toContainText('target-words');
+    await bo.getByTestId('document-menu-button').click();
+    await bo.getByTestId('toggle-source').click();
+    await expect(bo.getByTestId('editor')).toBeVisible();
     // Another document, which anyone may change, is not read only for the one before it having been; back, it is.
     await bo.getByTestId('file:other.md').click();
     await expect(bo.getByTestId('editor')).toContainText('Anyone may write here.');

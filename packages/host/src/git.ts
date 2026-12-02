@@ -387,6 +387,11 @@ export class Git {
   spawn(args: string[], env: Record<string, string>) {
     return spawnGit(args, { cwd: this.dir, env: gitEnv(this.env, env) });
   }
+
+  /** Start git to keep running (a reader of objects), with this git's settings and environment, as `run` would. */
+  start(args: string[]): ChildProcessWithoutNullStreams {
+    return spawnGit([...NO_NESTED, ...this.settings, ...args], { cwd: this.dir, env: gitEnv(this.env) });
+  }
 }
 
 /**

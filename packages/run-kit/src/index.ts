@@ -293,6 +293,11 @@ export interface EngineSession {
   /**
    * Run code. What the code produced is untrusted: an engine passes on only
    * outputs it has checked, and reads files the process names only inside scratch.
+   *
+   * It settles, whatever happens: once the session has been stopped (stop()) or
+   * has ended by itself, a run under way resolves (interrupted, with what it had)
+   * or rejects, saying why, at once. A host waits only a short while for it then
+   * before it gives the run up as failed and runs the document's next.
    */
   run(req: RunRequest): Promise<RunResult>;
   interrupt(): void;
@@ -354,10 +359,12 @@ export interface RenderContext extends ComponentContext {
   scratch: string;
   /**
    * The longest its processes may run once started, in ms (building an image
-   * does not count): past it, the renderer ends them and says so.
+   * does not count): past it, the renderer ends them and says so. A host gives
+   * up a render that goes on well past it (and past what building may take),
+   * aborting `signal`.
    */
   timeLimitMs: number;
-  /** Aborted when the render is no longer wanted (the host is closing): end its processes. */
+  /** Aborted when the render is no longer wanted (the host is closing, or gave it up): end its processes. */
   signal: AbortSignal;
   /**
    * Tools this render may use (TeX, say): see Tool. Absent on a host that offers
@@ -665,7 +672,10 @@ export interface RendererContext {
    * the document's readers (0066); null if not, or not there.
    */
   read(path: string): Promise<Buffer | null>;
-  /** The longest the render may take, in ms: past it, the renderer stops and says so. */
+  /**
+   * The longest the render may take, in ms: past it, the renderer stops and says so. A host gives up a render that
+   * goes on a while past it, aborting `signal`.
+   */
   timeLimitMs: number;
   signal: AbortSignal;
   log(message: string): void;
@@ -805,12 +815,53 @@ export interface ToolParts {
 // (0115): what it brings in (`bringIn`) is judged as work from one of their own
 // devices, this one, so it is no way for other people to meet.
 
-/** The workspace's git repository, as a sync may use it. */
+/** What asking another computer said (a fetch, a push). */
+export interface SyncNetworkResult {
+  ok: boolean;
+  /** What it wrote as its answer (a push's `--porcelain` lines). */
+  out: string;
+  /** What it said, for people: its errors, else its answer. */
+  said: string;
+}
+
+/**
+ * The workspace's git repository, as a sync may use it: in Kuraa's terms
+ * (0221, step 2), so it works whatever git the device has.
+ */
 export interface SyncGit {
   /** The workspace folder. */
   readonly dir: string;
-  /** Run git there. Fails (throws) on a non-zero exit unless `allowFail`; past `timeoutMs`, git and what it started are stopped. */
+  /**
+   * Run the git program there. Fails (throws) on a non-zero exit unless `allowFail`; past `timeoutMs`, git and what
+   * it started are stopped. Only where the device has the git program (not a phone's host, where it throws): what
+   * follows says the same in Kuraa's terms, and works everywhere.
+   * @deprecated since 1.5: the methods below.
+   */
   run(args: string[], opts?: { allowFail?: boolean; env?: Record<string, string>; timeoutMs?: number }): Promise<{ stdout: string; stderr: string; code: number }>;
+  /** A setting's value, or null. @since 1.5 */
+  setting(key: string): Promise<string | null>;
+  /** Every value a setting has. @since 1.5 */
+  settings(key: string): Promise<string[]>;
+  /** The settings whose names match (a regular expression, as git takes it), with their values. @since 1.5 */
+  settingsMatching(pattern: string): Promise<[string, string][]>;
+  /** @since 1.5 */
+  setSetting(key: string, value: string): Promise<void>;
+  /** @since 1.5 */
+  addSetting(key: string, value: string): Promise<void>;
+  /** A setting taken away: every value, or those matching `value` (a regular expression). @since 1.5 */
+  unsetSetting(key: string, o?: { all?: boolean; value?: string }): Promise<void>;
+  /** @since 1.5 */
+  addRemote(name: string, url: string): Promise<void>;
+  /** @since 1.5 */
+  removeRemote(name: string): Promise<void>;
+  /** The refs under these prefixes (`refs/heads/`), with the commits they point to. @since 1.5 */
+  refs(...prefixes: string[]): Promise<{ name: string; oid: string }[]>;
+  /** How many commits the local branches have that a remote's (as last fetched) lack. @since 1.5 */
+  ahead(remote: string): Promise<number>;
+  /** Fetch from a remote (hooks off, `env` for its credentials). @since 1.5 */
+  fetch(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
+  /** Push to a remote (hooks off, `--porcelain`). @since 1.5 */
+  push(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
 }
 
 /** What the host gives a sync for one workspace. */

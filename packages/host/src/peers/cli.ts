@@ -25,7 +25,10 @@
 import { parseArgs } from 'node:util';
 import { join, resolve } from 'node:path';
 import type { RunComponent } from '@kuraa/run-kit';
-import { Git, NON_INTERACTIVE } from '../git.js';
+import { NON_INTERACTIVE } from '../git.js';
+import type { Repository } from '../repository.js';
+import { repositoryAt } from '../repositoryProgram.js';
+import { syncGitOf } from '../syncGit.js';
 import { loadRunComponents } from '../components.js';
 import { Identity, decodeLink, type LinkHints } from './identity.js';
 import { readFile } from 'node:fs/promises';
@@ -45,7 +48,7 @@ export const PEER_COMMANDS = ['invite', 'invites', 'revoke-invite', 'join', 'dev
 
 /** The ways into a workspace besides the DHT this device knows (node.ts keeps them in hints.json), for an invite link. */
 async function storedHints(dir: string, id: Identity, relays: string[]): Promise<LinkHints> {
-  const git = new Git(resolve(dir));
+  const git = repositoryAt(resolve(dir));
   let h: { tcp?: Record<string, string[]>; relays?: string[] } = {};
   try {
     h = JSON.parse(await readFile(join(await git.gitDir(), 'kuraa', 'hints.json'), 'utf8')) as typeof h;
@@ -60,8 +63,8 @@ async function storedHints(dir: string, id: Identity, relays: string[]): Promise
  * computer has none) and this computer's signing key, said here; and the
  * workspace's policy written down if it has none (`fresh`: just made here).
  */
-async function asPerson(git: Git, id: Identity, fresh: boolean): Promise<{ person: Person; key: KeyPair }> {
-  const person = (await readPerson()) ?? (await createPerson((await git.run(['config', 'user.name'], { allowFail: true })).stdout.trim() || (await id.deviceName())));
+async function asPerson(git: Repository, id: Identity, fresh: boolean): Promise<{ person: Person; key: KeyPair }> {
+  const person = (await readPerson()) ?? (await createPerson((await git.setting('user.name')) || (await id.deviceName())));
   const key = await signingKey();
   await id.signsWith(key);
   await id.vouch(person, key);
@@ -78,8 +81,8 @@ async function personNamed(id: Identity, name: string): Promise<string> {
   return hits[0]!.id;
 }
 
-async function identityAt(dir: string): Promise<{ git: Git; id: Identity }> {
-  const git = new Git(resolve(dir));
+async function identityAt(dir: string): Promise<{ git: Repository; id: Identity }> {
+  const git = repositoryAt(resolve(dir));
   if (!(await git.isRepo())) throw new Error(`Not a git repository: ${resolve(dir)}`);
   return { git, id: new Identity(git, join(await git.gitDir(), 'kuraa')) };
 }
@@ -256,7 +259,7 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       const { key } = await asPerson(git, id, false);
       const who = await personNamed(id, arg);
       const devices = (await id.people()).find((p) => p.key === who)?.devices ?? [];
-      const tips = (await git.run(['for-each-ref', '--format=%(objectname)', 'refs/heads', 'refs/spaces/'], { allowFail: true })).stdout.split('\n').filter((l) => /^[0-9a-f]{40,64}$/.test(l.trim())).map((l) => l.trim());
+      const tips = (await git.refs('refs/heads', 'refs/spaces/')).map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid));
       await id.adminOp({ t: 'revoke', group: WORKSPACE, who, cutoff: [...new Set(tips)].sort() }, key);
       // Their devices are out with them (0072); they knew the workspace's secret: a new one.
       if (devices.length) await id.newSecret();
@@ -272,7 +275,7 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       const { key } = await asPerson(git, id, false);
       const target = await id.signingKeyOf(m.key);
       if (!target) throw new Error(`${m.name} has said no key it signs with`);
-      const tips = (await git.run(['for-each-ref', '--format=%(objectname)', 'refs/heads', 'refs/spaces/'], { allowFail: true })).stdout.split('\n').map((l) => l.trim()).filter((l) => /^[0-9a-f]{40,64}$/.test(l));
+      const tips = (await git.refs('refs/heads', 'refs/spaces/')).map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid));
       await id.dropKey(target, tips, key);
       // It knew the workspace's secret: a new one, so it can no longer find the others (0050).
       await id.newSecret();
@@ -350,7 +353,7 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       const sync = (await loadRunComponents(o.components)).syncs.get('online');
       if (!sync) throw new Error('No personal backup component is loaded (@kuraa/sync-git, in @kuraa/run-components).');
       // Merging needs the host's document types: a running host brings the backup's work in, at its next sync (no bringIn).
-      const online = sync.open({ git, nonInteractive: NON_INTERACTIVE, delayMs: 0, everyMs: 0, log: () => undefined, serial: (fn) => fn() });
+      const online = sync.open({ git: syncGitOf(git), nonInteractive: NON_INTERACTIVE, delayMs: 0, everyMs: 0, log: () => undefined, serial: (fn) => fn() });
       if (arg === 'add') {
         const name = await online.add(more.join(' '));
         const said = await online.sync(name, false);
@@ -369,7 +372,9 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
     }
     case 'fork': {
       const { git, id } = await identityAt(values.dir!);
-      const ws = await id.fork(await git.out(['rev-parse', 'HEAD']));
+      const head = await git.head();
+      if (!head) throw new Error('This workspace has no commit yet');
+      const ws = await id.fork(head);
       return say(`This copy is now workspace ${ws.id}, forked from ${ws.forkedFrom}. Its devices stay as remotes to fetch from by hand.`);
     }
     case 'signing-key': {

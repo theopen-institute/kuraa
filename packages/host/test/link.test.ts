@@ -196,3 +196,70 @@ describe('git streams between devices', () => {
     }
   });
 });
+
+// The audit of 2026-12: what a link sent was taken as fast as it came, each message waiting its turn in memory, and
+// what this device sent it piled up unwritten for as long as it did not read.
+describe('what goes back and forth on a link', () => {
+  const raw = (s: ReturnType<typeof duplexPair>[number], key: number, onClose: () => void = () => undefined) =>
+    new PeerLink(Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection, onClose);
+
+  it('is taken a message at a time, in order: a device sending faster waits for them, none lost', async () => {
+    const [a, b] = linked();
+    let release!: () => void;
+    const blocked = new Promise<void>((r) => (release = r));
+    const got: number[] = [];
+    let most = 0;
+    a.serve(async (m) => {
+      if (!got.length) await blocked;
+      got.push(Number((m as { heads?: Record<string, string> }).heads?.n));
+    }, () => undefined);
+    for (let i = 0; i < 2000; i++) b.send({ type: 'refs', heads: { n: String(i) } });
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+      most = Math.max(most, (a as unknown as { waiting: number }).waiting);
+    }
+    // Held, not piled up: about as many as are taken before reading stops.
+    expect(most).toBeGreaterThan(10);
+    expect(most).toBeLessThan(200);
+    expect(a.closed).toBe(false);
+    release();
+    for (let i = 0; i < 500 && got.length < 2000; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual(Array.from({ length: 2000 }, (_, i) => i));
+    a.close();
+    b.close();
+  });
+
+  it('is closed when one frame brings more messages than may wait, and none of them taken after', async () => {
+    const [x, y] = duplexPair();
+    const a = raw(x, 1);
+    let taken = 0;
+    a.serve(async () => void taken++, () => undefined);
+    const mux = Protomux.from(y);
+    const control = mux.createChannel({ protocol: 'kuraa/control/1' })!;
+    const message = control.addMessage({ encoding: c.json, onmessage: () => undefined });
+    control.open();
+    // Batched by the sender into one frame (protomux, corked): all delivered at once.
+    mux.cork();
+    for (let i = 0; i < 5000; i++) message.send({ type: 'refs' });
+    mux.uncork();
+    for (let i = 0; i < 200 && !a.closed; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(a.closed).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(taken).toBeLessThan(1100);
+    y.destroy();
+  });
+
+  it('is closed when the other end reads nothing of what it is sent, past what may wait to be written', async () => {
+    const [x, y] = duplexPair();
+    let closed = false;
+    const a = raw(x, 1, () => (closed = true));
+    // The other end reads nothing: what is sent waits to be written.
+    const records = { type: 'records', records: ['x'.repeat(4 * 1024 * 1024)] } as ControlMessage;
+    let sent = 0;
+    for (; sent < 100 && !closed; sent++) a.send(records);
+    expect(closed).toBe(true);
+    // Some 256 MiB.
+    expect(sent).toBeGreaterThan(50);
+    y.destroy();
+  });
+});

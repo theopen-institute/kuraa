@@ -1091,7 +1091,10 @@ onMounted(() => {
   props.shell.onPreferences?.(() => {
     if (!settingsOpen.value) openSettings();
   });
-  props.shell.onOpenFolder?.(() => void openFolder());
+  // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
+  props.shell.onOpenFolder?.(() => {
+    if (!dialogOpen()) void openFolder();
+  });
   // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
   props.shell.onNewDocument?.(() => {
     if (!dialogOpen()) newDocument();
@@ -1560,11 +1563,13 @@ async function followGone(from: string, to: string | null) {
     if (!to || files.value.some((f) => f.path === to)) break;
     await new Promise((r) => setTimeout(r, 150));
   }
-  if (to && files.value.some((f) => f.path === to)) layout.value = L.renamed(layout.value, from, to);
+  if (to && files.value.some((f) => f.path === to)) followRename(from, to);
   else layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && t.path === from);
 }
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
+/** The same, followed: a new document is left once none shows it (FileActions). */
+const shownPaths = computed(openPaths);
 /**
  * The host's API as what changes files uses it (navigation, components): a file or folder renamed or moved, its
  * tabs not shown follow it at once (0178); one shown follows its editor, which is told (followGone), so what was
@@ -1583,7 +1588,7 @@ const filesApi = computed(() => {
             const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
             const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
             renaming.delete(move);
-            layout.value = L.renamed(layout.value, move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
+            followRename(move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
             return r;
           } catch (e) {
             // Refused by the host: kept as they are. Not answered (the page going away cuts the request off, as it
@@ -1772,6 +1777,23 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', placesOnHide);
   document.removeEventListener('visibilitychange', placesOnHidden);
 });
+/**
+ * The tabs follow a file or folder renamed or moved (L.renamed), and where the person was in each with them (kept by
+ * what the tab shows): the documents shown tell where they are first, as a renamed one's editor is a new one, opened
+ * where its tab says.
+ */
+function followRename(from: string, to: string, skip?: (t: L.Tab) => boolean) {
+  const was = layout.value;
+  for (const e of paneEditors.values()) e.tellPlace();
+  layout.value = L.renamed(was, from, to, skip);
+  for (const m of L.movedTargets(was, layout.value)) {
+    const key = placeKey(m.tab, m.from);
+    const place = tabPlaces.get(key);
+    if (!place) continue;
+    tabPlaces.delete(key);
+    keepPlace(placeKey(m.tab, m.to), place);
+  }
+}
 /** A document's place to put back as its tab is shown: the focus with it only in the active pane, which is the one worked in. */
 function placeOf(tab: L.Tab | null, active: boolean): Place | null {
   const p = tab ? tabPlaces.get(placeKey(tab.id, tab))?.editor : undefined;
@@ -1820,6 +1842,12 @@ let layoutOf: string | null = null;
 watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
 // A host's style (0212, step 4), where this person chose one.
 watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
+// Another workspace (however it came to be shown): a dialog about the one before, its permissions or an invitation
+// to it, goes, rather than act on this one.
+watch(() => api.value.baseUrl, () => {
+  permissionsFor.value = null;
+  inviting.value = null;
+});
 watch(api, () => {
   const key = layoutKey();
   let kept = L.parse(browserStorage().local.get(key));
@@ -1847,7 +1875,7 @@ function settleCutOff(now: Set<string>, shown: Set<string>) {
     if (!m.cut) continue;
     renaming.delete(m);
     const made = ![...now].some((p) => p === m.from || p.startsWith(`${m.from}/`));
-    if (made) layout.value = L.renamed(layout.value, m.from, m.to, (t) => t.kind === 'file' && shown.has(t.path));
+    if (made) followRename(m.from, m.to, (t) => t.kind === 'file' && shown.has(t.path));
     keepLayout();
   }
 }
@@ -2620,6 +2648,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :api="filesApi"
       :files="shownFiles"
       :selected="path"
+      :shown="shownPaths"
       :registry="hostRegistry"
       :shared="sharedWithDevices"
       :feature-items="fh.fileMenu"
@@ -2685,6 +2714,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :doc-name="path && type && !viewing && !drafts.has(path) ? fileName : null"
       :header="header"
       :opening="!!path && !drafts.has(path) && !editor?.view"
+      :document-view="() => editor?.view ?? null"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :editors="editors"
@@ -2697,7 +2727,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :theme-editors="themeEditors"
       :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
-      @save-settings="useSettings"
+      @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"
       @editors-off="setEditorsOff"
       @rename-workspace="renameWorkspace"

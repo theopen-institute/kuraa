@@ -16,6 +16,8 @@ const props = defineProps<{
   initial: string;
   /** Goes up each time ⌘F is pressed again while open. */
   focusKey: number;
+  /** The document may be changed: replacing is offered (the view's `editable` is not followed by Vue, and changes with the workspace's rules). */
+  editable: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -24,7 +26,6 @@ const replacement = ref('');
 const caseSensitive = ref(false);
 const replacing = ref(false);
 const input = useTemplateRef<HTMLInputElement>('input');
-const editable = computed(() => props.view.editable);
 
 const counts = computed(() => {
   void props.tick;
@@ -123,10 +124,10 @@ function all() {
       >Aa</button>
       <button type="button" :title="`${S.find.previous} (${keyLabel('Shift-Enter')})`" :aria-label="S.find.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
       <button type="button" :title="`${S.find.next} (${keyLabel('Enter')})`" :aria-label="S.find.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
-      <button v-if="editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.find.replace }}</button>
+      <button v-if="props.editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.find.replace }}</button>
       <button type="button" :title="`${S.find.close} (${keyLabel('Escape')})`" :aria-label="S.find.close" data-testid="find-close" @click="close">✕</button>
     </div>
-    <div v-if="replacing && editable" class="find-row">
+    <div v-if="replacing && props.editable" class="find-row">
       <input v-model="replacement" data-role="replace" data-testid="replace-input" :placeholder="S.find.replaceWith" :aria-label="S.find.replaceWith" spellcheck="false">
       <button type="button" data-testid="replace-one" :disabled="!counts.total" @click="one">{{ S.find.replace }}</button>
       <button type="button" data-testid="replace-all" :disabled="!counts.total" @click="all">{{ S.find.replaceAll }}</button>

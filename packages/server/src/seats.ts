@@ -122,6 +122,10 @@ export class Seats {
   private entries: SeatEntry[] = [];
   private readonly running = new Map<string, { hub: RunningHub; seen: number; sockets: number; looked: number }>();
   private readonly starting = new Map<string, Promise<RunningHub>>();
+  /** Seats' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
+  private readonly stopping = new Map<string, Promise<void>>();
+  /** Told when a seat's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the seat removed). */
+  private readonly ended: ((id: string) => Promise<void>)[] = [];
   private sweep: NodeJS.Timeout | null = null;
   private readonly root: string;
 
@@ -153,6 +157,7 @@ export class Seats {
   async close(): Promise<void> {
     if (this.sweep) clearInterval(this.sweep);
     await Promise.all([...this.starting.values()].map((p) => p.catch(() => undefined)));
+    await Promise.all([...this.stopping.values()]);
     await Promise.all([...this.running.values()].map((r) => r.hub.close().catch(() => undefined)));
     this.running.clear();
   }
@@ -211,7 +216,8 @@ export class Seats {
     e.name = v.name;
     await writePrivate(join(this.dir(e.id), 'vouch.json'), JSON.stringify(v));
     await this.save();
-    await this.stop(e.id);
+    // Started again with it, next used: not waited for here (`stop`).
+    void this.stop(e.id);
     this.log(`${e.name}'s seat approved from their computer`);
     return e;
   }
@@ -286,6 +292,7 @@ export class Seats {
     seat.kind = 'browser';
     seat.name = v.name;
     await this.save();
+    await this.sessionsEnded(seat.id);
     this.log(`${seat.name}'s identity recovered in their browser`);
     return seat;
   }
@@ -322,7 +329,8 @@ export class Seats {
     if (!present) throw new Error('This key’s vouch cannot be read: sign in again');
     const list = (await this.present(id)).filter((p) => p.key !== present.key);
     await writePrivate(join(this.dir(id), 'present.json'), JSON.stringify([...list, present], null, 1));
-    await this.stop(id);
+    // Started again with it, next used: not waited for here, as the browser that gave it waits for the answer (`stop`).
+    void this.stop(id);
   }
 
   /** Their keys, sealed in their browser by each passkey (0174): by the passkey's credential ID. */
@@ -355,9 +363,22 @@ export class Seats {
     this.entries = this.entries.filter((e) => e.id !== id);
     await this.save();
     await rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 });
+    await this.sessionsEnded(id);
   }
 
   // Passkeys and sessions ----------------------------------------------------
+
+  /**
+   * Call `fn` whenever sessions of a seat end, once what is left is on the disk: the web side closes the WebSockets
+   * those sessions opened, which a session's ending does not reach of itself (they are let in once, as they open).
+   */
+  onSessionsEnded(fn: (id: string) => Promise<void>): void {
+    this.ended.push(fn);
+  }
+
+  private async sessionsEnded(id: string): Promise<void> {
+    await Promise.all(this.ended.map((fn) => fn(id).catch((e: Error) => this.log(`could not close what ended sessions had open: ${e.message}`))));
+  }
 
   private async readList<T>(id: string, file: string): Promise<T[]> {
     try {
@@ -393,7 +414,10 @@ export class Seats {
     const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
     const sessions = await this.readList<Session>(id, 'sessions.json');
     const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
-    if (left.length !== sessions.length) await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    if (left.length !== sessions.length) {
+      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+      await this.sessionsEnded(id);
+    }
   }
 
   /** The seat and passkey a credential id is for, if any. */
@@ -482,12 +506,18 @@ export class Seats {
     const list = await this.readList<Session>(id, 'sessions.json');
     const left = list.filter((s) => (only ? s.hash !== hashOf(only) : keep ? s.hash === hashOf(keep) : false));
     await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    await this.sessionsEnded(id);
   }
 
   // The seat's hub -----------------------------------------------------------
 
-  /** A seat's hub, started if it is not running: its person signed in, using it. */
+  /** A seat's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. */
   async open(id: string): Promise<RunningHub> {
+    const stopping = this.stopping.get(id);
+    if (stopping) {
+      await stopping;
+      return this.open(id);
+    }
     const r = this.running.get(id);
     if (r) {
       r.seen = Date.now();
@@ -577,13 +607,25 @@ export class Seats {
     }));
   }
 
-  /** Stop a seat's hub, if it runs. */
-  async stop(id: string): Promise<void> {
-    await this.starting.get(id)?.catch(() => undefined);
-    const r = this.running.get(id);
-    if (!r) return;
-    this.running.delete(id);
-    await r.hub.close().catch((e: Error) => this.log(`could not stop a seat: ${e.message}`));
+  /**
+   * Stop a seat's hub, if it runs (or is starting). Known as stopping at once: what asks for the seat meanwhile
+   * (`open`) waits for it, then starts it again, so that a caller may answer before it is done, and the next request
+   * finds the seat as it is now (a key it was given, taken), never the hub closing nor a second on its folder.
+   */
+  stop(id: string): Promise<void> {
+    const before = this.stopping.get(id);
+    const stopping: Promise<void> = (async () => {
+      await before;
+      await this.starting.get(id)?.catch(() => undefined);
+      const r = this.running.get(id);
+      if (!r) return;
+      this.running.delete(id);
+      await r.hub.close().catch((e: Error) => this.log(`could not stop a seat: ${e.message}`));
+    })().finally(() => {
+      if (this.stopping.get(id) === stopping) this.stopping.delete(id);
+    });
+    this.stopping.set(id, stopping);
+    return stopping;
   }
 
   /**

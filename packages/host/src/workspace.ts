@@ -5,7 +5,7 @@
 import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit';
-import { Git } from './git.js';
+import { repositoryAt } from './repositoryProgram.js';
 import { CORE_FORMAT, FORMAT_FILE, formatText } from './workspaceFormat.js';
 
 /**
@@ -78,15 +78,15 @@ export interface FolderInfo {
 export async function inspectFolder(dir: string): Promise<FolderInfo> {
   dir = resolve(dir);
   const entries = (await readdir(dir)).filter((f) => !f.startsWith('.')).length;
-  const top = await new Git(dir).run(['rev-parse', '--show-toplevel'], { allowFail: true });
+  const top = await repositoryAt(dir).topLevel();
   // Resolved: git gives C:/Users/… on Windows, which compares unequal to C:\Users\….
-  return { dir, repoRoot: top.code === 0 ? resolve(top.stdout.trim()) : null, entries };
+  return { dir, repoRoot: top ? resolve(top) : null, entries };
 }
 
 /** The git identity configured for a folder (repository, global or system); empty when unset. */
 export async function gitIdentity(dir: string): Promise<{ name: string; email: string }> {
-  const git = new Git(resolve(dir));
-  const get = async (key: string) => (await git.run(['config', key], { allowFail: true })).stdout.trim();
+  const git = repositoryAt(resolve(dir));
+  const get = async (key: string) => (await git.setting(key)) ?? '';
   return { name: await get('user.name'), email: await get('user.email') };
 }
 
@@ -102,11 +102,11 @@ export async function initWorkspace(dir: string, workspaceName?: string): Promis
   const who = await gitIdentity(dir);
   const name = who.name || 'Kuraa host';
   const email = who.email || 'host@kuraa.invalid';
-  const git = new Git(dir, { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email });
+  const git = repositoryAt(dir);
+  git.setAuthor({ name, email });
   // The branch git is set to start with, else main (not git's own old default).
-  const branch = (await git.run(['config', '--get', 'init.defaultBranch'], { allowFail: true })).stdout.trim() || 'main';
-  await git.run(['init', '-q', `--initial-branch=${branch}`]);
+  const branch = (await git.setting('init.defaultBranch')) || 'main';
+  await git.init(branch);
   // Not a repository inside it (0136, Git.stage).
-  await git.stage(['.']);
-  await git.run(['commit', '-q', '--allow-empty', '-m', 'Initialise workspace']);
+  await git.commitAll('Initialise workspace');
 }

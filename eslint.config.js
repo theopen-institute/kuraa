@@ -202,7 +202,12 @@ export default tseslint.config(
   },
   {
     files: ['packages/client/src/**'],
-    rules: merge(restrict(['@kuraa/host*', 'node:*'], 'client never imports host; they meet over HTTP and WebSocket.'), noFeatures, noYjs),
+    rules: merge(
+      restrict(['@kuraa/host*', 'node:*'], 'client never imports host; they meet over HTTP and WebSocket.'),
+      restrict(['@kuraa/format-*', '@kuraa/formats*', '@kuraa/blocks-*'], 'The client is given its formats and block renderers by its shell (AppProps: types, editors, views, blocks), as it is given features: decision 0242.'),
+      noFeatures,
+      noYjs,
+    ),
   },
   {
     // The web shell: the client with the standard types, editor modules and features.

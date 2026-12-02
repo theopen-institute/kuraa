@@ -39,6 +39,7 @@ import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
+import { addBlockRenderer } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -73,6 +74,8 @@ import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
+// The shell's block renderers (0242), taken as a component's are, before any component's.
+for (const r of props.blocks ?? []) addBlockRenderer(r, null);
 
 
 // Class instances (the registry, the API, the runner, document types) are held

@@ -6,6 +6,7 @@
 //   node_modules/.bin/tsx spikes/remarkable/write.ts show      what their pages hold now (each page kept in out/write/)
 //   node_modules/.bin/tsx spikes/remarkable/write.ts write     the edits below, one commit per document
 //   node_modules/.bin/tsx spikes/remarkable/write.ts round2    the second round, after what the first showed (below)
+//   node_modules/.bin/tsx spikes/remarkable/write.ts round3    the third: Kuraa's edits while the tablet makes its own offline
 //   node_modules/.bin/tsx spikes/remarkable/write.ts restore   each page put back as it was first kept
 //   node_modules/.bin/tsx spikes/remarkable/write.ts dry       the edits on the recorded files, nothing sent (out/write/dry/)
 //
@@ -398,6 +399,25 @@ async function round2() {
   log('\nNow sync the tablet and look; then run `show`.');
 }
 
+/**
+ * The third round, while the tablet is offline with edits of its own to the notebook (a word written, a word typed):
+ * Kuraa adds a line of text and a stroke to the page as the cloud has it; the tablet, back online, has both to merge.
+ */
+async function round3() {
+  const rm = await api();
+  const docs = await testDocs(rm);
+  if (!docs.notebook) throw new Error('Run prepare first.');
+  const { content, pages } = await pagesOf(rm, docs.notebook);
+  const p = pages[0]!;
+  const before = parseRm(p.bytes!);
+  if (before.version !== 6) throw new Error('not v6');
+  const e = new PageEdit(before.blocks);
+  e.appendText('Kuraa, while the tablet was offline.\n');
+  e.stroke(LAYER, [[150, 1350], [450, 1500], [450, 1350], [150, 1500]], 'a bow tie at the lower right, in Layer 1');
+  await commit(rm, docs.notebook, content, new Map([[p.id, e]]), NOTEBOOK.name);
+  log('\nNow bring the tablet back online and sync; then run `show`.');
+}
+
 /** The same edits on the recorded files, nothing sent: each page as it would be written, and read back. */
 async function dry() {
   for (const doc of [NOTEBOOK, PDF]) {
@@ -463,9 +483,9 @@ async function restore() {
 }
 
 const cmd = process.argv[2];
-const run = { prepare, show, write, round2, restore, dry }[cmd as 'show'];
+const run = { prepare, show, write, round2, round3, restore, dry }[cmd as 'show'];
 if (!run) {
-  log('prepare | show | write | round2 | restore | dry');
+  log('prepare | show | write | round2 | round3 | restore | dry');
   process.exit(1);
 }
 await run();

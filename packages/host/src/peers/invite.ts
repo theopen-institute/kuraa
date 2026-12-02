@@ -1,0 +1,196 @@
+// Invite links (0028, 0050, 0066, 0121): what one carries, written as the `kuraa-invite:` code people pass on and
+// read back, and the checks any device makes of one (signed by the device it names, not expired, not revoked; its
+// holder's proof by the link's own key). Every device reads and signs a link alike: nothing here changes what a link
+// says, or how. Which links a device made, revoked or used, and letting someone in by one, are Identity's
+// (identity.ts).
+import { createHash } from 'node:crypto';
+import crypto from 'hypercore-crypto';
+import { linkProofMessage, type JoinRole } from './policy.js';
+import type { Member } from './identity.js';
+
+const hex = /^[0-9a-f]+$/;
+
+/** An invite link as the device that made it keeps it. */
+export interface IssuedLink {
+  id: string;
+  /** When it stops working (ms since 1970); 0: never. */
+  expires: number;
+  /** For one person: it lets one device in. */
+  once: boolean;
+  created: number;
+  /** The group its grant lets its holder into; and whether that grant counts only for whom a device lets in (policy.ts, admit). */
+  group?: string;
+  /** For a server (0099): unlinked when the owner takes a server out, so none comes back by a link left over. */
+  server?: boolean;
+  admitted?: boolean;
+  /** Of a key of its own (0121): only its holder joins by it. */
+  bound?: boolean;
+}
+
+/**
+ * What an invite link carries: the workspace (its id; not its secret, which the
+ * device that lets the holder in gives it), the topic to find the members by,
+ * the device that made it, and its signature. Links made before 0050 carry the
+ * secret instead of a topic.
+ */
+export interface InviteLink {
+  workspace: { id: string; secret: string | null; forkedFrom: string | null };
+  /** The topic the members announce while the link lets people in, hex; null in a link made before 0050. */
+  topic: string | null;
+  /**
+   * Ways in besides the DHT (0053): relays named, and servers that take TCP
+   * (`key@host:port`). Not signed: a link changed to name others gets its holder
+   * nowhere, as every connection proves the key it reaches.
+   */
+  hints?: LinkHints;
+  issuer: Member;
+  /** The devices the issuer came into the workspace through, back to the first (Identity.cameInThrough). */
+  through: string[];
+  id: string;
+  expires: number;
+  /** For one person: the first device it lets in uses it up. */
+  once: boolean;
+  /** The issuer's signature over the workspace id, link id, expiry, whether it is for one person, issuer key and the devices it came in through, hex. */
+  signature: string;
+  /** Where the workspace has a policy (0066): the group the holder is put in, and as what, signed by an admin of it. */
+  grant?: LinkGrant;
+  /** The commit its maker's branch was at (0099), signed with the rest: what a device let in by a server takes as is. */
+  tip?: string;
+  /**
+   * The secret half of the link's own key (0121), hex: whoever holds the link
+   * proves it with it (linkProofFor), never showing it. Not signed (the grant
+   * names the public half); not in a link shown to another device (withoutSecret).
+   */
+  linkSecret?: string;
+  /** The hash of the workspace's secret as its maker had it (0121), signed: a server's word on the secret, checked. */
+  secretHash?: string;
+}
+
+/** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
+export interface LinkGrant {
+  group: string;
+  /** As what (0099: or as a server). */
+  role: JoinRole;
+  /** The workspace's genesis (its pin); null in one from before. */
+  genesis: string | null;
+  /** The signing key that signed it. */
+  granter: string;
+  signature: string;
+  /** The link's own key (0121), its public half, signed in the grant (boundGrantMessage). */
+  linkKey?: string;
+}
+
+function encodeGrant(g: LinkGrant | undefined): string {
+  return g ? `g:${g.group},${g.role},${g.genesis ?? '-'},${g.granter},${g.signature}${g.linkKey ? `,${g.linkKey}` : ''}` : '';
+}
+
+function decodeGrant(s: string | undefined): LinkGrant | undefined {
+  const m = s ? /^g:([a-z0-9][a-z0-9-]{0,39}),(admin|member|server),([0-9a-f]{64}|-),([0-9a-f]{64}),([0-9a-f]{128})(?:,([0-9a-f]{64}))?$/.exec(s) : null;
+  return m ? { group: m[1]!, role: m[2] as JoinRole, genesis: m[3] === '-' ? null : m[3]!, granter: m[4]!, signature: m[5]!, ...(m[6] ? { linkKey: m[6] } : {}) } : undefined;
+}
+
+/** The hash of a workspace's secret, as a link carries it (0121). */
+export const secretHashOf = (secret: string) => createHash('sha256').update(`kuraa-secret\0${secret}`).digest('hex');
+
+/** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
+export function withoutSecret(code: string): string {
+  const l = decodeLink(code);
+  if (!l.linkSecret) return code;
+  const rest = { ...l };
+  delete rest.linkSecret;
+  return encodeLink(rest);
+}
+
+/** The link's key's word (0121) that a signing key is its holder's; null where the link carries no key of its own. */
+export function linkProofFor(l: InviteLink, signer: string): string | null {
+  if (!l.linkSecret || !l.grant?.linkKey) return null;
+  const secret = Buffer.from(l.linkSecret, 'hex');
+  if (secret.length !== 64 || secret.subarray(32).toString('hex') !== l.grant.linkKey) return null;
+  return crypto.sign(linkProofMessage(l.workspace.id, l.id, signer), secret).toString('hex');
+}
+
+/** Whether a device showing a link holds it (0121): its key signed the device's signing key. Links without a key: yes. */
+export function linkProven(l: InviteLink, signer: unknown, proof: unknown): boolean {
+  if (!l.grant?.linkKey) return true;
+  if (typeof signer !== 'string' || !/^[0-9a-f]{64}$/.test(signer) || typeof proof !== 'string' || !/^[0-9a-f]{128}$/.test(proof)) return false;
+  return crypto.verify(linkProofMessage(l.workspace.id, l.id, signer), Buffer.from(proof, 'hex'), Buffer.from(l.grant.linkKey, 'hex'));
+}
+
+/** Ways into a workspace besides the DHT, as an invite link carries them. */
+export interface LinkHints { relays: string[]; tcp: string[] }
+
+const HINT_TCP = /^[0-9a-f]{64}@[^\s,;|]{3,300}$/;
+
+function encodeHints(h: LinkHints | undefined): string {
+  if (!h || (!h.relays.length && !h.tcp.length)) return '';
+  return `r:${h.relays.join(',')};t:${h.tcp.join(',')}`;
+}
+
+function decodeHints(s: string | undefined): LinkHints | undefined {
+  if (!s) return undefined;
+  const m = /^r:([^;]*);t:(.*)$/.exec(s);
+  if (!m) return undefined;
+  return { relays: m[1]!.split(',').filter((k) => /^[0-9a-f]{64}$/.test(k)).slice(0, 8), tcp: m[2]!.split(',').filter((a) => HINT_TCP.test(a)).slice(0, 8) };
+}
+
+/** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
+export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string) =>
+  Buffer.from(`kuraa-invite\0${workspace}\0${id}\0${expires}\0${once ? 'once' : 'anyone'}\0${issuer}\0${through.join(',')}${topic ? `\0${topic}` : ''}${tip ? `\0tip:${tip}` : ''}${linkKey ? `\0key:${linkKey}` : ''}${secretHash ? `\0secret:${secretHash}` : ''}`);
+
+export function encodeLink(l: InviteLink): string {
+  // The second field: the topic, as `t:<topic>`; in a link before 0050, the workspace's secret.
+  const where = l.topic ? `t:${l.topic}` : l.workspace.secret ?? '';
+  const hints = encodeHints(l.hints);
+  const grant = encodeGrant(l.grant);
+  // Hints, then the grant, then the tip (0099), the link's key's secret half and the secret's hash (0121), each where
+  // there is one (empty fields before one that is).
+  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : ''];
+  while (tail.length && !tail.at(-1)) tail.pop();
+  const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, l.issuer.name, l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
+  return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
+}
+
+export function decodeLink(code: string): InviteLink {
+  const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
+  if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
+  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
+  const through = throughField ? throughField.split(',') : [];
+  const topic = where?.startsWith('t:') ? where.slice(2) : null;
+  const secret = topic === null ? where : null;
+  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || (topic !== null ? !/^[0-9a-f]{64}$/.test(topic) : !hex.test(secret!)) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)
+    || through.some((k) => !/^[0-9a-f]{64}$/.test(k))) {
+    throw new Error('This invite link is damaged');
+  }
+  const hints = decodeHints(hintsField);
+  const grant = decodeGrant(grantField);
+  if (grantField && !grant) throw new Error('This invite link is damaged');
+  const tip = tipField && /^p:[0-9a-f]{40,64}$/.test(tipField) ? tipField.slice(2) : undefined;
+  if (tipField && !tip) throw new Error('This invite link is damaged');
+  const linkSecret = keyField && /^k:[0-9a-f]{128}$/.test(keyField) ? keyField.slice(2) : undefined;
+  if (keyField && !linkSecret) throw new Error('This invite link is damaged');
+  const secretHash = hashField && /^h:[0-9a-f]{64}$/.test(hashField) ? hashField.slice(2) : undefined;
+  if (hashField && !secretHash) throw new Error('This invite link is damaged');
+  return {
+    workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
+    ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
+  };
+}
+
+/**
+ * Why a link does not let a device join this workspace, or null if it does:
+ * it is for this workspace, made by a member (any member's counts: 0038),
+ * signed by it, not expired, and neither revoked nor used.
+ */
+export function checkLink(l: InviteLink, o: { workspace: string; members: string[]; revoked: string[]; now?: number }): string | null {
+  if (l.workspace.id !== o.workspace) return 'the link is for another workspace';
+  if (!o.members.includes(l.issuer.key)) return 'the link was made by a device that is not in the workspace';
+  if (!linkSigned(l)) return 'the link is not signed by the device it names';
+  if (l.expires !== 0 && l.expires < (o.now ?? Date.now())) return 'the link has expired';
+  if (o.revoked.includes(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
+  return null;
+}
+
+/** Whether a link is as the device it names made it: its signature over all it says but the workspace's secret. */
+export function linkSigned(l: InviteLink): boolean {
+  return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.through, l.topic, l.tip, l.grant?.linkKey, l.secretHash), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
+}

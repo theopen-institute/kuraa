@@ -26,7 +26,8 @@ import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
 import { bootstrapNode, dhtNodeAt, useDht } from './dht.js';
 import { isRelayKey, useRelay, type Relay } from './relay.js';
-import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, checkLink, decodeLink, lanKeyFor, linkProofFor, linkProven, topicsFor, withoutSecret, type Member, type WorkspaceIdentity } from './identity.js';
+import { Identity, MAX_PROOF, TOPIC_WEEK, belongs, belongsFor, lanKeyFor, topicsFor, type Member, type WorkspaceIdentity } from './identity.js';
+import { checkLink, decodeLink, linkProofFor, linkProven, withoutSecret } from './invite.js';
 import { joinLan } from './lan.js';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { Socket } from 'node:net';
@@ -1013,7 +1014,7 @@ export class PeerNode {
 
   /**
    * What an invite link made here says about reaching the workspace, besides
-   * the DHT (identity.ts, hints): relays named (here or by members), and servers
+   * the DHT (invite.ts, hints): relays named (here or by members), and servers
    * that take TCP, this one's or members', as `key@host:port`. A device joining
    * from a network the DHT cannot cross, or both ends on hard networks, gets in
    * through them.

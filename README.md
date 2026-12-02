@@ -362,7 +362,7 @@ the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none ope
 menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
 syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
 (else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
-left it. Commit ids and branch names are behind **Details**. A light left of the workspace's name
+left it. A light left of the workspace's name
 says whether you are connected (green), and its tooltip who else is here; while the connection is lost, a banner says so, with how many changes are waiting to be sent and
 **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
@@ -692,7 +692,7 @@ connected and **Block…** (blocking its key, for good: your own, whether or not
 admin, its key revoked too where your identity is on this computer; anyone's, for admins), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
 lists invite links, to revoke; you rename this computer from your own view. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told; the owner hands the role on first),
+settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the line beside the greyed-out button says),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace with no way

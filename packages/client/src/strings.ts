@@ -234,7 +234,6 @@ export const S = {
     /** The latest version in the history, this session. */
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
-    workspaceDetails: (branch: string, head: string | null) => `Branch ${branch}${head ? `, version ${head}` : ''}`,
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
@@ -243,7 +242,9 @@ export const S = {
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
-    leaveOwner: 'As its owner, give the role to someone else first (in their view, under People).',
+    /** Beside Leave this workspace…, greyed out for the owner (0230): why, and what to do. */
+    leaveOwner: 'Make someone else the owner first',
+    leaveOwnerTitle: 'You are the owner: to leave, first make someone else the owner (open them under People)',
     leave: 'Leave',
     leaveAsk: (name: string) => `Leave ${quote(name)}? You are taken out of the workspace: your computers stop syncing with everyone here, and everyone is told. You keep your copy of everything up to now, and someone in it can invite you back.`,
     help: 'Markdown and shortcuts',
@@ -1203,7 +1204,7 @@ export const S = {
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
-    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Kept in the workspace.`,
+    workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to everyone using this host, in every workspace on it.',
     hostElsewhere: 'Applies to everyone using this host. Only whoever runs it can change it.',
     /** Settings › Components (0095): every component, switched for the host, the workspace and you. */

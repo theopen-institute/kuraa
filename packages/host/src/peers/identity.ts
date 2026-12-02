@@ -20,7 +20,7 @@ import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/pro
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import type { Git } from '../git.js';
+import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
@@ -193,7 +193,7 @@ export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
   private readonly serial = serialQueue();
 
-  constructor(private readonly git: Git, private readonly stateDir: string) {}
+  constructor(private readonly git: Repository, private readonly stateDir: string) {}
 
   private async get(key: string): Promise<string | null> {
     return (await this.config()).get(key.toLowerCase())?.at(-1) ?? null;
@@ -212,25 +212,18 @@ export class Identity {
     const file = join(this.stateDir, '..', 'config');
     const stamp = await this.stamp(file);
     if (stamp && this.configCache?.stamp === stamp) return this.configCache.values;
-    const r = await this.git.run(['config', '--local', '--list', '-z'], { allowFail: true });
     const values = new Map<string, string[]>();
-    for (const entry of r.code === 0 ? r.stdout.split('\0') : []) {
-      if (!entry) continue;
-      const at = entry.indexOf('\n');
-      const key = (at < 0 ? entry : entry.slice(0, at)).toLowerCase();
-      const value = at < 0 ? '' : entry.slice(at + 1).trim();
-      values.set(key, [...(values.get(key) ?? []), value]);
-    }
+    for (const [key, value] of await this.git.ownSettings()) values.set(key, [...(values.get(key) ?? []), value]);
     this.configCache = stamp ? { stamp, values } : null;
     return values;
   }
 
   private configCache: { stamp: string; values: Map<string, string[]> } | null = null;
 
-  /** A git command that writes the config (a setting, a remote): what is cached of it is read again after. */
-  private async write(args: string[], o?: { allowFail?: boolean }): Promise<unknown> {
+  /** A change to the repository's settings (a setting, a remote): what is cached of them is read again after. */
+  private async write(change: (git: Repository) => Promise<unknown>): Promise<unknown> {
     try {
-      return await this.git.run(args, o);
+      return await change(this.git);
     } finally {
       this.configCache = null;
     }
@@ -271,7 +264,7 @@ export class Identity {
     if (!old) throw new Error('This repository is not a workspace shared between devices, so there is nothing to fork from');
     const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: `${old.id}@${commit}` };
     await this.adopt(ws);
-    await this.write(['config', 'kuraa.originsecret', old.secret]);
+    await this.write((g) => g.setSetting('kuraa.originsecret', old.secret));
     await this.closeConfig();
     return ws;
   }
@@ -284,12 +277,13 @@ export class Identity {
   /** Take on a workspace's identity (a device joining it). */
   async adopt(ws: WorkspaceIdentity): Promise<void> {
     if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
-    await this.write(['config', 'kuraa.workspace', ws.id]);
+    await this.write((g) => g.setSetting('kuraa.workspace', ws.id));
     // For this user alone before the secret is in it (0136).
     await this.closeConfig();
-    await this.write(['config', 'kuraa.secret', ws.secret]);
-    if (ws.forkedFrom) await this.write(['config', 'kuraa.forkedfrom', ws.forkedFrom]);
-    else await this.write(['config', '--unset', 'kuraa.forkedfrom'], { allowFail: true });
+    await this.write((g) => g.setSetting('kuraa.secret', ws.secret));
+    const forkedFrom = ws.forkedFrom;
+    if (forkedFrom) await this.write((g) => g.setSetting('kuraa.forkedfrom', forkedFrom));
+    else await this.write((g) => g.unsetSetting('kuraa.forkedfrom'));
   }
 
   /**
@@ -302,7 +296,7 @@ export class Identity {
   }
 
   async setDeviceName(name: string): Promise<void> {
-    await this.write(['config', 'kuraa.devicename', remoteName(name)]);
+    await this.write((g) => g.setSetting('kuraa.devicename', remoteName(name)));
   }
 
   /** This device's key pair, made the first time it is asked for (keys.ts). */
@@ -359,11 +353,11 @@ export class Identity {
     const remotes = await this.remotes();
     const known = remotes.find((m) => m.key === key);
     if (known) return known.name;
-    const names = (await this.git.out(['remote'])).split('\n').filter(Boolean);
+    const names = await this.git.remotes();
     const base = remoteName(name);
     let pick = base;
     for (let i = 2; names.includes(pick); i++) pick = `${base}-${i}`;
-    await this.write(['remote', 'add', pick, `${KURAA_SCHEME}${key}`]);
+    await this.write((g) => g.addRemote(pick, `${KURAA_SCHEME}${key}`));
     return pick;
   }
 
@@ -371,9 +365,9 @@ export class Identity {
   private async removeMemberNow(key: string): Promise<void> {
     // Recorded as removed before it is forgotten: stopped in between, the device is still never
     // accepted again, and whoever sees its remote gone can rely on the record being there.
-    if (!(await this.getAll('kuraa.removed')).includes(key)) await this.write(['config', '--add', 'kuraa.removed', key]);
+    if (!(await this.getAll('kuraa.removed')).includes(key)) await this.write((g) => g.addSetting('kuraa.removed', key));
     const m = (await this.remotes()).find((x) => x.key === key);
-    if (m) await this.write(['remote', 'remove', m.name]);
+    if (m) await this.write((g) => g.removeRemote(m.name));
   }
 
   /**
@@ -550,7 +544,7 @@ export class Identity {
       let n = 0;
       for (const r of await this.remotes()) {
         if (r.key === self || inside.has(r.key) || keep.has(r.key)) continue;
-        await this.write(['remote', 'remove', r.name]);
+        await this.write((g) => g.removeRemote(r.name));
         n++;
       }
       return n;
@@ -563,7 +557,7 @@ export class Identity {
     const self = (await this.deviceKey()).publicKey.toString('hex');
     const { in: inside, out } = await this.devices();
     const remotes = await this.remotes();
-    for (const r of remotes) if (out.has(r.key)) await this.write(['remote', 'remove', r.name]);
+    for (const r of remotes) if (out.has(r.key)) await this.write((g) => g.removeRemote(r.name));
     const have = new Set(remotes.map((r) => r.key));
     for (const [key, d] of inside) {
       if (key === self || have.has(key)) continue;
@@ -1029,7 +1023,7 @@ export class Identity {
 
   async setPin(genesis: string): Promise<void> {
     if (!/^[0-9a-f]{64}$/.test(genesis)) throw new Error('Not a genesis');
-    await this.write(['config', 'kuraa.genesis', genesis]);
+    await this.write((g) => g.setSetting('kuraa.genesis', genesis));
   }
 
   /**
@@ -1064,8 +1058,8 @@ export class Identity {
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       await this.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
-      await this.write(['config', '--unset-all', 'kuraa.revokedlinks'], { allowFail: true });
-      await this.write(['config', '--unset', 'kuraa.genesis'], { allowFail: true });
+      await this.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
+      await this.write((g) => g.unsetSetting('kuraa.genesis'));
       await rm(this.linksFile, { force: true });
     });
     await this.newSecret();
@@ -1495,7 +1489,7 @@ export class Identity {
     await this.syncRemotesNow();
     const revoked = new Set(await this.revokedLinks());
     for (const r of mine) if (r.kind === 'revoke-link' && !revoked.has(r.subject)) {
-      await this.write(['config', '--add', 'kuraa.revokedlinks', r.subject]);
+      await this.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
       revoked.add(r.subject);
     }
     await this.applySecret();
@@ -1520,7 +1514,7 @@ export class Identity {
     for (const r of records) if (r.kind === 'secret' && r.workspace === ws.id && !out.has(r.by) && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
     if (latest && latest.subject !== ws.secret) {
       await this.closeConfig();
-      await this.write(['config', 'kuraa.secret', latest.subject]);
+      await this.write((g) => g.setSetting('kuraa.secret', latest.subject));
     }
   }
 
@@ -1579,7 +1573,7 @@ export class Identity {
   private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
-    else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.write(['config', '--add', 'kuraa.revokedlinks', r.subject]);
+    else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // The secret, or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
     if (!o.secretLater && (r.kind === 'secret' || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
@@ -1778,7 +1772,7 @@ export class Identity {
     const topic = randomBytes(32).toString('hex');
     // Where its maker's history was (0099): a device let in by a server takes what came before as its maker had it, and
     // checks only what came after.
-    const tip = (await this.git.run(['rev-parse', '-q', '--verify', 'HEAD^{commit}'], { allowFail: true })).stdout.trim() || undefined;
+    const tip = (await this.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash), key.secretKey).toString('hex');

@@ -6,12 +6,10 @@
 // it: the commit of each history, and the files it could read that differed
 // from them. From that the files can be put together again, as they were,
 // into one tree (never kept on a ref: it holds every space it was made from).
-import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { MadeFrom } from '@kuraa/session/server';
-import type { Git } from './git.js';
+import type { Entry, Repository } from './repository.js';
 
 export type { MadeFrom };
 
@@ -28,29 +26,24 @@ export interface ReadableSpace {
 }
 
 /** What code reading the workspace now reads: the commits, and the files that differ from them. */
-export async function madeFrom(git: Git, dir: string, spaces: ReadableSpace[]): Promise<MadeFrom> {
-  const verify = async (ref: string) => (await git.run(['rev-parse', '-q', '--verify', `${ref}^{commit}`], { allowFail: true })).stdout.trim() || null;
+export async function madeFrom(git: Repository, dir: string, spaces: ReadableSpace[]): Promise<MadeFrom> {
+  const verify = (ref: string) => git.commitAt(ref);
   const commit = await verify('HEAD');
   const changed: string[] = [];
   // The workspace's own files: edited, new (untracked) or taken away. Ignored files are no one's, and spaces'
   // files are kept from plain git (spaces.ts): neither is listed. No lock taken: the host's own git goes on.
-  const st = await git.run(['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'], { allowFail: true });
-  if (st.code === 0) for (const entry of st.stdout.split('\0')) if (entry.length > 3) changed.push(entry.slice(3));
+  for (const { path } of await git.status({ quiet: true }).catch(() => [])) if (path) changed.push(path);
   const out: MadeFrom['spaces'] = [];
   for (const space of [...spaces].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const tip = await verify(space.ref);
     if (!tip) continue;
     out.push({ id: space.id, commit: tip });
     if (!space.files.length) continue;
-    const blobs = new Map<string, string>();
-    for (const line of (await git.run(['ls-tree', '-r', '-z', tip], { allowFail: true })).stdout.split('\0')) {
-      const tab = line.indexOf('\t');
-      if (tab > 0) blobs.set(line.slice(tab + 1), line.slice(0, tab).split(' ')[2]!);
-    }
+    const blobs = new Map((await git.list(tip, { recursive: true, mayFail: true })).map((e) => [e.path, e.oid]));
     const there = space.files.filter((f) => existsSync(join(dir, f)));
     for (const f of space.files) if (!there.includes(f)) changed.push(f);
     if (!there.length) continue;
-    const hashes = (await git.run(['hash-object', '--no-filters', '--stdin-paths'], { input: `${there.join('\n')}\n`, allowFail: true })).stdout.split('\n');
+    const hashes = await git.hashFiles(there);
     there.forEach((f, i) => {
       if (hashes[i] !== blobs.get(f)) changed.push(f);
     });
@@ -77,9 +70,9 @@ export function checkMadeFrom(v: unknown): MadeFrom | null {
 }
 
 /** Why the files an output was made from cannot be put together again (a commit no longer here), or null. */
-export async function missingFrom(git: Git, made: MadeFrom): Promise<string | null> {
+export async function missingFrom(git: Repository, made: MadeFrom): Promise<string | null> {
   for (const c of [made.commit, ...made.spaces.map((s) => s.commit)]) {
-    if (c && (await git.run(['cat-file', '-e', `${c}^{commit}`], { allowFail: true })).code !== 0) return c;
+    if (c && !(await git.has(`${c}^{commit}`))) return c;
   }
   return null;
 }
@@ -89,32 +82,22 @@ export async function missingFrom(git: Git, made: MadeFrom): Promise<string | nu
  * space's at its own (a path the workspace has stays the workspace's, as the folder shows it: spaces.ts).
  * The tree is never put on a ref: it holds every space it was made from.
  */
-export async function putTogether(git: Git, made: MadeFrom, tmpDir: string): Promise<string> {
-  await mkdir(tmpDir, { recursive: true });
-  const env = { GIT_INDEX_FILE: join(tmpDir, `made-from-${process.pid}-${randomBytes(4).toString('hex')}`) };
-  try {
-    await git.run(made.commit ? ['read-tree', made.commit] : ['read-tree', '--empty'], { env });
-    const present = new Set((await git.run(['ls-files', '-z'], { env })).stdout.split('\0').filter(Boolean));
-    for (const space of made.spaces) {
-      const entries: string[] = [];
-      for (const line of (await git.run(['ls-tree', '-r', '-z', space.commit])).stdout.split('\0')) {
-        const tab = line.indexOf('\t');
-        if (tab < 0) continue;
-        const path = line.slice(tab + 1);
-        if (present.has(path)) continue;
-        const [mode, , blob] = line.slice(0, tab).split(' ');
-        entries.push(`${mode} ${blob}\t${path}`);
-        present.add(path);
-      }
-      if (entries.length) await git.run(['update-index', '-z', '--add', '--index-info'], { env, input: `${entries.join('\0')}\0` });
+export async function putTogether(git: Repository, made: MadeFrom, tmpDir: string): Promise<string> {
+  const base = made.commit ? await git.treeAt(made.commit) : null;
+  if (made.commit && !base) throw new Error(`git has no commit ${made.commit}`);
+  const present = new Set(base ? (await git.list(base, { recursive: true })).map((e) => e.path) : []);
+  const edits = new Map<string, Entry | null>();
+  for (const space of made.spaces) {
+    for (const e of await git.list(space.commit, { recursive: true })) {
+      if (present.has(e.path)) continue;
+      edits.set(e.path, { mode: e.mode, oid: e.oid });
+      present.add(e.path);
     }
-    return await git.out(['write-tree'], { env });
-  } finally {
-    await rm(env.GIT_INDEX_FILE, { force: true });
   }
+  return git.writeTree(base, edits, tmpDir);
 }
 
 /** A tree as a zip, its files under one folder (`name/`). */
-export async function zipOf(git: Git, tree: string, name: string): Promise<Buffer> {
-  return (await git.run(['archive', '--format=zip', `--prefix=${name}/`, tree])).bytes;
+export async function zipOf(git: Repository, tree: string, name: string): Promise<Buffer> {
+  return git.zip(tree, name);
 }

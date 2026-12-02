@@ -156,8 +156,7 @@ export async function originOf(pdf: Uint8Array): Promise<Origin | null> {
 
 /** The workspace's first commit: what names it in every copy (shared or not); null before anything is committed. */
 export async function workspaceOrigin(host: Host): Promise<string | null> {
-  const r = await host.git.run(['rev-list', '--max-parents=0', 'HEAD'], { allowFail: true });
-  return r.code === 0 ? (r.stdout.trim().split('\n').pop() ?? null) || null : null;
+  return (await host.git.roots()).at(-1) ?? null;
 }
 
 /** A document's title (its header's, as its type reads it), else its file's name; a folder compiled, by its name. */

@@ -10,11 +10,11 @@
 // Merge commits are not signed: every device must make the same merge commit for
 // the same two commits (merging.ts), and a signature would differ by device.
 // A device checks each merge it is brought by making it again (peers.ts).
-import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import crypto from 'hypercore-crypto';
-import type { Git } from './git.js';
+import type { Repository } from './repository.js';
 import type { KeyPair } from './keys.js';
 
 const NAMESPACE = 'git';
@@ -119,33 +119,23 @@ export function splitSignature(raw: Buffer): { payload: Buffer; armored: string 
  * commit is signed before the branch points at it, so no other device can fetch
  * it unsigned. Git's hooks do not run, as for merges. Returns the commit.
  */
-export async function commitSigned(git: Git, paths: string[], message: string, key: KeyPair, tmpDir: string): Promise<string> {
+export async function commitSigned(git: Repository, paths: string[], message: string, key: KeyPair, tmpDir: string): Promise<string> {
   const head = await git.head();
-  await mkdir(tmpDir, { recursive: true });
-  const env = { GIT_INDEX_FILE: join(tmpDir, `sign-index-${process.pid}-${randomBytes(4).toString('hex')}`) };
-  try {
-    await git.run(head ? ['read-tree', head] : ['read-tree', '--empty'], { env });
-    await git.stage(paths, { env });
-    const tree = await git.out(['write-tree'], { env });
-    const text = `${message.trimEnd()}\n`;
-    const unsigned = await git.out(['commit-tree', tree, ...(head ? ['-p', head] : []), '-F', '-'], { input: text });
-    const raw = (await git.run(['cat-file', 'commit', unsigned])).bytes;
-    const signed = await git.out(['hash-object', '-t', 'commit', '-w', '--stdin'], { input: signCommitObject(raw, key) });
-    await git.run(['update-ref', '-m', `commit: ${text.split('\n')[0]}`, 'HEAD', signed, head ?? '']);
-    // The index, as `git commit -- <paths>` leaves it. (A path the index already
-    // let go of, such as a file just moved away, is no error.)
-    await git.stage(paths);
-    return signed;
-  } finally {
-    await rm(env.GIT_INDEX_FILE, { force: true });
-  }
+  const tree = await git.treeWithFiles(head, paths, tmpDir);
+  const text = `${message.trimEnd()}\n`;
+  const signed = await git.writeCommit({ tree, parents: head ? [head] : [], message: text, sign: (raw) => signCommitObject(raw, key) });
+  await git.setRef('HEAD', signed, { expect: head, reason: `commit: ${text.split('\n')[0]}` });
+  // The index, as `git commit -- <paths>` leaves it. (A path the index already
+  // let go of, such as a file just moved away, is no error.)
+  await git.stage(paths);
+  return signed;
 }
 
 /** The key (hex) that signed a commit, or null if it is unsigned or not signed this way. */
-export async function commitSigner(git: Git, commit: string): Promise<string | null> {
-  const r = await git.run(['cat-file', 'commit', commit], { allowFail: true });
-  if (r.code !== 0) return null;
-  const parts = splitSignature(r.bytes);
+export async function commitSigner(git: Repository, commit: string): Promise<string | null> {
+  const raw = await git.rawCommit(commit);
+  if (!raw) return null;
+  const parts = splitSignature(raw);
   return parts ? sshSigner(parts.payload, parts.armored) : null;
 }
 
@@ -153,11 +143,10 @@ export async function commitSigner(git: Git, commit: string): Promise<string | n
  * Write the devices' keys as an allowed-signers file and point this repository's
  * git at it, so `git log --show-signature` names the device that signed.
  */
-export async function writeAllowedSigners(git: Git, file: string, devices: { name: string; key: string }[]): Promise<void> {
+export async function writeAllowedSigners(git: Repository, file: string, devices: { name: string; key: string }[]): Promise<void> {
   const lines = devices.map((d) => `${d.name.replace(/\s/g, '-')} namespaces="git" ${sshPublicKey(Buffer.from(d.key, 'hex'))}`);
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, `${lines.join('\n')}\n`);
   // Written once: the config is not rewritten on every change to the members.
-  const now = await git.run(['config', '--get', 'gpg.ssh.allowedSignersFile'], { allowFail: true });
-  if (now.stdout.trim() !== file) await git.run(['config', 'gpg.ssh.allowedSignersFile', file]);
+  if ((await git.setting('gpg.ssh.allowedSignersFile')) !== file) await git.setSetting('gpg.ssh.allowedSignersFile', file);
 }

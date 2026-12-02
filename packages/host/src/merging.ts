@@ -13,11 +13,9 @@
 // dates, and a message made from them. So two devices merging the same commits
 // make the same commit, whichever git they run, and nothing more needs merging.
 import { isUtf8 } from 'node:buffer';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mergeLines, countMarkers, type DocumentType, type MergeResult, type MergeSide } from '@kuraa/kernel';
-import type { Git } from './git.js';
+import type { Entry, Repository } from './repository.js';
 import { mergeFeatureFile } from './featureFiles.js';
 import { FORMAT_FILE, mergeFormatFile } from './workspaceFormat.js';
 
@@ -86,12 +84,6 @@ export interface MergeOutcome {
   copies: string[];
 }
 
-export async function isAncestor(git: Git, a: string, b: string): Promise<boolean> {
-  return (await git.run(['merge-base', '--is-ancestor', a, b], { allowFail: true })).code === 0;
-}
-
-/** A file in a tree: its mode (100644, 100755, a link's 120000, a submodule's 160000) and object. */
-interface Entry { mode: string; oid: string }
 /** A path that differs between two trees: what it was, and what it is (null: not there). */
 interface Change { old: Entry | null; new: Entry | null }
 
@@ -111,88 +103,21 @@ export function besideName(path: string, commit: string): string {
   return dot > slash + 1 ? `${path.slice(0, dot)}.conflict-${short}${path.slice(dot)}` : `${path}.conflict-${short}`;
 }
 
-/**
- * The files that differ between two trees, by path (`diff-tree`, no renames):
- * this depends on the trees alone, whichever git says it.
- */
-async function changes(git: Git, from: string, to: string): Promise<Map<string, Change>> {
+/** The files that differ between two trees, by path, no renames: this depends on the trees alone, whichever git says it. */
+async function changes(git: Repository, from: string, to: string): Promise<Map<string, Change>> {
   const out = new Map<string, Change>();
-  if (from === to) return out;
-  const fields = (await git.run(['diff-tree', '-r', '-z', '--raw', '--no-renames', '--no-abbrev', from, to])).stdout.split('\0');
-  for (let i = 0; i + 1 < fields.length; i += 2) {
-    const m = /^:(\d{6}) (\d{6}) ([0-9a-f]+) ([0-9a-f]+) [A-Z]/.exec(fields[i]!);
-    if (!m) break;
-    const entry = (mode: string, oid: string) => (/^0+$/.test(mode) ? null : { mode, oid });
-    out.set(fields[i + 1]!, { old: entry(m[1]!, m[3]!), new: entry(m[2]!, m[4]!) });
-  }
+  for (const c of await git.changes(from, to)) out.set(c.path, { old: c.old, new: c.new });
   return out;
 }
 
-/** Objects' contents (`cat-file --batch`), by id, all at once. */
-async function readBlobs(git: Git, oids: string[]): Promise<Map<string, Buffer>> {
-  const out = new Map<string, Buffer>();
-  const wanted = [...new Set(oids)];
-  if (!wanted.length) return out;
-  const bytes = (await git.run(['cat-file', '--batch'], { input: `${wanted.join('\n')}\n` })).bytes;
-  let at = 0;
-  for (const oid of wanted) {
-    const nl = bytes.indexOf(0x0a, at);
-    const header = bytes.subarray(at, nl).toString('utf8').split(' ');
-    if (header[1] === 'missing' || header.length < 3) throw new Error(`git has no object ${oid}`);
-    const size = Number(header[2]);
-    out.set(oid, Buffer.from(bytes.subarray(nl + 1, nl + 1 + size)));
-    at = nl + 1 + size + 1;
-  }
-  return out;
-}
-
-/** Store texts as blobs (`hash-object --stdin-paths`, one git for all of them): their ids, in order. */
-async function writeBlobs(git: Git, tmpDir: string, texts: string[]): Promise<string[]> {
-  if (!texts.length) return [];
-  await mkdir(tmpDir, { recursive: true });
-  const dir = join(tmpDir, `merge-blobs-${process.pid}-${randomBytes(4).toString('hex')}`);
-  await mkdir(dir);
-  try {
-    const paths = texts.map((_, i) => join(dir, String(i)));
-    await Promise.all(texts.map((t, i) => writeFile(paths[i]!, t)));
-    // --no-filters: the bytes as they are, whatever attributes say.
-    const ids = (await git.out(['hash-object', '-w', '--no-filters', '--stdin-paths'], { input: `${paths.join('\n')}\n` })).split('\n');
-    if (ids.length !== texts.length) throw new Error('git stored fewer files than it was given');
-    return ids;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
-
-/** A tree: `from` with these files set (null: taken out). Taken out first, so a file may become a folder or one a file. */
-async function writeTree(git: Git, tmpDir: string, from: string, edits: Map<string, Entry | null>): Promise<string> {
-  if (!edits.size) return from;
-  const sorted = [...edits].sort(([a], [b]) => byCodeUnit(a, b));
-  const lines = [
-    ...sorted.filter(([, e]) => !e).map(([path]) => `0 ${'0'.repeat(from.length)}\t${path}`),
-    ...sorted.filter(([, e]) => e).map(([path, e]) => `${e!.mode} ${e!.oid} 0\t${path}`),
-  ];
-  await mkdir(tmpDir, { recursive: true });
-  const index = join(tmpDir, `merge-index-${process.pid}-${randomBytes(4).toString('hex')}`);
-  const env = { GIT_INDEX_FILE: index };
-  try {
-    await git.run(['read-tree', from], { env });
-    // NUL-separated: a path may hold a newline.
-    await git.run(['update-index', '-z', '--index-info'], { env, input: `${lines.join('\0')}\0` });
-    return await git.out(['write-tree'], { env });
-  } finally {
-    await rm(index, { force: true });
-  }
-}
-
-const treeOf = (git: Git, commit: string) => git.out(['rev-parse', `${commit}^{tree}`]);
-const emptyTree = (git: Git) => git.out(['hash-object', '-t', 'tree', '-w', '--stdin'], { input: '' });
+const treeOf = async (git: Repository, commit: string) => {
+  const tree = await git.treeAt(commit);
+  if (!tree) throw new Error(`git has no commit ${commit}`);
+  return tree;
+};
 
 /** The best common ancestors of the first commit and the others (all of them at once), in a fixed order. */
-async function mergeBases(git: Git, first: string, others: string[]): Promise<string[]> {
-  const r = await git.run(['merge-base', '--all', first, ...others], { allowFail: true });
-  return r.stdout.split('\n').map((s) => s.trim()).filter(Boolean).sort(byCodeUnit);
-}
+const mergeBases = (git: Repository, first: string, others: string[]) => git.mergeBases(first, others);
 
 /** Past this many merges of merge bases inside one another, the first base stands for all of them. */
 const MAX_BASE_DEPTH = 16;
@@ -202,15 +127,15 @@ const MAX_BASE_DEPTH = 16;
  * have several (each side merged the other's work at another point), those
  * merged together first, as git's own merges do, in order of their ids.
  */
-async function baseTree(git: Git, commits: string[], ctx: MergeContext, depth = 0): Promise<string> {
-  if (!commits.length) return emptyTree(git);
+async function baseTree(git: Repository, commits: string[], ctx: MergeContext, depth = 0): Promise<string> {
+  if (!commits.length) return git.emptyTree();
   let tree = await treeOf(git, commits[0]!);
   if (depth > MAX_BASE_DEPTH) return tree;
   for (let i = 1; i < commits.length; i++) {
     const under = await baseTree(git, await mergeBases(git, commits[i]!, commits.slice(0, i)), ctx, depth + 1);
     const sides: [MergeSide, MergeSide] = [{ by: 'A merge base', commit: commits[0]! }, { by: 'A merge base', commit: commits[i]! }];
     const merged = await mergeTrees(git, under, tree, await treeOf(git, commits[i]!), { typeFor: ctx.typeFor, tmpDir: ctx.tmpDir, sides, keeps: new Map(), virtual: true });
-    tree = await writeTree(git, ctx.tmpDir, merged.from, merged.edits);
+    tree = await git.writeTree(merged.from, merged.edits, ctx.tmpDir);
   }
   return tree;
 }
@@ -248,8 +173,8 @@ export const movedTrailer = (from: string, to: string): string => `${MOVED_TRAIL
 const MOVED = new RegExp(String.raw`^${MOVED_TRAILER}: ("(?:[^"\\]|\\.)*") ("(?:[^"\\]|\\.)*")$`, 'gm');
 
 /** The moves the commits on one side since the bases say they made. */
-async function recordedMoves(git: Git, side: string, bases: string[]): Promise<[string, string][]> {
-  const log = (await git.run(['log', '--format=%B', side, '--not', ...bases, '--'], { allowFail: true })).stdout;
+async function recordedMoves(git: Repository, side: string, bases: string[]): Promise<[string, string][]> {
+  const log = (await git.log({ from: [side], not: bases })).map((c) => c.message).join('\n');
   const out: [string, string][] = [];
   for (const m of log.matchAll(MOVED)) {
     try {
@@ -286,7 +211,7 @@ function followMoves(path: string, moves: [string, string][]): string | null {
  * host recorded, to a path that side added. A move recorded where the file did
  * not go is no move.
  */
-async function renamesOf(git: Git, s: Map<string, Change>, o: Map<string, Change>, side: string | undefined, bases: string[] | undefined): Promise<Map<string, string>> {
+async function renamesOf(git: Repository, s: Map<string, Change>, o: Map<string, Change>, side: string | undefined, bases: string[] | undefined): Promise<Map<string, string>> {
   const renames = renamesIn(s);
   const wanted = [...s].filter(([p, c]) => c.old && !c.new && !renames.has(p) && o.get(p)?.old && o.get(p)?.new).map(([p]) => p);
   if (!wanted.length || !side || !bases) return renames;
@@ -364,7 +289,7 @@ function mergeText(path: string, base: string, a: string, b: string, ctx: MergeC
  * Merge `t1` and `t2`, both made from `base`: what to set in `t1` to make the
  * merge. Each file is decided on its own, from its three versions.
  */
-async function mergeTrees(git: Git, base: string, t1: string, t2: string, ctx: MergeContext): Promise<TreeMerge> {
+async function mergeTrees(git: Repository, base: string, t1: string, t2: string, ctx: MergeContext): Promise<TreeMerge> {
   const [d1, d2] = await Promise.all([changes(git, base, t1), changes(git, base, t2)]);
   // What the first tree has at a path either side changed: its change, or the base's.
   const inFirst = new Map<string, Entry | null>();
@@ -402,7 +327,11 @@ async function mergeTrees(git: Git, base: string, t1: string, t2: string, ctx: M
 
   const conflicts: TreeMerge['conflicts'] = [];
   const copies: string[] = [];
-  const blobs = await readBlobs(git, toMerge.flatMap((m) => [m.a.oid, m.b.oid, ...(m.old ? [m.old.oid] : [])]));
+  const read = await git.readMany(toMerge.flatMap((m) => [m.a.oid, m.b.oid, ...(m.old ? [m.old.oid] : [])]));
+  const blobs = new Map([...read].map(([oid, o]) => {
+    if (!o) throw new Error(`git has no object ${oid}`);
+    return [oid, o.data] as const;
+  }));
   const texts: { path: string; mode: string; text: string }[] = [];
   for (const m of toMerge) {
     const [b0, b1, b2] = [m.old ? blobs.get(m.old.oid)! : null, blobs.get(m.a.oid)!, blobs.get(m.b.oid)!];
@@ -419,7 +348,7 @@ async function mergeTrees(git: Git, base: string, t1: string, t2: string, ctx: M
     if (merged.conflicts > 0) conflicts.push({ path: m.path, count: merged.conflicts });
     texts.push({ path: m.path, mode: m.mode, text: merged.text });
   }
-  const ids = await writeBlobs(git, ctx.tmpDir, texts.map((t) => t.text));
+  const ids = await git.writeBlobs(texts.map((t) => t.text), ctx.tmpDir);
   texts.forEach((t, i) => result.set(t.path, { mode: t.mode, oid: ids[i]! }));
 
   // A file where the other side has a folder (or a file under it): the folder stays, and the file goes beside it. Only
@@ -453,11 +382,13 @@ async function mergeTrees(git: Git, base: string, t1: string, t2: string, ctx: M
  * this repository's settings and attributes do not change the merge (0025),
  * nor which git it is (0222).
  */
-export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeOptions): Promise<MergeOutcome> {
+export async function mergeCommits(repo: Repository, x: string, y: string, opts: MergeOptions): Promise<MergeOutcome> {
   const none = { conflicts: [], copies: [] };
   if (x === y) return { commit: x, kind: 'same', ...none };
   // By id: merging's git has no branches of its own.
-  [x, y] = (await repo.out(['rev-parse', `${x}^{commit}`, `${y}^{commit}`])).split('\n') as [string, string];
+  const named = await repo.commitsAt([x, y]);
+  if (!named[0] || !named[1]) throw new Error(`git has no commit ${named[0] ? y : x}`);
+  [x, y] = named as [string, string];
   const git = await repo.forMerging(opts.tmpDir);
   if (x === y) return { commit: x, kind: 'same', ...none };
   // Their common ancestors: the one itself, where it holds the other.
@@ -471,8 +402,9 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
   const [c1, c2] = [x, y].sort() as [string, string];
 
   // Each side's tree, who made it and when, and the base's tree: one git for all.
-  const shown = (await git.out(['show', '-s', '--format=%T%x00%an%x00%ct', c1, c2, ...(bases.length === 1 ? bases : [])])).split('\n').map((l) => l.split('\0'));
-  const [[tree1, by1, t1], [tree2, by2, t2]] = shown as [[string, string, string], [string, string, string]];
+  const shown = await git.commits([c1, c2, ...(bases.length === 1 ? bases : [])]);
+  if (shown.length < 2) throw new Error(`git has no commit ${shown[0]?.oid === c1 ? c2 : c1}`);
+  const [{ tree: tree1, author: { name: by1 }, committer: { time: t1 } }, { tree: tree2, author: { name: by2 }, committer: { time: t2 } }] = shown as [typeof shown[0], typeof shown[0]];
   const sides: [MergeSide, MergeSide] = [{ by: by1, commit: c1 }, { by: by2, commit: c2 }];
 
   // Where `y` holds `x`, its tree is the merge (but for what is kept).
@@ -480,7 +412,7 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
   if (forward) merged = { from: y === c1 ? tree1 : tree2, edits: new Map(), ...none, keptMoved: new Map() };
   else {
     const ctx: MergeContext = { typeFor: opts.typeFor, tmpDir: opts.tmpDir, sides, keeps, commits: [c1, c2], bases };
-    const base = bases.length === 1 ? shown[2]![0]! : await baseTree(git, bases, { ...ctx, keeps: new Map() });
+    const base = bases.length === 1 ? shown[2]!.tree : await baseTree(git, bases, { ...ctx, keeps: new Map() });
     merged = await mergeTrees(git, base, tree1, tree2, ctx);
   }
   const { conflicts, copies } = merged;
@@ -488,14 +420,14 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
   // What is kept: this side's version, or none.
   for (const [path, oid] of [...keeps].sort(([a], [b]) => byCodeUnit(a, b))) {
     if (oid) {
-      const mode = (await git.out(['ls-tree', x, '--', path])).split(/\s+/)[0] || '100644';
+      const mode = (await git.list(x, { paths: [path] }))[0]?.mode ?? '100644';
       merged.edits.set(path, { mode, oid });
     } else {
       merged.edits.set(path, null);
     }
   }
-  const finalTree = await writeTree(git, opts.tmpDir, merged.from, merged.edits);
-  const at = `@${Math.max(Number(t1), Number(t2))} +0000`;
+  const finalTree = await git.writeTree(merged.from, merged.edits, opts.tmpDir);
+  const at = Math.max(t1, t2);
   const lines = [`Merge ${c1.slice(0, 7)} and ${c2.slice(0, 7)}`];
   // A file kept where it was moved to is said as kept too: a device making the merge again (plainly: peers/gate.ts) has
   // the change there, and takes the merge's word only for a file it says it kept.
@@ -512,12 +444,8 @@ export async function mergeCommits(repo: Git, x: string, y: string, opts: MergeO
   // Trailers: which version of merging made it (to make it again: peers/gate.ts), and the changes it refused.
   lines.push('', `Kuraa-Merge: ${mergeTrailerValue(opts.signature)}`);
   for (const x of (opts.refused ?? []).filter((r) => keeps.has(r.path))) lines.push(`Kuraa-Refused: ${x.commit} ${x.path}`);
-  const commit = await git.out(['commit-tree', '--no-gpg-sign', finalTree, '-p', c1, '-p', c2, '-m', lines.join('\n')], {
-    env: {
-      GIT_AUTHOR_NAME: MERGE_AUTHOR.name, GIT_AUTHOR_EMAIL: MERGE_AUTHOR.email, GIT_AUTHOR_DATE: at,
-      GIT_COMMITTER_NAME: MERGE_AUTHOR.name, GIT_COMMITTER_EMAIL: MERGE_AUTHOR.email, GIT_COMMITTER_DATE: at,
-    },
-  });
+  const by = { ...MERGE_AUTHOR, time: at, zone: '+0000' };
+  const commit = await git.writeCommit({ tree: finalTree, parents: [c1, c2], message: `${lines.join('\n')}\n`, author: by, committer: by, gitSigns: false });
   return { commit, kind: 'merge', conflicts, copies };
 }
 

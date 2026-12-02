@@ -17,7 +17,6 @@
 // queue of git work, with the person's own git credentials (SSH keys, a
 // credential helper), never asking for any and never waiting forever; only the
 // merge runs in the queue (`bringIn`).
-import { devNull } from 'node:os';
 import type { SyncContext, SyncGit, SyncSession, SyncTargetStatus } from '@kuraa/run-kit';
 
 export type OnlineCopyStatus = SyncTargetStatus;
@@ -62,16 +61,14 @@ export class OnlineCopies implements SyncSession {
 
   /** The remotes that are online copies. */
   async names(): Promise<string[]> {
-    const r = await this.git.run(['config', '--get-all', 'kuraa.online'], { allowFail: true });
-    return r.code === 0 ? [...new Set(r.stdout.split('\n').map((s) => s.trim()).filter(Boolean))] : [];
+    return [...new Set(await this.git.settings('kuraa.online'))];
   }
 
   private async remotes(): Promise<Map<string, string>> {
-    const r = await this.git.run(['config', '--get-regexp', '^remote\\..*\\.url$'], { allowFail: true });
     const out = new Map<string, string>();
-    for (const line of r.stdout.split('\n')) {
-      const m = /^remote\.(.+)\.url (.*)$/.exec(line.trim());
-      if (m) out.set(m[1]!, m[2]!);
+    for (const [key, url] of await this.git.settingsMatching('^remote\\..*\\.url$')) {
+      const m = /^remote\.(.+)\.url$/.exec(key);
+      if (m) out.set(m[1]!, url.trim());
     }
     return out;
   }
@@ -91,9 +88,11 @@ export class OnlineCopies implements SyncSession {
    * remote-tracking branches say (each fetch and push moves them); null if git cannot tell.
    */
   async pending(name: string): Promise<number | null> {
-    const r = await this.git.run(['rev-list', '--count', '--branches', '--not', `--remotes=${name}`], { allowFail: true });
-    const n = Number.parseInt(r.stdout.trim(), 10);
-    return r.code === 0 && Number.isFinite(n) ? n : null;
+    try {
+      return await this.git.ahead(name);
+    } catch {
+      return null;
+    }
   }
 
   /** Push to every copy that lacks commits made here, waiting at most `ms`: what is left over is pushed at the next start. */
@@ -131,10 +130,10 @@ export class OnlineCopies implements SyncSession {
     if (!name) {
       name = copyName(t);
       for (let i = 2; remotes.has(name); i++) name = `${copyName(t)}-${i}`;
-      await this.git.run(['remote', 'add', name, t]);
-      await this.git.run(['config', `remote.${name}.kuraaonline`, 'true']);
+      await this.git.addRemote(name, t);
+      await this.git.setSetting(`remote.${name}.kuraaonline`, 'true');
     }
-    if (!(await this.names()).includes(name)) await this.git.run(['config', '--add', 'kuraa.online', name]);
+    if (!(await this.names()).includes(name)) await this.git.addSetting('kuraa.online', name);
     void this.sync(name).catch(() => undefined);
     return name;
   }
@@ -142,10 +141,8 @@ export class OnlineCopies implements SyncSession {
   /** No longer an online copy. A remote made for it goes too; one that was there before stays. The repository there is not touched. */
   async remove(name: string): Promise<void> {
     if (!(await this.names()).includes(name)) throw new Error(`No online copy called ${name}`);
-    await this.git.run(['config', '--unset-all', 'kuraa.online', `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`], { allowFail: true });
-    if ((await this.git.run(['config', `remote.${name}.kuraaonline`], { allowFail: true })).stdout.trim() === 'true') {
-      await this.git.run(['remote', 'remove', name], { allowFail: true });
-    }
+    await this.git.unsetSetting('kuraa.online', { value: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` });
+    if ((await this.git.setting(`remote.${name}.kuraaonline`)) === 'true') await this.git.removeRemote(name);
     this.status.delete(name);
   }
 
@@ -202,17 +199,17 @@ export class OnlineCopies implements SyncSession {
       let said = '';
       for (let i = 0; i < TRIES; i++) {
         if (fetchFirst || i > 0) {
-          const f = await this.network(['fetch', '--prune', '--no-write-fetch-head', name, `+refs/heads/*:refs/remotes/${name}/*`]);
-          if (f.code !== 0) return fail(gitSays(f));
+          const f = await this.git.fetch(name, [`+refs/heads/*:refs/remotes/${name}/*`], this.network());
+          if (!f.ok) return fail(gitSays(f));
           said = (await this.o.bringIn?.(name)) ?? '';
         }
         // Which commits the branches are at, read in turn with commits and merges; the push itself holds up no saving.
-        const refs = await this.o.serial(async () => (await this.git.run(['for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads/'])).stdout.trim());
-        const specs = refs.split('\n').filter(Boolean).map((l) => l.replace(' ', ':'));
+        const refs = await this.o.serial(() => this.git.refs('refs/heads/'));
+        const specs = refs.map((r) => `${r.oid}:${r.name}`);
         if (!specs.length) return null;
-        const p = await this.network(['push', '--porcelain', name, ...specs]);
-        const rejected = p.stdout.split('\n').filter((l) => l.startsWith('!'));
-        if (p.code === 0 && !rejected.length) {
+        const p = await this.git.push(name, specs, this.network());
+        const rejected = p.out.split('\n').filter((l) => l.startsWith('!'));
+        if (p.ok && !rejected.length) {
           s.lastSync = new Date().toISOString();
           s.error = null;
           return `Synced with ${name}${said}`;
@@ -230,15 +227,11 @@ export class OnlineCopies implements SyncSession {
   }
 
   /**
-   * The one place this talks to a git server: hooks off, with the person's own
+   * How this talks to a git server (the repository turns hooks off): with the person's own
    * credentials and never a prompt for any (SSH in batch mode), and a time limit.
    */
-  private network(args: string[]) {
-    return this.git.run(['-c', `core.hooksPath=${devNull}`, ...args], {
-      allowFail: true,
-      timeoutMs: NETWORK_MS,
-      env: this.o.nonInteractive,
-    });
+  private network() {
+    return { timeoutMs: NETWORK_MS, env: this.o.nonInteractive };
   }
 
   close(): void {
@@ -249,7 +242,7 @@ export class OnlineCopies implements SyncSession {
 }
 
 /** Git's own answer, shortened, and where credentials come from. */
-function gitSays(r: { stdout: string; stderr: string }): string {
-  const why = (r.stderr || r.stdout).trim().split('\n').filter((l) => !l.startsWith('To ') && l !== 'Done').slice(-2).join(' ');
+function gitSays(r: { said: string }): string {
+  const why = r.said.trim().split('\n').filter((l) => !l.startsWith('To ') && l !== 'Done').slice(-2).join(' ');
   return `${why || 'It did not go through'}. Online copies use your own git credentials (an SSH key, or a credential helper for https).`;
 }

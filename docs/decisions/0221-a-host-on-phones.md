@@ -122,6 +122,8 @@ The room's merge of a change made outside the app (`host.ts`, `git merge-file`) 
 
 ### Step 2 · Git through an interface of Kuraa's own
 
+Done: [0224](0224-git-through-an-interface.md).
+
 What the host asks of git, said in Kuraa's terms (objects, trees, refs, history, a commit, a checkout,
 a pack to send or take, a workspace's own settings), not as command lines; `Git.run`'s callers moved to
 it a part at a time. Its first backend is the git program, doing just what it does today.

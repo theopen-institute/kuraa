@@ -9,7 +9,7 @@
 // made, and the other side's change is nowhere on its path. So the two are taken apart when:
 //
 //   - neither deletes or renames a file (an import of it fails where no graph can show it), nor do
-//     both change one file;
+//     both change one file (but a markdown file of prose: the README, the decision records' index);
 //   - neither changes what every test stands on: a package.json beyond its version, the lockfile,
 //     a tsconfig, the test and build configs, the browser specs' shared setup;
 //   - the unit and integration tests vitest relates to each side's files (its module graph, on the
@@ -49,8 +49,11 @@ for (const [name, files] of Object.entries(sides)) {
   const gone = files.filter(([s]) => s === 'D').map(([, p]) => p);
   if (gone.length) notIndependent(`${name} deletes or moves ${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ', …' : ''}`);
 }
+// Writing for people (the README, the decision records and their index, which most branches add a row to)
+// reaches no test, both sides' changes to it merged or not; a test's own fixtures are another matter.
+const prose = (p) => p.endsWith('.md') && !/(^|\/)tests?\//.test(p);
 const ours = new Set(sides.branch.map(([, p]) => p));
-const both = sides.main.map(([, p]) => p).filter((p) => ours.has(p));
+const both = sides.main.map(([, p]) => p).filter((p) => ours.has(p) && !prose(p));
 if (both.length) notIndependent(`both change ${both.slice(0, 5).join(', ')}${both.length > 5 ? ', …' : ''}`);
 
 /** A package.json whose change since base is its version alone (a release's, merged into main). */

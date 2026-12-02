@@ -72,7 +72,9 @@ test gate where it has one (`~/.claude/CLAUDE.md`):
 - **A failure on CI is fixed first, once known** (the user says so, Actions on GitHub shows it, or
   `pnpm release` refuses for it): before more is merged. Worktrees start from local `main`, and
   every branch merges it in, so an unfixed break reaches every chat. `gh run list --branch main`
-  shows how the last pushes went.
+  shows how the last pushes went. A release candidate that failed is fixed on a branch of its own,
+  without what `main` has had since: `pnpm release --fix <version> --at <commit>`
+  ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)).
 
 ## Where things are said
 

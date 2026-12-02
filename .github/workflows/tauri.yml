@@ -1,17 +1,17 @@
-# The desktop app (apps/tauri, decisions 0127 and 0140), on every push to main and
-# every pull request, on each platform it ships on (macOS, Windows, Linux: the
+# The desktop app (apps/tauri, decisions 0127 and 0140), on every push to main, to
+# a release candidate's fix (candidate/**, 0237) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
 # system's webview each, WKWebView, WebView2, WebKitGTK; and Linux on Arm): built
 # for its desktop tests (tauri.spec.ts) and tested; then built as the Release
 # workflow builds it, but unsigned and with an updater key made for the run,
 # started once (scripts/smoke.mjs), and what the release tells installed copies
 # made from every platform's part (updater-manifest.mjs): a rehearsal of
-# release.yml's build and manifests jobs. A workflow of its own, which no release
-# waits for. The packages are kept a week, to try.
+# release.yml's build and manifests jobs. A workflow of its own: pnpm release
+# releases only a commit it passed on (0228). The packages are kept a week, to try.
 name: Tauri
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'candidate/**']
   pull_request:
 
 permissions:

@@ -101,7 +101,14 @@ describe('pnpm release', () => {
     const third = git(origin, 'rev-parse', 'v0.3.0^{commit}');
     expect(git(origin, 'ls-tree', '--name-only', third)).toMatch(/More/);
     expect(git(origin, 'ls-tree', '--name-only', third)).not.toMatch(/Later/);
+    // Main here lacks More, pushed from elsewhere: no merge that would record More as merged without its file.
+    expect(next.said).toContain("main here lacks commits of origin's main that the release has");
+    expect(version(dir)).toBe('0.2.0');
+    // Brought in, the version follows.
+    git(dir, 'merge', '-q', '--no-edit', 'origin/main');
+    expect((await release(dir, '--into-main')).status).toBe(0);
     expect(version(dir)).toBe('0.3.0');
+    expect(git(dir, 'ls-tree', '--name-only', 'HEAD')).toMatch(/More\.md/);
   });
 
   it('releases only a commit of origin’s main, and a version above the last released', async () => {
@@ -167,6 +174,61 @@ describe('pnpm release', () => {
     expect(into).toMatchObject({ status: 0 });
     expect(version(dir)).toBe('0.2.0');
     expect(git(dir, 'rev-parse', 'HEAD^2')).toBe(git(dir, 'rev-parse', 'v0.2.0^{commit}'));
+  });
+
+  it('fixes a candidate on a branch of its own, and releases it without what main has had since (0237)', async () => {
+    const { dir, origin, other } = repository();
+    const failed = git(dir, 'rev-parse', 'HEAD');
+    commit(other, 'Later', true); // pushed after the candidate
+    // Without --at, it lists main's commits since the last release, to choose from.
+    const ask = await release(dir, '--fix', '0.2.0');
+    expect(ask.status).toBe(1);
+    expect(ask.said).toContain('pnpm release --fix 0.2.0 --at <commit>');
+    expect(ask.said).toMatch(/ Later\n/);
+    const fix = await release(dir, '--fix', '0.2.0', '--at', failed);
+    expect(fix.said).toContain('release: candidate/v0.2.0 is at');
+    expect(fix.status).toBe(0);
+    const tree = join(dir, '.claude/worktrees/candidate-v0.2.0');
+    expect(git(tree, 'rev-parse', 'HEAD')).toBe(failed);
+    // The fix, committed there and pushed: what CI tests.
+    const fixed = commit(tree, 'Fix');
+    git(tree, 'push', '-q', '-u', 'origin', 'candidate/v0.2.0');
+    const r = await release(dir, '0.2.0', '--at', 'candidate/v0.2.0');
+    expect(r.said).toContain('release: of candidate/v0.2.0: main at');
+    expect(r.said).toMatch(/ Fix\n/);
+    expect(r.said).toContain('merge it with merge-to-main in its worktree');
+    expect(r.status).toBe(0);
+    // Released: the failed commit, its fix and the version; not what main had since.
+    const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+    expect(git(origin, 'rev-parse', `${released}^`)).toBe(fixed);
+    expect(git(origin, 'ls-tree', '--name-only', released)).toMatch(/Fix\.md/);
+    expect(git(origin, 'ls-tree', '--name-only', released)).not.toMatch(/Later/);
+    expect(git(origin, 'rev-parse', 'main')).not.toBe(released);
+    // The candidate here is at the release, for merge-to-main to bring both; main is left to it.
+    expect(git(tree, 'rev-parse', 'HEAD')).toBe(released);
+    expect(version(tree)).toBe('0.2.0');
+    expect(git(tree, 'status', '--porcelain')).toBe('');
+    expect(version(dir)).toBe('0.1.0');
+    const into = await release(dir, '--into-main');
+    expect(into.status).toBe(1);
+    expect(into.said).toContain('it carries a fix main does not have');
+  });
+
+  it('releases a candidate only once it is pushed, and fixes only a commit of main', async () => {
+    const { dir } = repository();
+    git(dir, 'branch', 'candidate/v0.2.0');
+    const tree = join(dir, '.claude/worktrees/c');
+    git(dir, 'worktree', 'add', '-q', tree, 'candidate/v0.2.0');
+    const unpushed = commit(tree, 'Fix');
+    const r = await release(dir, '0.2.0', '--at', unpushed);
+    expect(r.status).toBe(1);
+    expect(r.said).toContain('nor on a candidate branch pushed to origin');
+    const f = await release(dir, '--fix', '0.2.0', '--at', unpushed);
+    expect(f.status).toBe(1);
+    expect(f.said).toContain('a candidate is fixed from the commit of main');
+    // A branch of that name already: refused.
+    const again = await release(dir, '--fix', '0.2.0', '--at', 'origin/main');
+    expect(again.said).toContain('there is a branch candidate/v0.2.0 here already');
   });
 
   it('takes the newest commit of main that passed Check, Tauri and Browsers', async () => {

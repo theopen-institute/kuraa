@@ -1052,18 +1052,48 @@ export class Hub {
   private async reconfigure(): Promise<void> {
     await this.opened();
     const running = [...this.hosts.entries()];
-    this.hosts.clear();
-    await Promise.all(running.map(([id, h]) => h.close().catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`))));
-    if (!this.o.folder) {
-      const root = this.rootFor();
-      if (root !== this.rootDir) {
-        await mkdir(root, { recursive: true });
-        this.rootDir = root;
-        this.log(`new workspaces now go in ${root}`);
+    const reopened = this.reopening(this.entries.map((e) => e.id));
+    try {
+      this.hosts.clear();
+      await Promise.all(running.map(([id, h]) => h.close().catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`))));
+      if (!this.o.folder) {
+        const root = this.rootFor();
+        if (root !== this.rootDir) {
+          await mkdir(root, { recursive: true });
+          this.rootDir = root;
+          this.log(`new workspaces now go in ${root}`);
+        }
       }
+      await Promise.all(this.entries.map((e) => this.open(e).finally(() => reopened.one(e.id))));
+    } finally {
+      reopened.all();
     }
-    await Promise.all(this.entries.map((e) => this.open(e)));
     this.log('settings applied: every workspace opened again');
+  }
+
+  /**
+   * Workspaces about to be closed and opened again (settings applied, a component added or built again, a workspace
+   * moved): each listed as opening from now until it has been, so that what is asked of one meanwhile waits for its
+   * new host, as at start (0103), rather than being told there is no such workspace, and a room's socket is let in
+   * once it is open. `one` once a workspace has been opened again (or could not be); `all` once that is over.
+   */
+  private reopening(ids: string[]): { one(id: string): void; all(): void } {
+    const waits = new Map<string, { wait: Promise<void>; done: () => void }>();
+    for (const id of ids) {
+      let done!: () => void;
+      const wait = new Promise<void>((r) => (done = r));
+      waits.set(id, { wait, done });
+      this.opening.set(id, wait);
+    }
+    const one = (id: string) => {
+      const w = waits.get(id);
+      if (!w) return;
+      waits.delete(id);
+      // Its new opening (open) has taken its place, and is over by now; or, never opened, it is not opening.
+      if (this.opening.get(id) === w.wait) this.opening.delete(id);
+      w.done();
+    };
+    return { one, all: () => [...waits.keys()].forEach(one) };
   }
 
   /** Take a workspace off the list and close it. Its folder stays as it is. */
@@ -1105,18 +1135,23 @@ export class Hub {
       await mkdir(into, { recursive: true });
       const to = freeFolder(into, basename(from));
       const h = this.hosts.get(id);
-      this.hosts.delete(id);
-      await h?.close();
+      const reopened = this.reopening([id]);
       try {
-        await moveFolder(from, to);
-      } catch (err) {
-        await this.open(e); // where it was, as it was
-        throw new HttpError(500, `Could not move ${e.name} to ${to}: ${(err as Error).message}`);
+        this.hosts.delete(id);
+        await h?.close();
+        try {
+          await moveFolder(from, to);
+        } catch (err) {
+          await this.open(e); // where it was, as it was
+          throw new HttpError(500, `Could not move ${e.name} to ${to}: ${(err as Error).message}`);
+        }
+        e.dir = to;
+        await this.save();
+        this.log(`moved workspace ${e.name} out of ${service}: from ${from} to ${to}`);
+        await this.open(e);
+      } finally {
+        reopened.all();
       }
-      e.dir = to;
-      await this.save();
-      this.log(`moved workspace ${e.name} out of ${service}: from ${from} to ${to}`);
-      await this.open(e);
       return this.list().find((w) => w.id === id)!;
     });
   }

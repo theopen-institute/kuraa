@@ -545,6 +545,31 @@ describe('the hub passing requests to a workspace', () => {
   });
 });
 
+describe('the hub opening its workspaces again', () => {
+  it('has what is asked of a workspace wait while it is opened again, as at start: never told there is none (0103)', async () => {
+    const h = await hub();
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    // Its host slow to close (writing and committing its edits, say).
+    const was = h.hub.hostOf('thesis')!;
+    const close = was.close.bind(was);
+    was.close = async (o) => {
+      await new Promise((r) => setTimeout(r, 300));
+      return close(o);
+    };
+    // Opened again (settings saved, a component added): asked meanwhile, again and again.
+    const again = (h.hub as unknown as { reconfigure(): Promise<void> }).reconfigure();
+    const asked: number[] = [];
+    let done = false;
+    void again.finally(() => (done = true));
+    while (!done) asked.push((await call(h, '/w/thesis/api/workspace')).status);
+    await again;
+    asked.push((await call(h, '/w/thesis/api/workspace')).status);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked.filter((s) => s !== 200)).toEqual([]);
+    expect(h.hub.list()[0]).not.toHaveProperty('opening');
+  });
+});
+
 describe('invite links from the app', () => {
   it('a hub’s workspace makes invite links, turning syncing on, and revokes them', async () => {
     const root = temp('kuraa-hub-');

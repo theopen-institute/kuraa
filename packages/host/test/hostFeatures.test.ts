@@ -2,7 +2,7 @@
 // in the order they are listed, an `open()` that answers later or fails, a name
 // that would reach another's files, what each is told, closing, and refreshing.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineFeature, type FeatureContext, type HostFeature } from '@kuraa/feature-kit/host';
@@ -108,8 +108,15 @@ describe('the host’s features', () => {
     for (const path of ['.kuraa/features.json', '.kuraa/companions.json', 'chapter/.kuraa-order', `notes.md.other/@${'b'.repeat(64)}.json`, `notes.md.other/@${ME}.json`]) {
       await expect(ctx!.write(path, '{}'), path).rejects.toThrow(/writes only your own files/);
     }
-    // Its own names still its own.
+    // Every file of the core's in .kuraa/, however the path is written: checked as the host will write it.
+    for (const path of ['.kuraa/format.json', '.kuraa/workspace.json', '.kuraa/run.json', '.kuraa/references.json', 'x/../.kuraa/features.json', './.kuraa/format.json', '/.kuraa/run.json', '.kuraa//workspace.json', '.KURAA/Features.json', 'x\\..\\.kuraa\\companions.json', 'x/../../outside.json', 'chapter/./.kuraa-order']) {
+      await expect(ctx!.write(path, '{}'), path).rejects.toThrow(/writes only your own files/);
+    }
+    await expect(ctx!.move('greedy.json', 'x/../.kuraa/run.json')).rejects.toThrow(/moves only the files it keeps/);
+    // Its own names still its own, written where the path, worked out, says.
     await ctx!.write('greedy.json', '{}');
+    await ctx!.write('x/../again.json', '{}');
+    expect(existsSync(join(dir, 'again.json'))).toBe(true);
     expect(host.loaded.has('greedy')).toBe(true);
   });
 

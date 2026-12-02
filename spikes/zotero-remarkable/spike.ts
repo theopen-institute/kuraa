@@ -394,7 +394,7 @@ async function cleanup() {
 
 // --- Highlights drawn as Zotero draws its own: each line of the text highlighted, from its characters ------------
 
-interface Glyph { c: string; x0: number; x1: number; y0: number; y1: number; base: number }
+interface Glyph { c: string; x0: number; x1: number; y0: number; y1: number; base: number; n?: number }
 type M = number[];
 const mul = (a: M, b: M): M => [a[0]! * b[0]! + a[1]! * b[2]!, a[0]! * b[1]! + a[1]! * b[3]!, a[2]! * b[0]! + a[3]! * b[2]!, a[2]! * b[1]! + a[3]! * b[3]!, a[4]! * b[0]! + a[5]! * b[2]! + b[4]!, a[4]! * b[1]! + a[5]! * b[3]! + b[5]!];
 const apply = (m: M, x: number, y: number): [number, number] => [x * m[0]! + y * m[2]! + m[4]!, x * m[1]! + y * m[3]! + m[5]!];
@@ -405,28 +405,31 @@ const I: M = [1, 0, 0, 1, 0, 0];
  * PDF user space. Read from the page's drawing instructions, tracking the text state as the PDF's text operators set
  * it, as a renderer does, since pdf.js's text content gives a whole run (here a whole line) as one item.
  */
-async function glyphsOf(page: any): Promise<Glyph[]> {
+async function glyphsOf(page: any, caps: Map<string, number> = new Map()): Promise<Glyph[]> {
   const { fnArray, argsArray } = await page.getOperatorList();
   const out: Glyph[] = [];
+  let count = 0;
   const stack: { ctm: M; s: typeof ts }[] = [];
   let ctm: M = [...I];
   let ts = { tm: [...I], tlm: [...I], font: null as any, size: 0, cs: 0, ws: 0, hs: 1, rise: 0, leading: 0 };
   const show = (glyphs: (number | { unicode: string; width: number; isSpace?: boolean })[]) => {
     const font = ts.font;
     const fm0 = font?.fontMatrix?.[0] ?? 0.001;
-    const asc = font?.ascent ?? 0.8, desc = font?.descent ?? -0.2;
+    // A line's top as Zotero draws it: the font's cap height (its descriptor's CapHeight), else its ascent.
+    const asc = caps.get(font?.name) ?? font?.ascent ?? 0.8, desc = font?.descent ?? -0.2;
     const trm = mul(ts.tm, ctm);
     let x = 0;
     for (const g of glyphs) {
       if (typeof g === 'number') { x -= (g * ts.size) / 1000; continue; }
       const w = g.width * ts.size * fm0;
+      const glyphNo = count++;
       const chars = [...(g.unicode ?? '')];
       chars.forEach((c, i) => {
         const a = x + (w * i) / chars.length, b = x + (w * (i + 1)) / chars.length;
         const [x0, y0] = apply(trm, a * ts.hs, ts.rise + desc * ts.size);
         const [x1, y1] = apply(trm, b * ts.hs, ts.rise + asc * ts.size);
         const [, base] = apply(trm, a * ts.hs, ts.rise);
-        out.push({ c, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), base });
+        out.push({ c, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), base, n: glyphNo });
       });
       x += w + ts.cs + (g.isSpace ? ts.ws : 0);
     }
@@ -487,7 +490,9 @@ function snapped(glyphs: Glyph[], tabletRects: number[][], text: string): { rect
   }
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   const rects = [...lines.values()].map((l) => [r3(Math.min(...l.map((g) => g.x0))), r3(Math.min(...l.map((g) => g.y0))), r3(Math.max(...l.map((g) => g.x1))), r3(Math.max(...l.map((g) => g.y1)))]);
-  return { rects: rects.sort((a, b) => b[3]! - a[3]!), first: idx[best.start]!.i };
+  // Where it starts as Zotero counts: the glyphs before it that are not spaces, a ligature one glyph.
+  const first = new Set(glyphs.slice(0, idx[best.start]!.i).filter((g) => g.c.trim()).map((g) => g.n)).size;
+  return { rects: rects.sort((a, b) => b[3]! - a[3]!), first };
 }
 
 /** Each highlight redrawn from the PDF's characters, compared with the tablet's boxes, and updated in Zotero. */
@@ -497,9 +502,10 @@ async function snap() {
   const doc = await getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true, fontExtraProperties: true }).promise;
   const marks = load<{ doc: unknown; annotations: { key: string; check: string; tabletRects?: number[][]; data: Record<string, any> }[] }>('marks.json');
   const glyphs = new Map<number, Glyph[]>();
+  const caps = await capHeights(new Uint8Array(readFileSync(join(OUT, 'tablet.pdf'))));
   for (const a of marks.annotations.filter((x) => x.data.annotationType === 'highlight')) {
     const pos = JSON.parse(a.data.annotationPosition) as { pageIndex: number; rects: number[][] };
-    if (!glyphs.has(pos.pageIndex)) glyphs.set(pos.pageIndex, await glyphsOf(await doc.getPage(pos.pageIndex + 1)));
+    if (!glyphs.has(pos.pageIndex)) glyphs.set(pos.pageIndex, await glyphsOf(await doc.getPage(pos.pageIndex + 1), caps));
     const tablet = a.tabletRects ?? pos.rects;
     const got = snapped(glyphs.get(pos.pageIndex)!, tablet, a.data.annotationText);
     log(`\n${a.key} “${String(a.data.annotationText).slice(0, 60)}”`);
@@ -544,6 +550,85 @@ async function rects() {
   }
 }
 
+/** Every highlight on the test attachment with its exact shape and fields: Kuraa's beside one made in Zotero. */
+async function compare() {
+  const s = state();
+  const r = await z('GET', `${LIB}/items/${s.att}/children`);
+  for (const a of (r.json as { key: string; data: Record<string, string> }[]).filter((x) => x.data.annotationType === 'highlight')) {
+    const pos = JSON.parse(a.data.annotationPosition) as { pageIndex: number; rects: number[][] };
+    const mine = s.annotated?.keys.includes(a.key);
+    log(`\n${a.key} (${mine ? 'Kuraa' : 'made in Zotero'}) ${a.data.annotationColor} “${a.data.annotationText}”`);
+    log(`  sortIndex ${a.data.annotationSortIndex}, page label ${a.data.annotationPageLabel}`);
+    pos.rects.forEach((q) => log(`  x ${q[0]!.toFixed(3)}–${q[2]!.toFixed(3)}, y ${q[1]!.toFixed(3)}–${q[3]!.toFixed(3)}`));
+    const extra = Object.keys(a.data).filter((k) => !['key', 'version', 'itemType', 'parentItem', 'annotationType', 'annotationText', 'annotationComment', 'annotationColor', 'annotationPageLabel', 'annotationSortIndex', 'annotationPosition', 'tags', 'relations', 'dateAdded', 'dateModified'].includes(k));
+    if (extra.length) log(`  other fields: ${extra.map((k) => `${k}=${JSON.stringify(a.data[k])}`).join(', ')}`);
+    if (Object.keys(a.data.relations ?? {}).length) log(`  relations: ${JSON.stringify(a.data.relations)}`);
+  }
+}
+
+/** Where texts start on the page, counted three ways, beside where Zotero's own highlights say (their sort index). */
+async function offsets() {
+  const s = state();
+  const bytes = new Uint8Array(readFileSync(join(OUT, 'tablet.pdf')));
+  const doc = await getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true, fontExtraProperties: true }).promise;
+  const page = await doc.getPage(1);
+  const glyphs = await glyphsOf(page);
+  const tc = await page.getTextContent();
+  const text = (tc.items as { str?: string; hasEOL?: boolean }[]).map((i) => (i.str ?? '') + (i.hasEOL ? '\n' : '')).join('');
+  const r = await z('GET', `${LIB}/items/${s.att}/children`);
+  for (const a of (r.json as { key: string; data: Record<string, string> }[]).filter((x) => x.data.annotationType === 'highlight')) {
+    const want = a.data.annotationText!.slice(0, 12);
+    const all = glyphs.map((g) => g.c).join('');
+    const noSpace = glyphs.filter((g) => g.c.trim()).map((g) => g.c).join('');
+    const at = noSpace.indexOf(want.replace(/\s/g, ''));
+    const inked = glyphs.filter((g) => g.c.trim());
+    const asGlyphs = new Set(inked.slice(0, at).map((g) => g.n)).size;
+    log(`${a.key} ${a.data.annotationSortIndex.split('|')[1]} (its sort index) “${want}”: in every glyph ${all.indexOf(want)}, characters without spaces ${at}, glyphs without spaces (a ligature one) ${asGlyphs}, pdf.js text ${text.indexOf(want)}`);
+  }
+  log(`glyphs ${glyphs.length}, of them spaces ${glyphs.filter((g) => !g.c.trim()).length}; pdf.js text ${text.length} characters`);
+}
+
+/** What the page's fonts say of their height, to find the measure Zotero's highlights take (9.944 on 11 points). */
+async function fonts() {
+  const bytes = new Uint8Array(readFileSync(join(OUT, 'tablet.pdf')));
+  const doc = await getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true, fontExtraProperties: true }).promise;
+  const page = await doc.getPage(1);
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const seen = new Set<string>();
+  fnArray.forEach((op: number, i: number) => {
+    if (op !== OPS.setFont || seen.has(argsArray[i][0])) return;
+    seen.add(argsArray[i][0]);
+    const f = page.commonObjs.get(argsArray[i][0]) as Record<string, any>;
+    const size = argsArray[i][1];
+    log(`${f.name} at ${size}: ascent ${f.ascent} descent ${f.descent} bbox ${JSON.stringify(f.bbox)} fontMatrix ${JSON.stringify(f.fontMatrix)} capHeight ${f.capHeight} xHeight ${f.xHeight} → ascent−descent ${((f.ascent - f.descent) * size).toFixed(3)}, bbox height ${f.bbox ? (((f.bbox[3] - f.bbox[1]) * (f.fontMatrix?.[0] ?? 0.001)) * size).toFixed(3) : '?'}`);
+  });
+}
+
+/** Each font's cap height, from its descriptor, by the font's name (as pdf.js names it), in its size's units. */
+async function capHeights(bytes: Uint8Array): Promise<Map<string, number>> {
+  const { PDFDocument, PDFDict, PDFName, PDFNumber } = await import('../../packages/device-remarkable/node_modules/pdf-lib/cjs/index.js');
+  const pdf = await PDFDocument.load(bytes);
+  const out = new Map<string, number>();
+  for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFDict) || obj.get(PDFName.of('Type'))?.toString() !== '/FontDescriptor') continue;
+    const cap = obj.get(PDFName.of('CapHeight'));
+    const name = obj.get(PDFName.of('FontName'))?.toString().slice(1);
+    if (name && cap instanceof PDFNumber && cap.asNumber() > 0) out.set(name, cap.asNumber() / 1000);
+  }
+  return out;
+}
+
+/** The font descriptors as the PDF writes them (Ascent, Descent, CapHeight, XHeight, FontBBox). */
+async function descriptors() {
+  const { PDFDocument, PDFDict, PDFName } = await import('../../packages/device-remarkable/node_modules/pdf-lib/cjs/index.js');
+  const pdf = await PDFDocument.load(readFileSync(join(OUT, 'tablet.pdf')));
+  for (const [, obj] of pdf.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFDict) || obj.get(PDFName.of('Type'))?.toString() !== '/FontDescriptor') continue;
+    const get = (k: string) => obj.get(PDFName.of(k))?.toString() ?? '-';
+    log(`${get('FontName')}: Ascent ${get('Ascent')} Descent ${get('Descent')} CapHeight ${get('CapHeight')} XHeight ${get('XHeight')} FontBBox ${get('FontBBox')}`);
+  }
+}
+
 /** What is tagged kuraa-spike in the library: after an error, to see whether a write happened anyway. */
 async function tagged() {
   const all = await z('GET', `${LIB}/items?tag=kuraa-spike`);
@@ -551,7 +636,7 @@ async function tagged() {
   log(`${all.status}: ${list.length} tagged kuraa-spike${list.map((i) => `\n  ${i.key} ${i.data.itemType} ${i.data.title ?? ''}`).join('')}`);
 }
 
-const steps: Record<string, () => Promise<void>> = { tagged, rects, snap, read, 'zotero-add': zoteroAdd, 'tablet-send': tabletSend, annotate, check, cleanup };
+const steps: Record<string, () => Promise<void>> = { tagged, rects, snap, compare, offsets, fonts, descriptors, read, 'zotero-add': zoteroAdd, 'tablet-send': tabletSend, annotate, check, cleanup };
 const step = steps[process.argv[2] ?? ''];
 if (!step) {
   log(`Steps: ${Object.keys(steps).join(', ')}`);

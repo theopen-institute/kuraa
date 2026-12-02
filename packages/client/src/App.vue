@@ -2,7 +2,7 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
@@ -29,6 +29,9 @@ import { usePanes } from './panes.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
 import { useFolderViews } from './folderViews.js';
+import { useNavigationLayout } from './navigationLayout.js';
+import { useSettingsWindow } from './settingsWindow.js';
+import { useListedFiles } from './listedFiles.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -52,9 +55,8 @@ import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
-import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 import InviteDialog from './InviteDialog.vue';
-import { connectionInfo, layoutContext, navigationContext, navigationEvents, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
+import { connectionInfo, navigationContext, navigationEvents, Prefetcher, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
@@ -137,30 +139,6 @@ const toolsKey = ref(0);
 const addingWorkspace = ref(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
-/** The open documents' titles as they are being edited, ahead of the host's list, by path (0178: every pane's). */
-const liveTitles = shallowRef(new Map<string, string | null>());
-/** Their conflicts as they are being edited, likewise. */
-const liveConflicts = shallowRef(new Map<string, number>());
-const setLiveTitle = (p: string, t: string | null) => {
-  if (liveTitles.value.get(p) !== t || !liveTitles.value.has(p)) liveTitles.value = new Map(liveTitles.value).set(p, t);
-};
-const setLiveConflicts = (p: string, n: number) => {
-  if (liveConflicts.value.get(p) !== n) liveConflicts.value = new Map(liveConflicts.value).set(p, n);
-};
-/** The files, with the open documents' live titles and conflicts; what features keep beside a document (0082), and its own files (0109), are shown with it, not apart. */
-const shownFiles = computed(() => {
-  const live = liveTitles.value;
-  const c = liveConflicts.value;
-  // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder.
-  const listed = files.value.filter((f) => !f.of && !f.path.slice(f.path.lastIndexOf('/') + 1).startsWith('.kuraa-'));
-  if (!live.size && !c.size) return listed;
-  return listed.map((f) => {
-    let out = f;
-    if (live.has(f.path) && 'title' in f && f.title !== live.get(f.path)) out = { ...out, title: live.get(f.path)! };
-    if (c.has(f.path) && (f.conflicts ?? 0) !== c.get(f.path)) out = { ...out, conflicts: c.get(f.path) || undefined };
-    return out;
-  });
-});
 
 // Features (0082, 0091): how each the host has stands for the open workspace,
 // which this person hid, the client halves in use with what each is given, their
@@ -264,7 +242,6 @@ watch(toolsKey, () => fh.toolsChanged());
 // Navigation (0087): a layout places it, views show the files; the core draws
 // none, only its own menu at the upper left while no layout gives navigation.
 // Which layout and views are in use is the features' runtime's (featureHost.ts).
-const navLayout = fh.layout;
 const fallback = fh.fallback;
 const views = fh.views;
 const navEvents = navigationEvents();
@@ -342,34 +319,8 @@ const navApp: NavigationApp = {
   showFiles: (paths, key, how) => showFiles(paths, key, how?.in),
   shownFiles: () => shownFolderView.value?.paths ?? null,
 };
-/** What the views add to ＋. */
-const viewItems = () => viewNewItems(views.value.filter(({ view }) => view.newItems).map(({ active, view }) => () => fh.menuItems(active.feature.id, view.newItems!(navigationContext(active.ctx, navApp, navEvents)))));
-/** The layout's column's width while navigation is put away (0180), where it has a narrow form; else none, the column gone. */
-const navNarrow = computed(() => navLayout.value?.feature.layout?.narrow ?? null);
-const navLayoutKey = computed(() => (navLayout.value ? `${navLayout.value.feature.id}:${navLayout.value.feature.layout!.id}` : ''));
-/** The layout drawn: anew only for another layout, never because how features stand changed. */
-let drawnLayout: { key: string; mount: (el: HTMLElement) => () => void } | null = null;
-const layoutMount = computed(() => {
-  const key = navLayoutKey.value;
-  const l = navLayout.value;
-  // One that could not draw itself is none (0189): the core's own menu, not an empty column.
-  if (!key || !l || fh.layoutFailed.value === key) return null;
-  if (drawnLayout?.key !== key) {
-    const feature = l.feature;
-    drawnLayout = {
-      key,
-      mount: (el: HTMLElement) => {
-        try {
-          return feature.layout!.mount(el, layoutContext(l.ctx, navApp, navEvents));
-        } catch (e) {
-          fh.layoutCouldNotDraw(key);
-          throw e;
-        }
-      },
-    };
-  }
-  return drawnLayout.mount;
-});
+// Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
+const { viewItems, navNarrow, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
@@ -473,35 +424,12 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, remo
   historyKey,
 });
 
-/**
- * The Settings window (decisions 0060, 0064): you, the open document, the open
- * workspace, and the host, opened at one of them: the one asked for, else
- * the one last shown.
- */
-const settingsOpen = ref(false);
-const settingsSection = ref<SettingsSection>('you');
-/** Where in Components it opens (0183: a component's link to where something is set), if anywhere. */
-const settingsAt = shallowRef<ComponentsPlace | null>(null);
-function openSettings(section?: SettingsSection) {
-  docMenu.value = null;
-  if (section) settingsSection.value = section;
-  settingsAt.value = null;
-  settingsOpen.value = true;
-}
-/** Settings at a place (0183): a section, or in Components a kind's tab and one component's own settings. */
-function openSettingsAt(place: SettingsPlace) {
-  const { section, ...at } = place;
-  openSettings(section);
-  if (section === 'components') settingsAt.value = at;
-}
-/** ⌘,: Settings, at what is in front of you: the open document, else the workspace. */
-function openSettingsHere() {
-  openSettings(path.value && type.value && !viewing.value ? 'document' : workspace.value ? 'workspace' : 'you');
-}
-/** The host's settings saved: it has reopened every workspace with them; the page starts again with them too. */
-function hostSettingsSaved() {
-  location.reload();
-}
+// The Settings window (0060, 0064): opened at what is asked for, or at what is in front of you (settingsWindow.ts).
+const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, openSettingsHere, hostSettingsSaved } = useSettingsWindow({
+  docMenu,
+  documentOpen: () => !!(path.value && type.value && !viewing.value),
+  workspaceOpen: () => !!workspace.value,
+});
 
 
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
@@ -731,10 +659,9 @@ watch(() => api.value.baseUrl, () => {
   inviting.value = null;
 });
 
-/** A file of the list, as shown (with its live title), by path. */
-const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
-/** What a file is called: its title, or its filename. */
-const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
+// The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
+// and the window's title (listedFiles.ts).
+const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, fileAt, nameOf, fileName } = useListedFiles({ files, path, drafts, workspace });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch } = useShownFiles({
   api: () => api.value,
@@ -747,14 +674,6 @@ const { shownAt, shownMountOf, revealMatch } = useShownFiles({
   placeOf: (tab) => tabPlace(tab)?.shown,
   keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
   startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
-});
-/** What the open file is called: its title, or its filename. */
-const fileName = computed(() => (path.value ? nameOf(path.value) : null));
-
-watchEffect(() => {
-  // A draft (0097) has no name of its own yet: the workspace's alone.
-  const own = path.value && drafts.value.has(path.value) ? null : fileName.value;
-  document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
 });
 /** The open document's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
 const type = computed(() => typeAt(path.value));

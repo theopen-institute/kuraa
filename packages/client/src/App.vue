@@ -630,14 +630,14 @@ const { mountEmbedded } = useEmbedEditor({
   featureItems: fh.menuItems,
   spelling: () => props.shell.spelling,
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
-  openLink,
+  openLink: (href, from) => openLink(href, from),
 });
 
 
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout } = useTabPlaces({
+const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout } = useTabPlaces({
   api,
   chosen,
   layout,
@@ -709,6 +709,7 @@ const { view, showNotKept, outsideConflict, restoreVersion, saveVersion } = useV
   api: () => api.value,
   activeGroup: () => layout.value.active,
   paneOf,
+  noPane: NO_PANE,
   pathOf,
   path: () => path.value,
   type: () => type.value,
@@ -995,7 +996,8 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
             :sizes="d.sizes"
             :index="d.index"
             :span="d.span"
-            @sizes="(s) => resizeSplit(d.at, s)"
+            @sizes="(s) => { holdLayout(true); resizeSplit(d.at, s); }"
+            @done="holdLayout(false)"
           />
         </div>
       </main>

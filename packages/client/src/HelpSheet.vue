@@ -5,12 +5,13 @@
 // is, what to type for it, the keys for it. Writing in one column, the app in
 // the other, each one table so its columns line up; a filter narrows them
 // (decision 0085).
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
 import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
 import { helpMatches, helpSheet, type HelpGroup } from './help.js';
 import { keyLabel } from './keys.js';
 import { S } from './strings.js';
-import { useDialog, vFocus } from './vue.js';
+import { vFocus } from './vue.js';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{ editors: Record<string, FormatEditor>; newDocumentKeys?: string[] }>();
 const emit = defineEmits<{ close: [] }>();
@@ -38,13 +39,10 @@ function keyLabels(keys: string[] = []): string[] {
 
 /** A note with the keys it names in braces ({Mod-Click}) shown for this system; other braces ({r label}) as they are. */
 const noteText = (item: HelpItem) => item.note?.replace(/\{((?:Mod|Ctrl|Alt|Shift)-[^}]+)\}/g, (_, k: string) => keyLabel(k));
-
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('close'));
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="help-title" @mousedown.self="emit('close')">
+  <ModalDialog labelledby="help-title" @escape="emit('close')" @backdrop="emit('close')">
     <div class="modal help-sheet" data-testid="help">
       <header class="help-head">
         <div class="help-heading">
@@ -93,5 +91,5 @@ useDialog(root, () => emit('close'));
         </table>
       </div>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>

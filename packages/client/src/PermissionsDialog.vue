@@ -13,16 +13,14 @@
 //   the owner, too, unnamed. A group's readers are its admins' to say.
 // - Who can change: its own (only you, or people, groups, admins), or as its
 //   folder says; the workspace's admins say. Anyone else sees who can, and why.
-import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { HostApi, PeopleInfo, PermissionsInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
-import { useDialog } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{ api: HostApi; path: string; name: string }>();
 const emit = defineEmits<{ close: []; saved: [what: string] }>();
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('close'));
 
 const people = shallowRef<PeopleInfo | null>(null);
 const groups = shallowRef<RulesInfo['groups']>([]);
@@ -140,7 +138,7 @@ async function save() {
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="permissions-title" @mousedown.self="emit('close')">
+  <ModalDialog labelledby="permissions-title" @escape="emit('close')" @backdrop="emit('close')">
     <form class="modal naming readers permissions" data-testid="permissions-dialog" @submit.prevent="save">
       <h2 id="permissions-title">{{ everything ? S.permissions.titleEverything : folder ? S.permissions.titleFolder(name) : S.permissions.title(name) }}</h2>
       <p v-if="loaded && !people?.founded" class="naming-hint">{{ S.readers.notShared }}</p>
@@ -188,5 +186,5 @@ async function save() {
         <button v-if="people?.founded && (canRead || canRule)" type="submit" class="primary" :disabled="busy" data-testid="permissions-save">{{ S.readers.save }}</button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>

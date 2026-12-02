@@ -49,7 +49,7 @@ const travelsOf = (c: ReferenceSource | Device | undefined): boolean | 'if-allow
 
 /** What is kept on this computer for a credential, of either kind. */
 async function localOf(host: Host, kind: Kind, id: string): Promise<{ credential: string; account: { name: string }; fromStore?: boolean } | null> {
-  return kind === 'references' ? refs(host).credential(id) : personDevices((m) => host.log(m)).paired(id);
+  return kind === 'references' ? refs(host).credential(id) : personDevices((m) => host.log(m), () => host.shown).paired(id);
 }
 
 /** How a credential stands for sharing. */
@@ -114,7 +114,7 @@ export async function takeShared(host: Host): Promise<void> {
   const store = await storeOf(host)?.sealed().catch(() => null);
   if (!store) return;
   const key = await readSealKey();
-  const people = personDevices((m) => host.log(m));
+  const people = personDevices((m) => host.log(m), () => host.shown);
   const each: [Kind, ReferenceSource | Device][] = [
     ...[...host.referenceSources.values()].map((s) => ['references', s] as [Kind, ReferenceSource]),
     ...[...host.devices.values()].map((d) => ['devices', d] as [Kind, Device]),

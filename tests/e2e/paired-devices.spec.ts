@@ -2,18 +2,20 @@
 // Settings › Components › Devices (what pairing reaches said first; the pairing
 // kept on this computer, never shown), and a document sent to it from the Export
 // panel: rendered as a PDF, named by its title and when, saying in the PDF where
-// it came from. A device of the test's own stands in for a reMarkable, and a
-// renderer of its own makes the PDF, on a host of the test's own.
+// it came from. A device of the test's own stands in for a reMarkable (writing
+// where it came from and drawing comments in with the reMarkable's own code, the
+// PDF's text read by the host's PDF format: 0242), and a renderer of its own
+// makes the PDF, on a host of the test's own.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type Device, type Renderer, type SentItem } from '../../packages/run-kit/src/index.js';
+import { defineRunComponent, type Device, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { originOf } from '../../packages/host/src/devices.js';
-import { lineText, pdfText } from '../../packages/host/src/pdf-text.js';
+import { lineText, originOf, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
+import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
@@ -38,7 +40,7 @@ const device: Device = {
     if (secret !== CODE) throw new Error('Tablet did not accept this code.');
     return { credential: TOKEN, account: { name: 'ana@example.org' } };
   },
-  open() {
+  open(_credential: string, ctx: DeviceContext) {
     return {
       // On the first page of what was sent: two passages of paper.md as rendered (curly quotes, no Markdown).
       marks: {
@@ -90,12 +92,20 @@ const device: Device = {
       },
       send: {
         formats: ['pdf'],
-        async send(file, _format, name, folder) {
+        async send(file, _format, name, folder, o): Promise<SentDocument> {
+          // As the reMarkable's component does: where it came from written in, its comments drawn in.
+          let bytes = o?.origin ? await withOrigin(file, o.origin) : file;
+          let drawn: { inMargin: number; atEnd: number } | null = null;
+          if (o?.comments?.length) {
+            const d = await withComments(bytes, o.comments, (pdf) => ctx.pdfText(pdf));
+            bytes = d.pdf;
+            drawn = { inMargin: d.inMargin, atEnd: d.atEnd };
+          }
           const item = { id: `doc-${SENT.length}`, version: 'v1', name, folder };
-          SENT.push({ item, file });
-          return item;
+          SENT.push({ item, file: bytes });
+          return { ...item, ...(drawn ?? {}) };
         },
-        async sent() { return SENT.map((s) => s.item); },
+        async sent() { return Promise.all(SENT.map(async (s) => ({ ...s.item, origin: await originOf(s.file) }))); },
         async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
       },
       close() {},

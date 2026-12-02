@@ -2987,12 +2987,14 @@ export class Host {
   async bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome> {
     const theirs = this.needed(await this.git.commitAt(ref), ref);
     const own = spaceRef(id, branch);
-    const mine = (await this.git.commitAt(own)) ?? '';
     const current = (await this.branchName()) === branch;
     if (current) {
       await this.requireWritable();
       await this.commitAll();
+      // Its files changed outside the app that what comes changes too: committed into it first, merged with what comes.
+      await this.commitSpaceInTheWay(id, branch, theirs);
     }
+    const mine = (await this.git.commitAt(own)) ?? '';
     // What the working tree has of the space now (its branch, or the one it is read from).
     const readNow = current && this.spaces.refOf(id) ? ((await this.git.commitAt(this.spaces.refOf(id)!)) ?? '') : '';
     const base = mine || readNow;
@@ -3023,6 +3025,51 @@ export class Host {
     }
     this.refsChanged();
     return outcome;
+  }
+
+  /**
+   * A space's files changed in another program (plain git never sees them: they are in no branch, and excluded) that
+   * the commits `theirs` brings the space change too: each committed into its space first, as commitInTheWay commits
+   * the workspace's own (0037, 0136), so that what comes is merged with it, never written over it. A file with a room
+   * open is taken into its room first, as any outside change. Call inside serial().
+   */
+  private async commitSpaceInTheWay(id: string, branch: string, theirs: string): Promise<void> {
+    const read = this.spaces.refOf(id);
+    // What the working tree has of the space, and what this device has of it on the branch (or, lacking that, the former).
+    const readNow = read ? await this.git.commitAt(read) : null;
+    const base = (await this.git.commitAt(spaceRef(id, branch))) ?? readNow;
+    // What comes changes, since the two last met; where they never did, wherever they differ; with nothing here, all it has.
+    const met = base ? await this.git.mergeBase(base, theirs) : null;
+    const coming = await this.git.changes(met ?? base, theirs).catch(() => null);
+    if (!coming) return;
+    for (const { path } of coming) {
+      // A path the workspace's own branch has stays the workspace's, and is not written from the space (bringSpace).
+      if (await this.git.has(`HEAD:${path}`)) continue;
+      let abs: string;
+      try {
+        abs = this.resolvePath(path);
+        // A file as it is here: one deleted here is not in the way, and a link is never read (0037).
+        if (!lstatSync(abs).isFile()) continue;
+      } catch {
+        continue;
+      }
+      const rec = this.records.get(`${branch}:${path}`);
+      if (rec) {
+        // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
+        await this.checkOutside(rec);
+        if (this.leads(rec)) {
+          await this.flushNow(rec);
+          await this.commitNow(rec);
+        }
+      }
+      const bytes = await readNoFollow(abs);
+      const was = readNow ? await this.git.objectAt(readNow, path) : null;
+      if (blobId(bytes) === was) continue;
+      const before = was ? await this.git.read(was).catch(() => null) : null;
+      const text = isUtf8(bytes) && bytes.length <= TREE_READ_MOST ? bytes.toString('utf8') : null;
+      const message = text !== null ? describeEdit(this.typeFor(path), path, before && isUtf8(before) ? before.toString('utf8') : null, text, []) : `${was ? 'Edit' : 'Create'} ${path.slice(path.lastIndexOf('/') + 1)}`;
+      if (await this.commitIntoSpace(this.spaces.spaceOf(path) ?? id, [path], message)) this.log(`${path} was changed here and in no commit of its space: committed there before the work that changes it too comes in`);
+    }
   }
 
   /**
@@ -4034,9 +4081,9 @@ function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[
 /** Whether a string is a blob id, as blobId makes. */
 const isBlobId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
 
-/** A text's git blob id, as `git hash-object` gives it. */
-export function blobId(text: string): string {
-  const bytes = Buffer.from(text, 'utf8');
+/** A text's (or a file's bytes') git blob id, as `git hash-object` gives it. */
+export function blobId(text: string | Buffer): string {
+  const bytes = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
   return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
 

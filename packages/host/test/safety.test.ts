@@ -251,6 +251,16 @@ describe('host safety', () => {
     expect(git(dir, 'show', 'HEAD:other.md')).toContain('Changed before.');
   });
 
+  it('an edit made outside the app to a file open in it, nothing typed meanwhile, is committed after the usual wait', async () => {
+    await start();
+    const a = await connect('notes.md');
+    await until(() => record().committedHash !== null, 15_000, 'the file known to be committed');
+    writeFileSync(join(dir, 'notes.md'), NOTES.replace('The tide', 'Outside: The tide'));
+    await until(() => a.read().textContent.includes('Outside: The tide'), 15_000, 'the outside change in the room');
+    await until(() => git(dir, 'show', 'HEAD:notes.md').includes('Outside: The tide'), 15_000, 'the outside change committed');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
   it('keeps rooms nobody is in warm for a while, at most so many, and closes one asked for ahead that nobody joined', async () => {
     for (let i = 0; i < 30; i++) writeFileSync(join(dir, `f${i}.md`), `# File ${i}\n`);
     git(dir, 'add', '-A');

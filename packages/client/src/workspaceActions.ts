@@ -1,0 +1,200 @@
+// What is done to the host's workspaces from the page (App.vue's): switching to one, opening a folder as one, one
+// added or taken off the list, one kept in a cloud service's folder moved out of it (0103), the open one renamed for
+// everyone (0061), and people invited to it.
+import { shallowRef, watch, type Ref } from 'vue';
+import type { HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo } from './api.js';
+import { askConfirm, askText } from './ask.js';
+import type { Settings } from './settings.js';
+import type { Shell } from './shell.js';
+import { S } from './strings.js';
+import type { Notice } from './types.js';
+
+export interface WorkspaceActionsContext {
+  hubApi: Readonly<Ref<HubApi>>;
+  api: Readonly<Ref<HostApi>>;
+  /** The host's workspaces (null before it has answered), the one chosen, and whether it is open. */
+  hub: Readonly<Ref<HubWorkspace[] | null>>;
+  chosen: Ref<string | null>;
+  ready: Readonly<Ref<boolean>>;
+  canAdd: Readonly<Ref<boolean>>;
+  canOpenFolder: Readonly<Ref<boolean>>;
+  /** Why the owner's features are not available here, if they are not. */
+  ownerOff: Readonly<Ref<string | null>>;
+  /** The host's folder for workspaces, where it lets this person move one. */
+  workspacesFolder: Readonly<Ref<string | null>>;
+  /** The host's list read again, and the workspace of that id chosen, if one is given. */
+  loadHub: (choose?: string) => Promise<void>;
+  /** The open workspace, as its host says it. */
+  workspace: () => WorkspaceInfo | null;
+  settings: () => Settings;
+  shell: () => Shell;
+  error: Ref<unknown>;
+  notice: Ref<Notice | null>;
+  fail: (e: unknown) => void;
+  /** The open workspace's file closed and its files forgotten, before another is opened. */
+  leaveWorkspace: () => void;
+  addingWorkspace: Ref<boolean>;
+  inviting: Ref<{ syncing: boolean } | null>;
+  refreshTree: () => Promise<void>;
+  historyKey: Ref<number>;
+}
+
+export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
+  const { hubApi, api, hub, chosen, ready, canAdd, workspacesFolder, notice, fail, leaveWorkspace } = ctx;
+
+  async function invite() {
+    let syncing = false;
+    try {
+      syncing = (await api.value.peers()).enabled;
+    } catch { /* shown in the dialog, if it matters */ }
+    ctx.inviting.value = { syncing };
+  }
+
+  async function switchWorkspace(id: string) {
+    if (id === chosen.value) return;
+    const w = hub.value?.find((x) => x.id === id);
+    if (w?.error) {
+      // It cannot be chosen, so this is the place to take it off the list (where the host allows it).
+      if (!canAdd.value) {
+        ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
+        return;
+      }
+      if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
+      try {
+        await hubApi.value.remove(id);
+        await ctx.loadHub();
+      } catch (e) {
+        fail(e);
+      }
+      return;
+    }
+    leaveWorkspace();
+    chosen.value = id;
+  }
+
+  /** Choosing a folder to open, in the page (where the shell has no folder dialog of its own). */
+  const pickingFolder = shallowRef<((path: string | null) => void) | null>(null);
+  function pickFolder(): Promise<string | null> {
+    const shell = ctx.shell();
+    if (shell.chooseFolder) return shell.chooseFolder('open');
+    return new Promise((resolve) => {
+      pickingFolder.value = (path) => {
+        pickingFolder.value = null;
+        resolve(path);
+      };
+    });
+  }
+
+  /**
+   * Open a folder…: any folder on the host's computer, as a workspace. One that
+   * is not yet a repository is made one once the person agrees, in the words the
+   * desktop app always used.
+   */
+  async function openFolder() {
+    if (!ctx.canOpenFolder.value) {
+      notice.value = { kind: 'warn', text: ctx.ownerOff.value ?? S.app.cannotOpenFolder };
+      return;
+    }
+    const path = await pickFolder();
+    if (!path) return;
+    try {
+      let answer = await hubApi.value.openFolder(path);
+      if ('notRepository' in answer) {
+        const n: NotRepository = answer.notRepository;
+        if (!(await askConfirm(`${S.openFolder.useAsk(n.name)} ${S.openFolder.useDetail(n.entries)}`, S.openFolder.use))) return;
+        answer = await hubApi.value.openFolder(n.path, true);
+        if ('notRepository' in answer) return;
+      }
+      const w = answer.workspace;
+      leaveWorkspace();
+      await ctx.loadHub(w.id);
+      notice.value = { kind: 'info', text: S.openFolder.opened(w.name) };
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function workspaceAdded(w: HubWorkspace) {
+    ctx.addingWorkspace.value = false;
+    leaveWorkspace();
+    await ctx.loadHub(w.id);
+    notice.value = { kind: 'info', text: w.peers ? S.app.joined(w.name) : S.app.made(w.name) };
+  }
+
+  async function removeWorkspace(id: string) {
+    const w = hub.value?.find((x) => x.id === id);
+    if (!w || !(await askConfirm(S.app.removeWorkspace(w.name, w.path), S.app.stopUsing, true))) return;
+    try {
+      await hubApi.value.remove(id);
+      if (chosen.value === id) {
+        leaveWorkspace();
+        chosen.value = null;
+      }
+      await ctx.loadHub();
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  // A workspace whose folder a cloud storage service keeps (0103): said each time
+  // it is opened, with Move… where the host lets this person move it.
+  let cloudSaidFor: string | null = null;
+  watch([ready, chosen, hub], () => {
+    const id = ready.value ? chosen.value : null;
+    const w = id ? hub.value?.find((x) => x.id === id) : undefined;
+    if (!w?.cloud) {
+      if (id !== cloudSaidFor) cloudSaidFor = null;
+      return;
+    }
+    if (cloudSaidFor === w.id) return;
+    cloudSaidFor = w.id;
+    const actions = workspacesFolder.value ? [{ label: S.app.moveOutOfCloud, run: () => void moveOutOfCloud(w.id), testid: 'move-out-of-cloud' }] : undefined;
+    notice.value = { kind: 'warn', text: S.app.inCloud(w.name, w.cloud), ...(actions ? { actions } : {}) };
+  });
+
+  /** Move a workspace's folder out of the cloud service's, into the host's folder for workspaces (0103). */
+  async function moveOutOfCloud(id: string) {
+    const w = hub.value?.find((x) => x.id === id);
+    const into = workspacesFolder.value;
+    if (!w?.cloud || !into) return;
+    if (!(await askConfirm(S.app.moveAsk(w.name, w.cloud, w.path, into), S.app.move))) return;
+    notice.value = { kind: 'info', text: S.app.moving(w.name, w.cloud) };
+    // Its host closes while it moves: the open workspace is left, and opened again where it now is.
+    const wasOpen = chosen.value === id;
+    if (wasOpen) {
+      leaveWorkspace();
+      chosen.value = null;
+    }
+    try {
+      const moved = await hubApi.value.move(id);
+      await ctx.loadHub(wasOpen ? id : undefined);
+      notice.value = { kind: 'info', text: S.app.moved(moved.name, moved.path) };
+    } catch (e) {
+      notice.value = null;
+      await ctx.loadHub(wasOpen ? id : undefined);
+      fail(e);
+    }
+  }
+
+  /** Rename the workspace, for everyone in it (0061): the host commits its new name, which syncs to every device. */
+  async function renameWorkspace() {
+    const was = ctx.workspace()?.name ?? '';
+    const name = (await askText(S.workspaceName.prompt, was, S.workspaceName.rename))?.replace(/\s+/g, ' ').trim();
+    if (!name || name === was) return;
+    try {
+      const settings = ctx.settings();
+      const now = await api.value.renameWorkspace(name, { name: settings.name, email: settings.email });
+      notice.value = { kind: 'info', text: S.workspaceName.renamed(now) };
+      await ctx.refreshTree();
+      ctx.historyKey.value++;
+    } catch (e) {
+      fail(e);
+    }
+  }
+  // The workspace renamed (here, or on another device: 0061): the list of workspaces says so too.
+  watch(() => ctx.workspace()?.name, (now, was) => {
+    if (now && was && now !== was) void ctx.loadHub();
+  });
+
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, removeWorkspace, renameWorkspace };
+}

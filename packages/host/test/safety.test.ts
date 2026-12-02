@@ -536,6 +536,34 @@ describe('host safety', () => {
     expect(isHiddenPath(dir, 'café.csv'.normalize('NFD'), hidden)).toBe(existsSync(join(dir, 'café.csv'.normalize('NFD'))));
   });
 
+  it('a file asked for in another case, or another form of its accents, has the one room the disk takes it for, by the name it has (0158)', async () => {
+    const cafe = 'Café.md'.normalize('NFC');
+    writeFileSync(join(dir, cafe), '# Café\n\nOpen at nine.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Café');
+    await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000, dropMs: 600_000 });
+    const roomOf = async (path: string) => {
+      const res = await api(`/api/rooms?path=${encodeURIComponent(path)}`);
+      return res.status === 200 ? ((await res.json()) as { room: string; path: string }) : res.status;
+    };
+    const notes = await roomOf('notes.md');
+    const cafeRoom = await roomOf(cafe);
+    for (const [asked, as, room] of [['NOTES.md', 'notes.md', notes], ['café.MD'.normalize('NFD'), cafe, cafeRoom]] as const) {
+      // Where the file system takes the name for the file (macOS, Windows): its room, by its own name; elsewhere, no such file.
+      const same = existsSync(join(dir, asked));
+      expect(await roomOf(asked)).toEqual(same ? { ...(room as object), path: as } : 404);
+    }
+    // One room for the file, whatever it is asked for as: an edit made in it is committed under the name git has.
+    if (existsSync(join(dir, 'NOTES.md'))) {
+      const a = await connect('NOTES.md');
+      a.write(insertAt(a.read(), 'Light rain', 'Asked in capitals: '));
+      await until(() => record().dirty, 15_000, 'the edit at the host');
+      await running.host.commitRoom(record());
+      expect(git(dir, 'show', 'HEAD:notes.md')).toContain('Asked in capitals: Light rain');
+      expect(running.host.openRooms().map((r) => r.path).sort()).toEqual([cafe, 'notes.md'].sort());
+    }
+  });
+
   it('deleting a folder closes the rooms of the files in it', async () => {
     mkdirSync(join(dir, 'drafts'));
     writeFileSync(join(dir, 'drafts', 'a.md'), '# A\n');

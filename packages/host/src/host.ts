@@ -16,7 +16,7 @@ import type { Entry, Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { keepMode, readNoFollow, renameOver, unportablePath } from './files.js';
+import { keepMode, readNoFollow, renameOver, spelledOnDisk, unportablePath } from './files.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
 import { commitSigned, signCommitObject } from './signing.js';
@@ -872,8 +872,11 @@ export class Host {
    * queue, to merge that change in.
    */
   async room(path: string, o: { draft?: boolean } = {}): Promise<RoomRecord> {
-    const rel = this.relPath(path);
-    let rec = await this.warmRecord(rel);
+    const asked = this.relPath(path);
+    let rec = await this.warmRecord(asked);
+    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room.
+    const rel = rec ? asked : spelledOnDisk(this.dir, asked);
+    if (!rec && rel !== asked) rec = await this.warmRecord(rel);
     if (!rec) {
       let opening = this.opening.get(rel);
       if (!opening) {

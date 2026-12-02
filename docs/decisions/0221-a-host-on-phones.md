@@ -99,52 +99,65 @@ A spike, in a worktree, thrown away. It answers what the rest of this plan assum
 
 What it finds is added here, and the steps changed if they must.
 
-**isomorphic-git, measured 2 December 2026** (1.44.16, on a Mac: M2 Pro, Node 24, git 2.55). The same
-questions asked of it and of step 2's backend on the git program (`ProgramRepository`), in two
-repositories: Kuraa's own (1,152 commits, 1,384 files, a 10 MiB pack) and a writing workspace made up
-for it (2,086 files, 150 of them images, 6,000 commits, 85 merges, a 64 MiB pack). Every answer was the
-same, the commits it wrote too (the same ids), but for one bug: its `log` gives a commit twice in a
-history with merges.
+**An in-process git, measured 2 December 2026** (on a Mac: M2 Pro, Node 24, git 2.55). The same
+questions asked of step 2's backend on the git program (`ProgramRepository`), of isomorphic-git (1.44.16,
+JavaScript) and of libgit2 (1.9, C: through es-git 0.7.0, a Node-API binding, and for packs through
+pygit2 1.21), in two repositories: Kuraa's own (1,152 commits, 1,384 files, a 10 MiB pack) and a
+writing workspace made up for it (2,086 files, 150 of them images, 6,000 commits, 85 merges, a 64 MiB
+pack). Every answer was the same from all three, the commits they wrote too (the same ids), but for one
+bug of isomorphic-git's: its `log` gives a commit twice in a history with merges.
 
-| In the writing workspace | git program | isomorphic-git |
-| --- | --- | --- |
-| Every file at the tip read (66 MB) | 0.26 s | 0.39 s |
-| The whole history listed | 0.05 s | 0.44 s |
-| What 300 commits changed | 1.9 s | 0.5 s |
-| 85 merge bases | 0.09 s | 17.8 s |
-| Status, nothing changed | 0.02 s | 0.5 s |
-| 100 commits written (objects, as the host makes them) | 4.4 s | 0.23 s |
-| A fetch's pack, 200 commits | 0.07 s, 3.0 MB | 0.4 s, 3.7 MB |
-| A clone's pack, everything | 0.9 s, 63 MB | 12.4 s, 86 MB |
-| That pack taken in | 0.5 s | 2.4 s |
-| Most memory the process held | 0.43 GB | 1.5 GB |
+| In the writing workspace | git program | isomorphic-git | libgit2 |
+| --- | --- | --- | --- |
+| Every file at the tip read (66 MB) | 0.26 s | 0.39 s | 0.39 s |
+| The whole history listed | 0.05 s | 0.44 s | 0.03 s |
+| What 300 commits changed | 1.9 s | 0.5 s | 0.08 s |
+| 85 merge bases | 0.09 s | 17.8 s | 0.001 s |
+| Status, nothing changed | 0.02 s | 0.5 s | 0.25 s |
+| 100 commits written (libgit2's through the index) | 4.4 s | 0.23 s | 0.18 s |
+| A fetch's pack, 200 commits | 0.07 s, 3.0 MB | 0.4 s, 3.7 MB | 0.25 s, 3.0 MB |
+| A clone's pack, everything | 0.9 s, 63 MB | 12.4 s, 86 MB | 6.4 s, 63 MB |
+| That pack taken in | 0.5 s | 2.4 s | 0.7 s |
+| Most memory the process held | 0.43 GB | 1.5 GB | 0.28 GB |
 
 In Kuraa's own repository, source code edited a line at a time, a fetch's pack for 200 commits was
-7.9 MB from the git program and 74 MB from isomorphic-git (13 s), and 100 merge bases took 0.18 s
-against 8 s.
+7.9 MB from the git program, 8.0 MB from libgit2 (2.2 s) and 74 MB from isomorphic-git (13 s); 100
+merge bases took 0.18 s, 0.004 s and 8 s.
 
-What it lacks, for this plan:
+**isomorphic-git** falls short of this plan:
 
 - **Packs read whole into memory.** The first object read from a pack reads all of the pack: as much
   memory as the workspace's history is large (66 MB here; a workspace of photographs, gigabytes). Too
-  much for a phone; it needs packs read where the object is.
+  much for a phone.
 - **Packs written whole in memory, without deltas.** For a writing workspace's fetch, a fifth larger: its
   documents are small, and images do not shrink. For a history of edits to large text files, ten times
   larger; for a clone, 1.5 GB held while making 86 MB.
-- **Merge bases forty to two hundred times slower**, and slower as the history grows (0.2 s a merge
-  in the writing workspace).
-- **SHA-1 only**, as thought. Kuraa makes none other; a SHA-256 workspace from elsewhere stays the git
-  program's.
-- **Status** up to twenty-five times slower (half a second in the writing workspace, where git keeps
-  what it knows of the files; about the same in Kuraa's own).
+- **Merge bases forty to two hundred times slower**, and slower as the history grows.
+- **SHA-1 only**, as thought.
+- And it is JavaScript: on a phone without a JIT it would be slower still.
 
-Where it is faster, it starts no process: a commit made of objects took 2 ms in it and 44 ms through
-the git program (several gits started), and a commit's changes 2 ms and 6 ms. Step 2's backend could do as
-well by keeping its writing git running as it keeps its reading one.
+**libgit2** does what the plan asks:
 
-Not yet measured: the same on a phone, where Bare may run JavaScript without a JIT, and libgit2 as the
-alternative (a native library, under Node and Bare through Node-API, with deltas, merge bases and packs
-read where the object is).
+- **As fast as the git program or faster**, with nothing started: merge bases and what a commit
+  changed in a thousandth of the time, history in half. Reading every file a little slower than git's
+  kept-running reader (0.39 s against 0.26 s), each file copied out of the binding.
+- **Packs read where the object is** (mapped, not read whole): 0.26 GB at most, against 0.43 GB for the
+  host with the git program and 1.5 GB for isomorphic-git.
+- **Packs with deltas, as small as git's**, given each object's path, as a fetch knows it (without
+  them, three times larger). Slower to make than git's, which reuses the deltas it has stored and
+  libgit2 works out again: a quarter of a second for a writing workspace's fetch, six seconds for a
+  clone.
+- **Status** up to ten times slower than git's, which looks at files in parallel: a quarter of a second
+  for 2,000 files (about the same as git's in Kuraa's own). The host's file watcher can answer most of what it asks status for.
+- **SHA-256** only as an experimental build option.
+- **Under Bare:** es-git's module, built for Node, loaded in Bare (1.39, on the Mac) as it is, and
+  answered the same, as fast. Its iterators are walked by hand there (`next()`).
+
+**es-git**, the binding, covers only part of what the host asks: it cannot write a blob or a tree of its
+own (only through the index), give a commit's parents, make a pack or take one in; and it is built for
+Android but not iOS. libgit2 does all of these; the binding does not reach them.
+
+Not yet measured: either on a phone.
 
 ### Step 1 · Kuraa makes its own merges (merge version 8)
 

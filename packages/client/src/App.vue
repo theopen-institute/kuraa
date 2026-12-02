@@ -23,6 +23,7 @@ import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
 import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
+import { useWorkspaceTree } from './workspaceTree.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -68,8 +69,6 @@ import * as L from './layout.js';
 import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
-import { followChanges } from './changes.js';
-import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
@@ -826,45 +825,6 @@ function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | nul
 }
 
 /**
- * A file or folder moved, or a folder arranged, shown at once (0093): the file
- * list and the folders' orders as they will be, while the host moves it,
- * commits it and keeps the order; then the host's own list, as after any
- * change (refreshTree). Where it fails, the list as the host has it again, and
- * why (FileActions says). Not where the open document moves with it: the
- * editor follows it once the host has moved it, as before.
- */
-async function movedAtOnce(from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
-  from = from.replace(/\/+$/, '');
-  folder = folder.replace(/\/+$/, '');
-  if (!openPaths().some((open) => open === from || open.startsWith(`${from}/`))) showMoved(from, folder, names);
-  const ok = (await done()) ?? false;
-  if (!ok) await refreshTree();
-  return ok;
-}
-function showMoved(from: string, folder: string, names: string[] | null) {
-  const name = from.slice(from.lastIndexOf('/') + 1);
-  const fromDir = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : '';
-  const to = folder ? `${folder}/${name}` : name;
-  const moved = (p: string) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
-  if (to !== from) {
-    files.value = files.value.map((f) => {
-      const p = moved(f.path);
-      if (p === f.path && !f.of) return f;
-      return { ...f, path: p, ...(f.of ? { of: moved(f.of) } : {}) };
-    });
-  }
-  const next: Record<string, string[]> = {};
-  // A folder's own order, and those of the folders in it, go with it.
-  for (const [k, v] of Object.entries(orders.value)) next[to !== from ? moved(k) : k] = v;
-  if (fromDir !== folder && next[fromDir]) next[fromDir] = next[fromDir].filter((n) => n !== name);
-  if (names) next[folder] = names;
-  else if (next[folder] && !next[folder].includes(name)) next[folder] = [...next[folder], name];
-  orders.value = next;
-  // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
-  treeShown = ++treeAsked;
-}
-
-/**
  * New documents with no file yet (0097), by path: open in the editor, their
  * room empty, their file made by the host when there is first something in
  * them. One left untouched is never written. Gone from here once the file list
@@ -905,14 +865,6 @@ function openDocumentSettings(next: string) {
   view(null);
   openSettings('document');
 }
-
-// Refreshes overlap (a file made here, work arriving from another device): an
-// answer is shown only if no later one has been, and only for the workspace
-// still open. A move shown at once (showMoved) counts as a later one: an answer
-// asked before it would put back the order it changed (the next key on the
-// moved row then working from that), and the move's own refresh follows it.
-let treeAsked = 0;
-let treeShown = 0;
 
 /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
 const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
@@ -961,93 +913,29 @@ function imagesPicked() {
   if (files.length) void addFiles(imagesFolder, files);
 }
 
-/** The panes as kept from before (0178), until the file list has said whether their files are still there. */
-let restored = false;
-async function refreshTree(selectPath?: string | null) {
-  const asked = api.value;
-  const from = path.value;
-  const n = ++treeAsked;
-  try {
-    const [ws, tree] = await Promise.all([asked.workspace(), asked.tree()]);
-    if (asked !== api.value) return;
-    if (n > treeShown) {
-      treeShown = n;
-      const before = new Set(files.value.map((f) => f.path));
-      workspace.value = ws;
-      files.value = tree.files;
-      folderMarks.value = tree.folders ?? [];
-      orders.value = tree.orders ?? {};
-      error.value = null;
-      // Tabs of files gone close (0178): those kept from before, whose files may have gone since (deleted, renamed,
-      // on another device or while the page was away); and those not shown, whose files went since the list before.
-      // A file shown is told of by its editor, which follows it where it went (followGone). Nothing left open is a
-      // blank page (0097), not a main pane with nothing in it (0136).
-      const now = new Set(tree.files.map((f) => f.path));
-      const shown = new Set(openPaths());
-      const kept = restored;
-      restored = false;
-      settleCutOff(now, shown);
-      // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
-      // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
-      // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
-      const moving = (p: string) => [...renaming].some((m) => p === m.from || p.startsWith(`${m.from}/`));
-      layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !drafts.value.has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
-      // Which features are on may have come with the files (a merge): asked again.
-      void fh.load();
-    }
-    // Only if nothing else was opened meanwhile: a late answer does not take the person back to what they left (0134).
-    if (selectPath && path.value === from) select(selectPath);
-  } catch (e) {
-    if (asked === api.value) fail(e);
-  }
-}
-
-watch([api, editingSettings, ready], () => {
-  if (!editingSettings.value && ready.value) void refreshTree();
-}, { immediate: true });
-
-// The workspace's change feed (0204): the host says when its files change, to this page whatever it shows (a
-// document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
-// after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
-// drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
-/** Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's key). */
-const shownDrawn = shallowRef(new Map<string, number>());
-/** Paths said to have changed since the list was last asked for; null: any may have. */
-let changedSince: Set<string> | null = new Set();
-let treeTimer: ReturnType<typeof setTimeout> | undefined;
-function treeSoon(paths: string[] | null = []) {
-  if (!paths) changedSince = null;
-  else if (changedSince) for (const p of paths) changedSince.add(p);
-  clearTimeout(treeTimer);
-  treeTimer = setTimeout(() => {
-    const changed = changedSince;
-    changedSince = new Set();
-    const shown = openPaths().filter((p) => shownAt(p) && (!changed || changed.has(p)));
-    if (shown.length) {
-      const next = new Map(shownDrawn.value);
-      for (const p of shown) next.set(p, (next.get(p) ?? 0) + 1);
-      shownDrawn.value = next;
-    }
-    if (!editingSettings.value && ready.value) void refreshTree();
-  }, 150);
-}
-onBeforeUnmount(() => clearTimeout(treeTimer));
-watch([api, ready], ([a, isReady], _was, onCleanup) => {
-  if (!isReady) return;
-  const host = a;
-  onCleanup(followChanges(() => host.changesSocket(), {
-    files: (paths) => treeSoon(paths),
-    // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
-    ready: (first) => {
-      treeSoon(first ? [] : null);
-      if (!first) void you.load();
-    },
-    // Your settings, changed here or on another computer of yours (0205).
-    you: () => void you.load(),
-    // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
-    deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
-  }));
-}, { immediate: true });
+// The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
+// answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
+const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWorkspaceTree({
+  api,
+  ready,
+  editingSettings,
+  workspace,
+  files,
+  folderMarks,
+  orders,
+  error,
+  fail,
+  layout,
+  path: () => path.value,
+  openPaths: () => openPaths(),
+  select: (p) => select(p),
+  isDraft: (p) => drafts.value.has(p),
+  renaming: () => renaming,
+  settleCutOff: (now, shown) => settleCutOff(now, shown),
+  shownAt: (p) => shownAt(p),
+  loadFeatures: () => fh.load(),
+  loadYou: () => you.load(),
+});
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
 // (workspaceSync.ts).
@@ -1292,7 +1180,7 @@ watch(api, () => {
   }
   layout.value = kept;
   layoutOf = key;
-  restored = true;
+  layoutRestored();
   tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
 }, { immediate: true });
 /**

@@ -24,6 +24,8 @@ export interface IntegratorPort {
   rooms(): RoomTable;
   checkOutside(rec: RoomRecord): Promise<void>;
   makeWayForOwn(head: string | null, next: string): Promise<void>;
+  /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
+  showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
   /** The workspace's bibliography, where it is at the top, moved into .kuraa (0195). */
   moveBibliography(): Promise<void>;
 }
@@ -169,6 +171,8 @@ export class Integrator {
       }
       const r = await this.host.git.fastForward(outcome.commit);
       if (!r.ok) throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
+      // And a path it gave up that a space holds, the space's (a space brought in before the change that moved its file).
+      await this.port.showWhatOwnGaveUp(head, outcome.commit);
       for (const rec of members) {
         // Git's change to the file, not an outside edit: seen, and left to the device that leads the room.
         const abs = this.host.resolvePath(rec.path);

@@ -193,6 +193,37 @@ export class SpaceMoves {
    * room closed and its people sent there: nothing written for a space's readers is lost, nor ever written into the
    * file everyone reads, nor committed for them (0066). Call inside serial().
    */
+  /**
+   * The other way round (0066): a path the workspace's own branch gives up (taken out of it, as when someone moves a
+   * file to fewer readers on another device) that a space holds. Where the space came first, its file stayed the
+   * workspace's then (spaces.ts, refresh: the own branch's wins) and was never written; now it is the space's: the
+   * index made again, and its file written where the workspace's was. Called once `next` is checked out.
+   */
+  async showWhatOwnGaveUp(head: string | null, next: string): Promise<void> {
+    if (!head || !this.host.spaces) return;
+    const from = await this.host.git.treeAt(head);
+    const to = await this.host.git.treeAt(next);
+    const gone = to ? (await this.host.git.changes(from, to).catch(() => [])).filter((c) => c.old && !c.new).map((c) => c.path) : [];
+    if (!gone.length) return;
+    await this.host.spaces.refresh(await this.host.branchName());
+    const held = new Map(this.host.spaces.entries());
+    let shown = false;
+    for (const path of gone) {
+      const space = held.get(path);
+      const ref = space ? this.host.spaces.refOf(space) : null;
+      if (!ref) continue;
+      const [entry] = await this.host.git.list(ref, { paths: [path], mayFail: true });
+      // A plain file only, as bringSpace writes them (a link or a submodule is never written from a space).
+      if (!entry || (entry.mode !== '100644' && entry.mode !== '100755')) continue;
+      const abs = this.host.resolvePath(path);
+      if (present(abs)) continue;
+      await mkdir(dirname(abs), { recursive: true });
+      await writeAtomic(abs, await this.host.git.read(entry.oid), { executable: entry.mode === '100755' });
+      shown = true;
+    }
+    if (shown) this.host.filesChanged(null, { rooms: true });
+  }
+
   async makeWayForOwn(head: string | null, next: string): Promise<void> {
     if (!this.host.spaces?.entries().length) return;
     const from = head ? await this.host.git.treeAt(head) : null;

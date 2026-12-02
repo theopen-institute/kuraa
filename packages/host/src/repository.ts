@@ -297,11 +297,35 @@ export interface Repository {
 
   fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult>;
   push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult>;
-  /** Let another device fetch over `stream` (upload-pack, protocol v0): none of the refs under `hidden`. */
+  /**
+   * A pack of what the commits `want` hold that the commits `have` do not (packs.ts, 0227): objects stored as deltas
+   * against each other where smaller, never against one not in it. Each `have` must be here.
+   */
+  packFor(want: string[], have: string[]): Promise<Buffer>;
+  /** A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). */
+  takePack(chunks: AsyncIterable<Uint8Array>): Promise<void>;
+  /** A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole (quarantine.ts). */
+  quarantine(): Promise<Quarantine>;
+  /** git's housekeeping where it is due (packs gathered into one, loose objects packed), as a fetch does after it brings objects. */
+  tidy(): Promise<void>;
+  /**
+   * A pack's objects (`ids`, as its index lists them) stored here each as its own (loose), as git's fetch keeps a small
+   * one (quarantine.ts): the pack is in `from`, a quarantine of this repository's.
+   */
+  unpack(packFile: string, ids: string[], from: Repository): Promise<void>;
   /** Serve a device's fetch over `stream` (upload-pack, protocol v0, `hidden` refs not offered): settles when it ends. */
   serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void>;
   /** git's smart HTTP, for one request (http-backend): pushes run the hooks in `hooks`. */
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served;
+}
+
+/** Objects taken in, held apart until checked (quarantine.ts): its repository, then the objects kept among the workspace's, or dropped. */
+export interface Quarantine {
+  readonly repo: Repository;
+  /** Its objects moved among the workspace's, and it is done. */
+  keep(): Promise<void>;
+  /** It and every object in it taken away. */
+  drop(): Promise<void>;
 }
 
 /** What a repository cannot do here (a phone's git has no network program, say). */

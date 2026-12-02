@@ -2,17 +2,20 @@
 // question asked as the host asked it before, the same commands with the same flags,
 // so nothing changes but where they are said. Objects named by id are read through
 // one git that keeps running (`cat-file --batch`), not a git started for each.
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { libgit, libgitError } from '@kuraa/git-native';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Duplex } from 'node:stream';
 import { devNull } from 'node:os';
 import { Git, gitEnv, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
+import { LibgitRepository } from './repositoryLibgit.js';
 import {
   parseCommit, type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
-  type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
+  type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
+import { quarantineOf } from './quarantine.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -773,6 +776,54 @@ export class ProgramRepository implements Repository {
     return this.network(['push', '--porcelain', remote, ...refspecs], o);
   }
 
+  async packFor(want: string[], have: string[]): Promise<Buffer> {
+    // --revs: what the wants reach, less what the haves do; no thin pack (a delta's base always in it).
+    const input = `${[...want, ...have.map((h) => `^${h}`)].join('\n')}\n`;
+    return (await this.git.run(['pack-objects', '--revs', '--stdout', '--delta-base-offset', '-q'], { input })).bytes;
+  }
+
+  async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {
+    const child = this.git.start(['index-pack', '--stdin']);
+    let said = '';
+    child.stderr.on('data', (d: Buffer) => (said += d.toString()));
+    child.stdout.resume();
+    const done = new Promise<number | null>((ok, fail) => {
+      child.on('error', fail);
+      child.on('close', ok);
+    });
+    // It may stop reading (a pack it refuses): what is left is not written.
+    child.stdin.on('error', () => undefined);
+    try {
+      for await (const chunk of chunks) {
+        if (!child.stdin.write(chunk)) await new Promise<void>((ok) => child.stdin.once('drain', ok).once('close', ok));
+        if (child.stdin.destroyed) break;
+      }
+      child.stdin.end();
+    } catch (e) {
+      // Stopped, and waited for: it writes nothing more where the pack was to go once this says it failed.
+      child.kill();
+      await done.catch(() => undefined);
+      throw e;
+    }
+    const code = await done;
+    if (code !== 0) throw new Error(`git index-pack refused the pack: ${said.trim()}`);
+  }
+
+  quarantine(): Promise<Quarantine> {
+    return quarantineOf(this, (dir) => ProgramRepository.at(dir));
+  }
+
+  async unpack(packFile: string): Promise<void> {
+    // Its delta bases all in it (no thin packs): unpack-objects needs nothing else.
+    await this.git.run(['unpack-objects', '-q'], { input: await readFile(packFile) });
+  }
+
+  async tidy(): Promise<void> {
+    // As git fetch does when it is done: only where due, and in the background or not as the settings say (a
+    // server's, 0099: not).
+    await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true });
+  }
+
   serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
     const child = spawnGit([...uploadPackArgs(o.hidden), 'upload-pack', '--strict', '--timeout=600', join(this.dir, '.git')], { env: uploadPackEnv(), detached: false });
     child.stderr.resume();
@@ -795,7 +846,15 @@ export class ProgramRepository implements Repository {
   }
 }
 
-/** The repository a host or a tool works in, through the git program: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). */
+/**
+ * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
+ * the git program, or libgit2 in this process where KURAA_GIT=libgit2 (0221, step 3), the git program then asked
+ * for what libgit2 is not.
+ */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  return ProgramRepository.at(dir, env);
+  const program = ProgramRepository.at(dir, env);
+  if (process.env.KURAA_GIT !== 'libgit2') return program;
+  const lg = libgit();
+  if (!lg) throw new Error(`KURAA_GIT=libgit2, but libgit2 is not here: ${libgitError()}`);
+  return new LibgitRepository(lg, dir, env, program);
 }

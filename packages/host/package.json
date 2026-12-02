@@ -13,6 +13,7 @@
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/features": "workspace:*",
     "@kuraa/formats": "workspace:*",
+    "@kuraa/git-native": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-components": "workspace:*",
     "@kuraa/run-kit": "workspace:*",

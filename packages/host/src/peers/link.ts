@@ -216,6 +216,11 @@ export type ControlMessage =
       digest: string;
       /** Its branches: name → commit (a device fetches only when it lacks one). */
       heads?: Record<string, string>;
+      /**
+       * That it serves packs of its own (packs.ts, 0227: `kuraa-pack` streams), as well as `git upload-pack`: a device
+       * that fetches by packs may fetch from it so. Only to a device it is paired with.
+       */
+      packs?: number;
       /** The tips of the spaces the receiving device's person may read (`<id>/<branch>` → commit), 0066. */
       spaces?: Record<string, string>;
       /** The run outputs it has, its own and other members' (peers/outputs.ts): device key → commit. Only to a device it is paired with. */

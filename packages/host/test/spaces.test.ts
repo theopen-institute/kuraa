@@ -207,6 +207,35 @@ describe('a space’s files', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
+  it('moved to fewer readers on another device are theirs here whichever comes first, the space or the move on the workspace’s own branch (0066)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n');
+    const ref = spaceRef(dir);
+    const id = /^refs\/spaces\/([0-9a-f]+)\//.exec(ref)![1]!;
+    // Another device moved notes.md to fewer readers: into the space, and out of the workspace's own branch.
+    const index = join(temp('index'), 'index');
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    execFileSync('git', ['read-tree', ref], { cwd: dir, env });
+    execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${git(dir, 'rev-parse', 'HEAD:notes.md')},notes.md`], { cwd: dir, env });
+    const tree = execFileSync('git', ['write-tree'], { cwd: dir, env, encoding: 'utf8' }).trim();
+    git(dir, 'update-ref', 'refs/test/space', git(dir, 'commit-tree', tree, '-p', ref, '-m', 'Moved here'));
+    const elsewhere = temp('elsewhere');
+    git(elsewhere, 'clone', '-q', dir, '.');
+    git(elsewhere, 'rm', '-q', 'notes.md');
+    git(elsewhere, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '-m', 'Moved to fewer readers');
+    git(dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
+    // (Who may change what is not what this is about: the gate set aside.)
+    h.host.gate = null;
+    // The space first (found by peers' tests fetching by packs, which are quick enough to bring it alone): notes.md is
+    // still the workspace's then. Then the move on the branch: now it is the space's, its file where it was.
+    await h.host.serial(() => h.host.bringSpace(id, 'main', 'refs/test/space'));
+    expect(h.host.spaceOf('notes.md')).toBeNull();
+    await h.host.serial(() => h.host.integrate('refs/remotes/elsewhere/main'));
+    expect(h.host.spaceOf('notes.md')).toBe(id);
+    expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe(NOTES);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
   it('edited outside the app are committed into their space before another device’s work there is written over them (0037)', async () => {
     const { h, dir } = await workspace();
     await make(h, 'plans/party.md', '# Party\n\nThe surprise is on Friday.\n');

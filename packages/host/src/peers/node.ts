@@ -414,6 +414,10 @@ export class PeerNode {
       can: (device, cap) => this.can(device, cap),
       hintsFrom: (device) => this.access.hintsFrom(device),
       hiddenRefs: (device) => this.access.hiddenRefs(device),
+      linkTo: async (remote) => {
+        const member = (await this.identity.remotes()).find((m) => m.name === remote);
+        return member ? this.links.get(member.key) : undefined;
+      },
     }, o.maxFetchBytes);
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -1310,6 +1314,9 @@ export class PeerNode {
     await this.hintsStore.flush();
     for (const t of this.dialling.values()) clearTimeout(t);
     for (const link of this.links.values()) link.close();
+    // Fetches under way end with their links: waited for, so none goes on writing (a pack taken in, its quarantine
+    // taken away) once this device is closed.
+    await this.transfer.settled();
     await this.net.release();
     await this.swarm?.destroy();
     await this.bridge.close();

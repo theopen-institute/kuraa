@@ -6,7 +6,9 @@
 import { statfs } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
 import { gitPath } from '../git.js';
-import type { Repository } from '../repository.js';
+import { NotHere, type Repository } from '../repository.js';
+import { LibgitRepository } from '../repositoryLibgit.js';
+import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
@@ -46,6 +48,8 @@ export interface TransferContext {
   can(device: string, cap: Capability): boolean;
   hintsFrom(device: string): boolean;
   hiddenRefs(device: string): string[];
+  /** The link to a paired device, by its remote's name. */
+  linkTo(remote: string): Promise<PeerLink | undefined>;
 }
 
 export class GitTransfer {
@@ -61,18 +65,27 @@ export class GitTransfer {
     return Math.max(0, Math.min(this.maxFetchBytes, this.freeBytes - MIN_FREE_BYTES));
   }
 
-  /** Let a paired device fetch: `git upload-pack`, nothing that writes; no space its person may not read (0066). */
+  /**
+   * Let a paired device fetch: `git upload-pack`, or a pack of Kuraa's own (packs.ts, 0227); nothing that writes; no
+   * space its person may not read (0066).
+   */
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     // Not for a device out since it was let in (isOut), while it is let go of.
-    if (!link.accepted || this.ctx.isOut(link.key) || service !== 'git-upload-pack') return void stream.destroy();
+    if (!link.accepted || this.ctx.isOut(link.key) || (service !== 'git-upload-pack' && service !== PACK_SERVICE)) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
     // Protocol v0 whatever the device asks for (uploadPackArgs): its GIT_PROTOCOL is not passed on.
     void protocol;
     this.uploads.set(link.key, running + 1);
-    // Protocol v0, the refs it may not fetch hidden, and fetching by id refused (repositoryProgram.ts, uploadPackArgs).
-    void this.ctx.git().serveFetch(stream, { hidden: this.ctx.hiddenRefs(link.key) }).finally(() => {
+    // A pack of Kuraa's own (packs.ts): the refs it may not fetch hidden as git hides them, nothing they alone reach
+    // sent. Else git's: protocol v0, the refs hidden, fetching by id refused (repositoryProgram.ts, uploadPackArgs).
+    const serving = service === PACK_SERVICE
+      ? servePack(this.ctx.git(), stream, { hidden: this.ctx.hiddenRefs(link.key) })
+      : this.ctx.git().serveFetch(stream, { hidden: this.ctx.hiddenRefs(link.key) });
+    void serving.catch((e: Error) => {
+      if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
+    }).finally(() => {
       const left = (this.uploads.get(link.key) ?? 1) - 1;
       if (left > 0) this.uploads.set(link.key, left);
       else this.uploads.delete(link.key);
@@ -178,19 +191,44 @@ export class GitTransfer {
       return false;
     }
     this.lowOnSpace = false;
-    // Every object checked as git checks what it is handed where asked (0136; repositoryProgram.ts, CHECK_OBJECTS).
-    const r = await this.ctx.git().fetch(remote, refspecs, {
-      checkObjects: true,
-      env: { PATH: gitPath(this.ctx.binDir()) },
-      ...(progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 }),
-    });
+    const timing = progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 };
+    const link = await this.packLink(remote);
+    // Every object checked as git checks what it is handed where asked (0136): by git (repositoryProgram.ts,
+    // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
+    const r = link
+      ? await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing })
+      : await this.ctx.git().fetch(remote, refspecs, { checkObjects: true, env: { PATH: gitPath(this.ctx.binDir()) }, ...timing }).catch((e: Error) => {
+        if (e instanceof NotHere) return { ok: false, said: `this device fetches only by packs, which ${remote} does not serve: update kuraa there` };
+        throw e;
+      });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
     if (r.ok) this.lastFetch = Date.now();
     return r.ok;
   }
 
+  /**
+   * The link to fetch from a device over by packs of Kuraa's own (packs.ts), or null for git's fetch: where the device
+   * serves them, and this one fetches so (KURAA_PEER_PACKS=1), or must (its git cannot fetch: a phone's).
+   */
+  private async packLink(remote: string): Promise<PeerLink | null> {
+    const link = await this.ctx.linkTo(remote);
+    if (!link?.accepted || link.hello?.packs !== 1) return null;
+    return process.env.KURAA_PEER_PACKS === '1' || !this.gitFetches() ? link : null;
+  }
+
+  /** Whether this device's git fetches (the git program), or only takes packs (libgit2 alone: a phone). */
+  private gitFetches(): boolean {
+    const git = this.ctx.git();
+    return !(git instanceof LibgitRepository) || git.program !== null;
+  }
+
   /** The node is closing: no more saying how it stands. */
   close(): void {
     clearInterval(this.healthTimer);
+  }
+
+  /** Once every fetch under way has ended (the node closing waits for them, its links closed). */
+  async settled(): Promise<void> {
+    await Promise.allSettled([...this.fetches.values()]);
   }
 }

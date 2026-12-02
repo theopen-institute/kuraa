@@ -75,6 +75,8 @@ export class Hellos {
       rooms: ROOM_PROTOCOL,
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
       ...(paired ? { heads: same?.heads ?? (await this.ctx.heads()) } : {}),
+      // That it serves packs of its own (packs.ts, 0227).
+      ...(paired ? { packs: 1 } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
       ...(paired ? { outputs: same?.outputs ?? (await outputRefs(this.ctx.git())) } : {}),

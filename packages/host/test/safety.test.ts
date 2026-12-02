@@ -18,6 +18,15 @@ import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type 
 import { isHiddenPath } from '../src/host.js';
 import syncGit from '@kuraa/sync-git';
 import { ProgramRepository } from '../src/repositoryProgram.js';
+import { LibgitRepository } from '../src/repositoryLibgit.js';
+import type { Repository } from '../src/repository.js';
+
+/** The git program behind a host's repository: its own, or (KURAA_GIT=libgit2) the one libgit2 asks for the rest. */
+function programOf(repo: Repository): ProgramRepository {
+  const program = repo instanceof LibgitRepository ? repo.program : repo;
+  if (!(program instanceof ProgramRepository)) throw new Error('This host has no git program');
+  return program;
+}
 
 const NOTES = `---
 title: Field notes
@@ -201,7 +210,7 @@ describe('host safety', () => {
     writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged before.\n');
     await start({ ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 });
     // Every git the repository runs, or starts to keep running (repositoryProgram.ts).
-    const program = (running.host.git as ProgramRepository).git as unknown as {
+    const program = programOf(running.host.git).git as unknown as {
       run: (args: string[], o?: object) => Promise<unknown>;
       start: (args: string[]) => unknown;
     };
@@ -523,8 +532,8 @@ describe('host safety', () => {
     // One staged another way (by hand, or come with someone's commit): still not looked into.
     git(dir, 'add', 'taken');
     expect(links(dir)).toHaveLength(1);
-    await (running.host.git as ProgramRepository).git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
-    await (running.host.git as ProgramRepository).git.run(['diff', 'HEAD', '--name-only']);
+    await programOf(running.host.git).git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']);
+    await programOf(running.host.git).git.run(['diff', 'HEAD', '--name-only']);
     await running.host.git.stage(['.']);
     await running.host.git.stage(['taken']);
     expect(existsSync(ran)).toBe(false);

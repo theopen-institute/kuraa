@@ -5,7 +5,7 @@
 // approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
-import { recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { identityId, incept, keyFromSecret, newBox, newKey, openBox, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
 import { makeBrowserStorage } from '@kuraa/feature-kit/storage';
 import { TAB_KEYS, openKeys } from './present.js';
@@ -308,23 +308,12 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
 // new recovery key and present key are made, and the server is given the identity's log and what they sign. An
 // identity the server kept before (0170) leaves it so.
 
-/** A recovery key's line: whose identity, the key, the identity's log. */
-function readLine(text: string): { name: string; secretKey: string; events: KeyEvent[] } {
-  const m = /^kuraa-recovery:([A-Za-z0-9_-]+)$/.exec(text.trim());
-  if (!m) throw new Error('Your recovery key starts with kuraa-recovery:');
-  try {
-    const v = JSON.parse(atob(m[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { name?: unknown; secretKey?: unknown; events?: unknown };
-    if (typeof v.name === 'string' && typeof v.secretKey === 'string' && Array.isArray(v.events) && v.events.length) return { name: v.name, secretKey: v.secretKey, events: v.events as KeyEvent[] };
-  } catch { /* below */ }
-  throw new Error('This recovery key is damaged');
-}
-
 function recover(o: { heading?: string; about?: string } = {}): void {
   const err = errorLine();
   const line = el('textarea', { id: 'line', placeholder: 'kuraa-recovery:…', spellcheck: false, dataset: { testid: 'auth-recovery-line' } });
   const go = button('Continue', () => undefined, { primary: true, testid: 'auth-recover-continue' });
   go.onclick = busy(go, err, async () => {
-    const was = readLine(line.value);
+    const was = parseRecoveryLine(line.value);
     const key = await keyFromSecret(was.secretKey);
     const id = await identityId(was.events[0] as Extract<KeyEvent, { t: 'icp' }>);
     const { seatKey } = await call<{ seatKey: string }>('/recover/seat', { id });

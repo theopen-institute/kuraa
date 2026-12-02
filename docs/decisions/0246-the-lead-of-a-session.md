@@ -8,7 +8,7 @@
 > [0226](0226-what-the-audit-found-next.md), *Not done*). Rooms are shared only between devices of the same room
 > protocol (2, said in `hello`); no `PROTOCOL` bump.
 
-**Status: proposed.** Nothing built. The audit found that room leadership is worked out from each device's own
+**Status: proposed; step 1 built.** The audit found that room leadership is worked out from each device's own
 connections. The owner chose the way out: the leader is worked out over the union of what the devices of a session
 see, so that every device in it agrees on one leader even where they do not all see each other; and when the leader
 writes nothing, another device takes over.
@@ -90,7 +90,7 @@ Each device in a session says which of the session's devices it is linked to, an
 ## The lead handed on
 
 - **The holder leaving** (no one in the room here any more, after `dropMs`; the host stopping) writes and commits as
-  now, then names the next: the first by rank of the writers with it. It says `lead { to, base, sv }`, passed through
+  now, then names the next: the first by rank of the writers with it. It says `lead { to, base, at }`, passed through
   the session, then leaves. The one named takes the lead over on that commit, as `takeOver` does now. The others know
   the holder by its view.
 - **The one named not reached** (gone too, or apart): no one holds the lead where it was meant to go. After `rejoinMs`
@@ -113,9 +113,9 @@ Each device in a session says which of the session's devices it is linked to, an
   on whether to wait or to fork: a fork is a new id, which meets the other in git.
 - **Lost** means a room's text written over a file holding a change the room does not. Two rules close it:
   - **A commit the lead is built on is one the room holds.** Every `base`, `lead` and `close` says how far the room's
-    edits went when the commit was made or brought in (`sv`); the holder always knows it (its room's state vector as
-    it committed, or as it brought the commit in). A device keeps a base only once its own room's state covers that
-    `sv`, and takes the lead over on the newest base it so holds. A base whose edits are on their way is kept once
+    edits went when the commit was made or brought in (`at`: the holder's room's state vector then, which it always
+    knows; not `sv`, which says the commit holds the text exactly as it was there, and is said only where it does). A
+    device holds a base only once its own room's state covers that `at`, and takes the lead over on the newest base it so holds. A base whose edits are on their way is kept once
     they come; one apart from them never is, and the base before it is used: what the file has beyond that is brought
     in, merged as an outside change with the room, which holds the same change already, so it shows once.
   - **Moving to another session** (0077's meeting) stays as it is: only once the other session holds the last commit
@@ -222,9 +222,14 @@ About 1,200 lines with the tests: rooms.ts rewritten in its leadership half (som
 of its own for the rule (leadership.ts, some 250, no I/O), room-sessions.ts and saving.ts a little (the `sv` of every
 base, handing on without a commit, `stallMs`), `hello` one field. Each step merged alone:
 
-1. **A base is one the room holds**: every `base`, `close` and handover says `sv`; a device keeps a base only once its
-   room covers it; bases passed on to every device of the session. Small, and right under either rule; the held-back
-   test with it. Run with the seed-77 test several times, since it may be what that test found.
+1. **A base is one the room holds** (*built*): every `base` and `close` (a handover is a `base`) says `at`, the room's
+   state vector as it held the commit; a device holds a base only once its room covers it (`basesAt`, `holdsBase`), and
+   builds on, and says it is based on, only one it holds (`heldBase`, `takeOver`). A device of an earlier version
+   says no `at`, and its bases are taken as before. Bases are still told only to devices linked to the one saying
+   them; passing them on through the session is step 2's. Shown by *a commit said to be held before the edits that
+   hold it arrive* (sessions.test.ts): the leader's edits to the other device held back while it brings in a commit,
+   then the leader leaves. Before, the other built on that commit and its room's text, written over the file, took the
+   commit's change away; now it builds on the one before (after `LEAD_WAIT_MS`), and the change comes in once.
 2. **The lead held and known across the session**: views, who is with whom, the holder kept until it hands on, the
    next by the session's order, forks by those together, meeting by session id, room protocol 2 in `hello`; the model
    test; the cases of partial links, the middle leaving, a holder missed, a made key, an older device.

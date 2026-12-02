@@ -160,7 +160,7 @@ export class RoomLife {
         await this.port.writeOwn(rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
       }
       if (!rec.dirty) rec.state = null;
-      this.host.peers?.rooms.left(key, rec.baseCommit);
+      this.host.peers?.rooms.left(key, rec.baseCommit, vectorOf(state));
       if (rec.releasing && !this.port.relay().clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
       else {
         if (rec.dirty) await this.port.saveUnsaved(rec);

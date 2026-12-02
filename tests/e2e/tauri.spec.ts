@@ -202,6 +202,53 @@ test('closing the window quits, saying so, with the last edits saved (0131)', as
   expect(git(dir, 'show', 'HEAD:notes.md')).toContain('Typed just before closing.');
 });
 
+test('kept in the menu bar, closing the window hides it: the hub runs on, at the port and code it keeps, and Quit still saves (0244)', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
+  const dir = makeRepo();
+  const timings = { flushMs: 300, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 };
+  const hubOf = async (app: Launched) => new URL(await app.url()).port;
+  const kept = () => JSON.parse(readFileSync(join(data, 'hub-address.json'), 'utf8')) as { port: number; token: string };
+  let app = await launchTauri({ args: ['--open', dir], timings, data });
+  let port: string;
+  try {
+    await openNotes(app);
+    // The hub's address, kept with the app's data: the port the window shows it at, and a code for this user alone.
+    port = await hubOf(app);
+    expect(String(kept().port)).toBe(port);
+    await app.menu('keep');
+    expect(JSON.parse(readFileSync(join(data, 'menu-bar.json'), 'utf8'))).toEqual({ keep: true });
+    await typeAtEnd(app, 'Light rain', ' Typed before the window closed.');
+    await expect.poll(() => read(dir), { timeout: 10_000 }).toContain('Typed before the window closed.');
+    // The close button: the window hidden, the app and its hub running on (not quitting, nothing said of closing).
+    await app.closeWindow();
+    await new Promise((done) => setTimeout(done, 1500));
+    expect(app.process.exitCode).toBeNull();
+    expect(app.output()).not.toContain('[tauri] closing');
+    const res = await fetch(`http://127.0.0.1:${port}/hub/api/workspaces`, { headers: { authorization: `Bearer ${kept().token}` } });
+    expect(res.status).toBe(200);
+    // Not committed yet: Quit commits it, as ever.
+    expect(git(dir, 'show', 'HEAD:notes.md')).not.toContain('Typed before the window closed.');
+  } finally {
+    await app.quit();
+  }
+  expect(git(dir, 'show', 'HEAD:notes.md')).toContain('Typed before the window closed.');
+
+  // Started again: the same port and code; still kept. Kept no longer, closing the window quits once more.
+  const { token } = kept();
+  app = await launchTauri({ args: ['--open', dir], timings, data });
+  try {
+    await openNotes(app);
+    expect(await hubOf(app)).toBe(port);
+    expect(kept()).toEqual({ port: Number(port), token });
+    await app.menu('keep');
+    expect(JSON.parse(readFileSync(join(data, 'menu-bar.json'), 'utf8'))).toEqual({ keep: false });
+    await app.close();
+  } finally {
+    await app.quit();
+  }
+  expect(app.output()).toContain('[tauri] closing: the window says so');
+});
+
 test('joins a shared host without starting one, showing its own pages', async () => {
   const dir = makeRepo();
   const host: RunningHost = await startHost({ features: standardFeatures, dir, port: 0, host: '127.0.0.1', staticDir: join(ROOT, 'apps/web/dist'), timings: TIMINGS });

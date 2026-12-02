@@ -22,6 +22,19 @@ pub mod menu {
     pub const ZOOM_OUT: &str = "Zoom Out";
 }
 
+/// Kept in the menu bar (0244): on a Mac its menu bar, elsewhere the system tray (Windows: the notification area).
+pub mod tray {
+    pub const KEEP: &str = if cfg!(target_os = "macos") { "Keep Kuraa in the Menu Bar" } else { "Keep Kuraa in the System Tray" };
+    pub const TOOLTIP: &str = "Kuraa";
+    pub const OPEN: &str = "Open Kuraa";
+    pub const OPEN_BROWSER: &str = "Open in Browser";
+    pub const AT_LOGIN: &str = "Open at Login";
+    pub const RESTART_TO_UPDATE: &str = "Restart to Update";
+    pub const QUIT: &str = "Quit Kuraa";
+    pub const BROWSER_FAILED: &str = "Could not open your workspaces in a browser";
+    pub const LOGIN_FAILED: &str = "Could not change whether Kuraa opens at login";
+}
+
 pub mod updates {
     pub const TITLE: &str = "Updates";
     pub fn not_installed(why: &str) -> String {

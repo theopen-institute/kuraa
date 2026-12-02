@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { promisify } from 'node:util';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -578,6 +578,39 @@ describe('host safety', () => {
     a.write(insertAt(a.read(), 'Edited', 'Again '));
     await sleep(500);
     expect(existsSync(join(dir, 'drafts'))).toBe(false);
+  });
+
+  it('a room whose folder is renamed outside the app follows it, with its edits; one whose folder is deleted keeps them beside, never failing to save', async () => {
+    mkdirSync(join(dir, 'drafts'));
+    mkdirSync(join(dir, 'old'));
+    writeFileSync(join(dir, 'drafts', 'a.md'), '# A\n');
+    writeFileSync(join(dir, 'old', 'b.md'), '# B\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Drafts');
+    await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000 });
+    const a = await connect('drafts/a.md');
+    const b = await connect('old/b.md');
+    const recA = record('drafts/a.md');
+    const recB = record('old/b.md');
+    a.write(insertAt(a.read(), 'A', 'Edited '));
+    b.write(insertAt(b.read(), 'B', 'Edited '));
+    await until(() => recA.dirty && recB.dirty, 15_000, 'the edits at the host');
+    // Renamed in another program (the watcher, on macOS, says only the folder): where it went, with what the room held.
+    renameSync(join(dir, 'drafts'), join(dir, 'renamed'));
+    await running.host.commitRoom(recA).catch(() => undefined);
+    await until(() => a.messages.some((m) => m.type === 'gone' && m.to === 'renamed/a.md'), 15_000, 'its people sent where it went');
+    expect(file('renamed/a.md')).toBe('# Edited A\n');
+    // Deleted: what the room held kept in the nearest folder still there.
+    rmSync(join(dir, 'old'), { recursive: true });
+    await running.host.commitRoom(recB).catch(() => undefined);
+    await until(() => b.messages.some((m) => m.type === 'gone' && m.to === 'b.unsaved.md'), 15_000, 'its people sent to what it held');
+    expect(file('b.unsaved.md')).toBe('# Edited B\n');
+    // Neither room open, failing, or making its old folder again.
+    expect(running.host.openRooms().map((r) => r.path)).toEqual([]);
+    await sleep(300);
+    for (const c of [a, b]) expect(c.messages.some((m) => m.type === 'save-status' && m.state === 'failing')).toBe(false);
+    expect(existsSync(join(dir, 'drafts'))).toBe(false);
+    expect(existsSync(join(dir, 'old'))).toBe(false);
   });
 
   it('sets nothing going once it is stopping: an edit coming as it stops writes and commits nothing after, nor keeps the process alive', async () => {

@@ -1426,6 +1426,8 @@ export class Host {
       this.saveFailed(rec, e);
       throw e;
     }
+    // Its folder renamed or deleted outside the app: the file is gone, not to be made again there (folderGone).
+    if (!disk && !rec.draft && !isFolder(dirname(abs))) return this.folderGone(rec);
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
       // Changed outside the app since it was last seen: merged in first (applyOutside writes the result).
@@ -1548,6 +1550,11 @@ export class Host {
     let committed: string | null;
     let text = message;
     try {
+      // Written and not committed, its folder since renamed or deleted outside the app: no commit of its file taken away.
+      if (st.branch === rec.branch && rec.uncommitted && !rec.draft && !isFolder(dirname(this.resolvePath(rec.path)))) {
+        await this.folderGone(rec);
+        return null;
+      }
       if (st.branch === rec.branch) {
         // A named version says what it is; otherwise say what changed, and mark it as a save the host made.
         if (text === undefined) {
@@ -1636,6 +1643,47 @@ export class Host {
     await this.removeUnsaved(rec.key);
     this.log(`the branch ${rec.branch} is gone: what ${rec.path}'s room held on it is kept as ${aside}, and the room is closed`);
     this.closeGone(rec, aside);
+  }
+
+  /**
+   * A room's file gone with its folder (renamed or deleted in another program, or by a commit), which the watcher may
+   * not have said of the file: as a file renamed or deleted (closeGone), never a save failing again and again, nor its
+   * folder made again. Where it went, where that is known (a commit's rename, or the file as last written under its name
+   * in a folder no commit has: movedOutside), its people go, and what the room held is written there; else what it held
+   * is kept in the nearest folder of it still there (keepBeside). Call inside serial().
+   */
+  private async folderGone(rec: RoomRecord): Promise<void> {
+    const text = rec.type.serialize(this.current(rec), rec.previous);
+    let to = (await this.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
+    if (rec.dirty || rec.uncommitted || text !== rec.previous.text) {
+      let there: Buffer | null = null;
+      try {
+        there = to ? await readNoFollow(this.resolvePath(to)) : null;
+      } catch { /* not there, or not to be read */ }
+      // Only over the file as this room last wrote it (moved): anything else there is someone's, and kept.
+      if (to && there && blobId(there) === rec.lastHash) {
+        if (text !== rec.previous.text) await this.writeAtomic(this.resolvePath(to), text);
+      } else to = await this.keepBeside(rec, text, to ?? rec.path, 'unsaved');
+    }
+    // Nothing of it left to keep for the next start: it is where it went, or beside.
+    rec.dirty = rec.uncommitted = false;
+    await this.unmarkWritten(rec);
+    await this.removeUnsaved(rec.key);
+    this.log(`${rec.path} is gone with its folder: its room is closed${to ? `, what it held at ${to}` : ''}`);
+    this.closeGone(rec, to);
+  }
+
+  /** Where a room's file went in another program, if that can be told: a file of its name, as the room last wrote it, in no commit. */
+  private async movedOutside(rec: RoomRecord): Promise<string | null> {
+    const name = basename(rec.path);
+    for (const p of new Set(await this.git.files({ others: true }))) {
+      if (!p || p === rec.path || basename(p) !== name) continue;
+      if (await this.git.has(`HEAD:${p}`)) continue;
+      try {
+        if (blobId(await readNoFollow(this.resolvePath(p))) === rec.lastHash) return p;
+      } catch { /* gone, or not to be read */ }
+    }
+    return null;
   }
 
   /**
@@ -2175,6 +2223,12 @@ export class Host {
       await this.features.refresh();
       await this.seedOpenRooms();
     }
+    // A folder renamed or deleted (the watcher, on macOS, says the folder alone): each room in it looks at its file.
+    if (!present(join(this.dir, path))) {
+      const inFolder = [...this.records.values()].filter((r) => r.path.startsWith(`${path}/`));
+      const branch = inFolder.length ? await this.git.branch() : null;
+      for (const r of inFolder) if (r.branch === branch) await this.serial(() => this.checkOutside(r));
+    }
     // Most changes are to files no one has open (a build, an install): don't ask git which branch this is for those.
     if (![...this.records.values()].some((r) => r.path === path)) return;
     const branch = await this.branchName();
@@ -2204,6 +2258,8 @@ export class Host {
     if (pausedBecause(st) || st.branch !== rec.branch) return;
     const abs = this.resolvePath(rec.path);
     if (!existsSync(abs)) {
+      // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
+      if (this.leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.folderGone(rec);
       // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
       if (rec.uncommitted || (rec.dirty && this.leads(rec))) return;

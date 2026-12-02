@@ -50,6 +50,7 @@ server's `/git` is served without git, is decided later, on how it does and on w
 
 1. libgit2 answering all of the core: settings, the working tree and index (status, staging, checkouts), renames
    by likeness, a zip (0227's *Not yet*).
+   The working tree and index: done ([0253](0253-libgit2-keeps-the-working-tree.md)).
 2. Housekeeping where there is no program: Kuraa's own, by libgit2's pack builder (a phone's, then a desktop's).
 3. Packs served as they are made, not whole in memory (0227): a server sends a first copy of large workspaces.
 4. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper

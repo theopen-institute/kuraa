@@ -4,16 +4,14 @@
 // a filter. Enter or a click opens one; the arrows move; Escape closes. No
 // folders to fold, no dragging, no menu: how a file is opened with every
 // navigation component off.
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref } from 'vue';
 import type { TreeFile } from './api.js';
 import { S } from './strings.js';
-import { useDialog, vFocus } from './vue.js';
+import { vFocus } from './vue.js';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{ files: TreeFile[] }>();
 const emit = defineEmits<{ open: [path: string]; close: [] }>();
-
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => emit('close'));
 
 const filter = ref('');
 const active = ref(0);
@@ -46,7 +44,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" :aria-label="S.fallback.files" @mousedown.self="emit('close')">
+  <ModalDialog :label="S.fallback.files" @escape="emit('close')" @backdrop="emit('close')">
     <div class="modal files-list" data-testid="files-list" @keydown="onKey">
       <input v-model="filter" v-focus type="search" :placeholder="S.fallback.filter" :aria-label="S.fallback.filter" spellcheck="false" data-testid="files-filter" @input="active = 0">
       <ul role="listbox" :aria-label="S.fallback.files">
@@ -59,5 +57,5 @@ function onKey(e: KeyboardEvent) {
       </ul>
       <p v-if="!shown.length" class="muted">{{ filter.trim() ? S.fallback.nothing : S.fallback.none }}</p>
     </div>
-  </dialog>
+  </ModalDialog>
 </template>

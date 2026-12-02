@@ -1088,8 +1088,8 @@ export interface PdfAnnotationWrite {
 
 /** What became of an annotation written (ReferenceLibrary.writeAnnotations). @since 2.1 */
 export type PdfAnnotationWritten =
-  /** Written: its id and new version. */
-  | { id: string; version: number }
+  /** Written: its id and new version, and its colour as the source keeps it, where one was written. */
+  | { id: string; version: number; colour?: string }
   /** Not written: one made from the same mark is there already (made before, from here or another computer), at this version. */
   | { exists: { id: string; version: number } }
   /** Not written: it changed at the source since the version it was sent at. */
@@ -1391,6 +1391,13 @@ export interface DeviceSend {
   sent(): Promise<SentItem[]>;
   /** An item's file, as it is there. */
   file(item: SentItem): Promise<Uint8Array>;
+  /**
+   * A document of the formats it takes anywhere on the device, by its id (0251: a PDF linked to a reference library's,
+   * wherever the person keeps it, sent by Kuraa or put there by hand): its version, name and folders from the
+   * library's top; null where it is gone or not such a document. Once found, its `file` and `marks` may be read as an
+   * item sent's are. @since 2.1
+   */
+  find?(id: string): Promise<SentItem | null>;
 }
 
 /** A highlight made on a device, on a page of what was sent: its text, as the device read it from the page. */

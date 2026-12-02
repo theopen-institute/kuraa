@@ -127,7 +127,11 @@ function alive(items: Item[]): (e: Item) => boolean {
 interface Remembered { top?: string }
 
 export class KuraaFolder {
-  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly dpi = DPI) {}
+  /**
+   * Documents found anywhere in the library by `findDocument` (0251: a PDF linked to a reference library's, wherever
+   * the person keeps it): their file and marks may be read, as those under the top folder may. Nothing else outside it.
+   */
+  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly dpi = DPI, private readonly found = new Set<string>()) {}
 
   private async remembered(): Promise<Remembered> {
     try {
@@ -238,8 +242,7 @@ export class KuraaFolder {
    * one.
    */
   async marks(item: SentItem, textOf?: (read: () => Promise<Uint8Array>) => Promise<PdfPage[] | null>): Promise<MarkedPage[]> {
-    const doc = (await this.documents()).find((d) => d.id === item.id);
-    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+    const doc = await this.reachable(item);
     const ref = { id: doc.id, hash: doc.version };
     const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; redir?: { value: number }; deleted?: { value: number } }[] } };
     const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
@@ -348,11 +351,43 @@ export class KuraaFolder {
     return { name: item.name, format: 'notebook', pages: notebookBlocks(await this.scenes(ref, item.name, content)) };
   }
 
-  /** A document's file, as sent; only one under the top folder. */
+  /** A document's file, as sent; only one under the top folder, or found (`findDocument`). */
   async file(item: SentItem): Promise<Uint8Array> {
+    return this.fileOf(await this.reachable(item));
+  }
+
+  /** A document under the top folder, or one found anywhere (`findDocument`), as it is now; throws, in words, where it is neither. */
+  private async reachable(item: SentItem): Promise<SentItem & { format: 'pdf' | 'epub' | 'notebook' }> {
     const doc = (await this.documents()).find((d) => d.id === item.id);
-    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
-    return this.fileOf(doc);
+    if (doc) return doc;
+    if (this.found.has(item.id)) {
+      const there = await this.findDocument(item.id);
+      if (there) return there;
+      throw new Error(`${item.name} is no longer in your reMarkable’s library.`);
+    }
+    throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+  }
+
+  /**
+   * A PDF or EPUB anywhere in the library, by its id (0251: one linked, which the person may keep in any folder): its
+   * version, name, format and the folders it is in from the library's top; null where it is gone, in the trash, or a
+   * notebook. Reads what it is (its content's type), nothing more; its file and marks may be read from then on.
+   */
+  async findDocument(id: string): Promise<(SentItem & { format: 'pdf' | 'epub' }) | null> {
+    const items = await this.list(true);
+    const e = items.find((x) => x.id === id && !x.folder);
+    if (!e || !alive(items)(e)) return null;
+    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent({ id: e.id, hash: e.hash })) as { fileType?: unknown };
+    if (content.fileType !== 'pdf' && content.fileType !== 'epub') return null;
+    const folder: string[] = [];
+    for (let at = e.parent, n = 0; at && n < 64; n++) {
+      const f = items.find((x) => x.id === at && x.folder);
+      if (!f) break;
+      folder.unshift(f.name);
+      at = f.parent;
+    }
+    this.found.add(e.id);
+    return { id: e.id, version: e.hash, name: e.name, folder, format: content.fileType };
   }
 
   /** The file of a document `documents` listed. */

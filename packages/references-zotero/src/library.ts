@@ -547,7 +547,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
       for (const [j, { w, i }] of batch.entries()) {
         const won = r.body?.successful?.[String(j)];
         const lost = r.body?.failed?.[String(j)];
-        if (won?.key && typeof won.version === 'number') out[i] = { id: won.key, version: won.version };
+        if (won?.key && typeof won.version === 'number') out[i] = { id: won.key, version: won.version, colour: String(made(file, w.annotation).annotationColor) };
         else if (lost?.code === 412) {
           // Made from the same mark before: there already, at its version now.
           const key = keyFor(w.annotation.from);
@@ -560,8 +560,10 @@ export class ZoteroLibrary implements ReferenceLibrary {
     for (const [i, w] of writes.entries()) {
       if (w.version === undefined) continue;
       const key = keyFor(w.annotation.from);
-      const r = await this.api.patch(`${base}/${key}`, written(w.annotation), w.version, { gone: true });
-      out[i] = r.status === 412 ? { changed: true } : r.status === 404 ? { gone: true } : { id: key, version: r.version ?? w.version };
+      const fields = written(w.annotation);
+      const r = await this.api.patch(`${base}/${key}`, fields, w.version, { gone: true });
+      const colour = typeof fields.annotationColor === 'string' ? { colour: fields.annotationColor } : {};
+      out[i] = r.status === 412 ? { changed: true } : r.status === 404 ? { gone: true } : { id: key, version: r.version ?? w.version, ...colour };
     }
     return out;
   }

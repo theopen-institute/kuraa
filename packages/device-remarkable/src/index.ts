@@ -167,7 +167,9 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         }
         return made.api;
       };
-      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi);
+      // Documents found anywhere (0251: a PDF linked, wherever the person keeps it), whose file and marks may be read.
+      const found = new Set<string>();
+      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi, found);
       const stops = new Set<() => void>();
       // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
       // in the component's own folder on this computer across restarts.
@@ -256,6 +258,18 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return await (await folder()).file(item);
             } catch (e) {
               throw inWords(e, `when reading ${item.name}`);
+            }
+          },
+          async find(id) {
+            try {
+              const d = await (await folder()).findDocument(id);
+              if (!d) return null;
+              const { format: _f, ...item } = d;
+              return item;
+            } catch (e) {
+              throw inWords(e, 'when looking for a document in your library');
+            } finally {
+              void keep();
             }
           },
         },

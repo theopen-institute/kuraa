@@ -83,6 +83,48 @@ describe('the Components folder', () => {
     expect(existsSync(join(folder, 'acme.sepia'))).toBe(false);
   });
 
+  it('lists a component bringing an id one loaded has, and takes nothing of it: every workspace opens still', async () => {
+    // acme.copy, after acme.cloud in the folder, brings a feature called as acme.cloud's is.
+    const { h, folder, ws } = await ownHub(['acme-cloud']);
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    const copy = join(folder, 'acme-copy');
+    mkdirSync(copy);
+    writeFileSync(join(copy, 'package.json'), JSON.stringify({ name: '@acme/copy', version: '1.0.0', type: 'module', kuraa: { id: 'acme.copy', host: './host.mjs' } }));
+    writeFileSync(join(copy, 'host.mjs'), "export default { apiVersion: 2, id: 'acme.cloud', label: 'Copy', open: () => ({}) };\n");
+    const again = await startHub({
+      defaultRoot: join(folder, '..', '..', 'workspaces'), registry: join(folder, '..', 'workspaces.json'),
+      settings: new SettingsStore(join(folder, '..', 'settings.json'), {}, join(folder, '..')), componentsDir: folder, hosts: { timings: FAST, features: [] },
+    });
+    running.push(again);
+    const v = await view(again);
+    expect(v.components.map((c) => [c.id, c.problem])).toEqual([['acme.cloud', null], ['acme.copy', expect.stringMatching(/brings the feature "acme\.cloud", which the component .*acme-cloud brings already/)]]);
+    await again.hub.opened();
+    const features = await call(again, `/w/${ws}/api/features`);
+    expect(features.status).toBe(200);
+    expect(((await features.json()) as { features: { id: string; label: string }[] }).features.map((f) => [f.id, f.label])).toEqual([['acme.cloud', 'Cloud']]);
+  });
+
+  it('refuses a component taken out but in use still, and one bringing an id in use, rather than open no workspace (0196)', async () => {
+    const { h, ws } = await ownHub(['acme-cloud']);
+    expect((await call(h, '/hub/api/components/acme.cloud', { method: 'DELETE' })).status).toBe(200);
+    // Its next version, added from a folder: refused until the app starts again, as its Remove said.
+    const next = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: fixture('acme-cloud') }) });
+    expect(next.status).toBe(409);
+    expect(((await next.json()) as { error: string }).error).toMatch(/was removed, and is in use until the app starts again: start the app again/);
+    // Another, bringing its feature's id: refused, saying which, nothing kept.
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-components-clash-'));
+    temps.push(base);
+    writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/other', version: '1.0.0', type: 'module', kuraa: { id: 'acme.other', host: './host.mjs' } }));
+    writeFileSync(join(base, 'host.mjs'), "export default { apiVersion: 2, id: 'acme.cloud', label: 'Other', open: () => ({}) };\n");
+    const other = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: base }) });
+    expect(other.status).toBe(400);
+    expect(((await other.json()) as { error: string }).error).toMatch(/brings the feature "acme\.cloud", which .* brings already/);
+    // Every workspace open as it was.
+    await h.hub.opened();
+    expect((await call(h, `/w/${ws}/api/features`)).status).toBe(200);
+  });
+
   it('loads a component an author is making again as its build changes, every workspace with it (step 11)', async () => {
     const base = mkdtempSync(join(tmpdir(), 'kuraa-components-dev-'));
     temps.push(base);

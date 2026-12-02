@@ -57,7 +57,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { loadComponents, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
+import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
@@ -978,11 +978,16 @@ export class Hub {
       const id = (pkg.kuraa as { id: string }).id;
       const listed = (this.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
       if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
+      // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
+      // two of its ids at once, which no workspace opens with.
+      const removed = (this.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
+      if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
       const to = join(dir, id);
       if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
       await mkdir(dir, { recursive: true });
       await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
-      const loaded = await loadComponents([to], { tolerant: true, from: 'folder' });
+      // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
+      const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.o.hosts ?? {}) });
       const info = loaded.components[0];
       if (!info || info.problem) {
         await rm(to, { recursive: true, force: true });
@@ -1583,14 +1588,16 @@ export class Hub {
   reloadComponent(dir: string): Promise<void> {
     return this.serial(async () => {
       const before = this.dev.get(dir);
-      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads });
       const hosts = this.o.hosts ?? {};
       const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
-      this.o.hosts = withLoaded(
-        { ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), clients: less(hosts.clients, before?.clients), components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}) },
-        loaded,
-        [...less(hosts.run?.components, before?.run), ...loaded.run],
-      );
+      const without = {
+        ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), clients: less(hosts.clients, before?.clients),
+        components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
+        run: { ...hosts.run, components: less(hosts.run?.components, before?.run) },
+      };
+      // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
+      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
+      this.o.hosts = withLoaded(without, loaded, [...without.run.components, ...loaded.run]);
       this.dev.set(dir, loaded);
       const problem = loaded.components[0]?.problem;
       this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
@@ -1647,7 +1654,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.
   const dev = new Map<string, LoadedComponents>();
   for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
-    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag' });
+    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}) });
     dev.set(resolve(dir), loaded);
     hosts = withLoaded(hosts ?? {}, loaded, [...(hosts?.run?.components ?? []), ...loaded.run]);
   }

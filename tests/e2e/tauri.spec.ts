@@ -347,6 +347,8 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     // A release that says where its notes are, ready (as updates.rs tells the window): Release Notes beside its buttons (0143).
     await app.evaluate(`window.__kuraaUpdates({ kind: 'ready', version: '9.9.9', notes: 'https://example.com/notes' }), true`, 'updates');
     await app.waitFor(`!document.getElementById('notes').hidden && document.getElementById('notes').textContent === 'Release Notes'`, { window: 'updates' });
+    // The window fits its page, not scrolled: its buttons all in view (on macOS 27 it was a title bar short).
+    await app.waitFor(`innerHeight >= Math.ceil(document.getElementById('main').getBoundingClientRect().height) && scrollY === 0`, { window: 'updates' });
     await app.evaluate(`window.__kuraaUpdates({ kind: 'off', why: '' }), true`, 'updates');
     // OK closes it.
     // Pressed a moment later: the window it closes would not answer.

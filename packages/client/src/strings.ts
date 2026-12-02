@@ -259,9 +259,19 @@ export const S = {
     name: 'Your name',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
-    /** A setting of yours kept on this device alone (0201, step 2), where your settings follow you (0205). */
-    onlyHere: 'Only on this device',
-    onlyHereAbout: 'Kept on this device alone: your other computers keep their own. Off, the one you set everywhere applies.',
+    /**
+     * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered
+     * beside the setting as it is pointed at, and once set, said beneath it with a way back (0241).
+     */
+    setHere: 'Set differently on this device',
+    setHereAbout: 'A change to it here then stays here; your other devices keep what they have.',
+    here: 'This device',
+    hereAbout: 'Set differently on this device: a change to it here stays here.',
+    otherDevicesUse: 'Your other devices use',
+    otherDevicesNone: 'Your other devices have none set.',
+    otherDevicesChoices: 'Your other devices use your usual choices.',
+    useThat: 'Use that here too',
+    useThose: 'Use those here too',
     host: 'Host address',
     code: 'Access code',
     saveConnection: 'Save connection',
@@ -962,6 +972,11 @@ export const S = {
       editing: 'Formatting',
       editingWho: 'as you type',
       editingAbout: 'Formatting as you type, for you alone, on this device. Off, you edit the file’s text as written.',
+      /** Where your settings follow you (0205), and where a kind of them is set differently on this device (0241). */
+      youWhoKept: 'your devices',
+      youWhoHere: 'this device',
+      youAboutKept: 'Shown for you alone, on every device of yours. Hidden, it still works for everyone else.',
+      editingAboutKept: 'Formatting as you type, for you alone, on every device of yours. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
     forLevel: (label: string, level: string) => `${label} · ${level}`,
@@ -984,6 +999,7 @@ export const S = {
         : `Adds to ${point}, which no component here offers: not used.`,
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
+    featureSettingsYouKept: 'For you alone, on every device of yours.',
     kindsLabel: 'Kinds of component',
     /** The tabs (0201, step 1b): who decides. */
     tiersLabel: 'Who decides',
@@ -1203,6 +1219,9 @@ export const S = {
     /** Each section's first line: who its settings apply to, and where they are kept (0169). */
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
+    /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
+    youScopeKept: 'Applies to you, on every device of yours.',
+    youHelpKept: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save. A change here reaches your other devices. Your email, formatting as you type and the features you hid can be set differently on one device: point at the setting. Your theme is chosen on each device.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
     workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to everyone using this host, in every workspace on it.',

@@ -11,9 +11,9 @@ export const S = {
   refresh: 'Look again',
   refreshing: 'Looking…',
 
-  bringIn: 'Bring in',
+  bringIn: 'Copy',
   bringInTitle: 'A copy in the workspace: yours to edit, never changed by the notebook again',
-  bringing: 'Bringing in…',
+  bringing: 'Copying…',
   link: 'Link',
   linkTitle: (label: string) => `A document kept in step with the notebook as it changes on your ${label}, read only here`,
   linking: 'Linking…',

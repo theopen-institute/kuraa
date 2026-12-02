@@ -9,6 +9,7 @@ import { chmod, link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import writeFileAtomic from 'write-file-atomic';
+import { makeFolderIn } from './files.js';
 
 export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
 
@@ -30,9 +31,13 @@ export const keyJson = (k: KeyPair, extra: Record<string, unknown> = {}) =>
  */
 export const writePrivate = (file: string, content: string): Promise<void> => writeFileAtomic(file, content, { mode: 0o600 });
 
-/** Write `content` to `file` only if there is no such file yet, whole: false if there is one. Readable only by its owner. */
-export async function createOnly(file: string, content: string): Promise<boolean> {
-  await mkdir(dirname(file), { recursive: true });
+/**
+ * Write `content` to `file` only if there is no such file yet, whole: false if there is one. Readable only by its owner.
+ * `parents: false`: its folder made only in one that is there (makeFolderIn: a workspace's, never made again once gone).
+ */
+export async function createOnly(file: string, content: string, o: { parents?: boolean } = {}): Promise<boolean> {
+  if (o.parents === false) await makeFolderIn(dirname(file));
+  else await mkdir(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
   await writeFile(tmp, content, { mode: 0o600 });
   await chmod(tmp, 0o600);
@@ -77,8 +82,8 @@ async function readKey(file: string): Promise<KeyPair | null> {
 /** Keys being read or made: whoever asks meanwhile gets the same one. */
 const reading = new Map<string, Promise<KeyPair>>();
 
-/** The key pair kept in `file`, made the first time it is asked for. */
-export function keptKey(file: string): Promise<KeyPair> {
+/** The key pair kept in `file`, made the first time it is asked for (`parents`: as createOnly makes its folder). */
+export function keptKey(file: string, o: { parents?: boolean } = {}): Promise<KeyPair> {
   const path = resolve(file);
   let k = reading.get(path);
   if (!k) {
@@ -86,7 +91,7 @@ export function keptKey(file: string): Promise<KeyPair> {
       const now = await readKey(path);
       if (now) return now;
       const made = crypto.keyPair();
-      if (await createOnly(path, keyJson(made))) return made;
+      if (await createOnly(path, keyJson(made), o)) return made;
       // Another host made it first: theirs.
       return (await readKey(path))!;
     })();

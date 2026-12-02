@@ -19,6 +19,8 @@ export interface VersionsContext {
   activeGroup: () => string;
   /** A pane's own: the version shown in it, and how many times one was asked for (the last asked wins). */
   paneOf: (group: string) => { viewing: Viewing | null; viewAsked: number };
+  /** What paneOf gives for a pane there is not (closed meanwhile): shared, so nothing is shown in it. */
+  noPane: { viewing: Viewing | null; viewAsked: number };
   /** A pane's file, if it shows one. */
   pathOf: (group: string) => string | null;
   /** The open document (the active pane's), its type, what it is called, its live editor and the version shown in its place. */
@@ -41,6 +43,7 @@ export function useVersions(ctx: VersionsContext) {
   /** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
   async function view(commit: CommitInfo | null, group = ctx.activeGroup()) {
     const pane = ctx.paneOf(group);
+    if (pane === ctx.noPane) return;
     const n = ++pane.viewAsked;
     const p = ctx.pathOf(group);
     if (!commit || !p) {
@@ -70,6 +73,7 @@ export function useVersions(ctx: VersionsContext) {
   /** Show the copy of an outside edit the host kept beside a pane's file (decision 0037), to read or compare with now. */
   async function viewOutside(savedAs: string, compare: boolean, group = ctx.activeGroup()) {
     const pane = ctx.paneOf(group);
+    if (pane === ctx.noPane) return;
     const n = ++pane.viewAsked;
     const p = ctx.pathOf(group);
     try {

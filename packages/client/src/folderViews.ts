@@ -6,6 +6,7 @@ import { browserStorage, type OpenIn } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import type { FeatureHost } from './featureHost.js';
 import * as L from './layout.js';
+import { cachedMount, keepMount } from './mountCache.js';
 import { folderViewContext, pageContext, type NavigationApp, type NavigationEvents } from './navigation.js';
 
 export interface FolderViewsContext {
@@ -62,11 +63,11 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const entry = fh.pages.value.find((p) => p.key === t.page);
     if (!entry) return null;
     const id = `${t.page}|${JSON.stringify(t.arg)}`;
-    const had = pageMounts.get(id);
+    const had = cachedMount(pageMounts, id);
     if (had && had.entry === entry) return had.mount;
     const arg = t.arg;
     const mount = (el: HTMLElement) => entry.page.mount(el, pageContext(entry.active.ctx, navApp, navEvents, arg));
-    pageMounts.set(id, { entry, mount });
+    keepMount(pageMounts, id, { entry, mount });
     return mount;
   }
   function showFolder(folder: string, key?: string, how?: OpenIn): boolean {
@@ -152,7 +153,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
     if (!entry) return null;
     const { folder, view: key, paths } = t;
     const id = `${key}|${folder}|${paths?.join('\n') ?? ''}`;
-    const had = folderMounts.get(id);
+    const had = cachedMount(folderMounts, id);
     if (had && had.entry === entry) return had.mount;
     const mount = (el: HTMLElement) => entry.view.mount(el, folderViewContext(entry.active.ctx, navApp, navEvents, {
       folder,
@@ -161,7 +162,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
       views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
       selection: paths ?? null,
     }));
-    folderMounts.set(id, { entry, mount });
+    keepMount(folderMounts, id, { entry, mount });
     return mount;
   }
 

@@ -99,6 +99,53 @@ A spike, in a worktree, thrown away. It answers what the rest of this plan assum
 
 What it finds is added here, and the steps changed if they must.
 
+**isomorphic-git, measured 2 December 2026** (1.44.16, on a Mac: M2 Pro, Node 24, git 2.55). The same
+questions asked of it and of step 2's backend on the git program (`ProgramRepository`), in two
+repositories: Kuraa's own (1,152 commits, 1,384 files, a 10 MiB pack) and a writing workspace made up
+for it (2,086 files, 150 of them images, 6,000 commits, 85 merges, a 64 MiB pack). Every answer was the
+same, the commits it wrote too (the same ids), but for one bug: its `log` gives a commit twice in a
+history with merges.
+
+| In the writing workspace | git program | isomorphic-git |
+| --- | --- | --- |
+| Every file at the tip read (66 MB) | 0.26 s | 0.39 s |
+| The whole history listed | 0.05 s | 0.44 s |
+| What 300 commits changed | 1.9 s | 0.5 s |
+| 85 merge bases | 0.09 s | 17.8 s |
+| Status, nothing changed | 0.02 s | 0.5 s |
+| 100 commits written (objects, as the host makes them) | 4.4 s | 0.23 s |
+| A fetch's pack, 200 commits | 0.07 s, 3.0 MB | 0.4 s, 3.7 MB |
+| A clone's pack, everything | 0.9 s, 63 MB | 12.4 s, 86 MB |
+| That pack taken in | 0.5 s | 2.4 s |
+| Most memory the process held | 0.43 GB | 1.5 GB |
+
+In Kuraa's own repository, source code edited a line at a time, a fetch's pack for 200 commits was
+7.9 MB from the git program and 74 MB from isomorphic-git (13 s), and 100 merge bases took 0.18 s
+against 8 s.
+
+What it lacks, for this plan:
+
+- **Packs read whole into memory.** The first object read from a pack reads all of the pack: as much
+  memory as the workspace's history is large (66 MB here; a workspace of photographs, gigabytes). Too
+  much for a phone; it needs packs read where the object is.
+- **Packs written whole in memory, without deltas.** For a writing workspace's fetch, a fifth larger: its
+  documents are small, and images do not shrink. For a history of edits to large text files, ten times
+  larger; for a clone, 1.5 GB held while making 86 MB.
+- **Merge bases forty to two hundred times slower**, and slower as the history grows (0.2 s a merge
+  in the writing workspace).
+- **SHA-1 only**, as thought. Kuraa makes none other; a SHA-256 workspace from elsewhere stays the git
+  program's.
+- **Status** up to twenty-five times slower (half a second in the writing workspace, where git keeps
+  what it knows of the files; about the same in Kuraa's own).
+
+Where it is faster, it starts no process: a commit made of objects took 2 ms in it and 44 ms through
+the git program (several gits started), and a commit's changes 2 ms and 6 ms. Step 2's backend could do as
+well by keeping its writing git running as it keeps its reading one.
+
+Not yet measured: the same on a phone, where Bare may run JavaScript without a JIT, and libgit2 as the
+alternative (a native library, under Node and Bare through Node-API, with deltas, merge bases and packs
+read where the object is).
+
 ### Step 1 · Kuraa makes its own merges (merge version 8)
 
 Done: [0222](0222-kuraa-makes-its-own-merges.md), which says what was built and measured.

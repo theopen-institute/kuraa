@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Above a document linked to something outside the workspace (0191), kept short (0232): what it is linked to, a link
+// Above a document linked to something outside the workspace (0191), kept short (0236): what it is linked to, a link
 // to where it is (the note's item in the Library), whether it is read only here, who linked it where that is someone
 // else, and how it stands; the rest said on hovering. It is kept in step without being asked (on the source's change,
 // on the document's commit, and every minute), so the ways left are to keep it in step on this computer and to unlink

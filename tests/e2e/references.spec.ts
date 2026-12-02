@@ -356,7 +356,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const file = join(dir, 'reading-notes-2.md');
   await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`kuraa-reference-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
-  // Said above it, briefly (0191, 0232): what it is linked to, the rest on hovering; its item, a link to its page;
+  // Said above it, briefly (0191, 0236): what it is linked to, the rest on hovering; its item, a link to its page;
   // nothing to sync by hand, and no one else's to say.
   const banner = page.getByTestId('outside-link');
   await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to Refs');

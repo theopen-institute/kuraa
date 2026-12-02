@@ -648,7 +648,7 @@ export const S = {
     dismiss: 'OK',
   },
 
-  // A document linked to something outside the workspace (0191): the banner above it, kept short (0232), the rest
+  // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
   // said on hovering.
   outsideLink: {
     to: (what: 'note' | 'notebook', source: string) => (what === 'note' ? `Linked to ${source}` : `Linked to your ${source}`),

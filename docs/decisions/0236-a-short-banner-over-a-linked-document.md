@@ -1,7 +1,7 @@
-# 0232 · A short banner over a linked document, its item a click away, and no Sync now
+# 0236 · A short banner over a linked document, its item a click away, and no Sync now
 
 > Interprets [0191](0191-outside-data-viewed-copied-or-linked.md)'s banner above a linked document and when a link is
-> kept in step, and adds to the feature contract ([0196](0196-components-from-elsewhere.md)): 2.15, a link's
+> kept in step, and adds to the feature contract ([0196](0196-components-from-elsewhere.md)): 2.16, a link's
 > `shownAt`. No `PROTOCOL` bump.
 
 **Status: built.** The owner found the banner over a document linked to a Zotero note too wordy, wanted a way from it
@@ -38,7 +38,7 @@ host's `POST /api/outside-links/sync` stays.
 The banner is the core's, the page a feature's. A link's view (`OutsideLinkView`) may say where it is shown:
 `shownAt: { page, arg, label }`, a page of the feature's own, what it is shown with, and the link's words. The host
 names the feature with it as it gives the banner the view, and leaves out one that is not a page with words. Feature
-contract 2.15 (`@since 2.15`).
+contract 2.16 (`@since 2.16`).
 
 ## Tests
 

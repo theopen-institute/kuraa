@@ -605,7 +605,7 @@ export interface OutsideLinkView {
   at?: string;
   /**
    * Where it is, as a page of the feature's own (the Library's item a note is on), for the banner's link to it: the
-   * page's id, what it is shown with, and the link's words; none where it has no such page. @since 2.15
+   * page's id, what it is shown with, and the link's words; none where it has no such page. @since 2.16
    */
   shownAt?: { page: string; arg: Json; label: string };
 }

@@ -269,7 +269,7 @@ interface OpenFeature {
   made: Map<(ctx: never) => unknown, unknown>;
 }
 
-/** A link as the banner is given it (0191): where it is shown (0232), named with the feature whose page that is. */
+/** A link as the banner is given it (0191): where it is shown (0236), named with the feature whose page that is. */
 export type ShownOutsideLink = Omit<OutsideLinkView, 'shownAt'> & { shownAt?: { feature: string; page: string; arg: Json; label: string } };
 /** A feature's links, as the host asks them: each one's view as the banner is given it. */
 export type FeatureOutsideLinks = Omit<OutsideLinks, 'statuses'> & { statuses(): Promise<ShownOutsideLink[]> };

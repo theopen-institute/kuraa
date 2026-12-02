@@ -464,7 +464,7 @@ describe('reference libraries on a host', () => {
     expect(doc().split('Added in Zotero.')).toHaveLength(2);
   }, 60_000);
 
-  it('sends what is typed in a linked document once its room commits it, unasked, and the banner links to the note’s item (0232)', async () => {
+  it('sends what is typed in a linked document once its room commits it, unasked, and the banner links to the note’s item (0236)', async () => {
     const started = Date.now();
     await start({ managePerson: true, timings: FAST });
     await post('/api/references/key', { source: 'refs', key: KEY });

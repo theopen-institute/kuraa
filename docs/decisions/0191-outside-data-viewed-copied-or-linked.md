@@ -95,7 +95,7 @@ no access to the source.
 
 ### The banner above a linked document
 
-> Shortened, a link to the note's item added, and **Sync now** taken out of it by [0232](0232-a-short-banner-over-a-linked-document.md).
+> Shortened, a link to the note's item added, and **Sync now** taken out of it by [0236](0236-a-short-banner-over-a-linked-document.md).
 
 Above the editor, beside who may change the document:
 

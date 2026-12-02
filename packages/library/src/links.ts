@@ -8,7 +8,7 @@
 // - Kept in step by the person who linked it (0191: its header names them, `kuraa-linked-by`), on the computer that
 //   keeps for the link the note's version and text last in step (`references/links/`, beside the person's key: the
 //   `references` service's `kept`): every minute while the host runs, a moment after the note changes or the document
-//   is committed here (0232), and when asked. Another person's Kuraa shows the
+//   is committed here (0236), and when asked. Another person's Kuraa shows the
 //   link and leaves it alone; what they change in the document goes to the note when the linker's next keeps it in step.
 // - A change in the note is merged into the document by the format's own three-way merge against the text last in
 //   step, written as an outside change (an open room is told: `ctx.edit`), and committed as *From Zotero*. A committed
@@ -199,7 +199,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   const statuses = new Map<string, LinkStatus>();
   const saidOf = (s: LinkStatus) => statuses.set(s.note, { ...s, at: new Date().toISOString() });
   const said = (s: LinkStatus) => saidOf({ ...s, place: s.place ?? statuses.get(s.note)?.place });
-  /** The item each note is on (its address, its title), as last read here: the banner's link to it (0232). */
+  /** The item each note is on (its address, its title), as last read here: the banner's link to it (0236). */
   const items = new Map<string, { id: string; title: string }>();
 
   /** Who the document's header says linked it, if it says. */
@@ -484,7 +484,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   // ---------------------------------------------------------------------------
   // Kept in step while the host runs: every minute, and, while the workspace has any, a moment after a source tells
   // of a change (Zotero's streaming API, through the `references` service, with the person's key), or a linked
-  // document is committed here (0232).
+  // document is committed here (0236).
 
   const keep = () => void syncLinks().catch((e: Error) => ctx.log(`could not keep linked notes in step: ${e.message}`));
   let soon: ReturnType<typeof setTimeout> | null = null;
@@ -513,7 +513,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   };
   // Only on a host that is the person's own: on any other, their key is not reached, and nothing is kept in step.
   const here = !!service();
-  // A linked document committed (its room's version, an edit here): sent a moment after, not at the next minute (0232).
+  // A linked document committed (its room's version, an edit here): sent a moment after, not at the next minute (0236).
   const offCommit = here
     ? ctx.on('commit', async ({ paths }) => {
         if (!paths.length) return;

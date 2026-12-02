@@ -1,5 +1,6 @@
 // Git, called as a child process: the one on PATH, or one a shell bundles (useGit).
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -210,6 +211,12 @@ export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.Proc
  * For git talking to other computers (fetch, push): never wait for anyone to type
  * a password or accept a host key; with no credentials, fail and say so.
  */
+/** A text's (or a file's bytes') git blob id, as `git hash-object` gives it. */
+export function blobId(text: string | Buffer): string {
+  const bytes = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
+  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+}
+
 export const NON_INTERACTIVE: Record<string, string> = {
   GIT_TERMINAL_PROMPT: '0',
   GCM_INTERACTIVE: 'never',

@@ -40,6 +40,7 @@ import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
 import { Tunnels } from './tunnels.js';
+import { Reaching } from './reach.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 // How a device is connected here is connections.ts's; what peers.ts imports of it from here, still here.
 export type { Via } from './connections.js';
@@ -121,25 +122,6 @@ export interface NodeOptions {
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
 export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile'>;
 
-/**
- * How long a device is dialled for (Hyperswarm's own tries, backing off) when
- * there is reason to think it is there: this device just started, it was just
- * paired, or another device says it is connected to it. Then it is let be.
- */
-const DIAL_MS = 60_000;
-
-/**
- * While a member is missing, the workspace's topic is looked up again this long
- * after it went (or after this device started, or the network changed): one
- * lookup finds every device of the workspace that is online, however many are
- * missing. Each waits up to a quarter more at random, so two devices that lost
- * each other at once do not both look, and dial, at the same moment. After the
- * last, the last goes on (0071), for as long as anyone is missing: Hyperswarm's
- * own lookup every ten minutes does nothing for a device that reaches its
- * members only over TCP, nor for one whose members' topics changed meanwhile.
- */
-const LOOKUPS_MS = [15_000, 60_000, 120_000, 240_000, 480_000];
-
 /** How long a device let in by an invite link is let in again, connecting anew, before its join comes (0072). */
 const LET_IN_MS = 10 * 60_000;
 
@@ -171,9 +153,6 @@ const MAX_UNACCEPTED = 64;
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
 
-/** A device not seen for this long is away: dialled every AWAY_DIAL_MS at most (lookup). */
-const DAY_MS = 24 * 3600_000;
-const AWAY_DIAL_MS = 6 * 3600_000;
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
 export function digestOf(records: MemberRecord[]): string {
@@ -218,8 +197,6 @@ function forDevice<R extends { kind: string }>(records: R[], key: string, remove
 
 
 
-/** How long a device another one reaches is dialled directly before this one goes through that one (a tunnel). */
-const TUNNEL_AFTER_MS = 20_000;
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
@@ -292,11 +269,12 @@ export class PeerNode {
   /** When the topics change next: a new week, or a link expiring. */
   private topicTimer: NodeJS.Timeout | undefined;
   private topicsChanging: Promise<void> = Promise.resolve();
-  private lookupTimer: NodeJS.Timeout | undefined;
-  private lookupStep = 0;
-  /** Devices being dialled, until they are let be (dial). */
-  private readonly dialling = new Map<string, NodeJS.Timeout>();
-  private presenceTimer: NodeJS.Timeout | undefined;
+  /** Finding the workspace's devices again: dialling, lookups, presence (reach.ts). */
+  private readonly reaching: Reaching;
+  /** Devices being dialled, until they are let be (reach.ts, dial): as the tests look at them. */
+  private get dialling(): Map<string, NodeJS.Timeout> {
+    return this.reaching.dialling;
+  }
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated. */
   readonly versions = new Map<string, number>();
   /**
@@ -312,8 +290,6 @@ export class PeerNode {
   private lanKeys: Buffer[] = [];
   /** Taking connections over TCP (tcp.ts): the process's port, and how to stop. */
   private tcp: { port: number; stop(): void } | null = null;
-  /** When to go through another device to one not reached directly (reach), by key. */
-  private readonly tunnelTimers = new Map<string, NodeJS.Timeout>();
   /** Connections of this layer's own: on the local network, over TCP, tunnels once open (connections.ts). */
   private readonly connections: Connections;
   /** Tunnels through and to the devices here (tunnels.ts). */
@@ -331,6 +307,26 @@ export class PeerNode {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
+    // Finding the devices again, and what it reaches of this node.
+    this.reaching = new Reaching({
+      swarm: () => this.swarm,
+      closing: () => this.closing,
+      myKey: () => this.myKey,
+      workspace: () => this.ws.id,
+      links: () => this.links,
+      identity: this.identity,
+      hints: () => this.hints,
+      log: (m) => this.o.log(m),
+      dialMs: () => this.o.dialMs,
+      lookupsMs: () => this.o.lookupsMs,
+      tunnelAfterMs: () => this.o.tunnelAfterMs,
+      dialKnown: () => this.connections.dialKnown(),
+      sayOnLan: () => this.lan?.say(true),
+      live: (key) => this.live(key),
+      tunnelTo: (key, via) => this.tunnelTo(key, via),
+      discoveries: () => this.discoveries,
+      retopic: () => this.retopic(),
+    });
     // Connections of this layer's own, and what they reach of this node.
     this.connections = new Connections({
       myKey: () => this.myKey,
@@ -526,80 +522,14 @@ export class PeerNode {
     this.o.log(`peers: this device is ${this.name} (${this.myKey.slice(0, 8)}…) in workspace ${this.ws.id.slice(0, 8)}…`);
   }
 
-  /**
-   * Dial a device for a while (DIAL_MS): Hyperswarm tries, and tries again
-   * backing off, until it connects or the time is up, and then lets it be.
-   * Dialling every member for good would cost each device a lookup for each
-   * member missing, again and again, for as long as it is gone.
-   */
+  /** Dial a device for a while (reach.ts, dial): as the node and the tests ask. */
   private dial(key: string): void {
-    const swarm = this.swarm;
-    if (!swarm || this.closing || key === this.myKey || this.links.has(key) || this.dialling.has(key)) return;
-    const pk = Buffer.from(key, 'hex');
-    swarm.joinPeer(pk);
-    const t = setTimeout(() => {
-      this.dialling.delete(key);
-      swarm.leavePeer(pk);
-    }, this.o.dialMs ?? DIAL_MS);
-    t.unref();
-    this.dialling.set(key, t);
+    this.reaching.dial(key);
   }
 
-  /** Whether a member has no connection here that it was let in on. */
-  private async missing(): Promise<boolean> {
-    return (await this.identity.members()).some((m) => !this.links.get(m.key)?.accepted);
-  }
-
-  /** Look the workspace up again on the schedule (LOOKUPS_MS), from its start: a member went, this device started, the network changed. */
+  /** Look the workspace up again on the schedule, from its start (reach.ts, lookAgain). */
   private lookAgain(): void {
-    clearTimeout(this.lookupTimer);
-    this.lookupStep = 0;
-    this.nextLookup();
-  }
-
-  private nextLookup(): void {
-    const delays = this.o.lookupsMs ?? LOOKUPS_MS;
-    if (this.closing || !delays.length) return;
-    // After the last, the last again: lookup stops the schedule once no one is missing.
-    const ms = delays[Math.min(this.lookupStep++, delays.length - 1)]!;
-    this.lookupTimer = setTimeout(() => void this.lookup().catch((e: Error) => this.o.log(`peers: looking for the workspace's devices: ${e.message}`)), ms + Math.random() * (ms / 4));
-    this.lookupTimer.unref();
-  }
-
-  /**
-   * One lookup of the workspace's topics (Hyperswarm dials whom it finds), while
-   * anyone is missing; the schedule stops once no one is. The members missing
-   * are dialled too, by key (0071): if the workspace's secret was made anew while
-   * some were away, those and the others are on different topics, and only
-   * dialling brings them together again. Members reached only through another
-   * device are tunnelled to again (reach).
-   */
-  private async lookup(): Promise<void> {
-    if (this.closing || !(await this.missing())) return;
-    // A device not seen for a day (or never: one left by a join that did not finish) is dialled every six hours at
-    // most, not at every look (0099: a server's members are laptops, mostly away, and it held hundreds of such).
-    const now = Date.now();
-    for (const m of await this.identity.members()) {
-      if (this.links.get(m.key)?.accepted) continue;
-      // Never seen here: away once it has been missing a day (a device that joined a moment ago is not).
-      if (!this.missingSince.has(m.key)) this.missingSince.set(m.key, now);
-      const seen = this.hints.seen[m.key] ?? this.missingSince.get(m.key)!;
-      if (now - seen > DAY_MS && now - (this.dialledAway.get(m.key) ?? 0) < AWAY_DIAL_MS) continue;
-      if (now - seen > DAY_MS) this.dialledAway.set(m.key, now);
-      this.dial(m.key);
-    }
-    await this.connections.dialKnown();
-    this.lan?.say(true);
-    await this.reach();
-    for (const [hex, { d, client }] of [...this.discoveries]) {
-      if (!client) continue;
-      // A topic Hyperswarm let go of (it does, when its DHT node cannot announce): joined again.
-      await d.refresh().catch(() => {
-        this.discoveries.delete(hex);
-        void this.retopic();
-      });
-    }
-    this.nextLookup();
+    this.reaching.lookAgain();
   }
 
   /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0170). */
@@ -734,49 +664,9 @@ export class PeerNode {
     await this.secretChanged();
   }
 
-  /** The devices of this workspace connected here, let in. */
-  private connectedHere(): PeerLink[] {
-    return [...this.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.ws.id);
-  }
-
-  /** Tell the devices connected here whom this one is connected to (soon, once for a burst of changes). */
-  private tellPresence(): void {
-    clearTimeout(this.presenceTimer);
-    this.presenceTimer = setTimeout(() => {
-      const here = this.connectedHere();
-      for (const l of here) l.send({ type: 'present', keys: here.map((x) => x.key).filter((k) => k !== l.key) });
-    }, 200);
-    this.presenceTimer.unref();
-  }
-
-  /**
-   * Members another device is connected to and this one is not: dialled, for a
-   * while. Of the two, only the one with the lower key dials, so they do not
-   * both spend the few tries a hard router allows at the same moment (each hears
-   * of the other through the same device).
-   */
-  private async reach(): Promise<void> {
-    const members = new Set((await this.identity.members()).map((m) => m.key));
-    for (const l of this.connectedHere()) {
-      for (const k of l.present) {
-        if (!members.has(k) || this.myKey > k || this.live(k)) continue;
-        this.dial(k);
-        // Not reached directly in a while (both on hard networks, or one where the DHT cannot go): through a device that is.
-        if (this.tunnelTimers.has(k)) continue;
-        const t = setTimeout(() => {
-          this.tunnelTimers.delete(k);
-          const via = this.through(k)[0];
-          if (via && !this.live(k)) this.tunnelTo(k, via);
-        }, this.o.tunnelAfterMs ?? TUNNEL_AFTER_MS);
-        t.unref();
-        this.tunnelTimers.set(k, t);
-      }
-    }
-  }
-
   /** Members not connected here that a device connected here says it is connected to. */
   through(key: string): PeerLink[] {
-    return this.links.get(key)?.accepted ? [] : this.connectedHere().filter((l) => l.present.has(key));
+    return this.reaching.through(key);
   }
 
   /**
@@ -897,7 +787,7 @@ export class PeerNode {
       if (link.accepted) events.accepted?.(link);
       else if (link.hello) await this.hello(link, link.hello);
     }
-    this.tellPresence();
+    this.reaching.tellPresence();
     await this.retopic();
     this.lookAgain();
   }
@@ -1112,10 +1002,6 @@ export class PeerNode {
 
   private admitting: Promise<unknown> = Promise.resolve();
 
-  /** When each away device was last dialled (lookup). */
-  private readonly dialledAway = new Map<string, number>();
-  /** When each device never seen here was first missed (lookup). */
-  private readonly missingSince = new Map<string, number>();
 
   /** Joining: let in, and in the workspace with its own join (welcomed); before, records saying it is out wait for that. */
   private joinedIn = false;
@@ -1222,7 +1108,7 @@ export class PeerNode {
       this.hintsStore.save();
       this.events.closed?.(link);
       // Gone: the others hear it, and the workspace is looked up again on the schedule from its start.
-      this.tellPresence();
+      this.reaching.tellPresence();
       this.lookAgain();
     });
     this.links.set(key, link);
@@ -1414,7 +1300,7 @@ export class PeerNode {
     }
     else if (m.type === 'present') {
       link.present = new Set((Array.isArray(m.keys) ? m.keys : []).filter((k): k is string => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k)));
-      await this.reach();
+      await this.reaching.reach();
     }
   }
 
@@ -1646,7 +1532,7 @@ export class PeerNode {
     // A server says how it stands to each member let in, and every few minutes after (0121).
     if (this.can(this.myKey, 'exposed')) void this.transfer.sayHealth(link).catch(() => undefined);
     this.events.accepted?.(link);
-    this.tellPresence();
+    this.reaching.tellPresence();
     this.sayAlso(link);
   }
 
@@ -1694,7 +1580,7 @@ export class PeerNode {
       link.accepted = true;
       link.remote = name;
       members = members.filter((x) => known.has(x.key));
-      this.tellPresence();
+      this.reaching.tellPresence();
     }
     // The workspace's secret, from the device that let this one in (the link did not carry it, 0050).
     if (!this.ws.secret) {
@@ -1935,11 +1821,9 @@ export class PeerNode {
   async close(): Promise<void> {
     if (this.closing) return;
     this.closing = true;
-    clearTimeout(this.lookupTimer);
-    clearTimeout(this.presenceTimer);
+    this.reaching.close();
     clearTimeout(this.topicTimer);
     this.transfer.close();
-    for (const t of this.tunnelTimers.values()) clearTimeout(t);
     this.connections.close();
     if (this.key) this.tunnels.unregister();
     this.lan?.leave();

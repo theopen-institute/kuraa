@@ -61,9 +61,18 @@ test gate where it has one (`~/.claude/CLAUDE.md`):
   branch's change, or the files given) and says why; then `pnpm test:e2e <those specs> --project web`.
   A change to layout or style: `--project webkit` too, as the desktop app on macOS is WebKit. If it
   names nothing, no browser test is needed.
-- **Before a merge, `pnpm test`** (unit and integration), and the specs `pnpm e2e-for` names for the
-  whole branch. Not every spec in every engine: CI runs those on each pull request and on `main`.
-  Run them all here only for a change to the specs' shared setup, or one whose reach can't be told.
+- **Before a merge, the same, for the whole branch**: `vitest related` on every file the branch
+  changed (`git diff --name-only main...`), `pnpm test:integration` too if it changed the host, the
+  server or the peers, and the specs `pnpm e2e-for` names for the branch. Not `pnpm test`, nor every
+  spec in every engine ([0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)).
+- **The whole suite is CI's, and it is obligatory there**: Check, Tauri and Browsers run every test
+  on each push to `main` (and each pull request), and `pnpm release` releases only a commit on which
+  all three passed. Run `pnpm test` here only for a change whose reach can't be told: the lockfile, a
+  `package.json`'s dependencies, a tsconfig, the test configs, the specs' shared setup.
+- **A failure on CI is fixed first, once known** (the user says so, Actions on GitHub shows it, or
+  `pnpm release` refuses for it): before more is merged. Worktrees start from local `main`, and
+  every branch merges it in, so an unfixed break reaches every chat. `gh run list --branch main`
+  shows how the last pushes went.
 
 ## Where things are said
 

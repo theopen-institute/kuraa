@@ -8,7 +8,7 @@ import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, FILE_DRAG, type FeatureEditor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
-import { EditorState, Selection, TextSelection } from 'prosemirror-state';
+import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { keymap } from 'prosemirror-keymap';
@@ -38,6 +38,7 @@ import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
 import { guardPlugin } from './guardPlugin.js';
+import { readOnlyGuard } from './readOnly.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -504,7 +505,9 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       if (doc) conn.apply(doc);
     }
     conn.settle();
-    const history = { undo: conn.undo, redo: conn.redo };
+    // Undoing is a change too, made to the room's text (and so not stopped by the guard below): none while read-only.
+    const unlessReadOnly = (c: Command): Command => (state, dispatch, v) => !props.readOnly && c(state, dispatch, v);
+    const history = { undo: unlessReadOnly(conn.undo), redo: unlessReadOnly(conn.redo) };
     const layout = type.editor?.layout;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
@@ -590,7 +593,9 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
       : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
-    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), ...plugins, findPlugin()] });
+    // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
+    const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
+    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !props.readOnly,
@@ -998,10 +1003,12 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
 
 defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, ...documentActions });
 
-// Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again.
+// Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again. A feature
+// given the document (told whether it is read-only as it opened it) opens it again, told anew, where the person was.
 watch(() => props.readOnly, () => {
   const v = view.value;
   if (!v) return;
+  if (featureEditors.length) return reopen();
   v.setProps({});
   // Its code blocks are editors of their own, asked nothing by that (0136).
   editableChanged(v);
@@ -1035,7 +1042,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
     </div>
-    <FindBar v-if="find && view && !showSource" :view="view" :tick="tick" :initial="find.initial" :focus-key="find.focus" @close="find = null" />
+    <FindBar v-if="find && view && !showSource" :view="view" :tick="tick" :initial="find.initial" :focus-key="find.focus" :editable="!readOnly" @close="find = null" />
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">

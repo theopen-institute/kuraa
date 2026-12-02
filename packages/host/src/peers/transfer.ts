@@ -1,0 +1,196 @@
+// Git between this device and the others (0028, 0066, 0112, 0121): letting a paired device fetch (`git upload-pack`,
+// nothing that writes, no space its person may not read, a few at once), fetching from one (its branches and the
+// spaces it lets this one read; its run outputs, beside them), and the room on the disk a fetch leaves: below it,
+// nothing fetched; when short, one fetch at a time in the process. A server says to its members how it stands.
+// Part of a workspace's node (node.ts), which it reaches through TransferContext.
+import { statfs } from 'node:fs/promises';
+import type { Duplex } from 'node:stream';
+import { gitPath } from '../git.js';
+import type { Repository } from '../repository.js';
+import { SPACES } from '../spaces.js';
+import type { Capability } from './policy.js';
+import type { ControlMessage, PeerLink } from './link.js';
+import { outputsRefspec } from './outputs.js';
+
+/** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
+export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
+
+/** Space a fetch leaves on the disk (0112): below it, a device's work is not fetched until there is more. */
+const MIN_FREE_BYTES = 1024 ** 3;
+/** Below this room, fetches go one at a time in the process (0121). */
+const LOW_FREE_BYTES = 10 * 1024 ** 3;
+/** The most one fetch brings, but a server's first copy (2 GiB). */
+const DEFAULT_FETCH_BYTES = 2 * 1024 ** 3;
+/** The fetch whose turn it is, while room is short (0121). */
+let fetchTurn: Promise<void> = Promise.resolve();
+
+/**
+ * The most `git upload-pack`s run here for one device at once (serveGit): a device
+ * fetches its branches and its outputs, one fetch of each at a time (queueFetch);
+ * any more are refused, not each given a process.
+ */
+const MAX_UPLOADS = 4;
+
+/** What git serving and fetching reach of the node they are part of (node.ts builds it): each read as it is when asked. */
+export interface TransferContext {
+  git(): Repository;
+  /** The repository's working tree: the disk whose room is looked at. */
+  dir(): string;
+  log(m: string): void;
+  closing(): boolean;
+  links(): Map<string, PeerLink>;
+  myKey(): string;
+  /** Where git finds kuraa:// (bridge.ts). */
+  binDir(): string;
+  isOut(device: string): boolean;
+  can(device: string, cap: Capability): boolean;
+  hintsFrom(device: string): boolean;
+  hiddenRefs(device: string): string[];
+}
+
+export class GitTransfer {
+  /** The `git upload-pack`s running for each device now (serveGit). */
+  private readonly uploads = new Map<string, number>();
+
+  constructor(private readonly ctx: TransferContext, maxFetchBytes = DEFAULT_FETCH_BYTES) {
+    this.maxFetchBytes = maxFetchBytes;
+  }
+
+  /** As much as a fetch may bring, but never past the room on the disk less what is kept free (0121): the bridge's limit. */
+  maxBytes(): number {
+    return Math.max(0, Math.min(this.maxFetchBytes, this.freeBytes - MIN_FREE_BYTES));
+  }
+
+  /** Let a paired device fetch: `git upload-pack`, nothing that writes; no space its person may not read (0066). */
+  serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
+    // Not for a device out since it was let in (isOut), while it is let go of.
+    if (!link.accepted || this.ctx.isOut(link.key) || service !== 'git-upload-pack') return void stream.destroy();
+    // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
+    const running = this.uploads.get(link.key) ?? 0;
+    if (running >= MAX_UPLOADS) return void stream.destroy();
+    // Protocol v0 whatever the device asks for (uploadPackArgs): its GIT_PROTOCOL is not passed on.
+    void protocol;
+    this.uploads.set(link.key, running + 1);
+    // Protocol v0, the refs it may not fetch hidden, and fetching by id refused (repositoryProgram.ts, uploadPackArgs).
+    void this.ctx.git().serveFetch(stream, { hidden: this.ctx.hiddenRefs(link.key) }).finally(() => {
+      const left = (this.uploads.get(link.key) ?? 1) - 1;
+      if (left > 0) this.uploads.set(link.key, left);
+      else this.uploads.delete(link.key);
+    });
+  }
+
+  private readonly fetches = new Map<string, Promise<boolean>>();
+  /** The disk was found all but full at the last fetch: said once, until there is room again. */
+  private lowOnSpace = false;
+
+  /** When this device last took in work (a fetch that went through, ms since 1970). */
+  private lastFetch: number | null = null;
+
+  private healthTimer: NodeJS.Timeout | undefined;
+
+  /**
+   * How this server stands, said to a member (0121), or to all it is connected
+   * to; and every five minutes after, once begun.
+   */
+  async sayHealth(to?: PeerLink): Promise<void> {
+    if (!this.healthTimer) {
+      this.healthTimer = setInterval(() => {
+        if (!this.ctx.closing() && this.ctx.can(this.ctx.myKey(), 'exposed')) void this.sayHealth().catch(() => undefined);
+      }, 5 * 60_000);
+      this.healthTimer.unref();
+    }
+    const free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => null);
+    const m: ControlMessage = { type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace };
+    for (const l of to ? [to] : this.ctx.links().values()) if (l.accepted && !l.closed && this.ctx.hintsFrom(l.key)) l.send(m);
+  }
+  /** Room on the disk, as last looked at before a fetch (0121). */
+  private freeBytes = Infinity;
+  /** The most one fetch may bring (a server's first copy of a workspace more; each after, the usual). */
+  private maxFetchBytes: number;
+
+  /** The most one fetch brings from now on (0121: a server's node, its first copy made, back to the usual). */
+  setMaxFetchBytes(bytes: number): void {
+    this.maxFetchBytes = bytes;
+  }
+
+  /**
+   * Fetch a paired device's branches into `<its remote>/…`, and the spaces it
+   * lets this one fetch (0066) into `refs/kuraa/peer-spaces/<its remote>/…`; one
+   * fetch per device at a time. Returns whether it worked.
+   */
+  fetch(remote: string, o: { progress?: (said: string) => void } = {}): Promise<boolean> {
+    return this.queueFetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, `+${SPACES}*:${PEER_SPACES}${remote}/*`], o.progress);
+  }
+
+  /**
+   * Fetch the run outputs a paired device has (outputs.ts): not branches, and
+   * going nowhere else. In a queue of their own, beside its branches' (0062):
+   * other refs, so the two never touch the same ones.
+   */
+  fetchOutputs(remote: string): Promise<boolean> {
+    return this.queueFetch(remote, [outputsRefspec(remote)]);
+  }
+
+  private queueFetch(remote: string, refspecs: string[], progress?: (said: string) => void): Promise<boolean> {
+    const queue = `${remote}\0${refspecs.join('\0')}`;
+    const before = this.fetches.get(queue) ?? Promise.resolve(true);
+    const run = before.catch(() => false).then(() => this.fetchNow(remote, refspecs, progress));
+    this.fetches.set(queue, run);
+    // Its failure is the caller's to handle (run is returned): not this bookkeeping's, which would leave it unhandled.
+    const forget = () => {
+      if (this.fetches.get(queue) === run) this.fetches.delete(queue);
+    };
+    void run.then(forget, forget);
+    return run;
+  }
+
+  /**
+   * One fetch. With `progress` (a whole workspace copied on joining, 0099): git's
+   * progress said as it goes (the last line of it), and stopped only once it has
+   * said nothing for 5 minutes, however long the copy takes; else stopped after
+   * 10 minutes, as a sync's fetch of what is new has always been.
+   */
+  private async fetchNow(remote: string, refspecs: string[], progress?: (said: string) => void): Promise<boolean> {
+    if (this.ctx.closing()) return false;
+    // Not where the disk is all but full (0112): a device sending more and more would fill it, refused or not. While
+    // room is short, one fetch at a time in this process (0121), each limited to the room left: else several, each seeing
+    // the same room, would fill it between them.
+    let free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
+    let release: (() => void) | null = null;
+    if (free < LOW_FREE_BYTES) {
+      const before = fetchTurn;
+      fetchTurn = new Promise<void>((r) => (release = r));
+      await before;
+      free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
+    }
+    try {
+      return await this.fetchWithin(remote, refspecs, free, progress);
+    } finally {
+      (release as (() => void) | null)?.();
+    }
+  }
+
+  private async fetchWithin(remote: string, refspecs: string[], free: number, progress?: (said: string) => void): Promise<boolean> {
+    this.freeBytes = free;
+    if (free < MIN_FREE_BYTES) {
+      if (!this.lowOnSpace) this.ctx.log(`peers: not fetching from ${remote}: less than 1 GB is free on this disk`);
+      this.lowOnSpace = true;
+      return false;
+    }
+    this.lowOnSpace = false;
+    // Every object checked as git checks what it is handed where asked (0136; repositoryProgram.ts, CHECK_OBJECTS).
+    const r = await this.ctx.git().fetch(remote, refspecs, {
+      checkObjects: true,
+      env: { PATH: gitPath(this.ctx.binDir()) },
+      ...(progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 }),
+    });
+    if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
+    if (r.ok) this.lastFetch = Date.now();
+    return r.ok;
+  }
+
+  /** The node is closing: no more saying how it stands. */
+  close(): void {
+    clearInterval(this.healthTimer);
+  }
+}

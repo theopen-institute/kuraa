@@ -20,6 +20,6 @@
     // What Vite gives a module (`?url`: feature-ui's pdf.js worker), as the app's build has it.
     "apps/web/src/vite-env.d.ts",
     "packages/kernel/src",
-    "packages/format-text/src"
+    "packages/text-type/src"
   ]
 }

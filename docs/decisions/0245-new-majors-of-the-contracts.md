@@ -1,11 +1,11 @@
-# 0245 · New majors of the contracts: run 2.0
+# 0245 · New majors of the contracts: run 2.0, feature 3.0, format 2.0
 
 > Follows [0242](0242-what-leaves-the-core-for-components.md), whose steps 4 and 5 need it, and applies
 > [0196](0196-components-from-elsewhere.md) §3 (contracts versioned `major.minor`, a component served only on the same
 > major) for the first time to a removal. Changes [0181](0181-devices.md)'s split between the core and a device: what
 > is drawn into a PDF sent, and read from one, is the device's. No `PROTOCOL` bump; nothing a workspace keeps changes.
 
-**Status: run 2.0 built.**
+**Status: built.** Run 2.0 first, then feature 3.0 and format 2.0, each merged on its own.
 
 The owner chose a major version of the run contract over keeping the core's PDF code as a fallback: *"(a): a major
 version change of the run contract."* The audit wanted the core's PDF code (pdf-lib, its fonts, pdf.js) out of the
@@ -88,4 +88,50 @@ each other, changes: devices of an older and a newer Kuraa still work together.
 
 ## Format contract 1.4
 
-`ShownType.layout?` and `ShownPage` (the kernel's; run-kit's `PdfPage` is the same shape): an addition.
+`ShownType.layout?` and `ShownPage` (the kernel's; run-kit's `PdfPage` is the same shape): an addition, made with run
+2.0 and carried into format 2.0.
+
+## Feature 3.0 and format 2.0: the type of lines no longer given by the contracts
+
+The audit: *"`createTextType` re-exported by feature-kit and editor-kit from `@kuraa/format-text`: … The contracts
+should not depend on a format. Removing a re-export is a contract version change."* The owner: *"do it now. Move it
+into the kernel, or into a small helper package if the kernel's 'knows no format' rule argues against that."*
+
+**A small package of its own, `@kuraa/text-type`, not the kernel.** The kernel "knows nothing about any file format",
+and a document type of lines (its schema, how it parses and writes a file, which files it claims and how each is
+coloured) is a format: the plain-text one, which the general text format (`@kuraa/format-text`) is built on. In the
+kernel it would be a format the core could not do without, and the contracts re-exporting the kernel would still be
+giving it. So `createTextType`, `TextTypeOptions`, the schema of lines and their reading and writing, and the text
+icons move from format-text into `@kuraa/text-type`; format-text keeps its list of text files and its one type, built
+on it, and re-exports what its users read of it.
+
+**Published, and shared by name as the contracts are.** A component's own files' type (a feature's annotations, a
+codebook, a format of lines from elsewhere) was made with the kits' `createTextType`, which the host and the page give
+a component's package by name. So that a package needs no copy of its own now either, `@kuraa/text-type` is built and
+published as the kits are (its own version, 1.0; `pnpm build:contracts`), and given by name by the host
+(`shared-modules.json`) and the page (`apps/web/shared-modules.ts`). It takes from the kernel alone, which is built
+into it, and needs only ProseMirror's model, the page's and the host's (lint).
+
+**What changes for a component written before.**
+
+- **The feature contract is 3.0** (`FEATURE_API_VERSION` 3, minor 0; feature-kit 3.0.0): `createTextType` and
+  `TextTypeOptions` are no longer exported by `@kuraa/feature-kit/host`.
+- **The format contract is 2.0** (`FORMAT_API_VERSION` 2, minor 0; editor-kit 2.0.0): nor by `@kuraa/editor-kit`.
+- **A feature or format built outside this repository against feature 2.x or format 1.x is refused**: a host and a
+  page serve a component only on their own major, saying it *"was written for version 2.18 of the feature API; this
+  host speaks version 3.0"* (or 1.4 of the format API, 2.0). A manifest naming `"feature": "2.n"` or `"format": "1.n"`
+  is refused the same way. It has to be built again against the new kits, importing `createTextType` from
+  `@kuraa/text-type` where it used it. Every feature and format in this repository is made with `defineFeature`,
+  `defineClientFeature` or `defineFormat`, which stamp the kit's version, so each declares the new major with no change
+  of its own; those that used `createTextType` (annotations, the example feature, the host's own settings file) take it
+  from `@kuraa/text-type`. The test fixtures written out by hand, the component template (`"feature": "3.0"`,
+  `^3.0.0`) and the test kit's peers (`@kuraa/editor-kit` ^2.0.0, `@kuraa/feature-kit` ^3.0.0, `@kuraa/run-kit` ^2.0.0,
+  `@kuraa/text-type` ^1.0.0) say so.
+- Members marked `@since 2.n` (feature) and `@since 1.n` (format) were added during those majors, and are all there.
+
+The block renderer, theme and style contracts do not change.
+
+### Release
+
+Also a compatibility break for components from elsewhere, and the same next minor release (0.20.0) as run 2.0:
+nothing a workspace keeps, or that devices say to each other, changes.

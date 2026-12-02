@@ -175,11 +175,21 @@ export default tseslint.config(
     rules: merge(restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/feature-kit*', '@kuraa/run-kit', 'node:*', '@codemirror/*', 'prosemirror-*'], 'feature-ui is what components draw with: it knows no feature and no part of the core.'), noYjs),
   },
   {
-    // The format contract (0196, step 7): its types, and the kernel's and the text format's it gives (built into it).
+    // The format contract (0196, step 7): its types, and the kernel's it gives (built into it). Since 0245 it gives no
+    // format's: the type of lines is @kuraa/text-type's.
     files: ['packages/editor-kit/src/**'],
     rules: merge(
-      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!(kernel|format-text)$)', message: 'editor-kit is the format contract: it takes from the kernel and the text format alone.' }] }] },
-      restrict(['vue', 'node:*', '@codemirror/*'], 'editor-kit is the format contract: it takes from the kernel and the text format alone.'),
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!kernel$)', message: 'editor-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*'], 'editor-kit is the format contract: it takes from the kernel alone (0245).'),
+      noYjs,
+    ),
+  },
+  {
+    // The type of lines (0245): published and shared by name, as the contracts are; built on the kernel alone.
+    files: ['packages/text-type/src/**'],
+    rules: merge(
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa/(?!kernel$)', message: 'The type of lines takes from the kernel alone (0245).' }] }] },
+      restrict(['vue', 'node:*', '@codemirror/*', 'prosemirror-state', 'prosemirror-view'], 'The type of lines runs headless, with prosemirror-model alone.'),
       noYjs,
     ),
   },

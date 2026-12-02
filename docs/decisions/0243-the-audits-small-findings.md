@@ -26,7 +26,20 @@ has a test that fails without its fix.
   counted against the sign-in limit are kept to 10,000 of each, the one waiting longest let go of first. Each address
   was limited already; many addresses (IPv6 gives anyone thousands) were not.
 
-## The desktop app
+## The peers
+
+- **A server's word that it holds a member's work counts once this device has seen it.** A member reached only
+  through a server is not fetched from while the server holds their latest (0121). The server's word was taken: its
+  branch as it said it. Now it counts only once this device has fetched that branch from the server and the member's
+  commit is in it. A server saying it holds what it does not changes nothing: the member is fetched from directly.
+- **Members' address hints are dialled only where they lead somewhere.** Every device dials the TCP addresses a
+  member's hello (or an invite link) names for reaching its servers, so one member could have every device connect to
+  whatever it names, on any device's network. Now a public address is dialled; a private or local one (10/8,
+  172.16/12, 192.168/16, 100.64/10, link-local, this computer, IPv6's local ranges) only where this device has an
+  address on that network; a name is looked up first and held to the same; nothing at an address no one is at
+  (multicast, reserved). They are dialled three at a time, at most twenty a minute, and each refused one is said once.
+
+
 
 - **No full update older than what runs.** The version `latest.json` says is not signed; the files are, and their
   signature names the file, which a release names by its version. Whoever controls `latest.json` could offer an older

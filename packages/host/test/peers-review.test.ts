@@ -517,7 +517,7 @@ describe('a device closed while it starts', () => {
     const dir = tmp('closing');
     git(dir, 'init', '-q', '-b', 'main');
     const port = await freePort();
-    const node = new PeerNode({ dir, git: new Git(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
+    const node = new PeerNode({ dir, git: ProgramRepository.at(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
     (node as unknown as { key: Key }).key = crypto.keyPair();
     const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
     return { node, inner, port };

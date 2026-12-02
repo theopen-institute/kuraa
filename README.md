@@ -1119,8 +1119,10 @@ There a test that fails is run once more: one that then passes is reported **fla
 attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
 or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first
 ([0188](docs/decisions/0188-flaky-tests.md)). On this computer a test is never run twice.
-Beside another checkout's run, give a run its own port, temporary folder and output folder:
-`KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output /private/tmp/k2/results`.
+Each worktree's run takes ports and a workspace folder of its own, from the worktree's path (`tests/e2e/env.ts`;
+the main checkout keeps 4400), so runs in two checkouts never meet. Two runs in one checkout need their own port,
+temporary folder and output folder: `KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output
+/private/tmp/k2/results` (`KURAA_E2E_DEV_PORT` for dev.spec's).
 
 The desktop tests run the app with its windows hidden, so they do not take over the screen;
 `KURAA_SHOW_WINDOWS=1 pnpm test:e2e` shows them, to watch. Each says what it is doing as it goes

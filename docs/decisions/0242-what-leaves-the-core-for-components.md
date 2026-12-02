@@ -101,6 +101,22 @@ is. In short:
 - **The same as before**: the PDF sent with comments and its origin is compared, annotation by annotation, with what
   the host made before the move.
 
+## Left in the core for now
+
+Two things that belong with the formats stay in the core a while, each said here so it is not lost:
+
+- **The kernel skips a Pandoc header itself.** `kernel/src/readable.ts`, reading a Markdown source as plain text (for
+  search and finding a quote), passes over a YAML header at the top by a pattern of its own. That breaks, in spirit,
+  the kernel's rule that it knows no format: the header is Pandoc's. It waits because every Markdown format here writes
+  the same header, so nothing reads differently yet. The fix is an optional member on the format type (where its text
+  starts, or what of it is read), taken where it is there; worth making once a second format needs something
+  different.
+- **The host's default formats are `@kuraa/formats`' `standardTypes`.** `host.ts`, `hub.ts` and
+  `component-packages.ts` fall back to it where they are given no list, so the host depends on every standard format.
+  The shells could pass the formats in, as they now pass block renderers (step 2). It waits for the services work
+  ([0189](0189-what-a-review-of-the-components-found.md), [0196](0196-components-from-elsewhere.md)), which changes how the host
+  is put together anyway; the command line's and the server's builds would still need a default list of their own.
+
 ## Contracts
 
 - **The format contract 1.3** (`FORMAT_API_MINOR`): `DocumentHeaderFields.body?` and `withBody?`, optional. A format

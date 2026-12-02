@@ -4,10 +4,10 @@
 // computer of yours changed as it is told (0204's feed), and sends each change made here. Where the hub does not
 // keep them (a host that is not yours, or one not given a store), the page keeps them, as before.
 //
-// **Only on this device** (0201, step 2): a setting of yours may be overridden here. Its value is then kept in this
-// browser alone (`kuraa:you-here`, through the feature kit's storage, so each person signed in has their own: 0173),
-// applied over yours, and never sent; turned off again, yours applies.
-import { ref, watch } from 'vue';
+// **Set differently on this device** (0201, step 2; shown as 0239 has it): a setting of yours may be overridden here.
+// Its value is then kept in this browser alone (`kuraa:you-here`, through the feature kit's storage, so each person
+// signed in has their own: 0173), applied over yours, and never sent; given up again, yours applies.
+import { ref, shallowRef, watch } from 'vue';
 import type { FeatureSettings } from '@kuraa/feature-kit';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { ApiError, type HubApi, type YouSettings } from './api.js';
@@ -24,6 +24,16 @@ export interface YouOptions {
 
 /** A setting of yours, by its name. */
 export type YouKey = keyof YouSettings;
+
+/** Your settings set differently on this device, for Settings to show and change (0239); given only where yours follow you (0205). */
+export interface DeviceOverrides {
+  /** The settings set differently here. */
+  on: YouKey[];
+  /** Your settings as your other devices have them. */
+  yours: YouSettings;
+  /** Set one differently here (its value now kept here alone), or give that up (yours applies again). */
+  toggle: (key: YouKey, on: boolean) => void;
+}
 
 const HERE_KEY = 'kuraa:you-here';
 /** A feature's settings for you, where the hub does not keep your settings: in this browser (0205, part 4). */
@@ -52,8 +62,9 @@ export function useYou(o: YouOptions) {
   const kept = ref(false);
   /** This device's overrides (Only on this device). */
   const here = ref<YouSettings>(loadHere());
-  /** Your settings as the hub keeps them, as last heard. */
+  /** Your settings as the hub keeps them, as last heard; `everywhere`, the same for the page to show. */
   let yours: YouSettings = {};
+  const everywhere = shallowRef<YouSettings>({});
   /** What was applied last, so that asking again applies only a change. */
   let last = '';
   let asking: HubApi | null = null;
@@ -85,6 +96,7 @@ export function useYou(o: YouOptions) {
     const now = s.features ?? {};
     const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((id) => JSON.stringify(was[id] ?? null) !== JSON.stringify(now[id] ?? null));
     yours = s;
+    everywhere.value = s;
     show();
     told(changed);
   }
@@ -149,6 +161,7 @@ export function useYou(o: YouOptions) {
     const hub = o.hub();
     if (!kept.value || !hub || !Object.keys(send).length) return;
     yours = withChange(yours, send);
+    everywhere.value = yours;
     last = JSON.stringify({ ...yours, ...here.value });
     const n = ++sent;
     newestChange = n;
@@ -186,7 +199,7 @@ export function useYou(o: YouOptions) {
   }
 
   /**
-   * Only on this device, on or off for a setting: on, its value now is kept here alone; off, yours applies again (or,
+   * Set differently on this device, or not, for a setting: on, its value now is kept here alone; off, yours applies again (or,
    * where you have none yet, the value here becomes yours).
    */
   function setHere(key: YouKey, on: boolean): void {
@@ -206,5 +219,5 @@ export function useYou(o: YouOptions) {
 
   watch(() => [o.hub(), o.owner()] as const, () => void load(true), { immediate: true });
 
-  return { kept, here, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings };
+  return { kept, here, everywhere, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings };
 }

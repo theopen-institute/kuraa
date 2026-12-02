@@ -152,6 +152,10 @@ What is not in You, though it is personal:
 
 ### This device: an override of a setting of yours
 
+*Shown since [0241](0241-set-differently-on-this-device.md) not as a checkbox beside each setting but
+offered as one is pointed at, *Set differently on this device*, and said beneath it once set; not for
+your name or colour.*
+
 Beside each setting in You, and in Components' You column, **Only on this device**: on, the value
 chosen here is this device's and replaces yours here alone; off again, yours applies. The owner: *"A
 user may have reasons for wanting different settings on different user-devices. They may want

@@ -40,14 +40,15 @@ import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { ActiveFeature, FeatureRelations } from './features.js';
+import type { DeviceOverrides } from './you.js';
 
 const props = defineProps<{
   hub: HubApi;
   api: HostApi;
   shell: Shell;
   settings: Settings;
-  /** Only on this device, for your name, email and colour, where your settings are kept in step (0205). */
-  youHere?: { on: string[]; toggle: (key: 'name' | 'email' | 'color' | 'editorsOff' | 'featuresHidden', on: boolean) => void } | null;
+  /** Your settings set differently on this device (0241), where your settings are kept in step (0205). */
+  youHere?: DeviceOverrides | null;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -124,7 +125,8 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
 /** The section's heading, who it applies to, and what more there is to say of that, behind a (?) (0152). */
 const heading = computed((): { title: string; scope: string; help?: string } => {
   switch (section.value) {
-    case 'you': return { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
+    // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
+    case 'you': return props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
     case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };

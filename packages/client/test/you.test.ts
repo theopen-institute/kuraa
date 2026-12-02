@@ -67,10 +67,12 @@ describe('your settings in the page (0205)', () => {
     await settle();
     expect(you.here.value).toEqual({ color: '#e5484d' });
     expect(calls.at(-1)).toEqual({ change: { name: 'Ada L.' }, fill: false });
-    // Changed on another computer: this device's colour still wins here.
+    // Changed on another computer: this device's colour still wins here, and theirs is told, to be shown beside it (0241).
     state.kept = { ...state.kept, color: '#0090ff' };
     await you.load();
     expect(page.color).toBe('#e5484d');
+    expect(you.everywhere.value.color).toBe('#0090ff');
+    expect(you.everywhere.value.name).toBe('Ada L.');
     // Off: yours applies again.
     you.setHere('color', false);
     expect(page.color).toBe('#0090ff');

@@ -1,7 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
-import { isUtf8 } from 'node:buffer';
-import { existsSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -15,7 +14,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError } from './errors.js';
-import { readNoFollow, writeAtomic } from './files.js';
+import { writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
@@ -55,8 +54,9 @@ import { FollowGit } from './follow-git.js';
 import { Saving } from './saving.js';
 import { RoomOpening } from './room-opening.js';
 import { RoomLife } from './room-life.js';
+import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
-import { clearTimers, fileSeen, handOver, leads, moveToSession, noteBase, roomKey, RoomTable, stopTimers, takeLead, type RoomRecord } from './room-records.js';
+import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
@@ -189,9 +189,6 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-/** How long a device that is to lead a room's session waits for the last commit of the one before (Host.takeOver). */
-const LEAD_WAIT_MS = 10_000;
-
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
 export class Host {
@@ -274,6 +271,14 @@ export class Host {
   /** The workspace's files, as the file list shows them (file-list.ts). */
   /** The files the app makes (file-making.ts). */
   private readonly making = new FileMaking(this);
+  /** Rooms as other devices see them (room-sessions.ts): given the host, and these of its own. */
+  private readonly sessions: RoomSessions = new RoomSessions(this, {
+    rooms: () => this.records,
+    relay: () => this.relay,
+    current: (rec) => this.life.current(rec),
+    scheduleDrop: (rec) => this.life.scheduleDrop(rec),
+    applyOutside: (rec, text, quiet) => this.outside.applyOutside(rec, text, quiet),
+  });
   /** Rooms in the relay, from their first client to their session left (room-life.ts): given the host, and these of its own. */
   private readonly life: RoomLife = new RoomLife(this, {
     closed: () => this.closed,
@@ -1045,47 +1050,74 @@ export class Host {
     return this.relay;
   }
 
+  /** A room as other devices know it, by its name here (room-sessions.ts). */
   roomView(name: string): RoomView | undefined {
-    const rec = this.records.named(name);
-    return rec && { name: rec.room, key: roomKey(rec), session: rec.session, leading: leads(rec), path: rec.path, branch: rec.branch, base: rec.baseCommit };
+    return this.sessions.roomView(name);
   }
 
   /** Rooms in a session, open here. */
   liveRooms(): RoomView[] {
-    return [...this.records.values()].filter((r) => r.session && this.relay.isOpen(r.room)).map((r) => this.roomView(r.room)!);
+    return this.sessions.liveRooms();
   }
 
   /** The room in a session, open here, with this key among devices, if any. */
   liveRoom(key: string): RoomView | undefined {
-    for (const r of this.records.values()) if (r.session && roomKey(r) === key && this.relay.isOpen(r.room)) return this.roomView(r.room);
-    return undefined;
+    return this.sessions.liveRoom(key);
   }
 
   /** A room's text as it is now. */
   roomText(name: string): string | undefined {
-    const rec = this.records.named(name);
-    return rec && rec.type.serialize(this.life.current(rec), rec.previous);
+    return this.sessions.roomText(name);
   }
 
   /** The commit a room's text was last based on (where it started, its last commit or a merge brought in). */
   roomBase(name: string): string | null {
-    return this.records.named(name)?.baseCommit ?? null;
+    return this.sessions.roomBase(name);
   }
 
   /** Who has edited a room since its last commit. */
   roomContributors(name: string): PresenceUser[] {
-    return [...(this.records.named(name)?.contributors.values() ?? [])];
+    return this.sessions.roomContributors(name);
   }
 
   /** Credit people who edited a room on another device, for the next commit. */
   addContributors(name: string, users: PresenceUser[]): void {
-    const rec = this.records.named(name);
-    if (!rec) return;
-    for (const u of users) {
-      if (!u || typeof u.name !== 'string') continue;
-      const email = oneLine(String(u.email ?? ''));
-      rec.contributors.set(email || oneLine(u.name), { name: oneLine(u.name), email, color: oneLine(String(u.color ?? '')) });
-    }
+    this.sessions.addContributors(name, users);
+  }
+
+  /** A commit the room holds, as the device that leads its session says (it left, or committed): the next to lead builds on it. */
+  roomHolds(name: string, commit: string): void {
+    this.sessions.roomHolds(name, commit);
+  }
+
+  /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
+  setSession(name: string, session: string): void {
+    this.sessions.setSession(name, session);
+  }
+
+  /** Whether this device may lead a room's session now changed (peers/rooms.ts): the lead given up, or taken over. */
+  leadingChanged(name: string, may: boolean): void {
+    this.sessions.leadingChanged(name, may);
+  }
+
+  /** The room as last committed, if nothing has been written since: the commit, and how far the room's edits went then. */
+  committedOf(name: string): Promise<{ commit: string; sv: Uint8Array } | null> {
+    return this.sessions.committedOf(name);
+  }
+
+  /** A named version of a room this device leads, asked for by another device in its session. */
+  namedVersion(name: string, message: string): Promise<string | null> {
+    return this.sessions.namedVersion(name, message);
+  }
+
+  /** Write and commit a room now, if this device leads it (one moving to another session: rooms.ts). */
+  settleRoom(name: string): Promise<void> {
+    return this.sessions.settleRoom(name);
+  }
+
+  /** Move a room to another device's session of the file (0077), only while `ready`; else false. */
+  switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean> {
+    return this.sessions.switchRoom(name, session, state, base, ready);
   }
 
   /**
@@ -1114,143 +1146,6 @@ export class Host {
   /** Commit a room after a wait (the usual one, or `ms`). */
   commitSoon(name: string, ms = this.timings.idleCommitMs): void {
     this.saving.commitSoon(name, ms);
-  }
-
-  /** A commit the room holds, as the device that leads its session says (it left, or committed): the next to lead builds on it. */
-  roomHolds(name: string, commit: string): void {
-    const rec = this.records.named(name);
-    if (rec && /^[0-9a-f]{40,64}$/.test(commit)) noteBase(rec, commit);
-  }
-
-  /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
-  setSession(name: string, session: string): void {
-    const rec = this.records.named(name);
-    if (rec?.session) rec.session = session;
-  }
-
-  /**
-   * Whether this device may lead a room's session now changed (peers/rooms.ts).
-   * Given up (a device with a lower key came into it): its text is written and
-   * committed a last time, and the others are told on what to build. Taken
-   * (the one before left, or is gone): takeOver.
-   */
-  leadingChanged(name: string, may: boolean): void {
-    const rec = this.records.named(name);
-    if (!rec?.session) return;
-    if (may) {
-      if (rec.leading) return;
-      rec.waitingSince ??= Date.now();
-      void this.takeOver(rec).catch((e) => this.log(`could not take ${rec.path}'s room over: ${e}`));
-      return;
-    }
-    stopTimers(rec, ['lead']);
-    rec.waitingSince = null;
-    if (!rec.leading) return;
-    void this.serial(async () => {
-      if (!rec.leading || this.peers?.rooms.mayLead(rec.room)) return;
-      try {
-        await this.flushNow(rec);
-        await this.commitNow(rec);
-      } catch (e) {
-        this.log(`could not save ${rec.path} before handing it over: ${(e as Error).message}`);
-      }
-      handOver(rec);
-      this.peers?.rooms.handedOver(rec.room);
-    }).catch((e) => this.log(`could not hand ${rec.path} over: ${e}`));
-  }
-
-  /**
-   * Begin to lead a room's session (the one before left it, or is gone): on the
-   * newest commit the room holds that is here (waiting a while for the last the
-   * one before made, which may be on its way). What the file has beyond that
-   * commit (others' work brought in by git while another led, an edit made
-   * outside the app) is brought into the room, as the leader does; then its
-   * text is written, and committed after the usual wait.
-   */
-  private takeOver(rec: RoomRecord): Promise<void> {
-    return this.serial(async () => {
-      stopTimers(rec, ['lead']);
-      if (rec.leading || !rec.session || this.records.named(rec.room) !== rec || !this.relay.isOpen(rec.room) || !this.peers?.rooms.mayLead(rec.room)) return;
-      const again = () => {
-        rec.timers.lead = setTimeout(() => void this.takeOver(rec).catch((e) => this.log(`could not take ${rec.path}'s room over: ${e}`)), 200);
-      };
-      const st = await this.readGitState();
-      if (pausedBecause(st) || st.branch !== rec.branch) return again();
-      const head = await this.git.head();
-      let base: string | null = null;
-      for (const b of [...rec.bases].reverse()) {
-        if (head && (b === head || (await this.git.isAncestor(b, head)))) {
-          base = b;
-          break;
-        }
-      }
-      if (base !== (rec.bases.at(-1) ?? null) && Date.now() - (rec.waitingSince ?? 0) < LEAD_WAIT_MS) return again();
-      takeLead(rec);
-      const baseText = base ? await this.textAt(base, rec.path) : null;
-      const abs = this.resolvePath(rec.path);
-      const bytes = existsSync(abs) ? await readNoFollow(abs) : null;
-      const disk = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
-      this.log(`leading ${rec.path}'s session now`);
-      rec.dirty = true;
-      rec.committedHash = null;
-      if (baseText !== null && disk !== null && disk !== baseText) {
-        fileSeen(rec, baseText);
-        await this.outside.applyOutside(rec, disk, true);
-      } else {
-        if (disk !== null) {
-          fileSeen(rec, disk);
-        }
-        await this.flushNow(rec);
-      }
-      if (base) noteBase(rec, base);
-      this.commitSoon(rec.room, this.timings.flushMs);
-    });
-  }
-
-  /** The room as last committed, if nothing has been written since: the commit, and how far the room's edits went then. */
-  async committedOf(name: string): Promise<{ commit: string; sv: Uint8Array } | null> {
-    const rec = this.records.named(name);
-    if (!rec?.flushedSv || !leads(rec) || rec.dirty || rec.uncommitted || rec.committedHash !== rec.lastHash) return null;
-    const commit = await this.git.resolve(`refs/heads/${rec.branch}`);
-    return commit ? { commit, sv: rec.flushedSv } : null;
-  }
-
-  /** A named version of a room this device leads, asked for by another device in its session. */
-  async namedVersion(name: string, message: string): Promise<string | null> {
-    const rec = this.records.named(name);
-    return rec && rec.leading ? this.commitRoom(rec, message) : null;
-  }
-
-  /** Write and commit a room now, if this device leads it (one moving to another session: rooms.ts). */
-  async settleRoom(name: string): Promise<void> {
-    const rec = this.records.named(name);
-    if (!rec || !leads(rec)) return;
-    await this.serial(async () => {
-      await this.flushNow(rec);
-      await this.commitNow(rec);
-    });
-  }
-
-  /**
-   * Move a room to another device's session of the file (0077: two sessions
-   * never combine; the one whose leader has the higher key gives way, once the
-   * other holds all of it): its people move to the new room, and edits of theirs
-   * not yet here are carried across by the app. Only while `ready` (nothing in
-   * this session that is not in a commit the other holds); else false.
-   */
-  async switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean> {
-    return this.serial(async () => {
-      const rec = this.records.named(name);
-      if (!rec?.session || !this.relay.isOpen(name) || rec.dirty && leads(rec) || !ready()) return false;
-      const old = this.records.renew(rec, this.workspace);
-      moveToSession(rec, session, state, base);
-      this.log(`moved ${rec.path} to another device's session of it`);
-      this.relay.broadcast(old, { type: 'reseeded', at: new Date().toISOString(), room: rec.room });
-      this.relay.closeRoom(old);
-      this.relay.release(old);
-      this.life.scheduleDrop(rec);
-      return true;
-    });
   }
 
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */

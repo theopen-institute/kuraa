@@ -43,6 +43,10 @@ describe('an entry in the bibliography', () => {
     expect(readEntries('  ', 'r.json')).toEqual([]);
     expect(() => readEntries('{', 'r.json')).toThrow(/not valid JSON/);
     expect(() => readEntries('{"a":1}', 'r.json')).toThrow(/not a CSL JSON bibliography/);
+    // What the workspace's bibliography's path held before it was one (the library cited from): none yet, there alone.
+    const former = '{"source":"zotero","library":"users/1","name":"My Library","file":"references.json"}';
+    expect(readEntries(former, '.kuraa/references.json')).toEqual([]);
+    expect(() => readEntries(former, 'r.json')).toThrow(/not a CSL JSON bibliography/);
     expect(entriesText([{ id: 'b' }, { id: 'a' }])).toBe('[\n  {\n    "id": "a"\n  },\n  {\n    "id": "b"\n  }\n]\n');
   });
 });

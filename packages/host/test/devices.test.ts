@@ -382,7 +382,7 @@ describe('devices on a host', () => {
     expect(await r.json()).toEqual({ path: 'notes/field-notebook.md', files: 1 });
     expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toBe('---\ntitle: "Field Notebook"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
     expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Bring in Field Notebook from Tablet');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Copy Field Notebook from Tablet');
     expect(git(dir, 'log', '-1', '--format=%b')).toContain('Ana Lima <ana@example.org>');
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['notes/field-notebook.md', 'notes/field-notebook.md.files/page-1-1.svg']);
     expect(git(dir, 'status', '--porcelain')).toBe('');

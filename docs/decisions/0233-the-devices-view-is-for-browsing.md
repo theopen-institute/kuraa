@@ -60,6 +60,18 @@ conveniences not the primary site of comprehensive functionality."*
   from that character's horizontal origin (`anchor.originX`), so each stroke stays where it was. This
   applies to the library's view of a notebook and to a notebook brought in or linked alike: both read
   a page the same way.
+- *Since 2026-12-02:* **where across the page.** A drawing was still cropped to its own ink and shown
+  at the left, so a face drawn in the middle of a page showed at the left. Each drawing now spans the
+  page's typed text (`text().posX` and its `width`, x measured from the page's middle; else the middle
+  two thirds), as the typed text here spans the page, so ink keeps its place across the page: in the
+  middle, at the right, or under the text's start. Ink past the text's edges widens the drawing, and
+  the whole is then shown a little smaller. Every drawing is the page's width (`share` 100).
+- *Since 2026-12-02:* **a notebook open is shown as it is now.** Its page looks at the device's
+  library once the tablet has synced (the host's `device-marks`, which reaches whatever has a document
+  open), every minute while the page is in view (that news is not sure to come: reMarkable's news of
+  syncs is not a published interface), and on coming back to it. It reads the notebook again only
+  where the library's time for it has changed (or the library gives none), keeping the copy shown
+  until the new one comes.
 
 ## As built
 

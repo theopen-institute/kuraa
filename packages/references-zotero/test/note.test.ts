@@ -123,6 +123,12 @@ describe('a Zotero note as Markdown', () => {
     expect(noteToMarkdown('<div data-schema-version="9"><p><span style="font-weight: 400">plain</span></p></div>', keyOf).markdown).toBe('plain\n');
   });
 
+  it('takes an empty note (one just started, 0239) as nothing, from no editor older or newer: it loses nothing, and goes both ways', () => {
+    expect(noteToMarkdown('', keyOf)).toMatchObject({ markdown: '', lost: [] });
+    expect(roundTrip('', keyOf, w)).toMatchObject({ same: true, why: [] });
+    expect(markdownToNote('', w).html).toBe('');
+  });
+
   it('keeps its own images, by their attachments’ keys and sizes, shown where it is told, and back the same', () => {
     const html = '<div data-schema-version="9">\n<p>A map: <img alt="the river" width="300" data-attachment-key="IMG00001"></p>\n</div>';
     const r = noteToMarkdown(html, keyOf, { imageSrc: (key) => `notes.md.files/${key}.png` });

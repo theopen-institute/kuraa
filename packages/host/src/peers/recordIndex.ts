@@ -1,0 +1,63 @@
+// What a list of records holds, looked up (0099, 0225): the index Identity keeps of the records it keeps (keepRecord),
+// so that thousands coming at once are not each checked against every record held, and the latest of what a device
+// said about itself. Pure: Identity keeps the index, for the list it was made from.
+import { aboutItself, byPerson, type MemberRecord, type RecordKind } from './records.js';
+import { eventHash } from './kel.js';
+
+/** Add to a list kept under a key: not copied for each (a key may have thousands). */
+export function add<T>(lists: Map<string, T[]>, key: string, value: T): void {
+  const list = lists.get(key);
+  if (list) list.push(value);
+  else lists.set(key, [value]);
+}
+
+/** What a list of records holds, looked up (Identity.keepRecord). */
+export interface Held {
+  of: MemberRecord[];
+  sigs: Set<string>;
+  /** Key events by their hash; policy operations by theirs. */
+  events: Set<string>;
+  ops: Set<string>;
+  /** What a device said of itself, by kind and device (records.ts, aboutItself). */
+  about: Map<string, MemberRecord[]>;
+  /** What a person said of a key, by kind, person, key and the identity's key that signed (records.ts, byPerson). */
+  said: Map<string, MemberRecord[]>;
+}
+
+export const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.personKey}`;
+
+export function heldAdd(held: Held, r: MemberRecord): void {
+  held.sigs.add(r.sig);
+  if (r.kind === 'key-event' && r.event) held.events.add(eventHash(r.event));
+  if (r.kind === 'policy') held.ops.add(r.subject);
+  if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${r.by}`, r);
+  if (byPerson(r.kind)) add(held.said, saidKey(r), r);
+}
+
+/** No longer held (a record of a kind only the latest of is kept). */
+export function heldDrop(held: Held, r: MemberRecord): void {
+  held.sigs.delete(r.sig);
+  const lists = aboutItself(r.kind) ? held.about : byPerson(r.kind) ? held.said : null;
+  const key = aboutItself(r.kind) ? `${r.kind}\0${r.by}` : saidKey(r);
+  const left = lists?.get(key)?.filter((x) => x !== r);
+  if (lists && left?.length) lists.set(key, left);
+  else lists?.delete(key);
+}
+
+/** The latest record of a kind a device made about itself (signs). */
+export function latestBy(kind: RecordKind, by: string, list: MemberRecord[]): MemberRecord | undefined {
+  let best: MemberRecord | undefined;
+  for (const r of list) if (r.kind === kind && r.by === by && (!best || r.at > best.at || (r.at === best.at && r.sig > best.sig))) best = r;
+  return best;
+}
+
+/** The latest record of a kind each device made about itself, by device, in the order the devices first appear. */
+export function latestEach(kind: RecordKind, list: MemberRecord[]): Map<string, MemberRecord> {
+  const best = new Map<string, MemberRecord>();
+  for (const r of list) {
+    if (r.kind !== kind) continue;
+    const now = best.get(r.by);
+    if (!now || r.at > now.at || (r.at === now.at && r.sig > now.sig)) best.set(r.by, r);
+  }
+  return best;
+}

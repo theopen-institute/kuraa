@@ -122,6 +122,8 @@ export class Seats {
   private entries: SeatEntry[] = [];
   private readonly running = new Map<string, { hub: RunningHub; seen: number; sockets: number; looked: number }>();
   private readonly starting = new Map<string, Promise<RunningHub>>();
+  /** Told when a seat's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the seat removed). */
+  private readonly ended: ((id: string) => Promise<void>)[] = [];
   private sweep: NodeJS.Timeout | null = null;
   private readonly root: string;
 
@@ -286,6 +288,7 @@ export class Seats {
     seat.kind = 'browser';
     seat.name = v.name;
     await this.save();
+    await this.sessionsEnded(seat.id);
     this.log(`${seat.name}'s identity recovered in their browser`);
     return seat;
   }
@@ -355,9 +358,22 @@ export class Seats {
     this.entries = this.entries.filter((e) => e.id !== id);
     await this.save();
     await rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 });
+    await this.sessionsEnded(id);
   }
 
   // Passkeys and sessions ----------------------------------------------------
+
+  /**
+   * Call `fn` whenever sessions of a seat end, once what is left is on the disk: the web side closes the WebSockets
+   * those sessions opened, which a session's ending does not reach of itself (they are let in once, as they open).
+   */
+  onSessionsEnded(fn: (id: string) => Promise<void>): void {
+    this.ended.push(fn);
+  }
+
+  private async sessionsEnded(id: string): Promise<void> {
+    await Promise.all(this.ended.map((fn) => fn(id).catch((e: Error) => this.log(`could not close what ended sessions had open: ${e.message}`))));
+  }
 
   private async readList<T>(id: string, file: string): Promise<T[]> {
     try {
@@ -393,7 +409,10 @@ export class Seats {
     const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
     const sessions = await this.readList<Session>(id, 'sessions.json');
     const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
-    if (left.length !== sessions.length) await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    if (left.length !== sessions.length) {
+      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+      await this.sessionsEnded(id);
+    }
   }
 
   /** The seat and passkey a credential id is for, if any. */
@@ -482,6 +501,7 @@ export class Seats {
     const list = await this.readList<Session>(id, 'sessions.json');
     const left = list.filter((s) => (only ? s.hash !== hashOf(only) : keep ? s.hash === hashOf(keep) : false));
     await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+    await this.sessionsEnded(id);
   }
 
   // The seat's hub -----------------------------------------------------------

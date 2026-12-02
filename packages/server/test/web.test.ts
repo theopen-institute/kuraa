@@ -4,7 +4,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { randomBytes } from 'node:crypto';
+import { request } from 'node:http';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -145,6 +147,39 @@ class Browser {
     } catch { /* a page */ }
     return { status: r.status, body: parsed as T, headers: r.headers };
   }
+}
+
+/**
+ * A page's WebSocket to its workspace's change feed (0204), through the server, as a browser opens it with its cookie:
+ * once let in (the feed says it is ready), whether it is open still.
+ */
+async function feed(b: Browser, workspace: string): Promise<{ open(): boolean }> {
+  const [socket, head] = await new Promise<[Socket, Buffer]>((done, fail) => {
+    const r = request(`${b.origin}/w/${workspace}/changes`, {
+      headers: { cookie: b.cookie, origin: b.origin, 'x-forwarded-for': b.address, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': randomBytes(16).toString('base64') },
+    });
+    r.on('upgrade', (_res, s: Socket, h: Buffer) => done([s, h]));
+    r.on('response', (res) => fail(new Error(`No WebSocket: ${res.statusCode}`)));
+    r.on('error', fail);
+    r.end();
+  });
+  let open = true;
+  const closed = new Promise<void>((done) => socket.once('close', () => {
+    open = false;
+    done();
+  }));
+  socket.on('error', () => undefined);
+  // What came with the upgrade's answer, and what came after.
+  let said = head.toString('latin1');
+  await new Promise<void>((done, fail) => {
+    if (said.includes('"ready"')) return done();
+    socket.on('data', (d: Buffer) => {
+      said += d.toString('latin1');
+      if (said.includes('"ready"')) done();
+    });
+    void closed.then(() => fail(new Error('The WebSocket closed before it was let in')));
+  });
+  return { open: () => open };
 }
 
 describe('a server’s web side (0170)', () => {
@@ -316,9 +351,15 @@ describe('a server’s web side (0170)', () => {
     expect(fin.body.state).toBe('approved');
     expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
     expect(JSON.stringify(fin.body.keys)).not.toContain(libraryKey.secretKey);
-    // Signing out everywhere else: the first browser is out.
+    // Signing out everywhere else: the first browser is out, and the WebSockets its page had open closed (a cookie
+    // taken, with a document open, edited on); this browser's own stay open.
+    const browserFeed = await feed(browser, wid);
+    const otherFeed = await feed(other, wid);
     expect((await other.call('/auth/api/signout-others', {})).status).toBe(200);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
+    await until(() => !browserFeed.open(), 5000, 'the signed-out browser’s WebSocket closed');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(otherFeed.open()).toBe(true);
 
     // Some minutes after she last used her passkey, a passkey is neither added nor removed, nor a browser approved, until
     // she uses it again: a page left open, or its cookie taken, is not her.
@@ -346,8 +387,11 @@ describe('a server’s web side (0170)', () => {
     third.passkeys.credentials.push(browser.passkeys.credentials[0]!);
     const t = await third.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await third.call('/auth/api/signin/finish', { ask: t.body.ask, response: third.passkeys.get(t.body.options, s.origin) })).status).toBe(200);
+    const thirdFeed = await feed(third, wid);
     expect((await other.call(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' })).status).toBe(200);
     expect((await third.call('/auth/api/me')).status).toBe(401);
+    await until(() => !thirdFeed.open(), 5000, 'the WebSocket of a session the passkey removed signed in closed');
+    expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
     // Blocked under her computers, by Ada: the seat is removed, and signed out.

@@ -105,13 +105,16 @@ export class Web {
   private readonly pairings = new Map<string, Pairing>();
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
-  private readonly sockets = new Set<Socket>();
+  /** The rooms' WebSockets passed on to seats: each one's seat, and the hash of the session that opened it. */
+  private readonly sockets = new Map<Socket, { seat: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
   private readonly pageScripts = new Map<string, string>();
   private timer: NodeJS.Timeout | null = null;
   address: AddressInfo | null = null;
 
-  constructor(private readonly o: WebOptions) {}
+  constructor(private readonly o: WebOptions) {
+    o.seats.onSessionsEnded((seat) => this.endSockets(seat));
+  }
 
   private log(m: string): void {
     this.o.log?.(`web: ${m}`);
@@ -145,7 +148,7 @@ export class Web {
 
   async close(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
-    for (const s of this.sockets) s.destroy();
+    for (const s of this.sockets.keys()) s.destroy();
     // Every connection ended now, not waited for: a browser's page keeps its own open (kept alive, and requests passed
     // on to a seat), and close() alone waits for them to end, which took minutes with a page open (a nightly update's
     // restart, held up). The seats, closed after this, keep what their rooms had.
@@ -702,26 +705,40 @@ export class Web {
     req.pipe(out);
   }
 
-  /** The rooms' WebSocket, to the seat's hub: from this server's page alone, with a session. */
+  /**
+   * The rooms' WebSocket, to the seat's hub: from this server's page alone, with a session, and for as long as that
+   * session lasts. A session is checked once, as its WebSocket opens; one ended later (signing out, everywhere else
+   * too, a passkey removed, a recovery) closes those it opened (`endSockets`), or a cookie taken would go on editing.
+   */
   private async upgrade(req: IncomingMessage, socket: Socket, head: Buffer): Promise<void> {
-    const seat = this.sameOrigin(req) ? await this.o.seats.session(cookieOf(req)) : null;
-    if (!seat) return void socket.destroy();
-    const hub = await this.o.seats.open(seat.id);
-    const target = new URL(hub.url);
-    const up = connect(Number(target.port), target.hostname);
-    this.sockets.add(socket);
-    this.o.seats.touch(seat.id, 1);
+    const signedIn = this.sameOrigin(req) ? await this.o.seats.sessionOf(cookieOf(req)) : null;
+    if (!signedIn) return void socket.destroy();
+    const { seat, session } = signedIn;
+    // Kept by its session from now on, the seat still starting too, so that its ending closes it.
+    this.sockets.set(socket, { seat: seat.id, session: session.hash });
+    let up: Socket | null = null;
     const done = () => {
       if (!this.sockets.delete(socket)) return;
-      this.o.seats.touch(seat.id, -1);
-      up.destroy();
+      if (up) this.o.seats.touch(seat.id, -1);
+      up?.destroy();
       socket.destroy();
     };
-    up.on('error', done);
     socket.on('error', done);
-    up.on('close', done);
     socket.on('close', done);
-    up.on('connect', () => {
+    const hub = await this.o.seats.open(seat.id).catch((e: unknown) => {
+      done();
+      throw e;
+    });
+    // Its session ended while the seat started (and the session read again, for an ending that came between its being
+    // read above and the socket kept): closed, never passed on.
+    if (socket.destroyed || !this.sockets.has(socket) || !(await this.o.seats.sessions(seat.id)).some((s) => s.hash === session.hash)) return done();
+    const target = new URL(hub.url);
+    const link = connect(Number(target.port), target.hostname);
+    up = link;
+    this.o.seats.touch(seat.id, 1);
+    link.on('error', done);
+    link.on('close', done);
+    link.on('connect', () => {
       const lines = [`${req.method} ${req.url} HTTP/1.1`];
       for (let i = 0; i < req.rawHeaders.length; i += 2) {
         const k = req.rawHeaders[i]!.toLowerCase();
@@ -730,11 +747,18 @@ export class Web {
         lines.push(`${req.rawHeaders[i]}: ${v}`);
       }
       lines.push(`Authorization: Bearer ${hub.token}`);
-      up.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head.length) up.write(head);
-      up.pipe(socket);
-      socket.pipe(up);
+      link.write(`${lines.join('\r\n')}\r\n\r\n`);
+      if (head.length) link.write(head);
+      link.pipe(socket);
+      socket.pipe(link);
     });
+  }
+
+  /** The WebSockets of a seat's sessions that have ended, closed (`Seats.onSessionsEnded`). */
+  private async endSockets(seat: string): Promise<void> {
+    if (![...this.sockets.values()].some((k) => k.seat === seat)) return;
+    const live = new Set((await this.o.seats.sessions(seat)).map((s) => s.hash));
+    for (const [socket, k] of this.sockets) if (k.seat === seat && !live.has(k.session)) socket.destroy();
   }
 }
 

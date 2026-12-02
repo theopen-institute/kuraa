@@ -8,11 +8,12 @@
 // can be undone by inviting them again. A server is not lost or stolen, its key
 // goes astray: its access is blocked, beside removing it. Neither is offered in the list, where a
 // click is easily made.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { HostApi, PeersInfo } from './api.js';
+import { computed, ref, shallowRef } from 'vue';
+import type { HostApi } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { S } from './strings.js';
 import { time } from './labels.js';
+import { usePeers } from './polling.js';
 import ErrorBanner from './ErrorBanner.vue';
 import {
   deviceState, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
@@ -21,25 +22,12 @@ import {
 
 const props = defineProps<{ api: HostApi; who: Who }>();
 const emit = defineEmits<{ back: [] }>();
-const info = shallowRef<PeersInfo | null>(null);
+// The people and their computers, read every 3 s while shown (polling.ts).
+const { info, load } = usePeers(() => props.api);
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
 /** What was done last, to say (a computer blocked, and whether its key was revoked everywhere). */
 const note = ref<string | null>(null);
-
-async function load() {
-  try {
-    info.value = await props.api.peers();
-  } catch {
-    info.value = null;
-  }
-}
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  void load();
-  timer = setInterval(() => void load(), 3000);
-});
-onBeforeUnmount(() => clearInterval(timer));
 
 const i = computed<Info | null>(() => (info.value?.enabled ? info.value : null));
 /** The one this view is of, as the workspace has them now; none once they are out. */

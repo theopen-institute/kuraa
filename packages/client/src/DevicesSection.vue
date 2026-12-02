@@ -8,10 +8,11 @@
 // invite link for one server, to give to kuraa-server join). With no policy yet,
 // everyone has the same say (0038), there are no people to list, and the
 // computers are listed instead.
-import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { HostApi, PeersInfo } from './api.js';
+import { ref, shallowRef } from 'vue';
+import type { HostApi } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
+import { usePeers } from './polling.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
@@ -19,23 +20,10 @@ import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberD
 
 const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ invite: []; open: [who: Who] }>();
-const info = shallowRef<PeersInfo | null>(null);
+// The people and their computers, read every 3 s while shown (polling.ts).
+const { info, load } = usePeers(() => props.api);
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
-
-async function load() {
-  try {
-    info.value = await props.api.peers();
-  } catch {
-    info.value = null;
-  }
-}
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  void load();
-  timer = setInterval(() => void load(), 3000);
-});
-onBeforeUnmount(() => clearInterval(timer));
 
 async function act(fn: () => Promise<unknown>) {
   busy.value = true;

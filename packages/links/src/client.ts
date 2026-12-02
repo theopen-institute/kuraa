@@ -2,8 +2,9 @@
 // links to. `<doc:k7f3q2>` (the format's `doc_link`) shows the document's title
 // as it is now; `[words](doc:k7f3q2)` its words, marked as a link to a
 // document. A link no document here carries the id of is marked as such.
-// Followed (⌘-click, or a click where the document may not be changed) by its
-// id, wherever the document is now.
+// Followed (⌘-click, Open beside the cursor in it, or a click where the document
+// may not be changed) by its id, wherever the document is now. A link to a
+// heading of its own document (`#the-harbour`) goes there (0250).
 //
 // Where each id is, and each such document's title, come from the host half
 // (`GET ids`), again whenever it says they changed.
@@ -120,14 +121,14 @@ function shown(id: string, anchor: string | null = null): Shown {
   const title = lookup.titles[path] || path.slice(path.lastIndexOf('/') + 1);
   const twice = lookup.twice[id];
   const also = twice ? `\n${S.twice(id, twice)}` : '';
-  if (!anchor) return { path, text: title, tip: S.opens(title, ctx.keyLabel('Mod-Click')) + also, state: 'found' };
+  if (!anchor) return { path, text: title, tip: S.opens(title) + also, state: 'found' };
   // A heading in it, followed through what it was renamed from.
   const headings = lookup.headings?.[path] ?? [];
   const now = anchorNow(anchor, headings, lookup.aliases?.[path]);
   const heading = now ? headings.find((h) => h.anchor === now) : undefined;
   if (!heading) return { path, text: title, tip: S.noHeading(anchor, title), state: 'no-heading' };
   const text = `${title} › ${heading.text}`;
-  return { path, text, tip: S.opens(text, ctx.keyLabel('Mod-Click')) + also, state: 'found', heading: { text: heading.text, line: heading.line } };
+  return { path, text, tip: S.opens(text) + also, state: 'found', heading: { text: heading.text, line: heading.line } };
 }
 
 /** `<doc:k7f3q2>`: drawn as the document's title, one piece. */
@@ -273,7 +274,12 @@ export const linksClient = defineClientFeature({
   // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
   settings: { workspace: { label: S.outside, inline: true, mount: mountOutside } },
   documentMenu: () => [{ command: `panel:${LINKED_FROM}`, testid: 'menu-linked-from' }],
-  openLink(href, _from, ctx) {
+  openLink(href, from, ctx) {
+    // A heading of the document the link is in, found as one in another is (by its identifier, or what it was renamed from).
+    if (href.startsWith('#') && href.length > 1 && from) {
+      void toHeading(ctx, from, href.slice(1));
+      return true;
+    }
     const to = documentLinkOf(href);
     if (!to) return false;
     const s = shown(to.id, to.anchor);
@@ -284,6 +290,29 @@ export const linksClient = defineClientFeature({
     return true;
   },
 });
+
+/** To a heading of a document as it is now (0250: `#the-harbour` in it); said where it has none by that name. */
+async function toHeading(ctx: FeatureClientContext, path: string, written: string): Promise<void> {
+  let anchor = written;
+  try {
+    anchor = decodeURIComponent(written);
+  } catch {
+    // Written with a stray %: as it is.
+  }
+  let found: { anchor: string; text: string; line: number | null }[] = [];
+  let aliases: { [from: string]: string } = {};
+  try {
+    const r = (await ctx.request('GET', `headings?path=${encodeURIComponent(path)}`)) as { headings?: typeof found; aliases?: typeof aliases };
+    found = r.headings ?? [];
+    aliases = r.aliases ?? {};
+  } catch {
+    // Not a document with headings: none found.
+  }
+  const now = anchorNow(anchor, found, aliases);
+  const heading = now ? found.find((h) => h.anchor === now) : undefined;
+  if (heading?.line) ctx.openMatch(path, { line: heading.line, at: 0, query: heading.text, caseSensitive: true });
+  else ctx.notify(S.noHeadingHere(anchor), 'warn');
+}
 
 /** The filter for rendering outside Kuraa, handed to the browser to save (the desktop app asks where). */
 function mountOutside(root: HTMLElement): () => void {

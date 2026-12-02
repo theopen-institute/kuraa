@@ -13,11 +13,13 @@ export const S = {
   missingBookmark: (b: string) => `Not found (${b})`,
   label: 'Links',
   description: 'Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.',
-  /** A link's tooltip, and what following one says. */
-  opens: (title: string, keys: string) => `${q(title)} (${keys} to open)`,
+  /** A link's tip, and what the bubble beside it says of where it goes (0250: Open there says how else to open it). */
+  opens: (title: string) => q(title),
   missing: (id: string) => `No document here has the id ${id}. It may have been deleted, or be in a folder you cannot read.`,
   loading: 'Looking for the document…',
   noHeading: (anchor: string, title: string) => `No heading #${anchor} in ${q(title)} now: it opens the document.`,
+  /** A link to a heading of the document it is in (`#the-harbour`) that names none there now (0250). */
+  noHeadingHere: (anchor: string) => `No heading #${anchor} in this document now.`,
   /** A copy made outside the app, given an id of its own (the commit's message). */
   copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
   /** Settings: rendering outside Kuraa. */

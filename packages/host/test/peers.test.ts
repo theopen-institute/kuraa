@@ -25,7 +25,7 @@ import type { RunOptions } from '../src/runner.js';
 import type { HostTimings } from '../src/host.js';
 import type { RunRecord } from '@kuraa/session/model';
 import { hashText } from '@kuraa/kernel';
-import { Identity, decodeLink, topicsFor } from '../src/peers/identity.js';
+import { Identity, decodeLink, linkProofFor, topicsFor, withoutSecret } from '../src/peers/identity.js';
 import { setKuraaVersion, type PeerNode } from '../src/peers/node.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
 import { dialTcp } from '../src/peers/tcp.js';
@@ -1213,6 +1213,42 @@ describe('invite links', () => {
     await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
   });
 
+  // The audit of 2026-12: a device joining whose connection was replaced while it was let in had its link for one person
+  // used up, and was let in on the next one silently: it waited for a welcome that never came, then could not join again.
+  it('for one person: welcome a device joining on the connection it has, its first gone while it was let in', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    // Only what it is told is looked at here: the app's part (fetching, rooms) is not.
+    node.events = {};
+    const ticket = await inviteFrom(a);
+    const l = decodeLink(ticket);
+    const signer = crypto.keyPair().publicKey.toString('hex');
+    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)! } as ControlMessage;
+    const key = crypto.keyPair().publicKey.toString('hex');
+    const connection = () => {
+      const said: ControlMessage[] = [];
+      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), close: () => void (link.closed = true) };
+      return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
+    };
+    // Its hello taken, and its connection gone at once.
+    const first = connection();
+    const heard = first.message(hello);
+    first.link.closed = true;
+    await heard;
+    expect(first.link.accepted).toBe(false);
+    // On the one it has now: welcomed.
+    const second = connection();
+    await second.message(hello);
+    expect(second.said.map((m) => m.type)).toContain('welcome');
+    expect(second.link.accepted).toBe(true);
+    // Gone again once let in, before its join came: welcomed again on the next.
+    second.link.closed = true;
+    const third = connection();
+    await third.message(hello);
+    expect(third.said.map((m) => m.type)).toContain('welcome');
+    expect(third.said.map((m) => m.type)).not.toContain('bye');
+  });
+
   it('stop working once revoked (on every device) or expired, whichever admin made them', async () => {
     const dirA = repo();
     const a = await start(dirA);
@@ -1297,6 +1333,40 @@ describe('what a device says to whoever connects', () => {
     await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bo.md', content: '# From Bo\n' }) });
     await until(() => existsSync(join(dirA, 'from-bo.md')), 20_000, 'Bo’s file on Ada’s device');
   }, 90_000);
+
+  // The audit of 2026-12: each hello a stranger sent in the moment before its link closed was heard, and each turned
+  // away again (tens of thousands of them, as fast as they came).
+  it('hears one hello from a device turned away, however many it sends', async () => {
+    const port = await freePort();
+    const a = await start(repo(), { net: { peerPort: port, publicAddress: '127.0.0.1' } });
+    const { device } = await a.host.peers!.status();
+    const said: ControlMessage[] = [];
+    const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
+    link.onMessage((m) => said.push(m));
+    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
+    const hello = { type: 'hello', workspace: 'ff'.repeat(16), forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL } as ControlMessage;
+    for (let i = 0; i < 20_000; i++) link.send(hello);
+    await until(() => link.closed, 10_000, 'the stranger let go of');
+    expect(said.filter((m) => m.type === 'bye')).toHaveLength(1);
+  });
+
+  // The audit of 2026-12: a want saying it holds nothing was answered with every record, each time it was sent.
+  it('answers a device asking for records again and again a few times at once, then the rest together, once', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    const ws = (await node.identity.workspace())!.id;
+    const sent: ControlMessage[] = [];
+    const link = { key: 'b'.repeat(64), accepted: true, closed: false, said: Promise.resolve(), hello: { workspace: ws }, send: (m: ControlMessage) => sent.push(m), queue: (fn: () => Promise<void>) => void fn() };
+    const message = (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m);
+    const records = () => sent.filter((m) => m.type === 'records').length;
+    await Promise.all(Array.from({ length: 50 }, () => message({ type: 'want', have: [] })));
+    expect(records()).toBe(8);
+    expect((sent.find((m) => m.type === 'records') as { records: unknown[] }).records.length).toBeGreaterThan(0);
+    // What it asked meanwhile, answered once, in a moment.
+    await until(() => records() === 9, 5000, 'the rest answered');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(records()).toBe(9);
+  });
 });
 
 describe('finding each other, and what it costs (0050)', () => {

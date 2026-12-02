@@ -1,7 +1,10 @@
 // Files and names that work on every computer a workspace goes to, Windows too.
+import { isUtf8 } from 'node:buffer';
+import { randomBytes } from 'node:crypto';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { lstat, open, rename, type FileHandle } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, open, rename, rm, type FileHandle } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { HttpError } from './errors.js';
 
 /** Names Windows keeps for devices, with or without an extension (nul.txt is the device too). */
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i;
@@ -98,4 +101,55 @@ export function spelledOnDisk(dir: string, rel: string): string {
     at = join(at, name);
   }
   return parts.join('/');
+}
+
+const notUtf8 = (path: string) => `${path} is not saved as UTF-8 text (perhaps Latin-1 or another older encoding): the app cannot edit it without changing its characters. Save it as UTF-8 elsewhere to edit it here.`;
+
+/** A workspace file's text; refused if it is not UTF-8 (it would come back with its characters changed). */
+export async function readText(abs: string, path: string): Promise<string> {
+  const bytes = await readNoFollow(abs);
+  if (!isUtf8(bytes)) throw new HttpError(415, notUtf8(path));
+  return bytes.toString('utf8');
+}
+
+/**
+ * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
+ * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
+ * as a commit has it (`executable`: a space's file brought in).
+ */
+export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean } = {}): Promise<void> {
+  const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
+  try {
+    const fh = await open(tmp, 'wx');
+    try {
+      await keepMode(fh, abs, o.executable);
+      await fh.writeFile(text);
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await renameOver(tmp, abs);
+  } catch (e) {
+    await rm(tmp, { force: true });
+    throw e;
+  }
+}
+
+/** Whether a folder is at a path (not a link to one). */
+export function isFolder(abs: string): boolean {
+  try {
+    return lstatSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether something is at a path, not following a link there (a link to nothing is something). */
+export function present(abs: string): boolean {
+  try {
+    lstatSync(abs);
+    return true;
+  } catch {
+    return false;
+  }
 }

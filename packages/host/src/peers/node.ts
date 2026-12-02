@@ -513,6 +513,7 @@ export class PeerNode {
     for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
     for (const k of joinAs?.dial ?? []) this.dial(k);
     await this.retopic();
+    if (this.closing) return;
     // A port of 0 is any free one (0099), asked for as any other is.
     if (this.o.lan !== false || this.o.peerPort !== undefined) await this.startTcp();
     if (this.closing) return;
@@ -633,16 +634,23 @@ export class PeerNode {
    * and checked with this device's key, as the DHT's connections are.
    */
   private async startTcp(): Promise<void> {
-    this.tcp = await listenTcp(this.myKey, this.o.peerPort, (sock, settled) => this.tcpAccept(sock, settled), (m) => this.o.log(m));
-    if (!this.tcp || this.closing || this.o.lan === false) return;
-    const port = this.tcp.port;
-    this.lan = await joinLan({
+    const tcp = await listenTcp(this.myKey, this.o.peerPort, (sock, settled) => this.tcpAccept(sock, settled), (m) => this.o.log(m));
+    // Closed meanwhile (0071: nothing of a device outlives its closing): close() found no listener to stop, so it is
+    // stopped here, and the local network not joined; the port is let go of once no workspace takes it (tcp.ts).
+    if (tcp && this.closing) return tcp.stop();
+    this.tcp = tcp;
+    if (!tcp || this.closing || this.o.lan === false) return;
+    const port = tcp.port;
+    const lan = await joinLan({
       key: this.myKey,
       port: () => port,
       keys: () => this.lanKeys,
       found: (key, host, p) => this.lanFound(key, host, p),
     }, (m) => this.o.log(m));
-    this.lan.say(true);
+    // Closed while joining it: left, as close() would have.
+    if (this.closing) return lan.leave();
+    this.lan = lan;
+    lan.say(true);
   }
 
   /** Whether a device has a link here that is not to be replaced by one through the DHT: on the local network, over TCP, or through a link between the two computers (also). */

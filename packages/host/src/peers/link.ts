@@ -190,7 +190,7 @@ export type ControlMessage =
       version?: string;
       /**
        * That it knows the workspace's secret, as only a device in it does (0136): a code from the secret for this
-       * device to the one it says it to (identity.ts, belongsFor). Not from a device joining, which has none yet.
+       * device to the one it says it to (topics.ts, belongsFor). Not from a device joining, which has none yet.
        */
       belongs?: string;
       /** An invite link, from a device that joined (or is joining) by one. */

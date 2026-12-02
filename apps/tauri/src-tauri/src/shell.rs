@@ -50,6 +50,10 @@ struct State {
     /// Calls for the page, made once it has loaded.
     pending: Vec<String>,
     loaded: bool,
+    /// The client's page last shown (the hub's or a joined host's), and whether it has loaded since: the window
+    /// going back to the starting page after it had (a mouse's back button, a Backspace the page did not catch) shows it again.
+    showing: Option<Url>,
+    arrived: bool,
     /// Where the page's address changes, so going there loads it afresh.
     visits: u64,
     zoom: usize,
@@ -254,6 +258,8 @@ impl Shell {
         let mut s = self.state.lock().unwrap();
         s.config = config.clone();
         s.loaded = false;
+        s.showing = config.as_ref().map(|_| url.clone());
+        s.arrived = false;
         if let Some(c) = config {
             // A new address each time, so the page loads afresh even where only the connection changed.
             s.visits += 1;
@@ -429,9 +435,31 @@ impl Shell {
         self.state.lock().unwrap().loaded = false;
     }
 
-    pub fn page_loaded(&self, app: &AppHandle) {
+    pub fn page_loaded(&self, app: &AppHandle, url: &Url) {
+        if let Some(page) = self.page_again(url) {
+            log(app, "[tauri] the window went back to the starting page: showing your workspaces again");
+            let config = self.config();
+            return self.show(app, page, config);
+        }
         self.state.lock().unwrap().loaded = true;
         self.flush(app);
+    }
+
+    /// The page to show again, if the one loaded is the starting page while the client's page, once loaded, is
+    /// what the window shows: the starting page is the window's first, and nothing else moves it on, so going back
+    /// to it (or reloading it there) left the window on "Opening your workspaces…" for good.
+    fn page_again(&self, url: &Url) -> Option<Url> {
+        let page = self.page_of(url);
+        let mut s = self.state.lock().unwrap();
+        if matches!(page, Page::Hub | Page::Joined) {
+            s.arrived = true;
+            return None;
+        }
+        let starting = page == Page::App && url.path() == app_url("starting.html").path();
+        if starting && s.arrived && s.config.is_some() {
+            return s.showing.clone();
+        }
+        None
     }
 
     /// Zoom the window's page in (1), out (-1), or back to its actual size (0).
@@ -692,5 +720,34 @@ mod tests {
         shell.state.lock().unwrap().joined = Some(url("https://host.example/").origin());
         assert_eq!(shell.page_of(&url("https://host.example/w/one")), Page::Joined);
         assert_eq!(shell.page_of(&url("http://host.example/")), Page::Other);
+    }
+
+    #[test]
+    fn the_starting_page_once_the_client_has_loaded_shows_it_again() {
+        let shell = Shell::new(true);
+        let hub = url("http://127.0.0.1:4321/");
+        // As show() leaves it, sending the window to the hub's client.
+        let showing = |shell: &Shell| {
+            let mut s = shell.state.lock().unwrap();
+            s.own = Some(hub.origin());
+            s.config = Some(serde_json::json!({ "managesHost": true }));
+            s.showing = Some(hub.clone());
+            s.arrived = false;
+        };
+        // The window's first page, as the app starts: nothing to show yet.
+        assert_eq!(shell.page_again(&app_url("starting.html")), None);
+        // The hub's client asked for, but the starting page finishing only now: not shown twice.
+        showing(&shell);
+        assert_eq!(shell.page_again(&app_url("starting.html")), None);
+        // The client loaded; then back to the starting page (a mouse's back button, a Backspace the page did not catch), or reloaded there.
+        assert_eq!(shell.page_again(&url("http://127.0.0.1:4321/?kuraa-shell=1")), None);
+        assert_eq!(shell.page_again(&app_url("starting.html")), Some(hub.clone()));
+        assert_eq!(shell.page_again(&app_url("starting.html")), Some(hub.clone()));
+        // The app's other pages are where the shell sent the window: left alone.
+        assert_eq!(shell.page_again(&app_url("launcher.html")), None);
+        assert_eq!(shell.page_again(&app_url("closing.html?restart=1")), None);
+        // The launcher shown (no connection): the starting page is nothing to come back from.
+        shell.state.lock().unwrap().config = None;
+        assert_eq!(shell.page_again(&app_url("starting.html")), None);
     }
 }

@@ -362,7 +362,7 @@ fn main() {
                 })
                 .on_page_load(move |w, payload| match payload.event() {
                     PageLoadEvent::Started => loading.page_loading(),
-                    PageLoadEvent::Finished => loading.page_loaded(w.app_handle()),
+                    PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
                 })
                 .on_download(move |_, event| download(&downloads, event))
                 .build()?;

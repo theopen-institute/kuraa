@@ -29,10 +29,12 @@ import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type Wr
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
 import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
+import { hubAddress, keepPort } from './address.js';
 
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
@@ -50,14 +52,8 @@ const { values: flags } = parseArgs({
 const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined);
 const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
-/** The Electron app's data folder (its userData: app data, then `kuraa`), which this app keeps using. */
-export function appDataFolder(): string {
-  if (process.env.KURAA_USER_DATA) return resolve(process.env.KURAA_USER_DATA);
-  const home = homedir();
-  if (process.platform === 'darwin') return join(home, 'Library', 'Application Support', 'kuraa');
-  if (process.platform === 'win32') return join(process.env.APPDATA ?? join(home, 'AppData', 'Roaming'), 'kuraa');
-  return join(process.env.XDG_CONFIG_HOME ?? join(home, '.config'), 'kuraa');
-}
+/** The app's data folder, as the shell has it too (dataFolder.ts). */
+export { appDataFolder };
 
 /** Where the log is kept: with the data when it is given (tests), else where the system keeps apps' logs (as Electron's app.getPath('logs')). */
 function logFolder(data: string): string {
@@ -134,7 +130,12 @@ let hub: RunningHub | null = null;
 /** The hub while it starts: anything asking for it meanwhile waits for this one, never starting another. */
 let hubStarting: Promise<RunningHub> | null = null;
 
+/** Where the hub's address is kept from one start to the next (0244). */
+const ADDRESS = join(DATA, 'hub-address.json');
+
 async function startOwnHub(): Promise<RunningHub> {
+  // The port and access code it had last time, so a browser it was opened in finds it again (0244).
+  const address = await hubAddress(ADDRESS);
   // --workspaces keeps the list in that folder; otherwise it lives with the app's own data, so it survives choosing another folder.
   const custom = text(flags.workspaces);
   const engines = list(flags.engine);
@@ -144,7 +145,8 @@ async function startOwnHub(): Promise<RunningHub> {
     defaultRoot: defaultWorkspacesFolder(),
     // Loopback: the person using the app is its owner (Preferences, Open a folder…, identity, online copy).
     host: '127.0.0.1',
-    port: 0,
+    port: address.port,
+    token: address.token,
     settings,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
@@ -168,6 +170,7 @@ async function startOwnHub(): Promise<RunningHub> {
     log: (m) => console.log(`[hub] ${m}`),
   });
   hub = started;
+  keepPort(ADDRESS, started.url, started.token);
   console.log(`[desktop] hub ${started.url} on ${started.hub.root}`);
   return started;
 }

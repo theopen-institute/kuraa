@@ -9,7 +9,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
-import { MIN_PROTOCOL, PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
+import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import { outputRefs } from './outputs.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
@@ -72,6 +72,7 @@ export class Hellos {
       // others asks for what it lacks (want). Nothing for a device not known yet (it may never be let in).
       digest: paired ? same?.digest ?? digestOf(await this.ctx.identity.records()) : '',
       merges: this.ctx.merges() ?? '',
+      rooms: ROOM_PROTOCOL,
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
       ...(paired ? { heads: same?.heads ?? (await this.ctx.heads()) } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.

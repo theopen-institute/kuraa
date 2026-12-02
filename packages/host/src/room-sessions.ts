@@ -97,7 +97,7 @@ export class RoomSessions {
 
   /**
    * Whether this device may lead a room's session now changed (peers/rooms.ts).
-   * Given up (a device with a lower key came into it): its text is written and
+   * Given up (handed on, staying in the session: 0246): its text is written and
    * committed a last time, and the others are told on what to build. Taken
    * (the one before left, or is gone): takeOver.
    */
@@ -181,6 +181,7 @@ export class RoomSessions {
       }
       if (base !== (rec.bases.at(-1) ?? null) && Date.now() - (rec.waitingSince ?? 0) < LEAD_WAIT_MS) return again();
       takeLead(rec);
+      this.host.peers?.rooms.tookLead(rec.room);
       const baseText = base ? await this.host.textAt(base, rec.path) : null;
       const abs = this.host.resolvePath(rec.path);
       const bytes = existsSync(abs) ? await readNoFollow(abs) : null;

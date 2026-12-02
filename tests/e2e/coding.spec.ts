@@ -126,23 +126,27 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(retrieve.getByTestId('retrieve-row')).toHaveCount(1);
   await expect(retrieve.getByTestId('retrieve-row')).toContainText('I never trusted the council');
 
-  // The document as a whole (0082, revision), from the ⋯ menu: the code box at its top; the code a chip there, above
-  // its text, not a tag in the margin; its coding's target the document alone; Retrieve listing it, first.
-  await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('menu-code-document').click();
+  // The document as a whole (0082, revision), from Code under its title, shown while the title is pointed at: the code
+  // box there; the code a chip under the title, above its text, not a tag in the margin; its coding's target the
+  // document alone; Retrieve listing it, first.
+  const top = editor.getByTestId('document-annotations');
+  await expect(top.getByTestId('document-code-add')).toBeHidden();
+  await editor.locator('h1.doc-title').hover();
+  await top.getByTestId('document-code-add').click();
   await expect(box).toBeVisible();
   await page.keyboard.type('Distrust of institutions');
   await page.keyboard.press('Enter');
   await expect(box).toHaveCount(0);
-  const top = editor.getByTestId('document-annotations');
   const chip = top.getByTestId('document-code');
   await expect(chip).toHaveText('Distrust of institutions');
   await expect(tags).toHaveCount(1);
-  const [chipBox, heading] = await Promise.all([chip.boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  const [chipBox, title, heading] = await Promise.all([chip.boundingBox(), editor.locator('h1.doc-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  expect(chipBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
   expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(heading!.y);
   await expect.poll(() => codings(path).length).toBe(2);
   expect(codings(path).map((c) => c.target).filter((t) => typeof t === 'string')).toEqual([`../${path}`]);
-  // The same code again, from the chips' ＋ Code: not given twice.
+  // The same code again: not given twice.
+  await editor.locator('h1.doc-title').hover();
   await top.getByTestId('document-code-add').click();
   await expect(box).toBeVisible();
   await page.keyboard.type('Distrust of institutions');
@@ -158,7 +162,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await chip.click();
   await expect(page.getByTestId('code-menu')).toContainText('The document as a whole');
   await page.getByTestId('code-remove').click();
-  await expect(top).toHaveCount(0);
+  await expect(chip).toHaveCount(0);
   await expect.poll(() => codings(path).length).toBe(1);
 
   // # meant as text: Esc types it, with what followed; at a new line's start, # and a space make a heading.

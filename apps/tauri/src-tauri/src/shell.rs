@@ -124,13 +124,8 @@ pub fn second_launch(app: &AppHandle, args: Vec<String>, cwd: String) {
         return;
     }
     log(app, "[tauri] started again: this one comes forward");
-    if !shell.hidden {
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.unminimize();
-            let _ = w.show();
-            let _ = w.set_focus();
-        }
-    }
+    // Hidden in the menu bar too (0244): a desktop that shows no tray icon still has this way back.
+    crate::tray::show_window(app);
     let Some(folder) = folder_to_open(&args, &cwd) else { return };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -307,7 +302,7 @@ impl Shell {
     /// This app's hub, started if it is not running: its address and access code. Code on trial whose hub does not
     /// start has not started (0145): code downloaded gives way to the app's own, which starts again at once, so this
     /// never answers (no error to show meanwhile); the app's own looks for a release that fixes it.
-    async fn start_hub(&self, app: &AppHandle) -> Result<Value, String> {
+    pub(crate) async fn start_hub(&self, app: &AppHandle) -> Result<Value, String> {
         self.trial.hub_asked(std::time::Instant::now());
         match self.host()?.ask("start", json!({})).await {
             Ok(hub) => {
@@ -494,6 +489,7 @@ impl Shell {
                 log(&app, "[updates] installing the package: the system asks for an administrator's password");
                 match shell.updates.install(&app) {
                     Ok(true) => {
+                        crate::tray::before_restart(&app);
                         shell.close_down(&app, true);
                         app.restart();
                     }
@@ -502,6 +498,7 @@ impl Shell {
                 }
                 return;
             }
+            crate::tray::before_restart(&app);
             shell.close_down(&app, true);
             if let Err(e) = shell.updates.install(&app) {
                 log(&app, format!("[updates] could not put the update in place: {e}"));
@@ -572,6 +569,7 @@ pub fn update_status(app: &AppHandle, status: &Value) {
         let _ = w.eval(format!("window.__kuraaUpdates&&window.__kuraaUpdates({status})"));
     }
     if kind == "ready" {
+        crate::tray::update_ready(app);
         if let Some(shell) = app.try_state::<Shared>() {
             shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"] }));
         }

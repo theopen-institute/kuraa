@@ -220,7 +220,7 @@ export function takeLead(rec: RoomRecord): void {
   rec.waitingSince = null;
 }
 
-/** The lead of the room's session given up (a device with a lower key came into it): nothing more to write or commit here. */
+/** The lead of the room's session handed on (0246): nothing more to write or commit here. */
 export function handOver(rec: RoomRecord): void {
   rec.leading = false;
   stopTimers(rec, ['flush', 'commit', 'max', 'retry']);

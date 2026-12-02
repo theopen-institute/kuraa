@@ -63,3 +63,8 @@ has a test that fails without its fix.
   release's signed files as a newer version, and the app would go back to it. Now a full update is taken only where
   its signature names the version said, and that version is newer than both the app and any code it downloaded since.
   The owner's choice: a release that goes back ships as a new, higher version.
+- **One data folder, worked out alike by the shell and the host.** On Linux, an `XDG_CONFIG_HOME` set but empty
+  made the host keep its data in a folder `kuraa` beside wherever it was started, while the shell kept downloaded code
+  in `~/.config/kuraa`. Both now take a variable set but empty as not set, and an `XDG_CONFIG_HOME` that is not an
+  absolute path too, as the XDG spec says (`APPDATA` alike on Windows); the host's rule is in `dataFolder.ts`, beside
+  the shell's `data_folder_for`.

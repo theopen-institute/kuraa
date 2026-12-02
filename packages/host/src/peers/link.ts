@@ -64,6 +64,13 @@ export const PROTOCOL = 15;
 export const MIN_PROTOCOL = 13;
 
 /**
+ * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
+ * it is linked to (0077); 2, one device holds the lead until it hands it on, known across the session by what each
+ * device sees. Devices share sessions only with devices of the same: the others' sessions meet theirs in git.
+ */
+export const ROOM_PROTOCOL = 2;
+
+/**
  * Whether two devices sync (0121): each speaks the protocol of the older (its
  * oldest at most that), and the workspace is judged by rules no later than it.
  */
@@ -197,6 +204,8 @@ export type ControlMessage =
       link?: string;
       /** How it merges (merging.ts, mergeSignature). */
       merges: string;
+      /** How it works out who leads a room's session (ROOM_PROTOCOL); none: 1. */
+      rooms?: number;
       /**
        * Which signed membership records it holds (records.ts: who is in, who was
        * removed, links revoked or used, people), as one hash (node.ts, digestOf):

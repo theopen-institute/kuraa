@@ -42,15 +42,7 @@ import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
-// Which records a device holds, as one hash, is gossip.ts's; what peers.ts and the tests import of it from here, still here.
-export { digestOf } from './gossip.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
-// How a device is connected here is connections.ts's; what peers.ts imports of it from here, still here.
-export type { Via } from './connections.js';
-// Where another device's spaces are fetched to is transfer.ts's; what peers.ts imports of it from here, still here.
-export { PEER_SPACES } from './transfer.js';
-// Which kuraa this process runs is versions.ts's; what peers.ts and the tests import of it from here, still here.
-export { kuraaVersion, setKuraaVersion, versionNews } from './versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs, type ControlMessage, type OutputsFrame } from './link.js';
 
 export interface NodeOptions {

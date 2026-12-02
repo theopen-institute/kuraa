@@ -8,12 +8,13 @@
 // can be undone by inviting them again. A server is not lost or stolen, its key
 // goes astray: its access is blocked, beside removing it. Neither is offered in the list, where a
 // click is easily made.
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref } from 'vue';
 import type { HostApi } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { S } from './strings.js';
 import { time } from './labels.js';
 import { usePeers } from './polling.js';
+import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import {
   deviceState, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
@@ -24,8 +25,8 @@ const props = defineProps<{ api: HostApi; who: Who }>();
 const emit = defineEmits<{ back: [] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
-const busy = ref(false);
-const error = shallowRef<unknown>(null);
+// Busy while something is done, what went wrong said, the people read again after (actions.ts).
+const { busy, error, act } = useAction(load);
 /** What was done last, to say (a computer blocked, and whether its key was revoked everywhere). */
 const note = ref<string | null>(null);
 
@@ -38,19 +39,6 @@ const you = computed(() => !!m.value && (m.value.kind === 'person' ? m.value.p.y
 const holding = computed(() => (m.value?.kind === 'server' && !you.value ? serverHolds(devices.value) : null));
 /** And how it says it stands (0121). */
 const health = computed(() => (m.value?.kind === 'server' && !you.value ? serverHealth(devices.value) : null));
-
-async function act(fn: () => Promise<unknown>) {
-  busy.value = true;
-  error.value = null;
-  try {
-    await fn();
-    await load();
-  } catch (e) {
-    error.value = e;
-  } finally {
-    busy.value = false;
-  }
-}
 
 /** A role chosen from the menu: made at once, but the owner's, which asks first (handing it over). */
 async function chooseRole(e: Event) {

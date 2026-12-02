@@ -14,6 +14,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, PeopleInfo, RulesInfo } from './api.js';
 import { S } from './strings.js';
+import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 
@@ -21,8 +22,8 @@ const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
 const rules = shallowRef<RulesInfo | null>(null);
 const people = shallowRef<PeopleInfo | null>(null);
-const busy = ref(false);
-const error = shallowRef<unknown>(null);
+// Busy while something is done, what went wrong said, the rules read again after (actions.ts).
+const { busy, error, act } = useAction(load);
 
 async function load() {
   try {
@@ -34,19 +35,6 @@ async function load() {
   }
 }
 onMounted(load);
-
-async function act(fn: () => Promise<unknown>) {
-  busy.value = true;
-  error.value = null;
-  try {
-    await fn();
-    await load();
-  } catch (e) {
-    error.value = e;
-  } finally {
-    busy.value = false;
-  }
-}
 
 /** Everyone a rule may name: the admins, each group, each person. */
 const choices = computed(() => [

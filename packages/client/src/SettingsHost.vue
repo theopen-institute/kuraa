@@ -17,6 +17,7 @@ import type { NamedStyle } from '@kuraa/feature-kit/theme';
 import type { FolderPurpose, Shell } from './shell.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
+import { useForApi } from './forApi.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
@@ -45,13 +46,7 @@ watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
 }, { immediate: true });
 
 /** The styles its owner added (0212, step 4), to say what they may do. */
-const styles = shallowRef<NamedStyle[]>([]);
-watch(() => props.api, (api) => {
-  styles.value = [];
-  api.styles().then((s) => {
-    if (api === props.api) styles.value = s;
-  }, () => undefined);
-}, { immediate: true });
+const { value: styles } = useForApi<NamedStyle[]>(() => props.api, (api) => api.styles(), () => []);
 
 /** Choosing a folder: the shell's own dialog, else the page's. */
 const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);

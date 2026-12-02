@@ -8,11 +8,12 @@
 // invite link for one server, to give to kuraa-server join). With no policy yet,
 // everyone has the same say (0038), there are no people to list, and the
 // computers are listed instead.
-import { ref, shallowRef } from 'vue';
+import { ref } from 'vue';
 import type { HostApi } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
 import { usePeers } from './polling.js';
+import { useAction } from './actions.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
@@ -22,21 +23,8 @@ const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ invite: []; open: [who: Who] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
-const busy = ref(false);
-const error = shallowRef<unknown>(null);
-
-async function act(fn: () => Promise<unknown>) {
-  busy.value = true;
-  error.value = null;
-  try {
-    await fn();
-    await load();
-  } catch (e) {
-    error.value = e;
-  } finally {
-    busy.value = false;
-  }
-}
+// Busy while something is done, what went wrong said, the people read again after (actions.ts).
+const { busy, error, act } = useAction(load);
 
 /** An invite link for a server just made (0099), to give to kuraa-server join. */
 const serverLink = ref<string | null>(null);

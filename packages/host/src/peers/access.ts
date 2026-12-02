@@ -1,0 +1,130 @@
+// Who may do what among this workspace's devices, as the records said when the members last changed (0066, 0099,
+// 0121): who may write where (live rooms take edits only from those that may), who reads which space (what a device
+// is shown and may fetch), whose each device is, and what it does by its kind. Worked out again after every change
+// (update); asked at every edit and fetch. Part of a workspace's node (node.ts), which it reaches through
+// AccessContext.
+import type { Ref, Repository } from '../repository.js';
+import { SPACES } from '../spaces.js';
+import type { Capability, Policy } from './policy.js';
+import type { Identity } from './identity.js';
+import { PEER_SPACES } from './transfer.js';
+
+/** What the access cache reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
+export interface AccessContext {
+  git(): Repository;
+  myKey(): string;
+  readonly identity: Identity;
+  closing(): boolean;
+  /** A server says how it stands (transfer.ts, sayHealth). */
+  sayHealth(): Promise<void>;
+}
+
+export class Access {
+  constructor(private readonly ctx: AccessContext) {}
+
+  /** Who may write where, as the policy said when the members last changed (mayWrite). */
+  private now: { policy: Policy; personOf: Map<string, string> } | null = null;
+
+  /** The policy as it was when the members last changed; null before. */
+  get policy(): Policy | null {
+    return this.now?.policy ?? null;
+  }
+
+  /** Who may do what, worked out again from the records (node.ts, refresh: after the members changed). */
+  async update(): Promise<void> {
+    const personOf = new Map<string, string>();
+    for (const d of [this.ctx.myKey(), ...(await this.ctx.identity.members()).map((m) => m.key)]) {
+      const id = await this.ctx.identity.whoIs(d);
+      if (id) personOf.set(d, id);
+    }
+    const wasExposed = this.can(this.ctx.myKey(), 'exposed');
+    this.now = { policy: await this.ctx.identity.policy(), personOf };
+    // Taken in as a server just now (0121): how it stands said to the members connected, and every few minutes after.
+    if (!wasExposed && this.can(this.ctx.myKey(), 'exposed') && !this.ctx.closing()) void this.ctx.sayHealth().catch(() => undefined);
+  }
+
+  /**
+   * Whether to take where to reach others (relays, DHT nodes, addresses) from a
+   * device: only one that is someone here, a person's or a server's (0099), not
+   * one let in by a link a moment ago; at its first hello and every one after
+   * (0112: the second was taken from anyone accepted).
+   */
+  hintsFrom(key: string): boolean {
+    return !this.now?.policy.founded || this.now.personOf.has(key);
+  }
+
+  /**
+   * Whether a device's person may change a file, by the workspace's write rules
+   * (0066): for live rooms, which take edits only from devices that may make
+   * them. Anyone may where there is no policy, or no rule for the file; a
+   * server's device, nowhere (0099).
+   */
+  mayWrite(device: string, path: string): boolean {
+    const a = this.now;
+    if (a?.policy.isServer(a.personOf.get(device) ?? null)) return false;
+    // A device that is no one yet (0099: let in by a link, its join not come; a server's before its join counts):
+    // no edit of it is taken, nor does it lead a room, where there is a policy.
+    if (a?.policy.founded && device !== this.ctx.myKey() && !a.personOf.get(device)) return false;
+    if (!a || !a.policy.founded || !a.policy.rules.size) return true;
+    return a.policy.mayWrite(a.personOf.get(device) ?? null, path);
+  }
+
+  /** Whether a device (this one too) is a server's, as the policy said when the members last changed (0099). */
+  isServerDevice(device: string): boolean {
+    const a = this.now;
+    return !!a?.policy.isServer(a.personOf.get(device) ?? null);
+  }
+
+  /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
+  can(device: string, cap: Capability): boolean {
+    const a = this.now;
+    return !!a?.policy.can(a.personOf.get(device) ?? null, cap);
+  }
+
+  /** Whose a device is (its person's identity ID; a server's key, for a server's: 0099), as the records said when the members last changed; null if no one's known. */
+  personOfDevice(device: string): string | null {
+    return this.now?.personOf.get(device) ?? null;
+  }
+
+  /**
+   * Refs a device may not fetch (0066): every space but those its person may
+   * read, and every other device's spaces as fetched here. Git sends nothing
+   * that only hidden refs reach, and takes no want for what it did not show.
+   */
+  hiddenRefs(device: string): string[] {
+    const hidden = [PEER_SPACES, SPACES];
+    const a = this.now;
+    if (!a) return hidden;
+    const person = a.personOf.get(device) ?? null;
+    for (const id of a.policy.spaces.keys()) if (a.policy.mayRead(person, id)) hidden.push(`!${SPACES}${id}/`);
+    return hidden;
+  }
+
+  /** The tips of the spaces a device's person may read, as this device has them (`<id>/<branch>` → commit), for its hello (0066). */
+  async spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>> {
+    const refs = listed ?? (await this.ctx.git().refs(SPACES));
+    const a = this.now;
+    const person = a?.personOf.get(device) ?? null;
+    const heads: Record<string, string> = {};
+    for (const { name: ref, oid } of refs) {
+      const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref);
+      if (m && a?.policy.mayRead(person, m[1]!)) heads[`${m[1]}/${m[2]}`] = oid;
+    }
+    return heads;
+  }
+
+  /** Whether a device's person may read a space: yes, no, or not known here yet (its operation has not come) (0071). */
+  spaceAccess(device: string, space: string): 'read' | 'no' | 'unknown' {
+    const a = this.now;
+    if (!a || !a.policy.founded || !a.policy.spaces.has(space)) return 'unknown';
+    return a.policy.mayRead(a.personOf.get(device) ?? null, space) ? 'read' : 'no';
+  }
+
+  /** Whether a device's person may read a file of a space (null: the workspace's own, which anyone in it reads) (0066). */
+  mayReadSpace(device: string, space: string | null): boolean {
+    if (space === null) return true;
+    const a = this.now;
+    if (!a || !a.policy.founded) return false;
+    return a.policy.mayRead(a.personOf.get(device) ?? null, space);
+  }
+}

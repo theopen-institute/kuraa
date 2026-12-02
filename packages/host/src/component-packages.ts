@@ -216,6 +216,72 @@ function idsOf(item: Record<string, unknown>): string[] {
   return [...ids, ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : ''))];
 }
 
+/** What each kind of run component's ids name, in words. */
+const RUN_KIND_NAMES: { [k in (typeof RUN_KINDS)[number]]: string } = {
+  engines: 'engine', environments: 'environment', tools: 'tool', syncs: 'sync', renderers: 'renderer', references: 'reference source', devices: 'device',
+};
+
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/**
+ * Every id loaded, by what it names (a component, a feature, a format, each kind a run component brings, a theme, a
+ * style, a client half), and what brought it: one registry, each package checked against it as it is loaded, so that
+ * two of one id never reach a workspace's host, which refuses the clash as it is made, and so every workspace with it.
+ */
+export type LoadedIds = Map<string, Map<string, string>>;
+
+/** The ids a component brings (one item its host module gives, or one given as a module), each with what it names. */
+function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
+  if (isFormat(item)) return [['format', item.type.id]];
+  if (isRun(item)) {
+    const out: [string, string][] = [];
+    for (const k of RUN_KINDS) for (const x of listOf(item[k])) if (isObject(x) && typeof x.id === 'string') out.push([RUN_KIND_NAMES[k], x.id]);
+    // A format service is known by the shown type it serves (components.ts).
+    for (const x of listOf(item.formats)) if (isObject(x) && typeof x.type === 'string') out.push(['format service', x.type]);
+    return out;
+  }
+  if (typeof item.id !== 'string') return [];
+  // A feature's file types are registered with the formats', in one registry, whether it is on or off (features.ts).
+  return [['feature', item.id], ...listOf(item.types).flatMap((t): [string, string][] => (isObject(t) && typeof t.id === 'string' ? [['format', t.id]] : []))];
+}
+
+function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
+  let of = ids.get(kind);
+  if (!of) ids.set(kind, (of = new Map()));
+  if (!of.has(id)) of.set(id, by);
+}
+
+/**
+ * The ids a host's options have loaded already: their features (and those features' file types), their formats (the
+ * host's own where they name none), the run components given as modules, the components named, and the themes,
+ * styles and client halves. A run component named by its path alone is known by its ids only once it is loaded
+ * (loadRunComponents, which refuses a clash among those).
+ */
+export function loadedIds(o: ComponentOptions): LoadedIds {
+  const ids: LoadedIds = new Map();
+  const here = 'this host';
+  for (const t of o.types ?? standardTypes) claim(ids, 'format', t.id, here);
+  for (const f of o.features ?? []) for (const [kind, id] of claimsOf(f as unknown as Record<string, unknown>)) claim(ids, kind, id, here);
+  for (const r of o.run?.components ?? []) if (isObject(r)) for (const [kind, id] of claimsOf(r)) claim(ids, kind, id, here);
+  // Each component in use: one taken out of the Components folder still is (a module once loaded stays), until the app starts again.
+  for (const c of o.components ?? []) if (c.id && !c.problem) claim(ids, 'component', c.id, `the component ${c.label}`);
+  for (const [kind, list] of [['theme', o.themes], ['style', o.styles], ['client', o.clients]] as const) for (const x of list ?? []) claim(ids, kind, x.id, here);
+  return ids;
+}
+
+/**
+ * An id a package brings, checked against those loaded and those it brought already, and kept as its: refused, saying
+ * which id and what has it (or as `twice` says).
+ */
+function claimNew(ids: LoadedIds, mine: LoadedIds, entry: string, kind: string, id: string, twice?: string): void {
+  const by = ids.get(kind)?.get(id);
+  if (by !== undefined || mine.get(kind)?.has(id)) {
+    if (twice) throw new Error(twice);
+    throw new Error(`The component ${entry} brings the ${kind} "${id}", which ${by === undefined ? 'it brings twice' : `${by} brings already`}: one id is one ${kind}.`);
+  }
+  claim(mine, kind, id, `the component ${entry}`);
+}
+
 /** A file a manifest names, in its package: not a path out of it. */
 function inPackage(spec: string, dir: string, part: string, path: string): string {
   const file = resolve(dir, path);
@@ -315,7 +381,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
 const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], clients: [], formats: [], components: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
-async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, before: LoadedComponents, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
+async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
   const manifest = found.pkg.kuraa;
   const name = typeof found.pkg.name === 'string' ? found.pkg.name : null;
   const problem = manifestProblem(manifest, name);
@@ -323,12 +389,12 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
   const m = manifest as ComponentManifest;
   const brings = new Set<ComponentInfo['brings'][number]>();
   if (m.theme) {
-    if ([...before.themes, ...into.themes].some((t) => t.id === m.id)) throw new Error(`Two components are the theme "${m.id}" (the second is ${entry}).`);
+    claimNew(ids, mine, entry, 'theme', m.id, `Two components are the theme "${m.id}" (the second is ${entry}).`);
     into.themes.push({ id: m.id, ...(await themeFile(entry, found.dir, m.theme)) });
     brings.add('theme');
   }
   if (m.style) {
-    if ([...before.styles, ...into.styles].some((t) => t.id === m.id)) throw new Error(`Two components are the style "${m.id}" (the second is ${entry}).`);
+    claimNew(ids, mine, entry, 'style', m.id, `Two components are the style "${m.id}" (the second is ${entry}).`);
     const description = info.description && info.description.length <= 200 ? info.description : undefined;
     into.styles.push({ id: m.id, label: info.label, ...(description ? { description } : {}), css: await styleFile(entry, found.dir, m.style) });
     brings.add('style');
@@ -336,12 +402,14 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
   if (m.client) {
     const file = inPackage(entry, found.dir, 'client', m.client);
     if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "client" is not a file in its package (${m.client}).`);
-    if ([...before.clients, ...into.clients].some((c) => c.id === m.id)) throw new Error(`Two components are "${m.id}" (the second is ${entry}).`);
+    claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
     const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
     // Fresh, at an address of its own, so the page does not keep the one before.
     into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file) });
     brings.add('client');
   }
+  // Itself by its id: Settings and Remove know a component by it.
+  claimNew(ids, mine, entry, 'component', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
   if (m.host) {
     const items = await hostModule(entry, found.dir, m.host, fresh);
     const publisher = publisherOf(m.id);
@@ -352,6 +420,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
         const theirs = idsOf(item).filter((id) => publisherOf(id) !== publisher);
         if (theirs.length) throw new Error(`The component ${entry} (${m.id}) brings ids that are not its publisher's: ${theirs.map((i) => `"${i}"`).join(', ')} (each is ${publisher}.…).`);
       }
+      for (const [kind, id] of claimsOf(item)) claimNew(ids, mine, entry, kind, id);
       brings.add(take(item, `The component ${entry}`, into));
     }
   }
@@ -379,13 +448,16 @@ function take(item: unknown, from: string, out: LoadedComponents): ComponentInfo
  * The components named, loaded: each a package with a manifest, or a module of a run component as before; those
  * given as modules already loaded pass as they are. A package that cannot be loaded, or is not what it says, brings
  * nothing at all: named on the command line, it stops the host from starting, saying which and why; `tolerant` (the
- * Components folder, 0196 step 8), it is listed with why, and the rest go on.
+ * Components folder, 0196 step 8), it is listed with why, and the rest go on. One bringing an id that is loaded already
+ * (`loaded`, the host's: loadedIds), or that one named before it brings, is such a package: the later of the two.
  */
-export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number } = {}): Promise<LoadedComponents> {
+export async function loadComponents(entries: readonly (RunComponent | HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number; loaded?: LoadedIds } = {}): Promise<LoadedComponents> {
   const out = empty();
+  const ids: LoadedIds = new Map([...(o.loaded ?? new Map<string, Map<string, string>>())].map(([k, v]) => [k, new Map(v)]));
   for (const entry of entries) {
     if (typeof entry !== 'string') {
       take(entry, 'a component', out);
+      if (isObject(entry)) for (const [kind, id] of claimsOf(entry)) claim(ids, kind, id, 'this host');
       continue;
     }
     const found = await locate(entry);
@@ -396,14 +468,16 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
     }
     const info = infoOf(entry, found, o.from ?? 'flag');
     const one = empty();
+    const mine: LoadedIds = new Map();
     try {
-      await loadPackage(entry, found, out, one, info, o.fresh);
+      await loadPackage(entry, found, ids, mine, one, info, o.fresh);
     } catch (e) {
       if (!o.tolerant) throw e;
       info.problem = (e as Error).message;
       out.components.push(info);
       continue;
     }
+    for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
     for (const k of ['run', 'features', 'themes', 'styles', 'clients', 'formats'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
@@ -478,8 +552,9 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   if (from.without) return { ...o, run: { ...o.run, components: given.filter((c) => typeof c !== 'string') } };
   const inFolder = from.folder ? await componentsIn(from.folder) : [];
   if (!given.some((c) => typeof c === 'string') && !inFolder.length) return o;
-  const named = await loadComponents(given);
-  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder' });
+  // The folder's checked against the host's and those named (0196): one of an id they have is listed, with why.
+  const named = await loadComponents(given, { loaded: loadedIds(o) });
+  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named, named.run)) });
   const both = empty();
   for (const k of ['features', 'themes', 'styles', 'clients', 'formats', 'components'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(o, both, [...named.run, ...folder.run]);

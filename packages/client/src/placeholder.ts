@@ -51,6 +51,8 @@ export function placeholderPlugin(text: string, header?: string): Plugin {
           el.setAttribute('aria-hidden', 'true');
           el.addEventListener('mousedown', (e) => {
             e.preventDefault();
+            // Nothing to type in a document that may not be changed (0066).
+            if (!view.editable) return;
             const block = defaultBlock(view.state.schema);
             if (!block) return;
             const end = view.state.doc.content.size;

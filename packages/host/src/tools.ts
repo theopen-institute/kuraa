@@ -74,6 +74,8 @@ export interface ToolEnv {
   /** The environment's architecture, if it says. */
   arch: string | null;
   log(m: string): void;
+  /** Aborted as the host closes: an installer still starting (its image being built) or running is stopped. */
+  signal?: AbortSignal;
 }
 
 export interface ToolResult {
@@ -388,6 +390,7 @@ export class ToolStore {
       },
       log: env.log,
       status: progress,
+      signal: env.signal,
     }, env.options);
     proc.stdin.on('error', () => undefined);
     proc.stdin.end();
@@ -421,8 +424,20 @@ export class ToolStore {
       timedOut = true;
       proc.kill();
     }, INSTALL_MS);
+    // Nothing to keep a host that is closing open for.
+    timer.unref();
+    // The host closing: the installer is ended, not waited out.
+    let closed = false;
+    const close = () => {
+      closed = true;
+      proc.kill();
+    };
+    if (env.signal?.aborted) close();
+    else env.signal?.addEventListener('abort', close, { once: true });
     const { reason } = await proc.exited;
     clearTimeout(timer);
+    env.signal?.removeEventListener('abort', close);
+    if (closed) return { reply: null, log: log.split(TOOL_REPLY_PREFIX).join('').trim(), why: 'it was stopped: this host is closing.' };
     const at = out.lastIndexOf(TOOL_REPLY_PREFIX);
     if (at >= 0) {
       try {

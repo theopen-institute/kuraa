@@ -33,18 +33,25 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 // 7: .kuraa/format.json merged as the union of the names either side requires (workspaceFormat.ts, 0208).
 // 8: Kuraa merges the trees itself (0222): every file both sides changed by its type or the kernel's lines, not git's
 //    lines first; renames by the same content under a new name, not git's guess by likeness; which git, no matter.
-//    A change kept out (0066) is not carried to where the other side moved the file (followRenames).
+//    A change kept out (0066) is not carried to where the other side moved the file (followRenames). Of types of the
+//    same priority for a file, the first by id merges it, not the first registered; the signature names every type.
 export const MERGE_VERSION = 8;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,
- * and the types that merge files their own way, at their versions. Devices
- * whose signatures differ could merge the same commits differently, so between
- * them only one makes merges (see peers.ts, 0038). Which git a device runs is
- * no part of it (0222): git only stores the objects.
+ * and every type it reads files by when merging (`typeFor`), at its version and
+ * priority, and whether it merges its own way. Not only those that do: a type
+ * that claims a file merges it by lines where a type of lower priority would
+ * merge it by its own (one device with a format for .md that another lacks).
+ * Of types of the same priority the first by id takes a file (TypeRegistry),
+ * whatever order they came in. Devices whose signatures differ could merge the
+ * same commits differently, so between them only one makes merges (see
+ * peers.ts, 0038). Which git a device runs is no part of it (0222): git only
+ * stores the objects.
  */
 export function mergeSignature(types: DocumentType[]): string {
-  return [`merge@${MERGE_VERSION}`, ...types.filter((t) => t.merge).map((t) => `${t.id}@${t.version}`).sort()].join(' ');
+  const said = (t: DocumentType) => `${t.id}@${t.version}${t.priority ? `^${t.priority}` : ''}${t.merge ? '' : '-lines'}`;
+  return [`merge@${MERGE_VERSION}`, ...types.map(said).sort(byCodeUnit)].join(' ');
 }
 
 /**
@@ -251,6 +258,36 @@ function followRenames(s: Map<string, Change>, o: Map<string, Change>, renames: 
     o.set(to, { old: theirs.old, new: theirs.new });
     s.set(to, { old: theirs.old, new: s.get(to)!.new });
   }
+}
+
+/**
+ * Where merging `a` and `b` would carry a change `b` made to a file to where
+ * `a` moved it (followRenames, when nothing is kept): old path → the new
+ * paths, by the same rule as merging's (the same content under a new name, or
+ * a move the host recorded), of files `b` changed and did nothing at the new
+ * name of. For peers/gate.ts (0066): a change it refuses is refused where the
+ * file went too, else a merge made without keeping it out there (by another
+ * version of merging, or another program) would bring it in unseen. Where the
+ * two have several merge bases (merged with each other first, when merging),
+ * the renames against each, all of them. It depends on the commits alone, so
+ * every device finds the same.
+ */
+export async function renamesFollowed(git: Repository, a: string, b: string): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const bases = await mergeBases(git, a, [b]);
+  if (!bases.length) return out;
+  const [ta, tb] = await Promise.all([treeOf(git, a), treeOf(git, b)]);
+  for (const base of bases) {
+    const tree = await treeOf(git, base);
+    const [da, db] = await Promise.all([changes(git, tree, ta), changes(git, tree, tb)]);
+    for (const [from, to] of await renamesOf(git, da, db, a, bases)) {
+      const theirs = db.get(from);
+      if (!theirs?.old || !theirs.new || db.has(to)) continue;
+      const had = out.get(from) ?? [];
+      if (!had.includes(to)) out.set(from, [...had, to].sort(byCodeUnit));
+    }
+  }
+  return out;
 }
 
 interface MergeContext {

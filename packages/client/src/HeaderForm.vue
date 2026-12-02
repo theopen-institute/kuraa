@@ -21,7 +21,11 @@ import { vFocus } from './vue.js';
 import HeaderList from './HeaderList.vue';
 
 const props = defineProps<{
-  view: EditorView;
+  /**
+   * The document's live view, asked each time: none for a moment while the editor opens it again (a feature turned
+   * on, its format's editing changed), when the form stays as it is, and what was changed here is not lost.
+   */
+  view: () => EditorView | null;
   spec: HeaderSpec;
   path: string;
   /** Goes up whenever the document changes, so the form can tell the header was changed meanwhile. */
@@ -32,7 +36,13 @@ const props = defineProps<{
 const hiddenFields = computed(() => new Set(props.hidden ?? []));
 
 const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
-const live = () => headerText(props.view.state.doc, props.spec);
+/** The header as it is now: as it was last seen while the view is being opened again. */
+let seen: string | null = null;
+const live = () => {
+  const v = props.view();
+  if (v && !v.isDestroyed) seen = headerText(v.state.doc, props.spec);
+  return seen;
+};
 
 /** The header when the form opened. */
 const opened = live();
@@ -188,9 +198,28 @@ async function commit(): Promise<boolean> {
     problem.value = (e as Error).message;
     return false;
   }
+  // The view being opened again as the window closes: written once it is back.
+  const view = await viewBack();
+  if (!view) return false;
   if (p.whole && live() !== opened && !(await askConfirm(S.header.overwriteAsk, S.header.saveMine))) return true;
-  if (p.text !== live()) writeHeader(props.view, props.spec, p.text);
+  if (p.text !== live()) writeHeader(view, props.spec, p.text);
   return true;
+}
+/** The live view, now or once the editor has opened the document again (none, after a while: not written yet). */
+function viewBack(ms = 10_000): Promise<EditorView | null> {
+  const now = props.view();
+  if (now && !now.isDestroyed) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = (v: EditorView | null) => {
+      clearTimeout(timer);
+      stop();
+      resolve(v);
+    };
+    const timer = setTimeout(() => done(null), ms);
+    const stop = watch(() => props.view(), (v) => {
+      if (v && !v.isDestroyed) done(v);
+    });
+  });
 }
 
 /** Escape: out of adding a field, if it is adding one (true: it was). */

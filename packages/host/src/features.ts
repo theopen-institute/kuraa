@@ -18,8 +18,8 @@
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
-import { dirname, join } from 'node:path';
-import { documentOfFiles, HookBus, sourceMapOf, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
+import { dirname, join, posix } from 'node:path';
+import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks,
@@ -30,7 +30,27 @@ import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
 import { stable } from './featureFiles.js';
-import { CORE_FORMAT, FORMAT_NAME } from './workspaceFormat.js';
+import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
+
+/**
+ * The core's own files in .kuraa/ (0189): what is on, its suffixes, what the workspace's files must be read by, its
+ * name, what runs, its bibliography. No feature writes one, whatever it declares or a name of its matches.
+ */
+const CORE_FILES = [FEATURES_FILE, COMPANIONS_FILE, FORMAT_FILE, '.kuraa/workspace.json', '.kuraa/run.json', WORKSPACE_BIBLIOGRAPHY];
+
+/**
+ * A path a feature gives, as the host takes it (resolvePath): slashes forward, none first, `.` and `..` worked out, so
+ * what is checked is what is written (0189: `x/../.kuraa/features.json` is .kuraa/features.json). Null where it leaves
+ * the workspace, or names none of its files.
+ */
+export function featurePath(path: string): string | null {
+  const p = posix.normalize(path.replace(/\\/g, '/').replace(/^\/+/, '')).replace(/\/+$/, '');
+  return p === '' || p === '.' || p === '..' || p.startsWith('../') ? null : p;
+}
+
+/** A path as a folder whose names ignore case, or drop dots and spaces at their end (macOS, Windows), takes it. */
+const asStored = (path: string) => path.split('/').map((part) => part.toLowerCase().replace(/[. ]+$/, '')).join('/');
+const CORE_STORED = new Set(CORE_FILES.map(asStored));
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -834,13 +854,14 @@ export class HostFeatures {
 
   private contextFor(f: HostFeature, busOf: () => HookBus): FeatureContext {
     // Its own: this host's person's own files beside documents, and the files it declares.
+    // Its own: called with a path as featurePath gives it, checked as the host will write it.
     const own = (path: string) => {
       const doc = documentOf(path, f.companions ?? []);
       if (doc !== null) return this.me && ownerOf(path) === this.me ? { doc } : null;
-      // Never the core's (what is on, its suffixes, a folder's order), nor what is kept beside a document by any other
+      // Never the core's (its files in .kuraa/, a folder's order), nor what is kept beside a document by any other
       // feature, whatever it declares or a name of its matches (0189: `*.json`).
-      const base = path.slice(path.lastIndexOf('/') + 1);
-      if (path === FEATURES_FILE || path === COMPANIONS_FILE || base === ORDER_FILE || this.documentOf(path) !== null) return null;
+      const stored = asStored(path);
+      if (CORE_STORED.has(stored) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE) || this.documentOf(path) !== null) return null;
       if ((f.files?.(this.settings(f.id)) ?? []).includes(path)) return { doc: null };
       // A file by its name, wherever it is (0088).
       const name = path.slice(path.lastIndexOf('/') + 1);
@@ -868,9 +889,10 @@ export class HostFeatures {
           return null;
         }
       },
-      write: async (path, text, o) => {
-        const mine = own(path);
-        if (!mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${path}`);
+      write: async (given, text, o) => {
+        const path = featurePath(given);
+        const mine = path === null ? null : own(path);
+        if (path === null || !mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${given}`);
         // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
         const check = async () => {
           // Beside a file that is there, whatever it holds (0202: a PDF, which is not text), as the gate has it.
@@ -895,7 +917,9 @@ export class HostFeatures {
           else await this.port.commitPaths([path], message, by);
         });
       },
-      setHeader: async (path, fields, o) => {
+      setHeader: async (given, fields, o) => {
+        const path = featurePath(given);
+        if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
         if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
         if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
         if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
@@ -906,11 +930,14 @@ export class HostFeatures {
           await this.port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
         });
       },
-      move: async (from, to) => {
+      move: async (fromGiven, toGiven) => {
         // Its declared files only: companions move with their documents, never on their own.
-        for (const p of [from, to]) {
-          if (own(p)?.doc !== null) throw new HttpError(403, `${f.label} moves only the files it keeps, not ${p}`);
-        }
+        const kept = (given: string) => {
+          const p = featurePath(given);
+          if (p === null || own(p)?.doc !== null) throw new HttpError(403, `${f.label} moves only the files it keeps, not ${given}`);
+          return p;
+        };
+        const [from, to] = [kept(fromGiven), kept(toGiven)];
         if (this.port.spaceOf(from) !== this.port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
         // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
         const check = async () => {

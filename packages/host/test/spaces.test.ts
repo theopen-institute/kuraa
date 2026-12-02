@@ -207,6 +207,33 @@ describe('a space’s files', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
+  it('edited outside the app are committed into their space before another device’s work there is written over them (0037)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nThe surprise is on Friday.\n');
+    const ref = spaceRef(dir);
+    const id = /^refs\/spaces\/([0-9a-f]+)\//.exec(ref)![1]!;
+    // Another device's work in the space: a paragraph added.
+    const index = join(temp('index'), 'index');
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: '# Party\n\nThe surprise is on Friday.\n\nBo brings cake.\n', encoding: 'utf8' }).trim();
+    execFileSync('git', ['read-tree', ref], { cwd: dir, env });
+    execFileSync('git', ['update-index', '--cacheinfo', `100644,${blob},plans/party.md`], { cwd: dir, env });
+    const tree = execFileSync('git', ['write-tree'], { cwd: dir, env, encoding: 'utf8' }).trim();
+    git(dir, 'update-ref', 'refs/test/theirs', git(dir, 'commit-tree', tree, '-p', ref, '-m', 'Cake'));
+    // Meanwhile Ada changes the file in another program, with no room open (plain git does not see a space's file).
+    writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nThe surprise is on Saturday.\n');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // (Who may change what is not what this is about: the gate set aside.)
+    h.host.gate = null;
+    await h.host.serial(() => h.host.bringSpace(id, 'main', 'refs/test/theirs'));
+    // Both: hers committed into the space first, and merged with what came.
+    const now = readFileSync(join(dir, 'plans/party.md'), 'utf8');
+    expect(now).toContain('Saturday');
+    expect(now).toContain('Bo brings cake');
+    expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe(now.trimEnd());
+    expect(git(dir, 'log', '--format=%s', ref)).toMatch(/Saturday|Edit/);
+  });
+
   it('opened in a room are never written or committed for more readers than it was opened for (0066)', async () => {
     const { h, dir } = await workspace();
     await make(h, 'plans/party.md', '# Party\n\nThe surprise is on Friday.\n');

@@ -2,10 +2,11 @@
 // before anything of it runs, every kind it brings taken, ids from elsewhere their publisher's.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
+import { loadedIds } from '../src/component-packages.js';
 import { FEATURE_API_MINOR } from '@kuraa/feature-kit';
 import { FORMAT_API_MINOR } from '@kuraa/editor-kit';
 import type { FormatType } from '@kuraa/kernel';
@@ -21,6 +22,39 @@ describe('components named by package', () => {
     expect((loaded.run[0] as { engines: { id: string }[] }).engines.map((e) => e.id)).toEqual(['acme.echo']);
     // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6).
     expect(loaded.clients.map((c) => [c.id, c.version, c.module, clientUrl(c)])).toEqual([['acme.both', '1.0.0', 'client.mjs', '/components/acme.both/1.0.0/client.mjs']]);
+  });
+
+  it('refuse a package bringing an id loaded already, of any kind; tolerant, list it and take nothing of it (0196)', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-clash-'));
+    const pkg = (name: string, id: string, host: string) => {
+      const dir = join(base, name);
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: `@acme/${name}`, type: 'module', kuraa: { id, host: './host.mjs' } }));
+      writeFileSync(join(dir, 'host.mjs'), `export default ${host};\n`);
+      return dir;
+    };
+    try {
+      const copy = pkg('copy', 'acme.copy', "{ apiVersion: 2, id: 'acme.cloud', label: 'Copy', open: () => ({}) }");
+      // One after another in one loading, the later refused; tolerant, it is listed with why, and brings nothing.
+      await expect(loadComponents([fixture('acme-cloud'), copy])).rejects.toThrow(/brings the feature "acme\.cloud", which the component .*acme-cloud brings already/);
+      const both = await loadComponents([fixture('acme-cloud'), copy], { tolerant: true });
+      expect(both.features.map((f) => f.label)).toEqual(['Cloud']);
+      expect(both.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.cloud', false], ['acme.copy', true]]);
+      // Against what the host has loaded already: a feature's file type, an engine, a component of the same id.
+      const loaded = loadedIds({ features: [{ apiVersion: 2, id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ apiVersion: 1, name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
+      const typed = pkg('typed', 'acme.typed', "{ apiVersion: 1, type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }");
+      await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
+      await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
+      const md = pkg('md', 'acme.md', "{ apiVersion: 2, id: 'acme.md', label: 'Md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], open: () => ({}) }");
+      await expect(loadComponents([md], { loaded: loadedIds({}) })).rejects.toThrow(/brings the format "pandoc-markdown"/);
+      // The host's own, where it names no formats: those of Kuraa.
+      expect(loadedIds({}).get('format')?.has('pandoc-markdown')).toBe(true);
+      // Within one package too.
+      const twice = pkg('twice', 'acme.twice', "[{ apiVersion: 2, id: 'acme.a', label: 'A', open: () => ({}) }, { apiVersion: 2, id: 'acme.a', label: 'B', open: () => ({}) }]");
+      await expect(loadComponents([twice])).rejects.toThrow(/brings the feature "acme\.a", which it brings twice/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 
   it('take a module with no manifest as a run component, as before', async () => {

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { PassThrough, duplexPair, type Duplex } from 'node:stream';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -497,6 +498,57 @@ describe('a device on the local network', () => {
     const unaddressed = new Set([lanTag(key, device, 4000, '')]);
     expect(saidBy(unaddressed, key, device, 4000, '127.0.0.1')).toBe(true);
     expect(saidBy(unaddressed, key, device, 4000, '192.168.1.66')).toBe(false);
+  });
+});
+
+// The audit of 2026-12: a device closed while it was starting left its TCP listener taking connections, and itself on
+// the local network, for as long as the process ran (0071: nothing of a device outlives its closing).
+describe('a device closed while it starts', () => {
+  const freePort = () => new Promise<number>((resolve) => {
+    const srv = createServer().listen(0, () => {
+      const { port } = srv.address() as { port: number };
+      srv.close(() => resolve(port));
+    });
+  });
+  const portFree = (port: number) => new Promise<boolean>((resolve) => {
+    const srv = createServer().once('error', () => resolve(false)).listen(port, () => srv.close(() => resolve(true)));
+  });
+  const starting = async (lan: boolean) => {
+    const dir = tmp('closing');
+    git(dir, 'init', '-q', '-b', 'main');
+    const port = await freePort();
+    const node = new PeerNode({ dir, git: ProgramRepository.at(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
+    (node as unknown as { key: Key }).key = crypto.keyPair();
+    const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
+    return { node, inner, port };
+  };
+
+  it('stops taking connections over TCP, closed while it opened its port', async () => {
+    const { node, inner, port } = await starting(false);
+    const started = inner.startTcp();
+    await node.close();
+    await started;
+    expect(inner.tcp).toBeNull();
+    expect(await portFree(port)).toBe(true);
+  });
+
+  it('leaves the local network, closed while it joined it', async () => {
+    const { node, inner, port } = await starting(true);
+    // Closed once it listens, as it goes on to join the local network (before that is done: it waits on a socket).
+    let closed: Promise<void> | null = null;
+    let tcp: unknown = null;
+    Object.defineProperty(node, 'tcp', {
+      get: () => tcp,
+      set: (v) => {
+        tcp = v;
+        if (v) queueMicrotask(() => void (closed = node.close()));
+      },
+    });
+    await inner.startTcp();
+    await closed;
+    expect(closed).not.toBeNull();
+    expect(inner.lan).toBeNull();
+    expect(await portFree(port)).toBe(true);
   });
 });
 

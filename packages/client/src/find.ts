@@ -82,8 +82,9 @@ function put(tr: Transaction, m: Match, replacement: string): void {
   else tr.delete(m.from, m.to);
 }
 
-/** Replace the selected match (going to the nearest first, if none is), then go to the next. */
+/** Replace the selected match (going to the nearest first, if none is), then go to the next; nothing in a document that may not be changed. */
 export function replaceOne(view: EditorView, replacement: string): void {
+  if (!view.editable) return;
   const { state } = view;
   const q = getSearchState(state)?.query;
   const { from, to } = state.selection;
@@ -98,8 +99,9 @@ export function replaceOne(view: EditorView, replacement: string): void {
   view.dispatch(tr.scrollIntoView());
 }
 
-/** Replace every match, in one edit. */
+/** Replace every match, in one edit; nothing in a document that may not be changed. */
 export function replaceAll(view: EditorView, replacement: string): void {
+  if (!view.editable) return;
   const tr = view.state.tr;
   for (const m of findMatches(view.state).reverse()) put(tr, m, replacement);
   if (tr.docChanged) view.dispatch(tr.scrollIntoView());

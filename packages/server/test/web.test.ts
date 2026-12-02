@@ -4,7 +4,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { randomBytes } from 'node:crypto';
+import { request } from 'node:http';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -145,6 +147,39 @@ class Browser {
     } catch { /* a page */ }
     return { status: r.status, body: parsed as T, headers: r.headers };
   }
+}
+
+/**
+ * A page's WebSocket to its workspace's change feed (0204), through the server, as a browser opens it with its cookie:
+ * once let in (the feed says it is ready), whether it is open still.
+ */
+async function feed(b: Browser, workspace: string): Promise<{ open(): boolean }> {
+  const [socket, head] = await new Promise<[Socket, Buffer]>((done, fail) => {
+    const r = request(`${b.origin}/w/${workspace}/changes`, {
+      headers: { cookie: b.cookie, origin: b.origin, 'x-forwarded-for': b.address, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': randomBytes(16).toString('base64') },
+    });
+    r.on('upgrade', (_res, s: Socket, h: Buffer) => done([s, h]));
+    r.on('response', (res) => fail(new Error(`No WebSocket: ${res.statusCode}`)));
+    r.on('error', fail);
+    r.end();
+  });
+  let open = true;
+  const closed = new Promise<void>((done) => socket.once('close', () => {
+    open = false;
+    done();
+  }));
+  socket.on('error', () => undefined);
+  // What came with the upgrade's answer, and what came after.
+  let said = head.toString('latin1');
+  await new Promise<void>((done, fail) => {
+    if (said.includes('"ready"')) return done();
+    socket.on('data', (d: Buffer) => {
+      said += d.toString('latin1');
+      if (said.includes('"ready"')) done();
+    });
+    void closed.then(() => fail(new Error('The WebSocket closed before it was let in')));
+  });
+  return { open: () => open };
 }
 
 describe('a server’s web side (0170)', () => {
@@ -316,9 +351,15 @@ describe('a server’s web side (0170)', () => {
     expect(fin.body.state).toBe('approved');
     expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
     expect(JSON.stringify(fin.body.keys)).not.toContain(libraryKey.secretKey);
-    // Signing out everywhere else: the first browser is out.
+    // Signing out everywhere else: the first browser is out, and the WebSockets its page had open closed (a cookie
+    // taken, with a document open, edited on); this browser's own stay open.
+    const browserFeed = await feed(browser, wid);
+    const otherFeed = await feed(other, wid);
     expect((await other.call('/auth/api/signout-others', {})).status).toBe(200);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(401);
+    await until(() => !browserFeed.open(), 5000, 'the signed-out browser’s WebSocket closed');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(otherFeed.open()).toBe(true);
 
     // Some minutes after she last used her passkey, a passkey is neither added nor removed, nor a browser approved, until
     // she uses it again: a page left open, or its cookie taken, is not her.
@@ -346,8 +387,11 @@ describe('a server’s web side (0170)', () => {
     third.passkeys.credentials.push(browser.passkeys.credentials[0]!);
     const t = await third.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await third.call('/auth/api/signin/finish', { ask: t.body.ask, response: third.passkeys.get(t.body.options, s.origin) })).status).toBe(200);
+    const thirdFeed = await feed(third, wid);
     expect((await other.call(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' })).status).toBe(200);
     expect((await third.call('/auth/api/me')).status).toBe(401);
+    await until(() => !thirdFeed.open(), 5000, 'the WebSocket of a session the passkey removed signed in closed');
+    expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
     // Blocked under her computers, by Ada: the seat is removed, and signed out.
@@ -497,4 +541,38 @@ describe('a server’s web side (0170)', () => {
     expect(filesWith(kept.secretKey.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
     expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
   }, 120_000);
+
+  it('counts against an address only what guesses or costs at signing in: a page waiting for its code asks as often as it likes', async () => {
+    const s = await server();
+    const b = new Browser(s.origin);
+    const pair = await b.call<{ id: string }>('/auth/api/pair', {});
+    // Every second and a half for ten minutes would be 400; two people behind one address, pairing at once, twice that.
+    for (let i = 0; i < 80; i++) expect((await b.call(`/auth/api/pair/${pair.body.id}`)).status).toBe(200);
+    expect((await b.call('/auth/api/info')).status).toBe(200);
+    // What guesses still is counted: a passkey's question asked too often, from one address, is refused.
+    const asked: number[] = [];
+    for (let i = 0; i < 61; i++) asked.push((await b.call('/auth/api/signin', {})).status);
+    expect(asked.slice(0, 58).every((x) => x === 200)).toBe(true);
+    expect(asked.at(-1)).toBe(429);
+  }, 60_000);
+
+  it('starts a seat again only once it has stopped: never a hub closing handed out, nor two on its folder (0174)', async () => {
+    const data = tmp('data');
+    const seatId = 'cd34ef56ab78cd90';
+    const dir = join(data, 'seats', seatId);
+    mkdirSync(dir, { recursive: true });
+    const kept = await (await personKeys()).createPersonFor('Eve', (await web.newKey()).publicKey, join(dir, 'person.json'));
+    const seatKey = crypto.keyPair();
+    writeFileSync(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey.publicKey.toString('hex'), secretKey: seatKey.secretKey.toString('hex') }));
+    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: seatId, person: kept.id, name: 'Eve', kind: 'held', created: Date.now() }]));
+    const seats = (await server(data)).web!.seats;
+    const first = await seats.open(seatId);
+    // Stopped (a key given to it, as a browser signs in: the request answered without waiting), and asked for at once.
+    let stopped = false;
+    void seats.stop(seatId).then(() => (stopped = true));
+    const next = await seats.open(seatId);
+    expect(stopped).toBe(true);
+    expect(next).not.toBe(first);
+    expect((await fetch(`${next.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${next.token}` } })).status).toBe(200);
+  }, 60_000);
 });

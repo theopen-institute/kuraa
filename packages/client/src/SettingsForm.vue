@@ -33,7 +33,9 @@ const props = withDefaults(defineProps<{
    */
   here?: { on: string[]; toggle: (key: 'name' | 'email' | 'color', on: boolean) => void } | null;
 }>(), { part: 'all' });
-const emit = defineEmits<{ save: [settings: Settings]; cancel: [] }>();
+/** `change` (autosave): your name, email and colour, alone, as the rest may have changed since the form was shown. */
+const emit = defineEmits<{ save: [settings: Settings]; change: [profile: Profile]; cancel: [] }>();
+type Profile = Pick<Settings, 'name' | 'email' | 'color'>;
 
 const s = reactive({ ...props.initial });
 
@@ -46,9 +48,9 @@ function submit() {
 const emailInput = useTemplateRef<HTMLInputElement>('emailInput');
 
 /** Your name, email and colour as they would be saved (autosave): each field that is not valid as it was saved; null if nothing differs. */
-function edited(): Settings | null {
+function edited(): Profile | null {
   const was = props.initial;
-  const next = { ...was, name: s.name.trim() || was.name, email: emailInput.value?.validity.valid === false ? was.email : s.email.trim(), color: s.color };
+  const next = { name: s.name.trim() || was.name, email: emailInput.value?.validity.valid === false ? was.email : s.email.trim(), color: s.color };
   return next.name === was.name && next.email === was.email && next.color === was.color ? null : next;
 }
 
@@ -66,22 +68,25 @@ function saveField(event: Event) {
     return;
   }
   const next = edited();
-  if (next) emit('save', next);
+  if (next) emit('change', next);
 }
 
 const form = useTemplateRef<HTMLFormElement>('form');
 
 /**
- * What changed, for whoever shows it to use as it closes (deferred): the
- * settings to use, null if nothing changed, or 'invalid' if a field is not
- * valid (said at it).
+ * What changed, for whoever shows it to use as it closes (deferred): the host
+ * and access code to use, null if neither changed, or 'invalid' if a field is
+ * not valid (said at it). Those two alone: the rest of this form's copy is as
+ * it was when it was shown, and your name, email and colour may have been
+ * changed since (in the profile's form beside it), here or on another computer
+ * of yours (0205).
  */
-function pending(): Settings | null | 'invalid' {
-  const next = cleaned();
+function pending(): Pick<Settings, 'hostUrl' | 'token'> | null | 'invalid' {
+  const { hostUrl, token } = cleaned();
   const was = props.initial;
-  if (next.hostUrl === was.hostUrl && next.token === was.token) return null;
+  if (hostUrl === was.hostUrl && token === was.token) return null;
   if (form.value && !form.value.reportValidity()) return 'invalid';
-  return next;
+  return { hostUrl, token };
 }
 defineExpose({ pending });
 
@@ -89,7 +94,7 @@ defineExpose({ pending });
 onBeforeUnmount(() => {
   if (!props.autosave) return;
   const next = edited();
-  if (next) emit('save', next);
+  if (next) emit('change', next);
 });
 </script>
 

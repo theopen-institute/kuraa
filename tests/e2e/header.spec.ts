@@ -96,6 +96,32 @@ test('the header is edited in Document settings; the page shows only its title',
   }
 });
 
+test('what is changed in the header is kept when the document is opened again under it', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await page.getByTestId('file:paper.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor.locator('h1.doc-title')).toHaveText('Old title');
+    await openHeader(page, 'paper.md');
+    const dialog = page.getByTestId('header');
+    await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept title');
+    // Formatting as you type turned off while Settings is open (0105): the editor opens the document again, without it.
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('tier:you').click();
+    await page.getByTestId('settings-window').getByRole('checkbox', { name: 'Markdown editing', exact: true }).uncheck();
+    await expect(editor).toContainText('Introduction');
+    // What was typed in the header is still there, and written as Settings closes.
+    await page.getByTestId('settings-tab-document').click();
+    await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Kept title');
+    await page.getByTestId('settings-close').click();
+    await expect(page.getByTestId('settings-window')).toBeHidden();
+    await expect.poll(onDisk(dir, 'paper.md')).toContain('title: Kept title\n');
+  } finally {
+    await host.close();
+  }
+});
+
 test('a document needs a title; YAML that does not parse cannot be saved', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {

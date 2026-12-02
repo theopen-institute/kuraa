@@ -58,7 +58,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/identity.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { loadComponents, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
+import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
@@ -282,8 +282,10 @@ export class Hub {
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
-  /** WebSockets passed through to workspaces: closed with the hub (the server does not track them). */
+  /** WebSockets passed through to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
   private readonly tunnels = new Set<import('node:net').Socket>();
+  /** Closing: no WebSocket passed through from now on. */
+  private closing = false;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -443,11 +445,25 @@ export class Hub {
     }));
   }
 
-  private async save(): Promise<void> {
-    if (this.o.folder) return; // one folder, no list
+  /** The list's saves, one after another (see save). */
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * Write the list. Saves come one after another, each writing the list as it is when its turn comes: one asked for
+   * outside the list's turn (a workspace renamed, a server's sweep) never lands after a later one with what was then
+   * older, leaving a workspace just added off the list once the hub starts again.
+   */
+  private save(): Promise<void> {
+    if (this.o.folder) return Promise.resolve(); // one folder, no list
+    const next = this.saving.then(() => this.saveNow());
+    this.saving = next.catch(() => undefined);
+    return next;
+  }
+
+  private async saveNow(): Promise<void> {
     await mkdir(dirname(this.registry), { recursive: true });
-    // Its own temporary file: two saves may overlap (a workspace added while another is removed). On the disk for
-    // sure before it takes the list's place, so the computer going off then leaves the old list or the new (0099).
+    // Its own temporary file, on the disk for sure before it takes the list's place, so the computer going off then
+    // leaves the old list or the new (0099).
     const tmp = `${this.registry}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
     const fh = await openFile(tmp, 'w');
     try {
@@ -979,11 +995,16 @@ export class Hub {
       const id = (pkg.kuraa as { id: string }).id;
       const listed = (this.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
       if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
+      // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
+      // two of its ids at once, which no workspace opens with.
+      const removed = (this.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
+      if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
       const to = join(dir, id);
       if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
       await mkdir(dir, { recursive: true });
       await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
-      const loaded = await loadComponents([to], { tolerant: true, from: 'folder' });
+      // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
+      const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.o.hosts ?? {}) });
       const info = loaded.components[0];
       if (!info || info.problem) {
         await rm(to, { recursive: true, force: true });
@@ -1034,18 +1055,48 @@ export class Hub {
   private async reconfigure(): Promise<void> {
     await this.opened();
     const running = [...this.hosts.entries()];
-    this.hosts.clear();
-    await Promise.all(running.map(([id, h]) => h.close().catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`))));
-    if (!this.o.folder) {
-      const root = this.rootFor();
-      if (root !== this.rootDir) {
-        await mkdir(root, { recursive: true });
-        this.rootDir = root;
-        this.log(`new workspaces now go in ${root}`);
+    const reopened = this.reopening(this.entries.map((e) => e.id));
+    try {
+      this.hosts.clear();
+      await Promise.all(running.map(([id, h]) => h.close().catch((e: Error) => this.log(`[${id}] stopping failed: ${e.message}`))));
+      if (!this.o.folder) {
+        const root = this.rootFor();
+        if (root !== this.rootDir) {
+          await mkdir(root, { recursive: true });
+          this.rootDir = root;
+          this.log(`new workspaces now go in ${root}`);
+        }
       }
+      await Promise.all(this.entries.map((e) => this.open(e).finally(() => reopened.one(e.id))));
+    } finally {
+      reopened.all();
     }
-    await Promise.all(this.entries.map((e) => this.open(e)));
     this.log('settings applied: every workspace opened again');
+  }
+
+  /**
+   * Workspaces about to be closed and opened again (settings applied, a component added or built again, a workspace
+   * moved): each listed as opening from now until it has been, so that what is asked of one meanwhile waits for its
+   * new host, as at start (0103), rather than being told there is no such workspace, and a room's socket is let in
+   * once it is open. `one` once a workspace has been opened again (or could not be); `all` once that is over.
+   */
+  private reopening(ids: string[]): { one(id: string): void; all(): void } {
+    const waits = new Map<string, { wait: Promise<void>; done: () => void }>();
+    for (const id of ids) {
+      let done!: () => void;
+      const wait = new Promise<void>((r) => (done = r));
+      waits.set(id, { wait, done });
+      this.opening.set(id, wait);
+    }
+    const one = (id: string) => {
+      const w = waits.get(id);
+      if (!w) return;
+      waits.delete(id);
+      // Its new opening (open) has taken its place, and is over by now; or, never opened, it is not opening.
+      if (this.opening.get(id) === w.wait) this.opening.delete(id);
+      w.done();
+    };
+    return { one, all: () => [...waits.keys()].forEach(one) };
   }
 
   /** Take a workspace off the list and close it. Its folder stays as it is. */
@@ -1087,18 +1138,23 @@ export class Hub {
       await mkdir(into, { recursive: true });
       const to = freeFolder(into, basename(from));
       const h = this.hosts.get(id);
-      this.hosts.delete(id);
-      await h?.close();
+      const reopened = this.reopening([id]);
       try {
-        await moveFolder(from, to);
-      } catch (err) {
-        await this.open(e); // where it was, as it was
-        throw new HttpError(500, `Could not move ${e.name} to ${to}: ${(err as Error).message}`);
+        this.hosts.delete(id);
+        await h?.close();
+        try {
+          await moveFolder(from, to);
+        } catch (err) {
+          await this.open(e); // where it was, as it was
+          throw new HttpError(500, `Could not move ${e.name} to ${to}: ${(err as Error).message}`);
+        }
+        e.dir = to;
+        await this.save();
+        this.log(`moved workspace ${e.name} out of ${service}: from ${from} to ${to}`);
+        await this.open(e);
+      } finally {
+        reopened.all();
       }
-      e.dir = to;
-      await this.save();
-      this.log(`moved workspace ${e.name} out of ${service}: from ${from} to ${to}`);
-      await this.open(e);
       return this.list().find((w) => w.id === id)!;
     });
   }
@@ -1445,6 +1501,8 @@ export class Hub {
       if (typeof b.key !== 'string' || typeof b.signature !== 'string' || !signer.answer(signing[1]!, b.key, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
       return send(res, 200, { ok: true });
     }
+    // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
+    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components') this.mayOwn();
     if (route === 'POST /hub/api/workspaces/open') {
       const b = await readBody(req);
       try {
@@ -1471,7 +1529,16 @@ export class Hub {
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
     // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
     if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));
-    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) return send(res, 200, await this.removeComponent(decodeURIComponent(url.pathname.slice('/hub/api/components/'.length))));
+    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) {
+      let id: string;
+      try {
+        id = decodeURIComponent(url.pathname.slice('/hub/api/components/'.length));
+      } catch {
+        // Escapes that are not UTF-8 (%E0): no component's id, and the asker's mistake, not the hub's.
+        throw new HttpError(400, 'That is not a component’s id');
+      }
+      return send(res, 200, await this.removeComponent(id));
+    }
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
         body({ kind: z.literal('new'), name: opaque }),
@@ -1506,11 +1573,21 @@ export class Hub {
     const out = request({ host: target.hostname, port: target.port, method: req.method, path, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
+      // The workspace's answer cut off part way: so is the client's, which would otherwise wait for the rest for ever.
+      answer.on('aborted', () => res.destroy());
+      answer.on('error', () => res.destroy());
     });
     out.on('error', (e) => {
+      if (res.destroyed || res.writableEnded) return;
       if (!res.headersSent) send(res, 502, { error: e.message });
       else res.destroy();
     });
+    // The client gone (a clone cancelled, a page left with a long poll open): so is the request to the workspace, whose
+    // work for it (git's http-backend, a format service's poll) stops then, not when it would have finished.
+    res.on('close', () => {
+      if (!res.writableFinished) out.destroy();
+    });
+    req.on('aborted', () => out.destroy());
     req.pipe(out);
   }
 
@@ -1520,11 +1597,19 @@ export class Hub {
     if (!url) return void socket.destroy();
     const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
     const h = w && this.hosts.get(w[1]!);
-    // Still opening (0103): let in once it has opened.
+    // Still opening (0103): let in once it has opened. Kept with the tunnels meanwhile, so that closing ends it: one
+    // passed through after close() began would hold its server's closing, and with it the hub's, until the page let go
+    // (a seat started again as a browser signed in, its request waiting with it: 0174).
     const opening = w && !h && !this.o.server ? this.opening.get(w[1]!) : undefined;
-    if (opening) return void opening.then(() => (socket.destroyed ? undefined : this.upgrade(req, socket, head)));
-    // A server is headless (0099): no rooms for anyone.
-    if (this.o.server || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
+    if (opening && !this.closing) {
+      this.tunnels.add(socket);
+      return void opening.then(() => {
+        this.tunnels.delete(socket);
+        if (!socket.destroyed) this.upgrade(req, socket, head);
+      });
+    }
+    // A server is headless (0099): no rooms for anyone. Nor a hub closing.
+    if (this.o.server || this.closing || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
     const target = new URL(h.url);
     const upstream = connect(Number(target.port), target.hostname, () => {
       const lines = [`${req.method} ${w[2]}${url.search} HTTP/${req.httpVersion}`];
@@ -1584,14 +1669,16 @@ export class Hub {
   reloadComponent(dir: string): Promise<void> {
     return this.serial(async () => {
       const before = this.dev.get(dir);
-      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads });
       const hosts = this.o.hosts ?? {};
       const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
-      this.o.hosts = withLoaded(
-        { ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), clients: less(hosts.clients, before?.clients), components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}) },
-        loaded,
-        [...less(hosts.run?.components, before?.run), ...loaded.run],
-      );
+      const without = {
+        ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), clients: less(hosts.clients, before?.clients),
+        components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
+        run: { ...hosts.run, components: less(hosts.run?.components, before?.run) },
+      };
+      // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
+      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
+      this.o.hosts = withLoaded(without, loaded, [...without.run.components, ...loaded.run]);
       this.dev.set(dir, loaded);
       const problem = loaded.components[0]?.problem;
       this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
@@ -1600,6 +1687,7 @@ export class Hub {
   }
 
   async close(o: CloseOptions = {}): Promise<void> {
+    this.closing = true;
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     const closed = new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
@@ -1648,7 +1736,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.
   const dev = new Map<string, LoadedComponents>();
   for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
-    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag' });
+    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}) });
     dev.set(resolve(dir), loaded);
     hosts = withLoaded(hosts ?? {}, loaded, [...(hosts?.run?.components ?? []), ...loaded.run]);
   }

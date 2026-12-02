@@ -419,3 +419,38 @@ test('a blank document that opens late leaves the cursor where the person has go
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
+
+test('a new document still shown beside the one worked in is not left: named after its title once no pane shows it (0192)', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const other = `runs/beside-other-${stamp}.md`;
+  expect((await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path: other, content: '---\ntitle: Other\n---\n\nIts text.\n' }),
+  })).status).toBe(201);
+  await openApp(page);
+  await expect(page.getByTestId(`file:${other}`)).toBeVisible();
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  await page.keyboard.type(`Beside notes ${stamp}`);
+  const current = page.locator('[role="treeitem"][aria-current="page"]');
+  await expect(current).toHaveAttribute('data-path', /^untitled-[a-z0-9]{5}(-\d+)?\.md$/);
+  const untitled = (await current.getAttribute('data-path'))!;
+  await expect.poll(() => readFileSync(join(E2E.dir, untitled), 'utf8')).toContain(`title: Beside notes ${stamp}`);
+
+  // Another file in a pane beside it (⌥-click), and worked in: the new document is still shown, so not left.
+  await page.getByTestId(`file:${other}`).click({ modifiers: ['Alt'] });
+  await expect(page.getByTestId('pane')).toHaveCount(2);
+  const paneOf = (text: string) => page.getByTestId('pane').filter({ has: page.locator('h1.doc-title', { hasText: text }) });
+  await paneOf('Other').getByTestId('editor').getByText('Its text.').click();
+  await expect(paneOf('Other')).toHaveAttribute('data-active', 'true');
+  await page.waitForTimeout(1500);
+  expect(existsSync(join(E2E.dir, untitled))).toBe(true);
+  await expect(paneOf(`Beside notes ${stamp}`)).toHaveCount(1);
+  // Its own pane given another file: shown nowhere, it is left, and named after its title.
+  await paneOf(`Beside notes ${stamp}`).locator('h1.doc-title').click();
+  await expect(paneOf(`Beside notes ${stamp}`)).toHaveAttribute('data-active', 'true');
+  await page.getByTestId(`file:${other}`).click();
+  await expect(page.getByTestId(`file:beside-notes-${stamp}.md`)).toContainText(`Beside notes ${stamp}`);
+  expect(existsSync(join(E2E.dir, untitled))).toBe(false);
+});

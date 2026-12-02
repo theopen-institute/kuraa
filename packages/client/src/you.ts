@@ -57,6 +57,14 @@ export function useYou(o: YouOptions) {
   /** What was applied last, so that asking again applies only a change. */
   let last = '';
   let asking: HubApi | null = null;
+  /**
+   * Requests to the hub, numbered as sent, and the newest change's number: an answer to asking that was sent before
+   * a change is older than it, and is dropped (the change's own answer is newer). The changes not answered yet, by
+   * number, laid over an answer to asking, which the hub may have given before it had them.
+   */
+  let sent = 0;
+  let newestChange = 0;
+  const unanswered = new Map<number, YouSettings>();
   /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
   const featureListeners = new Set<(id: string) => void>();
   const told = (ids: Iterable<string>) => {
@@ -92,6 +100,13 @@ export function useYou(o: YouOptions) {
     return next;
   }
 
+  /** `s` with the changes made here that the hub has not answered yet. */
+  function withUnanswered(s: YouSettings): YouSettings {
+    let next = s;
+    for (const c of unanswered.values()) next = withChange(next, c);
+    return next;
+  }
+
   function saveHere() {
     browserStorage().local.set(HERE_KEY, JSON.stringify(here.value));
   }
@@ -104,6 +119,7 @@ export function useYou(o: YouOptions) {
       return;
     }
     asking = hub;
+    const n = ++sent;
     try {
       const s = fill ? await hub.changeYou(without(fillable(o.local()), Object.keys(here.value)), true) : await hub.you();
       if (asking !== hub) return;
@@ -112,7 +128,9 @@ export function useYou(o: YouOptions) {
         return;
       }
       kept.value = true;
-      take(s);
+      // Asked before a change made here: older than it, so not shown (it would undo the change until the next).
+      if (n < newestChange) return;
+      take(withUnanswered(s));
     } catch (e) {
       // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable: as they are.
       if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) kept.value = false;
@@ -132,10 +150,15 @@ export function useYou(o: YouOptions) {
     if (!kept.value || !hub || !Object.keys(send).length) return;
     yours = withChange(yours, send);
     last = JSON.stringify({ ...yours, ...here.value });
+    const n = ++sent;
+    newestChange = n;
+    unanswered.set(n, send);
+    // The hub's answer, all your settings as it keeps them with this change and those before it, taken (and shown,
+    // where it differs: another computer's change) only for the newest change: an older one's lacks those after it.
     void hub.changeYou(send).then((s) => {
-      yours = s;
-      last = JSON.stringify({ ...yours, ...here.value });
-    }, () => undefined);
+      unanswered.delete(n);
+      if (n === newestChange) take(s);
+    }, () => void unanswered.delete(n));
   }
 
   /** A feature's settings for you (ctx.you): the store's where the hub keeps your settings, else this browser's. */

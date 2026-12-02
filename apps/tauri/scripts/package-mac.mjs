@@ -101,7 +101,20 @@ if (notary && identity !== '-') {
 // The downloads, from the app as signed (and stapled).
 ditto();
 const dmg = join(out, `${base}.dmg`);
-execFileSync('hdiutil', ['create', '-quiet', '-volname', 'Kuraa', '-srcfolder', app, '-ov', '-format', 'UDZO', dmg]);
+// hdiutil fails now and then on CI's Macs ("Resource busy": something still has the volume it made), so it
+// is tried again, after a pause; what it said is shown when it fails (-quiet would hide that too).
+for (let attempt = 1; ; attempt++) {
+  try {
+    execFileSync('hdiutil', ['create', '-volname', 'Kuraa', '-srcfolder', app, '-ov', '-format', 'UDZO', dmg], { stdio: 'pipe' });
+    break;
+  } catch (e) {
+    const said = `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || `exit ${e.status}, nothing said`;
+    if (attempt === 4) throw new Error(`hdiutil could not make ${dmg}: ${said}`);
+    stdout.write(`package: hdiutil failed (${said}); trying again (${attempt + 1} of 4)…\n`);
+    rmSync(dmg, { force: true });
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000 * attempt);
+  }
+}
 if (identity !== '-') sign(dmg);
 const tarball = join(out, `${base}.app.tar.gz`);
 execFileSync('tar', ['-czf', tarball, '-C', join(app, '..'), 'Kuraa.app']);

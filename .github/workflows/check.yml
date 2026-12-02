@@ -30,3 +30,30 @@ jobs:
       - run: pnpm test
         env:
           KURAA_TEST_SLOW: '2'
+
+  # The same tests with the host asking libgit2 in its own process rather than the git program (0227, step 3 of
+  # 0221): es-git with Kuraa's additions, built here (packages/git-native/build/build-es-git.mjs), its build kept
+  # between runs. What libgit2 is not asked yet still goes to the git program.
+  libgit2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/git-native/build/work/es-git/target
+            ~/.cargo/registry
+          key: es-git-${{ runner.os }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch') }}
+          restore-keys: es-git-${{ runner.os }}-
+      - run: node packages/git-native/build/build-es-git.mjs
+      - run: pnpm test
+        env:
+          KURAA_GIT: libgit2
+          KURAA_TEST_SLOW: '2'

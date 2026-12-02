@@ -76,7 +76,11 @@ describe('a component made outside the repository, with the published kit (0196)
   it('is built, checked and tested on the kit’s real host, by plain Node', () => {
     const component = join(work, 'hello');
     expect(existsSync(join(component, 'node_modules/@kuraa/component-test/dist/index.js'))).toBe(true);
-    const out = execFileSync(process.execPath, [join(component, 'run.mjs')], { cwd: component, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 }).toString();
+    // As a component's author runs it: the kit's host asks the git program (it carries no libgit2), whichever git
+    // these tests ask (KURAA_GIT).
+    const env = { ...process.env };
+    delete env.KURAA_GIT;
+    const out = execFileSync(process.execPath, [join(component, 'run.mjs')], { cwd: component, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 }).toString();
     expect(JSON.parse(out.trim().split('\n').pop()!)).toEqual({
       problems: [],
       features: [['example.hello', true]],

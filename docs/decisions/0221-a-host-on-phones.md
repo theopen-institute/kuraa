@@ -194,10 +194,12 @@ it a part at a time. Its first backend is the git program, doing just what it do
 
 ### Step 3 · A second git, in-process
 
-A backend on isomorphic-git (pure JavaScript: the same code under Node and Bare), or what step 0
-finds better. Peers exchange packs through the peer channel itself, with no `git-remote-kuraa` or
-`upload-pack` started. Chosen by a setting (`KURAA_GIT=js`); computers and servers keep the git
-program. CI runs the host's integration tests with each.
+Begun: [0227](0227-libgit2-in-the-host.md). libgit2, as step 0 found it better than isomorphic-git,
+through es-git with Kuraa's additions.
+
+A backend on an in-process git. Peers exchange packs through the peer channel itself, with no
+`git-remote-kuraa` or `upload-pack` started. Chosen by a setting (`KURAA_GIT=libgit2`); computers and
+servers keep the git program. CI runs the host's integration tests with each.
 
 - **Everywhere:** two gits checking each other in every test run; a host that runs where git is not
   installed or too old (0151); fetches from peers without a helper program.

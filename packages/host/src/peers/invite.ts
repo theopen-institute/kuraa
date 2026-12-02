@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import { linkProofMessage, type JoinRole } from './policy.js';
-import type { Member } from './identity.js';
+import type { Member } from './config.js';
 
 const hex = /^[0-9a-f]+$/;
 

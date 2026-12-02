@@ -25,6 +25,8 @@
 // A candidate's release is merged into main as any branch is, by merge-to-main in its worktree (the release
 // moves the branch to the release commit, so the version comes with the fix).
 //
+// Each run deletes the release and candidate branches on origin that its main has already: done with (0228, 0237).
+//
 // Nothing here is done in a working tree: the release commit is made from the tested commit's tree, so
 // it can run in any checkout, with anything uncommitted, while other merges go on. Only the merge into
 // main moves a checkout: main's, by a fast-forward, under the lock merge-to-main takes, and not while
@@ -190,6 +192,21 @@ try {
 } catch {
   fail('could not ask origin for its main, candidates and tags (git says why, above): a release is made from them');
 }
+// Release and candidate branches on origin already in its main: their work is done, so they go. A release branch is
+// only what started the release's workflows (0228), and the Release workflow deletes it once it has published; a
+// candidate's fix is in main once merge-to-main has brought it and main is pushed (0237). The tags keep the commits.
+function prune() {
+  const main = git('rev-parse', 'refs/remotes/origin/main');
+  const done = git('ls-remote', '--heads', 'origin', 'refs/heads/release/*', 'refs/heads/candidate/*')
+    .split('\n').filter(Boolean).map((l) => l.split('\t'))
+    .filter(([sha]) => ok('merge-base', '--is-ancestor', sha, main)).map(([, ref]) => ref.slice('refs/heads/'.length));
+  if (!done.length) return;
+  if (dry) return console.log(`release: would delete ${done.join(', ')} on origin (in its main already)`);
+  if (ok('push', '--quiet', 'origin', ...done.map((b) => `:refs/heads/${b}`))) console.log(`release: deleted ${done.join(', ')} on origin (in its main already)`);
+  else console.log(`release: could not delete ${done.join(', ')} on origin (in its main already); nothing else depends on it`);
+}
+prune();
+
 // The newest version tag: what the next must be above, and what --into-main merges.
 const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(Boolean)[0];
 

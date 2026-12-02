@@ -1115,6 +1115,11 @@ export interface ReferenceService {
   copyNote(id: string, folder?: string): Promise<{ path: string; lost: string[] }>;
   /** A new note on an item, made from a document (it only adds): rejects, saying why, where the key may not write or the document holds what a note cannot. */
   newNote(item: string, path: string): Promise<{ note: ReferenceNoteView; linked: string | null }>;
+  /**
+   * A new note on an item, empty, to be written in place (0239): rejects, saying why, where the key may not write or
+   * editing the library's notes from Kuraa is off. @since 2.18
+   */
+  startNote(item: string): Promise<ReferenceNoteView>;
   /** A document made from a note and linked to it, kept in step both ways (0177, step 3); the one already linked to it, if there is one. Rejects, saying why, where the note cannot be kept in step. */
   linkNote(id: string, folder?: string): Promise<{ path: string; already?: boolean }>;
   /** The workspace's documents linked to notes, and how each stands; with `now`, kept in step first. */

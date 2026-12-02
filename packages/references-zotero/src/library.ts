@@ -489,7 +489,7 @@ export class ZoteroLibrary implements ReferenceLibrary {
     if (parent !== null && !parent.startsWith(prefix)) throw new Error('That item is not in this library.');
     const written = markdownToNote(markdown, w);
     if (written.cannot.length) return { cannot: written.cannot };
-    if (!written.html) return { cannot: ['nothing: the document has no text'] };
+    // Nothing: an empty note, as Zotero's own New Note makes one (0239), to be written in place.
     // A token of its own, so the same note sent again after a lost answer is not added twice.
     const token = randomBytes(16).toString('hex');
     const r = await this.api.post<{ successful?: Record<string, { key?: string; version?: number }>; failed?: Record<string, { message?: string }> }>(

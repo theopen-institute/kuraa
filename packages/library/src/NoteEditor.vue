@@ -30,6 +30,8 @@ const failed = ref<string | null>(null);
 /** How what is here stands with Zotero. */
 const state = ref<'saved' | 'unsent' | 'saving' | 'conflict' | 'not-sent' | 'waiting'>('saved');
 const why = ref<string[]>([]);
+/** Its title as it is typed: its first line, as Zotero names a note (0239). */
+const heading = ref<string | null>(null);
 const box = useTemplateRef<HTMLElement>('box');
 let editor: TextEditorHandle | null = null;
 /** The text here, the text it began from (as Zotero had it), and that text's version. */
@@ -66,6 +68,7 @@ async function save(): Promise<void> {
       // A merge come back (or a conflict to resolve): the editor shows it, unless more was typed meanwhile.
       if (r.text !== sent && text === sent) {
         text = r.text;
+        heading.value = firstLine(r.text);
         editor?.setText(r.text);
       }
       state.value = text !== sent ? 'unsent' : r.state === 'saved' ? 'saved' : r.state;
@@ -81,6 +84,12 @@ async function save(): Promise<void> {
     }
   })();
   return saving;
+}
+
+/** A note's first line, as its title: without the Markdown that marks it. */
+function firstLine(markdown: string): string {
+  const line = markdown.split('\n').find((l) => l.trim()) ?? '';
+  return line.replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)/, '').replace(/[*_`~]|\\(?=\S)/g, '').trim();
 }
 
 function schedule() {
@@ -108,6 +117,7 @@ onMounted(async () => {
       ...(references ? { references } : {}),
       onChange(t) {
         text = t;
+        heading.value = firstLine(t);
         state.value = 'unsent';
         failed.value = null;
         schedule();
@@ -130,6 +140,8 @@ onBeforeUnmount(() => {
 });
 
 const said = computed(() => S.noteState[state.value]);
+/** Why the last save was not sent, less what is already said above (editing off is said on opening, and again by a save of a draft). */
+const notSent = computed(() => why.value.filter((w) => !info.value?.why.includes(w)));
 
 async function keepInWorkspace() {
   if (!refs || !id) return;
@@ -149,7 +161,7 @@ async function keepInWorkspace() {
   <div class="note-window" data-testid="note-window">
     <header class="note-head">
       <div class="note-title">
-        <h2>{{ info?.note.title || S.untitledNote }}</h2>
+        <h2>{{ (heading ?? info?.note.title) || S.untitledNote }}</h2>
         <p class="muted">
           <span class="note-in">{{ S.inZotero(info?.label ?? 'Zotero') }}</span>
           <template v-if="info?.item"> · {{ info.item }}</template>
@@ -162,7 +174,7 @@ async function keepInWorkspace() {
     <p v-if="failed" class="note-warn" role="alert">{{ failed }}</p>
     <p v-for="w in info?.why ?? []" :key="w" class="note-warn" data-testid="note-why">{{ w }}</p>
     <p v-for="w in info?.rewritten ?? []" :key="w" class="note-said muted" data-testid="note-rewritten">{{ w }}</p>
-    <p v-for="w in why" :key="w" class="note-warn" data-testid="note-not-sent">{{ w }}</p>
+    <p v-for="w in notSent" :key="w" class="note-warn" data-testid="note-not-sent">{{ w }}</p>
     <div ref="box" class="note-body" />
     <footer class="note-foot">
       <button type="button" :disabled="!info" :title="S.keepTooTitle" data-testid="note-keep-too" @click="keepInWorkspace">{{ S.keepToo }}</button>
@@ -171,6 +183,9 @@ async function keepInWorkspace() {
 </template>
 
 <style>
+/* No title line (0239): a note has no header for it to be written to; its first line is its title, as in Zotero. */
+.note-body .doc-title-block { display: none; }
+.note-body .prose > .doc-title-block + * { margin-top: 0; }
 .note-window { display: flex; flex-direction: column; width: min(760px, 92vw); height: min(80vh, 900px); }
 .note-head { display: flex; align-items: flex-start; gap: var(--sp-12); padding: var(--sp-14) var(--sp-18) var(--sp-8); border-bottom: 1px solid var(--border); }
 .note-title { flex: 1; min-width: 0; }

@@ -121,7 +121,11 @@ export class PersonDevices {
     if (have) return have;
     const k = await this.paired(device.id);
     if (!k) return null;
-    const c = device.open(k.credential, { cacheDir: await this.store.cacheDir(device.id), log: this.log });
+    const cacheDir = await this.store.cacheDir(device.id);
+    // Asked for twice at once: the one opened while this waited is the one, not a second connection beside it.
+    const meanwhile = this.open.get(device.id);
+    if (meanwhile) return meanwhile;
+    const c = device.open(k.credential, { cacheDir, log: this.log });
     this.open.set(device.id, c);
     return c;
   }

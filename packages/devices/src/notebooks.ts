@@ -6,7 +6,7 @@
 // What this computer keeps of each link (its version last brought in, who linked it) is beside the person's pairings
 // (`devices/links/`: the `devices` service's `kept`), never in the workspace.
 import { LINKED_DOCUMENTS_SERVICE, type FeatureContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
-import { byView, fieldNames, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
+import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
 import type { Capture, DeviceCaptures, DevicesService } from '@kuraa/run-kit';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
@@ -119,6 +119,9 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     const path = pathForTitle(title, '.md', folder, await ctx.list());
     const name = path.slice(path.lastIndexOf('/') + 1);
     const content = await c.take(capture, `${name}.files`);
+    // Each of its files in the document's own folder, never elsewhere in the workspace, whatever the device calls it.
+    const bad = content.files.find((f) => !isOwnFileName(f.name));
+    if (bad) throw new Error(`${device.label} gave a file of ${title} a name that is not one: ${JSON.stringify(bad.name)}.`);
     const fields = Object.entries(link ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('');
     const header = `---\ntitle: ${JSON.stringify(title)}\n${fields}---\n\n`;
     await ctx.create([

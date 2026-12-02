@@ -151,7 +151,11 @@ export class PersonReferences {
     if (have) return have;
     const k = await this.credential(source.id);
     if (!k || !k.account.libraries.some((l) => l.id === library && l.read)) return null;
-    const lib = source.open(k.credential, library, { cacheDir: await this.store.cacheDir(source.id), log: this.log });
+    const cacheDir = await this.store.cacheDir(source.id);
+    // Asked for twice at once: the one opened while this waited is the one, not a second connection beside it.
+    const meanwhile = this.open.get(id);
+    if (meanwhile) return meanwhile;
+    const lib = source.open(k.credential, library, { cacheDir, log: this.log });
     this.open.set(id, lib);
     return lib;
   }

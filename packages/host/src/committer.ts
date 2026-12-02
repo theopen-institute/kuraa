@@ -52,8 +52,10 @@ export class Committer {
    */
   private async commitSpaces(paths: string[], message: string): Promise<{ rest: string[]; commit: string | null }> {
     if (!this.host.spaces?.entries().length) return { rest: paths, commit: null };
-    const branch = await this.branchName();
-    if (!branch) return { rest: paths, commit: null };
+    // The branch checked out, null where none is (branchName says HEAD there): never a space file left for the
+    // workspace's own commit for want of one.
+    const branch = await this.host.git.branch();
+    if (!branch) throw new Error('No branch is checked out');
     const bySpace = new Map<string, string[]>();
     const rest: string[] = [];
     for (const p of paths) {
@@ -186,7 +188,7 @@ export class Committer {
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
   async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = []): Promise<string | null> {
     await this.host.requireWritable();
-    const branch = await this.branchName();
+    const branch = await this.host.git.branch();
     if (!branch) throw new Error('No branch is checked out');
     const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, await this.policyTrailer()), (raw) => this.signRaw(raw));
     await this.host.spaces.refresh(branch);

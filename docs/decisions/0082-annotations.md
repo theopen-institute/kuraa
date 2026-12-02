@@ -608,10 +608,12 @@ the full side panel was clumsy: it should be written where the text is, as a cod
 - **Hooks:** a feature's settings for the workspace may be `inline`: drawn in the list of features,
   under its checkbox, while it is on, not as a subpanel.
 
-## On the document as a whole: codes and comments at its top (revision)
+## On the document as a whole: codes and comments under its title (revision)
 
 The owner asked how to code a whole document, not a passage of it, and then for codes and comments on
-the document as a whole to be shown at the top of the document, for now.
+the document as a whole to be shown at the top of the document, for now; then for them to be under
+the title, not above it, and begun from widgets shown while the title is pointed at, not from the ⋯
+menu.
 
 - **A coding may be of the document as a whole.** Its target is the document's name alone
   (`"target": "../p01.md"`), with no selector: the form a comment on the document already had, and
@@ -624,14 +626,18 @@ the document as a whole to be shown at the top of the document, for now.
   or a set's column**, which is written in the document, shared rather than one coder's, and outside
   the codebook. Facts about a document (an interviewee's age, a site) belong there; what QDA tools
   call document variables or case attributes are not codes there either.
-- **Shown at the top of the document, above its text**, set apart from it: its codes as chips, each
-  in its code's colour, saying who coded it, opening what a tag in the margin opens (*Remove your
-  coding*, *Everything coded …*, *The codebook…*), with **＋ Code**; then each comment on the
-  document as a thread, drawn as an inline comment's is ([0133](0133-inline-comments.md)): read,
-  replied to, edited and deleted there. Nothing is drawn there while the document has neither.
-- **Begun** from the document's ⋯ menu (**Comment on the document**, **Code the document…**), the
-  chips' ＋ Code, and the Comments panel's **Comment on the document**, which now begins it at the
-  top of the document rather than in the panel. The panel still lists those comments, first.
+- **Shown under the title, above the text**, set apart from it: its codes as chips, each in its
+  code's colour, saying who coded it, opening what a tag in the margin opens (*Remove your coding*,
+  *Everything coded …*, *The codebook…*); then each comment on the document as a thread, drawn as an
+  inline comment's is ([0133](0133-inline-comments.md)): read, replied to, edited and deleted there.
+  Nothing takes room there while the document has neither. The title is the header, the document's
+  first block, where it has one; else it is drawn before the text, and they are drawn after it.
+- **Begun** from **💬 Comment** and **# Code** under the title, shown in the space between it and
+  what follows (taking none of their own) while the title, or they, are pointed at or have the
+  focus; on a screen with nothing to point (a touch screen), always, faintly. Each only where yours
+  can be written (in a document you may read but not change too). Also from the Comments panel's
+  **Comment on the document**, which begins it under the title rather than in the panel. The panel
+  still lists those comments, first. Not from the ⋯ menu, which keeps the Comments and Codes panels.
 - **Retrieve** lists documents coded as a whole, first in their document, saying *The document as a
   whole*, and counts them apart from passages.
 - **Not yet:** a drawing kept from a device on the document shows in the panel, not at the top; in

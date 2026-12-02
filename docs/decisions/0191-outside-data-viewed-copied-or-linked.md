@@ -129,6 +129,8 @@ the link is what was asked for.
 
 ## As built
 
+> Revised by [0233](0233-the-devices-view-is-for-browsing.md): **Link** and **Bring in** are on a notebook opened from the device's library (any notebook there, not only the Kuraa folder's), no longer in a list in the Devices view.
+
 - **The host**: `outside-links.ts` holds what links share: who linked a document (`linkerOf`,
   `linkerFields`, `whose`), finding linked documents by header field (`linkedBy`, each header read
   again only when its file changes), and the routes. `GET /api/outside-links[?path=]` lists every link

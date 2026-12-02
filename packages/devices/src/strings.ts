@@ -11,20 +11,6 @@ export const S = {
   refresh: 'Look again',
   refreshing: 'Looking…',
 
-  sent: 'Sent from this workspace',
-  sentNone: (label: string) => `Nothing sent from this workspace yet. Send a document from its Preview, with Send to ${label}.`,
-  marks: (highlights: number, drawings: number) => [
-    highlights ? `${highlights} ${highlights === 1 ? 'highlight' : 'highlights'}` : '',
-    drawings ? `${drawings} ${drawings === 1 ? 'drawing' : 'drawings'}` : '',
-  ].filter(Boolean).join(' · ') || 'No marks yet',
-  notKept: (n: number) => `${n} not kept`,
-  notKeptTitle: 'Marks made on the device that no comment of yours keeps yet: open the document to see them, and keep them in its Comments panel.',
-  wholeWorkspace: 'The whole workspace',
-  gone: 'no longer in the workspace',
-
-  notebooks: 'Notebooks',
-  notebooksNone: (label: string) => `None in the Kuraa folder. Put a notebook there on your ${label} to bring it in as a document.`,
-  notebooksAbout: (label: string) => `Bring in: a copy, the workspace’s own. Link: a document kept in step with the notebook as it changes on your ${label}, read only here.`,
   bringIn: 'Bring in',
   bringInTitle: 'A copy in the workspace: yours to edit, never changed by the notebook again',
   bringing: 'Bringing in…',
@@ -37,7 +23,6 @@ export const S = {
   open: 'Open',
 
   library: 'Library',
-  libraryAbout: 'Everything on it. A document is read from it when you open it here, and never put in the workspace.',
   filter: 'Filter by name',
   own: 'Kuraa’s folder',
   empty: 'Nothing here.',

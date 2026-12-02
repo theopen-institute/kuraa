@@ -882,7 +882,7 @@ export type DeviceNotebookBlock =
 /** A document of a device's library, read to show. */
 export type DeviceDocument =
   | { name: string; format: 'pdf' | 'epub'; blob: Blob }
-  | { name: string; format: 'notebook'; pages: DeviceNotebookBlock[][] };
+  | { name: string; format: 'notebook'; pages: DeviceNotebookBlock[][]; /** The document linked to it in this workspace (0191), if one is. */ linked?: string | null };
 
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {
@@ -935,7 +935,7 @@ export interface DeviceService {
   marks(path: string, fresh?: boolean): Promise<{ marks: DeviceMark[]; problems: string[] }>;
   /** What can be brought in from the devices paired here (0181, step 5: notebooks in the Kuraa folder). */
   captures(): Promise<CaptureView[]>;
-  /** One brought in as a new document in `folder` ('' for the top level): its path. */
+  /** One brought in as a new document in `folder` ('' for the top level): its path. Any notebook of the library where the device can find it (0233). */
   take(device: string, id: string, folder: string): Promise<{ path: string; files: number }>;
   /**
    * One brought in as a document linked to it (0191), kept in step from the device and read only in Kuraa: its path

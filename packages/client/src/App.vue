@@ -19,7 +19,7 @@ import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { dialogOpen } from './focus.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel, keyMatches } from './keys.js';
+import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
@@ -325,13 +325,20 @@ function onPageAloneKey(e: KeyboardEvent) {
   e.stopPropagation();
   fh.setPageAlone(false);
 }
+// Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
+// to its starting page): once everything on the page has had the key.
+function onBackspace(e: KeyboardEvent) {
+  if (backspaceGoesBack(e)) e.preventDefault();
+}
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreen);
   window.addEventListener('keydown', onPageAloneKey, true);
+  window.addEventListener('keydown', onBackspace);
 });
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreen);
   window.removeEventListener('keydown', onPageAloneKey, true);
+  window.removeEventListener('keydown', onBackspace);
 });
 watch(() => !!path.value && !!type.value, (shown) => {
   if (!shown) fh.setPageAlone(false);
@@ -700,8 +707,8 @@ async function loadAccess(group: string) {
   }
 }
 const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
-/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none. */
-const outsideLinks = ref(new Map<string, OutsideLinkView | null>());
+/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none; replaced whole as one changes. */
+const outsideLinks = shallowRef(new Map<string, OutsideLinkView | null>());
 const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
 async function loadOutsideLink(p: string) {
   const asked = api.value;
@@ -721,11 +728,10 @@ const loadAllLinks = () => {
   }
 };
 const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
-/** What the banner above a linked document asks: kept in step now, here instead, or unlinked; the link asked again after. */
-async function linkAct(p: string, what: 'sync' | 'take-over' | 'unlink') {
+/** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
+async function linkAct(p: string, what: 'take-over' | 'unlink') {
   try {
-    if (what === 'sync') await api.value.syncOutsideLinks();
-    else if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
+    if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
     else await api.value.unlinkOutside(p, person());
   } finally {
     await loadOutsideLink(p);
@@ -2492,7 +2498,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                 >⋯</button>
                 <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
                   <AccessBar v-if="v.access" :access="v.access" @show="showNotKept" />
-                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" />
+                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" :show="(at, how) => showPage(at.feature, at.page, at.arg, { in: how })" />
                   <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next. -->
                   <div v-if="v.active && !v.pane.showSource && (fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
                     <span>{{ S.menu.conflicts(fileAt(v.path)!.conflicts!) }}</span>

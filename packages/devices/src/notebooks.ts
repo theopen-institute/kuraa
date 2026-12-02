@@ -8,7 +8,7 @@
 import { LINKED_DOCUMENTS_SERVICE, type FeatureContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, fieldNames, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
 import { withHeaderFields } from '@kuraa/format-pandoc';
-import type { Capture, DevicesService } from '@kuraa/run-kit';
+import type { Capture, DeviceCaptures, DevicesService } from '@kuraa/run-kit';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
 export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
@@ -70,6 +70,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     if (!c.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
     return c.captures;
   };
+  /**
+   * A notebook by its id: among those in the component's own place (`listed`, else listed now), else anywhere on the
+   * device where it can find one (0233: browsed in the Devices view, then brought in or linked); null where neither has it.
+   */
+  const captureOf = async (c: DeviceCaptures, id: string, listed?: Capture[]): Promise<Capture | null> =>
+    (listed ?? await c.list()).find((x) => x.id === id) ?? (c.find ? await c.find(id) : null);
+  /** What is said of a notebook not found: no longer on the device, or (one that finds only in its own place) not in it. */
+  const goneFrom = (c: DeviceCaptures, label: string) => (c.find ? `no longer on your ${label}` : `no longer in the Kuraa folder on your ${label}`);
   const deviceOf = (id: string) => {
     const d = devices()?.devices().find((x) => x.id === id);
     if (!d) throw new Error('This host has no such device.');
@@ -108,8 +116,8 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
   const bringIn = async (deviceId: string, id: string, folder: string, by: Person | null, link?: Record<string, string>) => {
     const device = deviceOf(deviceId);
     const c = await capturing(device);
-    const capture = (await c.list()).find((x) => x.id === id);
-    if (!capture) throw new Error(`That is no longer in the Kuraa folder on your ${device.label}.`);
+    const capture = await captureOf(c, id);
+    if (!capture) throw new Error(`That is ${goneFrom(c, device.label)}.`);
     const title = nameable(capture.name);
     const path = pathForTitle(title, '.md', folder, await ctx.list());
     const name = path.slice(path.lastIndexOf('/') + 1);
@@ -154,14 +162,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       if (!docs.length) return;
       const links = await readStore();
       const me = ctx.me();
-      // Each device's notebooks listed once a round.
-      const listed = new Map<string, Promise<Capture[] | null>>();
+      // Each device's notebooks listed once a round; one not among them looked for anywhere on it (0233).
+      const listed = new Map<string, Promise<{ c: DeviceCaptures; found: Capture[] } | null>>();
       const list = (device: string) => {
         if (!listed.has(device)) {
           listed.set(device, (async () => {
             if (!(await svc.paired(device))) return null;
-            const c = await svc.connection(device);
-            return c?.captures ? c.captures.list() : null;
+            const c = (await svc.connection(device))?.captures;
+            return c ? { c, found: await c.list() } : null;
           })());
         }
         return listed.get(device)!;
@@ -169,14 +177,14 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       for (const d of docs) {
         if (d.by && whose(me, d.by) === 'other') continue;
         try {
-          const found = await list(d.device.id);
-          if (!found) {
+          const there = await list(d.device.id);
+          if (!there) {
             said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › Devices) to keep it in step here.`] });
             continue;
           }
-          const capture = found.find((c) => c.id === d.id);
+          const capture = await captureOf(there.c, d.id, there.found);
           if (!capture) {
-            said(d.path, { state: 'gone', why: [`The notebook is no longer in the Kuraa folder on your ${d.device.label}: nothing comes in until it is back.`] });
+            said(d.path, { state: 'gone', why: [`The notebook is ${goneFrom(there.c, d.device.label)}: nothing comes in until it is back.`] });
             continue;
           }
           await syncOne(d, capture, links);

@@ -1,11 +1,9 @@
 <script setup lang="ts">
-// The Devices view (0181), a navigation view: each device paired here, with
-// what was sent to it from this workspace (each with the marks made on it, and
-// how many no comment keeps yet: opened, the document shows them), the notebooks
-// in the Kuraa folder to bring in, and the device's whole library as a tree of
-// its folders, filtered by name, a document opened in a tab of its own (read
-// from the device then, never put in the workspace). Looked at again when the
-// device syncs, when a pairing changes, and when asked.
+// The Devices view (0181), a navigation view: each device paired here, and its
+// whole library as a tree of its folders, the filter by name first (0233), a
+// document opened in a tab of its own (read from the device then, never put in
+// the workspace). Looked at again when the device syncs, when a pairing
+// changes, and when asked.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type DeviceLibraryEntry, type DeviceOverview, type DeviceService, type NavigationContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
@@ -69,15 +67,8 @@ async function loadLibrary(device: string) {
 
 void look();
 const stops = [devices?.onMarks(() => void look()), devices?.onChange(() => void look())];
-// A comment kept in a document changes how many are not kept: looked at again a moment after files change.
-let soon: ReturnType<typeof setTimeout> | null = null;
-stops.push(props.ctx.onChange(() => {
-  if (soon) clearTimeout(soon);
-  soon = setTimeout(() => void look(), 1500);
-}));
 onBeforeUnmount(() => {
   for (const s of stops) s?.();
-  if (soon) clearTimeout(soon);
 });
 
 /** A tree of a library: its rows, those in open folders shown; filtered, every document whose name matches, by its folders. */
@@ -122,34 +113,6 @@ function openDocument(d: DeviceOverview, e: DeviceLibraryEntry, ev?: MouseEvent)
   props.ctx.showPage('document', { device: d.id, label: d.label, id: e.id, name: e.name }, { in: ev ? openIn(ev) : 'here' });
 }
 
-/** A document sent, opened: the document it was made from, or the folder compiled. */
-const exists = (path: string) => path === '/' || (path.endsWith('/') ? props.ctx.files().some((f) => f.path.startsWith(path)) : props.ctx.files().some((f) => f.path === path));
-function openSent(path: string, ev?: MouseEvent) {
-  if (!exists(path)) return;
-  const how = ev ? openIn(ev) : 'here';
-  if (path.endsWith('/')) props.ctx.showFolder(path === '/' ? '' : path.slice(0, -1), undefined, { in: how });
-  else props.ctx.open(path, { in: how });
-}
-
-const bringing = ref<string | null>(null);
-const brought = ref<{ device: string; path: string } | null>(null);
-const bringFailed = ref<string | null>(null);
-async function bringIn(device: string, id: string, link = false) {
-  if (!devices) return;
-  bringing.value = `${device}:${id}:${link ? 'link' : 'take'}`;
-  bringFailed.value = null;
-  try {
-    const path = link ? (await devices!.link!(device, id, '')).path : (await devices!.take!(device, id, '')).path;
-    brought.value = { device, path };
-    // Linked: the view says so, by the notebook.
-    if (link) void look();
-  } catch (e) {
-    bringFailed.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    bringing.value = null;
-  }
-}
-
 function goPair() {
   props.ctx.openSettings({ section: 'components', kind: 'devices' });
 }
@@ -182,49 +145,11 @@ const pairNote = computed(() => {
         </div>
         <p v-for="p in d.problems" :key="p" class="devices-note warn" role="alert">{{ p }}</p>
 
-        <details class="devices-part" open>
-          <summary>{{ S.sent }} <span v-if="d.sent.length" class="devices-count">{{ d.sent.length }}</span></summary>
-          <p v-if="!d.sent.length" class="devices-note" data-testid="devices-sent-none">{{ S.sentNone(d.label) }}</p>
-          <ul v-else class="devices-list">
-            <li v-for="s in d.sent" :key="s.id" data-testid="devices-sent">
-              <button type="button" class="devices-row" :disabled="!exists(s.path)" :title="exists(s.path) ? s.path : `${s.path}: ${S.gone}`" @click="openSent(s.path, $event)">
-                <span class="devices-row-name">{{ s.name }}</span>
-                <span class="devices-row-sub">
-                  <span data-testid="devices-sent-marks">{{ S.marks(s.highlights, s.drawings) }}</span>
-                  <span v-if="s.notKept" class="devices-badge" :title="S.notKeptTitle" data-testid="devices-not-kept">{{ S.notKept(s.notKept) }}</span>
-                </span>
-                <span class="devices-row-sub devices-muted">{{ s.path === '/' ? S.wholeWorkspace : s.path }}<template v-if="!exists(s.path)"> ({{ S.gone }})</template></span>
-              </button>
-            </li>
-          </ul>
-        </details>
-
-        <details v-if="d.notebooks" class="devices-part" open>
-          <summary>{{ S.notebooks }} <span v-if="d.notebooks.length" class="devices-count">{{ d.notebooks.length }}</span></summary>
-          <p v-if="d.notebooks.length && devices" class="devices-note">{{ S.notebooksAbout(d.label) }}</p>
-          <p v-if="!d.notebooks.length" class="devices-note" data-testid="devices-notebooks-none">{{ S.notebooksNone(d.label) }}</p>
-          <ul v-else class="devices-list">
-            <li v-for="n in d.notebooks" :key="n.id" class="devices-notebook" data-testid="devices-notebook">
-              <span class="devices-row-name">{{ [...n.folder, n.name].join(' / ') }}</span>
-              <button type="button" :disabled="!!bringing" :title="S.bringInTitle" data-testid="devices-bring-in" @click="bringIn(d.id, n.id)">{{ bringing === `${d.id}:${n.id}:take` ? S.bringing : S.bringIn }}</button>
-              <button v-if="n.linked" type="button" class="devices-linked" :title="S.linkedTitle(n.linked)" data-testid="devices-linked" @click="ctx.open(n.linked)">{{ S.linked }}</button>
-              <button v-else-if="devices" type="button" :disabled="!!bringing" :title="S.linkTitle(d.label)" data-testid="devices-link" @click="bringIn(d.id, n.id, true)">{{ bringing === `${d.id}:${n.id}:link` ? S.linking : S.link }}</button>
-            </li>
-          </ul>
-          <p v-if="brought?.device === d.id" class="devices-note" data-testid="devices-brought">
-            {{ S.broughtIn(brought.path) }}
-            <button type="button" class="devices-link" data-testid="devices-open-brought" @click="ctx.open(brought.path)">{{ S.open }}</button>
-          </p>
-          <p v-if="bringFailed" class="devices-note warn" role="alert">{{ bringFailed }}</p>
-        </details>
-
-        <details v-if="d.browse" class="devices-part devices-library" open>
-          <summary>{{ S.library }}</summary>
-          <p class="devices-note">{{ S.libraryAbout }}</p>
+        <div v-if="d.browse" class="devices-library">
+          <input v-model="filter" type="search" class="devices-filter" :placeholder="S.filter" :aria-label="S.filter" spellcheck="false" data-testid="devices-filter">
           <p v-if="libraryFailed.get(d.id)" class="devices-note warn" role="alert">{{ libraryFailed.get(d.id) }}</p>
           <p v-else-if="!libraries.get(d.id)" class="devices-note">{{ S.loading }}</p>
           <template v-else>
-            <input v-model="filter" type="search" class="devices-filter" :placeholder="S.filter" :aria-label="S.filter" spellcheck="false" data-testid="devices-filter">
             <ul class="devices-tree" role="tree" :aria-label="`${d.label}: ${S.library}`" data-testid="devices-library">
               <li v-for="r in rowsOf(d.id)" :key="r.e.id" role="treeitem" :aria-expanded="r.more ? expanded.has(`${d.id}:${r.e.id}`) : undefined" :data-testid="`devices-entry:${r.e.name}`">
                 <button v-if="r.e.folder" type="button" class="devices-tree-row" :style="{ paddingLeft: `${4 + r.depth * 12}px` }" :disabled="!r.more" @click="toggle(d.id, r.e.id)">
@@ -240,7 +165,7 @@ const pairNote = computed(() => {
               <li v-if="!rowsOf(d.id).length" class="devices-note">{{ filter.trim() ? S.nothingFound : S.empty }}</li>
             </ul>
           </template>
-        </details>
+        </div>
       </section>
       <p v-if="failed" class="devices-note warn" role="alert">{{ failed }}</p>
     </template>
@@ -258,23 +183,11 @@ const pairNote = computed(() => {
 .devices-name .devices-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .devices-refresh { border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-14); color: var(--muted); cursor: pointer; }
 .devices-refresh:hover { background: var(--selected); color: var(--text); }
-.devices-part { padding: var(--sp-2) 0; }
-.devices-part > summary { cursor: pointer; padding: var(--sp-4) var(--sp-12); font-size: var(--fs-12); font-weight: 600; list-style-position: inside; }
-.devices-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.devices-list, .devices-tree { list-style: none; margin: 0; padding: 0 var(--sp-6); }
-.devices-row { display: grid; width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-3) var(--sp-6); border-radius: var(--r-5); gap: var(--sp-1); }
-.devices-row:hover:not(:disabled), .devices-row:focus-visible { background: var(--selected); }
-.devices-row:disabled { opacity: 0.7; cursor: default; }
+.devices-tree { list-style: none; margin: 0; padding: 0 var(--sp-6); }
 .devices-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.devices-row-sub { display: flex; gap: var(--sp-6); align-items: baseline; font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.devices-badge { color: var(--accent); font-weight: 600; }
-.devices-notebook { display: flex; align-items: center; gap: var(--sp-6); padding: var(--sp-2) var(--sp-6); }
-.devices-notebook .devices-row-name { flex: 1; min-width: 0; }
-.devices-linked { color: var(--accent); }
-.devices-notebook button { font-size: var(--fs-12); flex: none; }
 .devices-link { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .devices-link.inline { margin: 0; text-decoration: underline; text-underline-offset: 2px; }
-.devices-filter { margin: 4px 12px; width: calc(100% - 24px); font-size: var(--fs-12); }
+.devices-filter { margin: var(--sp-4) var(--sp-12) var(--sp-6); width: calc(100% - 24px); font-size: var(--fs-12); }
 .devices-tree-row { display: flex; align-items: baseline; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); min-width: 0; }
 .devices-tree-row:hover:not(:disabled), .devices-tree-row:focus-visible { background: var(--selected); }
 .devices-tree-row:disabled { color: inherit; cursor: default; }

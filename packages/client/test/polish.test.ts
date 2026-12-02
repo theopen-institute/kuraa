@@ -6,7 +6,7 @@ import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
 import { ApiError } from '../src/api.js';
 import { explain } from '../src/errors.js';
 import { count, plural, S } from '../src/strings.js';
-import { keyLabel, keyMatches } from '../src/keys.js';
+import { backspaceGoesBack, keyLabel, keyMatches } from '../src/keys.js';
 import { helpMatches, helpSheet } from '../src/help.js';
 
 describe('errors in plain words', () => {
@@ -138,5 +138,35 @@ describe('the shortcuts sheet', () => {
     expect(helpMatches(link, '⌘k', label)).toBe(true);
     expect(helpMatches(link, 'text link', label)).toBe(true);
     expect(helpMatches(link, 'bold', label)).toBe(false);
+  });
+});
+
+describe('Backspace where no text is typed', () => {
+  const press = (target: object | null, more: Partial<KeyboardEvent> = {}) =>
+    backspaceGoesBack({ key: 'Backspace', metaKey: false, ctrlKey: false, altKey: false, defaultPrevented: false, target: target as EventTarget | null, ...more });
+  const el = (tagName: string, o: object = {}) => ({ tagName, isContentEditable: false, ...o });
+
+  it('is kept from going back a page: a read-only editor, a button, the page itself (the desktop app went back to its starting page)', () => {
+    expect(press(el('DIV', { contentEditable: 'false' }))).toBe(true);
+    expect(press(el('BUTTON'))).toBe(true);
+    expect(press(el('BODY'))).toBe(true);
+    expect(press(null)).toBe(true);
+    expect(press(el('INPUT', { type: 'checkbox' }))).toBe(true);
+    expect(press(el('INPUT', { type: 'text', readOnly: true }))).toBe(true);
+    expect(press(el('TEXTAREA', { disabled: true }))).toBe(true);
+    // ⇧Backspace would go forward.
+    expect(press(el('DIV'), { shiftKey: true })).toBe(true);
+  });
+
+  it('deletes where text is typed, and leaves ⌘, ⌃ and ⌥ Backspace and other keys to whoever has them', () => {
+    expect(press(el('DIV', { isContentEditable: true }))).toBe(false);
+    expect(press(el('INPUT', { type: 'text' }))).toBe(false);
+    expect(press(el('INPUT', { type: 'search' }))).toBe(false);
+    expect(press(el('TEXTAREA'))).toBe(false);
+    expect(press(el('DIV'), { metaKey: true })).toBe(false);
+    expect(press(el('DIV'), { ctrlKey: true })).toBe(false);
+    expect(press(el('DIV'), { altKey: true })).toBe(false);
+    expect(press(el('DIV'), { key: 'Delete' })).toBe(false);
+    expect(press(el('DIV'), { defaultPrevented: true })).toBe(false);
   });
 });

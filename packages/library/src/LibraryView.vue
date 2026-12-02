@@ -167,17 +167,15 @@ function choose(id: string, title?: string | null, e?: MouseEvent) {
 }
 
 /** The item whose page is shown, marked in the list; the Markdown document open, kept as the last one (0179). */
-const opened = ref(props.ctx.selected());
 const follow = () => {
-  opened.value = props.ctx.selected();
-  if (opened.value && /\.(md|markdown)$/i.test(opened.value)) lastDocument.value = opened.value;
+  const opened = props.ctx.selected();
+  if (opened && /\.(md|markdown)$/i.test(opened)) lastDocument.value = opened;
   const page = props.ctx.shownPage();
   selected.value = page?.page === 'item' ? String((page.arg as { id?: string } | null)?.id ?? '') || null : null;
 };
 follow();
 const offSelected = props.ctx.onChange(follow);
 onBeforeUnmount(offSelected);
-const openDocument = computed(() => (opened.value && /\.(md|markdown)$/i.test(opened.value) ? opened.value : null));
 
 async function update(entries?: { file: string; key: string }[]) {
   if (!refs) return;
@@ -340,7 +338,7 @@ function who(names: string[]): string {
 
         <!-- Notes on their own, in the items' place: as an item's are. -->
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
-          <NoteList v-if="refs" :ctx="ctx" :refs="refs" :notes="ownNotes" :links="links" :open-document="openDocument" @links="(l) => (links = l)" />
+          <NoteList v-if="refs" :ctx="ctx" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => (links = l)" />
         </div>
         <ol v-else ref="list" class="library-items" data-testid="library-items">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ open: selected === it.id }" :data-testid="`library-item:${it.id}`">
@@ -405,16 +403,6 @@ function who(names: string[]): string {
 .library-actions { display: flex; align-items: center; gap: var(--sp-10); margin-top: 6px; }
 .library-link { border: 0; background: none; padding: 0; color: var(--accent); font-size: var(--fs-12); cursor: pointer; }
 .library-more { width: 100%; font-size: var(--fs-12); padding: var(--sp-4) var(--sp-6); margin-top: 4px; }
-.library-notes { list-style: none; margin: 4px 0; padding: 0; }
-.library-note-title { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-2) 0; font-size: var(--fs-12); }
-.library-note-body { margin: 2px 0 6px 14px; }
-.library-note-text { font-size: var(--fs-12); line-height: 1.45; max-height: 50vh; overflow: auto; }
-.library-note-text :is(h1, h2, h3, h4, h5, h6) { font-size: var(--fs-13); margin: 6px 0 2px; }
-.library-note-text :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 6px; }
-.library-note-text :is(ul, ol) { padding-left: var(--sp-18); }
-.library-note-text pre { white-space: pre-wrap; }
-.library-note-text .bracketed-span { background: var(--accent-soft); border-radius: var(--r-2); }
-.library-link-state p { margin: 0 0 4px; }
 .library-state-not-sent, .library-state-conflict, .library-state-gone, .library-state-problem { color: var(--warn, #b45309); }
 .library-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-top: 1px solid var(--border); font-size: var(--fs-12); }
 </style>

@@ -17,6 +17,8 @@
 //                { type: 'alive' }              every half minute, so a page can tell a host gone quiet
 //                { type: 'you' }                your settings changed (0205: here, or on another computer
 //                                              of yours), for the page to ask for them again
+//                { type: 'device-marks' }       a paired device says it changed (0181: a tablet synced): what
+//                                              shows something of it asks again, a document open or not
 // A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
@@ -129,6 +131,17 @@ export class ChangeFeed {
   youChanged(): void {
     if (this.closed || !this.pages.size) return;
     const text = JSON.stringify({ type: 'you' });
+    for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
+  }
+
+  /**
+   * A paired device says it changed (0181, 0233): said to every page at once, for what shows its marks or a document
+   * of its library to ask again. Told in the open rooms too (Host.tellOpen), where pages of an older version listen;
+   * a page showing a notebook alone has no room.
+   */
+  deviceChanged(): void {
+    if (this.closed || !this.pages.size) return;
+    const text = JSON.stringify({ type: 'device-marks' });
     for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 

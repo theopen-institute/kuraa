@@ -2,11 +2,9 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, getCurrentInstance, h, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, render, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
-import { Selection } from 'prosemirror-state';
-import type { EditorView as PMView } from 'prosemirror-view';
-import { browserStorage, otherVersion, type EmbeddedEditor as EmbeddedEditorHandle, type EmbedOptions, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { workspacePath, type ShownType } from '@kuraa/kernel';
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { workspacePath } from '@kuraa/kernel';
 import { ApiError, type CommitInfo, type FileAccess, type HubWorkspace, type NotRepository, type OutsideLinkView, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { chooseImages } from './chooseImages.js';
@@ -16,6 +14,9 @@ import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { usePageAlone } from './pageAlone.js';
+import { useEmbedEditor } from './embedEditor.js';
+import { useShownFiles } from './shownFiles.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -25,7 +26,6 @@ import { APP_KEYS, DESKTOP_NEW_DOCUMENT, backspaceGoesBack, keyLabel, keyMatches
 import { S } from './strings.js';
 import type { AppProps, EditorStatus, Notice, WorkspaceLink } from './types.js';
 import Editor, { type CarriedEdits, type Place } from './Editor.vue';
-import EmbeddedEditor from './EmbeddedEditor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -50,8 +50,7 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, loadWorkspaceLink, syncLines, folderViewContext, layoutContext, navigationContext, navigationEvents, pageContext, Prefetcher, viewNewItems, type NavigationApp } from './navigation.js';
 import type { Json } from '@kuraa/feature-kit';
 import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
-import { keepingFields, matchInShown, type MatchTarget } from './docActions.js';
-import type { FilePlaces } from '@kuraa/editor-kit';
+import { keepingFields, type MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
@@ -66,6 +65,7 @@ import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 import { followChanges } from './changes.js';
+import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
@@ -284,52 +284,21 @@ const inspectorPanel = fh.inspectorPanel;
 const overPanels = fh.overPanels;
 const footPanels = fh.footPanels;
 
-// The page alone (0120): asked by a component (composition mode). All else hidden (style.css), full screen where the
-// platform allows; left by Escape (where nothing else takes it), by leaving full screen, or when no document is open.
-const pageAlone = fh.pageAlone;
-let wentFull = false;
-watch(pageAlone, (on) => {
-  if (on) {
-    wentFull = false;
-    void document.documentElement.requestFullscreen?.().then(() => (wentFull = true), () => undefined);
-    // Writing is what it is for: the page has the focus (the menu it was asked from may have had it). Not given
-    // again where it has it: that would put back a selection the editor has not yet read from a click.
-    void nextTick(() => {
-      const v = editor.value?.view;
-      if (v && !v.hasFocus()) v.focus();
-    });
-  } else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+// The page alone (0120): asked by a component (composition mode); left by Escape, by leaving full screen, or when no
+// document is open (pageAlone.ts).
+const { pageAlone } = usePageAlone({
+  pageAlone: fh.pageAlone,
+  setPageAlone: (on) => fh.setPageAlone(on),
+  view: () => editor.value?.view,
+  shown: () => !!path.value && !!type.value,
 });
-function onFullscreen() {
-  if (!document.fullscreenElement && wentFull && pageAlone.value) fh.setPageAlone(false);
-  if (!document.fullscreenElement) wentFull = false;
-}
-function onPageAloneKey(e: KeyboardEvent) {
-  if (!pageAlone.value || e.key !== 'Escape') return;
-  // A menu or a dialog over the page takes Escape first; otherwise it is the page alone's, before the editor's own.
-  if (document.querySelector('dialog[open], [role="menu"], [role="dialog"]')) return;
-  e.preventDefault();
-  e.stopPropagation();
-  fh.setPageAlone(false);
-}
 // Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
 // to its starting page): once everything on the page has had the key.
 function onBackspace(e: KeyboardEvent) {
   if (backspaceGoesBack(e)) e.preventDefault();
 }
-onMounted(() => {
-  document.addEventListener('fullscreenchange', onFullscreen);
-  window.addEventListener('keydown', onPageAloneKey, true);
-  window.addEventListener('keydown', onBackspace);
-});
-onBeforeUnmount(() => {
-  document.removeEventListener('fullscreenchange', onFullscreen);
-  window.removeEventListener('keydown', onPageAloneKey, true);
-  window.removeEventListener('keydown', onBackspace);
-});
-watch(() => !!path.value && !!type.value, (shown) => {
-  if (!shown) fh.setPageAlone(false);
-});
+onMounted(() => window.addEventListener('keydown', onBackspace));
+onBeforeUnmount(() => window.removeEventListener('keydown', onBackspace));
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
@@ -579,45 +548,13 @@ async function openMatch(p: string, target: MatchTarget) {
   if (p !== path.value) select(p);
   else view(null);
   if (shownAt(p)) {
-    const key = shownKey(p);
-    const places = shownPlaces.get(key);
-    if (places) revealInShown(places, target);
-    else {
-      shownMatches.clear();
-      shownMatches.set(key, target);
-    }
+    revealMatch(p, target);
     return;
   }
   await nextTick();
   editor.value?.reveal(target);
 }
 
-/** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
-const shownPlaces = new Map<string, FilePlaces>();
-/** A match to bring into view in a shown file once its view offers its places (it is still loading). */
-const shownMatches = new Map<string, MatchTarget>();
-const shownKey = (p: string) => `${api.value.baseUrl}|${p}`;
-/** How long a match brought into view in a shown file stays marked. */
-const MATCH_MARKED_MS = 2500;
-let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
-/**
- * A search match brought into view in a shown file, by its place in the file's text (the text search found it in),
- * and marked a moment (under search's layer).
- */
-function revealInShown(places: FilePlaces, target: MatchTarget) {
-  const at = matchInShown(places.text, target);
-  if (!at) return;
-  places.reveal(at.from);
-  if (matchMarked) {
-    clearTimeout(matchMarked.timer);
-    matchMarked.places.mark('search', []);
-  }
-  places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', title: target.query }]);
-  matchMarked = { places, timer: setTimeout(() => {
-    places.mark('search', []);
-    matchMarked = null;
-  }, MATCH_MARKED_MS) };
-}
 
 /**
  * Ask again who may change a pane's file. The last asked wins, for the file still shown there. What was
@@ -1470,6 +1407,8 @@ watch([api, ready], ([a, isReady], _was, onCleanup) => {
     },
     // Your settings, changed here or on another computer of yours (0205).
     you: () => void you.load(),
+    // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
+    deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
   }));
 }, { immediate: true });
 
@@ -1574,71 +1513,21 @@ function openLink(href: string, from: string | null = path.value) {
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
-/**
- * A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own editor, embedded
- * (EmbeddedEditor), with what the open document's has: its type and its format's editor, what the host runs, the
- * features in use as they are now. Rendered in the app's context, so it is part of the page as the open one is.
- */
-const appContext = getCurrentInstance()!.appContext;
-function mountEmbedded(element: HTMLElement, p: string, o?: EmbedOptions): EmbeddedEditorHandle {
-  const id = files.value.find((f) => f.path === p)?.type;
-  const t = id ? registry.value.get(id) : undefined;
-  if (!t) throw new Error(S.editor.cannotEmbed(p));
-  const vnode = h(EmbeddedEditor, {
-    api: api.value,
-    settings: settings.value,
-    path: p,
-    type: t,
-    run: workspace.value?.run ?? null,
-    formatEditor: editorFor(t.id),
-    features: features.value,
-    featureCommands: fh.editorCommands.value,
-    featureItems: fh.menuItems,
-    spelling: props.shell.spelling,
-    // As the open document (readOnly): typed in at once where the workspace is known not to be shared, which has no rules.
-    writableUntilKnown: sharedKnown.value && !sharedWithDevices.value,
-    onGone: (to: string | null) => o?.onGone?.(to),
-    compact: !!o?.compact,
-    onOpenLink: openLink,
-  });
-  vnode.appContext = appContext;
-  render(vnode, element);
-  let gone = false;
-  const view = (): PMView | null => (gone ? null : ((vnode.component?.exposed as { view?: () => PMView | null } | null)?.view?.() ?? null));
-  return {
-    view,
-    focus(at = 'start') {
-      const go = (tries: number) => {
-        if (gone) return;
-        const v = view();
-        if (!v) {
-          if (tries < 400) setTimeout(() => go(tries + 1), 25);
-          return;
-        }
-        // Its start is its title, where the page shows one (0055).
-        const title = at === 'start' ? v.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]') : null;
-        if (title) {
-          title.focus();
-          const r = document.createRange();
-          r.setStart(title, 0);
-          r.collapse(true);
-          window.getSelection()?.removeAllRanges();
-          window.getSelection()?.addRange(r);
-          title.scrollIntoView({ block: 'nearest' });
-          return;
-        }
-        v.dispatch(v.state.tr.setSelection(at === 'start' ? Selection.atStart(v.state.doc) : Selection.atEnd(v.state.doc)).scrollIntoView());
-        v.focus();
-      };
-      go(0);
-    },
-    destroy() {
-      if (gone) return;
-      gone = true;
-      render(null, element);
-    },
-  };
-}
+// A document's live editor drawn in a component's element (0148: `mountEditor`): the app's own, embedded (embedEditor.ts).
+const { mountEmbedded } = useEmbedEditor({
+  api: () => api.value,
+  settings: () => settings.value,
+  fileType: (p) => files.value.find((f) => f.path === p)?.type,
+  registry: () => registry.value,
+  run: () => workspace.value?.run ?? null,
+  formatEditor: editorFor,
+  features: () => features.value,
+  featureCommands: () => fh.editorCommands.value,
+  featureItems: fh.menuItems,
+  spelling: () => props.shell.spelling,
+  writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
+  openLink,
+});
 
 /** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */
 const syncing = ref(false);
@@ -1837,63 +1726,19 @@ watch([layout, drafts], keepLayout);
 const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
 /** What a file is called: its title, or its filename. */
 const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
-/** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
-const shownAt = (p: string | null): ShownType | undefined => {
-  // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
-  const id = (fileAt(p) ?? (p ? files.value.find((f) => f.path === p && f.of) : undefined))?.type;
-  return id ? shownTypes.value.find((t) => t.id === id) : undefined;
-};
-/** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
-const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
-function shownMountOf(p: string, t: ShownType, tab: string | null) {
-  const key = `${api.value.baseUrl}|${t.id}|${p}|${tab ?? ''}`;
-  let m = shownMounts.get(key);
-  if (!m) {
-    const view = allViews.value[t.id]!;
-    const host = api.value;
-    m = (element) => {
-      // The view's own element, and over it a layer for features to draw in (0202: a bar by the selection).
-      const own = document.createElement('div');
-      own.className = 'shown-file-view';
-      const layer = document.createElement('div');
-      layer.className = 'shown-file-layer';
-      layer.dataset.testid = 'shown-file-layer';
-      element.append(own, layer);
-      let stopFeatures: (() => void) | null = null;
-      let closed = false;
-      let offered: FilePlaces | null = null;
-      const placesKey = `${host.baseUrl}|${p}`;
-      const unmount = view.mount(own, {
-        path: p,
-        name: nameOf(p),
-        file: (o) => host.rawFile(p, o?.signal),
-        // Its type's service in the host, if it has one (0219), asked as the person looking.
-        request: (method, route, o) => host.formatRequest(t.id, method, route, { ...o, by: person() }),
-        // Where its tab left it (0214: a PDF's page and zoom), and where it is now, kept with the tab.
-        ...(tab ? { place: tabPlaces.get(tab)?.shown, keep: (place: unknown) => keepPlace(tab, { shown: place }) } : {}),
-        // Its places, once it names them: each feature in use that acts on such a file started on it.
-        offer: (places) => {
-          if (closed) return;
-          offered = places;
-          shownPlaces.set(placesKey, places);
-          // A search match it was opened at (0213), now that it can be found.
-          const match = shownMatches.get(placesKey);
-          shownMatches.delete(placesKey);
-          if (match) revealInShown(places, match);
-          if (!stopFeatures) stopFeatures = fh.shownFile(p, t.id, places, layer);
-        },
-      });
-      return () => {
-        closed = true;
-        stopFeatures?.();
-        unmount();
-        if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
-      };
-    };
-    shownMounts.set(key, m);
-  }
-  return m;
-}
+// Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
+const { shownAt, shownMountOf, revealMatch } = useShownFiles({
+  api: () => api.value,
+  shownTypes,
+  views: () => allViews.value,
+  fileAt,
+  files: () => files.value,
+  nameOf,
+  person,
+  placeOf: (tab) => tabPlaces.get(tab)?.shown,
+  keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
+  startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
+});
 /** What the open file is called: its title, or its filename. */
 const fileName = computed(() => (path.value ? nameOf(path.value) : null));
 
@@ -2631,7 +2476,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
       :theme-editors="themeEditors"
-      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"

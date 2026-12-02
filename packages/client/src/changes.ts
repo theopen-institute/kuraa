@@ -11,6 +11,8 @@ export interface ChangeListener {
   ready(first: boolean): void;
   /** Your settings changed (0205), here or on another computer of yours: ask for them again. */
   you?(): void;
+  /** A paired device says it changed (0181: a tablet synced): what shows something of it asks again. */
+  deviceChanged?(): void;
 }
 
 export interface FollowOptions {
@@ -73,6 +75,8 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
         told.files(Array.isArray(m.paths) ? m.paths.filter((p): p is string => typeof p === 'string') : null);
       } else if (m.type === 'you') {
         told.you?.();
+      } else if (m.type === 'device-marks') {
+        told.deviceChanged?.();
       }
     });
     mine.addEventListener('close', () => {

@@ -72,6 +72,13 @@ longer do; the header's other bibliographies stay, as they were written. All of 
 *Move references.json into .kuraa, read with every document (0195)*. Where `.kuraa/references.json` is
 there already, the entries are merged in. The same item under the same key is written once.
 
+**What the path held before.** A workspace that chose a library under 0177's first step (0172) has, at
+`.kuraa/references.json`, not a bibliography but that choice: `{ source, library, name, file }`, left
+there when libraries became each person's own (0173). It is the same path read in an earlier format:
+read as no bibliography yet (by the move, citing, the Library and the editor, and not given to Pandoc),
+and replaced by the first write there, the move's commit or a citation's. Nothing is done to a
+workspace for it apart from that write.
+
 Left as it is:
 
 - a `references.json` with any entry from no library: someone's own;

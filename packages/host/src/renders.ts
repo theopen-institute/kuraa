@@ -31,7 +31,7 @@ import { blockLanguage } from '@kuraa/editor-kit';
 import { fencedBlocks, type Drawings } from './drawings.js';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
-import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
 import type { SentComment } from '@kuraa/run-kit';
 import { withWordComments, type Commented } from './render-comments.js';
@@ -476,8 +476,10 @@ export class Renders {
       return {};
     });
     // The workspace's own bibliography (0195), read with every document: its header names none.
+    // Not where the file is still what that path held before it was a bibliography: Pandoc could not read it.
     const own = resolve(this.o.root, WORKSPACE_BIBLIOGRAPHY);
-    const bibliography = (await lstat(own).catch(() => null))?.isFile() ? { bibliography: [own] } : {};
+    const isBibliography = (await lstat(own).catch(() => null))?.isFile() && !isFormerLibraryChoice(await readFile(own, 'utf8').catch(() => null));
+    const bibliography = isBibliography ? { bibliography: [own] } : {};
     const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}) };
     let tools: ReturnType<Runner['renderTools']> | null = null;
     let release: (() => void) | null = null;

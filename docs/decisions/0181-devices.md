@@ -604,7 +604,7 @@ is the person's choice, so what it holds reaches the workspace only then.
 
 ## The Devices view
 
-> Revised by [0228](0228-the-devices-view-is-for-browsing.md): the view is for browsing; its *Sent from this workspace* and *Notebooks* parts are gone, the filter first.
+> Revised by [0233](0233-the-devices-view-is-for-browsing.md): the view is for browsing, the device the source; its *Sent from this workspace* and *Notebooks* parts are gone, the filter first; any notebook in the library brought in or linked from its page (run contract 1.6, `captures.find`), not only the Kuraa folder's.
 
 The owner, asked how to reach their reMarkable: *"I thought it would be in the sidebar rail"*; offered a
 view there (what is in the Kuraa folder, which documents sent have marks, the notebooks to bring in):

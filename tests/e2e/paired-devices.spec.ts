@@ -51,11 +51,13 @@ const device: Device = {
           ] }];
         },
       },
-      // A notebook in the Kuraa folder, to bring in.
+      // A notebook in the Kuraa folder, to bring in; and one in the person's own folder, found when asked (0233).
       captures: {
         async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
-        async take(_capture, filesDir: string) {
-          return { markdown: `# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
+        async find(id: string) { return id === 'lib-nb' ? { id, version: 'v1', name: 'Thursday', folder: ['Books'] } : null; },
+        async take(capture, filesDir: string) {
+          const body = capture.id === 'lib-nb' ? '# At the bridge\n\n1. The water came up\n' : '# Thursday\n\n1. The bridge\n2. The school\n';
+          return { markdown: `${body}\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
         },
       },
       // Its whole library: a folder of the person's with a PDF and a notebook in it, Kuraa's folder with what was sent.
@@ -328,7 +330,7 @@ test('a notebook in the Kuraa folder brought in from Import…: a document in th
   expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Field Notebook from Tablet');
 });
 
-test('the Devices view in the strip: the library browsed, filtered and opened, the filter first (0228)', async ({ page }) => {
+test('the Devices view in the strip: the library browsed, filtered and opened, the filter first (0233)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
@@ -360,31 +362,40 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await expect(nb.locator('h2')).toHaveText('At the bridge');
   await expect(nb.locator('.style-numbered')).toHaveAttribute('data-number', '1');
   await expect(nb.locator('img.device-notebook-drawing')).toHaveAttribute('alt', 'Handwriting');
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+  // Brought in from there, though it is in a folder of the person's own (0233): a copy at the top level.
+  await nb.getByTestId('device-bring-in').click();
+  await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday\.md\./);
+  expect(readFileSync(join(dir, 'thursday.md'), 'utf8')).toContain('# At the bridge');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Thursday from Tablet');
+  const broughtIn = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   // A PDF of the person's own, drawn by pdf.js.
   await tablet.getByTestId('devices-filter').fill('');
   await library.getByTestId('devices-entry:A book of my own').locator('button').click();
   await expect(page.getByTestId('device-document').getByTestId('pdf-pages')).toHaveText('1 page');
-  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(broughtIn);
 });
 
-test('a notebook linked (0191): read only, said above it, the workspace’s own once unlinked', async ({ page }) => {
+test('a notebook linked from its page in the library (0191, 0233): read only, said above it, the workspace’s own once unlinked', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
-  // Linked by the host (the Devices view no longer lists notebooks, 0228).
-  const linked = await fetch(`${host.url}/api/features/devices/link`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', id: 'nb-1', folder: '' }, by: { name: 'Ana Lima', email: 'ana@example.org' } }) });
-  const answer = await linked.text();
-  expect(linked.status, answer).toBe(200);
-  const { path } = JSON.parse(answer) as { path: string };
-  expect(path).toMatch(/^field-notebook.*\.md$/);
-  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
-  await page.getByTestId(`file:${path}`).click();
+  await showView(page, 'devices:devices');
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await nb.getByTestId('device-link').click();
+  await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday.*\.md\./);
+  // The page says it is linked, and Linked opens the document.
+  await expect(nb.getByTestId('device-link')).toHaveCount(0);
+  await nb.getByTestId('device-linked').click();
 
   // Opened: the notebook's text, read only, and above it what it is linked to.
   const editor = page.getByTestId('editor');
-  await expect(editor).toContainText('The bridge');
+  await expect(editor).toContainText('The water came up');
   const banner = page.getByTestId('outside-link');
-  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to the notebook Field Notebook on your Tablet');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to the notebook Thursday on your Tablet');
   await expect(banner.getByTestId('outside-link-way')).toContainText('read only here');
   await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
   await expect(editor).toHaveAttribute('contenteditable', 'false');

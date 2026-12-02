@@ -11,6 +11,17 @@ export const S = {
   refresh: 'Look again',
   refreshing: 'Looking…',
 
+  bringIn: 'Bring in',
+  bringInTitle: 'A copy in the workspace: yours to edit, never changed by the notebook again',
+  bringing: 'Bringing in…',
+  link: 'Link',
+  linkTitle: (label: string) => `A document kept in step with the notebook as it changes on your ${label}, read only here`,
+  linking: 'Linking…',
+  linked: 'Linked',
+  linkedTitle: (path: string) => `Linked to ${path}: open it`,
+  broughtIn: (path: string) => `Made ${path.split('/').pop()}.`,
+  open: 'Open',
+
   library: 'Library',
   filter: 'Filter by name',
   own: 'Kuraa’s folder',

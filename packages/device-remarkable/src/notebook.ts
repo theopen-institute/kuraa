@@ -13,7 +13,7 @@
 // - Handwriting: on a page with typed text, ink is in groups anchored to a
 //   character of it (the end, written after it); the groups anchored to one
 //   character are one drawing, each where it was, after the paragraph holding
-//   it (0228). Ink not anchored (a page with no typed text) is one drawing after
+//   it (0233). Ink not anchored (a page with no typed text) is one drawing after
 //   the page's text.
 // - Pages: one after another, a rule between.
 import { crdtKey } from 'rmapi-js';
@@ -85,7 +85,7 @@ function pageBlocks(scene: Scene): Placed[] {
   // The tablet makes a new group as you write on (a word added at the end of a line
   // written earlier is in a group of its own), so groups anchored to one character
   // are one drawing, each where it was: their points made relative to the same
-  // origin (0228).
+  // origin (0233).
   const anchorOf = new Map<string, { id: string; originX: number }>();
   for (const b of scene.blocks) {
     const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: { id: { value: Parameters<typeof crdtKey>[0] }; originX?: { value: number } } };

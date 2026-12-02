@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The Devices view (0181), a navigation view: each device paired here, and its
-// whole library as a tree of its folders, the filter by name first (0228), a
+// whole library as a tree of its folders, the filter by name first (0233), a
 // document opened in a tab of its own (read from the device then, never put in
 // the workspace). Looked at again when the device syncs, when a pairing
 // changes, and when asked.

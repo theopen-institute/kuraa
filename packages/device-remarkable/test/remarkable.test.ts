@@ -212,7 +212,7 @@ describe('reMarkable, as a device (0181)', () => {
     expect((await c.send!.sent()).map((s) => s.name)).toEqual(['Ours']);
     const taken = await c.captures!.take(notebooks[0]!, 'Notebook 3.md.files');
     // The handwriting one drawing, as wide as it was on the page, and no figure (no caption): its title says what it is.
-    // Its two groups, both anchored to the text's end, drawn where they were (0228): "text", a group of its own written
+    // Its two groups, both anchored to the text's end, drawn where they were (0233): "text", a group of its own written
     // after the rest, on the first line to the right of "handwritten", not under the rest; the drawing as wide as both.
     expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=66%\}\n$/);
     expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml']]);
@@ -269,7 +269,13 @@ describe('reMarkable, as a device (0181)', () => {
     // Something in the trash, or gone, is not opened, in words.
     await expect(c.library!.open(binned.id)).rejects.toThrow(/no longer in your reMarkable’s library/);
     await expect(c.library!.open('nothing')).rejects.toThrow(/no longer in your reMarkable’s library/);
-    // Browsing writes nothing.
+    // A notebook anywhere, found by its id to bring in or link (0233): its folders from the library's top, and taken
+    // as one in the Kuraa folder is. A PDF, one in the trash, or one gone: none.
+    const found = await c.captures!.find!(by('Notebook 3')!.id);
+    expect(found).toMatchObject({ name: 'Notebook 3', folder: ['Books'] });
+    expect((await c.captures!.take(found!, 'Notebook 3.md.files')).markdown).toMatch(/^# One item\n\n1\. Item\n/);
+    for (const none of [inBooks.id, binned.id, inOld.id, 'nothing']) expect(await c.captures!.find!(none)).toBeNull();
+    // Browsing, and finding, write nothing.
     expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
   });
 

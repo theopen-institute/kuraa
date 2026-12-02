@@ -93,9 +93,12 @@ const environment = {
       return finished(view, `${PREFIX}${JSON.stringify({ ok: true, arch, parts: ['base'] })}\n`, ['Downloading Fake PDF…\n', '####      50.0%\r'], 0, options?.slowMs ?? 0);
     }
     if (argv[0] === 'fake-add') {
+      // A name beginning nosuch is one the repository does not have: not added, and said.
       const names = argv.slice(1).map((n) => n.replace(/\.sty$/, ''));
-      for (const n of names) await writeFile(join(target.host, 'parts', n), '');
-      return finished(view, `${PREFIX}${JSON.stringify({ ok: true, added: names })}\n`, `Adding ${names.join(' ')}…\n`);
+      const added = names.filter((n) => !n.startsWith('nosuch'));
+      for (const n of added) await writeFile(join(target.host, 'parts', n), '');
+      const ok = added.length === names.length;
+      return finished(view, `${PREFIX}${JSON.stringify({ ok, added, ...(ok ? {} : { message: 'not in the repository' }) })}\n`, `Adding ${names.join(' ')}…\n`);
     }
     if (argv[0] === 'typeset') {
       const text = await readFile(argv[1], 'utf8');

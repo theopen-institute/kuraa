@@ -728,6 +728,10 @@ function tellPlace() {
   const p = placeNow();
   if (p) emit('place', p, props.path);
 }
+/** Where the person is, told now (as its file is renamed: 0178); not while it is still opening, as it goes. */
+function tellPlaceNow() {
+  if (!firstPlace) tellPlace();
+}
 function onScrolled() {
   clearTimeout(placeTimer);
   placeTimer = setTimeout(tellPlace, 250);
@@ -764,7 +768,7 @@ onBeforeUnmount(() => stopFileDrops?.());
 onBeforeUnmount(() => {
   scroller.value?.removeEventListener('scroll', onScrolled);
   // Not while it is still opening: it has no place of its own yet, and the one it was given stays.
-  if (!firstPlace) tellPlace();
+  tellPlaceNow();
   clearTimeout(placeTimer);
 });
 onMounted(() => {
@@ -1001,7 +1005,7 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
   }
 }
 
-defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, ...documentActions });
+defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
 
 // Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again. A feature
 // given the document (told whether it is read-only as it opened it) opens it again, told anew, where the person was.

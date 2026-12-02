@@ -365,6 +365,26 @@ export function renamed(l: Layout, from: string, to: string, skip?: (t: Tab) => 
 }
 
 /**
+ * What `renamed` moved, from the layout before it to the one after: each tab's target (what it shows, and what it
+ * may go back or forward to) that is somewhere else now, by the tab's id, as it was and as it is. For what is kept by
+ * tab and target (where the person was in it: 0178) to follow it.
+ */
+export function movedTargets(before: Layout, after: Layout): { tab: string; from: TabTarget; to: TabTarget }[] {
+  const out: { tab: string; from: TabTarget; to: TabTarget }[] = [];
+  const same = (a: TabTarget, b: TabTarget) => JSON.stringify(targetOf(a)) === JSON.stringify(targetOf(b));
+  for (const [id, g] of Object.entries(after.groups)) {
+    const was = before.groups[id];
+    for (const t of g.tabs) {
+      const old = was?.tabs.find((x) => x.id === t.id);
+      if (!old) continue;
+      const pairs: [TabTarget | undefined, TabTarget][] = [[old, t], ...(t.back ?? []).map((x, i) => [old.back?.[i], x] as [TabTarget | undefined, TabTarget]), ...(t.forward ?? []).map((x, i) => [old.forward?.[i], x] as [TabTarget | undefined, TabTarget])];
+      for (const [a, b] of pairs) if (a && !same(a, b)) out.push({ tab: t.id, from: targetOf(a), to: targetOf(b) });
+    }
+  }
+  return out;
+}
+
+/**
  * Where `gone` says so (a file deleted, a folder view no longer offered): forgotten from every tab's history; a tab
  * showing it goes back to where it was before, where there is somewhere, else it closes, as `close` closes it.
  */

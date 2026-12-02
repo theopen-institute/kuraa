@@ -1098,8 +1098,10 @@ pnpm exec vitest related <files> --run   # the unit tests the files' imports rea
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 ```
 
-While working, the tests a change reaches; before a merge, `pnpm test` and the specs `pnpm e2e-for`
-names; every spec in every engine is left to GitHub ([0193](docs/decisions/0193-tests-for-the-change.md)).
+While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
+for the host, the server and the peers, and the specs `pnpm e2e-for` names); the whole suite, every
+spec in every engine, is GitHub's, on each push to `main` ([0193](docs/decisions/0193-tests-for-the-change.md),
+[0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)).
 `pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
 start a host or a server or open network connections (most of the time), and *unit*, the rest.
 

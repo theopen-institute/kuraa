@@ -48,7 +48,7 @@ async function read() {
   stop = new AbortController();
   const signal = stop.signal;
   try {
-    shownModified = devices.library ? await modifiedNow() : undefined;
+    shownModified = await modifiedNow();
     const d = await devices.open(arg.device, arg.id, { signal });
     if (!signal.aborted) doc.value = d;
   } catch (e) {

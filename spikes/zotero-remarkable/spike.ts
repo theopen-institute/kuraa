@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crdtKey, remarkable, rmBrushes, rmColors } from '../../packages/device-remarkable/node_modules/rmapi-js/dist/index.js';
 import { DPI, KuraaFolder, strokesOf, type Stroke } from '../../packages/device-remarkable/src/index.ts';
-import { getDocument } from '../../packages/format-pdf/node_modules/pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from '../../packages/format-pdf/node_modules/pdfjs-dist/legacy/build/pdf.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out');
@@ -365,9 +365,15 @@ async function check() {
   log(`The attachment's annotations in Zotero: ${list.length}`);
   for (const a of list) log(`  ${a.key} v${a.version} ${a.data.annotationType} ${a.data.annotationColor} p.${a.data.annotationPageLabel} ${(a.data.annotationText ?? '').slice(0, 50)}${a.data.annotationComment ? ` (comment: ${a.data.annotationComment.slice(0, 40)})` : ''}`);
   if (s.annotated) {
-    const d = await z('GET', `${LIB}/deleted`, undefined, {});
+    const d = await z('GET', `${LIB}/deleted?since=${s.annotated.version - 20}`, undefined, {});
+    if (d.status !== 200) log(`Zotero's deleted list answered ${d.status}: ${JSON.stringify(d.json).slice(0, 200)}`);
     const deleted = ((d.json?.items as string[]) ?? []).filter((k) => s.annotated!.keys.includes(k));
     log(`Of the keys the spike made, deleted in Zotero: ${deleted.length ? deleted.join(', ') : 'none'}`);
+    const listed = new Set(list.map((a) => a.key));
+    for (const k of s.annotated.keys.filter((k) => !listed.has(k))) {
+      const one = await z('GET', `${LIB}/items/${k}`);
+      log(`  ${k}, not among the attachment's annotations: ${one.status === 404 ? 'gone (404)' : `${one.status}${one.json?.data?.deleted ? ', in the trash' : ''}`}`);
+    }
   }
 }
 
@@ -386,6 +392,158 @@ async function cleanup() {
   if (s.sent) log(`The copy sent to the tablet (Kuraa/Zotero/${TITLE}) is left there: Kuraa deletes nothing on it. Delete it on the tablet when you like.`);
 }
 
+// --- Highlights drawn as Zotero draws its own: each line of the text highlighted, from its characters ------------
+
+interface Glyph { c: string; x0: number; x1: number; y0: number; y1: number; base: number }
+type M = number[];
+const mul = (a: M, b: M): M => [a[0]! * b[0]! + a[1]! * b[2]!, a[0]! * b[1]! + a[1]! * b[3]!, a[2]! * b[0]! + a[3]! * b[2]!, a[2]! * b[1]! + a[3]! * b[3]!, a[4]! * b[0]! + a[5]! * b[2]! + b[4]!, a[4]! * b[1]! + a[5]! * b[3]! + b[5]!];
+const apply = (m: M, x: number, y: number): [number, number] => [x * m[0]! + y * m[2]! + m[4]!, x * m[1]! + y * m[3]! + m[5]!];
+const I: M = [1, 0, 0, 1, 0, 0];
+
+/**
+ * Every character a page draws, where it is: its box from the font's descent to its ascent, its advance across, in
+ * PDF user space. Read from the page's drawing instructions, tracking the text state as the PDF's text operators set
+ * it, as a renderer does, since pdf.js's text content gives a whole run (here a whole line) as one item.
+ */
+async function glyphsOf(page: any): Promise<Glyph[]> {
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const out: Glyph[] = [];
+  const stack: { ctm: M; s: typeof ts }[] = [];
+  let ctm: M = [...I];
+  let ts = { tm: [...I], tlm: [...I], font: null as any, size: 0, cs: 0, ws: 0, hs: 1, rise: 0, leading: 0 };
+  const show = (glyphs: (number | { unicode: string; width: number; isSpace?: boolean })[]) => {
+    const font = ts.font;
+    const fm0 = font?.fontMatrix?.[0] ?? 0.001;
+    const asc = font?.ascent ?? 0.8, desc = font?.descent ?? -0.2;
+    const trm = mul(ts.tm, ctm);
+    let x = 0;
+    for (const g of glyphs) {
+      if (typeof g === 'number') { x -= (g * ts.size) / 1000; continue; }
+      const w = g.width * ts.size * fm0;
+      const chars = [...(g.unicode ?? '')];
+      chars.forEach((c, i) => {
+        const a = x + (w * i) / chars.length, b = x + (w * (i + 1)) / chars.length;
+        const [x0, y0] = apply(trm, a * ts.hs, ts.rise + desc * ts.size);
+        const [x1, y1] = apply(trm, b * ts.hs, ts.rise + asc * ts.size);
+        const [, base] = apply(trm, a * ts.hs, ts.rise);
+        out.push({ c, x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1), base });
+      });
+      x += w + ts.cs + (g.isSpace ? ts.ws : 0);
+    }
+    ts.tm = mul([1, 0, 0, 1, x * ts.hs, 0], ts.tm);
+  };
+  const move = (tx: number, ty: number) => { ts.tlm = mul([1, 0, 0, 1, tx, ty], ts.tlm); ts.tm = [...ts.tlm]; };
+  const matrix = (args: any[]): M => (args.length === 1 ? [...args[0]] : [...args]);
+  for (let i = 0; i < fnArray.length; i++) {
+    const op = fnArray[i], args = argsArray[i] ?? [];
+    switch (op) {
+      case OPS.save: stack.push({ ctm: [...ctm], s: { ...ts, tm: [...ts.tm], tlm: [...ts.tlm] } }); break;
+      case OPS.restore: { const s = stack.pop(); if (s) { ctm = s.ctm; ts = s.s; } break; }
+      case OPS.transform: ctm = mul(matrix(args), ctm); break;
+      case OPS.paintFormXObjectBegin: stack.push({ ctm: [...ctm], s: { ...ts } }); if (args[0]) ctm = mul([...args[0]], ctm); break;
+      case OPS.paintFormXObjectEnd: { const s = stack.pop(); if (s) { ctm = s.ctm; ts = s.s; } break; }
+      case OPS.beginText: ts.tm = [...I]; ts.tlm = [...I]; break;
+      case OPS.setFont: ts.font = page.commonObjs.has(args[0]) ? page.commonObjs.get(args[0]) : null; ts.size = args[1]; break;
+      case OPS.setTextMatrix: ts.tm = matrix(args); ts.tlm = [...ts.tm]; break;
+      case OPS.moveText: move(args[0], args[1]); break;
+      case OPS.setLeadingMoveText: ts.leading = -args[1]; move(args[0], args[1]); break;
+      case OPS.nextLine: move(0, -ts.leading); break;
+      case OPS.setLeading: ts.leading = args[0]; break;
+      case OPS.setCharSpacing: ts.cs = args[0]; break;
+      case OPS.setWordSpacing: ts.ws = args[0]; break;
+      case OPS.setHScale: ts.hs = args[0] / 100; break;
+      case OPS.setTextRise: ts.rise = args[0]; break;
+      case OPS.showText: case OPS.showSpacedText: show(args[0]); break;
+      case OPS.nextLineShowText: move(0, -ts.leading); show(args[0]); break;
+      case OPS.nextLineSetSpacingShowText: ts.ws = args[0]; ts.cs = args[1]; move(0, -ts.leading); show(args[2]); break;
+    }
+  }
+  return out;
+}
+
+/**
+ * A highlight's rectangles as Zotero would draw them: the tablet's boxes say where to look, its text says what; the
+ * characters of that text there, line by line, each line from its first character's left to its last's right, from
+ * the font's descent to its ascent. Null where the text is not found there.
+ */
+function snapped(glyphs: Glyph[], tabletRects: number[][], text: string): { rects: number[][]; first: number } | null {
+  const near = glyphs.map((g, i) => ({ g, i })).filter(({ g }) => tabletRects.some(([l, b, r, t]) => (g.x0 + g.x1) / 2 >= l! && (g.x0 + g.x1) / 2 <= r! && g.base >= b! - 4 && g.base <= t! + 4));
+  if (!near.length) return null;
+  const idx = glyphs.map((g, i) => ({ c: squash(g.c), i })).filter((x) => x.c);
+  const hay = idx.map((x) => x.c).join('');
+  const want = squash(text);
+  let best: { start: number; score: number } | null = null;
+  for (let at = hay.indexOf(want); at >= 0; at = hay.indexOf(want, at + 1)) {
+    const span = new Set(idx.slice(at, at + want.length).map((x) => x.i));
+    const score = near.filter(({ i }) => span.has(i)).length;
+    if (!best || score > best.score) best = { start: at, score };
+  }
+  if (!best || best.score === 0) return null;
+  const chosen = idx.slice(best.start, best.start + want.length).map((x) => glyphs[x.i]!);
+  const lines = new Map<number, Glyph[]>();
+  for (const g of chosen) {
+    const key = [...lines.keys()].find((b) => Math.abs(b - g.base) < 1) ?? g.base;
+    lines.set(key, [...(lines.get(key) ?? []), g]);
+  }
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const rects = [...lines.values()].map((l) => [r3(Math.min(...l.map((g) => g.x0))), r3(Math.min(...l.map((g) => g.y0))), r3(Math.max(...l.map((g) => g.x1))), r3(Math.max(...l.map((g) => g.y1)))]);
+  return { rects: rects.sort((a, b) => b[3]! - a[3]!), first: idx[best.start]!.i };
+}
+
+/** Each highlight redrawn from the PDF's characters, compared with the tablet's boxes, and updated in Zotero. */
+async function snap() {
+  const s = state();
+  const bytes = new Uint8Array(readFileSync(join(OUT, 'tablet.pdf')));
+  const doc = await getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true, fontExtraProperties: true }).promise;
+  const marks = load<{ doc: unknown; annotations: { key: string; check: string; tabletRects?: number[][]; data: Record<string, any> }[] }>('marks.json');
+  const glyphs = new Map<number, Glyph[]>();
+  for (const a of marks.annotations.filter((x) => x.data.annotationType === 'highlight')) {
+    const pos = JSON.parse(a.data.annotationPosition) as { pageIndex: number; rects: number[][] };
+    if (!glyphs.has(pos.pageIndex)) glyphs.set(pos.pageIndex, await glyphsOf(await doc.getPage(pos.pageIndex + 1)));
+    const tablet = a.tabletRects ?? pos.rects;
+    const got = snapped(glyphs.get(pos.pageIndex)!, tablet, a.data.annotationText);
+    log(`\n${a.key} “${String(a.data.annotationText).slice(0, 60)}”`);
+    tablet.forEach((r) => log(`  tablet's box:  x ${r[0]!.toFixed(1)}–${r[2]!.toFixed(1)}, y ${r[1]!.toFixed(1)}–${r[3]!.toFixed(1)}`));
+    if (!got) { log('  ✗ its text was not found there: left as the tablet has it'); continue; }
+    got.rects.forEach((r) => log(`  its text's line: x ${r[0]!.toFixed(1)}–${r[2]!.toFixed(1)}, y ${r[1]!.toFixed(1)}–${r[3]!.toFixed(1)}`));
+    a.tabletRects = tablet;
+    a.check = 'snapped';
+    a.data.annotationPosition = JSON.stringify({ pageIndex: pos.pageIndex, rects: got.rects });
+    const top = Math.max(...got.rects.map((r) => r[3]!));
+    const height = (await doc.getPage(pos.pageIndex + 1)).view[3];
+    a.data.annotationSortIndex = `${pad(pos.pageIndex, 5)}|${pad(got.first, 6)}|${pad(height - top, 5)}`;
+    if (process.env.DRY || !s.annotated?.keys.includes(a.key)) continue;
+    const now = await z('GET', `${LIB}/items/${a.key}`);
+    if (now.status === 404) { log('  deleted in Zotero: not made again'); continue; }
+    const up = await z('PATCH', `${LIB}/items/${a.key}`, { annotationPosition: a.data.annotationPosition, annotationSortIndex: a.data.annotationSortIndex }, { 'If-Unmodified-Since-Version': String(now.json.version) });
+    log(`  ${up.status === 204 ? '✓ updated in Zotero' : `✗ ${up.status} ${JSON.stringify(up.json)}`}`);
+  }
+  if (!process.env.DRY) save('marks.json', marks);
+}
+
+/** The tablet's rectangles for each highlight beside the lines of text under them, as pdf.js gives them. */
+async function rects() {
+  const bytes = new Uint8Array(readFileSync(join(OUT, 'tablet.pdf')));
+  const doc = await getDocument({ data: bytes, isEvalSupported: false, useSystemFonts: true }).promise;
+  const { annotations } = load<{ annotations: { key: string; data: { annotationType: string; annotationText?: string; annotationPosition: string } }[] }>('marks.json');
+  for (const a of annotations.filter((x) => x.data.annotationType === 'highlight')) {
+    const pos = JSON.parse(a.data.annotationPosition) as { pageIndex: number; rects: number[][] };
+    const page = await doc.getPage(pos.pageIndex + 1);
+    const tc = await page.getTextContent();
+    log(`\n${a.key} “${a.data.annotationText?.slice(0, 50)}”`);
+    for (const r of pos.rects) {
+      log(`  tablet: x ${r[0]!.toFixed(1)}–${r[2]!.toFixed(1)}, y ${r[1]!.toFixed(1)}–${r[3]!.toFixed(1)} (height ${(r[3]! - r[1]!).toFixed(1)})`);
+      const items = (tc.items as { str: string; transform: number[]; width: number; height: number; fontName: string }[])
+        .filter((it) => it.str?.trim() && it.transform[5]! >= r[1]! - 4 && it.transform[5]! <= r[3]! + 4 && it.transform[4]! <= r[2]! && it.transform[4]! + it.width >= r[0]!);
+      for (const it of items) {
+        const st = (tc.styles as Record<string, { ascent: number; descent: number }>)[it.fontName]!;
+        const size = Math.hypot(it.transform[2]!, it.transform[3]!);
+        log(`    text: x ${it.transform[4]!.toFixed(1)}–${(it.transform[4]! + it.width).toFixed(1)}, baseline ${it.transform[5]!.toFixed(1)}, size ${size.toFixed(1)}, ascent ${st.ascent.toFixed(2)} descent ${st.descent.toFixed(2)} → y ${(it.transform[5]! + st.descent * size).toFixed(1)}–${(it.transform[5]! + st.ascent * size).toFixed(1)} “${it.str.slice(0, 40)}”`);
+      }
+    }
+  }
+}
+
 /** What is tagged kuraa-spike in the library: after an error, to see whether a write happened anyway. */
 async function tagged() {
   const all = await z('GET', `${LIB}/items?tag=kuraa-spike`);
@@ -393,7 +551,7 @@ async function tagged() {
   log(`${all.status}: ${list.length} tagged kuraa-spike${list.map((i) => `\n  ${i.key} ${i.data.itemType} ${i.data.title ?? ''}`).join('')}`);
 }
 
-const steps: Record<string, () => Promise<void>> = { tagged, read, 'zotero-add': zoteroAdd, 'tablet-send': tabletSend, annotate, check, cleanup };
+const steps: Record<string, () => Promise<void>> = { tagged, rects, snap, read, 'zotero-add': zoteroAdd, 'tablet-send': tabletSend, annotate, check, cleanup };
 const step = steps[process.argv[2] ?? ''];
 if (!step) {
   log(`Steps: ${Object.keys(steps).join(', ')}`);

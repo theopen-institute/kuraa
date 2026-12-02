@@ -3,10 +3,10 @@ import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './com
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
+import { cleanImage, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -16,7 +16,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { isFolder, present, readNoFollow, readText, spelledOnDisk, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
+import { isFolder, present, readNoFollow, readText, spelledOnDisk, unportablePath, writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache, type Unsaved } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
@@ -32,7 +32,7 @@ import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { conflictsIn, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
@@ -49,6 +49,7 @@ import { Committer, withTrailers } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { describeOutcome, Integrator } from './integrate.js';
+import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -182,9 +183,6 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-/** How many files the file list reads at once. */
-const TREE_READS = 16;
-
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
 const CLOSING_TRIES = 3;
 
@@ -276,7 +274,13 @@ export class Host {
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
-  private readonly factsCache = new Map<string, { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null }>();
+  private readonly factsCache = new Map<string, FileFacts>();
+  /** The workspace's files, as the file list shows them (file-list.ts). */
+  private readonly files = new FileList(this, {
+    facts: () => this.factsCache,
+    roomAt: (branch, path) => this.records.at(branch, path),
+    current: (rec) => this.current(rec),
+  });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
   private closed = false;
@@ -2328,72 +2332,29 @@ export class Host {
     this.closeGone(rec, aside);
   }
 
-  // -------------------------------------------------------------------------
-  // The file list
-
-  /**
-   * A file as the file list shows it: its type; for a document, its title (null
-   * if it has none); and how many conflicts it keeps, if any. From its open room
-   * if it has one (the live text), else from the file, read again only when it
-   * has changed. Null if the file is gone.
-   */
-  async treeEntry(path: string, branch: string): Promise<TreeEntry | null> {
-    const abs = join(this.dir, path);
-    let s;
-    try {
-      s = await lstat(abs);
-    } catch {
-      return null;
-    }
-    // A link (git keeps them as they are) is listed, never opened or read.
-    if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
-    const type = this.typeFor(path);
-    // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
-    if (!type) return { path, type: shownTypeFor(this.shown, path)?.id ?? null };
-    const entry: TreeEntry = { path, type: type.id };
-    const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
-    let found: { title: string | null; conflicts: number; cannotOpen: string | null };
-    const rec = this.records.at(branch, path);
-    if (rec) found = facts(type.serialize(this.current(rec), rec.previous));
-    else {
-      const stamp = `${s.mtimeMs}:${s.size}:${type.id}`;
-      const hit = this.factsCache.get(path);
-      if (hit?.stamp === stamp) found = hit;
-      // Far larger than a document is (0136): listed, never read for its title or conflicts. Every file a type
-      // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
-      else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
-      else {
-        try {
-          const bytes = await readFile(abs);
-          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
-        } catch {
-          // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
-          return entry;
-        }
-        this.factsCache.set(path, { stamp, ...found });
-      }
-    }
-    if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
-    if (type.title) entry.title = found.title;
-    if (found.conflicts) entry.conflicts = found.conflicts;
-    return entry;
+  /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
+  listFiles(): Promise<string[]> {
+    return this.files.listFiles();
   }
 
-  /** The file list's entries for these paths (every file listed), a few files read at a time (TREE_READS). */
-  async treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
-    const out: (TreeEntry | null)[] = new Array(paths.length).fill(null);
-    let next = 0;
-    const worker = async () => {
-      while (next < paths.length) {
-        const i = next++;
-        out[i] = await this.treeEntry(paths[i]!, branch);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));
-    // What was remembered of files no longer listed goes (0136: it was kept as long as the host ran).
-    const listed = new Set(paths);
-    for (const p of this.factsCache.keys()) if (!listed.has(p)) this.factsCache.delete(p);
-    return out.filter((e) => e !== null);
+  /** A file as the file list shows it: its type, a document's title and the conflicts it keeps; null if the file is gone. */
+  treeEntry(path: string, branch: string): Promise<TreeEntry | null> {
+    return this.files.treeEntry(path, branch);
+  }
+
+  /** The file list's entries for these paths (every file listed), a few files read at a time. */
+  treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
+    return this.files.treeEntries(paths, branch);
+  }
+
+  /** The document a path belongs to, if it does: a feature's companion (0082) or one of the document's own files (0109). */
+  belongsTo(path: string): string | null {
+    return this.files.belongsTo(path);
+  }
+
+  /** A document's own files (0109): those in its `.files` folder this device holds. */
+  filesOfDocument(doc: string): Promise<string[]> {
+    return this.files.filesOfDocument(doc);
   }
 
   // -------------------------------------------------------------------------
@@ -2539,16 +2500,6 @@ export class Host {
   readonly coreServices = new Map<string, () => object | null>();
 
   /**
-   * The document a path belongs to, if it does: a feature's companion (0082,
-   * `p01.md.annotations/@…`) or one of the document's own files (0109,
-   * `p01.md.files/…`). Such files are shown, counted and compiled as part of
-   * their document, not on their own.
-   */
-  belongsTo(path: string): string | null {
-    return this.features.documentOf(path) ?? documentOfFiles(path);
-  }
-
-  /**
    * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
    * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
    * committed here. Call inside serial().
@@ -2577,12 +2528,6 @@ export class Host {
   /** This host's person: their identity's ID, read now; null where there is none. */
   async personId(): Promise<string | null> {
     return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
-  }
-
-  /** A document's own files (0109): those in its `.files` folder this device holds. */
-  async filesOfDocument(doc: string): Promise<string[]> {
-    const folder = `${filesFolderOf(doc)}/`;
-    return (await this.listFiles()).filter((p) => p.startsWith(folder) && present(this.resolvePath(p, { link: 'self' })));
   }
 
   /**
@@ -2777,13 +2722,6 @@ export class Host {
       }
     }
     return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}) };
-  }
-
-  /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds. */
-  async listFiles(): Promise<string[]> {
-    const listed = await this.git.files({ others: true });
-    const spaced = this.spaces.entries().map(([p]) => p).filter((p) => existsSync(join(this.dir, p)));
-    return [...new Set([...listed, ...spaced])].sort();
   }
 
   /** Whether an edit from another device (`via>origin`, or the device itself) was made on one of this host's person's devices. */
@@ -3030,6 +2968,7 @@ export class Host {
   }
 }
 
+export type { TreeEntry };
 export { blobId, describeOutcome, isHiddenPath, NotBrought, pausedBecause, WaitingForPolicy, type GitState };
 
 /** A room as other devices know it. */
@@ -3046,19 +2985,4 @@ export interface RoomView {
   leading: boolean;
   /** The newest commit whose text it holds. */
   base: string | null;
-}
-
-/** A file as the file list shows it (see Host.treeEntry). */
-export interface TreeEntry {
-  path: string;
-  /** Its document type, or null if no type opens it. */
-  type: string | null;
-  /** Documents only: its title, or null if it has none. */
-  title?: string | null;
-  /** Why the app does not open it, when it is a file a type would open (a link, a file not in UTF-8). Its type is then null. */
-  cannotOpen?: string;
-  /** How many conflicts it keeps, when it keeps any. */
-  conflicts?: number;
-  /** A companion (0082): the document it is kept beside, which the file list shows it with. */
-  of?: string;
 }

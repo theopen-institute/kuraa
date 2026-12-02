@@ -35,7 +35,8 @@ import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { besideName, conflictsIn, mergeCommits, mergeSignature, movedTrailer, type MergeOutcome } from './merging.js';
-import { FORMAT_FILE, formatPause, formatText, readFormat, requiredBy } from './workspaceFormat.js';
+import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
+import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine, ownWords } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import { POLICY_TRAILER, REFUSED_TRAILER, trailers, type GateResult } from './peers/gate.js';
@@ -195,27 +196,6 @@ const MAX_IDLE_ROOMS = 24;
 const LEAD_WAIT_MS = 10_000;
 
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
-
-/**
- * Where git is in the working tree: the branch checked out (null: none, an
- * earlier version is), and a git operation under way outside the app, if any.
- */
-export interface GitState {
-  branch: string | null;
-  operation: string | null;
-  /** Why the workspace may not be changed by this Kuraa (0208: `.kuraa/format.json` requires what it does not know), or null. */
-  format?: string | null;
-}
-
-/** Files git keeps while an operation is under way (in the repository's git folder). */
-const OPERATIONS = ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG'];
-
-/** Why saving is paused, for people, or null if it is not. */
-export function pausedBecause(st: GitState): string | null {
-  if (st.operation) return 'Saving is paused while git is in the middle of an operation in this folder, outside the app. Your edits are kept, and saved when it is done.';
-  if (!st.branch) return 'Saving is paused: this folder is showing an earlier version, not a branch. Your edits are kept, and saved when it is back on a branch.';
-  return st.format ?? null;
-}
 
 export class Host {
   /** The document types this host has, every one on (0201). */
@@ -1746,17 +1726,7 @@ export class Host {
 
   /** Where git is, from its files, and what the workspace requires of a Kuraa (cheap enough to read before every write). */
   async readGitState(): Promise<GitState> {
-    let head = '';
-    try {
-      head = (await readFile(join(this.gitDirPath, 'HEAD'), 'utf8')).trim();
-    } catch {
-      // No HEAD to read: as if detached, so nothing is written.
-    }
-    const m = /^ref: refs\/heads\/(.+)$/.exec(head);
-    const operation = OPERATIONS.find((f) => existsSync(join(this.gitDirPath, f))) ?? null;
-    // What a Kuraa must know to change it (0208), as the checkout has it.
-    const format = formatPause(await readFormat((p) => this.resolvePath(p)), (n) => this.features.knowsFormat(n));
-    return { branch: m ? m[1]! : null, operation, format };
+    return readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => this.features.knowsFormat(n));
   }
 
   /** Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out. */
@@ -3772,7 +3742,7 @@ function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[
   return unique.length ? `${words}\n\n${unique.join('\n')}` : words;
 }
 
-export { blobId, isHiddenPath };
+export { blobId, isHiddenPath, pausedBecause, type GitState };
 
 /** A room as other devices know it. */
 export interface RoomView {

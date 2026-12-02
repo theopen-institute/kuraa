@@ -464,6 +464,23 @@ describe('reference libraries on a host', () => {
     expect(doc().split('Added in Zotero.')).toHaveLength(2);
   }, 60_000);
 
+  it('sends what is typed in a linked document once its room commits it, unasked, and the banner links to the note’s item (0232)', async () => {
+    const started = Date.now();
+    await start({ managePerson: true, timings: FAST });
+    await post('/api/references/key', { source: 'refs', key: KEY });
+    await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
+    const link = async () => ((await (await api('/api/outside-links?path=reading-notes.md')).json()) as { link: { shownAt?: unknown } | null }).link;
+    expect((await link())?.shownAt).toEqual({ feature: 'library', page: 'item', arg: { id: ITEMS[0]!.id, title: 'The City as a Refuge' }, label: 'The City as a Refuge' });
+
+    // Past the round a moment after the host starts, and long before the next minute's: only the commit can send it.
+    const room = await connect('reading-notes.md');
+    await sleep(Math.max(0, started + 7000 - Date.now()));
+    expect(NOTE_NOW.sent).toEqual([]);
+    room.write(insertAt(room.read(), 'As argued', 'Typed. '));
+    await until(() => NOTE_NOW.sent.length > 0, 'what is typed sent once committed', 8000);
+    expect(NOTE_NOW.sent).toEqual(['# Reading notes\n\nTyped. As argued [@okafor2020].\n']);
+  }, 60_000);
+
   it('keeps one document in step with a note where a copy of it names the note too, and says so of the copy', async () => {
     await start();
     await post('/api/references/key', { source: 'refs', key: KEY });

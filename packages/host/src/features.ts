@@ -22,7 +22,7 @@ import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
-  type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks,
+  type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
 } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
@@ -269,6 +269,18 @@ interface OpenFeature {
   made: Map<(ctx: never) => unknown, unknown>;
 }
 
+/** A link as the banner is given it (0191): where it is shown (0232), named with the feature whose page that is. */
+export type ShownOutsideLink = Omit<OutsideLinkView, 'shownAt'> & { shownAt?: { feature: string; page: string; arg: Json; label: string } };
+/** A feature's links, as the host asks them: each one's view as the banner is given it. */
+export type FeatureOutsideLinks = Omit<OutsideLinks, 'statuses'> & { statuses(): Promise<ShownOutsideLink[]> };
+
+/** A feature's link view, its page named with the feature; a `shownAt` that is not a page and words left out. */
+function shownWith(feature: string, v: OutsideLinkView): ShownOutsideLink {
+  const { shownAt, ...rest } = v;
+  const ok = !!shownAt && typeof shownAt.page === 'string' && typeof shownAt.label === 'string' && shownAt.label.trim() !== '';
+  return ok ? { ...rest, shownAt: { feature, page: shownAt!.page, arg: shownAt!.arg ?? null, label: shownAt!.label } } : rest;
+}
+
 export class HostFeatures {
   /** Every feature loaded, by id, on or off. */
   readonly loaded = new Map<string, HostFeature>();
@@ -339,8 +351,8 @@ export class HostFeatures {
    * The features in use's documents linked outside the workspace (0191, 0196 step 10), for the banner: each one's,
    * guarded, so that one that fails says nothing (and is logged) rather than keep the others from the banner.
    */
-  outsideLinks(): OutsideLinks[] {
-    const out: OutsideLinks[] = [];
+  outsideLinks(): FeatureOutsideLinks[] {
+    const out: FeatureOutsideLinks[] = [];
     for (const [id, session] of this.sessionsInOrder()) {
       const l = session.outsideLinks;
       if (!l) continue;
@@ -348,7 +360,7 @@ export class HostFeatures {
         this.port.log(`${id}: its linked documents (${what}): ${(e as Error).message}`);
       };
       out.push({
-        statuses: () => l.statuses().catch((e: unknown) => (failed('how they stand')(e), [])),
+        statuses: () => l.statuses().then((views) => views.map((v) => shownWith(id, v))).catch((e: unknown) => (failed('how they stand')(e), [])),
         sync: () => l.sync().catch(failed('kept in step')),
         // Refused (not allowed, not there) as the feature says: the banner says why.
         unlink: (path, by) => l.unlink(path, by),

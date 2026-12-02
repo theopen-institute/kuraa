@@ -603,6 +603,11 @@ export interface OutsideLinkView {
   state: 'in-step' | 'not-sent' | 'conflict' | 'elsewhere' | 'gone' | 'problem' | 'waiting';
   why?: string[];
   at?: string;
+  /**
+   * Where it is, as a page of the feature's own (the Library's item a note is on), for the banner's link to it: the
+   * page's id, what it is shown with, and the link's words; none where it has no such page. @since 2.15
+   */
+  shownAt?: { page: string; arg: Json; label: string };
 }
 
 /**

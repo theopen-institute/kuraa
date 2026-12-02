@@ -389,9 +389,10 @@ test('a notebook linked from the Devices view (0191): read only, said above it, 
   const editor = page.getByTestId('editor');
   await expect(editor).toContainText('The bridge');
   const banner = page.getByTestId('outside-link');
-  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to the notebook Field Notebook on your Tablet');
-  await expect(banner.getByTestId('outside-link-way')).toContainText('read only here');
-  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to your Tablet');
+  await expect(banner).toContainText('Field Notebook');
+  await expect(banner.getByTestId('outside-link-read-only')).toHaveText('Read only');
+  await expect(banner.getByTestId('outside-link-by')).toHaveCount(0);
   await expect(editor).toHaveAttribute('contenteditable', 'false');
   // The view says it is linked, and to which.
   await expect(tablet.getByTestId('devices-linked')).toBeVisible();

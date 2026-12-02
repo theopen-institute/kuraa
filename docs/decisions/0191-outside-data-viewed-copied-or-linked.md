@@ -95,6 +95,8 @@ no access to the source.
 
 ### The banner above a linked document
 
+> Shortened, a link to the note's item added, and **Sync now** taken out of it by [0232](0232-a-short-banner-over-a-linked-document.md).
+
 Above the editor, beside who may change the document:
 
 - What it is linked to: *Linked to a note in Zotero (My Library)*, or *Linked to the notebook Field

@@ -7,7 +7,8 @@
 //   unchanged (the source says why not); or a document linked to the note made from it (New note from this document).
 // - Kept in step by the person who linked it (0191: its header names them, `kuraa-linked-by`), on the computer that
 //   keeps for the link the note's version and text last in step (`references/links/`, beside the person's key: the
-//   `references` service's `kept`): every minute while the host runs, and when asked. Another person's Kuraa shows the
+//   `references` service's `kept`): every minute while the host runs, a moment after the note changes or the document
+//   is committed here (0232), and when asked. Another person's Kuraa shows the
 //   link and leaves it alone; what they change in the document goes to the note when the linker's next keeps it in step.
 // - A change in the note is merged into the document by the format's own three-way merge against the text last in
 //   step, written as an outside change (an open room is told: `ctx.edit`), and committed as *From Zotero*. A committed
@@ -198,6 +199,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   const statuses = new Map<string, LinkStatus>();
   const saidOf = (s: LinkStatus) => statuses.set(s.note, { ...s, at: new Date().toISOString() });
   const said = (s: LinkStatus) => saidOf({ ...s, place: s.place ?? statuses.get(s.note)?.place });
+  /** The item each note is on (its address, its title), as last read here: the banner's link to it (0232). */
+  const items = new Map<string, { id: string; title: string }>();
 
   /** Who the document's header says linked it, if it says. */
   const linkerOfText = (path: string, text: string): Linker | null => linkerOf(ctx.typeOf(path)?.header?.read(text) ?? null);
@@ -303,6 +306,12 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       const keys = await citeAll(libs, first.cites, by);
       const src = doc && first.images?.length ? await bringImages(l, uri, doc, first.images, by) : undefined;
       const read = (await l.library.note!(uri, (u) => keys.get(u) ?? null, src ? { imageSrc: src } : {}))!;
+      const parent = read.note.parent;
+      if (!parent) items.delete(uri);
+      else if (items.get(uri)?.id !== parent) {
+        const item = (await l.library.item(parent).catch(() => null)) ?? null;
+        if (item) items.set(uri, { id: parent, title: String(item.csl.title ?? '') });
+      }
       return { l, read, keys };
     }
     return null;
@@ -433,6 +442,13 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     });
   };
 
+  /** The item a note is on, as the Library's page shows it: the banner's link to it, where it is known here. */
+  const shownAt = (note: string): { shownAt?: OutsideLinkView['shownAt'] } => {
+    const item = items.get(note);
+    if (!item) return {};
+    return { shownAt: { page: 'item', arg: item.title ? { id: item.id, title: item.title } : { id: item.id }, label: item.title || 'Its item' } };
+  };
+
   /** The links as the banner above a document shows them (0191). */
   const linkViews = async (): Promise<OutsideLinkView[]> => {
     const links = await readStore();
@@ -445,6 +461,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
         path: s.path, field: LINK_FIELD, source: label, what: 'note' as const, name: s.place ?? null, both: true,
         by: byView(me, linker, !!links[s.note]), keptHere: !!links[s.note] && whose(me, linker) !== 'other',
         state: s.state, ...(s.why ? { why: s.why } : {}), ...(s.at ? { at: s.at } : {}),
+        ...shownAt(s.note),
       };
     });
   };
@@ -460,12 +477,14 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     if (others) return true;
     await changeLink(note, () => undefined);
     statuses.delete(note);
+    items.delete(note);
     return true;
   };
 
   // ---------------------------------------------------------------------------
   // Kept in step while the host runs: every minute, and, while the workspace has any, a moment after a source tells
-  // of a change (Zotero's streaming API, through the `references` service, with the person's key).
+  // of a change (Zotero's streaming API, through the `references` service, with the person's key), or a linked
+  // document is committed here (0232).
 
   const keep = () => void syncLinks().catch((e: Error) => ctx.log(`could not keep linked notes in step: ${e.message}`));
   let soon: ReturnType<typeof setTimeout> | null = null;
@@ -494,6 +513,14 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   };
   // Only on a host that is the person's own: on any other, their key is not reached, and nothing is kept in step.
   const here = !!service();
+  // A linked document committed (its room's version, an edit here): sent a moment after, not at the next minute (0232).
+  const offCommit = here
+    ? ctx.on('commit', async ({ paths }) => {
+        if (!paths.length) return;
+        const docs = await linkedDocs().catch(() => []);
+        if (docs.some((d) => paths.includes(d.path))) nudge();
+      })
+    : null;
   const timer = here ? setInterval(() => void tick(), LINK_SYNC_MS) : null;
   timer?.unref?.();
   const first = here ? setTimeout(() => void tick(), 5000) : null;
@@ -502,6 +529,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     if (timer) clearInterval(timer);
     if (first) clearTimeout(first);
     if (soon) clearTimeout(soon);
+    offCommit?.();
     watching?.();
     watching = null;
   };

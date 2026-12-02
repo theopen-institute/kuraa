@@ -356,13 +356,16 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   const file = join(dir, 'reading-notes-2.md');
   await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain(`kuraa-reference-note: ${NOTE_ID}`);
   await expect(page.getByTestId('editor')).toContainText('refuge');
-  // Said above it (0191): what it is linked to, both ways, by whom.
+  // Said above it, briefly (0191, 0232): what it is linked to, the rest on hovering; its item, a link to its page;
+  // nothing to sync by hand, and no one else's to say.
   const banner = page.getByTestId('outside-link');
-  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to a note in Refs (My Library)');
-  await expect(banner.getByTestId('outside-link-way')).toContainText('Kept in step both ways');
-  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
-  await expect(banner.getByTestId('outside-link-sync')).toBeVisible();
-  await openNote();
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to Refs');
+  await expect(banner.getByTestId('outside-link-to')).toHaveAttribute('title', /^A note in Refs \(My Library\)\. Kept in step both ways/);
+  await expect(banner.getByTestId('outside-link-by')).toHaveCount(0);
+  await expect(banner.getByTestId('outside-link-sync')).toHaveCount(0);
+  await banner.getByTestId('outside-link-shown-at').click();
+  await expect(itemPage).toBeVisible();
+  await note.getByRole('button', { name: /Reading notes/ }).click();
   await expect(note.getByTestId('library-linked')).toContainText('Linked to reading-notes-2.md:');
   await expect(note.getByTestId('library-link-state')).toHaveText('in step');
 

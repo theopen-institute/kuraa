@@ -695,8 +695,8 @@ async function loadAccess(group: string) {
   }
 }
 const loadAllAccess = () => Object.keys(layout.value.groups).forEach((g) => void loadAccess(g));
-/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none. */
-const outsideLinks = ref(new Map<string, OutsideLinkView | null>());
+/** Each open document's link to something outside the workspace (0191), by host and path: null where it has none; replaced whole as one changes. */
+const outsideLinks = shallowRef(new Map<string, OutsideLinkView | null>());
 const linkKey = (p: string) => `${api.value.baseUrl}|${p}`;
 async function loadOutsideLink(p: string) {
   const asked = api.value;
@@ -716,11 +716,10 @@ const loadAllLinks = () => {
   }
 };
 const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
-/** What the banner above a linked document asks: kept in step now, here instead, or unlinked; the link asked again after. */
-async function linkAct(p: string, what: 'sync' | 'take-over' | 'unlink') {
+/** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
+async function linkAct(p: string, what: 'take-over' | 'unlink') {
   try {
-    if (what === 'sync') await api.value.syncOutsideLinks();
-    else if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
+    if (what === 'take-over') await api.value.takeOverReferenceLink(p, person());
     else await api.value.unlinkOutside(p, person());
   } finally {
     await loadOutsideLink(p);
@@ -2487,7 +2486,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
                 >⋯</button>
                 <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
                   <AccessBar v-if="v.access" :access="v.access" @show="showNotKept" />
-                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" />
+                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" :show="(at, how) => showPage(at.feature, at.page, at.arg, { in: how })" />
                   <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next. -->
                   <div v-if="v.active && !v.pane.showSource && (fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
                     <span>{{ S.menu.conflicts(fileAt(v.path)!.conflicts!) }}</span>

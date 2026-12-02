@@ -24,7 +24,9 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 /**
  * Bumped whenever merging two commits can give another result than before:
  * here, or in the kernel's line and word merges. (A type's own merge is
- * covered by its version.)
+ * covered by its version.) Before bumping it, `pnpm merge-history --against`
+ * a run saved from the code before (0247): every merge in Kuraa's history made
+ * again, each file held against what was committed.
  */
 // 3: files someone may not change keep this side's version (0066, keeps).
 // 4: a merge says which version made it (Kuraa-Merge), so others can make it again to check it (0066).
@@ -35,7 +37,10 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    lines first; renames by the same content under a new name, not git's guess by likeness; which git, no matter.
 //    A change kept out (0066) is not carried to where the other side moved the file (followRenames). Of types of the
 //    same priority for a file, the first by id merges it, not the first registered; the signature names every type.
-export const MERGE_VERSION = 8;
+// 9: a conflict keeps what both started from (0247; lines: git's diff3 style; documents: an original in the
+//    conflict block; YAML: a comment); a block one side moved and the other changed is changed where it was moved
+//    to; prose rewrapped on one side merges by its words with words changed on the other.
+export const MERGE_VERSION = 9;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,

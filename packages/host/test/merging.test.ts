@@ -73,7 +73,9 @@ describe('mergeCommits', () => {
     expect(show(dir, `${one.commit}:notes.md`)).toBe([
       '# Notes', '', 'The tide was far out, at noon.', '',
       ':::: {.conflict}', `::: {.version by="${by(first!)}" commit="${first!.slice(0, 7)}"}`, `We counted ${crabs(first!)} crabs.`, ':::', '',
-      `::: {.version by="${by(second!)}" commit="${second!.slice(0, 7)}"}`, `We counted ${crabs(second!)} crabs.`, ':::', '::::', '',
+      `::: {.version by="${by(second!)}" commit="${second!.slice(0, 7)}"}`, `We counted ${crabs(second!)} crabs.`, ':::', '',
+      // What both started from (0247).
+      '::: {.original}', 'We counted crabs.', ':::', '::::', '',
       'It rained hard.',
     ].join('\n'));
     expect(git(dir, 'log', '-1', '--format=%an <%ae>%n%P%n%s', one.commit)).toBe(`Kuraa <merge@kuraa.invalid>\n${first} ${second}\nMerge ${first!.slice(0, 7)} and ${second!.slice(0, 7)}`);

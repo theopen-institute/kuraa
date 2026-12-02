@@ -631,6 +631,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .conflict-button:hover { background: var(--accent-soft); }
 .conflict-version-body > :first-child { margin-top: 6px; }
 .conflict-version-body > :last-child { margin-bottom: 6px; }
+.conflict-original { background: none; border-style: dashed; }
+.conflict-original .conflict-version-body { color: var(--muted); }
 /* History: editing sessions fold their saves; saves inside are quieter; versions stand out. */
 .history-session > button .history-subject { font-weight: 500; }
 .history-caret { display: inline-block; width: 1em; color: var(--muted); }

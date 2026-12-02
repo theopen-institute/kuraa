@@ -36,7 +36,15 @@ describe('following the change feed', () => {
     // A page that does not listen for it passes it over.
     const quiet = followChanges(open, { files: () => undefined, ready: () => undefined });
     expect(() => sockets[1]!.say({ type: 'you' })).not.toThrow();
+    expect(() => sockets[1]!.say({ type: 'device-marks' })).not.toThrow();
     quiet();
+    // A paired device that changed (0181), for what shows something of it to ask again.
+    const devices: string[] = [];
+    const hearing = followChanges(open, { files: () => undefined, ready: () => undefined, deviceChanged: () => devices.push('device') });
+    sockets[2]!.say({ type: 'ready' });
+    sockets[2]!.say({ type: 'device-marks' });
+    expect(devices).toEqual(['device']);
+    hearing();
   });
 
   it('passes on what changed, and comes again after the host was away, told anything may have changed', () => {

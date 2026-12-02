@@ -65,6 +65,7 @@ import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 import { followChanges } from './changes.js';
+import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
@@ -1438,6 +1439,8 @@ watch([api, ready], ([a, isReady], _was, onCleanup) => {
     },
     // Your settings, changed here or on another computer of yours (0205).
     you: () => void you.load(),
+    // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
+    deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
   }));
 }, { immediate: true });
 

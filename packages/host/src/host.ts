@@ -16,11 +16,10 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { isFolder, present, readNoFollow, readText, renameOver, spelledOnDisk, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
+import { isFolder, present, readNoFollow, readText, spelledOnDisk, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache, type Unsaved } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
-import { TOP_BIBLIOGRAPHY } from './references.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
@@ -33,7 +32,7 @@ import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { conflictsIn, mergeCommits, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { conflictsIn, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
@@ -46,9 +45,10 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import { Committer, needed, withTrailers } from './committer.js';
+import { Committer, withTrailers } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
+import { describeOutcome, Integrator } from './integrate.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -236,6 +236,14 @@ export class Host {
   /** The workspace as each audience reads it (space-reads.ts). */
   private readonly reads = new SpaceReads(this);
   /** Spaces' files moved, carried and brought in (space-moves.ts): given the host, and these of its own. */
+  /** Work brought in, and merges made (integrate.ts): given the host, and these of its own. */
+  private readonly integrator = new Integrator(this, {
+    mergeTypes: () => this.mergeTypes,
+    rooms: () => this.records,
+    checkOutside: (rec) => this.checkOutside(rec),
+    makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
+    moveBibliography: () => moveBibliography(this),
+  });
   private readonly spaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.records.at(branch, path),
     current: (rec) => this.current(rec),
@@ -1357,7 +1365,7 @@ export class Host {
    */
   private async folderGone(rec: RoomRecord): Promise<void> {
     const text = rec.type.serialize(this.current(rec), rec.previous);
-    let to = (await this.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
+    let to = (await this.integrator.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
     if (rec.dirty || rec.uncommitted || text !== rec.previous.text) {
       let there: Buffer | null = null;
       try {
@@ -1689,7 +1697,7 @@ export class Host {
       // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
       if (rec.uncommitted || (rec.dirty && leads(rec))) return;
-      const to = await this.takenByCommit(rec.path);
+      const to = await this.integrator.takenByCommit(rec.path);
       if (to === undefined) return;
       this.log(`${rec.path} was ${to ? `renamed to ${to}` : 'deleted'} by a commit: its room is closed`);
       this.closeGone(rec, to);
@@ -2077,185 +2085,39 @@ export class Host {
     return join(this.cacheDir, '..', 'tmp');
   }
 
-  /**
-   * Merge commits as every device does (see merging.ts), reading files with
-   * this host's document types.
-   */
-  async merge(x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
-    // Who may change what (0066): judged by the workspace's policy, where it has one (peers/gate.ts), in the history it is (a space's: 0082).
-    const g = this.gate ? await this.judgeBoth(x, y, space) : null;
-    if (g?.waitFor.length) throw new WaitingForPolicy(g.waitFor);
-    return mergeCommits(this.git, x, y, { typeFor: (path, head) => this.mergeTypes.resolve(path, head), tmpDir: this.tmpDir, keeps: g?.keeps, refused: g?.refused, signature: this.mergeSignature });
-  }
-
-  /**
-   * Judge the new commits on both sides of a merge (gate.ts judges those one
-   * side brings the other), whichever side this device is on: every device
-   * merging the same two commits keeps out the same changes, and so makes the
-   * same merge (0025). A file kept as it was keeps the side whose change was not
-   * refused; where both sides' were, it keeps its version where they meet.
-   */
-  private async judgeBoth(x: string, y: string, space: string | null = null): Promise<GateResult> {
-    const [theirs, ours] = await Promise.all([this.gate!(x, y, space), this.gate!(y, x, space, { ours: true })]);
-    const waitFor = [...new Set([...theirs.waitFor, ...ours.waitFor])].sort();
-    if (waitFor.length) return { keeps: new Map(), refused: [], waitFor };
-    const keeps = new Map([...theirs.keeps, ...ours.keeps]);
-    const both = [...theirs.keeps.keys()].filter((p) => ours.keeps.has(p));
-    if (both.length) {
-      const base = await this.git.mergeBase(x, y);
-      for (const path of both) keeps.set(path, base ? await this.git.objectAt(base, path) : null);
-    }
-    const refused = [...theirs.refused, ...ours.refused].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.commit < b.commit ? -1 : a.commit > b.commit ? 1 : 0));
-    return { keeps, refused, waitFor: [] };
+  /** Merge commits as every device does (see merging.ts), reading files with this host's document types (integrate.ts). */
+  merge(x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
+    return this.integrator.merge(x, y, space);
   }
 
   /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
-  async remakeMergeTree(a: string, b: string): Promise<string> {
-    const outcome = await mergeCommits(this.git, a, b, { typeFor: (path, head) => this.mergeTypes.resolve(path, head), tmpDir: this.tmpDir });
-    return needed(await this.git.treeAt(outcome.commit), outcome.commit);
+  remakeMergeTree(a: string, b: string): Promise<string> {
+    return this.integrator.remakeMergeTree(a, b);
+  }
+
+  /** Bring a commit into the current branch: a fast-forward, or a merge made as every device makes it. Call inside serial(). */
+  integrate(ref: string): Promise<MergeOutcome> {
+    return this.integrator.integrate(ref);
+  }
+
+  /** Bring a commit into a branch, as every device merges. Call inside serial(). */
+  bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
+    return this.integrator.bringBranch(branch, ref);
+  }
+
+  /** Bring a personal backup's branches in, as fetched (SyncContext.bringIn): what the merge into the open branch kept, to say. */
+  bringInFrom(name: string): Promise<string> {
+    return this.integrator.bringInFrom(name);
+  }
+
+  /** Sync: commit, then bring in the work of connected devices, and sync with the online copies. */
+  syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }> {
+    return this.integrator.syncNow();
   }
 
   /** Judges the commits that `y` brings to `x` by the workspace's write rules (peers/gate.ts), where it syncs with other devices. */
   /** `ours`: the commits judged are this device's own (the other side of a merge), not the device's bringing them. */
   gate: ((x: string | null, y: string, space?: string | null, o?: { ours?: boolean }) => Promise<GateResult>) | null = null;
-
-  /**
-   * Where a commit took a room's file, if one did (it is in no file now, and the
-   * commit that took it away is in the history): its new path if renamed, else null.
-   * Undefined if no commit did (deleted outside git, say).
-   */
-  private async takenByCommit(path: string): Promise<string | null | undefined> {
-    if (await this.git.has(`HEAD:${path}`)) return undefined;
-    const [deleted] = await this.git.log({ from: ['HEAD'], paths: [path], max: 1, deleted: true });
-    if (!deleted) return undefined;
-    const parent = deleted.parents[0];
-    if (!parent) return null;
-    const changed = await this.git.changes(parent, deleted.oid, { renames: true }).catch(() => []);
-    return changed.find((c) => c.from === path)?.path ?? null;
-  }
-
-  /**
-   * Commit the files of the working tree that are in no commit (changed in another program and never opened
-   * here, or written by a host that stopped before committing them; made, and in git not at all) and that
-   * the commits `theirs` brings change too (0136). The rest are left as they are: nothing that comes touches
-   * them. An edit made outside the app is so never written over (0037): it is committed as it is, and what
-   * comes is merged with it. A file with a room open is taken into its room first, as any outside change.
-   */
-  private async commitInTheWay(head: string, theirs: string): Promise<void> {
-    // What comes changes, since the two last met; where they never did, wherever they differ.
-    const met = await this.git.mergeBase(head, theirs);
-    const touched = new Set((await this.git.changes(met ?? head, theirs).catch(() => [])).map((c) => c.path));
-    if (!touched.size) return;
-    const status = await this.git.status().catch(() => null);
-    if (!status) return;
-    const inTheWay: string[] = [];
-    for (const { path } of status) {
-      if (!path || !touched.has(path)) continue;
-      try {
-        // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
-        if (lstatSync(this.resolvePath(path)).isFile()) inTheWay.push(path);
-      } catch { /* gone, or not to be read: left to git */ }
-    }
-    const branch = await this.branchName();
-    for (const path of inTheWay) {
-      const rec = this.records.at(branch, path);
-      if (rec) {
-        // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
-        await this.checkOutside(rec);
-        if (leads(rec)) {
-          await this.flushNow(rec);
-          await this.commitNow(rec);
-        }
-      }
-      const abs = this.resolvePath(path);
-      // Read for what to call the commit, where it is text of a size to read.
-      const bytes = existsSync(abs) && lstatSync(abs).size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
-      const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
-      const was = await this.textAt(this.refFor(path), path);
-      const message = text !== null ? describeEdit(this.typeFor(path), path, was, text, []) : `${was === null ? 'Create' : 'Edit'} ${path.slice(path.lastIndexOf('/') + 1)}`;
-      if (await this.commitPaths([path], message)) this.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
-    }
-  }
-
-  /**
-   * Bring a commit into the current branch: a fast-forward, or a merge made as
-   * every device makes it. Open rooms are committed first. Rooms this device
-   * leads take the result as an outside change; rooms another device leads
-   * (0077) take nothing: their file is git's, as it comes, and the device that
-   * leads them brings the change in, once, when it has the commit. Call inside serial().
-   */
-  async integrate(ref: string): Promise<MergeOutcome> {
-    // Not into the middle of someone's rebase or merge: it comes in once that is done.
-    await this.requireWritable();
-    await this.commitAll();
-    const theirs = needed(await this.git.commitAt(ref), ref);
-    let head = await this.git.head();
-    // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
-    // merged with it as anyone's work is (0136). Git moves no branch over them, and every merge stopped there.
-    if (head && head !== theirs) {
-      await this.commitInTheWay(head, theirs);
-      head = await this.git.head();
-    }
-    const outcome = head ? await this.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
-    if (outcome.commit !== head) {
-      // A file the workspace's own branch takes the path of, kept for those who read it where it was (0066).
-      await this.spaceMoves.makeWayForOwn(head, outcome.commit);
-      const branch = await this.branchName();
-      const here = [...this.records.values()].filter((r) => r.branch === branch);
-      const members = here.filter((r) => !leads(r));
-      // Rooms with edits not committed (their commit failed): the file put back as committed for the move, and the
-      // edits merged with what comes, as an outside change.
-      const kept = here.filter((r) => leads(r) && r.uncommitted);
-      for (const rec of kept) {
-        const before = await this.textAt('HEAD', rec.path);
-        if (before !== null) await writeAtomic(this.resolvePath(rec.path), before);
-        else await rm(this.resolvePath(rec.path), { force: true });
-        const text = before ?? '';
-        fileSeen(rec, text);
-        rec.dirty = true;
-        rec.uncommitted = false;
-      }
-      const r = await this.git.fastForward(outcome.commit);
-      if (!r.ok) throw new Error(`Could not update the files to ${outcome.commit.slice(0, 7)}: ${r.said}`);
-      for (const rec of members) {
-        // Git's change to the file, not an outside edit: seen, and left to the device that leads the room.
-        const abs = this.resolvePath(rec.path);
-        const now = existsSync(abs) ? await readText(abs, rec.path).catch(() => null) : '';
-        if (now === null) continue;
-        fileSeen(rec, now);
-        rec.committedHash = null;
-      }
-      for (const rec of kept) this.commitSoon(rec.room);
-      this.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
-      await this.checkAll();
-      // The rooms this device leads hold the commit now: the others in their sessions build on it.
-      for (const rec of here) {
-        if (members.includes(rec) || this.records.get(rec.key) !== rec) continue;
-        noteBase(rec, outcome.commit);
-        if (rec.session) this.peers?.rooms.committed(rec.room);
-      }
-      this.refsChanged();
-      // The workspace may have been renamed on another device.
-      await this.refreshName();
-      // Features (0082): their choices may have changed, and companions follow documents renamed elsewhere.
-      // Which files the merge changed: for the features, and for the pages (0204: a PDF shown is drawn again).
-      const diff = head ? (await this.git.changes(head, outcome.commit).catch(() => [])).map((c) => c.path) : null;
-      const changed = diff && this.features.inUse() ? diff : [];
-      if (changed.includes(FEATURES_FILE) || changed.includes(COMPANIONS_FILE)) {
-        await this.features.refresh();
-        await this.seedOpenRooms();
-      }
-      // What a Kuraa must know to change it (0208), as it came: saving may pause.
-      if (diff?.includes(FORMAT_FILE)) void this.checkGit();
-      await this.followRenamedDocuments(changed).catch((e) => this.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
-      void this.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
-      // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
-      if (existsSync(join(this.dir, TOP_BIBLIOGRAPHY))) void moveBibliography(this);
-      // The files may have changed: every page reloads the list (and the workspace's name), and redraws a file shown that changed.
-      this.filesChanged(diff?.length ? diff : null, { rooms: true });
-    }
-    return outcome;
-  }
 
   // -------------------------------------------------------------------------
   // Rooms, as other devices see them (peers/rooms.ts, 0077)
@@ -2453,28 +2315,6 @@ export class Host {
   }
 
   /**
-   * Bring a commit into a branch, as every device merges: the checked-out one
-   * through the working tree (integrate), others by their ref alone, made here
-   * if this repository lacks them. Call inside serial().
-   */
-  async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
-    if (branch === (await this.branchName())) return this.integrate(ref);
-    const oid = needed(await this.git.commitAt(ref), ref);
-    const mine = await this.git.resolve(`refs/heads/${branch}`);
-    if (!mine) {
-      await this.git.setRef(`refs/heads/${branch}`, oid, { expect: null });
-      this.refsChanged();
-      return { commit: oid, kind: 'fast-forward', conflicts: [], copies: [] };
-    }
-    const outcome = await this.merge(mine, oid);
-    if (outcome.commit !== mine) {
-      await this.git.setRef(`refs/heads/${branch}`, outcome.commit, { expect: mine });
-      this.refsChanged();
-    }
-    return outcome;
-  }
-
-  /**
    * What a room opened for a space's readers holds, its file now read by others (widened): kept in that space beside
    * the file (setAsideInSpace), never written to the file or committed for others; the room closed, and its people
    * sent there (they carry what they had not sent yet). Call inside serial().
@@ -2486,53 +2326,6 @@ export class Host {
     await this.roomCache.unmarkWritten(rec);
     this.log(`${rec.path} is read by others now than when its room was opened: what the room held kept for its readers as ${aside}`);
     this.closeGone(rec, aside);
-  }
-
-  /**
-   * Bring a personal backup's branches in, as fetched (SyncContext.bringIn): what
-   * the merge into the open branch kept, to say. A backup is its person's (0115):
-   * what it holds is judged as work from one of their devices, this one.
-   */
-  async bringInFrom(name: string): Promise<string> {
-    const prefix = `refs/remotes/${name}/`;
-    const refs = (await this.git.refs(prefix)).map((r) => r.name).filter((r) => r !== `${prefix}HEAD`);
-    return this.serial(async () => {
-      const current = await this.branchName();
-      let said = '';
-      for (const ref of refs) {
-        const branch = ref.slice(prefix.length);
-        const outcome = this.peers ? await this.peers.asOwnDevice(() => this.bringBranch(branch, ref)) : await this.bringBranch(branch, ref);
-        if (branch === current) said = `/${branch}${describeOutcome(outcome)}`;
-      }
-      return said;
-    });
-  }
-
-  /**
-   * Sync: commit, then bring in the work of connected devices, and sync with the
-   * online copies. Says how many commits came in (`brought`, merges left out)
-   * and how many conflicts their merges kept, for the app to say in words.
-   */
-  async syncNow(): Promise<{ ok: boolean; message: string; head?: string | null; brought?: number; conflicts?: number }> {
-    await this.serial(() => this.commitAll());
-    const before = await this.git.head();
-    const said: string[] = [];
-    let ok = true;
-    if (this.peers) said.push(await this.peers.syncAll());
-    for (const { session } of this.syncs.values()) {
-      if (!(await session.names()).length) continue;
-      const r = await session.syncAll();
-      ok &&= r.ok;
-      said.push(...r.messages);
-    }
-    if (!said.length) return { ok: false, message: 'There is no online copy, and no other device to sync with.' };
-    const head = await this.git.head();
-    let brought = 0;
-    if (head && head !== before) {
-      brought = await this.git.count({ from: [head], not: before ? [before] : [], merges: 'none' });
-    }
-    const conflicts = said.reduce((n, m) => n + [...m.matchAll(/(\d+) conflicts? kept/g)].reduce((k, x) => k + Number(x[1]), 0), 0);
-    return { ok, message: said.join('. '), head, brought, conflicts };
   }
 
   // -------------------------------------------------------------------------
@@ -2993,39 +2786,6 @@ export class Host {
     return [...new Set([...listed, ...spaced])].sort();
   }
 
-  /**
-   * Companions whose documents a merge renamed (0082), made where the feature
-   * was not there to move them (another app, an older host): moved to their
-   * documents' new names, as a commit of this device's. A companion whose
-   * document was deleted is left, and shows in the file list on its own. Call inside serial().
-   */
-  private async followRenamedDocuments(changed: string[]): Promise<void> {
-    const moves: [string, string][] = [];
-    for (const p of changed) {
-      if (this.features.documentOf(p) || existsSync(this.resolvePath(p, { link: 'self' }))) continue;
-      // Everyone's files go: moved, unchanged, which anyone may (the gate takes a move of someone's own file).
-      // And the document's own files (0109) added meanwhile at its old name, which its references then follow.
-      const left = [...(await this.features.filesOf(p)), ...(await this.filesOfDocument(p))];
-      if (!left.length) continue;
-      const to = await this.takenByCommit(p);
-      if (!to) continue;
-      for (const c of left) {
-        const next = `${to}${c.slice(p.length)}`;
-        if (!existsSync(this.resolvePath(next))) moves.push([c, next]);
-      }
-    }
-    if (!moves.length) return;
-    for (const [from, to] of moves) {
-      await mkdir(dirname(this.resolvePath(to)), { recursive: true });
-      await renameOver(this.resolvePath(from), this.resolvePath(to));
-      await this.carrySpaces(from, to, false);
-    }
-    // The folders they left, where now empty (git keeps no folders: nothing to commit).
-    for (const dir of new Set(moves.map(([from]) => dirname(this.resolvePath(from))))) await rmdir(dir).catch(() => undefined);
-    const { changed: rewritten } = await this.rewriteReferences(moves);
-    await this.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
-  }
-
   /** Whether an edit from another device (`via>origin`, or the device itself) was made on one of this host's person's devices. */
   private ownDevice(peer: string): boolean {
     const [via, origin] = peer.split('>');
@@ -3270,16 +3030,7 @@ export class Host {
   }
 }
 
-/** What a merge kept, for a message: "; 1 conflict kept in notes.md, …". Empty if it kept none. */
-export function describeOutcome(outcome: MergeOutcome): string {
-  let kept = '';
-  const n = outcome.conflicts.reduce((sum, c) => sum + c.count, 0);
-  if (n) kept = `; ${n} conflict${n === 1 ? '' : 's'} kept in ${outcome.conflicts.map((c) => c.path).join(', ')}, to choose between in the document`;
-  if (outcome.copies.length) kept += `; the other version of ${outcome.copies.length === 1 ? 'a file' : 'some files'} saved as ${outcome.copies.join(', ')}`;
-  return kept;
-}
-
-export { blobId, isHiddenPath, NotBrought, pausedBecause, WaitingForPolicy, type GitState };
+export { blobId, describeOutcome, isHiddenPath, NotBrought, pausedBecause, WaitingForPolicy, type GitState };
 
 /** A room as other devices know it. */
 export interface RoomView {

@@ -66,6 +66,8 @@ export const pandocRenderer: Renderer = {
   label: 'pandoc and Typst',
   extensions: ['.md', '.markdown'],
   formats: ['html', 'docx', 'pdf', 'epub'],
+  // A document's comments, as Word's own (0216, 0242: sent-comments.ts).
+  takesComments: ['docx'],
   // What it lacks is downloaded when first needed (render answers with `needs`): nothing makes it unavailable.
   async unavailable(_format: RenderFormat) {
     return null;

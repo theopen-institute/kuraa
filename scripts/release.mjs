@@ -15,7 +15,7 @@
 //   pnpm release 0.2.0 --untested     origin's main as it is (or --at's commit), whatever passed on it
 //   pnpm release --into-main          the last release merged into main, when it could not be at the time
 //
-// A candidate that failed CI, fixed without what main has had since (0234):
+// A candidate that failed CI, fixed without what main has had since (0237):
 //
 //   pnpm release --fix 0.2.0 --at <commit>   the branch candidate/v0.2.0 at that commit of main, in a worktree
 //                                            of its own (.claude/worktrees/candidate-v0.2.0): commit the fix
@@ -209,7 +209,7 @@ if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`${tag} is a 
 if (git('ls-remote', '--heads', 'origin', `refs/heads/release/${tag}`)) fail(`origin has a branch release/${tag} already`);
 
 // The commit to release: of origin's main, so it is main's history, pushed, and tested there; or of a candidate
-// branch pushed to origin (candidate/v<version>, 0234): a commit of main with a fix on top, tested as it is.
+// branch pushed to origin (candidate/v<version>, 0237): a commit of main with a fix on top, tested as it is.
 const tip = git('rev-parse', 'refs/remotes/origin/main');
 const fixing = args.includes('--fix');
 const onMain = (sha) => ok('merge-base', '--is-ancestor', sha, tip);
@@ -257,7 +257,7 @@ async function runs(query) {
     return fail(`could not ask GitHub how main was tested (${e.message}): try again, or release with --untested`);
   }
 }
-// The candidate branch for a fix (0234): at the commit of main that failed, in a worktree of its own.
+// The candidate branch for a fix (0237): at the commit of main that failed, in a worktree of its own.
 if (fixing) {
   const stateOf = async (sha) => (repo ? problems(await runs(`head_sha=${sha}`), sha) : []);
   if (!commit) {

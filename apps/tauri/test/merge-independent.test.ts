@@ -112,12 +112,21 @@ describe('merge-independent', () => {
     const gone = await independent(merged({ 'packages/core/src/b.ts': null }, { 'packages/core/src/a.ts': 'export const a = 3;\n' }));
     expect(gone.said).toContain('main deletes or moves packages/core/src/b.ts');
     expect(gone.status).toBe(1);
-    const same = await independent(merged({ 'docs/notes.md': 'Main.\n\nNotes.\n' }, { 'docs/notes.md': 'Notes.\n\nBranch.\n' }));
-    expect(same.said).toContain('both change docs/notes.md');
+    const same = await independent(merged({ 'packages/core/src/a.ts': 'export const a = 1; // main\n' }, { 'packages/core/src/a.ts': 'export const a = 1;\n// branch\n' }));
+    expect(same.said).toContain('both change packages/core/src/a.ts');
     expect(same.status).toBe(1);
     const deps = await independent(merged({ 'package.json': '{ "name": "t", "private": true, "type": "module", "dependencies": { "x": "1" } }\n' }, { 'packages/core/src/a.ts': 'export const a = 3;\n' }));
     expect(deps.said).toContain('main changes what every test stands on: package.json');
     expect(deps.status).toBe(1);
+  });
+
+  it('passes over prose both change (the decision records’ index), but not a test’s fixture', async () => {
+    const r = await independent(merged({ 'docs/notes.md': 'Main.\n\nNotes.\n', 'packages/core/src/a.ts': 'export const a = 3;\n' }, { 'docs/notes.md': 'Notes.\n\nBranch.\n', 'packages/core/src/b.ts': 'export const b = 3;\n' }));
+    expect(r.said).toContain('no test in common');
+    expect(r.status).toBe(0);
+    const fixture = await independent(merged({ 'packages/core/test/fixture.md': 'Main.\n\nFixture.\n' }, { 'packages/core/test/fixture.md': 'Fixture.\n\nBranch.\n' }));
+    expect(fixture.said).toContain('both change packages/core/test/fixture.md');
+    expect(fixture.status).toBe(1);
   });
 
   it('passes over a package.json whose version alone changed (a release merged into main)', async () => {

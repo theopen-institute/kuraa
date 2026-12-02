@@ -1043,7 +1043,7 @@ once, on the release commit; once it passes on a commit with a version tag, the 
 the release once it passes.
 
 A candidate that failed CI can be fixed without what `main` has had since
-([0234](docs/decisions/0234-a-candidate-fixed-out-of-line.md)): `pnpm release --fix 0.2.0 --at <commit>`
+([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)): `pnpm release --fix 0.2.0 --at <commit>`
 makes the branch `candidate/v0.2.0` at that commit, in a worktree of its own. Commit the fix there and
 push it; Check, Tauri and Browsers run on it. Once they pass, `pnpm release 0.2.0 --at candidate/v0.2.0`
 releases that commit and its fix alone, and `merge-to-main` in the worktree brings the fix and the

@@ -176,7 +176,7 @@ describe('pnpm release', () => {
     expect(git(dir, 'rev-parse', 'HEAD^2')).toBe(git(dir, 'rev-parse', 'v0.2.0^{commit}'));
   });
 
-  it('fixes a candidate on a branch of its own, and releases it without what main has had since (0234)', async () => {
+  it('fixes a candidate on a branch of its own, and releases it without what main has had since (0237)', async () => {
     const { dir, origin, other } = repository();
     const failed = git(dir, 'rev-parse', 'HEAD');
     commit(other, 'Later', true); // pushed after the candidate

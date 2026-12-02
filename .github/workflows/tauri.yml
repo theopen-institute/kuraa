@@ -1,5 +1,5 @@
 # The desktop app (apps/tauri, decisions 0127 and 0140), on every push to main, to
-# a release candidate's fix (candidate/**, 0234) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
+# a release candidate's fix (candidate/**, 0237) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
 # system's webview each, WKWebView, WebView2, WebKitGTK; and Linux on Arm): built
 # for its desktop tests (tauri.spec.ts) and tested; then built as the Release
 # workflow builds it, but unsigned and with an updater key made for the run,

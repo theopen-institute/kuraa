@@ -1,4 +1,4 @@
-# 0234 · A release candidate fixed out of line
+# 0237 · A release candidate fixed out of line
 
 Follows [0228](0228-against-a-main-that-moves.md) (a release is of a commit tested, and nothing
 merged after it).
@@ -60,6 +60,14 @@ another computer, pushed to origin's `main` but not here, that merge recorded it
 its changes: they were dropped, and never brought in again. Now the release merges into `main` only
 when `main` has the commit released. Otherwise it says what is missing: a candidate's fix, for
 `merge-to-main`; or origin's commits, to bring in first, then `pnpm release --into-main`.
+
+## Also: prose both sides change does not stop a merge
+
+`scripts/merge-independent.mjs` (0228) took two changes to one file as reaching a test in common,
+whatever the file. Most branches add a row to the decision records' index, so nearly every merge after
+`main` had moved was stopped for it (this one was, for that and the README). A markdown file of prose
+reaches no test, so both sides changing one no longer counts. A markdown file under a `test/` or
+`tests/` folder, a test's fixture, still does.
 
 ## Not done
 

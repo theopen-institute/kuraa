@@ -1,7 +1,7 @@
 # The browser tests (decision 0122), in each engine people browse with: Chromium
 # (Chrome, Edge, Windows' WebView2), WebKit (Safari, and the webview of a Tauri app
 # on macOS and Linux) and Firefox, on every push to main, to a release candidate's
-# fix (candidate/**, 0234) and every pull request. A workflow of its own, not part
+# fix (candidate/**, 0237) and every pull request. A workflow of its own, not part
 # of Check: pnpm release releases only a commit it passed on (0228), while the
 # Release workflow itself waits for Check alone. The desktop app's tests run in
 # the Tauri workflow; the dev tests are not run here.

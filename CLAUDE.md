@@ -24,19 +24,29 @@ user's: they switch branches and run `pnpm dev` in it while chats work. So:
 Several chats may merge at once, so `main` moves only through `~/.claude/bin/merge-to-main`, run in
 the branch's worktree (a hook refuses `git merge` in the main checkout on `main`). Its conflicts are
 resolved in the worktree, and the main checkout, the user's, only ever moves forward to a commit
-that is merged and tested. Once the user has asked for the merge:
+that is merged and tested. Merges take turns ([0228](docs/decisions/0228-against-a-main-that-moves.md)):
+the first run claims `main` for the branch until it is merged, and other branches wait in line. Once
+the user has asked for the merge:
 
-1. `~/.claude/bin/merge-to-main -m "Merge <branch>: what it brings"` in the worktree. It merges
+1. `~/.claude/bin/merge-to-main -m "Merge <branch>: what it brings"` in the worktree, **with
+   `run_in_background: true`**: it may wait its turn ("waiting for main" lines say for whom). It merges
    `main` into the branch there, then makes the merge commit and fast-forwards `main` to it.
 2. **Exit 2: a conflict.** Resolve it in the worktree, commit, run the tests the change reaches, and
-   run it again.
-3. **Exit 3: `main` had commits the branch lacked**, now merged into it there, and listed. Run the
-   tests those changes reach together with the branch's (`vitest related`, `pnpm e2e-for` on the
-   files listed and the branch's), then run it again. Another chat may merge meanwhile: then once more.
+   run it again. `main` stays claimed for the branch meanwhile.
+3. **Exit 3: `main` had commits the branch lacked** that reach tests the branch's change reaches too
+   (`scripts/merge-independent.mjs` says which); now merged into it there, and listed. Run the tests
+   those changes reach together with the branch's (`vitest related`, `pnpm e2e-for` on the files
+   listed and the branch's), through the test gate, then run it again. `main` stays claimed for the
+   branch, so it will not have moved again. If the two reach no test in common, it merges without
+   stopping.
 4. **Exit 4: two decision records with one number.** Renumber the branch's (its file, its row in the
    README, its mentions), commit, run it again.
 5. **Exit 5: the main checkout has uncommitted changes or a merge of its own.** Leave them: ask the user.
-6. Merged: remove the worktree and its branch (`git worktree remove`, `git branch -d`).
+6. **Exit 6: waited an hour for its turn.** `merge-to-main --status` shows who holds `main`; run it
+   again.
+7. Merged: remove the worktree and its branch (`git worktree remove`, `git branch -d`). A merge given
+   up: `merge-to-main --release`, so others need not wait for the claim to lapse (20 minutes without
+   a run of it or of the test gate in the worktree).
 
 ## Tests for the change; the whole suite is CI's
 

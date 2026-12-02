@@ -1025,6 +1025,11 @@ export interface ReferenceNoteEditing {
   markdown: string;
   /** Why it may not be edited here (a key that may not write, what the editor cannot keep the same); none where it may. */
   why: string[];
+  /**
+   * What of its form goes once it is saved, where it may be edited: written back as the library writes notes now, as
+   * the library itself would on an edit (0234: a note from an older editor of Zotero's). @since 2.16
+   */
+  rewritten?: string[];
   label: string;
   library: string;
   /** The title of the item it belongs to, if it belongs to one. */

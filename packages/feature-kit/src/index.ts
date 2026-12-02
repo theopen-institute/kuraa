@@ -48,7 +48,7 @@ export type {
  */
 export const FEATURE_API_VERSION = 2;
 /** The feature contract's minor version (FEATURE_API_VERSION is its major). */
-export const FEATURE_API_MINOR = 15;
+export const FEATURE_API_MINOR = 16;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

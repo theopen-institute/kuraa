@@ -39,6 +39,7 @@ import { recordKey, revokeKeyMessage, shortKey, type MemberRecord } from './reco
 import { outputRefs, outputsRefspec } from './outputs.js';
 import { isVersion } from '../selfupdate.js';
 import { heardNewerProtocol, heardRelease, kuraaVersion } from './versions.js';
+import { branchTips } from './tips.js';
 // Which kuraa this process runs is versions.ts's; what peers.ts and the tests import of it from here, still here.
 export { kuraaVersion, setKuraaVersion, versionNews } from './versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs, type ControlMessage, type OutputsFrame, type TunnelAsk } from './link.js';
@@ -1164,9 +1165,8 @@ export class PeerNode {
   }
 
   /** The commits this device's branches, and the spaces it holds, are at: a cutoff's heads (0066). */
-  async branchTips(): Promise<string[]> {
-    const refs = await this.o.git.refs('refs/heads', SPACES);
-    return [...new Set(refs.map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid)))].sort();
+  branchTips(): Promise<string[]> {
+    return branchTips(this.o.git);
   }
 
   /** Write the workspace's policy down if it has none (Identity.ensureGenesis). */

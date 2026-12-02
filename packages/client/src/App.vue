@@ -36,7 +36,6 @@ import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
-import Editor from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -47,9 +46,6 @@ import HelpSheet from './HelpSheet.vue';
 import HistoryPanel from './HistoryPanel.vue';
 import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
-import PastVersion from './PastVersion.vue';
-import AccessBar from './AccessBar.vue';
-import LinkBar from './LinkBar.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import PresentSign from './PresentSign.vue';
@@ -67,7 +63,8 @@ import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
-import TabStrip, { type ShownTab } from './TabStrip.vue';
+import { type ShownTab } from './TabStrip.vue';
+import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
 import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
@@ -929,6 +926,71 @@ function paneStyle(group: string) {
   const r = placed.value.groups[group];
   return r ? { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` } : { display: 'none' };
 }
+/** What a pane reads of the app, and does to it (PaneGroup.vue): read as it is drawn, so it follows the app as before. */
+const paneApp: PaneGroupApp = {
+  get ready() { return ready.value; },
+  get editingSettings() { return editingSettings.value; },
+  get api() { return api.value; },
+  get settings() { return settings.value; },
+  get workspace() { return workspace.value; },
+  get shell() { return props.shell; },
+  get shownDrawn() { return shownDrawn.value; },
+  get docMenu() { return docMenu.value; },
+  get conflictJump() { return conflictJump.value; },
+  get titleFocus() { return titleFocus.value; },
+  get drafts() { return drafts.value; },
+  get carriedEdits() { return carriedEdits.value; },
+  get features() { return features.value; },
+  get overPanels() { return overPanels.value; },
+  get footPanels() { return footPanels.value; },
+  get path() { return path.value; },
+  get editor() { return editor.value; },
+  get openDocument() { return openDocument.value; },
+  get pastFeatures() { return pastFeatures.value; },
+  drops,
+  fh,
+  paneStyle,
+  activateGroup,
+  shownTabs,
+  showTab,
+  closeTab,
+  tabMenu,
+  toggleBeside,
+  bodyRef,
+  closePane,
+  goTab,
+  folderScrolled,
+  showFolder: (folder) => showFolder(folder),
+  openDocMenu,
+  showNotKept: (commit) => void showNotKept(commit),
+  linkOf,
+  linkAct,
+  showPage,
+  fileAt,
+  editorRef,
+  editorFor,
+  readOnlyIn,
+  placeOf,
+  keepPlace,
+  placeKey,
+  jumped: () => (conflictJump.value = null),
+  titleFocused: () => (titleFocus.value = null),
+  setStatus: (pane, s) => (pane.status = s),
+  setLiveTitle,
+  setLiveConflicts,
+  treeSoon: () => treeSoon(),
+  followGone: (from, to) => void followGone(from, to),
+  carry: (to, edits) => (carriedEdits.value = markRaw({ path: to, edits })),
+  carryTaken: () => (carriedEdits.value = null),
+  openLink: (href, from) => openLink(href, from),
+  openFile: (p) => navApp.open(p),
+  toolsChanged: () => void toolsKey.value++,
+  committed: () => void historyKey.value++,
+  outsideConflict: (savedAs, group) => outsideConflict(savedAs, group),
+  paneText: (group) => paneEditors.get(group)?.text() ?? null,
+  view: (commit, group) => void view(commit, group),
+  restoreVersion: () => void restoreVersion(),
+};
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden], () => navEvents.layout.tell());
@@ -1002,193 +1064,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
         <div v-else class="panes-area" data-testid="panes">
-          <section
-            v-for="v in paneViews"
-            :key="v.id"
-            :class="['pane-group', { active: v.active, alone: paneViews.length === 1 }]"
-            :style="paneStyle(v.id)"
-            data-testid="pane"
-            :data-group="v.id"
-            :data-active="v.active || undefined"
-            :data-shown="v.path ?? (v.tab?.kind === 'folder' ? v.tab.folder : '')"
-            @pointerdown.capture="activateGroup(v.id)"
-            @focusin="activateGroup(v.id)"
-          >
-            <TabStrip
-              v-show="v.tabsShown"
-              :group="v.id"
-              :tabs="shownTabs(v.id)"
-              :shown="v.tab?.id ?? null"
-              :active="v.active"
-              :drops="drops"
-              :beside="paneViews.length < 2"
-              @show="(t) => showTab(v.id, t)"
-              @close="(t) => closeTab(v.id, t)"
-              @menu="(t, at) => tabMenu(v.id, t, at)"
-              @beside="toggleBeside"
-            />
-            <div :ref="bodyRef(v.id)" class="pane-body">
-              <!-- With two panes (0192): this one closed, at its top right, as it is pointed at (⌘' closes the one not worked in). -->
-              <button
-                v-if="paneViews.length > 1"
-                type="button"
-                class="pane-close"
-                :title="S.panes.closePane"
-                :aria-label="S.panes.closePane"
-                data-testid="pane-close"
-                @click="closePane(v.id)"
-              >×</button>
-              <!-- Back and forward in its tab (0192), at its top left, while there is somewhere to go. -->
-              <nav v-if="(v.back || v.forward) && !v.pane.viewing" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
-                <button type="button" :disabled="!v.back" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="goTab(-1, v.id)">‹</button>
-                <button type="button" :disabled="!v.forward" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="goTab(1, v.id)">›</button>
-              </nav>
-              <!-- Where a drop would land: this pane, or a new one at its side. -->
-              <div v-if="drops.zone.value?.group === v.id" :class="['drop-zone', drops.zone.value.side]" data-testid="drop-zone" />
-              <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
-              <div v-if="v.tab?.kind === 'folder' && ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
-                <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />
-              </div>
-              <!-- A page of a component's own (0179: an item of a reference library, whole). -->
-              <div v-else-if="v.tab?.kind === 'page' && ready && v.pageMount" class="folder-view-pane" @scroll.capture="(e) => folderScrolled(v.id, e)">
-                <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
-              </div>
-              <div v-else-if="!v.tab && ready && paneViews.length > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
-              <!-- A file shown as it is (0198: a PDF), by its format's view. -->
-              <div v-if="v.path && v.shownMount && !editingSettings" class="shown-file-pane">
-                <FeatureMount :key="`${api.baseUrl}|${v.path}|${v.shown?.id}|${shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
-              </div>
-              <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
-              <template v-if="v.mismatch && v.type">
-                <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
-                <details class="banner-details">
-                  <summary>{{ S.common.details }}</summary>
-                  {{ S.app.versionMismatchDetails(v.type.label, v.type.version, v.hostVersion ?? 0) }}
-                </details>
-              </template>
-              <div v-if="v.path && v.type && !v.mismatch && !editingSettings" class="centre-stack">
-                <!-- The way back to the set it is in (0167), at its top left. -->
-                <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
-                  <template v-for="(c, i) in v.crumbs" :key="c.path">
-                    <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
-                    <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="showFolder(c.path)">{{ c.name }}</button>
-                  </template>
-                </nav>
-                <!-- The document's ⋯ menu: what to do with it (DocumentMenu). -->
-                <button
-                  v-if="!v.pane.viewing"
-                  type="button"
-                  class="document-menu-button"
-                  :title="S.docMenu.title"
-                  :aria-label="S.docMenu.label"
-                  aria-haspopup="menu"
-                  :aria-expanded="v.active && !!docMenu"
-                  data-testid="document-menu-button"
-                  @click="openDocMenu"
-                >⋯</button>
-                <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
-                  <AccessBar v-if="v.access" :access="v.access" @show="showNotKept" />
-                  <LinkBar v-if="linkOf(v.path)" :link="linkOf(v.path)!" :act="(what) => linkAct(v.path!, what)" :show="(at, how) => showPage(at.feature, at.page, at.arg, { in: how })" />
-                  <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next. -->
-                  <div v-if="v.active && !v.pane.showSource && (fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
-                    <span>{{ S.menu.conflicts(fileAt(v.path)!.conflicts!) }}</span>
-                    <button type="button" :title="`${S.menu.nextConflictTitle} (F8)`" data-testid="conflict-next" @click="editor?.command('nextConflict')">{{ S.menu.nextConflict }}</button>
-                  </div>
-                  <Editor
-                    :ref="editorRef(v.id)"
-                    :key="`${api.baseUrl}|${v.path}|${v.type.id}`"
-                    :api="api"
-                    :settings="settings"
-                    :path="v.path"
-                    :type="v.type"
-                    :show-source="v.pane.showSource"
-                    :run="workspace?.run ?? null"
-                    :format-editor="editorFor(v.type.id)"
-                    :read-only="readOnlyIn(v.id)"
-                    :features="features"
-                    :feature-commands="fh.editorCommands.value"
-                    :feature-items="fh.menuItems"
-                    :spelling="shell.spelling"
-                    :active="v.active"
-                    :place="placeOf(v.tab, v.active)"
-                    @place="(p, at) => v.tab && keepPlace(placeKey(v.tab.id, { kind: 'file', path: at }), { editor: p })"
-                    :jump-to-conflict="v.active && conflictJump === v.path"
-                    @jumped="conflictJump = null"
-                    :focus-title="v.active && titleFocus === v.path"
-                    :draft="drafts.has(v.path)"
-                    :carried="carriedEdits?.path === v.path ? carriedEdits.edits : null"
-                    @title-focused="titleFocus = null"
-                    @status="(s) => (v.pane.status = s)"
-                    @title="(t) => setLiveTitle(v.path!, t)"
-                    @conflicts="(n) => setLiveConflicts(v.path!, n)"
-                    @files-changed="treeSoon()"
-                    @gone="(to) => followGone(v.path!, to)"
-                    @carry="(to, edits) => (carriedEdits = markRaw({ path: to, edits }))"
-                    @carry-taken="carriedEdits = null"
-                    @open-link="(href) => openLink(href, v.path)"
-                    @open-file="(p) => navApp.open(p)"
-                    @tools-changed="toolsKey++"
-                    @committed="historyKey++"
-                    @outside-conflict="(s) => outsideConflict(s, v.id)"
-                    @feature-message="(f, m, p) => fh.messages.emit(f, m, p)"
-                  >
-                    <!-- Features' panels over the open document (the Outline: 0089): the active pane's. -->
-                    <template #over>
-                      <template v-if="v.active">
-                        <FeaturePanel
-                          v-for="o in overPanels"
-                          :key="`${o.active.feature.id}:${o.panel.id}`"
-                          :active="o.active"
-                          :panel="o.panel"
-                          :path="path"
-                          :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-                          :view="() => editor?.view ?? null"
-                          :state="() => editor?.featureState(o.active.feature.id) ?? null"
-                          :document="openDocument"
-                          :asks="o.asks"
-                          :header-spec="editorFor(v.type.id)?.header ?? null"
-                          @close="fh.closePanel(o.active.feature.id, o.panel.id)"
-                        />
-                      </template>
-                    </template>
-                  </Editor>
-                  <!-- At the page's foot (0120): a count, a status: the active pane's. -->
-                  <div v-if="v.active && footPanels.length" class="foot-panels">
-                    <FeaturePanel
-                      v-for="o in footPanels"
-                      :key="`${o.active.feature.id}:${o.panel.id}`"
-                      :active="o.active"
-                      :panel="o.panel"
-                      :path="path"
-                      :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-                      :view="() => editor?.view ?? null"
-                      :state="() => editor?.featureState(o.active.feature.id) ?? null"
-                      :document="openDocument"
-                      :asks="o.asks"
-                      :header-spec="editorFor(v.type.id)?.header ?? null"
-                      @close="fh.closePanel(o.active.feature.id, o.panel.id)"
-                    />
-                  </div>
-                </div>
-                <PastVersion
-                  v-if="v.pane.viewing"
-                  :key="v.pane.viewing.outside ?? v.pane.viewing.commit?.hash"
-                  :commit="v.pane.viewing.commit"
-                  :outside="v.pane.viewing.outside"
-                  :start-comparing="v.pane.viewing.compare"
-                  :text="v.pane.viewing.text"
-                  :type="v.type"
-                  :path="v.pane.viewing.commit?.path || v.path"
-                  :format-editor="editorFor(v.type.id)"
-                  :now="() => paneEditors.get(v.id)?.text() ?? null"
-                  :can-restore="!readOnlyIn(v.id)"
-                  :extend="v.active ? pastFeatures : undefined"
-                  @back="view(null, v.id)"
-                  @restore="restoreVersion"
-                />
-              </div>
-            </div>
-          </section>
+          <PaneGroup v-for="v in paneViews" :key="v.id" :v="v" :count="paneViews.length" :app="paneApp" />
           <PaneDivider
             v-for="d in placed.dividers"
             :key="`${d.at.join('.')}:${d.index}`"

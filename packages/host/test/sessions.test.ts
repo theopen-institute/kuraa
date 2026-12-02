@@ -91,22 +91,28 @@ async function personFor(dir: string, name = 'Ada'): Promise<Person> {
  * cut (closed, and no new one let through) and mended.
  */
 class Net {
-  private readonly cut = new Set<string>();
+  private readonly cut_ = new Set<string>();
   readonly devices: Device[] = [];
   private pair = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-  reaches = (me: () => string) => (k: string) => !this.cut.has(this.pair(me(), k));
+  reaches = (me: () => string) => (k: string) => !this.cut_.has(this.pair(me(), k));
+  /** The link between two devices alone cut (each still linked to the others). */
+  cut(a: Device, b: Device): void {
+    this.cut_.add(this.pair(a.key, b.key));
+    a.node.links.get(b.key)?.close();
+    b.node.links.get(a.key)?.close();
+  }
   split(side: Device[]): void {
     const other = this.devices.filter((d) => !side.includes(d));
     for (const a of side) {
       for (const b of other) {
-        this.cut.add(this.pair(a.key, b.key));
+        this.cut_.add(this.pair(a.key, b.key));
         a.node.links.get(b.key)?.close();
         b.node.links.get(a.key)?.close();
       }
     }
   }
   heal(): void {
-    this.cut.clear();
+    this.cut_.clear();
     for (const a of this.devices) {
       for (const b of this.devices) {
         if (a === b || a.node.links.get(b.key)?.accepted) continue;
@@ -488,6 +494,140 @@ describe('one leader per session (0077)', () => {
     expect(session(b)).not.toBe(first);
     expect(again.text()).toBe(file(b));
     expect(count(again.text(), 'Last: ')).toBe(1);
+  });
+});
+
+/** Who a device knows to hold the lead of the session its room is in (0246). */
+const named = (d: Device): string | null => {
+  const room = d.host.host.liveRooms()[0];
+  const rooms = d.host.host.peers!.rooms as unknown as { local: Map<string, { session: string | null; leader: string | null }> };
+  const l = room ? rooms.local.get(room.key) : undefined;
+  return room && l?.session === room.session ? l.leader : null;
+};
+const leading = (d: Device) => !!d.host.host.liveRooms()[0]?.session && !!d.host.host.liveRooms()[0]?.leading;
+/** Every 50 ms until stopped: any session two devices lead at once, said. */
+function watchLeads(devices: Device[]): { twice: string[]; stop: () => void } {
+  const twice: string[] = [];
+  const t = setInterval(() => {
+    const by = new Map<string, string[]>();
+    for (const d of devices) if (leading(d)) by.set(session(d)!, [...(by.get(session(d)!) ?? []), d.key.slice(0, 6)]);
+    for (const [s, ks] of by) if (ks.length > 1) twice.push(`${s}: ${ks.join(', ')}`);
+  }, 50);
+  return { twice, stop: () => clearInterval(t) };
+}
+/** A commit made elsewhere (the online copy, say), `token` put before `anchor`, brought in at a device. */
+async function fromElsewhere(d: Device, anchor: string, token: string): Promise<void> {
+  const elsewhere = mkdtempSync(join(tmpdir(), 'kuraa-session-elsewhere-'));
+  dirs.push(elsewhere);
+  git(elsewhere, 'clone', '-q', d.dir, '.');
+  writeFileSync(join(elsewhere, 'notes.md'), readFileSync(join(elsewhere, 'notes.md'), 'utf8').replace(anchor, `${token}${anchor}`));
+  git(elsewhere, '-c', 'user.name=Eve', '-c', 'user.email=eve@example.org', 'commit', '-q', '-am', 'From elsewhere');
+  git(d.dir, 'fetch', '-q', elsewhere, 'main:refs/remotes/elsewhere/main');
+  await d.host.host.serial(() => d.host.host.bringBranch('main', 'refs/remotes/elsewhere/main'));
+}
+const apart = (a: Device, b: Device) => until(() => !a.node.links.get(b.key)?.accepted && !b.node.links.get(a.key)?.accepted, 10_000, 'the two apart');
+
+describe('the lead of a session, where not every device sees every other (0246)', () => {
+  it('two devices that do not see each other, in one session through a third: one leads, every device names it, and what each brings from git comes in once', async () => {
+    const { net, devices } = await workspace(3);
+    const [a, b, c] = devices as [Device, Device, Device];
+    net.cut(b, c);
+    await apart(b, c);
+    const w = watchLeads(devices);
+    // B starts the session and holds its lead; C joins it through A.
+    const pb = await person(b, BO);
+    const pa = await person(a, ADA);
+    const pc = await person(c, CY);
+    await until(() => session(a) !== null && devices.every((d) => session(d) === session(a)), 20_000, 'one session');
+    await until(() => devices.every((d) => named(d) === b.key), 10_000, 'every device naming B');
+    pb.type('The tide', 'B1 ');
+    pa.type('We counted', 'A1 ');
+    pc.type('The wind', 'C1 ');
+    await fromElsewhere(b, 'It rained', 'oB ');
+    await fromElsewhere(c, 'Night fell', 'oC ');
+    pc.type('The wind', 'C2 ');
+    await settled(devices, [pa, pb, pc], 40_000);
+    w.stop();
+    expect(w.twice).toEqual([]);
+    expect(devices.map(named)).toEqual(devices.map(() => b.key));
+    for (const t of [pa.text(), pc.text(), file(a), file(b), file(c)]) for (const token of ['B1 ', 'A1 ', 'C1 ', 'C2 ', 'oB ', 'oC ']) expect(count(t, token), token).toBe(1);
+  });
+
+  it('the holder in the middle leaves: the one it names goes on in the session, the other, apart from it, in a fork; mended, each edit once', async () => {
+    const { net, devices } = await workspace(3, { dropMs: 300 });
+    const [a, b, c] = devices as [Device, Device, Device];
+    net.cut(b, c);
+    await apart(b, c);
+    const w = watchLeads(devices);
+    const pa = await person(a, ADA);
+    const pb = await person(b, BO);
+    const pc = await person(c, CY);
+    await until(() => session(a) !== null && devices.every((d) => session(d) === session(a)) && devices.every((d) => named(d) === a.key), 20_000, 'one session, A leading');
+    const before = session(a);
+    pb.type('The tide', 'B1 ');
+    pc.type('The wind', 'C1 ');
+    await settled(devices, [pa, pb, pc]);
+    pa.leave();
+    await until(() => !a.host.host.liveRooms().length, 10_000, 'A left');
+    await until(() => [b, c].every(leading) && session(b) !== session(c) && [session(b), session(c)].includes(before), 20_000, 'the one named leading the session, the other a fork of its own');
+    pb.type('We counted', 'B2 ');
+    pc.type('It rained', 'C2 ');
+    await until(() => file(b).includes('B2 ') && file(c).includes('C2 '), 20_000, 'each side written');
+    net.heal();
+    await settled(devices, [pb, pc], 40_000);
+    w.stop();
+    expect(w.twice).toEqual([]);
+    for (const t of [pb.text(), pc.text(), file(a), file(b), file(c)]) for (const token of ['B1 ', 'C1 ', 'B2 ', 'C2 ']) expect(count(t, token), token).toBe(1);
+  });
+
+  it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
+    const { net, devices } = await workspace(3);
+    const [a, b, c] = devices as [Device, Device, Device];
+    // A–B–C: C holds the lead, A reaches it only through B.
+    net.cut(a, c);
+    await apart(a, c);
+    const w = watchLeads(devices);
+    const pc = await person(c, CY);
+    const pb = await person(b, BO);
+    const pa = await person(a, ADA);
+    await until(() => session(a) !== null && devices.every((d) => session(d) === session(a)) && devices.every((d) => named(d) === c.key), 20_000, 'one session, every device naming C');
+    const before = session(a);
+    net.cut(a, b);
+    await apart(a, b);
+    await until(() => session(a) !== before && leading(a), 10_000, 'A going on in a fork of its own');
+    expect(session(b)).toBe(before);
+    expect(leading(c)).toBe(true);
+    pa.type('The tide', 'A1 ');
+    pb.type('We counted', 'B1 ');
+    await until(() => file(a).includes('A1 ') && file(c).includes('B1 '), 20_000, 'each side written');
+    net.heal();
+    await settled(devices, [pa, pb, pc], 40_000);
+    w.stop();
+    expect(w.twice).toEqual([]);
+    for (const t of [pa.text(), pb.text(), file(a), file(b), file(c)]) for (const token of ['A1 ', 'B1 ']) expect(count(t, token), token).toBe(1);
+  });
+
+  it('a device of an earlier room protocol: in a session of its own, met in git, each edit once', async () => {
+    const { devices } = await workspace(2);
+    const [a, b] = devices as [Device, Device];
+    // Each hears the other say no room protocol, as from a device of an earlier version (in every hello it says).
+    for (const [x, y] of [[a, b], [b, a]] as const) {
+      const link = x.node.links.get(y.key)!;
+      let hello = link.hello;
+      Object.defineProperty(link, 'hello', { get: () => hello && { ...hello, rooms: undefined }, set: (h: typeof hello) => (hello = h), configurable: true });
+    }
+    const pa = await person(a, ADA);
+    const pb = await person(b, BO);
+    expect(session(a)).not.toBeNull();
+    expect(session(b)).not.toBe(session(a));
+    expect(leading(a) && leading(b)).toBe(true);
+    pa.type('The tide', 'A1 ');
+    pb.type('It rained', 'B1 ');
+    await until(() => head(a) === head(b) && clean(a) && clean(b) && file(a) === file(b) && pa.text() === file(a) && pb.text() === file(b) && file(a).includes('A1 ') && file(a).includes('B1 '), 40_000, 'both edits in both, by git').catch((e: Error) => {
+      report(devices, [pa, pb]);
+      throw e;
+    });
+    for (const t of [pa.text(), pb.text(), file(a)]) for (const token of ['A1 ', 'B1 ']) expect(count(t, token), token).toBe(1);
   });
 });
 

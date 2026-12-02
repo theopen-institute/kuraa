@@ -8,10 +8,15 @@
 > [0226](0226-what-the-audit-found-next.md), *Not done*). Rooms are shared only between devices of the same room
 > protocol (2, said in `hello`); no `PROTOCOL` bump.
 
-**Status: proposed; step 1 built.** The audit found that room leadership is worked out from each device's own
-connections. The owner chose the way out: the leader is worked out over the union of what the devices of a session
+**Status: accepted; steps 1 and 2 built.** The audit found that room leadership is worked out from each device's
+own connections. The owner chose the way out: the leader is worked out over the union of what the devices of a session
 see, so that every device in it agrees on one leader even where they do not all see each other; and when the leader
-writes nothing, another device takes over.
+writes nothing, another device takes over. Shown this proposal, the owner chose as it recommends: devices of another
+room protocol in sessions of their own, met in git (not the old rule in a mixed session, nor refusing them); the lead
+staying where it is (not moving to the first in order when it joins); the order by a hash of the session and the key,
+those passed over last (not the policy's order of people, seats first, or devices that committed before); and a holder
+stalled after `maxCommitMs` and twice `idleCommitMs`. And, as recommended: a commit counts as written once it is here
+and signed by the holder; a holder that cannot save hands on by itself; views are not signed; step 1 first, alone.
 
 ## What goes wrong now
 
@@ -57,7 +62,7 @@ writes nothing, another device takes over.
 Each device in a session says which of the session's devices it is linked to, and whether it holds the lead:
 
 ```ts
-{ type: 'room', op: 'view', key, session, device, seq, sees: [device keys], holds: boolean }
+{ type: 'room', op: 'view', key, session, device, seq, sees: [device keys], holds: boolean, leader }
 ```
 
 - **Sent when it changes**: on joining, when a link in the session opens or closes, when the device takes or hands on
@@ -67,13 +72,16 @@ Each device in a session says which of the session's devices it is linked to, an
   sent every view held (one `views` message).
 - **Bounded** (0136): `sees` lists at most 64 devices, a room keeps the views of at most 64, and only of devices of
   the workspace. `seq` is the time in milliseconds, kept rising: a device started again is not taken for its old self.
-  A view held of a device no longer reached is dropped.
+  A device that leaves says it sees no one, so its view joins it to no one; the views go when the room is left.
 - **Size and rate:** a view is some 150 bytes and 65 more for each device seen: under a kilobyte for eight devices.
   One change sends one view, passed once over each link of the session: some twenty messages for five devices, beside
   the Yjs updates every keystroke sends. In a room that no one joins or leaves, none at all.
 - **The same holds for what the holder says of its commits** (`base`, with `sv`, below), its handing on (`lead`) and a
-  named version asked of it (`version`, `versioned`): passed on through the session, each once (by its id, a room
-  keeping the last 512 seen). Today they reach only devices linked to the holder.
+  named version asked of it (`version`, `versioned`): passed on through the session, each once (by its id, a device
+  keeping the last 2,048 seen). Before, they reached only devices linked to the holder.
+- **Whom it knows to lead** (`leader`) is in a device's own view, and in its `open` and `sync`; its own view goes to
+  every device with the file, in its session or not, so a device knows of the sessions beside its own whether they are
+  led (*Two sessions meeting*).
 
 ## The union, and how fast it agrees
 
@@ -99,8 +107,10 @@ Each device in a session says which of the session's devices it is linked to, an
   As now, it is waited for (`rejoinMs`), no one leading meanwhile; back in time, the session goes on as one. Else the
   first by rank of the writers still together goes on in a fork, which it says (`open`, `was`: the session before),
   and the others follow it; a device that follows says so too, so it reaches those not linked to the one that forked.
-  Until the first by rank has forked, the others wait for it (as `goOn` does now), counting among the candidates
-  those that already forked from the session.
+  Until the first by rank has forked, the others wait for it (as `goOn` did), counting among the candidates those that
+  forked from the session and are still in the fork (not one come back since, two sessions having met), and looking
+  again whenever who is with them changes (one waited for may have gone). Both were found by the model test (below):
+  without them, devices of a session could wait for ever for one that would not fork.
 - **Where the holder in the middle leaves and the others are apart** (A held the lead; B and C see only A), it names
   one, say B, who goes on in the session. C, apart from B, has no holder with it, and goes on in a fork after
   `rejoinMs`. The two meet in git as two sessions do. (Today both B and C would go on in the session, each leading.)
@@ -165,8 +175,11 @@ Each device in a session says which of the session's devices it is linked to, an
 
 ## Two sessions meeting
 
-As 0077, but the session kept is the one with the lowest id among those with a writer in them, not the one with the
-lowest leader's key (which no device can tell for a session whose holder it is not linked to). The rest is as it is.
+As 0077, but the session kept is the one with the lowest id among those **led** (a device of it says who holds its
+lead), not the one with the lowest leader's key (which no device can tell for a session whose holder it is not linked
+to). A session whose devices are going on without their holder is neither joined nor moved to: it will be a fork of
+its own in a moment, and devices moving into it, then out to its fork, then back to the lower id, could go round for
+ever (the model test found it). A session with no holder gives way to one led. The rest is as it is.
 
 ## Devices on the old rule
 
@@ -207,12 +220,13 @@ link's room messages back:
   order decides.
 - **A device on room protocol 1** (its `hello` says none): in a session of its own; both sides' edits once, by git.
 
-A model of the rule alone (the views, who is with whom, who holds, who is next, waits and forks; no network, no git)
-in a test of its own: thousands of histories made at random from seeds, of three to six devices joining, leaving,
-links cut and mended, messages held back or lost, holders stalling. In every one: never two holders of one session
-id; every set of writers together with no holder for longer than `rejoinMs` (and the views' going round) gets one;
-once nothing changes, every device names the same holder; a device passed over is never next while another is not.
-That runs in seconds, as policy-properties.test.ts does for the policy (0072).
+A model of the rule alone (leadership.test.ts: the views, who is with whom, who holds, who is next, waits, forks and
+sessions meeting, on leadership.ts's functions; links that deliver in order after a while and lose what is on its way
+when cut; no git): 200 histories made at random from seeds (`KURAA_LEAD_SEED`), of three to six devices opening and
+leaving the document, holders leaving and naming the next, links cut and mended, for eight seconds; then every link
+mended and thirty seconds of nothing. In every one: never two holders of one session at any moment; at the end, one
+session, one holder, every device naming it. Ten seconds. (1,200 seeds were run while building it.) Step 3 adds holders
+stalling, and a device passed over never next while another is not.
 
 The random test of three devices (seed 77) also cuts single links, and makes a holder stall, and runs two seeds more.
 
@@ -230,11 +244,14 @@ base, handing on without a commit, `stallMs`), `hello` one field. Each step merg
    hold it arrive* (sessions.test.ts): the leader's edits to the other device held back while it brings in a commit,
    then the leader leaves. Before, the other built on that commit and its room's text, written over the file, took the
    commit's change away; now it builds on the one before (after `LEAD_WAIT_MS`), and the change comes in once.
-2. **The lead held and known across the session**: views, who is with whom, the holder kept until it hands on, the
-   next by the session's order, forks by those together, meeting by session id, room protocol 2 in `hello`; the model
-   test; the cases of partial links, the middle leaving, a holder missed, a made key, an older device.
+2. **The lead held and known across the session** (*built*): views (`view`, `views`), who is with whom (leadership.ts),
+   the holder kept until it hands on (`lead`, `Rooms.handOn`), the next by the session's order, forks by those together,
+   `base` and named versions passed on through the session, meeting and joining only a session led, by its id; room
+   protocol 2 in `hello` (link.ts, `ROOM_PROTOCOL`). The lowest key that joins no longer takes the lead (`awaiting` and
+   `HANDOVER_MS` gone). The model test; the cases of partial links, the middle leaving, a holder missed and an older
+   device (sessions.test.ts, *the lead of a session, where not every device sees every other*).
 3. **A holder that writes nothing**: what is owed, commits as proof, `stallMs`, passing it on oneself, `pass` and a
-   fork from a holder that will not, passed over remembered; the two cases of it.
+   fork from a holder that will not, passed over remembered; the two cases of it, and a made key.
 4. **The random test widened**: single links cut, a holder stalling, seeds beside 77.
 
 ## The random test's missing commit
@@ -247,11 +264,13 @@ it (*What goes wrong now*, last point), which step 1 closes. The test prints `BR
 added or took the token away) if it fails again: a commit by one of the devices taking it away would point there; no
 commit having added it at all, to the bringing in.
 
-## Not done
+## Not done, for later
 
-- **Merges by the lower key** (0038, [0229](0229-the-merger-of-three.md)) are another matter: of two devices, the one
-  with the lower key makes merges and the other takes them. A made key there could hold merges back. Not in this
-  change.
+- **Merges by the lower key** (0038, [0229](0229-the-merger-of-three.md)) have the weakness this record takes out of
+  rooms: of two devices, the one with the lower key makes merges and the other takes them, and work a device's merger
+  holds is left to it. A key made to sort first would be every device's merger, and one that never merges would hold
+  everyone's work apart (each device's own commits still kept). Not in this change: a rule of its own is needed (who
+  merges when the one that should does not), as this one is for rooms.
 - **Views are not signed.** A device can say it sees devices it does not, as it can drop the edits it should pass on;
   either only delays, and a holder that is not reached writes nothing the others see, so it is passed over.
 - **A holder that commits what it should not** (the text made garbage) is what any writer can do: it is signed, in the

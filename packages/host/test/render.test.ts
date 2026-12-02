@@ -12,7 +12,7 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import pandocComponent, { pandocWasm, typstParts } from '@kuraa/render-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { writeFile, readFile } from 'node:fs/promises';
-import type { Renderer, RendererContext, RenderResult } from '@kuraa/run-kit';
+import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa/run-kit';
 import type { MadeFrom } from '@kuraa/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
@@ -241,10 +241,10 @@ describe('renders at once', () => {
   });
 
   /** Renders of a.md, b.md and c.md by a renderer of the test's own that needs no environment, with a runner that offers only it. */
-  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number } = {}): Renders {
+  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments'] } = {}): Renders {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
     for (const name of ['a', 'b', 'c']) writeFileSync(join(dir, `${name}.md`), `# ${name}\n\nThe tide was out.\n`);
-    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render };
+    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}) };
     const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
     const renders = new Renders({
       root: dir, stateDir: join(dir, '.state'), runner, flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
@@ -266,6 +266,26 @@ describe('renders at once', () => {
     expect((await a!.done).state).toBe('done');
     expect(read).toHaveLength(1);
     expect(read[0]).toContain('{.comment-start id="0" author="Ed"}tide');
+  });
+
+  it('given to a renderer that takes them, described apart from any format; the document as it is; what it put in said (0242)', async () => {
+    const asked: RenderRequest[] = [];
+    const read: string[] = [];
+    const renders = setup(async (ctx, req) => {
+      asked.push(req);
+      read.push(await readFile(req.input, 'utf8'));
+      const r = await made(ctx);
+      return req.comments ? { ...r, comments: { placed: 1, atStart: 1 } } : r;
+    }, { takesComments: ['docx'] });
+    const comments = [{ quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [] }, { quote: null, by: 'Ana', text: 'Good.', replies: [] }];
+    const docx = await (await renders.render('a.md', 'docx', null, undefined, comments)).done;
+    expect(asked[0]!.comments).toEqual(comments);
+    expect(read[0]).toBe('# a\n\nThe tide was out.\n');
+    expect(docx.message).toBe('Rendered. With 2 comments (1 at the start: on the whole document, or their words not found).');
+    // A format it does not take them for: given none, and nothing said of them.
+    const html = await (await renders.render('a.md', 'html', null, undefined, comments)).done;
+    expect(asked[1]!.comments).toBeUndefined();
+    expect(html.message).toBe('Rendered.');
   });
 
   it('in documents that need no environment are so many on a host; the rest wait their turn, saying so (0107)', async () => {

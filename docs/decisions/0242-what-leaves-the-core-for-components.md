@@ -4,9 +4,10 @@
 > [0225](0225-what-an-audit-of-the-core-found.md) and [0226](0226-what-the-audit-found-next.md)). Interprets
 > [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) (formats reached through their type) and
 > [0189](0189-what-a-review-of-the-components-found.md)/[0196](0196-components-from-elsewhere.md) (contracts, services,
-> components passed in). Adds to the format contract (1.3). No `PROTOCOL` bump; nothing a workspace keeps changes.
+> components passed in), and [0216](0216-comments-exported-to-word.md) (comments exported to Word). Adds to the
+> format contract (1.3) and the run contract (1.7). No `PROTOCOL` bump; nothing a workspace keeps changes.
 
-**Status: steps 1 and 2 built.** Code that had leaked into the core (the host, the page, the contracts) goes to the
+**Status: steps 1 to 3 built.** Code that had leaked into the core (the host, the page, the contracts) goes to the
 components it belongs to, one step at a time, each merged on its own. Nothing a person sees changes.
 
 ## Step 1: Pandoc's helpers reached through the type
@@ -56,6 +57,31 @@ leave out or replace. Now the shell passes it in, as it passes formats and featu
 - **The client imports no format, formats list or block renderer** (lint: `@kuraa/format-*`, `@kuraa/formats*`,
   `@kuraa/blocks-*`), as it imports no feature.
 
+## Step 3: Word comments put in by the renderer
+
+The host wrote a document's comments into a copy of its text as pandoc's markup for Word (render-comments.ts), and
+decided by `format === 'docx'` that it should. Both are pandoc's and Word's business, not the core's.
+
+- **`RenderRequest.comments`**: the comments as the annotations feature gives them (`SentComment`, the run contract's
+  since 1.4), described apart from any format. A renderer says which formats it puts them into
+  (`Renderer.takesComments`, `DocumentRenderer.takesComments`: `['docx']`), is given them only for those, and says
+  how many it put on their words and how many at the start (`RenderResult.comments`); the host words that after its
+  message as before (*With 2 comments (1 at the start…)*). The host asks for comments with any format; what is done
+  with them is the renderer's.
+- **render-pandoc puts them into pandoc's tree** (sent-comments.ts), after reading the document: each a
+  `comment-start` span holding its words as words (`Str`) and a `comment-end`, which pandoc's Word writer makes Word's
+  own. Nothing a comment says is read as Markdown, so it can put nothing into the Word file but its words: the
+  audit's injection finding is closed by how it is built, not by escaping. A heading keeps the identifier pandoc gave
+  it as it read it, so nothing has to be written out to keep links to it. The passage is found as before (as a
+  reader sees the text, prefix and suffix, else approximately), on the tree's words: code, math, a citation or an
+  image are not cut, and nothing goes on a code block.
+- **The same Word file as before.** A test renders eight documents (formatting, a passage twice, a table, code and a
+  code block, a heading and a link, an escape, quotes and dashes, an approximate passage, raw Word XML in a comment)
+  both ways and reads them back: the same comments, by the same people, on the same words.
+- **The host keeps its markup as the fallback** for a renderer that renders to Word without taking comments: today
+  engine-r (R Markdown where code runs, with rmarkdown's own pandoc), and any written before 1.7. Giving engine-r the
+  same would mean a second copy of the placement in R's world; the fallback stays until a renderer needs it no more.
+
 ## Contracts
 
 - **The format contract 1.3** (`FORMAT_API_MINOR`): `DocumentHeaderFields.body?` and `withBody?`, optional. A format
@@ -63,5 +89,8 @@ leave out or replace. Now the shell passes it in, as it passes formats and featu
 - **The kernel** gains `DOC_SCHEME`, `DOCUMENT_ID`, `HEADING_ANCHOR`, `documentLinkOf`, `documentIdOf` and
   `bibliographyPaths`: additions. The links contract's `DOC_SCHEME` and `DOCUMENT_ID`, and the Pandoc format's
   exports of all six, are the same values, re-exported.
+- **The run contract 1.7** (`RUN_API_MINOR`): `RenderRequest.comments?`, `RenderResult.comments?`,
+  `Renderer.takesComments?` and `DocumentRenderer.takesComments?`, all optional. A renderer written for 1.6 is served
+  as before, and its Word renders have comments as before, the host's way.
 - **The page's `AppProps`** gains `blocks?`, optional: a shell that passes none has no block renderers but its
   components'.

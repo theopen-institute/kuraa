@@ -1024,18 +1024,23 @@ app, with its data ([0140](docs/decisions/0140-the-tauri-app-is-the-desktop-app.
 
 ```sh
 pnpm release 0.2.0              # or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
+pnpm release 0.2.0 --at <commit>  # a commit of origin's main other than the newest tested
 ```
 
-From `main`, with nothing uncommitted, it sets the app's version (`apps/tauri/package.json`), commits,
-tags `v0.2.0`, and pushes both. It says so when the protocol devices speak changed since the last
-release: then the release notes should say that every device must be updated to go on syncing. The
-push runs the **Check** workflow (lint, typecheck and the unit tests) once, on `main`; once it passes on
-a commit with a version tag, the **Release** workflow (`.github/workflows/release.yml`) builds it. If
-Check fails (a flaky test, say), re-running it starts the release once it passes.
-
-It releases only a commit GitHub has tested: it asks first that **Check**, **Tauri** and **Browsers**
-passed on it (push it and wait for them; `--untested` releases all the same). The release commit
-changes only the version, so Tauri and Browsers skip it rather than test the same code again.
+It releases a commit of origin's `main` that GitHub has tested, and nothing merged after it
+([0228](docs/decisions/0228-against-a-main-that-moves.md)): the newest on which **Check**, **Tauri**
+and **Browsers** passed since the last release (`--at` names another; `--untested` takes origin's `main`
+as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
+(`apps/tauri/package.json`) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
+`release/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
+next. Then it merges the release commit into `main` here, for the version (`pnpm release --into-main`
+does it later, if the main checkout had uncommitted changes then). Nothing is made in a working tree,
+so it can be run from any checkout while other work is merged. It says so when the protocol devices
+speak changed since the last release: then the release notes should say that every device must be
+updated to go on syncing. The push runs the **Check** workflow (lint, typecheck and the unit tests)
+once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
+(`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts
+the release once it passes.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with notes from the commits since the last (a pre-release for
@@ -1093,8 +1098,10 @@ pnpm exec vitest related <files> --run   # the unit tests the files' imports rea
 pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
 ```
 
-While working, the tests a change reaches; before a merge, `pnpm test` and the specs `pnpm e2e-for`
-names; every spec in every engine is left to GitHub ([0193](docs/decisions/0193-tests-for-the-change.md)).
+While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
+for the host, the server and the peers, and the specs `pnpm e2e-for` names); the whole suite, every
+spec in every engine, is GitHub's, on each push to `main` ([0193](docs/decisions/0193-tests-for-the-change.md),
+[0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)).
 `pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
 start a host or a server or open network connections (most of the time), and *unit*, the rest.
 

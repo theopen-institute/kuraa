@@ -648,18 +648,27 @@ export const S = {
     dismiss: 'OK',
   },
 
-  // A document linked to something outside the workspace (0191): the banner above it.
+  // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
+  // said on hovering.
   outsideLink: {
-    to: (what: 'note' | 'notebook', source: string, name: string | null) =>
-      what === 'note' ? `Linked to a note in ${source}${name ? ` (${name})` : ''}` : `Linked to ${name ? `the notebook ${name}` : 'a notebook'} on your ${source}`,
-    both: (source: string) => `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`,
-    from: (source: string) => `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`,
-    byYou: 'You linked it.',
-    by: (name: string) => `${name} linked it.`,
-    inStep: (date: string) => `In step, ${date}.`,
-    waiting: 'Not kept in step yet.',
-    sync: 'Sync now',
-    syncing: 'Syncing…',
+    to: (what: 'note' | 'notebook', source: string) => (what === 'note' ? `Linked to ${source}` : `Linked to your ${source}`),
+    about: (what: 'note' | 'notebook', source: string, name: string | null, both: boolean) => {
+      const which = what === 'note' ? `A note in ${source}${name ? ` (${name})` : ''}` : `${name ? `The notebook ${name}` : 'A notebook'} on your ${source}`;
+      const way = both
+        ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
+        : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
+      return `${which}. ${way}`;
+    },
+    readOnly: 'Read only',
+    by: (name: string) => `Linked by ${name}`,
+    show: 'Show it',
+    inStep: (at: string) => {
+      const d = new Date(at);
+      const today = d.toDateString() === new Date().toDateString();
+      return `In step ${today ? d.toLocaleTimeString([], { timeStyle: 'short' }) : d.toLocaleDateString([], { dateStyle: 'medium' })}`;
+    },
+    inStepTitle: (at: string) => `Last in step: ${dateTime(at)}`,
+    waiting: 'Not in step yet',
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
     unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,

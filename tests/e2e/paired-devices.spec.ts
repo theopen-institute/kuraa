@@ -395,9 +395,10 @@ test('a notebook linked from its page in the library (0191, 0233): read only, sa
   const editor = page.getByTestId('editor');
   await expect(editor).toContainText('The water came up');
   const banner = page.getByTestId('outside-link');
-  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to the notebook Thursday on your Tablet');
-  await expect(banner.getByTestId('outside-link-way')).toContainText('read only here');
-  await expect(banner.getByTestId('outside-link-by')).toHaveText('You linked it.');
+  await expect(banner.getByTestId('outside-link-to')).toHaveText('Linked to your Tablet');
+  await expect(banner).toContainText('Thursday');
+  await expect(banner.getByTestId('outside-link-read-only')).toHaveText('Read only');
+  await expect(banner.getByTestId('outside-link-by')).toHaveCount(0);
   await expect(editor).toHaveAttribute('contenteditable', 'false');
 
   // Unlinked: the banner gone, and it may be typed in, as the workspace's own.

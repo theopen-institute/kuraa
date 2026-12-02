@@ -1,5 +1,7 @@
-# A release, of a commit on main with a version tag (pnpm release <version>
-# makes both and pushes them together; decision 0051). It starts once the Check
+# A release, of a commit with a version tag (decision 0051): pnpm release
+# <version> makes it on top of a commit of main GitHub has tested, changing the
+# version alone, and pushes it and its tag together to release/v<version>,
+# leaving out whatever main has had since (0228). It starts once the Check
 # workflow has passed on that commit, so lint, typecheck and the tests run once,
 # there, and nothing is built from a commit that failed them. Check failed (a
 # flaky test, say)? Re-run it: once it passes, this starts.
@@ -37,7 +39,7 @@ on:
   workflow_run:
     workflows: [Check]
     types: [completed]
-    branches: [main]
+    branches: [main, 'release/**']
 
 permissions:
   contents: read
@@ -48,7 +50,7 @@ concurrency:
 
 jobs:
   tag:
-    # Check passed, on a push to main (not a pull request).
+    # Check passed, on a push (to main, or a release commit's to release/v<version>; not a pull request).
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     outputs:
@@ -76,7 +78,7 @@ jobs:
           echo "Releasing $tag ($SHA)."
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  # Each job after this one is given the tag (TAG): the ref this runs on is main, not the tag.
+  # Each job after this one is given the tag (TAG): the ref this runs on is main (the default branch), not the tag.
   draft:
     needs: tag
     if: needs.tag.outputs.tag != ''

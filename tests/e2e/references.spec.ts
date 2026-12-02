@@ -552,3 +552,41 @@ test('the Library without a key, or with every library off, links to where that 
   await page.keyboard.press('Escape');
   await expect(library.getByTestId('library-choose')).toBeVisible();
 });
+
+test('a note from an older editor of Zotero’s, opened in place read-only, saying why; Backspace in it never takes the window back a page (the desktop app went back to its starting page)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const was = ZOTERO_NOTE.html;
+  // As Zotero 5's editor saved notes: no schema version, its paragraphs divs.
+  ZOTERO_NOTE.html = '<div class="zotero-note znv1"><div><strong>Reading notes</strong></div><div> </div><div>Writing does not begin with a blank page.</div></div>';
+  try {
+    await fetch(`${host.url}/api/references/key`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', key: KEY }) });
+    await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await showView(page, 'library:library');
+    const library = page.getByTestId('library-view');
+    await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+    await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+    const note = page.getByTestId('item-page').getByTestId('library-note:http://refs.test/items/NOTE');
+    await note.getByRole('button', { name: /Reading notes/ }).click();
+    await note.getByTestId('library-note-edit').click();
+
+    const win = page.getByTestId('note-window');
+    const editor = win.getByTestId('text-editor');
+    await expect(editor).toContainText('blank page');
+    await expect(win.getByTestId('note-why')).toContainText('an older editor of Zotero’s');
+    await expect(editor).toHaveAttribute('contenteditable', 'false');
+
+    // What became of each Backspace once the whole page had it: prevented, so WebKit does not go back.
+    await page.evaluate(() => {
+      const seen: boolean[] = ((window as unknown as { backspaces: boolean[] }).backspaces = []);
+      window.addEventListener('keydown', (e) => void (e.key === 'Backspace' && seen.push(e.defaultPrevented)));
+    });
+    await editor.getByText('blank page').click();
+    await page.keyboard.press('Backspace');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { backspaces: boolean[] }).backspaces)).toEqual([true]);
+    await expect(editor).toContainText('blank page.');
+    await expect(win).toBeVisible();
+  } finally {
+    ZOTERO_NOTE.html = was;
+  }
+});

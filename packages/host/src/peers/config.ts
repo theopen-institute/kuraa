@@ -8,11 +8,11 @@
 //   `kuraa.removed`; links revoked or used, `kuraa.revokedlinks`. Identity makes these what the records say.
 // - The link this device joined by: .git/kuraa/joined-link.
 import { randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
-import { reservedName } from '../files.js';
+import { makeFolderIn, reservedName } from '../files.js';
 import { keptKey, type KeyPair } from '../keys.js';
 
 export interface Member {
@@ -167,9 +167,9 @@ export class WorkspaceConfig {
     await this.write((g) => g.setSetting('kuraa.devicename', remoteName(name)));
   }
 
-  /** This device's key pair, made the first time it is asked for (keys.ts). */
+  /** This device's key pair, made the first time it is asked for (keys.ts): never where the workspace is gone (0151). */
   deviceKey(): Promise<KeyPair> {
-    return keptKey(join(this.stateDir, 'device.json'));
+    return keptKey(join(this.stateDir, 'device.json'), { parents: false });
   }
 
   /** The kuraa:// remotes: the devices git fetches from. */
@@ -211,7 +211,7 @@ export class WorkspaceConfig {
   }
 
   async setJoinedLink(link: string): Promise<void> {
-    await mkdir(this.stateDir, { recursive: true });
+    await makeFolderIn(this.stateDir);
     await writeFile(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
   }
 }

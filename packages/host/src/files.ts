@@ -2,7 +2,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { lstat, open, rename, rm, type FileHandle } from 'node:fs/promises';
+import { lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -132,6 +132,19 @@ export async function writeAtomic(abs: string, text: string | Buffer, o: { execu
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;
+  }
+}
+
+/**
+ * A folder made where the folder it goes in is there, never that one too: a workspace's `.git/kuraa`, so that what is
+ * written there late (a record a device sent as the workspace was taken away) fails rather than make its folder again,
+ * holding nothing of git (0151). One there already is fine.
+ */
+export async function makeFolderIn(abs: string): Promise<void> {
+  try {
+    await mkdir(abs);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
   }
 }
 

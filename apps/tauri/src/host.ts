@@ -34,6 +34,7 @@ import { format, parseArgs } from 'node:util';
 import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
+import { hubAddress, keepPort } from './address.js';
 
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
@@ -129,7 +130,12 @@ let hub: RunningHub | null = null;
 /** The hub while it starts: anything asking for it meanwhile waits for this one, never starting another. */
 let hubStarting: Promise<RunningHub> | null = null;
 
+/** Where the hub's address is kept from one start to the next (0244). */
+const ADDRESS = join(DATA, 'hub-address.json');
+
 async function startOwnHub(): Promise<RunningHub> {
+  // The port and access code it had last time, so a browser it was opened in finds it again (0244).
+  const address = await hubAddress(ADDRESS);
   // --workspaces keeps the list in that folder; otherwise it lives with the app's own data, so it survives choosing another folder.
   const custom = text(flags.workspaces);
   const engines = list(flags.engine);
@@ -139,7 +145,8 @@ async function startOwnHub(): Promise<RunningHub> {
     defaultRoot: defaultWorkspacesFolder(),
     // Loopback: the person using the app is its owner (Preferences, Open a folder…, identity, online copy).
     host: '127.0.0.1',
-    port: 0,
+    port: address.port,
+    token: address.token,
     settings,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
@@ -163,6 +170,7 @@ async function startOwnHub(): Promise<RunningHub> {
     log: (m) => console.log(`[hub] ${m}`),
   });
   hub = started;
+  keepPort(ADDRESS, started.url, started.token);
   console.log(`[desktop] hub ${started.url} on ${started.hub.root}`);
   return started;
 }

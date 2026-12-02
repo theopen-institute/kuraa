@@ -5,7 +5,8 @@
 // ⌥⌘I, which is the page's own: a new R chunk; zoom; full screen); Window; Help
 // (Markdown and Shortcuts on ⌘/, the page's own key for it, and Show Log File).
 // Settings takes ⌥⌘, (decision 0044): ⌘, is the page's own. Find (⌘F) is the
-// page's own, so no item takes its key.
+// page's own, so no item takes its key. Keep Kuraa in the Menu Bar (0244, tray.rs)
+// follows Settings… (before it, in File elsewhere), where a tray can be.
 use crate::shell::{self, Shared};
 use crate::strings::menu as M;
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -17,13 +18,17 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let separator = || PredefinedMenuItem::separator(app);
     let updates = item("updates", M::CHECK_UPDATES, None)?;
     let preferences = item("preferences", M::PREFERENCES, Some("CmdOrCtrl+Alt+,"))?;
+    let keep = match app.try_state::<crate::tray::MenuBar>() {
+        Some(bar) => bar.app_item(app)?,
+        None => None,
+    };
 
     let mut menus: Vec<Submenu<Wry>> = Vec::new();
     if mac {
         let name = app.package_info().name.clone();
         // The version of the code running: the app's own, or code downloaded since (0145).
         let about = AboutMetadata { name: Some(name.clone()), version: Some(crate::code::running(app).version.clone()), ..Default::default() };
-        menus.push(Submenu::with_items(
+        let kuraa = Submenu::with_items(
             app,
             &name,
             true,
@@ -41,7 +46,12 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 &separator()?,
                 &PredefinedMenuItem::quit(app, None)?,
             ],
-        )?);
+        )?;
+        // After Settings… (About, Check for Updates…, a line, Settings…).
+        if let Some(keep) = &keep {
+            kuraa.insert(keep, 4)?;
+        }
+        menus.push(kuraa);
     }
 
     let new_document = item("new-document", M::NEW_DOCUMENT, Some("CmdOrCtrl+N"))?;
@@ -49,7 +59,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let open = item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?;
     let file = Submenu::with_items(app, M::FILE, true, &[&new_document, &separator()?, &workspaces, &open])?;
     if !mac {
-        file.append_items(&[&separator()?, &preferences])?;
+        file.append(&separator()?)?;
+        if let Some(keep) = &keep {
+            file.append(keep)?;
+        }
+        file.append(&preferences)?;
     }
     file.append_items(&[&separator()?])?;
     if mac {
@@ -116,6 +130,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 /// An item of the menu chosen (or a test's choice: testing.rs).
 pub fn chose(app: &AppHandle, id: &str) {
+    // The menu bar's (0244): its icon's menu, and Keep Kuraa in the Menu Bar.
+    if crate::tray::chose(app, id) {
+        return;
+    }
     let shell = app.state::<Shared>().inner().clone();
     let app = app.clone();
     match id {

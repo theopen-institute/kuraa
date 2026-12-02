@@ -267,17 +267,17 @@ export interface Repository {
    * ones not ignored; only those at `paths` (each by its name alone, a folder's
    * files under it), or matching `pattern`.
    */
-  files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string; index?: string }): Promise<string[]>;
+  files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string }): Promise<string[]>;
   /** Files that differ from HEAD, in the index or the working tree, untracked ones each. */
   status(o?: { quiet?: boolean }): Promise<Status[]>;
-  /** These paths put in the index as they are in the working tree (`index`: another index file). */
-  stage(paths: string[], o?: { index?: string }): Promise<void>;
+  /** These paths put in the index as they are in the working tree. */
+  stage(paths: string[]): Promise<void>;
   /** These paths taken out of the index, left in the working tree. */
-  unstage(paths: string[], o?: { index?: string }): Promise<void>;
+  unstage(paths: string[]): Promise<void>;
   /** Whether the index differs from HEAD at these paths. */
   staged(paths: string[]): Promise<boolean>;
-  /** The index written as a tree (`index`: another index file). */
-  indexTree(o?: { index?: string }): Promise<string>;
+  /** The index written as a tree. */
+  indexTree(): Promise<string>;
   /**
    * A tree: `base`'s (null: an empty one) with these paths as they are in the
    * working tree (as `stage` takes them), from an index of its own: the

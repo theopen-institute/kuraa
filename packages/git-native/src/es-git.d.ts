@@ -1756,6 +1756,37 @@ export declare class Index {
    */
   write(): void
   /**
+   * Create a new index in memory alone, with no file on disk.
+   *
+   * It is no repository's until one takes it (`Repository.setIndex`): only then can it add
+   * files from a working directory, or be written as a tree.
+   *
+   * @category Index/Methods
+   * @signature
+   * ```ts
+   * class Index {
+   *   static inMemory(): Index;
+   * }
+   * ```
+   *
+   * @returns An empty index.
+   */
+  static inMemory(): Index
+  /**
+   * Replace the entries of this index with those of a tree, recursively.
+   *
+   * @category Index/Methods
+   * @signature
+   * ```ts
+   * class Index {
+   *   readTree(tree: Tree): void;
+   * }
+   * ```
+   *
+   * @param {Tree} tree - The tree to read.
+   */
+  readTree(tree: Tree): void
+  /**
    * Write the index as a tree.
    *
    * This method will scan the index and write a representation of its
@@ -3919,6 +3950,24 @@ export declare class Repository {
    */
   isPathIgnored(path: string): boolean
   /**
+   * Set the index this repository uses in place of its own (`.git/index`), in this instance
+   * alone: what is on disk is not changed.
+   *
+   * An index in memory (`Index.inMemory`) set so can add the working directory's files, and be
+   * written as a tree, without touching the repository's own index.
+   *
+   * @category Repository/Methods
+   * @signature
+   * ```ts
+   * class Repository {
+   *   setIndex(index: Index): void;
+   * }
+   * ```
+   *
+   * @param {Index} index - The index to use.
+   */
+  setIndex(index: Index): void
+  /**
    * Get the Index file for this repository.
    *
    * If a custom index has not been set, the default index for the repository
@@ -5257,13 +5306,15 @@ export declare class Repository {
    * @signature
    * ```ts
    * class Repository {
-   *   statuses(): Statuses;
+   *   statuses(options?: StatusOptions | null | undefined): Statuses;
    * }
    * ```
    *
+   * @param {StatusOptions} [options] - What to gather. Left out: libgit2's defaults (untracked
+   * and ignored files, untracked folders looked into).
    * @returns A container for a list of status information about a repository.
    */
-  statuses(): Statuses
+  statuses(options?: StatusOptions | undefined | null): Statuses
   /**
    * Set up a new git submodule for checkout.
    *

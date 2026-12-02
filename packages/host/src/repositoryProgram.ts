@@ -688,12 +688,12 @@ export class ProgramRepository implements Repository {
 
   // —— Working tree and index ——
 
-  async files(o: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string; index?: string } = {}): Promise<string[]> {
+  async files(o: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string } = {}): Promise<string[]> {
     if (o.paths && !o.paths.length) return [];
     const r = await this.git.run([
       'ls-files', ...(o.tracked !== false ? ['--cached'] : []), ...(o.others ? ['--others', '--exclude-standard'] : []), '-z',
       ...(o.paths ? ['--', ...o.paths] : o.pattern ? ['--', o.pattern] : []),
-    ], { allowFail: true, env: { ...(o.paths ? LITERAL_PATHS : {}), ...(o.index ? { GIT_INDEX_FILE: o.index } : {}) } });
+    ], { allowFail: true, env: o.paths ? LITERAL_PATHS : {} });
     return r.code === 0 ? zList(r.stdout) : [];
   }
 
@@ -703,21 +703,21 @@ export class ProgramRepository implements Repository {
     return zList(r.stdout).map((e) => ({ code: e.slice(0, 2), path: e.slice(3) }));
   }
 
-  stage(paths: string[], o: { index?: string } = {}): Promise<void> {
-    return this.git.stage(paths, o.index ? { env: { GIT_INDEX_FILE: o.index } } : {});
+  stage(paths: string[]): Promise<void> {
+    return this.git.stage(paths);
   }
 
-  async unstage(paths: string[], o: { index?: string } = {}): Promise<void> {
+  async unstage(paths: string[]): Promise<void> {
     if (!paths.length) return;
-    await this.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...paths], { allowFail: true, env: { ...LITERAL_PATHS, ...(o.index ? { GIT_INDEX_FILE: o.index } : {}) } });
+    await this.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...paths], { allowFail: true, env: LITERAL_PATHS });
   }
 
   async staged(paths: string[]): Promise<boolean> {
     return (await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true, env: LITERAL_PATHS })).code !== 0;
   }
 
-  indexTree(o: { index?: string } = {}): Promise<string> {
-    return this.git.out(['write-tree'], o.index ? { env: { GIT_INDEX_FILE: o.index } } : {});
+  indexTree(): Promise<string> {
+    return this.git.out(['write-tree']);
   }
 
   async treeWithFiles(base: string | null, paths: string[], tmpDir: string): Promise<string> {

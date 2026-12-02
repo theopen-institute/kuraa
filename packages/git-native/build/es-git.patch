@@ -195,6 +195,83 @@ index 0000000..792e134
 +    Ok(Reference { inner })
 +  }
 +}
+diff --git a/src/index.rs b/src/index.rs
+index dd3a462..a13ba46 100644
+--- a/src/index.rs
++++ b/src/index.rs
+@@ -380,6 +380,44 @@ impl Index {
+     Ok(())
+   }
+ 
++  #[napi(factory)]
++  /// Create a new index in memory alone, with no file on disk.
++  ///
++  /// It is no repository's until one takes it (`Repository.setIndex`): only then can it add
++  /// files from a working directory, or be written as a tree.
++  ///
++  /// @category Index/Methods
++  /// @signature
++  /// ```ts
++  /// class Index {
++  ///   static inMemory(): Index;
++  /// }
++  /// ```
++  ///
++  /// @returns An empty index.
++  pub fn in_memory() -> crate::Result<Self> {
++    Ok(Self {
++      inner: git2::Index::new()?,
++    })
++  }
++
++  #[napi]
++  /// Replace the entries of this index with those of a tree, recursively.
++  ///
++  /// @category Index/Methods
++  /// @signature
++  /// ```ts
++  /// class Index {
++  ///   readTree(tree: Tree): void;
++  /// }
++  /// ```
++  ///
++  /// @param {Tree} tree - The tree to read.
++  pub fn read_tree(&mut self, tree: &crate::tree::Tree) -> crate::Result<()> {
++    self.inner.read_tree(&tree.inner)?;
++    Ok(())
++  }
++
+   #[napi]
+   /// Write the index as a tree.
+   ///
+@@ -627,6 +665,27 @@ impl Generator for IndexEntries {
+ 
+ #[napi]
+ impl Repository {
++  #[napi]
++  /// Set the index this repository uses in place of its own (`.git/index`), in this instance
++  /// alone: what is on disk is not changed.
++  ///
++  /// An index in memory (`Index.inMemory`) set so can add the working directory's files, and be
++  /// written as a tree, without touching the repository's own index.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   setIndex(index: Index): void;
++  /// }
++  /// ```
++  ///
++  /// @param {Index} index - The index to use.
++  pub fn set_index(&self, index: &mut Index) -> crate::Result<()> {
++    self.inner.set_index(&mut index.inner)?;
++    Ok(())
++  }
++
+   #[napi]
+   /// Get the Index file for this repository.
+   ///
 diff --git a/src/lib.rs b/src/lib.rs
 index 5ccbcbf..6a6d1c3 100644
 --- a/src/lib.rs
@@ -712,6 +789,38 @@ index 7e2eb69..e6eec07 100644
 +    Ok(out)
 +  }
 +}
+diff --git a/src/status.rs b/src/status.rs
+index 2d61f36..2911220 100644
+--- a/src/status.rs
++++ b/src/status.rs
+@@ -471,16 +471,24 @@ impl Repository {
+   /// @signature
+   /// ```ts
+   /// class Repository {
+-  ///   statuses(): Statuses;
++  ///   statuses(options?: StatusOptions | null | undefined): Statuses;
+   /// }
+   /// ```
+   ///
++  /// @param {StatusOptions} [options] - What to gather. Left out: libgit2's defaults (untracked
++  /// and ignored files, untracked folders looked into).
+   /// @returns A container for a list of status information about a repository.
+-  pub fn statuses(&self, this: Reference<Repository>, env: Env) -> crate::Result<Statuses> {
++  pub fn statuses(
++    &self,
++    this: Reference<Repository>,
++    env: Env,
++    options: Option<StatusOptions>,
++  ) -> crate::Result<Statuses> {
+     let inner = this.share_with(env, move |repo| {
++      let mut opts = options.map(git2::StatusOptions::from);
+       repo
+         .inner
+-        .statuses(None)
++        .statuses(opts.as_mut())
+         .map_err(crate::Error::from)
+         .map_err(|e| e.into())
+     })?;
 diff --git a/src/transaction.rs b/src/transaction.rs
 new file mode 100644
 index 0000000..53934e1
@@ -882,6 +991,47 @@ index 0000000..2e2bf0c
 +    expect(repo.graphAheadBehind(parent, head)).toEqual({ ahead: 0, behind: 1 });
 +  });
 +});
+diff --git a/tests/index.spec.ts b/tests/index.spec.ts
+index 918fa42..a4b2f0e 100644
+--- a/tests/index.spec.ts
++++ b/tests/index.spec.ts
+@@ -1,7 +1,7 @@
+ import fs from 'node:fs/promises';
+ import path from 'node:path';
+ import { describe, expect, it, vi } from 'vitest';
+-import { type IndexEntry, openRepository } from '../index';
++import { Index, type IndexEntry, openRepository } from '../index';
+ import { useFixture } from './fixtures';
+ 
+ function entryPath(entry: IndexEntry): string {
+@@ -75,4 +75,27 @@ describe('index', () => {
+     index.updateAll(['*']);
+     expect(index.getByPath('A')?.fileSize).toBe(2);
+   });
++
++  it("in memory alone, read from a tree, and a repository's in one instance only", async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    const own = repo.index();
++    const ownCount = own.count();
++    const tree = repo.getCommit(repo.head().target()!).tree();
++    const index = Index.inMemory();
++    expect(index.path()).toBeNull();
++    index.readTree(tree);
++    expect(index.count()).toBe(ownCount);
++    expect(index.writeTree.bind(index)).toThrow();
++    const other = await openRepository(p);
++    other.setIndex(index);
++    await fs.writeFile(path.join(p, 'added'), 'added');
++    index.addAll(['added']);
++    expect(index.count()).toBe(ownCount + 1);
++    expect(index.writeTree()).not.toBe(tree.id());
++    // The repository's own, as it was.
++    own.read(true);
++    expect(own.count()).toBe(ownCount);
++    expect(own.getByPath('added')).toBeNull();
++  });
+ });
 diff --git a/tests/odb.spec.ts b/tests/odb.spec.ts
 new file mode 100644
 index 0000000..eb757f2
@@ -1024,6 +1174,26 @@ index 0000000..ad68117
 +    expect(commits.objectCount()).toBe(trees.objectCount() + 1);
 +  });
 +});
+diff --git a/tests/status.spec.ts b/tests/status.spec.ts
+index 97a0dbc..75cdc16 100644
+--- a/tests/status.spec.ts
++++ b/tests/status.spec.ts
+@@ -67,4 +67,15 @@ describe('status', () => {
+       })
+     );
+   });
++
++  it('gathers as its options say', { skip: isTarget('win32') }, async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    await writeFile(path.join(p, 'added'), 'added', 'utf8');
++    await writeFile(path.join(p, 'first'), 'first-modified', 'utf8');
++    const paths = (o?: Parameters<typeof repo.statuses>[0]) => [...repo.statuses(o).iter()].map(x => x.path()).sort();
++    expect(paths()).toEqual(['added', 'first']);
++    expect(paths({ includeUntracked: false })).toEqual(['first']);
++    expect(paths({ includeUntracked: true, pathspecs: ['added'] })).toEqual(['added']);
++  });
+ });
 diff --git a/tests/transaction.spec.ts b/tests/transaction.spec.ts
 new file mode 100644
 index 0000000..eb5fb33

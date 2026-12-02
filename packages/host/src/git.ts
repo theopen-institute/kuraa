@@ -1,9 +1,10 @@
 // Git, called as a child process: the one on PATH, or one a shell bundles (useGit).
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
+import { existsExactly, nestedRepos } from './worktree-paths.js';
 
 export interface GitResult { stdout: string; stderr: string; code: number; /** stdout as bytes (a blob may not be text). */ bytes: Buffer }
 
@@ -121,31 +122,6 @@ const NO_SETTINGS: Record<string, string> = { GIT_CONFIG_NOSYSTEM: '1', GIT_CONF
  * over every one; what is staged leaves them out (nestedRepos).
  */
 const NO_NESTED = ['-c', 'diff.ignoreSubmodules=all'];
-
-/**
- * The folders at or under these workspace paths that are repositories of their own (they hold a
- * `.git`), by workspace path. Not followed through links, nor looked into further.
- */
-export function nestedRepos(dir: string, paths: string[]): string[] {
-  const found: string[] = [];
-  const walk = (rel: string): void => {
-    const abs = rel ? resolve(dir, rel) : dir;
-    let entries;
-    try {
-      if (!lstatSync(abs).isDirectory()) return;
-      entries = readdirSync(abs, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    if (rel && entries.some((e) => e.name.toLowerCase() === '.git')) {
-      found.push(rel);
-      return;
-    }
-    for (const e of entries) if (e.isDirectory() && e.name.toLowerCase() !== '.git') walk(rel ? `${rel}/${e.name}` : e.name);
-  };
-  for (const p of paths) walk(p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, ''));
-  return [...new Set(found)];
-}
 
 /**
  * For a git command given files by name (0136): each names that file (or folder) alone. Git otherwise
@@ -398,27 +374,5 @@ export class Git {
   /** Start git to keep running (a reader of objects), with this git's settings and environment, as `run` would. */
   start(args: string[]): ChildProcessWithoutNullStreams {
     return spawnGit([...NO_NESTED, ...this.settings, ...args], { cwd: this.dir, env: gitEnv(this.env) });
-  }
-}
-
-/**
- * Whether a path is there with its name in exactly this case. On a file system
- * that ignores case (macOS, Windows) `drama` is there when `Drama` is; after a
- * rename in case alone, the old name is gone.
- */
-export function existsExactly(abs: string): boolean {
-  try {
-    lstatSync(abs);
-  } catch {
-    return false;
-  }
-  // Gone only if the folder has it in another case and not in this one (names compared as NFC, as
-  // macOS may hand back either form of an accented name).
-  const name = basename(abs).normalize('NFC');
-  try {
-    const names = readdirSync(dirname(abs)).map((n) => n.normalize('NFC'));
-    return names.includes(name) || !names.some((n) => n.toLowerCase() === name.toLowerCase());
-  } catch {
-    return true;
   }
 }

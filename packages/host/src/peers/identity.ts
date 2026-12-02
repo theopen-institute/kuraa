@@ -25,11 +25,12 @@ import { serialQueue } from '../serial.js';
 import { reservedName } from '../files.js';
 import { aboutItself, byPerson, judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, isGroupName, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
-import { eventHash, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { eventHash, revocationCounts, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import { keptKey, writePrivate, type KeyPair } from '../keys.js';
-import { add, heldAdd, heldDrop, latestBy, latestEach, saidKey, type Held } from './recordIndex.js';
+import { heldAdd, heldDrop, latestBy, saidKey, type Held } from './recordIndex.js';
+import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type Who } from './who.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 
 // The invite-link codec is invite.ts's; what the tests import of it from here, still here.
@@ -58,13 +59,6 @@ export const KURAA_SCHEME = 'kuraa://';
 /** At most this many records prove a device to be in (Identity.proof). */
 export const MAX_PROOF = 200;
 
-/** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
-function recordsKey(list: MemberRecord[]): string {
-  const h = createHash('sha256');
-  for (const r of list) h.update(r.sig);
-  return `${list.length}:${h.digest('hex')}`;
-}
-
 /** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
 const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held']);
 
@@ -90,9 +84,6 @@ export class PeopleTooMany extends Error {
 const MAX_LINK_TOPICS = 32;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
 const GRACE_MS = 3600_000;
-
-/** The ID of the identity whose log this is (its inception's hash). */
-const person0 = (events: KeyEvent[]) => resolve(events)!.id;
 
 const hex = /^[0-9a-f]+$/;
 
@@ -325,26 +316,7 @@ export class Identity {
   private devicesMemo: { key: string; value: { in: Map<string, { person: string; name: string }>; out: Set<string> } } | null = null;
 
   private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, removedBefore: Set<string>): { in: Map<string, { person: string; name: string }>; out: Set<string> } {
-    const w = this.who(records.filter((r) => r.workspace === workspace));
-    const inside = new Map<string, { person: string; name: string }>();
-    const out = new Set(removedBefore);
-    for (const [device, key] of w.signsWith) {
-      if (out.has(device)) continue;
-      if (w.cut.has(key) || policy.dropped.has(key)) {
-        out.add(device);
-        continue;
-      }
-      const p = w.personOf.get(key);
-      if (!p) {
-        // A server (0099): in as itself, its key where a person's device has its person; out once taken out.
-        if (policy.isServer(key)) inside.set(device, { person: key, name: w.names.get(device) ?? '' });
-        else if (policy.cutoffs.has(key)) out.add(device);
-        continue;
-      }
-      if (!policy.founded || policy.role(p.key)) inside.set(device, { person: p.key, name: w.names.get(device) ?? '' });
-      else if (policy.cutoffs.has(p.key)) out.add(device);
-    }
-    return { in: inside, out };
+    return devicesFrom(this.who(records.filter((r) => r.workspace === workspace)), policy, removedBefore);
   }
 
   /**
@@ -362,30 +334,12 @@ export class Identity {
   }
 
   /**
-   * The records about one device (0072): the key it signs with, that key
-   * vouched for, its person's key events, and the policy
-   * operations that key signed. What a device not known to be in shows, and all
-   * that is taken of it.
-   */
-  private about(device: string, list: MemberRecord[]): MemberRecord[] {
-    const signs = latestBy('signs', device, list);
-    if (!signs) return [];
-    const key = signs.subject;
-    const vouches = list.filter((r) => r.kind === 'vouch' && r.subject === key);
-    const persons = new Set(vouches.map((r) => r.person));
-    const events = list.filter((r) => r.kind === 'key-event' && persons.has(r.subject));
-    const ops = list.filter((r) => r.kind === 'policy' && r.signer === key);
-    const held = list.filter((r) => r.kind === 'held' && r.subject === key);
-    return [signs, ...vouches, ...events, ...ops, ...held];
-  }
-
-  /**
    * The records that show this device to be in (0072), for a device that may not know yet: of the policy
    * operations its key signed, only its joins (0136). The rest (an admin's grants and revokes, naming others, rules
    * with their paths) show nothing of whether it is in, and reach that device as every member's records do.
    */
   async proof(): Promise<MemberRecord[]> {
-    const mine = this.about((await this.deviceKey()).publicKey.toString('hex'), await this.records());
+    const mine = recordsAbout((await this.deviceKey()).publicKey.toString('hex'), await this.records());
     return mine.filter((r) => r.kind !== 'policy' || r.op?.t === 'join').slice(0, MAX_PROOF);
   }
 
@@ -401,7 +355,7 @@ export class Identity {
     const have = await this.records();
     const known = new Set(have.map((r) => r.sig));
     const sent = list.slice(0, MAX_PROOF).map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === ws.id && !known.has(r.sig));
-    const mine = this.about(device, [...have, ...sent]).filter((r) => !known.has(r.sig));
+    const mine = recordsAbout(device, [...have, ...sent]).filter((r) => !known.has(r.sig));
     if (!mine.length) return [];
     // Worth weighing (0099: working the policy out costs, and anyone may send records): its person already has a
     // place here, or its key is a server's, or it carries a join whose grant an admin here signed. Else, no.
@@ -671,119 +625,29 @@ export class Identity {
   private identities(list: MemberRecord[]): Map<string, IdentityState> {
     const key = recordsKey(list);
     if (this.identitiesMemo?.key === key) return this.identitiesMemo.value;
-    const value = this.identitiesOf(list);
+    const value = identitiesOf(list);
     this.identitiesMemo = { key, value };
     return value;
   }
 
   private identitiesMemo: { key: string; value: Map<string, IdentityState> } | null = null;
 
-  private identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
-    const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
-    // Every log at once, each event hashed once (kel.ts, resolveAll); in the order the records name them.
-    const all = resolveAll(events);
-    const out = new Map<string, IdentityState>();
-    for (const id of new Set(list.filter((r) => r.kind === 'key-event').map((r) => r.subject))) {
-      const state = all.get(id);
-      if (state) out.set(id, state);
-    }
-    return out;
-  }
-
   /** An identity's log as this workspace knows it; null if it knows none. */
   async identityState(id: string): Promise<IdentityState | null> {
     return this.identities(await this.records()).get(id) ?? null;
   }
 
-  /**
-   * Who is who, from the records (0035, 0066): the signing key each device signs
-   * with, and the person whose each signing key is: the one identity that
-   * vouched for it (with a key that counts for it, by its log), with the key's
-   * own signature too. A key more than one identity vouched for (only whoever
-   * holds it could make that so) is no one's, as is one its person revoked; a
-   * key that signed a server's join, no person's at all (0112).
-   */
-  private who(list: MemberRecord[]): ReturnType<Identity['whoOf']> {
+  /** Who is who, from the records (who.ts, whoOf). */
+  private who(list: MemberRecord[]): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
     const key = recordsKey(list);
     if (this.whoMemo?.key === key) return this.whoMemo.value;
-    const value = this.whoOf(list);
+    const value = whoOf(list, this.identities(list));
     this.whoMemo = { key, value };
     return value;
   }
 
-  private whoMemo: { key: string; value: ReturnType<Identity['whoOf']> } | null = null;
-
-  private whoOf(list: MemberRecord[]): {
-    signsWith: Map<string, string>;
-    /** Each device's name, as it said with the key it signs with. */
-    names: Map<string, string>;
-    personOf: Map<string, { key: string; name: string }>;
-    /** Keys once a person's that no longer are (revoked, or left behind when their identity was recovered): whose, for their past word (0072). */
-    formerly: Map<string, { key: string; name: string }>;
-    /** Keys revoked or left behind, and the policy operations their revokers had (null: none said, a revocation from before or none yet). */
-    cut: Map<string, string[] | null>;
-    /** Keys held by a server (0174): the policy operations each of its own marks had ([[]] where only a vouch marks it). */
-    held: Map<string, string[][]>;
-  } {
-    const signsWith = new Map<string, string>();
-    const names = new Map<string, string>();
-    // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
-    for (const [by, latest] of latestEach('signs', list)) {
-      signsWith.set(by, latest.subject);
-      if (latest.name) names.set(by, latest.name);
-    }
-    const ids = this.identities(list);
-    const counts = (r: MemberRecord, test: typeof vouchCounts) => {
-      const state = ids.get(r.person!);
-      return !!state && test(state, r.personKey!, r.subject);
-    };
-    const revocations = list.filter((r) => r.kind === 'revoke-key' && counts(r, revocationCounts));
-    const revoked = new Set(revocations.map((r) => `${r.person}\0${r.subject}`));
-    // Vouched for by a key that was ever the identity's: the person's once, if not now.
-    const ever = (r: MemberRecord) => {
-      const state = ids.get(r.person!);
-      return !!state && !state.disputed && state.events.some((e) => e.key === r.personKey);
-    };
-    const vouches = new Map<string, MemberRecord[]>();
-    const once = new Map<string, MemberRecord[]>();
-    // A key that signed a server's join is a server's, never a person's (0112): a vouch for it, which only whoever holds
-    // it could make, would make its join and every admit it made count for nothing, and so take out everyone it let in.
-    const serverKeys = new Set(list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer));
-    for (const r of list) {
-      if (r.kind !== 'vouch' || serverKeys.has(r.subject)) continue;
-      if (counts(r, vouchCounts)) add(vouches, r.subject, r);
-      if (ever(r)) add(once, r.subject, r);
-    }
-    // Their latest name: said with the identity's latest key, then the latest said.
-    const latestOf = (vs: MemberRecord[]) => {
-      const place = (v: MemberRecord) => ids.get(v.person!)!.events.findIndex((e) => e.key === v.personKey);
-      return vs.reduce((a, b) => (place(b) > place(a) || (place(b) === place(a) && (b.at > a.at || (b.at === a.at && b.sig > a.sig))) ? b : a));
-    };
-    const personOf = new Map<string, { key: string; name: string }>();
-    for (const [key, vs] of vouches) {
-      if (new Set(vs.map((v) => v.person)).size !== 1) continue;
-      const v = latestOf(vs);
-      if (!revoked.has(`${v.person}\0${key}`)) personOf.set(key, { key: v.person!, name: v.name ?? '' });
-    }
-    const formerly = new Map<string, { key: string; name: string }>();
-    const cut = new Map<string, string[] | null>();
-    for (const [key, vs] of once) {
-      if (personOf.has(key) || new Set(vs.map((v) => v.person)).size !== 1) continue;
-      const v = latestOf(vs);
-      formerly.set(key, { key: v.person!, name: v.name ?? '' });
-      // What its revokers had seen of the policy, together; none said: null.
-      let heads: string[] | null = null;
-      for (const r of revocations) if (r.subject === key && r.person === v.person && r.policyHeads) heads = [...new Set([...(heads ?? []), ...r.policyHeads])].sort();
-      cut.set(key, heads);
-    }
-    // Held by a server (0174): marked in a vouch (which the key signed too) or in its own word, whoever's identity
-    // signed: only whoever holds the key could make either, and a mark is only ever more restrictive.
-    const held = new Map<string, string[][]>();
-    for (const r of list) if (r.kind === 'held') add(held, r.subject, r.policyHeads ?? []);
-    for (const r of list) if (r.kind === 'vouch' && r.held && !held.has(r.subject)) held.set(r.subject, [[]]);
-    return { signsWith, names, personOf, formerly, cut, held };
-  }
+  private whoMemo: { key: string; value: Who } | null = null;
 
   /** Whether a signing key is held by a server (0174), as the records say: it changes nothing about the workspace. */
   async isHeld(key: string): Promise<boolean> {

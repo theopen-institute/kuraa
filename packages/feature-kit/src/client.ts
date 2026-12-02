@@ -192,7 +192,10 @@ export interface ConnectionInfo {
   peers: string[];
 }
 
-/** An item of a layout's own in the core's menu of workspaces (0190): checked where it is what is shown. */
+/**
+ * An item of a layout's own in a menu the core draws for it: the menu of workspaces (0190), or a menu of the layout's
+ * alone (`LayoutContext.menu`, 0229: the sidebar's views under their name). Checked where it is what is shown.
+ */
 export interface WorkspaceMenuItem {
   label: string;
   run(): void;
@@ -219,6 +222,11 @@ export interface LayoutContext extends FeatureClientContext {
    * drawn below the workspaces and apart from them (0190: the sidebar's views other than the files).
    */
   workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
+  /**
+   * A menu of the layout's own items, under an element, drawn as the core's menus are (0229: the sidebar's views,
+   * under the name of the one shown). @since 2.15
+   */
+  menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
   settings(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */

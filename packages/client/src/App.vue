@@ -400,7 +400,7 @@ const views = fh.views;
 const navEvents = navigationEvents();
 const prefetcher = new Prefetcher();
 onBeforeUnmount(() => prefetcher.stop());
-/** The core's own menus, opened for navigation: the workspaces'. */
+/** The core's own menus, opened for navigation: the workspaces', a layout's own (0229). */
 const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[] } | null>(null);
 /** Files…: the plain list of the workspace's files (the menu at the upper left). */
 const listingFiles = ref(false);
@@ -480,6 +480,11 @@ const navApp: NavigationApp = {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
+  },
+  // A menu of the layout's own (0229: the sidebar's views, under the name of the one shown).
+  menu: (at, items) => {
+    const box = at.getBoundingClientRect();
+    coreMenu.value = { x: box.left, y: box.bottom + 4, items: items.map((m): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}) })) };
   },
   settings: () => openSettings(ready.value ? 'workspace' : 'you'),
   newMenu: (at) => fileActions.value?.newMenu(at),

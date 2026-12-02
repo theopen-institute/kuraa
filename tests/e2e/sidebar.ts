@@ -1,7 +1,7 @@
 // Showing a view of the sidebar in the browser tests (0190): the files by ‹ in
 // the bar above another view, Search by the magnifier above the files, any other
-// view (the Library, Devices, the example's) from the workspaces' menu, below
-// the workspaces.
+// view (the Library, Devices, the example's) from the menu of the shown view's
+// name in the bar (0229), back from Search first.
 import type { Page } from '@playwright/test';
 
 export async function showView(page: Page, key: string): Promise<void> {
@@ -14,6 +14,7 @@ export async function showView(page: Page, key: string): Promise<void> {
     await page.getByTestId('sidebar-search').click();
     return;
   }
-  await page.getByTestId('workspace-switcher').click();
+  if (await page.getByTestId('search-input').isVisible()) await page.getByTestId('sidebar-back').click();
+  await page.getByTestId('sidebar-views').click();
   await page.getByTestId(`sidebar-view:${key}`).click();
 }

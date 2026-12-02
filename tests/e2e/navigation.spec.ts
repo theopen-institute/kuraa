@@ -155,7 +155,7 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the sidebar\'s views (0190): the files with a quiet bar, Search from its magnifier, the other views from the workspaces\' menu, the workspace still named; ‹ back to the files; kept on reload', async ({ page }) => {
+test('the sidebar\'s views (0190, 0229): the files with a quiet bar, Search from its magnifier, every view from the menu of the shown one\'s name, none in the workspaces\' menu, the workspace still named; ‹ back to the files; kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `views-${id}.md`;
@@ -186,18 +186,25 @@ test('the sidebar\'s views (0190): the files with a quiet bar, Search from its m
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('search-input')).toHaveCount(0);
 
-  // The workspaces' menu: the workspaces, and apart below them, the other views (the Library, 0177; Devices, 0181).
-  await page.getByTestId('workspace-switcher').click();
+  // The workspaces' menu: the workspaces alone, no views (0229).
   const menu = page.getByTestId('context-menu');
+  await page.getByTestId('workspace-switcher').click();
+  await expect(menu.getByTestId(/^workspace:/).first()).toBeVisible();
+  await expect(menu.getByTestId(/^sidebar-view:/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // The files' name in the bar: a menu of every view, the files first and checked (the Library, 0177; Devices, 0181).
+  const views = page.getByTestId('sidebar-views');
+  await expect(views).toContainText('Files');
+  await views.click();
   const library = menu.getByTestId('sidebar-view:library:library');
   const devices = menu.getByTestId('sidebar-view:devices:devices');
   await expect(library).toHaveText('Library');
   await expect(devices).toHaveText('Devices');
-  const items = await menu.locator('[data-testid]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid ?? ''));
-  const lastWorkspace = Math.max(...items.map((t, i) => (t.startsWith('workspace:') ? i : -1)));
-  expect(lastWorkspace).toBeGreaterThanOrEqual(0);
-  expect(items.indexOf('sidebar-view:library:library')).toBeGreaterThan(lastWorkspace);
-  // The one ✓ is the open workspace's.
+  const items = await menu.locator('[data-testid^="sidebar-view:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid ?? ''));
+  expect(items[0]).toBe('sidebar-view:files:files');
+  await expect(menu.getByTestId('sidebar-view:files:files')).toContainText('✓');
   await expect(menu.getByText('✓')).toHaveCount(1);
   await library.click();
   await expect(page.getByTestId('library-view')).toBeVisible();
@@ -225,11 +232,14 @@ test('the sidebar\'s views (0190): the files with a quiet bar, Search from its m
   await expect(page.locator('.sidebar-files [role="treeitem"][tabindex="0"]')).toBeFocused();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
-  // Devices from the menu; ‹ back to the files.
-  await page.getByTestId('workspace-switcher').click();
+  // Devices from the menu; from there, the menu has Devices checked; ‹ back to the files.
+  await views.click();
   await page.getByTestId('sidebar-view:devices:devices').click();
   await expect(page.getByTestId('devices-view')).toBeVisible();
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Devices');
+  await views.click();
+  await expect(menu.getByTestId('sidebar-view:devices:devices')).toContainText('✓');
+  await page.keyboard.press('Escape');
   await back.click();
   await expect(tree).toBeVisible();
 });

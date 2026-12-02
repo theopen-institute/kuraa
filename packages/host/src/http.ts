@@ -24,6 +24,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
+import { keepSealKey } from './sealing.js';
 import { deviceRoutes } from './device-routes.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
@@ -732,6 +733,8 @@ const personRoutes: Route[] = [
     // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
     // before the identity's change could found another here.
     const you = (await personKeys()).youOfLine(line);
+    // The key what you share among your computers is sealed with (0206), kept here before the store is taken.
+    if (you?.seal) await keepSealKey(you.seal);
     if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });

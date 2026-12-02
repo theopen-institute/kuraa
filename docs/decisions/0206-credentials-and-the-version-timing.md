@@ -1,10 +1,10 @@
 # 0206 · Credentials, and how soon a version is saved
 
-**Status: decided; not built.** Step 4 of [0201](0201-settings-the-hosts-the-workspaces-and-yours.md),
+**Status: decided; built** (see *Built*). Step 4 of [0201](0201-settings-the-hosts-the-workspaces-and-yours.md),
 which left two things to decide with the owner: *"Credentials and the version timing: where each goes."*
 The owner chose **B** for credentials (*"Yes, do B."*), a reMarkable pairing **on one computer for now,
-configurable from Settings**, and **A** for the version timing (*"Do A"*); see *Decided*. Building B
-waits for 0196's step 10, as below.
+configurable from Settings**, and **A** for the version timing (*"Do A"*); see *Decided*. B was built once
+0196's step 10 had moved reference libraries and devices into their features.
 
 ## Credentials
 
@@ -87,3 +87,30 @@ then, as a workspace setting with the host's as its default, changing nothing fo
    (off by default), so that whether reMarkable accepts one pairing on several computers can be tried.
 3. **How soon a version is saved: A**, the host's, as now. How soon edits are written is the host's in
    any case. A workspace's rhythm can come if a workspace asks for one.
+
+## Built
+
+- **The sealing key** (`sealing.ts`): 32 random bytes, made the first time a credential is shared from a computer with
+  none, kept beside your identity (`you-seal.key`, readable by you alone), carried to your other computers in the
+  `kuraa-id:` line (Copy identity, and so pairing words) with your store's id and secret (`YouSource.seal`), and kept
+  where such a line is taken. AES-256-GCM: what it seals can be neither read nor changed unnoticed without it. Seats
+  are given no store yet (0205's part 3 waits on a question); when they are, what they are given leaves it out.
+- **In your store** (`you.ts`): a credential shared is a setting of its own, `credential:<kind>/<id>`, its value
+  sealed, merged as every setting is (the later wins), taken out as `null`; `travel:<kind>/<id>` whether you allow one
+  whose component asks first. Read apart from your settings (`readSealed`): never given to a page.
+- **The run contract 1.5's `travels`**: a reference source's `true` (Zotero's key), a device's `true` or
+  `'if-allowed'` (reMarkable's pairing: only where you allow it first, off by default); absent, it stays on its
+  computer.
+- **Sharing** (`shared-credentials.ts`): *Use on all my computers* seals what this computer keeps into your store;
+  each computer of yours with the key takes it as its own (`adopt`: nothing asked of the source, which libraries are
+  on here kept), marked as the store's; a new key or pairing given where it is shared is sealed again; one removed,
+  or turned off, is taken out, and the computers that took it forget it, the one it was turned off on keeping it.
+  Taken in as each workspace opens and as your settings change, here or from another computer. A computer without the
+  key, where the store holds what another sealed, offers none, and says to take your identity from that computer again.
+- **Settings › Components**: beside a key, *Use on all my computers*; beside reMarkable's pairing, *Allow this
+  reMarkable pairing on all my computers* first, saying why it is off until allowed. `/api/references/share` and
+  `/api/devices/share` (`allow`, `on`); each credential's `sharing` in `/api/references` and `/api/devices`.
+- **The proof** (`shared-credentials.test.ts`): sealed with one key and opened by it alone; kept apart from your
+  settings; a key shared from one computer, taken by another once it has the key, followed as it changes, forgotten
+  where it is turned off and kept where it was; a pairing taken only once allowed, and none whose component keeps it
+  on one computer; nothing offered where your settings are not kept; the key carried in the identity's line.

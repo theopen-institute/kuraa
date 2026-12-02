@@ -88,6 +88,9 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
   return {
     id: 'remarkable',
     label: 'reMarkable',
+    // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
+    // it travels only where its person allows it first (0206: one computer for now, to be tried).
+    travels: 'if-allowed',
     description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
     pairing: {
       label: 'One-time code',

@@ -111,6 +111,7 @@ Kuraa does not know (a newer one's) are kept and merged the same way.
   the device and apply over yours.
 - **Credentials** (a reference library's key, a device's pairing): kept by each host for its person, as
   now. Whether they ever go in the store is step 4 ([0206](0206-credentials-and-the-version-timing.md)).
+  *Since 0206:* one you choose to share goes in it **sealed**, with a key only your own computers have.
 
 ### The page reads and writes You through its host
 

@@ -35,7 +35,10 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    lines first; renames by the same content under a new name, not git's guess by likeness; which git, no matter.
 //    A change kept out (0066) is not carried to where the other side moved the file (followRenames). Of types of the
 //    same priority for a file, the first by id merges it, not the first registered; the signature names every type.
-export const MERGE_VERSION = 8;
+// 9: a conflict keeps what both started from (0247; lines: git's diff3 style; documents: an original in the
+//    conflict block; YAML: a comment); a block one side moved and the other changed is changed where it was moved
+//    to; prose rewrapped on one side merges by its words with words changed on the other.
+export const MERGE_VERSION = 9;
 
 /**
  * How this device merges, as a short text devices compare: the merge version,

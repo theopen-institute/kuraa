@@ -5,6 +5,11 @@
 // reports a conflict where both changed the same part differently. Which side
 // is "a" and which "b" matters only for the order of a conflict's two versions:
 // callers that need the same result everywhere put the sides in a fixed order.
+//
+// Kuraa's own, not a library's (0247): node-diff3, measured over Kuraa's 591
+// merges, matched repeated lines (a brace, a blank line, a table's bars)
+// otherwise, and kept conflicts in five files this merged cleanly, two of them
+// as the people who merged them did.
 
 /** A stretch of the merged sequence: settled, or the two versions of a conflict (and their base). */
 export type MergeChunk<T> = { ok: T[] } | { conflict: { base: T[]; a: T[]; b: T[] } };
@@ -97,12 +102,81 @@ function myers(n: number, m: number, eq: (i: number, j: number) => boolean, matc
   }
 }
 
-const same = <T>(x: readonly T[], y: readonly T[], eq: (x: T, y: T) => boolean) => x.length === y.length && x.every((v, i) => eq(v, y[i]!));
+/** How a merge tells items apart: by a key (a string or number), equal keys the same item. */
+export type MergeKey<T> = (x: T) => unknown;
+const itself = <T>(x: T): unknown => x;
 
-/** Merge two versions of `base`, chunk by chunk (diff3). */
-export function diff3<T>(base: readonly T[], a: readonly T[], b: readonly T[], eq: (x: T, y: T) => boolean = Object.is): MergeChunk<T>[] {
-  const ma = matches(base, a, eq);
-  const mb = matches(base, b, eq);
+/** For each item of `base`, the index of the item it is matched with in `other`, or -1, by key: as a merge matches them. */
+export function matchesBy<T>(base: readonly T[], other: readonly T[], key: MergeKey<T> = itself): Int32Array {
+  return Int32Array.from(matches(base.map(key), other.map(key), Object.is));
+}
+
+/** A stretch of `base` that `other` replaced: where in each it starts, and how long it is in each. */
+export interface MergeHunk { base: [start: number, length: number]; other: [start: number, length: number] }
+
+/** The stretches `other` changed of `base`, in order, by the merge's matching (`matchesBy`). */
+export function hunksBy<T>(base: readonly T[], other: readonly T[], key: MergeKey<T> = itself): MergeHunk[] {
+  const m = matchesBy(base, other, key);
+  const out: MergeHunk[] = [];
+  let io = 0;
+  let ix = 0;
+  for (let i = 0; i <= base.length; i++) {
+    if (i < base.length && m[i]! < 0) continue;
+    const j = i < base.length ? m[i]! : other.length;
+    if (i > io || j > ix) out.push({ base: [io, i - io], other: [ix, j - ix] });
+    io = i + 1;
+    ix = j + 1;
+  }
+  return out;
+}
+
+/**
+ * A stretch of a three-way merge, by where it is in each version: unchanged on
+ * both sides (`same`), or changed on one or both, to be settled.
+ */
+interface Region { same: boolean; o: [number, number]; a: [number, number]; b: [number, number] }
+
+/** The stretches of a merge (diff3): runs both sides left as they were, and what lies between them. */
+function regions<T>(base: readonly T[], a: readonly T[], b: readonly T[], key: MergeKey<T>): Region[] {
+  const ma = matchesBy(base, a, key);
+  const mb = matchesBy(base, b, key);
+  const out: Region[] = [];
+  let io = 0;
+  let ia = 0;
+  let ib = 0;
+  for (;;) {
+    let i = io;
+    while (i < base.length && !(ma[i]! >= ia && mb[i]! >= ib)) i++;
+    if (i === base.length) {
+      if (io < base.length || ia < a.length || ib < b.length) out.push({ same: false, o: [io, base.length], a: [ia, a.length], b: [ib, b.length] });
+      break;
+    }
+    if (i > io || ma[i]! > ia || mb[i]! > ib) out.push({ same: false, o: [io, i], a: [ia, ma[i]!], b: [ib, mb[i]!] });
+    let j = i;
+    while (j < base.length && ma[j] === ma[i]! + (j - i) && mb[j] === mb[i]! + (j - i)) j++;
+    out.push({ same: true, o: [i, j], a: [ma[i]!, ma[i]! + (j - i)], b: [mb[i]!, mb[i]! + (j - i)] });
+    ia = ma[i]! + (j - i);
+    ib = mb[i]! + (j - i);
+    io = j;
+  }
+  return out;
+}
+
+/** Which version a changed stretch settles to: the one side that changed it, either where both came to the same; or none. */
+function settled<T>(o: readonly T[], x: readonly T[], y: readonly T[], key: MergeKey<T>): 'a' | 'b' | null {
+  const same = (p: readonly T[], q: readonly T[]) => p.length === q.length && p.every((v, i) => key(v) === key(q[i]!));
+  if (same(x, o)) return 'b';
+  if (same(y, o) || same(x, y)) return 'a';
+  return null;
+}
+
+/**
+ * Merge two versions of `base`, chunk by chunk (diff3), items told apart by
+ * `key`. Changes that touch, with nothing unchanged between them, are one
+ * conflict, as git has them; a conflict where both sides came to the same is
+ * no conflict.
+ */
+export function diff3<T>(base: readonly T[], a: readonly T[], b: readonly T[], key: MergeKey<T> = itself): MergeChunk<T>[] {
   const out: MergeChunk<T>[] = [];
   const push = (items: T[]) => {
     if (!items.length) return;
@@ -111,29 +185,17 @@ export function diff3<T>(base: readonly T[], a: readonly T[], b: readonly T[], e
     if (last && 'ok' in last) for (const x of items) last.ok.push(x);
     else out.push({ ok: items });
   };
-  const settle = (o: T[], x: T[], y: T[]) => {
-    if (same(x, o, eq)) push(y);
-    else if (same(y, o, eq)) push(x);
-    else if (same(x, y, eq)) push(x);
-    else out.push({ conflict: { base: o, a: x, b: y } });
-  };
-  let io = 0;
-  let ia = 0;
-  let ib = 0;
-  for (;;) {
-    let i = io;
-    while (i < base.length && !(ma[i]! >= ia && mb[i]! >= ib)) i++;
-    if (i === base.length) {
-      settle(base.slice(io), a.slice(ia), b.slice(ib));
-      break;
+  for (const r of regions(base, a, b, key)) {
+    const o = base.slice(...r.o);
+    if (r.same) {
+      push(o);
+      continue;
     }
-    if (i > io || ma[i]! > ia || mb[i]! > ib) settle(base.slice(io, i), a.slice(ia, ma[i]), b.slice(ib, mb[i]));
-    let j = i;
-    while (j < base.length && ma[j] === ma[i]! + (j - i) && mb[j] === mb[i]! + (j - i)) j++;
-    push(base.slice(i, j));
-    ia = ma[i]! + (j - i);
-    ib = mb[i]! + (j - i);
-    io = j;
+    const x = a.slice(...r.a);
+    const y = b.slice(...r.b);
+    const side = settled(o, x, y, key);
+    if (side) push(side === 'a' ? x : y);
+    else out.push({ conflict: { base: o, a: x, b: y } });
   }
   return out;
 }
@@ -156,9 +218,13 @@ const splitLines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 
 const label = (s: MergeSide) => (s.commit ? `${s.by} (${s.commit.slice(0, 7)})` : s.by);
 
+/** How a conflict names what both versions started from. */
+export const ORIGINAL = 'original';
+
 /**
  * Merge text line by line, as git does: a conflict keeps both versions between
- * markers (<<<<<<< ======= >>>>>>>), for files people read as code.
+ * markers, for files people read as code, and what both started from between
+ * them, as git's diff3 style has it (<<<<<<< ||||||| ======= >>>>>>>).
  */
 export function mergeLines(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): MergeResult {
   let conflicts = 0;
@@ -180,7 +246,8 @@ export function mergeLines(base: string, a: string, b: string, sides: [MergeSide
     if ('ok' in chunk) text += join(chunk.ok);
     else {
       conflicts++;
-      text += `${text && !text.endsWith('\n') ? '\n' : ''}<<<<<<< ${label(sides[0])}\n${ensureEol(join(chunk.conflict.a))}=======\n${ensureEol(join(chunk.conflict.b))}>>>>>>> ${label(sides[1])}\n`;
+      const { a: x, base: o, b: y } = chunk.conflict;
+      text += `${text && !text.endsWith('\n') ? '\n' : ''}<<<<<<< ${label(sides[0])}\n${ensureEol(join(x))}||||||| ${ORIGINAL}\n${ensureEol(join(o))}=======\n${ensureEol(join(y))}>>>>>>> ${label(sides[1])}\n`;
     }
   }
   return { text, conflicts };
@@ -214,12 +281,46 @@ const TOKEN = new RegExp(String.raw`^\s+|[${UNSPACED}](?:[${STACK}]\p{L}|\p{M})*
  */
 export const wordTokens = (text: string): string[] => text.match(TOKEN) ?? [];
 
+/**
+ * A word with the space after it as one space, a blank line (a paragraph's end)
+ * as one: prose rewrapped (its line breaks moved) is the same words, and no word
+ * is matched across a paragraph's end.
+ */
+const loose = (token: string): string => token.replace(/\s+$/u, (sp) => (/\n[^\S\n]*\n/u.test(sp) ? '\n\n' : ' '));
+
+export interface WordMergeOptions {
+  /**
+   * Prose, where the space between words is only a space: a line break or two
+   * spaces count as one, so text rewrapped on one side (its line breaks moved,
+   * hard-wrapped Markdown) merges with words changed on the other, not as a
+   * conflict. Each space is that of the side that changed it (the first side's
+   * where both did), each changed word comes with its own.
+   */
+  looseSpaces?: boolean;
+}
+
 /** Merge text word by word; null if both sides changed the same words differently. */
-export function mergeWords(base: string, a: string, b: string): string | null {
+export function mergeWords(base: string, a: string, b: string, options: WordMergeOptions = {}): string | null {
+  const o = wordTokens(base);
+  const x = wordTokens(a);
+  const y = wordTokens(b);
+  const key = options.looseSpaces ? loose : itself;
   let out = '';
-  for (const chunk of diff3(wordTokens(base), wordTokens(a), wordTokens(b))) {
-    if ('conflict' in chunk) return null;
-    out += chunk.ok.join('');
+  for (const r of regions(o, x, y, key)) {
+    if (r.same) {
+      // Words neither side changed, each with its space from the side that changed that (the first's where both did).
+      for (let k = 0; k < r.o[1] - r.o[0]; k++) {
+        const t = o[r.o[0] + k]!;
+        const fromA = x[r.a[0] + k]!;
+        out += fromA !== t ? fromA : y[r.b[0] + k]!;
+      }
+      continue;
+    }
+    const xs = x.slice(...r.a);
+    const ys = y.slice(...r.b);
+    const side = settled(o.slice(...r.o), xs, ys, key);
+    if (!side) return null;
+    out += (side === 'a' ? xs : ys).join('');
   }
   return out;
 }

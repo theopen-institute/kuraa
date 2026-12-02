@@ -55,6 +55,13 @@ export const MAX_LIVE_BYTES = 8 * 1024 * 1024;
 /** The most runs of a device kept as they came, until a commit of its holds them. */
 const MAX_LIVE_RUNS = 500;
 /**
+ * The most what came from a device as it happened may take here, in bytes as sent (its runs under way and finished):
+ * what its next commit can hold (MAX_SHARED_BYTES). Its runs come as they finish and go once a commit of its holds
+ * them, a few seconds later (publish), so a device keeps far less than this; past it, its oldest are let go of, as
+ * past MAX_LIVE_RUNS, and come with its commit.
+ */
+const MAX_LIVE_TOTAL = MAX_SHARED_BYTES;
+/**
  * A run that came as it happened, and finished this long before a commit of
  * its device that does not hold it, is gone there (cleared, or left out), in
  * ms. A run that finished just before is not: the commit may have been made
@@ -65,6 +72,11 @@ const LIVE_SLACK_MS = 2000;
 const MAX_HIDDEN = 2000;
 /** The largest run read from another device, in bytes (without its plots). */
 const MAX_RUN_BYTES = 32 * 1024 * 1024;
+/**
+ * The most a device's outputs commit may hold in all, in bytes: what it publishes (runs and plots, MAX_SHARED_BYTES),
+ * and its hidden.json beside them (at most MAX_HIDDEN ids of 64 characters, some 130 KiB).
+ */
+const MAX_COMMIT_BYTES = MAX_SHARED_BYTES + 1024 * 1024;
 
 const ID = /^[\w-]{1,64}$/;
 const KEY = /^[0-9a-f]{64}$/;
@@ -104,6 +116,8 @@ interface Live {
   gone: Set<string>;
   /** Other devices' runs cleared there, not yet in its last commit. */
   hidden: Set<string>;
+  /** What each run kept (under way or finished) took as sent, in bytes, by id: at most MAX_LIVE_TOTAL in all. */
+  sizes: Map<string, number>;
 }
 
 /** A run of another device shown here, and whose it is. */
@@ -345,8 +359,18 @@ export class SharedOutputs {
 
   private liveOf(key: string): Live {
     let l = this.live.get(key);
-    if (!l) this.live.set(key, (l = { runs: new Map(), pending: new Map(), gone: new Set(), hidden: new Set() }));
+    if (!l) this.live.set(key, (l = { runs: new Map(), pending: new Map(), gone: new Set(), hidden: new Set(), sizes: new Map() }));
     return l;
+  }
+
+  /** What a device's runs kept as they came take now, in bytes as sent; the sizes of those let go of, forgotten. */
+  private liveBytes(live: Live): number {
+    let n = 0;
+    for (const [id, bytes] of live.sizes) {
+      if (live.runs.has(id) || live.pending.has(id)) n += bytes;
+      else live.sizes.delete(id);
+    }
+    return n;
   }
 
   /** Something a connected device sent as it happened, about its own runs: the link proves which device. */
@@ -358,6 +382,10 @@ export class SharedOutputs {
     if (from === this.d.myKey || !KEY.test(from)) return;
     const members = new Map((await this.d.members()).map((m) => [m.key, m.name]));
     if (!members.has(from)) return;
+    // No larger than a device of this kuraa sends one (liveRun): a larger one was not checked by its sender, and
+    // could be any size the connection carries (0225: 500 runs of 16 MiB kept).
+    const size = data.reduce((n, b) => n + (Buffer.isBuffer(b) ? b.length : 0), 0) + Buffer.byteLength(JSON.stringify(meta) ?? '');
+    if (size > MAX_LIVE_BYTES) return;
     const name = members.get(from)!;
     const live = this.liveOf(from);
     const before = this.visible();
@@ -368,9 +396,11 @@ export class SharedOutputs {
       const run = readRun(meta.run, new Map([...plots.keys()].map((k) => [k, k])), LIVE_STATES);
       if (!run) return;
       if (PENDING.has(run.state)) {
-        // As many under way as are kept finished, at the most (0071): a device cannot grow this without end.
-        if (!live.pending.has(run.id) && live.pending.size >= MAX_LIVE_RUNS) return;
-        live.pending.set(run.id, run);
+        // As many under way as are kept finished, at the most (0071), and no more bytes: a device cannot grow this without end.
+        if (!live.pending.has(run.id) && (live.pending.size >= MAX_LIVE_RUNS || this.liveBytes(live) + size > MAX_LIVE_TOTAL)) return;
+        // Its outputs come once it finishes: any sent with it now are not kept (a device of this kuraa sends none).
+        live.pending.set(run.id, { ...run, outputs: [] });
+        live.sizes.set(run.id, size);
         this.d.changed(run.path, [{ ...run, outputs: [], device: name }], []);
         return;
       }
@@ -385,8 +415,10 @@ export class SharedOutputs {
         return { ...image, data: plots.get(blob)!.toString('base64') };
       });
       live.runs.set(run.id, run);
+      live.sizes.set(run.id, size);
       live.gone.delete(run.id);
-      if (live.runs.size > MAX_LIVE_RUNS) {
+      // The oldest let go of past as many runs, or as many bytes, as are kept: they come with the device's commit.
+      while (live.runs.size > MAX_LIVE_RUNS || (live.runs.size > 1 && this.liveBytes(live) > MAX_LIVE_TOTAL)) {
         const oldest = [...live.runs.values()].sort((a, b) => (a.finishedAt ?? a.queuedAt).localeCompare(b.finishedAt ?? b.queuedAt))[0]!;
         live.runs.delete(oldest.id);
       }
@@ -497,10 +529,17 @@ export class SharedOutputs {
         this.passed.set(key, oid);
         continue;
       }
+      let large = false;
       const read = await this.read(key, oid, commit.at, now).catch((e: Error) => {
-        this.d.log(`outputs: could not read ${members.get(key)}’s: ${e.message}`);
+        large = e instanceof TooLarge;
+        if (!large || this.passed.get(key) !== oid) this.d.log(`outputs: could not read ${members.get(key)}’s: ${e.message}`);
         return null;
       });
+      // More than a device publishes: not taken for good, nor fetched again to be judged (failed).
+      if (large) {
+        this.passed.set(key, oid);
+        continue;
+      }
       if (!read) {
         this.failed.set(key, oid);
         continue;
@@ -580,6 +619,10 @@ export class SharedOutputs {
       const sha = /^images\/([0-9a-f]{64})$/.exec(f.path)?.[1];
       if (sha && SHA256.test(sha)) images.set(sha, f.oid);
     }
+    // More than a device of this kuraa publishes (publishOnce): refused before any of it is read, as each run up to
+    // MAX_RUN_BYTES, any number of them, would be read at once, here and at every start (0225).
+    const total = files.reduce((n, f) => n + f.size, 0);
+    if (total > MAX_COMMIT_BYTES) throw new TooLarge(`its outputs commit holds ${Math.round(total / 1024 ** 2)} MiB, more than a device publishes`);
     const wanted = files.filter((f) => f.size <= MAX_RUN_BYTES && (f.path === 'hidden.json' || /^runs\/[0-9a-f]{40}\/[\w-]{1,64}\.json$/.test(f.path)));
     const blobs = await readObjects(this.d.git, wanted.filter((f) => !prev?.byBlob.has(f.oid)).map((f) => f.oid));
     const runs = new Map<string, RunRecord[]>();
@@ -742,6 +785,9 @@ export function liveRun(run: RunRecord): OutputsFrame | null {
   bytes += Buffer.byteLength(JSON.stringify(meta));
   return bytes > MAX_LIVE_BYTES ? null : { meta, data };
 }
+
+/** A device's outputs commit holding more than a device publishes (read): not taken. */
+class TooLarge extends Error {}
 
 /** The outputs refs a repository has: device key → commit. */
 export async function outputRefs(git: Git): Promise<Record<string, string>> {

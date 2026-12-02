@@ -358,6 +358,56 @@ describe('run outputs as they happen (0062)', () => {
     expect(a.sent).toEqual([]);
   });
 
+  // The audit of 2026-12: a run as it happened was bounded by its sender alone, and a device's kept so only by their
+  // number: 500 frames of 16 MiB from one member, some 8 GB, were all kept.
+  it('keep no more of a device’s than it could publish, and no run larger than one is sent', async () => {
+    const [a, b, c] = [device('a'), device('b'), device('c')];
+    connect(a, b, c);
+    // Larger than a device of this kuraa sends one: not taken.
+    await b.out.receive(a.key, { meta: { op: 'run', run: run('huge', 'x', { outputs: [{ type: 'text', text: 'x'.repeat(MAX_LIVE_BYTES) }] }) }, data: [] });
+    expect(await b.out.runs(DOC)).toEqual([]);
+    // Many just under it, each newer: no more than a commit of its holds is kept, the newest.
+    const text = 'x'.repeat(MAX_LIVE_BYTES - 4096);
+    const at = (i: number) => new Date(Date.UTC(2026, 10, 20, 10, 0, i)).toISOString();
+    for (let i = 0; i < 20; i++) await b.out.receive(a.key, { meta: { op: 'run', run: run(`r${i}`, `c${i}`, { outputs: [{ type: 'text', text }], finishedAt: at(i) }) }, data: [] });
+    const kept = (await b.out.runs(DOC)).map((r) => r.id);
+    expect(kept.length * MAX_LIVE_BYTES).toBeLessThanOrEqual(MAX_SHARED_BYTES + MAX_LIVE_BYTES);
+    expect(kept.length).toBeGreaterThan(1);
+    expect(kept).toContain('r19');
+    expect(kept).not.toContain('r0');
+    // Runs under way: none past those bytes either, and none keeps outputs (they come once it finishes).
+    const long = 'p'.repeat(1024 * 1024);
+    for (let i = 0; i < 100; i++) await c.out.receive(a.key, { meta: { op: 'run', run: run(`q${i}`, `c${i}`, { path: `${long}${i}`, state: 'running', finishedAt: null }) }, data: [] });
+    const under = (await Promise.all(Array.from({ length: 100 }, (_, i) => c.out.pending(`${long}${i}`)))).flat();
+    expect(under.length).toBeGreaterThan(0);
+    expect(under.length).toBeLessThan(64);
+    expect(under.every((r) => r.outputs.length === 0)).toBe(true);
+  });
+
+  // The audit of 2026-12: each run of a commit was read up to 32 MiB, any number of them, in one go, at each adopt and
+  // every start: a commit of a few compressible ones made every device read gigabytes.
+  it('take no outputs commit holding more than a device publishes, reading none of it, and not fetch it again', async () => {
+    const [a, b] = [device('a'), device('b')];
+    // Its signing key not said: taken from the device itself, as for one that has not said it (adopt).
+    connectWith({ signerOf: async () => null }, a, b);
+    const docDir = createHash('sha1').update(DOC).digest('hex');
+    const index = join(a.dir, '.git', 'outputs-index');
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    for (let i = 0; i < 3; i++) {
+      const json = JSON.stringify(run(`big${i}`, `c${i}`, { outputs: [{ type: 'text', text: 'x'.repeat(25 * 1024 * 1024) }] }));
+      const oid = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: a.dir, input: json, encoding: 'utf8', env }).trim();
+      execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${oid},runs/${docDir}/big${i}.json`], { cwd: a.dir, env });
+    }
+    const tree = execFileSync('git', ['write-tree'], { cwd: a.dir, encoding: 'utf8', env }).trim();
+    const oid = execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.org', 'commit-tree', tree, '-m', 'Outputs'], { cwd: a.dir, encoding: 'utf8' }).trim();
+    git(a.dir, 'update-ref', `${OUTPUTS}${a.key}`, oid);
+    await b.out.start();
+    fetchInto(b, a);
+    await b.out.adopt('peer', a.key);
+    expect(await b.out.runs(DOC)).toEqual([]);
+    expect(await b.out.lacks({ [a.key]: oid })).toBe(false);
+  });
+
   it('publish soon after a first change, and then no sooner than a gap after the last', async () => {
     const [a] = [device('a')];
     connectWith({ publishMs: 20, gapMs: 400 }, a);

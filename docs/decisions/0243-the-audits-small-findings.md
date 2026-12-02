@@ -41,8 +41,9 @@ has a test that fails without its fix.
 
 
 
-- **No full update older than what runs.** The version `latest.json` says is not signed; the files are, and their
-  signature names the file, which a release names by its version. Whoever controls `latest.json` could offer an older
+- **No full update older than what runs.** The version `latest.json` says is not signed; the files are, with a comment
+  that says the version (Tauri's bundler, for Windows and Linux: `version:`) or names the file, which a release names
+  by its version (`tauri signer sign`, for the Mac's). v0.19.3's published files pass the check. Whoever controls `latest.json` could offer an older
   release's signed files as a newer version, and the app would go back to it. Now a full update is taken only where
   its signature names the version said, and that version is newer than both the app and any code it downloaded since.
   The owner's choice: a release that goes back ships as a new, higher version.

@@ -55,7 +55,7 @@ import type { PeerOptions } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
-import { decodeLink } from './peers/identity.js';
+import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';

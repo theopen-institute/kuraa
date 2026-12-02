@@ -1297,6 +1297,40 @@ describe('what a device says to whoever connects', () => {
     await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bo.md', content: '# From Bo\n' }) });
     await until(() => existsSync(join(dirA, 'from-bo.md')), 20_000, 'Bo’s file on Ada’s device');
   }, 90_000);
+
+  // The audit of 2026-12: each hello a stranger sent in the moment before its link closed was heard, and each turned
+  // away again (tens of thousands of them, as fast as they came).
+  it('hears one hello from a device turned away, however many it sends', async () => {
+    const port = await freePort();
+    const a = await start(repo(), { net: { peerPort: port, publicAddress: '127.0.0.1' } });
+    const { device } = await a.host.peers!.status();
+    const said: ControlMessage[] = [];
+    const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
+    link.onMessage((m) => said.push(m));
+    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
+    const hello = { type: 'hello', workspace: 'ff'.repeat(16), forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL } as ControlMessage;
+    for (let i = 0; i < 20_000; i++) link.send(hello);
+    await until(() => link.closed, 10_000, 'the stranger let go of');
+    expect(said.filter((m) => m.type === 'bye')).toHaveLength(1);
+  });
+
+  // The audit of 2026-12: a want saying it holds nothing was answered with every record, each time it was sent.
+  it('answers a device asking for records again and again a few times at once, then the rest together, once', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    const ws = (await node.identity.workspace())!.id;
+    const sent: ControlMessage[] = [];
+    const link = { key: 'b'.repeat(64), accepted: true, closed: false, said: Promise.resolve(), hello: { workspace: ws }, send: (m: ControlMessage) => sent.push(m), queue: (fn: () => Promise<void>) => void fn() };
+    const message = (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m);
+    const records = () => sent.filter((m) => m.type === 'records').length;
+    await Promise.all(Array.from({ length: 50 }, () => message({ type: 'want', have: [] })));
+    expect(records()).toBe(8);
+    expect((sent.find((m) => m.type === 'records') as { records: unknown[] }).records.length).toBeGreaterThan(0);
+    // What it asked meanwhile, answered once, in a moment.
+    await until(() => records() === 9, 5000, 'the rest answered');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(records()).toBe(9);
+  });
 });
 
 describe('finding each other, and what it costs (0050)', () => {

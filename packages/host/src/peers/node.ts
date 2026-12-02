@@ -243,6 +243,26 @@ export function digestOf(records: MemberRecord[]): string {
 const MAX_RECORDS = 5000;
 const MAX_HAVE = 100_000;
 
+/**
+ * Asking for records (want), or for policy operations (ops), has this device read every record it holds and send
+ * what is asked; a hello saying other records than it holds has it ask in turn, listing all it holds (gossip). A
+ * device asks a few times as it connects and after a change to the members; one asking again and again (a want
+ * saying it holds nothing, answered with every record each time) would have this one do it without end (0225). So a
+ * link's are answered at once ASKS_AT_ONCE at a time, then one each ASK_MS, what it asks meanwhile put together and
+ * answered then: nothing asked is left unanswered, only answered once for many.
+ */
+const ASKS_AT_ONCE = 8;
+const ASK_MS = 1000;
+/** The most policy operations a link's asks put together wait for (each ops message asks for 100 at the most). */
+const MAX_OPS_WAITING = 1000;
+
+/**
+ * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
+ * before its link closed): its first, the one with what shows it is in (prove), and what it says again as it learns
+ * more meanwhile, twice over. Past them, the link is closed.
+ */
+const MAX_HELLOS_WAITING = 8;
+
 /** How often a device not known to be in has the records it shows weighed, at most, and how many devices' a minute (node.ts, mayWeigh). */
 const PROOF_EACH_MS = 1_000;
 const PROOF_PER_MINUTE = 60;
@@ -337,6 +357,21 @@ export interface NodeEvents {
   out?(why: string): void;
   /** A device does not hold these policy operations, asked for as its commits name them (gate.ts). */
   unheld?(link: PeerLink, ids: string[]): void;
+}
+
+/** What a link asks (asked): records it lacks, saying which it has (want); operations (ops); this device's asking in turn (gossip). */
+interface Ask {
+  want?: { have: unknown[]; reply: boolean };
+  ops?: string[];
+  gossip?: boolean;
+}
+
+/** What a link asked lately: how many more may be answered at once (one more each ASK_MS), since when, and what waits. */
+interface Asks {
+  tokens: number;
+  at: number;
+  timer: NodeJS.Timeout | null;
+  waiting: Ask & { ops: string[] };
 }
 
 export class PeerNode {
@@ -1498,11 +1533,9 @@ export class PeerNode {
       this.lookAgain();
     });
     this.links.set(key, link);
-    // One message at a time, in the order sent: a room message never overtakes the hello before it.
-    let inbox = Promise.resolve();
-    link.onMessage((m) => {
-      inbox = inbox.then(() => this.message(link, m)).catch((e: Error) => this.o.log(`peers: ${e.message}`));
-    });
+    // One message at a time, in the order sent: a room message never overtakes the hello before it. A device sending
+    // faster than they are taken waits (link.ts, serve).
+    link.serve((m) => this.message(link, m), (e) => this.o.log(`peers: ${e.message}`));
     link.onGit((service, protocol, stream) => this.serveGit(link, service, protocol, stream));
     link.onTunnel((ask, stream) => this.tunnelAsked(link, ask, stream));
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
@@ -1632,7 +1665,17 @@ export class PeerNode {
 
   private async message(link: PeerLink, m: ControlMessage): Promise<void> {
     await link.said;
-    if (m.type === 'hello') return this.hello(link, m);
+    // Told to go (bye): nothing more it says is taken, in the moment before its link closes, but its own bye.
+    if (this.turnedAway.has(link) && m.type !== 'bye') return;
+    if (m.type === 'hello') {
+      // Not let in yet: a few hellos at the most, each heard costing what it does (MAX_HELLOS_WAITING).
+      if (!link.accepted) {
+        const n = (this.hellosWaiting.get(link) ?? 0) + 1;
+        this.hellosWaiting.set(link, n);
+        if (n > MAX_HELLOS_WAITING) return link.close();
+      }
+      return this.hello(link, m);
+    }
     if (m.type === 'welcome') return this.welcomed(link, m);
     // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
     if (m.type === 'bye') {
@@ -1666,10 +1709,10 @@ export class PeerNode {
       }
     }
     else if (m.type === 'ops') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.ids)) await this.answerOps(link, m.ids.slice(0, 100));
+      if (link.hello?.workspace === this.ws.id && Array.isArray(m.ids)) await this.asked(link, { ops: m.ids.slice(0, 100).filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) });
     }
     else if (m.type === 'want') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.have)) await this.answerWant(link, m.have.slice(0, MAX_HAVE), m.reply === true);
+      if (link.hello?.workspace === this.ws.id && Array.isArray(m.have)) await this.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
     }
     else if (m.type === 'also') {
       if (Array.isArray(m.entries)) this.heardAlso(link, m.entries);
@@ -1704,8 +1747,60 @@ export class PeerNode {
     link.send(await this.helloFor(link, null, true));
   }
 
-  /** Links this device said bye on: told nothing more (prove). */
+  /** Links this device said bye on: told nothing more (prove), and nothing more taken from (message). */
   private readonly turnedAway = new WeakSet<PeerLink>();
+  /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
+  private readonly hellosWaiting = new WeakMap<PeerLink, number>();
+  /** What each link has asked lately (want, ops, gossip), and what waits to be answered (asked). */
+  private readonly asks = new WeakMap<PeerLink, Asks>();
+
+  /**
+   * A link asked for records (want) or operations (ops), or said other records than this device holds (gossip):
+   * answered at once if it has asked little lately, or else put together with what it asks meanwhile, and answered
+   * once it may (ASKS_AT_ONCE, ASK_MS), in turn with its messages.
+   */
+  private asked(link: PeerLink, ask: Ask): Promise<void> {
+    const now = Date.now();
+    let a = this.asks.get(link);
+    if (!a) this.asks.set(link, (a = { tokens: ASKS_AT_ONCE, at: now, timer: null, waiting: { ops: [] } }));
+    a.tokens = Math.min(ASKS_AT_ONCE, a.tokens + (now - a.at) / ASK_MS);
+    a.at = now;
+    if (!a.timer && a.tokens >= 1) {
+      a.tokens--;
+      return this.answer(link, ask);
+    }
+    const w = a.waiting;
+    // The latest list of what it holds; asked to ask in turn unless every want put together was itself an answer.
+    if (ask.want) w.want = { have: ask.want.have, reply: (w.want?.reply ?? true) && ask.want.reply };
+    if (ask.ops) w.ops = [...new Set([...w.ops, ...ask.ops])].slice(0, MAX_OPS_WAITING);
+    if (ask.gossip) w.gossip = true;
+    if (!a.timer) {
+      const asks = a;
+      asks.timer = setTimeout(() => {
+        asks.timer = null;
+        const waiting = asks.waiting;
+        asks.waiting = { ops: [] };
+        if (this.closing || link.closed) return;
+        link.queue(() => {
+          const at = Date.now();
+          asks.tokens = Math.max(0, Math.min(ASKS_AT_ONCE, asks.tokens + (at - asks.at) / ASK_MS) - 1);
+          asks.at = at;
+          return this.answer(link, waiting);
+        }, (e) => this.logUnlessClosing(e));
+      }, Math.ceil((1 - a.tokens) * ASK_MS));
+      asks.timer.unref();
+    }
+    return Promise.resolve();
+  }
+
+  /** What a link asked, answered (asked). */
+  private async answer(link: PeerLink, ask: Ask): Promise<void> {
+    // Out of the workspace: only its asking for records answered (message), so it learns it is out.
+    const out = this.removedKeys.has(link.key);
+    if (ask.gossip && !out && link.hello) await this.gossip(link, link.hello);
+    if (ask.want) await this.answerWant(link, ask.want.have, ask.want.reply);
+    if (ask.ops?.length && !out) await this.answerOps(link, ask.ops);
+  }
 
   private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
     // Another version of what devices say: no syncing, and each says why (an older device, which
@@ -1757,7 +1852,7 @@ export class PeerNode {
       link.spaces = readHeads(h.spaces);
       link.outputs = readOutputs(h.outputs);
       if (h.workspace === this.ws.id && this.hintsFrom(link.key)) this.noteHints(link.key, h);
-      if (h.workspace === this.ws.id) await this.gossip(link, h);
+      if (h.workspace === this.ws.id) await this.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
       if (JSON.stringify([link.heads, link.spaces]) !== before) this.events.refs?.(link);
       return;
@@ -1855,7 +1950,7 @@ export class PeerNode {
     link.heads = readHeads(h.heads);
     link.spaces = readHeads(h.spaces);
     link.outputs = readOutputs(h.outputs);
-    if (same) await this.gossip(link, h);
+    if (same) await this.asked(link, { gossip: true });
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
     if (same && this.hintsFrom(link.key)) this.noteHints(link.key, h);

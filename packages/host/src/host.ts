@@ -1,12 +1,11 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
-import { randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
+import { isShownType, mergeLines, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, decodeDoc, encodeDoc, featuresOfState, vectorOf, type ChunkRef, type FeatureView, type PresenceUser, type RoomMessage, type RoomSeed, type RunRecord } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE, LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
@@ -15,15 +14,15 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
-import { HttpError, NotAllowed } from './errors.js';
-import { isFolder, present, readNoFollow, readText, spelledOnDisk, TREE_READ_MOST, unportablePath, writeAtomic } from './files.js';
+import { HttpError } from './errors.js';
+import { isFolder, present, readNoFollow, readText, spelledOnDisk, writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache, type Unsaved } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
-import { readOutput, Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
 import { devicesService } from './devices-service.js';
@@ -32,7 +31,7 @@ import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
 import { createRequestHandler, sameToken } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { conflictsIn, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { AUTOSAVE_TRAILER, describeEdit, oneLine } from './messages.js';
@@ -49,6 +48,9 @@ import { Committer, withTrailers } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { describeOutcome, Integrator } from './integrate.js';
+import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
+import { FileMaking } from './file-making.js';
+import { FileEdits } from './file-edits.js';
 import { clearTimers, fileSeen, handOver, joinSession, leads, leaveSession, moveToSession, newRecord, noteBase, recordKey, roomKey, RoomTable, startSession, stopTimers, takeLead, type PreparedRecord, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
 
@@ -182,9 +184,6 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-/** How many files the file list reads at once. */
-const TREE_READS = 16;
-
 /** How often a room whose file is being renamed or deleted is written and committed while more is typed, before its people are moved on (Host.dropRoom). */
 const CLOSING_TRIES = 3;
 
@@ -276,7 +275,23 @@ export class Host {
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   private watchTimers = new Map<string, NodeJS.Timeout>();
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
-  private readonly factsCache = new Map<string, { stamp: string; title: string | null; conflicts: number; cannotOpen: string | null }>();
+  private readonly factsCache = new Map<string, FileFacts>();
+  /** The workspace's files, as the file list shows them (file-list.ts). */
+  /** The files the app makes (file-making.ts). */
+  private readonly making = new FileMaking(this);
+  /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
+  private readonly edits = new FileEdits(this, {
+    roomHere: (path) => this.roomHere(path),
+    roomAt: (branch, path) => this.records.at(branch, path),
+    current: (rec) => this.current(rec),
+    applyOutside: (rec, text, quiet) => this.applyOutside(rec, text, quiet),
+    applyDoc: (rec, doc, text) => this.applyDoc(rec, doc, text),
+  });
+  private readonly files = new FileList(this, {
+    facts: () => this.factsCache,
+    roomAt: (branch, path) => this.records.at(branch, path),
+    current: (rec) => this.current(rec),
+  });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
   private closed = false;
@@ -2328,197 +2343,59 @@ export class Host {
     this.closeGone(rec, aside);
   }
 
-  // -------------------------------------------------------------------------
-  // The file list
-
-  /**
-   * A file as the file list shows it: its type; for a document, its title (null
-   * if it has none); and how many conflicts it keeps, if any. From its open room
-   * if it has one (the live text), else from the file, read again only when it
-   * has changed. Null if the file is gone.
-   */
-  async treeEntry(path: string, branch: string): Promise<TreeEntry | null> {
-    const abs = join(this.dir, path);
-    let s;
-    try {
-      s = await lstat(abs);
-    } catch {
-      return null;
-    }
-    // A link (git keeps them as they are) is listed, never opened or read.
-    if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
-    const type = this.typeFor(path);
-    // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
-    if (!type) return { path, type: shownTypeFor(this.shown, path)?.id ?? null };
-    const entry: TreeEntry = { path, type: type.id };
-    const facts = (text: string) => ({ title: type.title?.read(text) ?? null, conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
-    let found: { title: string | null; conflicts: number; cannotOpen: string | null };
-    const rec = this.records.at(branch, path);
-    if (rec) found = facts(type.serialize(this.current(rec), rec.previous));
-    else {
-      const stamp = `${s.mtimeMs}:${s.size}:${type.id}`;
-      const hit = this.factsCache.get(path);
-      if (hit?.stamp === stamp) found = hit;
-      // Far larger than a document is (0136): listed, never read for its title or conflicts. Every file a type
-      // claims was read whole, and one too large to be a string (about 512 MB) failed the whole list.
-      else if (s.size > TREE_READ_MOST) found = { title: null, conflicts: 0, cannotOpen: null };
-      else {
-        try {
-          const bytes = await readFile(abs);
-          found = isUtf8(bytes) ? facts(bytes.toString('utf8')) : { title: null, conflicts: 0, cannotOpen: 'Not saved as UTF-8 text: the app cannot edit it without changing its characters' };
-        } catch {
-          // Not read this time (gone meanwhile, held by another program, or not to be read as text): shown plainly, and read again next time.
-          return entry;
-        }
-        this.factsCache.set(path, { stamp, ...found });
-      }
-    }
-    if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
-    if (type.title) entry.title = found.title;
-    if (found.conflicts) entry.conflicts = found.conflicts;
-    return entry;
+  /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
+  listFiles(): Promise<string[]> {
+    return this.files.listFiles();
   }
 
-  /** The file list's entries for these paths (every file listed), a few files read at a time (TREE_READS). */
-  async treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
-    const out: (TreeEntry | null)[] = new Array(paths.length).fill(null);
-    let next = 0;
-    const worker = async () => {
-      while (next < paths.length) {
-        const i = next++;
-        out[i] = await this.treeEntry(paths[i]!, branch);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));
-    // What was remembered of files no longer listed goes (0136: it was kept as long as the host ran).
-    const listed = new Set(paths);
-    for (const p of this.factsCache.keys()) if (!listed.has(p)) this.factsCache.delete(p);
-    return out.filter((e) => e !== null);
+  /** A file as the file list shows it: its type, a document's title and the conflicts it keeps; null if the file is gone. */
+  treeEntry(path: string, branch: string): Promise<TreeEntry | null> {
+    return this.files.treeEntry(path, branch);
   }
 
-  // -------------------------------------------------------------------------
-  // Titles
-
-  /**
-   * Check that a document can take this title: it has titles, the title is not
-   * empty, and its header can be edited. Throws an HttpError (400) if not. `as`:
-   * the path it will have, when a rename makes it another kind of file (a text
-   * file becoming a document, given its first title).
-   */
-  async checkTitle(path: string, title: string, as = path): Promise<void> {
-    const type = this.typeFor(as);
-    if (!type?.title) throw new HttpError(400, `${as} is not a document with a title`);
-    try {
-      type.title.write(await readText(this.resolvePath(path), path), title);
-    } catch (e) {
-      throw new HttpError(400, (e as Error).message);
-    }
+  /** The file list's entries for these paths (every file listed), a few files read at a time. */
+  treeEntries(paths: string[], branch: string): Promise<TreeEntry[]> {
+    return this.files.treeEntries(paths, branch);
   }
 
-  /**
-   * Give a document a new title, on disk and in its open room, if it has one;
-   * people editing it see the change, as anyone's edit. Call inside serial().
-   */
-  /**
-   * Set fields of a document's header (0096: a corkboard's synopsis, an
-   * outline's status), as its type writes them (its `header`, 0123), open or
-   * not: written to the file, and where it is open, the room takes it
-   * (everyone sees it at once). Not committed here.
-   */
-  async setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
-    const header = this.typeFor(path)?.header;
-    if (!header) throw new HttpError(400, `${path} is not a document with a header`);
-    return this.editText(path, (text) => {
-      try {
-        return header.write(text, fields);
-      } catch (e) {
-        throw new HttpError(409, (e as Error).message);
-      }
-    });
+  /** The document a path belongs to, if it does: a feature's companion (0082) or one of the document's own files (0109). */
+  belongsTo(path: string): string | null {
+    return this.files.belongsTo(path);
   }
 
-  /**
-   * Change a document's file as the app does (a header's fields, its title, a citation's bibliography), open or not:
-   * where it is open, its room's edits written first (by the device that writes them), then the file, and the room
-   * takes the change after (takeEdit). `change` gets the text and returns the new text, or the same to change
-   * nothing. Whether it changed. Not committed here.
-   */
-  private async editText(path: string, change: (text: string) => string): Promise<boolean> {
-    const rec = await this.roomHere(path);
-    if (rec) await this.flushNow(rec);
-    const abs = this.resolvePath(path);
-    const text = await readText(abs, path);
-    const next = change(text);
-    if (next === text) return false;
-    await writeAtomic(abs, next);
-    if (rec) await this.takeEdit(rec, next, change);
-    return true;
+  /** A document's own files (0109): those in its `.files` folder this device holds. */
+  filesOfDocument(doc: string): Promise<string[]> {
+    return this.files.filesOfDocument(doc);
   }
 
-  /**
-   * A change the app made to an open document's file (`next`, made by `change` from the file's text) taken into its
-   * room, made to the room's text as it is now. Where that is not the file's (a room another device leads (0077),
-   * holding others' edits not yet committed, which this device's file has not; anywhere, edits a moment before they
-   * are said to the host), the room told the file's new text would take them back, for everyone. Merged as a change
-   * from outside where `change` cannot be made to the room's text.
-   */
-  private async takeEdit(rec: RoomRecord, next: string, change: (text: string) => string): Promise<void> {
-    const live = rec.type.serialize(this.current(rec), rec.previous);
-    if (!rec.dirty && live === rec.previous.text) return this.applyOutside(rec, next, true);
-    let ours: string;
-    try {
-      ours = change(live);
-    } catch {
-      return this.applyOutside(rec, next, true);
-    }
-    fileSeen(rec, next);
-    if (ours !== live) this.applyDoc(rec, rec.type.parse(ours).doc, ours);
-    // The room holds more than the file: written from it by the device that leads it.
-    rec.dirty = true;
-    if (leads(rec)) await this.flushNow(rec);
+  /** Check that a document can take this title; an HttpError (400) if not (file-edits.ts). */
+  checkTitle(path: string, title: string, as = path): Promise<void> {
+    return this.edits.checkTitle(path, title, as);
   }
 
-  /**
-   * Change a file that is there, as setHeader changes a header (0177: the bibliography a citation is put in):
-   * where it is open, its room's edits written first and the room told after. `change` gets the text and
-   * returns the new text, or the same to change nothing. Not committed here.
-   */
-  async changeText(path: string, change: (text: string) => string): Promise<boolean> {
-    return this.editText(path, change);
+  /** Give a document a new title, on disk and in its open room, if it has one. Call inside serial(). */
+  setTitle(path: string, title: string): Promise<void> {
+    return this.edits.setTitle(path, title);
   }
 
-  /**
-   * A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit). Where it is
-   * there, through changeText (its room's edits first, the room told); where it is not and `change` makes it, made in
-   * the space of who reads its folder (0069). Committed with `message`, credited to `by`. Whether it changed.
-   */
-  async editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
-    const rel = this.relPath(path);
-    const why = unportablePath(rel);
-    if (why) throw new HttpError(400, why);
-    if (this.peers && !(await this.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}`);
-    const abs = this.resolvePath(rel);
-    const coAuthors = o.by && o.by.email ? [o.by] : [];
-    if (existsSync(abs)) {
-      return this.serial(async () => {
-        await this.requireWritable();
-        // Its own files first (a linked notebook's drawings), the text after, one commit for both.
-        const files = o.files ? await this.replaceOwnFiles(rel, o.files) : [];
-        const changed = await this.changeText(rel, (text) => change(text) ?? text);
-        if (changed || files.length) await this.commitPaths([rel, ...files], o.message, coAuthors);
-        return changed || files.length > 0;
-      });
-    }
-    const text = change(null);
-    if (text === null) return false;
-    // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
-    const space = this.peers ? await this.peers.spaceForNew(rel) : null;
-    return this.serial(async () => {
-      await this.requireWritable();
-      if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
-      await this.makeFiles([{ path: rel, abs, data: text }], () => (space ? this.commitIntoSpace(space, [rel], o.message, coAuthors) : this.commitPaths([rel], o.message, coAuthors)));
-      return true;
-    });
+  /** Set fields of a document's header (0096), as its type writes them, open or not. Not committed here. */
+  setHeader(path: string, fields: Record<string, unknown>): Promise<boolean> {
+    return this.edits.setHeader(path, fields);
+  }
+
+  /** Change a file that is there, as setHeader changes a header (0177): its room's edits written first, the room told after. */
+  changeText(path: string, change: (text: string) => string): Promise<boolean> {
+    return this.edits.changeText(path, change);
+  }
+
+  /** A workspace file changed as this host's person may change it (0196, step 10: FeatureContext.edit), and committed. */
+  editFile(path: string, change: (text: string | null) => string | null, o: { message: string; by: PresenceUser | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean> {
+    return this.edits.editFile(path, change, o);
+  }
+
+  /** References written again after files moved (0109). Not committed here. Call inside serial(). */
+  rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
+    return this.edits.rewriteReferences(moves, mayChange);
   }
 
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
@@ -2538,110 +2415,29 @@ export class Host {
    */
   readonly coreServices = new Map<string, () => object | null>();
 
-  /**
-   * The document a path belongs to, if it does: a feature's companion (0082,
-   * `p01.md.annotations/@…`) or one of the document's own files (0109,
-   * `p01.md.files/…`). Such files are shown, counted and compiled as part of
-   * their document, not on their own.
-   */
-  belongsTo(path: string): string | null {
-    return this.features.documentOf(path) ?? documentOfFiles(path);
+  /** A document's own files (0109) made these, and those in its folder not among them taken away (file-making.ts). Call inside serial(). */
+  replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
+    return this.making.replaceOwnFiles(doc, files);
   }
 
-  /**
-   * A document's own files (0109) made these, and those in its folder not among them taken away (0191: a linked
-   * notebook's drawings, the notebook's alone): each written whole, only where it differs. The paths changed. Not
-   * committed here. Call inside serial().
-   */
-  async replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
-    const folder = filesFolderOf(doc);
-    const changed: string[] = [];
-    const keep = new Set(files.map((f) => `${folder}/${f.name}`));
-    for (const f of files) {
-      const path = `${folder}/${f.name}`;
-      const abs = this.resolvePath(path);
-      const now = await readFile(abs).catch(() => null);
-      if (now && Buffer.compare(now, Buffer.from(f.data)) === 0) continue;
-      await mkdir(dirname(abs), { recursive: true });
-      await writeAtomic(abs, Buffer.from(f.data));
-      changed.push(path);
-    }
-    for (const path of await this.filesOfDocument(doc)) {
-      if (keep.has(path)) continue;
-      await rm(this.resolvePath(path, { link: 'self' }), { force: true });
-      changed.push(path);
-    }
-    return changed;
+  /** A file converted into Markdown (0116: importing) by a renderer that converts its kind, or a refusal in words. */
+  convertFile(name: string, bytes: Uint8Array, o: { comments?: boolean } = {}): Promise<ConvertedFile> {
+    return this.making.convertFile(name, bytes, o);
+  }
+
+  /** New files, all or none, in one commit for each space they go into (0116: importing). */
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+    return this.making.createFiles(files, o);
+  }
+
+  /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */
+  makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
+    return this.making.makeFiles(files, commit);
   }
 
   /** This host's person: their identity's ID, read now; null where there is none. */
   async personId(): Promise<string | null> {
     return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
-  }
-
-  /** A document's own files (0109): those in its `.files` folder this device holds. */
-  async filesOfDocument(doc: string): Promise<string[]> {
-    const folder = `${filesFolderOf(doc)}/`;
-    return (await this.listFiles()).filter((p) => p.startsWith(folder) && present(this.resolvePath(p, { link: 'self' })));
-  }
-
-  /**
-   * References written again after files moved (0109): in each document that
-   * names a file or folder that moved (`moves`, as moved already), and in each
-   * document that moved itself, whose relative references are written from its
-   * new place. A document open in a room takes the change there too (everyone
-   * sees it at once); a document this person may not change (`mayChange`, asked of
-   * where it was) is left as it is. Not committed here: the caller commits the documents
-   * changed with the move. Call inside serial().
-   */
-  async rewriteReferences(moves: readonly (readonly [string, string])[], mayChange: (path: string) => Promise<boolean> = async () => true): Promise<{ changed: string[]; left: string[] }> {
-    const moved = movedBy(moves);
-    // Where a document was before the move, if it moved itself.
-    const before = (path: string) => movedBy(moves.map(([from, to]) => [to, from] as const))(path) ?? path;
-    const names = moves.map(([from]) => from.slice(from.lastIndexOf('/') + 1));
-    const branch = await this.branchName();
-    const changed: string[] = [];
-    const left: string[] = [];
-    for (const path of await this.listFiles()) {
-      const type = this.typeFor(path);
-      if (!type?.references || this.belongsTo(path)) continue;
-      const abs = this.resolvePath(path, { link: 'self' });
-      if (!present(abs) || lstatSync(abs).isSymbolicLink()) continue;
-      const was = before(path);
-      const rec = this.records.at(branch, path);
-      let text: string;
-      try {
-        if (rec) await this.flushNow(rec);
-        text = await readText(abs, path);
-      } catch {
-        continue;
-      }
-      // Only documents that moved, or whose text names something that did, are read through.
-      if (was === path && !names.some((n) => text.includes(n) || text.includes(encodeURI(n)))) continue;
-      const next = rewriteReferences(text, type.references(text), was, path, moved);
-      if (next === null) continue;
-      if (!(await mayChange(was))) {
-        left.push(path);
-        continue;
-      }
-      await writeAtomic(abs, next);
-      if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
-      changed.push(path);
-    }
-    return { changed, left };
-  }
-
-  async setTitle(path: string, title: string): Promise<void> {
-    const type = this.typeFor(path);
-    if (!type?.title) throw new HttpError(400, `${path} is not a document with a title`);
-    const titled = type.title;
-    await this.editText(path, (text) => {
-      try {
-        return titled.write(text, title);
-      } catch (e) {
-        throw new HttpError(400, (e as Error).message);
-      }
-    });
   }
 
   /**
@@ -2779,162 +2575,11 @@ export class Host {
     return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}) };
   }
 
-  /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds. */
-  async listFiles(): Promise<string[]> {
-    const listed = await this.git.files({ others: true });
-    const spaced = this.spaces.entries().map(([p]) => p).filter((p) => existsSync(join(this.dir, p)));
-    return [...new Set([...listed, ...spaced])].sort();
-  }
-
   /** Whether an edit from another device (`via>origin`, or the device itself) was made on one of this host's person's devices. */
   private ownDevice(peer: string): boolean {
     const [via, origin] = peer.split('>');
     const me = this.features.person();
     return !!me && !!this.peers && this.peers.node.personOfDevice(origin || via || '') === me;
-  }
-
-  /**
-   * A file converted into Markdown (0116: importing) by a renderer that
-   * converts its kind (pandoc.wasm: Word, RTF, …), in a scratch folder of its
-   * own, given nothing of the workspace: the Markdown, and the media it held,
-   * by the names the Markdown gives them. A refusal, in words, where nothing
-   * here converts it or it could not be read.
-   */
-  async convertFile(name: string, bytes: Uint8Array, o: { comments?: boolean } = {}): Promise<ConvertedFile> {
-    const ext = extname(name).toLowerCase();
-    const renderer = this.runner.converterFor(ext);
-    if (!renderer?.convert) return { ok: false, message: `${basename(name)}: nothing here converts ${ext || 'files of this kind'}.` };
-    const scratch = join(await this.git.gitDir(), 'kuraa', 'run', 'convert', randomBytes(8).toString('hex'));
-    await mkdir(scratch, { recursive: true });
-    try {
-      const input = join(scratch, `in${ext}`);
-      await writeFileAsync(input, bytes);
-      const r = await renderer.convert({
-        scratch, workspace: this.dir, read: async () => null, timeLimitMs: this.runner.renderTimeLimitMs, signal: new AbortController().signal,
-        log: (m) => this.log(`${renderer.id} convert: ${m}`), status: () => {},
-      }, { input, ...(o.comments ? { comments: true } : {}) });
-      if (!r.ok || r.markdown === undefined) return { ok: false, message: `${basename(name)}: ${r.message}` };
-      const media: { name: string; bytes: Buffer }[] = [];
-      for (const m of r.media ?? []) {
-        const got = await readOutput(scratch, m.file);
-        if (got) media.push({ name: m.name, bytes: got });
-      }
-      return { ok: true, markdown: r.markdown, media, ...(r.comments ? { comments: r.comments } : {}) };
-    } finally {
-      await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
-    }
-  }
-
-  /**
-   * New files, all or none, in one commit for each space they go into (0116:
-   * importing): documents, folders' orders, images and other files. Each must
-   * be new (nothing overwritten), portable, and somewhere this host's person
-   * may write; an image is kept without its details (0108: cleanImage), and
-   * one whose details could not be found is left out, said in `skipped`.
-   */
-  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
-    if (!files.length) return { created: [], skipped: [] };
-    const seen = new Set<string>();
-    const ready: { path: string; abs: string; data: string | Uint8Array }[] = [];
-    const skipped: { path: string; why: string }[] = [];
-    for (const f of files) {
-      const path = this.relPath(f.path);
-      const why = unportablePath(path);
-      if (why) throw new HttpError(400, why);
-      if (seen.has(path.toLowerCase())) throw new HttpError(400, `${path} is named twice`);
-      seen.add(path.toLowerCase());
-      const abs = this.resolvePath(path);
-      if (existsSync(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
-      if (this.peers && !(await this.peers.access(path)).canWrite) throw new HttpError(403, `You may not add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
-      let data: string | Uint8Array = f.text ?? f.bytes ?? '';
-      if (f.bytes && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
-        const clean = cleanImage(f.bytes);
-        if (!clean) {
-          skipped.push({ path, why: 'an image whose details could not be found (it may be damaged)' });
-          continue;
-        }
-        data = clean.bytes;
-      }
-      ready.push({ path, abs, data });
-    }
-    // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
-    const bySpace = new Map<string | null, string[]>();
-    for (const f of ready) {
-      const space = this.peers ? await this.peers.spaceForNew(f.path) : null;
-      bySpace.set(space, [...(bySpace.get(space) ?? []), f.path]);
-    }
-    const by = o.by && o.by.email ? [o.by] : [];
-    await this.serial(async () => {
-      await this.requireWritable();
-      await this.makeFiles(ready, async (committed) => {
-        for (const [space, paths] of bySpace) {
-          if (space) await this.commitIntoSpace(space, paths, o.message, by);
-          else await this.commitPaths(paths, o.message, by);
-          committed(paths);
-        }
-      });
-    });
-    this.filesChanged(ready.map((f) => f.path), { rooms: true });
-    return { created: ready.map((f) => f.path), skipped };
-  }
-
-  /**
-   * New files written and committed (`commit`), or none of them left (0136): each whole or not at all
-   * (writeAtomic), and none where something is already; if one cannot be written, or the commit fails
-   * (another program holds git), those written are taken away again, with the folders made for them
-   * and what was staged of them. A file left written and uncommitted was nobody's to commit later,
-   * and its name was taken ("File exists") when it was asked for again. Call inside serial().
-   */
-  async makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
-    let written: string[] = [];
-    const folders: string[] = [];
-    // Where they go into several commits (a space's each), those in one already made stay.
-    const committed = (paths: string[]) => {
-      const done = new Set(paths.map((p) => this.resolvePath(p)));
-      written = written.filter((abs) => !done.has(abs));
-    };
-    // A new document's header as the features in use would have it (0182: its id), in its first version.
-    files = files.map((f) => (typeof f.data === 'string' ? { ...f, data: this.withNewFields(f.path, f.data) } : f));
-    try {
-      for (const f of files) {
-        // Asked again here, in the queue: two asked for at once are not both made.
-        if (present(f.abs)) throw new HttpError(409, `${f.path} is there already`);
-        // The folders made for it: the first of them new (as mkdir says), and those under it.
-        const first = await mkdir(dirname(f.abs), { recursive: true });
-        for (let d = dirname(f.abs); first && d.length >= first.length && !folders.includes(d); d = dirname(d)) folders.push(d);
-        await writeAtomic(f.abs, typeof f.data === 'string' ? f.data : Buffer.from(f.data));
-        written.push(f.abs);
-      }
-      return await commit(committed);
-    } catch (e) {
-      for (const abs of written) await rm(abs, { force: true }).catch(() => undefined);
-      // The deepest first; one that something else is in by now stays.
-      for (const d of folders.sort((a, b) => b.length - a.length)) await rmdir(d).catch(() => undefined);
-      // The index as it was, where the commit had staged them.
-      const gone = files.filter((f) => written.includes(f.abs)).map((f) => f.path);
-      if (gone.length) await this.git.stage(gone).catch(() => undefined);
-      throw e;
-    }
-  }
-
-  /**
-   * A new file's text with the header fields features give a document as it is made (0182); as it was for a
-   * file of a type without header fields, where none are given, or where its header cannot be read as fields.
-   */
-  private withNewFields(path: string, text: string): string {
-    const header = this.typeFor(path)?.header;
-    // Only into a header there is (a document made with its title, say): a plain Markdown file (a README) is never
-    // given a header for them, which other places show (GitHub, as a table).
-    const has = header?.read(text);
-    if (!header || !has || !Object.keys(has).length) return text;
-    const fields = this.features.newDocumentFields(path, text);
-    if (!Object.keys(fields).length) return text;
-    try {
-      return header.write(text, fields);
-    } catch (e) {
-      this.log(`could not give the new document ${path} its fields: ${(e as Error).message}`);
-      return text;
-    }
   }
 
   /**
@@ -3030,6 +2675,7 @@ export class Host {
   }
 }
 
+export type { TreeEntry };
 export { blobId, describeOutcome, isHiddenPath, NotBrought, pausedBecause, WaitingForPolicy, type GitState };
 
 /** A room as other devices know it. */
@@ -3046,19 +2692,4 @@ export interface RoomView {
   leading: boolean;
   /** The newest commit whose text it holds. */
   base: string | null;
-}
-
-/** A file as the file list shows it (see Host.treeEntry). */
-export interface TreeEntry {
-  path: string;
-  /** Its document type, or null if no type opens it. */
-  type: string | null;
-  /** Documents only: its title, or null if it has none. */
-  title?: string | null;
-  /** Why the app does not open it, when it is a file a type would open (a link, a file not in UTF-8). Its type is then null. */
-  cannotOpen?: string;
-  /** How many conflicts it keeps, when it keeps any. */
-  conflicts?: number;
-  /** A companion (0082): the document it is kept beside, which the file list shows it with. */
-  of?: string;
 }

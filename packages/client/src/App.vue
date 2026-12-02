@@ -7,7 +7,6 @@ import { browserStorage, otherVersion, type OpenIn } from '@kuraa/feature-kit/cl
 import { workspacePath } from '@kuraa/kernel';
 import type { FileAccess, TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
-import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { saveEditorsOff } from './editor-choices.js';
@@ -25,11 +24,12 @@ import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { useRenames } from './renames.js';
+import { useNewFiles } from './newFiles.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel } from './keys.js';
+import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus } from './types.js';
 import Editor, { type Place } from './Editor.vue';
@@ -498,14 +498,6 @@ const editor = computed(() => paneEditors.get(layout.value.active) ?? null);
 const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
 /** A file to show at its first conflict once open (its count in the file list was clicked). */
 const conflictJump = ref<string | null>(null);
-/** A new document, to open with the cursor in its title. */
-const titleFocus = ref<string | null>(null);
-/** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
-const madeHere = ref(new Set<string>());
-function created(p: string) {
-  madeHere.value = new Set([...madeHere.value, p]);
-  titleFocus.value = p;
-}
 function showConflicts(next: string) {
   select(next);
   view(null);
@@ -825,39 +817,23 @@ function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | nul
   return mount;
 }
 
-/**
- * New documents with no file yet (0097), by path: open in the editor, their
- * room empty, their file made by the host when there is first something in
- * them. One left untouched is never written. Gone from here once the file list
- * has the file.
- */
-const drafts = ref(new Set<string>());
-/** A new document opened (0097), in place of what the active pane shows (0192), the way back kept. */
-function openDraft(p: string) {
-  drafts.value = new Set([...drafts.value, p]);
-  select(p);
-}
-watch(files, (list) => {
-  if (!drafts.value.size) return;
-  const made = new Set(list.map((f) => f.path));
-  const left = [...drafts.value].filter((p) => !made.has(p));
-  if (left.length !== drafts.value.size) drafts.value = new Set(left);
-});
-/** The keys for a new document (0156), the first the one to show: the desktop app's ⌘N (its File menu's), and ⌥⌘N, a browser's. */
-const newDocumentKeys = props.shell.onNewDocument ? [DESKTOP_NEW_DOCUMENT, APP_KEYS.newDocument] : [APP_KEYS.newDocument];
-/** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its title. */
-function newDocument() {
-  void fileActions.value?.create(shownFolderView.value?.folder ?? '');
-}
-/** Nothing open: a blank page, a new document with no file until something is written in it (0097). */
-function blankPage() {
-  if (path.value && drafts.value.has(path.value)) return;
-  void fileActions.value?.create('');
-}
-watch([ready, path, mainView, mainPage, () => fileActions.value], () => {
-  if (ready.value && !path.value && !mainView.value && !mainPage.value && fileActions.value && !editingSettings.value) {
-    void fileActions.value.create('');
-  }
+// New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
+// open; images dropped or chosen, added as files of their own (0209) (newFiles.ts).
+const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickImages, imagesPicked } = useNewFiles({
+  api,
+  shell: props.shell,
+  files,
+  ready,
+  editingSettings,
+  path,
+  mainView,
+  mainPage,
+  fileActions: () => fileActions.value,
+  shownFolder: () => shownFolderView.value?.folder,
+  select: (p) => select(p),
+  refreshTree: () => refreshTree(),
+  notice,
+  person,
 });
 
 /** Open a file (if it is not open), and Settings at its section. */
@@ -867,52 +843,6 @@ function openDocumentSettings(next: string) {
   openSettings('document');
 }
 
-/** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
-const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
-/**
- * Files dropped on the file list from the computer, or chosen by a folder's Add images… (0209): the images asked about as images pasted into a document
- * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
- * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
- * not an image is said, and left: Import brings in documents.
- */
-async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
-  const images = dropped.filter(isImageFile);
-  const others = dropped.filter((f) => !isImageFile(f)).map((f) => f.name);
-  if (others.length) notice.value = { kind: 'warn', text: S.addFiles.notImages(others) };
-  if (!images.length) return [];
-  const asked = api.value;
-  const chosen = await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false });
-  if (!chosen?.length || asked !== api.value) return [];
-  const added: string[] = [];
-  const failed: string[] = [];
-  for (const im of chosen) {
-    try {
-      added.push((await asked.addFolderImage(folder, im.name, im.file, person())).path);
-    } catch (e) {
-      failed.push(S.addFiles.failed(im.name, e instanceof Error ? e.message : String(e)));
-    }
-  }
-  if (asked !== api.value) return added;
-  if (added.length) await refreshTree();
-  if (added[0]) select(added[0]);
-  if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
-  return added;
-}
-
-/** Images chosen in the system's dialog, from a folder's menu (Add images…): added to it as dropped ones are. */
-const imagesPicker = useTemplateRef<HTMLInputElement>('imagesPicker');
-let imagesFolder = '';
-function pickImages(folder: string) {
-  const input = imagesPicker.value;
-  if (!input) return;
-  imagesFolder = folder;
-  input.value = '';
-  input.click();
-}
-function imagesPicked() {
-  const files = [...(imagesPicker.value?.files ?? [])];
-  if (files.length) void addFiles(imagesFolder, files);
-}
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).

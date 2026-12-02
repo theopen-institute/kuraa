@@ -143,6 +143,12 @@ test('opens a local folder, edits and commits; a reload keeps the connection; qu
     await app.menu('reload');
     await app.waitFor(`!window.__beforeReload && document.readyState === 'complete'`);
     await openNotes(app);
+    // Back to the window's first page (a mouse's back button, a Backspace the page did not catch): the starting page, which shows
+    // the workspaces again rather than saying "Opening your workspaces…" for good.
+    await app.evaluate(`(window.__beforeBack = true, setTimeout(() => history.back(), 50), true)`);
+    await app.waitFor(`!window.__beforeBack && location.protocol === 'http:' && document.readyState === 'complete'`, { timeout: 20_000 });
+    await openNotes(app);
+    await expect.poll(() => app.output()).toContain('[tauri] the window went back to the starting page');
 
     // The app manages this host: Settings has your name (git's) and no host or access code.
     await openSettings(app);

@@ -2,8 +2,8 @@
 import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
 import { isUtf8 } from 'node:buffer';
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, existsSync, lstatSync, openSync, readSync, realpathSync } from 'node:fs';
-import { lstat, mkdir, open, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { cleanImage, documentOfFiles, filesFolderOf, isShownType, mergeLines, movedBy, rewriteReferences, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type MergeSide, type ParsedDocument, type ShownText, type ShownType } from '@kuraa/kernel';
@@ -16,7 +16,8 @@ import type { Entry, Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { keepMode, readNoFollow, renameOver, spelledOnDisk, unportablePath } from './files.js';
+import { isFolder, present, readNoFollow, readText, renameOver, spelledOnDisk, unportablePath, writeAtomic } from './files.js';
+import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { moveBibliography } from './bibliography.js';
 import { TOP_BIBLIOGRAPHY } from './references.js';
 import { commitSigned, signCommitObject } from './signing.js';
@@ -218,10 +219,6 @@ export function pausedBecause(st: GitState): string | null {
   return st.format ?? null;
 }
 
-/** The host never follows a symbolic link (docs/decisions/0037-host-safety.md). */
-const linkRefused = (path: string) => `${path} is a link to somewhere else: the app does not open or follow links`;
-const notUtf8 = (path: string) => `${path} is not saved as UTF-8 text (perhaps Latin-1 or another older encoding): the app cannot edit it without changing its characters. Save it as UTF-8 elsewhere to edit it here.`;
-
 /**
  * Edits not yet written to a file when the host stopped (saving paused, or
  * failing): their text, kept in the rooms folder beside git's, and the file's
@@ -305,8 +302,8 @@ export class Host {
   peers: Peers | null = null;
   private closed = false;
   address: AddressInfo | null = null;
-  /** The workspace folder with any links in its own path resolved (/var is /private/var on macOS). */
-  private realDir = '';
+  /** Where workspace paths are on the disk: inside it, never .git, never through a link (workspace-paths.ts). */
+  private readonly paths: WorkspacePaths;
   private gitDirPath = '';
   /** Where git was when last looked at. */
   private gitState: GitState = { branch: null, operation: null };
@@ -320,6 +317,7 @@ export class Host {
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
+    this.paths = new WorkspacePaths(this.dir);
     this.token = options.token;
     this.requests = options.requests ?? gateFor(options.host ?? '127.0.0.1');
     this.workspace = basename(this.dir);
@@ -373,7 +371,7 @@ export class Host {
     }
     await this.refreshName();
     this.gitDirPath = await this.git.gitDir();
-    this.realDir = realpathSync(this.dir);
+    this.paths.realDir = realpathSync(this.dir);
     this.cacheDir = join(this.gitDirPath, 'kuraa', 'rooms');
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
     // temporary file of the same kind, which this would take away half-way.
@@ -597,73 +595,16 @@ export class Host {
   // Paths
 
   /**
-   * Resolve a workspace-relative path, refusing anything outside the workspace,
-   * and any path through a symbolic link (`link: 'self'`: but for the last part,
-   * to delete or rename the link itself, never what it points to).
+   * Resolve a workspace-relative path, refusing anything outside the workspace, and any path through a symbolic link
+   * (workspace-paths.ts; `link: 'self'`: but for the last part, to delete or rename the link itself).
    */
   resolvePath(path: string, o: { link?: 'self' } = {}): string {
-    const clean = path.replace(/\\/g, '/').replace(/^\/+/, '');
-    const abs = resolve(this.dir, clean);
-    if (abs !== this.dir && !abs.startsWith(this.dir + sep)) throw new HttpError(400, 'Path outside workspace');
-    // On Windows a colon names a file's hidden stream (.git::$INDEX_ALLOCATION is .git).
-    if (process.platform === 'win32' && clean.includes(':')) throw new HttpError(400, 'Path outside workspace');
-    const rel = relative(this.dir, abs).split(sep).join('/');
-    // .git however it is written where names ignore case (macOS, Windows), or end in dots
-    // and spaces Windows drops, or by its short name on Windows (GIT~1).
-    // Nor the .git of a repository inside the workspace (0136): its settings name programs git runs.
-    for (const part of rel.split('/')) {
-      const name = part.toLowerCase().replace(/[. ]+$/, '');
-      if (name === '.git' || (process.platform === 'win32' && /^git~\d+$/.test(name))) throw new HttpError(400, 'Path inside .git');
-    }
-    this.refuseLinks(abs, rel, o.link === 'self');
-    return abs;
+    return this.paths.resolve(path, o);
   }
 
-  /**
-   * The host never follows a symbolic link: refuse a path any part of which is
-   * one, and check that where it really is stays inside the workspace's real
-   * folder. Parts not there yet (a new file) have nothing to follow.
-   */
-  private refuseLinks(abs: string, rel: string, leafLink: boolean): void {
-    const parts = rel.split('/').filter(Boolean);
-    let at = this.dir;
-    let real = at;
-    for (let i = 0; i < parts.length; i++) {
-      const next = join(at, parts[i]!);
-      let s;
-      try {
-        s = lstatSync(next);
-      } catch {
-        break;
-      }
-      if (s.isSymbolicLink()) {
-        if (leafLink && i === parts.length - 1) break;
-        throw new HttpError(403, linkRefused(rel));
-      }
-      at = real = next;
-    }
-    if (!this.realDir) return;
-    let where: string;
-    try {
-      where = realpathSync(real);
-    } catch {
-      return;
-    }
-    if (where !== this.realDir && !where.startsWith(this.realDir + sep)) throw new HttpError(403, linkRefused(rel));
-  }
-
-  /** A workspace file's text; refused if it is not UTF-8 (it would come back with its characters changed). */
-  private async readText(abs: string, path: string): Promise<string> {
-    const bytes = await readNoFollow(abs);
-    if (!isUtf8(bytes)) throw new HttpError(415, notUtf8(path));
-    return bytes.toString('utf8');
-  }
-
-  /** A file or folder in the workspace, by its workspace path: never the workspace's folder itself (0136: `.`, `/`, `a/..`). */
+  /** A file or folder in the workspace, by its workspace path: never the workspace's folder itself (workspace-paths.ts). */
   relPath(path: string, o: { link?: 'self' } = {}): string {
-    const rel = relative(this.dir, this.resolvePath(path, o)).split(sep).join('/');
-    if (!rel) throw new HttpError(400, 'A path must name a file or folder in the workspace');
-    return rel;
+    return this.paths.relPath(path, o);
   }
 
   /**
@@ -683,21 +624,7 @@ export class Host {
     // A file with no extension may say what it is on its first line (#!/usr/bin/env Rscript).
     const name = path.slice(path.lastIndexOf('/') + 1);
     if (name.includes('.')) return undefined;
-    return this.registry.resolve(path, this.head(path));
-  }
-
-  /** The first bytes of a workspace file, or '' if it cannot be read. */
-  private head(path: string): string {
-    let fd: number | undefined;
-    try {
-      fd = openSync(this.resolvePath(path), 'r');
-      const buf = Buffer.alloc(256);
-      return buf.subarray(0, readSync(fd, buf, 0, 256, 0)).toString('utf8');
-    } catch {
-      return '';
-    } finally {
-      if (fd !== undefined) closeSync(fd);
-    }
+    return this.registry.resolve(path, this.paths.head(path));
   }
 
   // -------------------------------------------------------------------------
@@ -842,7 +769,7 @@ export class Host {
       const existing = this.records.get(prep.key);
       if (existing) return existing;
       // Taken only if the branch and the file are as they were read: else made in the queue, read again.
-      const text = prep.draft ? (existsSync(this.resolvePath(path)) ? null : '') : now.branch === prep.branch ? await this.readText(this.resolvePath(path), path).catch(() => null) : null;
+      const text = prep.draft ? (existsSync(this.resolvePath(path)) ? null : '') : now.branch === prep.branch ? await readText(this.resolvePath(path), path).catch(() => null) : null;
       if (text !== null && text === prep.text && !this.records.has(prep.key)) {
         const rec = this.installRecord(prep);
         this.noteCommitted(rec, prep.text);
@@ -899,7 +826,7 @@ export class Host {
         baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
       };
     }
-    const text = await this.readText(abs, path);
+    const text = await readText(abs, path);
     const head = await this.git.head();
     const kept = await this.readUnsaved(key, type);
     if (kept) {
@@ -1223,29 +1150,6 @@ export class Host {
   // -------------------------------------------------------------------------
   // Flush and commit
 
-  /**
-   * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
-   * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
-   * as a commit has it (`executable`: a space's file brought in).
-   */
-  private async writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean } = {}): Promise<void> {
-    const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
-    try {
-      const fh = await open(tmp, 'wx');
-      try {
-        await keepMode(fh, abs, o.executable);
-        await fh.writeFile(text);
-        await fh.sync();
-      } finally {
-        await fh.close();
-      }
-      await renameOver(tmp, abs);
-    } catch (e) {
-      await rm(tmp, { force: true });
-      throw e;
-    }
-  }
-
   /** Temporary files a write left when the host stopped half-way (writeAtomic): in the workspace and the room cache. */
   private async removeLeftovers(): Promise<void> {
     const listed = await this.git.files({ tracked: false, others: true, pattern: '*.kuraa-tmp-*' });
@@ -1310,7 +1214,7 @@ export class Host {
         if (making) await mkdir(dirname(abs), { recursive: true });
         // Noted first: a host stopped between this write and its commit leaves the file for the next to commit (0136).
         await this.markWritten(rec);
-        await this.writeAtomic(abs, text);
+        await writeAtomic(abs, text);
         if (making) {
           rec.draft = false;
           this.filesChanged([rec.path], { rooms: true });
@@ -1339,7 +1243,7 @@ export class Host {
         if (kept === null) await this.features.removeOwn(c);
         else {
           await mkdir(dirname(this.resolvePath(c)), { recursive: true });
-          await this.writeAtomic(this.resolvePath(c), kept);
+          await writeAtomic(this.resolvePath(c), kept);
         }
         rec.companions.add(c);
         rec.uncommitted = true;
@@ -1519,7 +1423,7 @@ export class Host {
       } catch { /* not there, or not to be read */ }
       // Only over the file as this room last wrote it (moved): anything else there is someone's, and kept.
       if (to && there && blobId(there) === rec.lastHash) {
-        if (text !== rec.previous.text) await this.writeAtomic(this.resolvePath(to), text);
+        if (text !== rec.previous.text) await writeAtomic(this.resolvePath(to), text);
       } else to = await this.keepBeside(rec, text, to ?? rec.path, 'unsaved');
     }
     // Nothing of it left to keep for the next start: it is where it went, or beside.
@@ -1561,7 +1465,7 @@ export class Host {
     let aside = named(1);
     for (let n = 2; await taken(aside); n++) aside = named(n);
     const abs = this.resolvePath(aside);
-    await this.writeAtomic(abs, text);
+    await writeAtomic(abs, text);
     if (rec.openedIn && this.spaces) {
       try {
         await this.commitIntoSpace(rec.openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
@@ -1934,7 +1838,7 @@ export class Host {
     if (this.peers && !(await this.peers.access(FORMAT_FILE)).canWrite) return;
     try {
       await mkdir(dirname(this.resolvePath(FORMAT_FILE)), { recursive: true });
-      await this.writeAtomic(this.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
+      await writeAtomic(this.resolvePath(FORMAT_FILE), formatText([...has, ...want], was));
       await this.commitPaths([FORMAT_FILE], `Say what a Kuraa must know to change this workspace: ${want.filter((n) => !has.includes(n)).join(', ')}`);
     } catch (e) {
       this.log(`could not write ${FORMAT_FILE}: ${(e as Error).message}`);
@@ -2150,7 +2054,7 @@ export class Host {
   private async saveBeside(rec: RoomRecord, content: string | Buffer): Promise<string> {
     const at = new Date().toISOString();
     const savedAs = `${rec.path}.outside-${at.replace(/[:.]/g, '-')}`;
-    await this.writeAtomic(this.resolvePath(savedAs), content);
+    await writeAtomic(this.resolvePath(savedAs), content);
     this.broadcast(rec, { type: 'conflict', at, savedAs });
     this.log(`outside change to ${rec.path} kept beside it as ${savedAs}`);
     return savedAs;
@@ -2340,7 +2244,7 @@ export class Host {
     }
     if (pending === rec.previous.text && !companions) return;
     const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}) };
-    await this.writeAtomic(this.unsavedFile(rec.key), JSON.stringify(entry));
+    await writeAtomic(this.unsavedFile(rec.key), JSON.stringify(entry));
     this.unsaved.add(rec.key);
   }
 
@@ -2598,7 +2502,7 @@ export class Host {
       const kept = here.filter((r) => leads(r) && r.uncommitted);
       for (const rec of kept) {
         const before = await this.textAt('HEAD', rec.path);
-        if (before !== null) await this.writeAtomic(this.resolvePath(rec.path), before);
+        if (before !== null) await writeAtomic(this.resolvePath(rec.path), before);
         else await rm(this.resolvePath(rec.path), { force: true });
         const text = before ?? '';
         fileSeen(rec, text);
@@ -2610,7 +2514,7 @@ export class Host {
       for (const rec of members) {
         // Git's change to the file, not an outside edit: seen, and left to the device that leads the room.
         const abs = this.resolvePath(rec.path);
-        const now = existsSync(abs) ? await this.readText(abs, rec.path).catch(() => null) : '';
+        const now = existsSync(abs) ? await readText(abs, rec.path).catch(() => null) : '';
         if (now === null) continue;
         fileSeen(rec, now);
         rec.committedHash = null;
@@ -2900,7 +2804,7 @@ export class Host {
         const abs = this.resolvePath(c.path);
         if (c.blob) {
           await mkdir(dirname(abs), { recursive: true });
-          await this.writeAtomic(abs, await this.git.read(c.blob), { executable: c.executable });
+          await writeAtomic(abs, await this.git.read(c.blob), { executable: c.executable });
         } else {
           await rm(abs, { force: true });
         }
@@ -3087,7 +2991,7 @@ export class Host {
     for (let n = 2; await taken(aside); n++) aside = first.replace(/(\.conflict-[0-9a-z]+)/, `$1-${n}`);
     const abs = this.resolvePath(aside);
     await mkdir(dirname(abs), { recursive: true });
-    await this.writeAtomic(abs, bytes, { executable: o.executable });
+    await writeAtomic(abs, bytes, { executable: o.executable });
     try {
       const message = withTrailers(`Keep ${path} for those who read it as ${aside.slice(aside.lastIndexOf('/') + 1)}: others read the file at its path now`, [], await this.policyTrailer());
       await this.spaces.commit(space, branch, [{ path, content: null }, { path: aside }], message, (raw) => this.signRaw(raw));
@@ -3275,7 +3179,7 @@ export class Host {
     const type = this.typeFor(as);
     if (!type?.title) throw new HttpError(400, `${as} is not a document with a title`);
     try {
-      type.title.write(await this.readText(this.resolvePath(path), path), title);
+      type.title.write(await readText(this.resolvePath(path), path), title);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
@@ -3313,10 +3217,10 @@ export class Host {
     const rec = await this.roomHere(path);
     if (rec) await this.flushNow(rec);
     const abs = this.resolvePath(path);
-    const text = await this.readText(abs, path);
+    const text = await readText(abs, path);
     const next = change(text);
     if (next === text) return false;
-    await this.writeAtomic(abs, next);
+    await writeAtomic(abs, next);
     if (rec) await this.takeEdit(rec, next, change);
     return true;
   }
@@ -3429,7 +3333,7 @@ export class Host {
       const now = await readFile(abs).catch(() => null);
       if (now && Buffer.compare(now, Buffer.from(f.data)) === 0) continue;
       await mkdir(dirname(abs), { recursive: true });
-      await this.writeAtomic(abs, Buffer.from(f.data));
+      await writeAtomic(abs, Buffer.from(f.data));
       changed.push(path);
     }
     for (const path of await this.filesOfDocument(doc)) {
@@ -3478,7 +3382,7 @@ export class Host {
       let text: string;
       try {
         if (rec) await this.flushNow(rec);
-        text = await this.readText(abs, path);
+        text = await readText(abs, path);
       } catch {
         continue;
       }
@@ -3490,7 +3394,7 @@ export class Host {
         left.push(path);
         continue;
       }
-      await this.writeAtomic(abs, next);
+      await writeAtomic(abs, next);
       if (rec) await this.takeEdit(rec, next, (t) => rewriteReferences(t, type.references!(t), was, path, moved) ?? t);
       changed.push(path);
     }
@@ -3802,7 +3706,7 @@ export class Host {
         // The folders made for it: the first of them new (as mkdir says), and those under it.
         const first = await mkdir(dirname(f.abs), { recursive: true });
         for (let d = dirname(f.abs); first && d.length >= first.length && !folders.includes(d); d = dirname(d)) folders.push(d);
-        await this.writeAtomic(f.abs, typeof f.data === 'string' ? f.data : Buffer.from(f.data));
+        await writeAtomic(f.abs, typeof f.data === 'string' ? f.data : Buffer.from(f.data));
         written.push(f.abs);
       }
       return await commit(committed);
@@ -3883,7 +3787,7 @@ export class Host {
       resolvePath: (p) => this.resolvePath(p),
       writeAtomic: async (abs, text) => {
         await mkdir(dirname(abs), { recursive: true });
-        await this.writeAtomic(abs, text);
+        await writeAtomic(abs, text);
       },
       commitPaths: (paths, message, by) => this.commitPaths(paths, message, by ?? []),
       commitIntoSpace: (id, paths, message) => this.commitIntoSpace(id, paths, message),
@@ -3961,7 +3865,7 @@ function withTrailers(message: string, coAuthors: PresenceUser[], extra: string[
   return unique.length ? `${words}\n\n${unique.join('\n')}` : words;
 }
 
-export { blobId };
+export { blobId, isHiddenPath };
 
 /** Whether a string is a blob id, as blobId makes. */
 const isBlobId = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{40}$/.test(s);
@@ -3995,48 +3899,4 @@ export interface TreeEntry {
   conflicts?: number;
   /** A companion (0082): the document it is kept beside, which the file list shows it with. */
   of?: string;
-}
-
-/**
- * Whether a workspace path is one of these hidden ones, or under one (0066), however it is
- * written (0136): where names ignore case or the form of an accent (macOS, Windows),
- * `PRIVATE/pay.csv` is `private/pay.csv`, and is hidden as it is. Told by the file itself: the
- * two names are the same file there, and two files where names are told apart.
- */
-export function isHiddenPath(dir: string, rel: string, hidden: string[]): boolean {
-  const fold = (p: string) => p.normalize('NFC').toLowerCase();
-  const sameFile = (a: string, b: string) => {
-    try {
-      const x = lstatSync(a, { bigint: true });
-      const y = lstatSync(b, { bigint: true });
-      return x.dev === y.dev && x.ino === y.ino;
-    } catch {
-      return false;
-    }
-  };
-  return hidden.some((entry) => {
-    const h = entry.replace(/\/+$/, '');
-    if (rel === h || rel.startsWith(`${h}/`)) return true;
-    if (fold(rel) !== fold(h) && !fold(rel).startsWith(`${fold(h)}/`)) return false;
-    return sameFile(resolve(dir, h), resolve(dir, rel.split('/').slice(0, h.split('/').length).join('/')));
-  });
-}
-
-/** Whether a folder is at a path (not a link to one). */
-function isFolder(abs: string): boolean {
-  try {
-    return lstatSync(abs).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-/** Whether something is at a path, not following a link there (a link to nothing is something). */
-function present(abs: string): boolean {
-  try {
-    lstatSync(abs);
-    return true;
-  } catch {
-    return false;
-  }
 }

@@ -253,6 +253,36 @@ function followRenames(s: Map<string, Change>, o: Map<string, Change>, renames: 
   }
 }
 
+/**
+ * Where merging `a` and `b` would carry a change `b` made to a file to where
+ * `a` moved it (followRenames, when nothing is kept): old path → the new
+ * paths, by the same rule as merging's (the same content under a new name, or
+ * a move the host recorded), of files `b` changed and did nothing at the new
+ * name of. For peers/gate.ts (0066): a change it refuses is refused where the
+ * file went too, else a merge made without keeping it out there (by another
+ * version of merging, or another program) would bring it in unseen. Where the
+ * two have several merge bases (merged with each other first, when merging),
+ * the renames against each, all of them. It depends on the commits alone, so
+ * every device finds the same.
+ */
+export async function renamesFollowed(git: Repository, a: string, b: string): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const bases = await mergeBases(git, a, [b]);
+  if (!bases.length) return out;
+  const [ta, tb] = await Promise.all([treeOf(git, a), treeOf(git, b)]);
+  for (const base of bases) {
+    const tree = await treeOf(git, base);
+    const [da, db] = await Promise.all([changes(git, tree, ta), changes(git, tree, tb)]);
+    for (const [from, to] of await renamesOf(git, da, db, a, bases)) {
+      const theirs = db.get(from);
+      if (!theirs?.old || !theirs.new || db.has(to)) continue;
+      const had = out.get(from) ?? [];
+      if (!had.includes(to)) out.set(from, [...had, to].sort(byCodeUnit));
+    }
+  }
+  return out;
+}
+
 interface MergeContext {
   typeFor: MergeOptions['typeFor'];
   tmpDir: string;

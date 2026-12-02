@@ -340,6 +340,15 @@ export interface FilePlaces {
    * citation's locator (0215); null where it says nothing, and the page's place in the file is all there is. @since 1.2
    */
   pageLabel?(offset: number): string | null;
+  /**
+   * What of the file is read aloud (0254), where its view can say: its prose as text to say (a PDF's less its
+   * running heads, footnotes, captions, equations and references; each block ending in a line break), and where
+   * each stretch of it is in the file's text: speech [s, s + n) from [from, to), copied text where `to - from === n`.
+   * @since 2.1
+   */
+  speech?(): Promise<{ text: string; runs: { s: number; n: number; from: number; to: number }[] }>;
+  /** Be told of a click on the file's text that selected nothing, with where in the text it was (0254). Returns how to stop. @since 2.1 */
+  onPoint?(fn: (offset: number) => void): () => void;
 }
 
 /** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
@@ -378,7 +387,7 @@ export interface PassageMark {
  */
 export const FORMAT_API_VERSION = 2;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 0;
+export const FORMAT_API_MINOR = 1;
 
 /** A format, as a component gives it. */
 export interface Format {

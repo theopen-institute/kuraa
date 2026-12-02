@@ -220,7 +220,9 @@ paragraphs faded, as you choose in Settings › Components › Composition mode
 shaded and each word marked as it is said; again pauses. A click on a word while reading goes there, and the
 player at the foot of the page steps a sentence back or forward and sets the speed and the voice. The desktop app
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
-Accessibility › Spoken Content), a browser with its own ([0254](docs/decisions/0254-read-aloud-and-voices.md)).
+Accessibility › Spoken Content), a browser with its own. A PDF is read from a passage you select in it (**Read
+Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
+numeric citations ([0254](docs/decisions/0254-read-aloud-and-voices.md)).
 
 The open document's **words** are at the foot of its ⋯ menu, below when it was saved: `Word count: 1,234 (Total today: +312)`, the total your net words today in every document; clicking it
 opens a panel to set a target for the document (kept in its header as

@@ -1,6 +1,7 @@
 # 0254 · Read aloud, and voices as a kind of component
 
-**Status: going ahead; step 1 built** (the reader in the editor, with the system's voices: *Step 1, as built*); the
+**Status: going ahead; steps 1 and 3 built** (the reader in the editor, with the system's voices: *Step 1, as
+built*; PDFs: *Step 3, as built*); step 2 waits on how Kokoro's pronunciation is had (*Not decided*); the
 spike run (*The spike, as run*; its scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
 
 The owner:
@@ -240,3 +241,28 @@ The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a featu
   desktop app (`tauri.spec.ts`, a Mac): its voices listed, and a passage rendered with a mark at each word, in order,
   within its audio; and, where its window is seen (`KURAA_SHOW_WINDOWS=1`, the screen not locked), a document read
   from the ⋯ menu with its words marked in turn.
+
+## Step 3, as built
+
+PDFs, before step 2 (which waits on how Kokoro's words are pronounced, *Not decided*); with the voices step 1 built.
+
+- **What is said**: the spike's pass, as `pdfSpeechOf` in `@kuraa/feature-ui` (`pdfSpeech.ts`), beside the text
+  places are counted in (`pdfTextOf`, 0202). It is worked out in the page, by the PDF's view, from the text it has
+  read already, with each item's place and size; no route of the host's. Running heads and page numbers, footnotes,
+  figure and table text, captions, display equations, the references and numeric citations are left out; words
+  broken at a line's end are joined; the lines of a paragraph are one. A PDF's tags are not used yet, nor the
+  toggles to read what is left out: both later.
+- **The format contract's 2.1**: a view's places (`FilePlaces`) may say what of the file is read aloud (`speech()`,
+  its text with each stretch's place in the file's text) and tell of a click on its text that selected nothing
+  (`onPoint`). The PDF view does both: a click's place is the character of the text drawn over the page under it.
+- **Reading a PDF**: **Read Aloud** beside a passage selected in it reads from there. The sentence and the word
+  being said are marked over the page (the layer `read-aloud`, in the editor's colours), and the page is brought to
+  the word where it is out of sight. A click on its text while it is read moves the reading there.
+- **The player** is shown at the foot of a PDF too: panels that say they are shown beside a file (`shown`) now have
+  the page's foot there as well as beside it.
+- **The reader** reads a *surface*: a document in the editor (its positions, its edits) or a file shown as it is (its
+  view's places). Passages, voices, the player and following are the same for both.
+- **Tests**: the pass on pages made for it (a running head, a page number, a footnote, a citation, a word broken at a
+  line's end, each character said where it is in the PDF's text: `pdfSpeech.test.ts`); `read-aloud.spec.ts` (web,
+  webkit): a PDF read from a passage selected, its citation left out, the word and the sentence marked over it, a
+  click on its last line moving the reading there.

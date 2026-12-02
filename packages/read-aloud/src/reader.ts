@@ -1,11 +1,12 @@
-// The reader (0254): one document read aloud at a time, on this page. It asks a voice for one passage at a time,
-// the next made ready while one is said; marks the sentence and the word being said in the editor; moves the
-// reading to a word clicked; follows the reading down the page unless the person scrolls away. The document may
-// be edited while it is read: what is marked moves with the edits, and the passages after are found again in the
-// document as it is then.
+// The reader (0254): one thing read aloud at a time, on this page: a document in the editor, or a file shown as it
+// is (a PDF). It asks a voice for one passage at a time, the next made ready while one is said; marks the sentence
+// and the word being said; moves the reading to a place clicked; follows the reading unless the person scrolls away.
+// A document may be edited while it is read: what is marked moves with the edits, and the passages after are found
+// again in the document as it is then.
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
+import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import type { SystemSpeech } from '@kuraa/feature-kit/client';
+import type { FilePlaces, SystemSpeech } from '@kuraa/feature-kit/client';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText } from './text.js';
 import { browserSource, systemSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
@@ -21,9 +22,26 @@ export interface Shown {
   following: boolean;
 }
 
-interface Marked {
-  sentence: { from: number; to: number } | null;
-  word: { from: number; to: number } | null;
+/** A stretch of what is read, in its own places (a document's positions, a file's text offsets). */
+type Range = { from: number; to: number };
+
+/**
+ * What is read: a document in the editor, or a file shown as it is. Its places are its own (a document's positions,
+ * a file's offsets in its text); its speech text maps to them.
+ */
+export interface Surface {
+  /** What is said, from it as it is now. */
+  speech(): SpeechText | Promise<SpeechText>;
+  /** Where reading starts: its cursor, or the start of the passage selected. */
+  start(): number;
+  /** The sentence and the word being said, marked (null: nothing marked). */
+  mark(sentence: Range | null, word: Range | null): void;
+  /** A place kept in sight while the page follows the reading: at once (`now`), or only where it is out of sight. */
+  follow(at: number, now: boolean): void;
+  /** What scrolls it: where the person scrolling it themselves is noticed. */
+  scroller(): HTMLElement | null;
+  /** Its language (a document's header's `lang`), where it says. */
+  language?(): string | null;
 }
 
 const key = new PluginKey<DecorationSet>('read-aloud');
@@ -61,8 +79,8 @@ function cursor(view: EditorView): number {
   return view.state.selection.from;
 }
 
-/** The element that scrolls the editor: its nearest ancestor that does, else the page. */
-function scroller(el: HTMLElement): HTMLElement {
+/** The element that scrolls an element: its nearest ancestor that does, else the page. */
+function scrollerOf(el: HTMLElement): HTMLElement {
   for (let e: HTMLElement | null = el.parentElement; e; e = e.parentElement) {
     const y = getComputedStyle(e).overflowY;
     if ((y === 'auto' || y === 'scroll') && e.scrollHeight > e.clientHeight) return e;
@@ -70,25 +88,107 @@ function scroller(el: HTMLElement): HTMLElement {
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
 
+/** A document in the editor, as the reader reads it. */
+class EditorSurface implements Surface {
+  constructor(readonly view: EditorView) {}
+
+  speech(): SpeechText {
+    return speechText(this.view.state.doc);
+  }
+
+  start(): number {
+    return cursor(this.view);
+  }
+
+  mark(sentence: Range | null, word: Range | null): void {
+    if (this.view.isDestroyed) return;
+    this.view.dispatch(this.view.state.tr.setMeta(key, { sentence, word }).setMeta('addToHistory', false));
+  }
+
+  follow(pos: number, now: boolean): void {
+    let at: { top: number; bottom: number };
+    try {
+      at = this.view.coordsAtPos(pos);
+    } catch {
+      return;
+    }
+    const el = scrollerOf(this.view.dom);
+    const box = el === document.scrollingElement ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : el.getBoundingClientRect();
+    if (!now && at.top >= box.top + 40 && at.bottom <= box.bottom - 120) return;
+    el.scrollBy({ top: at.top - (box.top + box.height * 0.35), behavior: now ? 'auto' : 'smooth' });
+  }
+
+  scroller(): HTMLElement {
+    return scrollerOf(this.view.dom);
+  }
+}
+
+/** The layer a reading's marks are over a file in: the feature's own. */
+const LAYER = 'read-aloud';
+/** Marks over a file: the sentence pale, the word in it stronger, as the editor's are (style.css). */
+const SENTENCE = '#cfe0ff';
+const WORD = '#7fa8f5';
+
+/** A file shown as it is (a PDF), as the reader reads it: through the places its view offers (0202). */
+export class FileSurface implements Surface {
+  constructor(
+    readonly places: FilePlaces,
+    private readonly over: HTMLElement,
+  ) {}
+
+  async speech(): Promise<SpeechText> {
+    if (!this.places.speech) throw new Error('This file cannot be read aloud here.');
+    return this.places.speech();
+  }
+
+  start(): number {
+    return this.places.selection()?.from ?? 0;
+  }
+
+  mark(sentence: Range | null, word: Range | null): void {
+    const ms = [];
+    if (sentence) ms.push({ id: 'sentence', ...sentence, color: SENTENCE });
+    if (word) ms.push({ id: 'word', ...word, color: WORD });
+    this.places.mark(LAYER, ms);
+  }
+
+  follow(at: number, now: boolean): void {
+    const r = this.places.markRect?.(LAYER, 'word');
+    const box = this.over.getBoundingClientRect();
+    if (!now && r && r.top >= box.top + 40 && r.bottom <= box.bottom - 80) return;
+    void this.places.reveal(at);
+  }
+
+  scroller(): HTMLElement | null {
+    return this.over.parentElement;
+  }
+}
+
 export class Reader {
   private source: VoiceSource | null = null;
   private voiceList: Voice[] | null = null;
-  private view: EditorView | null = null;
+  private surface: Surface | null = null;
+  /** The surfaces of the editors open, by their view: one each, so that a reading is known by where it is. */
+  private readonly editors = new WeakMap<EditorView, EditorSurface>();
+  /** The last file shown that could be read: what the player's ▶ reads where no document is open. */
+  private lastFile: FileSurface | null = null;
   private st: SpeechText = { text: '', runs: [] };
   private said: Span[] = [];
   private parts: Span[] = [];
   private part = 0;
   /** The document changed since the speech text was made: made again before the reading moves on. */
   private dirty = false;
-  /** Where the passage being said ends, in the document, kept through edits: where the reading goes on from. */
+  /** Where the passage being said ends, in its own places, kept through edits: where the reading goes on from. */
   private nextPos = 0;
   private saying: Saying | null = null;
   /** The word being said, in the speech text. */
   private word: Span | null = null;
+  /** Each start a number: a start that waited (for voices, for a file's text) and was overtaken goes no further. */
+  private starts = 0;
   private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true };
   private readonly listeners = new Set<(s: Shown) => void>();
   private unscroll: (() => void) | null = null;
-  /** The document's language (its header's `lang`), else the browser's. */
+  /** The page's language, where what is read says none: the browser's. */
   language: () => string = () => navigator.language || 'en';
   /** Said when a voice cannot read. */
   onError: (error: unknown) => void = (e) => console.error('[kuraa] read aloud:', e);
@@ -103,14 +203,14 @@ export class Reader {
 
   /** The editor plugin that marks what is said and moves the reading to a word clicked. */
   plugin(): Plugin {
-    let mine: EditorView | null = null;
+    let mine: EditorSurface | null = null;
     return new Plugin<DecorationSet>({
       key,
       state: {
         init: () => DecorationSet.empty,
         apply: (tr, set, _old, state) => {
-          if (tr.docChanged && mine && mine === this.view) this.mapThrough(tr.mapping);
-          const m = tr.getMeta(key) as Marked | undefined;
+          if (tr.docChanged && mine && mine === this.surface) this.mapThrough(tr.mapping);
+          const m = tr.getMeta(key) as { sentence: Range | null; word: Range | null } | undefined;
           if (m) return marks(state, m);
           return set.map(tr.mapping, tr.doc);
         },
@@ -119,17 +219,17 @@ export class Reader {
         decorations: (state) => key.getState(state),
         // A click while reading moves the reading there; the cursor goes there too, as with any click (0254).
         handleClick: (view, pos) => {
-          if (view === this.view && this.shown.state !== 'stopped') this.moveTo(pos);
+          if (mine?.view === view && this.surface === mine && this.shown.state !== 'stopped') this.moveTo(pos);
           return false;
         },
       },
       view: (v) => {
-        mine = v;
+        mine = this.editorSurface(v);
         return {
           // The editor closing: nothing more is marked in it.
           destroy: () => {
-            if (this.view === v) {
-              this.view = null;
+            if (this.surface === mine) {
+              this.surface = null;
               this.stop();
             }
             mine = null;
@@ -139,13 +239,44 @@ export class Reader {
     });
   }
 
+  /** The surface of an editor's document. */
+  editorSurface(view: EditorView): EditorSurface {
+    let s = this.editors.get(view);
+    if (!s) this.editors.set(view, (s = new EditorSurface(view)));
+    return s;
+  }
+
+  /**
+   * A file shown that can be read (its view offers what of it is said): a click on its text moves the reading while
+   * it is read. Returns how to forget it, as it is closed.
+   */
+  fileShown(file: FileSurface): () => void {
+    this.lastFile = file;
+    const unpoint = file.places.onPoint?.((offset) => {
+      if (this.surface === file && this.shown.state !== 'stopped') this.moveTo(offset);
+    });
+    return () => {
+      unpoint?.();
+      if (this.lastFile === file) this.lastFile = null;
+      if (this.surface === file) {
+        this.surface = null;
+        this.stop();
+      }
+    };
+  }
+
   state(): Shown {
     return this.shown;
   }
 
-  /** The view being read, while one is. */
-  reading(): EditorView | null {
-    return this.shown.state === 'stopped' ? null : this.view;
+  /** What is being read, while something is. */
+  reading(): Surface | null {
+    return this.shown.state === 'stopped' ? null : this.surface;
+  }
+
+  /** The last file shown that can be read, where one is open. */
+  lastFileShown(): FileSurface | null {
+    return this.lastFile;
   }
 
   onChange(fn: (s: Shown) => void): () => void {
@@ -153,34 +284,43 @@ export class Reader {
     return () => this.listeners.delete(fn);
   }
 
-  /** Read a document from a place in it (its start, where that is its end). */
-  async start(view: EditorView, pos: number): Promise<void> {
+  /** Read from a place in it (its start, where nothing is said after that place). */
+  async start(surface: Surface, at: number): Promise<void> {
     this.stop();
     if (!this.source) return;
-    this.view = view;
+    const mine = ++this.starts;
+    this.surface = surface;
     this.set({ state: 'starting', following: true });
     this.onActive(true);
-    this.watchScrolling(view);
-    this.rebuild();
-    let at = toSpeech(this.st, pos);
-    if (!this.st.text.slice(at).trim()) at = 0;
+    this.watchScrolling(surface);
+    try {
+      await this.rebuild();
+    } catch (e) {
+      if (mine !== this.starts) return;
+      this.onError(e);
+      this.stop();
+      return;
+    }
+    if (mine !== this.starts) return;
+    let from = toSpeech(this.st, at);
+    if (!this.st.text.slice(from).trim()) from = 0;
     const voices = await this.voices();
-    if (this.view !== view || this.shown.state === 'stopped') return;
-    const voice = this.shown.voice && voices.includes(this.shown.voice) ? this.shown.voice : pickVoice(voices, this.language(), prefs().voices);
+    if (mine !== this.starts || this.shown.state === 'stopped') return;
+    const voice = this.shown.voice && voices.includes(this.shown.voice) ? this.shown.voice : pickVoice(voices, this.lang(), prefs().voices);
     if (!voice) {
       this.onError(new Error('no voice'));
       this.stop();
       return;
     }
     this.set({ voice, voices });
-    this.begin(this.wordStart(at));
+    this.begin(this.wordStart(from));
   }
 
-  /** Start reading where the cursor is, pause, or go on: what the key and the menu do. */
-  toggle(view: EditorView): void {
-    if (this.view === view && this.shown.state === 'playing') this.pause();
-    else if (this.view === view && this.shown.state === 'paused') this.resume();
-    else if (!(this.view === view && this.shown.state === 'starting')) void this.start(view, cursor(view));
+  /** Start reading where its cursor is, pause, or go on: what the key, the menu and the player's ▶ do. */
+  toggle(surface: Surface): void {
+    if (this.surface === surface && this.shown.state === 'playing') this.pause();
+    else if (this.surface === surface && this.shown.state === 'paused') this.resume();
+    else if (!(this.surface === surface && this.shown.state === 'starting')) void this.start(surface, surface.start());
   }
 
   pause(): void {
@@ -196,12 +336,13 @@ export class Reader {
   }
 
   stop(): void {
+    this.starts++;
     this.saying?.stop();
     this.saying = null;
     this.unscroll?.();
     this.unscroll = null;
     const was = this.shown.state !== 'stopped';
-    if (this.view && !this.view.isDestroyed) this.view.dispatch(this.view.state.tr.setMeta(key, { sentence: null, word: null }).setMeta('addToHistory', false));
+    if (was) this.surface?.mark(null, null);
     this.word = null;
     this.set({ state: 'stopped' });
     if (was) this.onActive(false);
@@ -214,35 +355,34 @@ export class Reader {
   }
 
   setVoice(voice: Voice): void {
-    const base = this.language().toLowerCase().split('-')[0]!;
+    const base = this.lang().toLowerCase().split('-')[0]!;
     setPrefs({ voices: { ...prefs().voices, [base]: voice.id } });
     this.set({ voice });
     if (this.shown.state === 'stopped') return;
-    this.begin(this.here());
+    void this.here().then((at) => this.begin(at));
   }
 
   /** The sentence before the one being said (or this one's start, once past its first word), or the one after. */
   sentence(step: -1 | 1): void {
     if (this.shown.state === 'stopped') return;
-    const at = this.here();
-    const i = this.said.findIndex((s) => s.to > at);
-    if (i < 0) return;
-    const here = this.said[i]!;
-    const target = step < 0 ? (at > here.from ? here : this.said[i - 1]) : this.said[i + 1];
-    if (!target) {
-      if (step > 0) this.stop();
-      return;
-    }
-    this.jump(target.from);
+    void this.here().then((at) => {
+      const i = this.said.findIndex((s) => s.to > at);
+      if (i < 0) return;
+      const here = this.said[i]!;
+      const target = step < 0 ? (at > here.from ? here : this.said[i - 1]) : this.said[i + 1];
+      if (!target) {
+        if (step > 0) this.stop();
+        return;
+      }
+      this.jump(target.from);
+    });
   }
 
   /** Follow the reading again, after the person scrolled away. */
   follow(): void {
     this.set({ following: true });
-    if (this.word && this.view) {
-      const r = toDoc(this.st, this.word.from, this.word.to);
-      if (r) this.scrollTo(r.from, true);
-    }
+    const r = this.word ? toDoc(this.st, this.word.from, this.word.to) : null;
+    if (r) this.surface?.follow(r.from, true);
   }
 
   /** The voices there are, asked once. */
@@ -252,12 +392,19 @@ export class Reader {
     return this.voiceList;
   }
 
-  /** A place clicked in the document being read: the reading goes there, from the word's start. */
+  /** The language what is read is in. */
+  private lang(): string {
+    return this.surface?.language?.() || this.language();
+  }
+
+  /** A place clicked in what is read: the reading goes there, from the word's start. */
   private moveTo(pos: number): void {
-    if (this.dirty) this.rebuild();
-    const at = this.wordStart(toSpeech(this.st, pos));
-    this.set({ following: true });
-    this.jump(at);
+    void (async () => {
+      if (this.dirty) await this.rebuild();
+      const at = this.wordStart(toSpeech(this.st, pos));
+      this.set({ following: true });
+      this.jump(at);
+    })();
   }
 
   /** Go to a place in the speech: within the passage being said where its audio allows, else from there anew. */
@@ -271,29 +418,29 @@ export class Reader {
   }
 
   /** Where the reading is, in the speech text: made again first where the document changed. */
-  private here(): number {
+  private async here(): Promise<number> {
     if (!this.dirty) return this.word?.from ?? this.parts[this.part]?.from ?? 0;
     const pos = (this.word && toDoc(this.st, this.word.from, this.word.to)?.from) ?? this.nextPos;
-    this.rebuild();
+    await this.rebuild();
     this.word = null;
     return toSpeech(this.st, pos);
   }
 
   private wordStart(at: number): number {
-    return wordAt(this.st.text, at, this.language())?.from ?? at;
+    return wordAt(this.st.text, at, this.lang())?.from ?? at;
   }
 
-  /** The speech text made again from the document as it is. */
-  private rebuild(): void {
-    if (!this.view) return;
-    this.st = speechText(this.view.state.doc);
-    this.said = sentences(this.st.text, this.language());
+  /** The speech text made again from what is read, as it is. */
+  private async rebuild(): Promise<void> {
+    if (!this.surface) return;
+    this.st = await this.surface.speech();
+    this.said = sentences(this.st.text, this.lang());
     // The passages were of the text before: none is gone on with, or jumped within.
     this.parts = [];
     this.dirty = false;
   }
 
-  private mapThrough(mapping: import('prosemirror-transform').Mapping): void {
+  private mapThrough(mapping: Mapping): void {
     this.st = mapRuns(this.st, mapping);
     this.nextPos = mapping.map(this.nextPos, 1);
     this.dirty = true;
@@ -327,7 +474,7 @@ export class Reader {
       },
       end: () => {
         if (this.saying !== saying) return;
-        this.onward(i);
+        void this.onward(i);
       },
       error: (e) => {
         if (this.saying !== saying) return;
@@ -342,12 +489,14 @@ export class Reader {
   }
 
   /** A passage said: the next, or, where the document changed, the passages found again from where it ended. */
-  private onward(i: number): void {
+  private async onward(i: number): Promise<void> {
     if (!this.dirty) {
       this.say(i + 1);
       return;
     }
-    this.rebuild();
+    const mine = this.starts;
+    await this.rebuild();
+    if (mine !== this.starts) return;
     const at = toSpeech(this.st, this.nextPos);
     if (!this.st.text.slice(at).trim()) {
       this.stop();
@@ -356,42 +505,27 @@ export class Reader {
     this.begin(at);
   }
 
-  /** The word being said, and its sentence, marked in the editor. */
+  /** The word being said, and its sentence, marked. */
   private mark(from: number, to: number): void {
-    const view = this.view;
-    if (!view || view.isDestroyed) return;
+    const surface = this.surface;
+    if (!surface) return;
     this.word = { from, to };
     const s = this.said.find((x) => x.to > from && x.from <= from);
     const sentence = s ? toDoc(this.st, s.from, s.to) : null;
     const word = toDoc(this.st, from, to);
-    view.dispatch(view.state.tr.setMeta(key, { sentence, word } satisfies Marked).setMeta('addToHistory', false));
-    if (word) this.scrollTo(word.from, false);
+    surface.mark(sentence, word);
+    if (word && this.shown.following) surface.follow(word.from, false);
   }
 
-  /** The word kept in sight, while the page follows the reading. */
-  private scrollTo(pos: number, now: boolean): void {
-    const view = this.view;
-    if (!view || !this.shown.following) return;
-    let at: { top: number; bottom: number };
-    try {
-      at = view.coordsAtPos(pos);
-    } catch {
-      return;
-    }
-    const el = scroller(view.dom);
-    const box = el === document.scrollingElement ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : el.getBoundingClientRect();
-    if (!now && at.top >= box.top + 40 && at.bottom <= box.bottom - 120) return;
-    el.scrollBy({ top: at.top - (box.top + box.height * 0.35), behavior: now ? 'auto' : 'smooth' });
-  }
-
-  /** The person scrolling the page themselves: it stops following until they ask it to again. */
-  private watchScrolling(view: EditorView): void {
-    const el = scroller(view.dom);
+  /** The person scrolling what is read themselves: it stops following until they ask it to again. */
+  private watchScrolling(surface: Surface): void {
+    const el = surface.scroller();
+    if (!el) return;
     const away = () => {
       if (this.shown.following && this.shown.state !== 'stopped') this.set({ following: false });
     };
     const keys = (e: KeyboardEvent) => {
-      if (['PageUp', 'PageDown', 'Home', 'End'].includes(e.key) && !view.hasFocus()) away();
+      if (['PageUp', 'PageDown', 'Home', 'End'].includes(e.key) && !(surface instanceof EditorSurface && surface.view.hasFocus())) away();
     };
     el.addEventListener('wheel', away, { passive: true });
     el.addEventListener('touchmove', away, { passive: true });
@@ -409,12 +543,12 @@ export class Reader {
   }
 }
 
-function marks(state: EditorState, m: Marked): DecorationSet {
+function marks(state: EditorState, m: { sentence: Range | null; word: Range | null }): DecorationSet {
   const size = state.doc.content.size;
-  const ok = (r: { from: number; to: number } | null) => r && r.from >= 0 && r.to <= size && r.to > r.from;
+  const ok = (r: Range | null): r is Range => !!r && r.from >= 0 && r.to <= size && r.to > r.from;
   const decos: Decoration[] = [];
-  if (ok(m.sentence)) decos.push(Decoration.inline(m.sentence!.from, m.sentence!.to, { class: 'read-aloud-sentence' }));
-  if (ok(m.word)) decos.push(Decoration.inline(m.word!.from, m.word!.to, { class: 'read-aloud-word' }));
+  if (ok(m.sentence)) decos.push(Decoration.inline(m.sentence.from, m.sentence.to, { class: 'read-aloud-sentence' }));
+  if (ok(m.word)) decos.push(Decoration.inline(m.word.from, m.word.to, { class: 'read-aloud-word' }));
   return DecorationSet.create(state.doc, decos);
 }
 

@@ -20,9 +20,11 @@ const voices = computed(() => {
 });
 const voiceLabel = (v: Shown['voices'][number]) => [v.name, S.quality[v.quality], v.language].filter(Boolean).join(' · ');
 
+/** ▶ and ⏸: what is being read, else the open document, else the file shown. */
 function toggle() {
-  const view = reader.reading() ?? props.ctx.view();
-  if (view) reader.toggle(view);
+  const view = props.ctx.view();
+  const surface = reader.reading() ?? (view ? reader.editorSurface(view) : reader.lastFileShown());
+  if (surface) reader.toggle(surface);
 }
 function chooseVoice(e: Event) {
   const v = shown.value.voices.find((x) => x.id === (e.target as HTMLSelectElement).value);

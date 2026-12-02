@@ -3,7 +3,10 @@
 // reading there; paused and gone on with; stopped. The browser's speech is a stand-in here (speechSynthesis
 // replaced before the page loads), telling each word at a steady pace, so what is tested is the reading, not a voice.
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
+import { pagesPdf } from './pdfs.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -201,4 +204,40 @@ test('with the system’s voices (the desktop app’s): passages rendered ahead 
   await player.getByTestId('read-aloud-speed').selectOption('2');
   await expect.poll(() => said(page), { timeout: 15_000 }).toContain('A last paragraph.');
   await expect(player).toBeHidden({ timeout: 15_000 });
+});
+
+test('a PDF read aloud from a passage selected: the word being said marked over it, a numeric citation left out, a click moving the reading', async ({ page }) => {
+  const path = `runs/read-aloud-${Date.now().toString(36)}.pdf`;
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(join(E2E.dir, path), pagesPdf([['The tide came in over the wall [12].', 'The boats rose with it, one by one.', 'By evening the quay was quiet again.']], { size: 14, width: 612 }));
+  await fakeSpeech(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const layer = page.getByTestId('shown-file').locator('.textLayer').first();
+  await expect(layer).toContainText('By evening the quay');
+
+  // A passage selected: Read Aloud beside it reads from there.
+  await layer.evaluate((el) => {
+    const span = [...el.querySelectorAll('span')].find((s) => s.textContent!.includes('The tide came'))!;
+    const r = document.createRange();
+    r.setStart(span.firstChild!, 0);
+    r.setEnd(span.firstChild!, 'The tide'.length);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(r);
+    span.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  });
+  await page.getByTestId('read-aloud-selection').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await said(page))[0]).toBe('The tide came in over the wall.');
+  await expect(page.getByTestId('pdf-mark:read-aloud:word').first()).toBeVisible();
+  await expect(page.getByTestId('pdf-mark:read-aloud:sentence').first()).toBeVisible();
+
+  // A click on the last line's words moves the reading there.
+  await layer.locator('span', { hasText: 'By evening the quay' }).click({ position: { x: 4, y: 6 } });
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('By evening the quay was quiet again.');
+
+  await page.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
+  await expect(page.getByTestId('pdf-mark:read-aloud:word')).toHaveCount(0);
 });

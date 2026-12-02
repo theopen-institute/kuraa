@@ -148,6 +148,8 @@ interface Job {
   /** Interrupt was asked for: a run still waiting for its session to start then never runs. */
   cancel(): void;
   cancelled: Promise<typeof CANCELLED>;
+  /** Given to its session to run: only then is what it made the chunk's output (0136). */
+  reached: boolean;
 }
 
 const CANCELLED = Symbol('cancelled');
@@ -839,7 +841,7 @@ export class Runner {
     let cancel!: () => void;
     const cancelled = new Promise<typeof CANCELLED>((resolve) => (cancel = () => resolve(CANCELLED)));
     const queue = this.queues.get(path) ?? [];
-    queue.push({ record, engine: req.engine, code: req.code, header: req.header, cancel, cancelled });
+    queue.push({ record, engine: req.engine, code: req.code, header: req.header, cancel, cancelled, reached: false });
     this.queues.set(path, queue);
     this.tellRun(path, record);
     void this.pump(path);
@@ -1006,8 +1008,25 @@ export class Runner {
     record.finishedAt = new Date().toISOString();
     this.active.delete(path);
     this.tellRun(path, record);
-    await this.remember(record).catch((e) => this.o.log(`could not cache outputs: ${e}`));
+    // Only a run its session was given made the chunk's output (0136). One that never got that far (its session could
+    // not start: an image that would not build, say; or this host had no room for it) ran nothing: the chunk keeps
+    // what it last made, here and on the other devices, and the runs queued behind it for that engine fail with it,
+    // rather than each starting the session again (Run all on fifty chunks: fifty builds).
+    if (job.reached) await this.remember(record).catch((e) => this.o.log(`could not cache outputs: ${e}`));
+    else if (record.state === 'failed') this.failQueued(path, job.engine, record.outputs);
     void this.pump(path);
+  }
+
+  /** Fail a document's runs waiting for an engine, with what the run before them failed with: they would fail so too. */
+  private failQueued(path: string, engine: Engine, outputs: ChunkOutput[]): void {
+    const queue = this.queues.get(path);
+    if (!queue) return;
+    const now = new Date().toISOString();
+    for (const job of queue.filter((j) => j.engine === engine)) {
+      queue.splice(queue.indexOf(job), 1);
+      Object.assign(job.record, { state: 'failed', outputs: outputs.map((o) => ({ ...o })), finishedAt: now, ms: 0 });
+      this.tellRun(path, job.record);
+    }
   }
 
   private async execute(path: string, job: Job): Promise<void> {
@@ -1042,6 +1061,7 @@ export class Runner {
     });
     if (made) record.madeFrom = made;
     this.setInfo(s, 'busy');
+    job.reached = true;
     try {
       const result = await session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) });
       record.outputs = tidy(result.outputs);

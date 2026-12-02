@@ -26,7 +26,7 @@ why; and so does one that holds anything else on 0177's list.
 title: *A note written by an older editor of Zotero's: saving writes it as Zotero
 writes notes now, as Zotero does once it is edited there, so its own layout may not all stay.* What is
 in `lost` and not in `why` is what the Library says so: a source's own words for what only changes the
-note's form. The page has it as `ReferenceNoteEditing.rewritten`, feature contract 2.16; nothing is
+note's form. The page has it as `ReferenceNoteEditing.rewritten`, feature contract 2.17; nothing is
 added to the run contract.
 
 **Linking too.** `why` is also what keeps a note from being linked to a document (kept in step both

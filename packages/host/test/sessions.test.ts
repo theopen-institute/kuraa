@@ -650,10 +650,12 @@ describe('a holder that writes nothing (0246)', () => {
 
   it('one that cannot save (a rebase under way there) hands the lead on; what was typed is committed by the next, and once the rebase is done, every edit once', async () => {
     const { devices } = await workspace(2);
-    const [h, o] = devices as [Device, Device];
-    const ph = await person(h, ADA);
-    const po = await person(o, BO);
-    await settled(devices, [ph, po]);
+    const [first_, second] = devices as [Device, Device];
+    const p1 = await person(first_, ADA);
+    const p2 = await person(second, BO);
+    await settled(devices, [p1, p2]);
+    // Whichever leads (opened at once, the two may have met: the session kept is the one with the lower id).
+    const [h, o, ph, po] = leading(first_) ? [first_, second, p1, p2] : [second, first_, p2, p1];
     expect(leading(h)).toBe(true);
     const rebase = join(h.dir, '.git', 'rebase-merge');
     mkdirSync(rebase);
@@ -668,12 +670,13 @@ describe('a holder that writes nothing (0246)', () => {
 
   it('one that writes nothing and will not hand the lead on: the others go on without it in a fork, commit what was typed, and pass it over there', async () => {
     const { devices } = await workspace(3);
-    const [h, x, y] = devices as [Device, Device, Device];
-    const ph = await person(h, ADA);
-    const px = await person(x, BO);
-    const py = await person(y, CY);
-    await settled(devices, [ph, px, py]);
-    expect(leading(h)).toBe(true);
+    const people = [await person(devices[0]!, ADA), await person(devices[1]!, BO), await person(devices[2]!, CY)];
+    await settled(devices, people);
+    await until(() => devices.filter(leading).length === 1, 10_000, 'one device leading');
+    // Whichever leads.
+    const hi = devices.findIndex(leading);
+    const [h, x, y] = [devices[hi]!, ...devices.filter((_, i) => i !== hi)] as [Device, Device, Device];
+    const [px, py] = people.filter((_, i) => i !== hi) as [Someone, Someone];
     const before = session(h);
     // It commits nothing more, and pays no heed to being passed over.
     h.host.host.commitNow = async () => null;

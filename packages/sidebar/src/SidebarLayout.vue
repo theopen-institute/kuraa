@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // The sidebar (0087): a layout, down the left of the window. Its header (0156),
 // the sidebar's width: the connection light, the workspace's name as a heading
-// (the core's menu of workspaces, and below the workspaces, apart, the other
-// views: the Library, Devices, 0190), and at the row's end ＋, a new document,
+// (the core's menu of workspaces), and at the row's end ＋, a new document,
 // with ▾ for the core's menu (new files and folders, what the views add).
 // Below it, the view shown (0190): the first (the file tree), with a quiet bar
 // above it, its name and at its right a magnifier, Search; or Search, or another
-// view, with ‹ in the bar back to the first. The choice remembered for you in
+// view, with ‹ in the bar back to the first. The view's name in the bar is a
+// menu of every view (0232: Files, the Library, Devices, what components add). The choice remembered for you in
 // this browser, by workspace. Search's view is its field, and what the search
 // finds for what is typed there. At its foot, the button that puts the sidebar
 // away (at its left, where the core's button that brings it back is drawn) and
@@ -42,8 +42,8 @@ const stop = ctx.onChange(() => {
 });
 onBeforeUnmount(stop);
 
-// The views: the first (the file tree) is the sidebar's own; the others (the Library, Devices) are in the workspaces'
-// menu (0190), and Search is the magnifier above the first. Views are keyed `feature:view`; Search's key has no colon,
+// The views: the first (the file tree) is the sidebar's own; all of them (the Library, Devices, any a component adds) are
+// in the menu of the view's name in the bar (0232), and Search is the magnifier above the first. Views are keyed `feature:view`; Search's key has no colon,
 // so it is never a view's.
 const SEARCH = 'search';
 /** Settings' icon at the sidebar's foot (0186, 0190): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
@@ -88,16 +88,17 @@ function back() {
   if (from) void nextTick(focusShown);
 }
 /**
- * The views other than the first, in the workspaces' menu (0190), below the workspaces. Not checked when shown: the one
- * ✓ in that menu is the open workspace's, and the bar above the view says which it is.
+ * The views, in the menu of the shown one's name in the bar (0232): the files first, then the others, as components
+ * add them; the one shown checked. Not in the workspaces' menu (0190 had them there): that menu is the workspaces'.
  */
-const otherViews = computed(() => (workspace.value.open ? views.value.slice(1) : []));
-const menuItems = (): WorkspaceMenuItem[] => otherViews.value.map((v) => ({
+const viewMenu = computed(() => workspace.value.open && views.value.length > 1);
+const viewItems = (): WorkspaceMenuItem[] => views.value.map((v) => ({
   label: v.label,
   run: () => choose(v.key),
+  checked: v.key === shown.value?.key,
   testid: `sidebar-view:${v.key}`,
 }));
-const hasMenu = computed(() => workspace.value.menu || otherViews.value.length > 0);
+const hasMenu = computed(() => workspace.value.menu);
 /** The first view's name and keys, for ‹'s tooltip. */
 const backTip = computed(() => {
   const f = first.value;
@@ -225,10 +226,10 @@ onBeforeUnmount(() => stopDrop());
   <nav class="pane pane-left" :aria-label="workspace.open ? S.label : S.workspaces" data-testid="sidebar">
     <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
-           Its menu: the workspaces, and below them, apart, the other views (0190). -->
+           Its menu: the workspaces (the views are in the bar's, 0232). -->
       <div class="sidebar-title">
         <ConnectionLight v-if="workspace.open" :info="connection" />
-        <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement, menuItems())">
+        <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
         <span v-else class="workspace-name" :title="workspace.name" data-testid="workspace-name">{{ workspace.name }}</span>
@@ -271,11 +272,17 @@ onBeforeUnmount(() => stopDrop());
     </div>
     <div class="sidebar-main">
       <!-- The bar above the view (0190), quiet: at the files, their name and the magnifier (Search) at its right; at
-           Search, ‹ and its field; at another view, ‹ and its name. ‹ goes back to the files. -->
-      <div v-if="shown && (!atFirst || search)" class="sidebar-bar" data-testid="sidebar-bar">
+           Search, ‹ and its field; at another view, ‹ and its name. ‹ goes back to the files. The name, where there are
+           other views, opens a menu of them all (0232). -->
+      <div v-if="shown && (!atFirst || search || viewMenu)" class="sidebar-bar" data-testid="sidebar-bar">
         <template v-if="atFirst">
-          <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span>
+          <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" data-testid="sidebar-views" @click="ctx.menu($event.currentTarget as HTMLElement, viewItems())">
+            <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="caret" aria-hidden="true">▾</span>
+          </button>
+          <span v-else class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span>
+          <span class="sidebar-bar-gap" />
           <button
+            v-if="search"
             type="button"
             class="sidebar-bar-button"
             :title="searchTip"
@@ -308,6 +315,9 @@ onBeforeUnmount(() => stopDrop());
               <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </button>
           </label>
+          <button v-else-if="viewMenu" type="button" class="sidebar-bar-views shown" :title="S.views" aria-haspopup="menu" data-testid="sidebar-views" @click="ctx.menu($event.currentTarget as HTMLElement, viewItems())">
+            <span class="sidebar-bar-title shown" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="caret" aria-hidden="true">▾</span>
+          </button>
           <span v-else class="sidebar-bar-title shown" data-testid="sidebar-bar-title">{{ shown.label }}</span>
         </template>
       </div>
@@ -358,6 +368,15 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-bar:has(.sidebar-back) { padding-left: var(--sp-6); }
 .sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
 .sidebar-bar-title.shown { color: var(--text); font-weight: 600; }
+/* The view's name as a menu of the views (0232): as quiet as the name alone, a small ▾ after it; only as wide as it is,
+   so its menu opens under it. */
+.sidebar-bar .sidebar-bar-views { display: flex; align-items: center; gap: var(--sp-4); flex: 0 1 auto; min-width: 0; height: 24px; margin-left: calc(-1 * var(--sp-6)); padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.sidebar-bar .sidebar-bar-views:hover:not(:disabled) { background: var(--selected); color: var(--text); }
+.sidebar-bar:has(.sidebar-back) .sidebar-bar-views { margin-left: 0; }
+.sidebar-bar-views .sidebar-bar-title { flex: 0 1 auto; color: inherit; }
+.sidebar-bar-views.shown { color: var(--text); }
+.sidebar-bar-views .caret { flex: none; font-size: var(--fs-10_5); color: var(--muted); }
+.sidebar-bar-gap { flex: 1; }
 .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
 .sidebar-bar .sidebar-bar-button:hover:not(:disabled), .sidebar-foot .sidebar-foot-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-bar .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }

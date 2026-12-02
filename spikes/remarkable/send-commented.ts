@@ -1,11 +1,12 @@
 // Decision 0181, step 4 on the owner's tablet: the field note rendered as Kuraa renders it, with comments drawn in
-// by the host's own code (device-comments.ts), sent to Kuraa/Spike by the component. Run from the repository's top:
+// by the reMarkable component's own code (comments.ts; the host's before 0242), sent to Kuraa/Spike by the component. Run from the repository's top:
 //   node_modules/.bin/tsx spikes/remarkable/send-commented.ts
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pandocRenderer, pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.ts';
-import { withComments } from '../../packages/host/src/device-comments.ts';
+import { withComments } from '../../packages/device-remarkable/src/comments.ts';
+import { pdfLayout } from '../../packages/format-pdf/src/text.ts';
 import { remarkableDevice } from '../../packages/device-remarkable/src/index.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;
@@ -32,7 +33,7 @@ const drawn = await withComments(pdf, [
   { quote: { exact: 'reached the affluent streets first' }, by: 'Ana', text: '', highlightOnly: true, replies: [] },
   { quote: { exact: 'A sentence that is not in this version at all' }, by: 'Ana', text: 'Where did this go?', replies: [] },
   { quote: null, by: 'Ben', text: 'Overall: strong, but the second half needs the dates.', replies: [] },
-]);
+], (bytes) => pdfLayout(bytes));
 mkdirSync(join(HERE, 'out'), { recursive: true });
 writeFileSync(join(HERE, 'out', 'with-comments.pdf'), drawn.pdf);
 console.log(`in the margin ${drawn.inMargin}, at the end ${drawn.atEnd}`);

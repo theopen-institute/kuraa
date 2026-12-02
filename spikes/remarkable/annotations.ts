@@ -13,7 +13,8 @@ import {
   setFontAndSize, setGraphicsState, setStrokingRgbColor, setLineWidth, showText, stroke, type PDFOperator,
 } from 'pdf-lib';
 import { pandocRenderer, pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.ts';
-import { pdfText, lineText } from '../../packages/host/src/pdf-text.ts';
+import { lineText } from '../../packages/device-remarkable/src/place.ts';
+import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.ts';
 import { remarkableDevice } from '../../packages/device-remarkable/src/index.ts';
 
 const HERE = new URL('.', import.meta.url).pathname;

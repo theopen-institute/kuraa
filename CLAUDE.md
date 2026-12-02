@@ -31,8 +31,8 @@ the user has asked for the merge:
 1. `~/.claude/bin/merge-to-main -m "Merge <branch>: what it brings"` in the worktree, **with
    `run_in_background: true`**: it may wait its turn ("waiting for main" lines say for whom). It merges
    `main` into the branch there, then makes the merge commit and fast-forwards `main` to it.
-2. **Exit 2: a conflict.** Resolve it in the worktree, commit, and run it again (a test first only
-   if the resolution leaves a real question). `main` stays claimed for the branch meanwhile.
+2. **Exit 2: a conflict.** Resolve it in the worktree, run the cheap checks (below), commit, and run
+   it again (a test first only if the resolution leaves a real question). `main` stays claimed for the branch meanwhile.
 3. **Exit 3: `main` had commits the branch lacked** that reach tests the branch's change reaches too
    (`scripts/merge-independent.mjs` says which); now merged into it there, and listed. Look at what
    they changed: if it and the branch's change raise a real question together (they change the same
@@ -45,38 +45,44 @@ the user has asked for the merge:
 6. **Exit 6: waited an hour for its turn.** `merge-to-main --status` shows who holds `main`; run it
    again.
 7. Merged: remove the worktree and its branch (`git worktree remove`, `git branch -d`). A merge given
-   up: `merge-to-main --release`, so others need not wait for the claim to lapse (20 minute## Tests for real questions; the whole suite is CI's
+   up: `merge-to-main --release`, so others need not wait for the claim to lapse (20 minutes without
+   a run of it or of the test gate in the worktree).
 
-CI runs every test on each push to `main`, and nothing is released that failed there, so tests here
-are for questions, not routine ([0238](docs/decisions/0238-tests-for-real-questions.md), which
-loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
-[0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)). Each run goes through the machine's test gate
-where it has one (`~/.claude/CLAUDE.md`):
+## Checks, tests and CI: what runs where
 
-- **Run a test when there is something it would answer** that reading the change can't: a behaviour
-  changed and you are not sure of it, a bug fixed (the test that shows it fixed), a test written or
-  changed, a refactor whose moved parts could have lost a case. Then only the tests that answer it:
-  `pnpm exec vitest related <changed files> --run`, `pnpm test:integration` (slow) for a question in
-  the host, the server or the peers, and the specs `pnpm e2e-for` names, in one engine (`pnpm test:e2e
-  <specs> --project web`; WebKit too for a question of layout or style, as the desktop app on macOS
-  is WebKit).
-- **No test for what no test reaches or can doubt**: docs, comments and wording, decision records,
-  build, release and CI scripts no test imports, a change already tried by hand, a mechanical
-  rename the typechecker covers.
-- **No run before a merge as a matter of course.** The branch merges when its questions are
-  answered; not `pnpm test`, nor the branch's whole reach again.
+Three kinds, told apart by what they cost ([0238](docs/decisions/0238-tests-for-real-questions.md),
+which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
+[0231](docs/decisions/0231-the-whole-suite-is-ci-s.md)):
+
+- **Cheap checks, always, before a merge** (and after resolving a conflict): `pnpm typecheck` and
+  `pnpm lint`, about 10 seconds each on the whole repository; while working, `pnpm exec eslint
+  <changed files>` takes under a second. Not through the test gate: they are not tests. A branch
+  merges only once both pass.
+- **Tests, only for a real question**, through the machine's test gate (`~/.claude/CLAUDE.md`):
+  - **Run a test when there is something it would answer** that reading the change can't: a
+    behaviour changed and you are not sure of it, a bug fixed (the test that shows it fixed), a test
+    written or changed, a refactor whose moved parts could have lost a case. Then only the tests that
+    answer it: `pnpm exec vitest related <changed files> --run`, `pnpm test:integration` (slow) for a
+    question in the host, the server or the peers, and the specs `pnpm e2e-for` names, in one engine
+    (`pnpm test:e2e <specs> --project web`; WebKit too for a question of layout or style, as the
+    desktop app on macOS is WebKit).
+  - **No test for what no test reaches or can doubt**: docs, comments and wording, decision records,
+    build, release and CI scripts no test imports, a change already tried by hand, a mechanical
+    rename the typechecker covers.
+  - **No test run before a merge as a matter of course**, nor on merge-to-main's exit 2 or 3 unless
+    a real question is left; not `pnpm test`, nor the branch's whole reach again.
 - **The whole suite is CI's, and it is obligatory there**: Check, Tauri and Browsers run every test
   on each push to `main` (and each pull request), and `pnpm release` releases only a commit on which
   all three passed. A change whose reach can't be told (the lockfile, a `package.json`'s
   dependencies, a tsconfig, the test configs, the specs' shared setup) is left to it too, unless
   there is a question to ask sooner.
-dencies, a tsconfig, the test configs, the specs' shared setup.
-- **A failure on CI is fixed first, once known** (the user says so, Actions on GitHub shows it, or
-  `pnpm release` refuses for it): before more is merged. Worktrees start from local `main`, and
-  every branch merges it in, so an unfixed break reaches every chat. `gh run list --branch main`
-  shows how the last pushes went. A release candidate that failed is fixed on a branch of its own,
-  without what `main` has had since: `pnpm release --fix <version> --at <commit>`
-  ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)).
+- **CI and GitHub are the release's business, not a feature's.** A chat working on a feature does
+  not push, watch Actions or wait on red checks: it works, merges into local `main` and goes on, even
+  while `main` is red on GitHub. A failure there is fixed by the chat making a release (`pnpm
+  release` refuses a commit that failed) or by one the user asks to look at CI, on a branch of its
+  own, merged like any other (`gh run list --branch main` shows how the last pushes went). A release
+  candidate that failed is fixed without what `main` has had since: `pnpm release --fix <version>
+  --at <commit>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)).
 
 ## Where things are said
 

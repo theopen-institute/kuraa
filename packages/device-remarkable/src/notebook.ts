@@ -99,14 +99,17 @@ function pageBlocks(scene: Scene): Placed[] {
     groups.set(key, [...(groups.get(key) ?? []), placed]);
   }
   const after: Placed[] = [];
-  // The page's width in a stroke's units, as its scene says (else a page's as most say it).
+  // Where the page's typed text is, in a stroke's units (x from the page's middle), as its scene says (else where it
+  // is on most pages: the middle two thirds). Each drawing spans it, as the typed text here spans the page's width, so
+  // ink stays where it was across the page: in the middle, at the right, under the text's start. Ink past the text's
+  // edges widens the drawing, and the whole is then shown a little smaller.
   const pageWidth = scene.paperSize?.[0] ?? 1404;
+  const typed = scene.text();
+  const x0 = typed?.posX ?? -pageWidth / 3;
+  const across = { x0, x1: x0 + (typed?.width || (pageWidth * 2) / 3) };
   let k = 0;
   for (const [key, set] of groups) {
-    // As wide as it was on the page: its share of the page's width.
-    const xs = set.flatMap((st) => st.points.map((pt) => pt.x));
-    const share = Math.max(5, Math.min(100, Math.round(((Math.max(...xs) - Math.min(...xs)) / pageWidth) * 100)));
-    const drawing: Placed = { kind: 'drawing', svg: svgOf(set), share, k: ++k };
+    const drawing: Placed = { kind: 'drawing', svg: svgOf(set, across), share: 100, k: ++k };
     const anchor = key ? key.slice(1) : undefined;
     const at = anchor && anchor !== END ? paragraphOf.get(anchor) : undefined;
     if (at !== undefined && paragraphs[at]) paragraphs[at]!.drawings.push(drawing);

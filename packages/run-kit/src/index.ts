@@ -1114,7 +1114,8 @@ export interface ReferenceLibrary {
   fileStream?(item: string, key: string): Promise<{ type: string; name: string | null; size: number | null; body: AsyncIterable<Uint8Array> } | null>;
   /**
    * A new note added at the source (0177, step 3: it only adds), on an item (its address) or on its own, made from a
-   * document's body (Pandoc Markdown), its citations named by `w`. Where the document holds what a note cannot,
+   * document's body (Pandoc Markdown), its citations named by `w`; empty, an empty note (0239: one started from an
+   * item, to be written in place). Where the document holds what a note cannot,
    * nothing is sent and that is said (`cannot`, in words). Throws, in words, where the source refuses it (a
    * credential that may not write). Absent in a source written before it.
    */

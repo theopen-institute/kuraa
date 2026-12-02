@@ -65,6 +65,7 @@ import { usePaneDrops, type DropZone } from './paneDrops.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
 import { followChanges } from './changes.js';
+import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 
@@ -1406,6 +1407,8 @@ watch([api, ready], ([a, isReady], _was, onCleanup) => {
     },
     // Your settings, changed here or on another computer of yours (0205).
     you: () => void you.load(),
+    // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
+    deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
   }));
 }, { immediate: true });
 
@@ -2473,7 +2476,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
       :theme-editors="themeEditors"
-      :you-here="you.kept.value ? { on: Object.keys(you.here.value), toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
+      :you-here="you.kept.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"

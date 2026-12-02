@@ -194,6 +194,8 @@ export function watchDevices(host: Host): () => void {
   const people = personDevices((m) => host.log(m));
   const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
     host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
+    // And every page, through its change feed (0204): a notebook of the device's library shown alone has no room.
+    host.changes?.deviceChanged();
   }));
   return () => {
     for (const stop of stops) stop();

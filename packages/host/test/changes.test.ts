@@ -130,6 +130,14 @@ describe('the change feed', () => {
     await until(() => page.told('sources/smith-2020.pdf'), 15_000, 'a file changed outside the app told');
   });
 
+  it('tells a page with no document open that a paired device changed (0181: a notebook shown alone asks again)', async () => {
+    await start();
+    const page = follow(host.url, host.token);
+    await ready(page);
+    host.host.changes!.deviceChanged();
+    await until(() => page.said.some((m) => m.type === 'device-marks'), 10_000, 'the device’s change told');
+  });
+
   it('tells a page that anything may have changed after a push', async () => {
     await start();
     const page = follow(host.url, host.token);

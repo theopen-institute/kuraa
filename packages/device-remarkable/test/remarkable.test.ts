@@ -211,15 +211,21 @@ describe('reMarkable, as a device (0181)', () => {
     // What was sent is not among them, nor is a notebook among what was sent.
     expect((await c.send!.sent()).map((s) => s.name)).toEqual(['Ours']);
     const taken = await c.captures!.take(notebooks[0]!, 'Notebook 3.md.files');
-    // The handwriting one drawing, as wide as it was on the page, and no figure (no caption): its title says what it is.
-    // Its two groups, both anchored to the text's end, drawn where they were (0233): "text", a group of its own written
-    // after the rest, on the first line to the right of "handwritten", not under the rest; the drawing as wide as both.
-    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=66%\}\n$/);
+    // The handwriting one drawing, across the page's text as the text is across the page here, and no figure (no
+    // caption): its title says what it is. Its two groups, both anchored to the text's end, drawn where they were
+    // (0233): "text", a group of its own written after the rest, on the first line to the right of "handwritten", not
+    // under the rest.
+    expect(taken.markdown).toMatch(/^# One item\n\n1\. Item\n2\. Another\n3\. Third\n\n!\[\]\(<Notebook 3\.md\.files\/page-1-1\.svg> "Handwriting"\)\{width=100%\}\n$/);
     expect(taken.files.map((f) => [f.name, f.type])).toEqual([['page-1-1.svg', 'image/svg+xml']]);
     const svg = new TextDecoder().decode(taken.files[0]!.bytes);
     const [, w, h] = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)!;
-    expect(Number(w)).toBeCloseTo(817 + 110 + 24, -1);
+    // The text is from -468 to 468 (x from the page's middle); the ink, its anchor's origin added, from -451 (under
+    // the text's start) to 476, a little past its right edge, which widens the drawing that much.
+    expect(Number(w)).toBeCloseTo(468 + 476 + 12, -1);
     expect(Number(h)).toBeCloseTo(190 - 67 + 24, -1);
+    // Where it was across the page: its leftmost point just right of the text's start (the drawing's left edge, -468).
+    const xs = [...svg.matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1]));
+    expect(Math.min(...xs)).toBeCloseTo(-451 + 468, -1);
     for (const f of taken.files) expect(new TextDecoder().decode(f.bytes)).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>(<path [^>]+\/>)+<\/svg>$/);
     // Taking a document Kuraa sent as a notebook is refused.
     const ours = (await c.send!.sent())[0]!;

@@ -345,5 +345,6 @@ export function isoTime(s: Signature): string {
   const sign = s.zone[0] === '-' ? -1 : 1;
   const offset = sign * (Number(s.zone.slice(1, 3)) * 60 + Number(s.zone.slice(3, 5)));
   const local = new Date((s.time + offset * 60) * 1000).toISOString().slice(0, 19);
-  return `${local}${s.zone.slice(0, 3)}:${s.zone.slice(3)}`;
+  // As git writes it (%aI): no offset is Z.
+  return /^[+-]0000$/.test(s.zone) ? `${local}Z` : `${local}${s.zone.slice(0, 3)}:${s.zone.slice(3)}`;
 }

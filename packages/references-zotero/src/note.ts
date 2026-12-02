@@ -191,6 +191,8 @@ function rulesFor(keyOf: (uri: string) => string | null, imageSrc: ImageSrc = AT
     { tag: 'th', node: 'table_cell', priority: 60, attrs: { header: true }, contentElement: (dom) => cellText(dom as Element) },
     { style: 'text-decoration', mark: 'strike', getAttrs: (v) => (/line-through/.test(v) ? null : false) },
     { style: 'text-decoration-line', mark: 'strike', getAttrs: (v) => (/line-through/.test(v) ? null : false) },
+    // Bold by its style, as notes from an older editor have it (Evernote's, TinyMCE's): Zotero's own editor reads it so.
+    { style: 'font-weight', mark: 'strong', getAttrs: (v) => (/^(bold(er)?|[6-9]00)$/.test(v.trim()) ? null : false) },
     { tag: 'h1', node: 'heading', priority: 60, getAttrs: (dom) => heading(dom as Element, 1) },
     { tag: 'h2', node: 'heading', priority: 60, getAttrs: (dom) => heading(dom as Element, 2) },
     { tag: 'h3', node: 'heading', priority: 60, getAttrs: (dom) => heading(dom as Element, 3) },
@@ -215,10 +217,17 @@ function heading(el: Element, level: number) {
   return { level, attrs: id && /^[\w:.-]+$/.test(id) ? `{#${id}}` : '' };
 }
 
+/**
+ * A note from before Zotero 6's editor (no schema version): its form goes as it is written back, in the HTML Zotero's
+ * editor saves now, as Zotero itself rewrites such a note once it is edited there (0234). Said, but no reason by
+ * itself not to edit it in place or keep it in step: what it holds still has to come back the same.
+ */
+export const OLDER_EDITOR = 'a note written by an older editor of Zotero’s';
+
 /** What the note holds that a document cannot hold the same, found before it is read. */
 function lostIn(root: Element, version: number | null, keyOf: (uri: string) => string | null): string[] {
   const lost = new Set<string>();
-  if (version === null) lost.add('a note written by an older editor of Zotero’s');
+  if (version === null) lost.add(OLDER_EDITOR);
   else if (!NOTE_VERSIONS.includes(version as 8)) lost.add(`a note saved by a version of Zotero’s editor this does not know (${version})`);
   for (const el of root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre')) {
     const s = styleOf(el);
@@ -484,13 +493,14 @@ export function markdownToNote(markdown: string, w: NoteWriting): NoteWritten {
 
 /**
  * Whether a note goes to a document and back unchanged: nothing in it lost on the way, nothing in the
- * document it makes that a note cannot hold, and the note written back reads as the same document.
+ * document it makes that a note cannot hold, and the note written back reads as the same document. A note
+ * from an older editor of Zotero's may be (0234): only its form changes, as Zotero's own editor would change it.
  */
 export function roundTrip(html: string, keyOf: (uri: string) => string | null, w: NoteWriting): { same: boolean; markdown: string; why: string[] } {
   const read = noteToMarkdown(html, keyOf);
   const written = markdownToNote(read.markdown, w);
   const again = noteToMarkdown(written.html, keyOf);
-  const why = [...read.lost, ...written.cannot];
+  const why = [...read.lost.filter((l) => l !== OLDER_EDITOR), ...written.cannot];
   if (!why.length && again.markdown !== read.markdown) why.push('something the conversion does not bring back the same');
   return { same: !why.length, markdown: read.markdown, why };
 }

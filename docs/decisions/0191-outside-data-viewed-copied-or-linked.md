@@ -95,6 +95,8 @@ no access to the source.
 
 ### The banner above a linked document
 
+> Shortened, a link to the note's item added, and **Sync now** taken out of it by [0236](0236-a-short-banner-over-a-linked-document.md).
+
 Above the editor, beside who may change the document:
 
 - What it is linked to: *Linked to a note in Zotero (My Library)*, or *Linked to the notebook Field
@@ -126,6 +128,8 @@ the link is what was asked for.
 - Keeping a tablet's mark makes it an annotation (0181): a copy.
 
 ## As built
+
+> Revised by [0233](0233-the-devices-view-is-for-browsing.md): **Link** and **Bring in** are on a notebook opened from the device's library (any notebook there, not only the Kuraa folder's), no longer in a list in the Devices view.
 
 - **The host**: `outside-links.ts` holds what links share: who linked a document (`linkerOf`,
   `linkerFields`, `whose`), finding linked documents by header field (`linkedBy`, each header read

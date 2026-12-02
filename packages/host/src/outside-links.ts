@@ -14,12 +14,12 @@
 // documents linked found by the core's `linked-documents` service
 // (linked-documents.ts). This is the one list of every link, for the banner
 // above a linked document: the core's kinds and every feature's in use.
-import type { OutsideLinkView } from '@kuraa/feature-kit/host';
 import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
+import type { ShownOutsideLink } from './features.js';
 
 export type { OutsideLinkView } from '@kuraa/feature-kit/host';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from '@kuraa/kernel';
@@ -28,8 +28,8 @@ export { linkedBy } from './linked-documents.js';
 // ---------------------------------------------------------------------------
 // Every kind, together
 
-async function allStatuses(host: Host): Promise<OutsideLinkView[]> {
-  const out: OutsideLinkView[] = [];
+async function allStatuses(host: Host): Promise<ShownOutsideLink[]> {
+  const out: ShownOutsideLink[] = [];
   for (const l of host.features.outsideLinks()) out.push(...(await l.statuses()));
   return out;
 }

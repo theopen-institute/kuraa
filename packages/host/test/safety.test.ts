@@ -337,6 +337,34 @@ describe('host safety', () => {
     expect(git(dir, 'show', 'main:notes.md')).toContain('Late on main: The tide');
   });
 
+  it('a room left on a branch deleted outside the app holds up no sync; what it held that is not on it is kept beside the file', async () => {
+    git(dir, 'checkout', '-q', '-b', 'feature');
+    writeFileSync(join(dir, 'draft.md'), '# Draft\n\nOn feature.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Draft');
+    await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000 });
+    const a = await connect('draft.md');
+    a.write(insertAt(a.read(), 'On feature', 'Edited: '));
+    const feature = () => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get('feature:draft.md');
+    await until(() => !!feature()?.dirty, 15_000, 'the edit at the host');
+    await running.host.commitRoom(feature()!);
+    // Switched to main, which has no draft.md: the room stays, on feature; then feature is deleted.
+    await gitAsync(dir, 'checkout', '-q', 'main');
+    await until(() => a.messages.some((m) => m.type === 'save-status' && m.state === 'paused'), 15_000, 'the room told it is on feature');
+    await gitAsync(dir, 'branch', '-D', 'feature');
+    // A clean room on it: nothing to commit, and every sync goes on.
+    await running.host.serial(() => running.host.commitAll());
+    expect((await running.host.syncNow()).message).toMatch(/no online copy/);
+    // Typed in it since: kept on main beside where the file was, the room closed and its people sent there.
+    a.write(insertAt(a.read(), 'Edited', 'Late: '));
+    await until(() => !!feature()?.dirty, 15_000, 'the late edit at the host');
+    await running.host.serial(() => running.host.commitAll());
+    expect(file('draft.from-feature.md')).toContain('Late: Edited: On feature.');
+    expect(feature()).toBeUndefined();
+    await until(() => a.messages.some((m) => m.type === 'gone' && m.to === 'draft.from-feature.md'), 15_000, 'its people sent to it');
+    expect(git(dir, 'branch', '--list', 'feature')).toBe('');
+  });
+
   it('pauses saving while a rebase is under way outside the app, and saves when it is done', async () => {
     git(dir, 'checkout', '-q', '-b', 'other');
     writeFileSync(join(dir, 'other.md'), '# Other, theirs\n');

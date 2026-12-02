@@ -1523,6 +1523,9 @@ export class Host {
     rec.editingSince = null;
     // Nothing written since the file was last known to be committed: nothing to commit (and no git to run for it).
     if (message === undefined && st.branch === rec.branch && !rec.dirty && !rec.uncommitted && rec.committedHash === rec.lastHash && !rec.companions.size) return null;
+    // Another branch's room with nothing new in it since it was committed onto that branch: nothing to commit, even
+    // where the branch has since been deleted (its commit would fail, and with it every sync: commitAll).
+    if (st.branch !== rec.branch && !rec.dirty && !rec.uncommitted && !rec.companions.size) return null;
     // Companions written from the room's state go into the same commit (0082).
     const companions = [...rec.companions];
     const people = [...rec.contributors.values()];
@@ -1549,6 +1552,16 @@ export class Host {
         for (const c of companions) rec.companions.delete(c);
       } else {
         const now = rec.type.serialize(this.current(rec), rec.previous);
+        // Its branch deleted outside the app (git branch -D): nothing to commit onto. What is new in it is kept on the
+        // branch checked out, beside where the file was, and the room closed, its people sent there (branchGone).
+        if (!(await this.git.commitAt(`refs/heads/${rec.branch}`))) {
+          if (now === rec.previous.text && !rec.uncommitted && !companions.length) {
+            rec.dirty = false;
+            return null;
+          }
+          await this.branchGone(rec, now);
+          return null;
+        }
         if (text === undefined) {
           const before = await this.textAt(`refs/heads/${rec.branch}`, rec.path);
           text = describeEdit(rec.type, rec.path, before, now, people.map((u) => u.name));
@@ -1589,6 +1602,57 @@ export class Host {
     // The devices in the session (and any other with the file open) hear of it: the next to lead builds on it.
     if (rec.session) this.peers?.rooms.committed(rec.room);
     return committed;
+  }
+
+  /**
+   * A room's branch deleted outside the app while the room held what is not on it: that text kept on the branch
+   * checked out, beside where the file was (`draft.from-feature.md`), the room closed and its people sent there.
+   * Nothing is lost, and nothing waits for a branch that will not come back. Call inside serial().
+   */
+  private async branchGone(rec: RoomRecord, text: string): Promise<void> {
+    const aside = await this.keepBeside(rec, text, rec.path, `from-${rec.branch.replace(/[^\p{L}\p{N}._-]+/gu, '-')}`);
+    // This person's own files written from it (0082) are the branch checked out's again: put back as it has them.
+    for (const c of rec.companions) {
+      if (await this.git.has(`HEAD:${c}`)) await this.git.checkoutFiles('HEAD', [c]);
+      else await this.features.removeOwn(c);
+    }
+    rec.companions.clear();
+    await this.unmarkWritten(rec);
+    await this.removeUnsaved(rec.key);
+    this.log(`the branch ${rec.branch} is gone: what ${rec.path}'s room held on it is kept as ${aside}, and the room is closed`);
+    this.closeGone(rec, aside);
+  }
+
+  /**
+   * Keep text a room holds that cannot go to its file (its branch deleted, its folder gone) as a file of its own,
+   * beside where the file was (`notes.<tag>.md`, `notes.<tag>-2.md` where that is taken), in the nearest folder of it
+   * still there, on the branch checked out: into the space the room was opened for, where it was one (0066), never
+   * for more readers; else left for whoever keeps it to commit, as an outside version kept beside is (0037). Its
+   * path. Call inside serial().
+   */
+  private async keepBeside(rec: RoomRecord, text: string, near: string, tag: string): Promise<string> {
+    let folder = dirname(near);
+    while (folder !== '.' && !isFolder(this.resolvePath(folder, { link: 'self' }))) folder = dirname(folder);
+    const name = basename(near);
+    const dot = name.lastIndexOf('.');
+    const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+    const named = (n: number) => `${folder === '.' ? '' : `${folder}/`}${stem}.${tag}${n > 1 ? `-${n}` : ''}${ext}`;
+    const taken = async (p: string) => present(this.resolvePath(p, { link: 'self' })) || !!this.spaces?.spaceOf(p) || (await this.git.has(`HEAD:${p}`));
+    let aside = named(1);
+    for (let n = 2; await taken(aside); n++) aside = named(n);
+    const abs = this.resolvePath(aside);
+    await this.writeAtomic(abs, text);
+    if (rec.openedIn && this.spaces) {
+      try {
+        await this.commitIntoSpace(rec.openedIn, [aside], `Keep what was being written in ${name} as ${basename(aside)}`);
+      } catch (e) {
+        // Never left where plain git would commit it for everyone: kept in the room, and tried again.
+        await rm(abs, { force: true });
+        throw e;
+      }
+    }
+    this.filesChanged([aside], { rooms: true });
+    return aside;
   }
 
   /**
@@ -1884,14 +1948,19 @@ export class Host {
     for (const fn of this.refsListeners) fn();
   }
 
-  /** Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). */
+  /**
+   * Flush and commit every open room: each of them, even if one fails (the first failure is thrown after). Not that
+   * of a room for another branch: what is brought in or synced is not held up by it (said, and tried again: saveFailed).
+   */
   async commitAll(message?: string): Promise<void> {
+    const branch = (await this.readGitState()).branch;
     let failed: unknown = null;
     for (const rec of [...this.records.values()]) {
       try {
         await this.flushNow(rec);
         await this.commitNow(rec, message);
       } catch (e) {
+        if (rec.branch !== branch) continue;
         failed ??= e;
       }
     }
@@ -4030,6 +4099,15 @@ export function isHiddenPath(dir: string, rel: string, hidden: string[]): boolea
     if (fold(rel) !== fold(h) && !fold(rel).startsWith(`${fold(h)}/`)) return false;
     return sameFile(resolve(dir, h), resolve(dir, rel.split('/').slice(0, h.split('/').length).join('/')));
   });
+}
+
+/** Whether a folder is at a path (not a link to one). */
+function isFolder(abs: string): boolean {
+  try {
+    return lstatSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** Whether something is at a path, not following a link there (a link to nothing is something). */

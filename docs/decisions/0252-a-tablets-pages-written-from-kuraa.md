@@ -185,7 +185,7 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
      released). Edits apply to the document as it is when written, so a mark deleted meanwhile is let be.
    - **The component** (`edit.ts`, `KuraaFolder.edit`): as the spike found: Kuraa's one UUID as an author, named in the
      page and in `.content` by the number the document gives it; ids above every id on the page; a stroke at the end of
-     the page's first layer, its points 8 quarters wide and the pen's width their scale; a deletion as the tablet makes
+     the page's first layer, each point as wide as the pen (the owner, trying three widths written as the stroke's scale: *"the remarkable doesn't show line thickness differences"*; the tablet draws a stroke as wide as its points); a deletion as the tablet makes
      one; a page with no file given the skeleton of another page of the document (else one made). Each page written is
      kept first, as its bytes were (`before/<document>/<page>.<time>.rm`, the last five), and a write refused for a stale
      generation is made again from the document read anew (as many times as a read is tried).

@@ -82,14 +82,19 @@ function firstLayer(blocks: readonly Block[]): Id | null {
   return null;
 }
 
-/** A stroke's points as the tablet keeps them: its width in quarters of a unit, a steady pressure, the way it goes. */
-function pointsOf(flat: number[]) {
+/**
+ * A stroke's points as the tablet keeps them: each as wide as the pen (in quarters of a unit: the tablet draws a stroke
+ * as wide as its points say, and showed no difference for a stroke's `thicknessScale` alone, the owner trying Kuraa's
+ * three widths), a steady pressure, the way it goes.
+ */
+function pointsOf(flat: number[], width: number) {
+  const quarters = Math.max(1, Math.round(width * 4));
   const out: { x: number; y: number; speed: number; width: number; direction: number; pressure: number }[] = [];
   for (let i = 0; i + 1 < flat.length; i += 2) {
     const x = flat[i]!, y = flat[i + 1]!;
     const nx = flat[i + 2] ?? x, ny = flat[i + 3] ?? y;
     const turn = Math.atan2(ny - y, nx - x);
-    out.push({ x, y, speed: 4, width: 8, direction: Math.round((((turn + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * 255), pressure: 110 });
+    out.push({ x, y, speed: 4, width: quarters, direction: Math.round((((turn + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * 255), pressure: 110 });
   }
   return out;
 }
@@ -155,9 +160,8 @@ export function editedPage(blocks: readonly Block[], edits: PageEdit[], author: 
         itemId, leftId: left, rightId: END, deletedLength: 0,
         value: {
           tool: (PENS[e.pen] ?? PENS.ballpoint!) as never, color: colourCode(e.colour) as never,
-          // A point is 8 quarters wide (2 units), as the tablet's ballpoint writes them; the pen's width is their scale.
-          thicknessScale: Math.round(Math.max(0.25, e.width / 2) * 1000) / 1000, startingLength: 0,
-          points: pointsOf(e.points), timestampId: { authorId: 0, counter: 1 },
+          thicknessScale: 1, startingLength: 0,
+          points: pointsOf(e.points, e.width), timestampId: { authorId: 0, counter: 1 },
         },
       },
     } as Block);

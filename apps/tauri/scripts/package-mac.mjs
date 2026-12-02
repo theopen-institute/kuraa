@@ -85,6 +85,8 @@ function notaryArgs() {
 const out = join(TAURI, 'target/release/bundle/downloads');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+// The version in the name: the updater takes a Mac's update only as the version its signed comment's file name holds
+// (`tauri signer sign` writes `file:<name>` and no version; 0243, updates.rs signed_as).
 const base = `Kuraa-${version}-mac-${cpu}`;
 const zip = join(out, `${base}.zip`);
 const ditto = () => execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip]);

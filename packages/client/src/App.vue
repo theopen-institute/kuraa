@@ -1091,7 +1091,10 @@ onMounted(() => {
   props.shell.onPreferences?.(() => {
     if (!settingsOpen.value) openSettings();
   });
-  props.shell.onOpenFolder?.(() => void openFolder());
+  // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
+  props.shell.onOpenFolder?.(() => {
+    if (!dialogOpen()) void openFolder();
+  });
   // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
   props.shell.onNewDocument?.(() => {
     if (!dialogOpen()) newDocument();
@@ -1839,6 +1842,12 @@ let layoutOf: string | null = null;
 watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
 // A host's style (0212, step 4), where this person chose one.
 watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
+// Another workspace (however it came to be shown): a dialog about the one before, its permissions or an invitation
+// to it, goes, rather than act on this one.
+watch(() => api.value.baseUrl, () => {
+  permissionsFor.value = null;
+  inviting.value = null;
+});
 watch(api, () => {
   const key = layoutKey();
   let kept = L.parse(browserStorage().local.get(key));

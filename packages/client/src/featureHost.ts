@@ -286,6 +286,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       note: (id) => api.value.referenceNote(id),
       copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
       newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
+      startNote: (item) => api.value.startReferenceNote(item),
       linkNote: (id, folder) => api.value.linkReferenceNote(id, folder ?? '', o.person()),
       links: (now) => api.value.referenceLinks(now),
       unlink: (path) => api.value.unlinkReferenceNote(path, o.person()),

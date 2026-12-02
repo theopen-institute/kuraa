@@ -146,8 +146,14 @@ function focusEnd(el: HTMLElement): void {
   sel?.addRange(range);
 }
 
-/** The page's title heading, if it shows one. */
-const titleIn = (view: EditorView) => view.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]');
+/**
+ * The page's title heading, if it shows one: not where it is hidden (an editor with no title line, as a document's
+ * notes have it, 0210, and a reference note, 0239), where the caret put in it would take what is typed out of sight.
+ */
+const titleIn = (view: EditorView) => {
+  const h1 = view.dom.querySelector<HTMLElement>('.doc-title[contenteditable="true"]');
+  return h1 && h1.getClientRects().length ? h1 : null;
+};
 
 /** To the text below the title: the cursor at its start. */
 function toText(view: EditorView, type: NodeType): void {

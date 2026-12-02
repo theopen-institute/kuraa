@@ -5,9 +5,8 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { browserStorage, otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
-import { ApiError, type FileAccess, type TreeFile, type WorkspaceInfo } from './api.js';
+import type { FileAccess, TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
-import { chooseImages } from './chooseImages.js';
 import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { saveEditorsOff } from './editor-choices.js';
@@ -24,14 +23,16 @@ import { useAppCommands } from './appCommands.js';
 import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
+import { useRenames } from './renames.js';
+import { useNewFiles } from './newFiles.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT, keyLabel } from './keys.js';
+import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import type { AppProps, EditorStatus } from './types.js';
-import Editor, { type CarriedEdits, type Place } from './Editor.vue';
+import Editor, { type Place } from './Editor.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -497,14 +498,6 @@ const editor = computed(() => paneEditors.get(layout.value.active) ?? null);
 const fileActions = useTemplateRef<InstanceType<typeof FileActions>>('fileActions');
 /** A file to show at its first conflict once open (its count in the file list was clicked). */
 const conflictJump = ref<string | null>(null);
-/** A new document, to open with the cursor in its title. */
-const titleFocus = ref<string | null>(null);
-/** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
-const madeHere = ref(new Set<string>());
-function created(p: string) {
-  madeHere.value = new Set([...madeHere.value, p]);
-  titleFocus.value = p;
-}
 function showConflicts(next: string) {
   select(next);
   view(null);
@@ -824,39 +817,23 @@ function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | nul
   return mount;
 }
 
-/**
- * New documents with no file yet (0097), by path: open in the editor, their
- * room empty, their file made by the host when there is first something in
- * them. One left untouched is never written. Gone from here once the file list
- * has the file.
- */
-const drafts = ref(new Set<string>());
-/** A new document opened (0097), in place of what the active pane shows (0192), the way back kept. */
-function openDraft(p: string) {
-  drafts.value = new Set([...drafts.value, p]);
-  select(p);
-}
-watch(files, (list) => {
-  if (!drafts.value.size) return;
-  const made = new Set(list.map((f) => f.path));
-  const left = [...drafts.value].filter((p) => !made.has(p));
-  if (left.length !== drafts.value.size) drafts.value = new Set(left);
-});
-/** The keys for a new document (0156), the first the one to show: the desktop app's ⌘N (its File menu's), and ⌥⌘N, a browser's. */
-const newDocumentKeys = props.shell.onNewDocument ? [DESKTOP_NEW_DOCUMENT, APP_KEYS.newDocument] : [APP_KEYS.newDocument];
-/** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its title. */
-function newDocument() {
-  void fileActions.value?.create(shownFolderView.value?.folder ?? '');
-}
-/** Nothing open: a blank page, a new document with no file until something is written in it (0097). */
-function blankPage() {
-  if (path.value && drafts.value.has(path.value)) return;
-  void fileActions.value?.create('');
-}
-watch([ready, path, mainView, mainPage, () => fileActions.value], () => {
-  if (ready.value && !path.value && !mainView.value && !mainPage.value && fileActions.value && !editingSettings.value) {
-    void fileActions.value.create('');
-  }
+// New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
+// open; images dropped or chosen, added as files of their own (0209) (newFiles.ts).
+const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickImages, imagesPicked } = useNewFiles({
+  api,
+  shell: props.shell,
+  files,
+  ready,
+  editingSettings,
+  path,
+  mainView,
+  mainPage,
+  fileActions: () => fileActions.value,
+  shownFolder: () => shownFolderView.value?.folder,
+  select: (p) => select(p),
+  refreshTree: () => refreshTree(),
+  notice,
+  person,
 });
 
 /** Open a file (if it is not open), and Settings at its section. */
@@ -866,52 +843,6 @@ function openDocumentSettings(next: string) {
   openSettings('document');
 }
 
-/** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
-const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
-/**
- * Files dropped on the file list from the computer, or chosen by a folder's Add images… (0209): the images asked about as images pasted into a document
- * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
- * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
- * not an image is said, and left: Import brings in documents.
- */
-async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
-  const images = dropped.filter(isImageFile);
-  const others = dropped.filter((f) => !isImageFile(f)).map((f) => f.name);
-  if (others.length) notice.value = { kind: 'warn', text: S.addFiles.notImages(others) };
-  if (!images.length) return [];
-  const asked = api.value;
-  const chosen = await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false });
-  if (!chosen?.length || asked !== api.value) return [];
-  const added: string[] = [];
-  const failed: string[] = [];
-  for (const im of chosen) {
-    try {
-      added.push((await asked.addFolderImage(folder, im.name, im.file, person())).path);
-    } catch (e) {
-      failed.push(S.addFiles.failed(im.name, e instanceof Error ? e.message : String(e)));
-    }
-  }
-  if (asked !== api.value) return added;
-  if (added.length) await refreshTree();
-  if (added[0]) select(added[0]);
-  if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
-  return added;
-}
-
-/** Images chosen in the system's dialog, from a folder's menu (Add images…): added to it as dropped ones are. */
-const imagesPicker = useTemplateRef<HTMLInputElement>('imagesPicker');
-let imagesFolder = '';
-function pickImages(folder: string) {
-  const input = imagesPicker.value;
-  if (!input) return;
-  imagesFolder = folder;
-  input.value = '';
-  input.click();
-}
-function imagesPicked() {
-  const files = [...(imagesPicker.value?.files ?? [])];
-  if (files.length) void addFiles(imagesFolder, files);
-}
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
@@ -955,65 +886,20 @@ const { link, hubItems, openWorkspaceMenu } = useWorkspaceSync({
   openSettings: (section) => openSettings(section),
 });
 
-/**
- * A file shown in a pane was renamed (to `to`) or deleted (null), here or on another device, and its room closed:
- * its tabs, in every pane, show it where it went, once the file list has it there (a rename made on this host is
- * said as it starts); else they close.
- */
-async function followGone(from: string, to: string | null) {
-  const asked = api.value;
-  for (let i = 0; i < 20; i++) {
-    await refreshTree();
-    if (asked !== api.value) return;
-    if (!to || files.value.some((f) => f.path === to)) break;
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  if (to && files.value.some((f) => f.path === to)) followRename(from, to);
-  else layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && t.path === from);
-}
+// Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
+// 0178) (renames.ts).
+const { renaming, settleCutOff, followGone, filesApi, carriedEdits } = useRenames({
+  api,
+  files,
+  layout,
+  refreshTree: () => refreshTree(),
+  followRename,
+  keepLayout,
+});
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
 /** The same, followed: a new document is left once none shows it (FileActions). */
 const shownPaths = computed(openPaths);
-/**
- * The host's API as what changes files uses it (navigation, components): a file or folder renamed or moved, its
- * tabs not shown follow it at once (0178); one shown follows its editor, which is told (followGone), so what was
- * typed in it on its way to the host goes with it (0136).
- */
-const filesApi = computed(() => {
-  const a = api.value;
-  return new Proxy(a, {
-    get(target, key) {
-      if (key === 'renameFile') {
-        return async (from: string, to: string, ...rest: unknown[]) => {
-          const move: Renaming = { from: from.replace(/\/+$/, ''), to: to.replace(/\/+$/, '') };
-          renaming.add(move);
-          keepLayout();
-          try {
-            const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
-            const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
-            renaming.delete(move);
-            followRename(move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
-            return r;
-          } catch (e) {
-            // Refused by the host: kept as they are. Not answered (the page going away cuts the request off, as it
-            // reloads): whether it was made is not known here, so kept as made, for a page that comes next, until
-            // the next file list says (settleCutOff).
-            if (e instanceof ApiError && e.status) {
-              renaming.delete(move);
-              keepLayout();
-            } else move.cut = true;
-            throw e;
-          }
-        };
-      }
-      const v = Reflect.get(target, key, target) as unknown;
-      return typeof v === 'function' ? (v as (...args: unknown[]) => unknown).bind(target) : v;
-    },
-  }) as typeof a;
-});
-/** Edits typed in a file's room before it was renamed or moved, which the host never had: for the editor of the file at its new path. */
-const carriedEdits = shallowRef<{ path: string; edits: CarriedEdits } | null>(null);
 
 /**
  * A link ⌘-clicked in the document: a web address (or an email's) where the
@@ -1183,25 +1069,6 @@ watch(api, () => {
   layoutRestored();
   tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
 }, { immediate: true });
-/**
- * Renames and moves made here that the host has not answered yet: their tabs follow them once it has (filesApi),
- * and are kept where they are going meanwhile, so a page reloaded (or closed) before the answer finds them there.
- * Kept only once answered, a new document's tab (left, its file named after its title) was closed by a reload just
- * after, as a file gone, the person back at a blank page; or not, by whether the answer came first.
- */
-/** A rename or move asked of the host: `cut` once its request is cut off unanswered. */
-interface Renaming { from: string; to: string; cut?: boolean }
-const renaming = new Set<Renaming>();
-/** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
-function settleCutOff(now: Set<string>, shown: Set<string>) {
-  for (const m of [...renaming]) {
-    if (!m.cut) continue;
-    renaming.delete(m);
-    const made = ![...now].some((p) => p === m.from || p.startsWith(`${m.from}/`));
-    if (made) followRename(m.from, m.to, (t) => t.kind === 'file' && shown.has(t.path));
-    keepLayout();
-  }
-}
 // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is.
 function keepLayout() {
   if (layoutOf !== layoutKey()) return;

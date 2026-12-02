@@ -195,20 +195,23 @@ try {
 // Release and candidate branches on origin already in its main: their work is done, so they go. A release branch is
 // only what started the release's workflows (0228), and the Release workflow deletes it once it has published; a
 // candidate's fix is in main once merge-to-main has brought it and main is pushed (0237). The tags keep the commits.
+// Not the newest release's branch: merged into main at once, it may still be under way (its Check, then the Release
+// workflow, which deletes it once published).
 function prune() {
   const main = git('rev-parse', 'refs/remotes/origin/main');
   const done = git('ls-remote', '--heads', 'origin', 'refs/heads/release/*', 'refs/heads/candidate/*')
     .split('\n').filter(Boolean).map((l) => l.split('\t'))
-    .filter(([sha]) => ok('merge-base', '--is-ancestor', sha, main)).map(([, ref]) => ref.slice('refs/heads/'.length));
+    .filter(([sha, ref]) => ref !== `refs/heads/release/${last}` && ok('merge-base', '--is-ancestor', sha, main))
+    .map(([, ref]) => ref.slice('refs/heads/'.length));
   if (!done.length) return;
   if (dry) return console.log(`release: would delete ${done.join(', ')} on origin (in its main already)`);
   if (ok('push', '--quiet', 'origin', ...done.map((b) => `:refs/heads/${b}`))) console.log(`release: deleted ${done.join(', ')} on origin (in its main already)`);
   else console.log(`release: could not delete ${done.join(', ')} on origin (in its main already); nothing else depends on it`);
 }
-prune();
 
 // The newest version tag: what the next must be above, and what --into-main merges.
 const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(Boolean)[0];
+prune();
 
 if (args.includes('--into-main')) {
   if (!last) fail('there is no release to merge into main');

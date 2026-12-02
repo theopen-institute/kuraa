@@ -216,6 +216,12 @@ with typewriter scrolling, the document's words and target at the foot of the pa
 paragraphs faded, as you choose in Settings › Components › Composition mode
 ([0120](docs/decisions/0120-composition-mode.md)).
 
+**Read Aloud** (⌥⌘R, or the document's ⋯ menu) reads the document from the cursor, the sentence being said
+shaded and each word marked as it is said; again pauses. A click on a word while reading goes there, and the
+player at the foot of the page steps a sentence back or forward and sets the speed and the voice. The desktop app
+reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
+Accessibility › Spoken Content), a browser with its own ([0254](docs/decisions/0254-read-aloud-and-voices.md)).
+
 The open document's **words** are at the foot of its ⋯ menu, below when it was saved: `Word count: 1,234 (Total today: +312)`, the total your net words today in every document; clicking it
 opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and

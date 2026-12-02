@@ -734,3 +734,40 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
     await app.quit();
   }
 });
+
+test('the system’s voices (a Mac’s), for reading aloud: a passage rendered with its marks, and a document read with each word marked (0254)', async () => {
+  test.skip(process.platform !== 'darwin', 'Only a Mac’s voices are offered yet (0254).');
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  try {
+    await openNotes(app);
+    const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraa.systemVoices()`);
+    expect(voices.length).toBeGreaterThan(0);
+    const voice = voices.find((v) => v.language.startsWith('en')) ?? voices[0]!;
+    // Rendered: its audio, and a mark at each word, as ranges of the passage, in order.
+    const text = 'The tide came in. Then it went out again.';
+    const said = await app.evaluate<{ sampleRate: number; audio: string; marks: { from: number; to: number; at: number; kind: string }[] }>(
+      `window.kuraa.systemSpeak(${JSON.stringify(voice.id)}, ${JSON.stringify(text)})`,
+    );
+    expect(said.sampleRate).toBeGreaterThanOrEqual(8000);
+    const seconds = (said.audio.length * 0.75) / 2 / said.sampleRate;
+    expect(seconds).toBeGreaterThan(1);
+    const words = said.marks.filter((m) => m.kind === 'word');
+    expect(words.map((m) => text.slice(m.from, m.to).replace(/[.,]$/, ''))).toEqual(expect.arrayContaining(['tide', 'came', 'Then', 'again']));
+    expect(words.every((m, i) => i === 0 || m.at >= words[i - 1]!.at)).toBe(true);
+    expect(words.at(-1)!.at).toBeLessThan(seconds);
+    // Read in the page, from the ⋯ menu: the audio played in the app's webview, each word marked as it is reached.
+    // Only where the page is seen (the window shown, KURAA_SHOW_WINDOWS, and the screen not locked): a page not seen
+    // neither plays audio on nor draws frames.
+    if (!(await app.visible()) || (await app.evaluate<string>('document.visibilityState')) !== 'visible') return;
+    await click(app, 'document-menu-button');
+    await click(app, 'menu-read-aloud');
+    await app.waitFor(inPage(`return $t('read-aloud-player')?.dataset.state === 'playing' && !!document.querySelector('.read-aloud-word')?.textContent;`), { timeout: 30_000 });
+    const first = await app.evaluate<string>(`document.querySelector('.read-aloud-word').textContent`);
+    await app.waitFor(`(() => { const w = document.querySelector('.read-aloud-word'); return !!w && w.textContent !== ${JSON.stringify(first)}; })()`, { timeout: 15_000 });
+    await click(app, 'read-aloud-stop');
+    await app.waitFor(`!document.querySelector('.read-aloud-word')`);
+  } finally {
+    await app.quit();
+  }
+});

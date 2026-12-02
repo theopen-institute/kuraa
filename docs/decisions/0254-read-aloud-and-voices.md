@@ -229,7 +229,14 @@ The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a featu
     (`media-src 'self' blob:`); without it, no passage could be played.
 - **In a browser**, Web Speech, spoken live: a word marked as the browser says it, its speed set as an utterance
   starts. A move within a passage is said anew from the word.
+- **A page not seen** (its window hidden or covered, the screen locked) plays no audio on and draws no frames, in
+  the desktop app's WebKit: the reading waits there until it is seen again. Reading on in the background is left for
+  later, as proposed. The marks follow the audio's own clock as well as the frames, so a covered window whose audio
+  plays on still marks its words.
 - **Tests**: the speech text and its map through edits, sentences, passages and the choice of voice (`text.test.ts`).
   `read-aloud.spec.ts` (web, webkit) has the browser's speech and the shell's system voices both stood in for: words
   marked in turn, the code block never said, a click moving the reading, pause, stop, ⌥⌘R; and, with the system's,
-  the next passage made ahead and a click within the passage jumping in its audio without making it again.
+  the next passage made ahead and a click within the passage jumping in its audio without making it again. In the
+  desktop app (`tauri.spec.ts`, a Mac): its voices listed, and a passage rendered with a mark at each word, in order,
+  within its audio; and, where its window is seen (`KURAA_SHOW_WINDOWS=1`, the screen not locked), a document read
+  from the ⋯ menu with its words marked in turn.

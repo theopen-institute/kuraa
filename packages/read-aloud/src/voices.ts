@@ -104,7 +104,8 @@ export function systemSource(speech: SystemSpeech): VoiceSource {
       let frame = 0;
       let marks: Clip['marks'] = [];
       let said = -1;
-      const tick = () => {
+      /** The word the audio's clock has reached, told once. */
+      const reached = () => {
         if (stopped) return;
         const t = audio.currentTime;
         let i = said;
@@ -113,8 +114,14 @@ export function systemSource(speech: SystemSpeech): VoiceSource {
           said = i;
           listener.word(marks[i]!.from, marks[i]!.to);
         }
-        frame = requestAnimationFrame(tick);
       };
+      // Each frame, and as the audio says its time (a few times a second): frames slow to a stop where the window is
+      // covered, while its audio goes on.
+      const tick = () => {
+        reached();
+        if (!stopped) frame = requestAnimationFrame(tick);
+      };
+
       const seekTo = (at: number): void => {
         const i = marks.findIndex((m) => m.to > at);
         const mark = i >= 0 ? marks[i]! : null;
@@ -143,7 +150,13 @@ export function systemSource(speech: SystemSpeech): VoiceSource {
           audio.addEventListener('loadedmetadata', () => {
             if (from > 0) seekTo(from);
             audio.playbackRate = rate;
-            audio.play().then(() => (frame = requestAnimationFrame(tick)), (e: unknown) => !stopped && listener.error(e));
+            audio.play().then(
+              () => {
+                frame = requestAnimationFrame(tick);
+                audio.addEventListener('timeupdate', reached);
+              },
+              (e: unknown) => !stopped && listener.error(e),
+            );
           }, { once: true });
         },
         (e: unknown) => !stopped && listener.error(e),

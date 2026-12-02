@@ -293,6 +293,11 @@ export interface EngineSession {
   /**
    * Run code. What the code produced is untrusted: an engine passes on only
    * outputs it has checked, and reads files the process names only inside scratch.
+   *
+   * It settles, whatever happens: once the session has been stopped (stop()) or
+   * has ended by itself, a run under way resolves (interrupted, with what it had)
+   * or rejects, saying why, at once. A host waits only a short while for it then
+   * before it gives the run up as failed and runs the document's next.
    */
   run(req: RunRequest): Promise<RunResult>;
   interrupt(): void;
@@ -354,10 +359,12 @@ export interface RenderContext extends ComponentContext {
   scratch: string;
   /**
    * The longest its processes may run once started, in ms (building an image
-   * does not count): past it, the renderer ends them and says so.
+   * does not count): past it, the renderer ends them and says so. A host gives
+   * up a render that goes on well past it (and past what building may take),
+   * aborting `signal`.
    */
   timeLimitMs: number;
-  /** Aborted when the render is no longer wanted (the host is closing): end its processes. */
+  /** Aborted when the render is no longer wanted (the host is closing, or gave it up): end its processes. */
   signal: AbortSignal;
   /**
    * Tools this render may use (TeX, say): see Tool. Absent on a host that offers
@@ -665,7 +672,10 @@ export interface RendererContext {
    * the document's readers (0066); null if not, or not there.
    */
   read(path: string): Promise<Buffer | null>;
-  /** The longest the render may take, in ms: past it, the renderer stops and says so. */
+  /**
+   * The longest the render may take, in ms: past it, the renderer stops and says so. A host gives up a render that
+   * goes on a while past it, aborting `signal`.
+   */
   timeLimitMs: number;
   signal: AbortSignal;
   log(message: string): void;

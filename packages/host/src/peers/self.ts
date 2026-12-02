@@ -1,0 +1,166 @@
+// Whom this device is for, and the key it signs with (0035, 0066, 0170, 0174): this computer's person's identity, as
+// it keeps it (read again when its file changes) or as another computer vouched for its key; the signing key; and
+// what this device says of them in the workspace (which key it signs with, that the key is its person's, which of
+// their keys they revoked), again whenever any of that changes. Part of a workspace's node (node.ts), which it
+// reaches through SelfContext.
+import { stat } from 'node:fs/promises';
+import crypto from 'hypercore-crypto';
+import type { KeyPair } from '../keys.js';
+import type { Repository } from '../repository.js';
+import type { Identity } from './identity.js';
+import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import type { Policy } from './policy.js';
+import type { PresentOptions } from './present.js';
+import { revokeKeyMessage } from './records.js';
+
+/** What this device's person and signing reach of the node they are part of (node.ts builds it): each read when asked. */
+export interface SelfContext {
+  readonly identity: Identity;
+  git(): Repository;
+  log(m: string): void;
+  /** What this device is called to its peers. */
+  name(): string;
+  /** NodeOptions: the person, a vouch from another computer, the signing key, where revoked keys are, held by a server, the present key. */
+  person(): Person | null | undefined;
+  vouched(): Vouched | undefined;
+  signing(): KeyPair | undefined;
+  revokedFile(): string | undefined;
+  heldByServer(): boolean | undefined;
+  present(): PresentOptions | undefined;
+  /** The commits this device's branches and spaces are at (tips.ts). */
+  branchTips(): Promise<string[]>;
+}
+
+export class Self {
+  constructor(private readonly ctx: SelfContext) {}
+
+  /** Said again in the workspace at the next sync (welcomed: nothing could be said before it had the secret). */
+  sayAgain(): void {
+    this.saidFor = '';
+  }
+
+  /** This computer's person's key as last read (from its file, unless given). */
+  private personRead: { stamp: string; person: Person | null } | null = null;
+  /** What this device last said in this workspace about its signing key and its person (syncPerson). */
+  private saidFor: string | null = null;
+
+  /**
+   * This computer's person's key, if it keeps one (person.ts): read again when
+   * its file changes, so a key made or imported while the host runs is used from
+   * its next commit. Tests give theirs (NodeOptions.person).
+   */
+  async person(): Promise<Person | null> {
+    if (this.ctx.person() !== undefined) return this.ctx.person()!;
+    // Approved from another computer (0170): its person's identity is not here, nor is this computer's own read.
+    if (this.ctx.vouched()) return null;
+    const file = personFile();
+    let stamp = '';
+    try {
+      const st = await stat(file);
+      stamp = `${st.mtimeMs}:${st.size}`;
+    } catch { /* none */ }
+    if (this.personRead?.stamp !== stamp) this.personRead = { stamp, person: stamp ? await readPerson(file) : null };
+    return this.personRead.person;
+  }
+
+  /**
+   * A computer that syncs and has no identity is given one (0066: groups, and
+   * who may invite and remove, are people's), named as git names whoever runs
+   * it, else after the device. Tests that give none (null) have none.
+   */
+  async ensurePerson(): Promise<void> {
+    if (this.ctx.person() !== undefined || this.ctx.vouched() || (await this.person())) return;
+    const name = (await this.ctx.git().setting('user.name')) || this.ctx.name();
+    try {
+      await createPerson(name);
+      this.ctx.log(`peers: made an identity for whoever runs this, as ${name} (${personFile()})`);
+    } catch { /* made meanwhile, by another workspace's host */ }
+    this.personRead = null;
+  }
+
+  /** Write the workspace's policy down if it has none (Identity.ensureGenesis). */
+  async ensureGenesis(fresh: boolean): Promise<void> {
+    const me = await this.me();
+    if (!me) return;
+    try {
+      await this.ctx.identity.ensureGenesis(me.id, await this.signingKeyNow(), fresh);
+    } catch (e) {
+      this.ctx.log(`peers: could not write the workspace's policy down: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * The workspace's policy (policy.ts), and who this device is to it: its
+   * person; or, on a server (0099: no person), the server's key, where the
+   * policy has it as one.
+   */
+  async policy(): Promise<{ policy: Policy; me: string | null }> {
+    const policy = await this.ctx.identity.policy();
+    const me = await this.me();
+    if (me) return { policy, me: me.id };
+    const key = (await this.signingKeyNow()).publicKey.toString('hex');
+    return { policy, me: policy.isServer(key) ? key : null };
+  }
+
+  /**
+   * Whom this computer is for, by their identity: the one it keeps (person), or
+   * one on another computer that vouched for its key (0170); null for a server,
+   * or a computer with no identity.
+   */
+  async me(): Promise<{ id: string; name: string } | null> {
+    const person = await this.person();
+    if (person) return { id: person.id, name: person.name };
+    return this.ctx.vouched() ? { id: this.ctx.vouched()!.id, name: this.ctx.vouched()!.name } : null;
+  }
+
+  /** This computer's signing key, for its person (person.ts: made on first use, never copied; read each time, as importing an identity replaces it). Tests give theirs. */
+  signingKeyNow(): Promise<KeyPair> {
+    return this.ctx.signing() ? Promise.resolve(this.ctx.signing()!) : signingKey();
+  }
+
+  /**
+   * Say in this workspace which key this device's commits are signed with (with
+   * that key's signature) and, if this computer keeps its person's identity,
+   * that the key is theirs and which of their keys they revoked (with their
+   * signature): again when any of that changes. Whether anything was said.
+   */
+  async syncPerson(): Promise<boolean> {
+    const key = await this.signingKeyNow();
+    const person = await this.person();
+    const vouched = person ? undefined : this.ctx.vouched();
+    const revoked = this.ctx.revokedFile() ?? revokedFile();
+    let revokedStamp = '';
+    try {
+      const st = await stat(revoked);
+      revokedStamp = `${st.mtimeMs}:${st.size}`;
+    } catch { /* none */ }
+    const said = `${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
+    if (said === this.saidFor) return false;
+    await this.ctx.identity.signsWith(key);
+    // A seat (0174): its key held by a server, in its own word, with the policy operations it has (what it signed among
+    // them still counts; nothing after changes the workspace). Before its person's word, which marks it too.
+    if (this.ctx.heldByServer()) await this.ctx.identity.markHeld(key);
+    // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
+    if (vouched) await this.ctx.identity.vouchFrom(vouched, key);
+    // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
+    for (const v of this.ctx.present()?.vouches ?? []) await this.ctx.identity.passVouch(v);
+    // An identity recovered on another computer since it was copied here (0066): its key here no
+    // longer counts, and vouches for nothing until it is copied here again.
+    const there = person && (await this.ctx.identity.identityState(person.id));
+    if (person && there && there.events.length > person.events.length) {
+      this.ctx.log(`peers: your identity was recovered on another computer; copy it here again for what you save here to be marked as yours`);
+    } else if (person) {
+      await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true });
+      // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
+      const heads = await this.ctx.branchTips();
+      // Revocations kept before identities had logs were signed by the identity's first key.
+      for (const r of await revokedKeys(revoked)) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads);
+      // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff.
+      for (const k of await this.ctx.identity.droppedKeys(person.id)) {
+        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), person.secretKey).toString('hex'), heads);
+      }
+    }
+    this.saidFor = said;
+    return true;
+  }
+}

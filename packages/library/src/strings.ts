@@ -75,7 +75,7 @@ export const S = {
   fitWidth: 'Fit width',
   pdfFailed: (why: string) => `The PDF could not be shown: ${why}`,
   untitledNote: 'Untitled note',
-  copyNote: 'Copy into the workspace',
+  copyNote: 'Copy',
   linkNote: 'Link into the workspace',
   editInPlace: 'Edit in place',
   editTitle: 'Edit the note itself, in Zotero: nothing in the workspace',

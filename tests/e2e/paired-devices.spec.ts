@@ -327,7 +327,7 @@ test('a notebook in the Kuraa folder brought in from Import…: a document in th
   await expect(page.getByTestId('editor')).toContainText('The bridge');
   expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toContain('![Handwriting](<field-notebook.md.files/page-1-1.svg>)');
   expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Field Notebook from Tablet');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Field Notebook from Tablet');
 });
 
 test('the Devices view in the strip: the library browsed, filtered and opened, the filter first (0233)', async ({ page }) => {
@@ -367,7 +367,7 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await nb.getByTestId('device-bring-in').click();
   await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday\.md\./);
   expect(readFileSync(join(dir, 'thursday.md'), 'utf8')).toContain('# At the bridge');
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Bring in Thursday from Tablet');
+  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Thursday from Tablet');
   const broughtIn = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   // A PDF of the person's own, drawn by pdf.js.
   await tablet.getByTestId('devices-filter').fill('');

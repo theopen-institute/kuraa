@@ -154,14 +154,19 @@ const inUse = computed(() => components.value?.environments.find((e) => e.on) ??
 const tools = shallowRef<ToolsInfo | null>(null);
 const toolError = shallowRef<unknown>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(timer));
+/** Gone: an answer that comes after sets nothing going again. */
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+  clearTimeout(timer);
+});
 const toolBusy = (t: ToolInfo) => t.state === 'downloading' || t.state === 'adding' || t.state === 'removing';
 /** How the tools stand; followed while one is being downloaded or removed. */
 async function loadTools() {
   clearTimeout(timer);
   try {
     tools.value = await props.api.tools();
-    if (tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
+    if (!gone && tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
   } catch (e) {
     toolError.value = e;
   }

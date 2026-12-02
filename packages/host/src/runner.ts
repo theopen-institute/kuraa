@@ -134,6 +134,9 @@ const extensionOf = (path: string): string => {
 const MAX_OUTPUTS = 1000;
 /** The most sessions a host runs at once, unless its operator says (--max-sessions): each may use the policy's memory (4g by default). */
 export const DEFAULT_MAX_SESSIONS = 8;
+/** How long a part of a tool that could not be added is not tried again on its own (Runner.partsRefused). */
+const PARTS_AGAIN_MS = 60 * 60_000;
+
 /** The most packages remembered as already passed on to be recorded as used from the environment (0136). */
 const MAX_RECORDED = 10_000;
 /** The most steps a session's history keeps (the oldest go first). */
@@ -566,6 +569,22 @@ export class Runner {
     return { ok: true, message: `Removing ${tool.label}…`, done };
   }
 
+  /**
+   * Parts of a tool that could not be added (a name the tool's repository does not have, the network down), by tool
+   * and name, and when: not tried again on their own (before a render, or as a render's log asks) for a while, rather
+   * than an installer started at every render. Added by hand (Settings), always tried.
+   */
+  private readonly partsRefused = new Map<string, number>();
+
+  private untried(tool: Tool, names: string[]): string[] {
+    const now = Date.now();
+    return names.filter((n) => now - (this.partsRefused.get(`${tool.id}\0${n}`) ?? -Infinity) >= PARTS_AGAIN_MS);
+  }
+
+  private refused(tool: Tool, asked: string[], added: string[]): void {
+    for (const n of asked) if (!added.includes(n)) this.partsRefused.set(`${tool.id}\0${n}`, Date.now());
+  }
+
   /** Add parts to a tool (LaTeX packages), and record them in the workspace, crediting `by`. */
   async addToolParts(id: string, names: string[], by: PresenceUser | null, status?: (m: string) => void): Promise<ToolResult & { added: string[] }> {
     const tool = this.toolOrThrow(id);
@@ -632,10 +651,11 @@ export class Runner {
         // What the workspace's documents needed before (on another computer, say): added first, where allowed.
         const record = env.arch ? await this.tools.record(tool, env.arch) : null;
         if (record && tool.parts && this.allowInstalls) {
-          const missing = (await this.recordedParts(tool)).filter((p) => !record.parts.includes(p));
+          const missing = this.untried(tool, (await this.recordedParts(tool)).filter((p) => !record.parts.includes(p)));
           if (missing.length) {
             status(`Adding the ${tool.parts.label} this workspace uses: ${missing.join(', ')}…`);
-            const added = await this.tools.addParts(tool, missing, env, status).catch((e: Error) => ({ ok: false, message: e.message, log: '', added: [] }));
+            const added = await this.tools.addParts(tool, missing, env, status).catch((e: Error) => ({ ok: false, message: e.message, log: '', added: [] as string[] }));
+            if (!added.ok) this.refused(tool, missing, added.added);
             if (!added.ok) this.o.log(`tools: ${added.message}\n${added.log}`);
           }
         }
@@ -658,7 +678,7 @@ export class Runner {
         for (const tool of used.values()) {
           const parts = tool.parts;
           if (!parts) continue;
-          const names = parts.missing(log).filter((n) => parts.valid(n) && !tried.has(n) && !have.get(tool.id)?.includes(n));
+          const names = this.untried(tool, parts.missing(log).filter((n) => parts.valid(n) && !tried.has(n) && !have.get(tool.id)?.includes(n)));
           if (!names.length) continue;
           if (!this.allowInstalls) {
             return { ok: false, message: `It needs ${parts.label} this computer does not have: ${names.join(', ')}. Adding them is turned off in this host’s Settings (Let documents install packages and download tools).`, added: [] };
@@ -666,6 +686,7 @@ export class Runner {
           for (const n of names) tried.add(n);
           status(`Adding ${parts.label}: ${names.join(', ')}…`);
           const result = await this.addToolParts(tool.id, names, by, status).catch((e: Error) => ({ ok: false, message: e.message, log: '', added: [] as string[] }));
+          if (!result.ok) this.refused(tool, names, result.added);
           if (!result.added.length) return { ok: false, message: result.message, added: [] };
           have.set(tool.id, [...(have.get(tool.id) ?? []), ...result.added]);
           return { ok: true, message: result.message, added: result.added };

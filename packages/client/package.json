@@ -9,6 +9,7 @@
     "./commands": "./src/commands.ts"
   },
   "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-markdown": "^6.5.2",
@@ -19,12 +20,12 @@
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/session": "workspace:*",
+    "@kuraa/text-type": "workspace:*",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
     "fflate": "^0.8.3",

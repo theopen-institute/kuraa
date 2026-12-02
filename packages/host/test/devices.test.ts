@@ -1,18 +1,19 @@
 // Devices on a host (docs/decisions/0181-devices.md): a person's pairing kept
 // with their settings on this computer and never shown, only where the host
 // manages its person; and a document's latest PDF sent to the device, named by its
-// title and when, with where it came from written into the PDF, and nothing
-// written to the workspace. A device of the tests' own stands in for a
-// reMarkable, and a renderer of their own makes the PDF.
+// title and when, with where it came from given for the device to write into it
+// (0242), and nothing written to the workspace. A device of the tests' own stands
+// in for a reMarkable (placing its ink by the PDF's text the host gives it, as the
+// reMarkable's does), and a renderer of their own makes the PDF.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { defineRunComponent, type Device, type Renderer, type SentItem } from '@kuraa/run-kit';
+import { defineRunComponent, type Device, type DeviceContext, type PdfOrigin, type Renderer, type SentItem } from '@kuraa/run-kit';
+import { placeInk } from '@kuraa/device-remarkable';
 import { startHost, type RunningHost } from '../src/index.js';
-import { originOf, withOrigin } from '../src/devices.js';
 import { devicesFeature, sentStamp } from '@kuraa/devices';
 import { personFile } from '../src/peers/person.js';
 
@@ -21,8 +22,8 @@ const CODE = 'abcdefgh';
 const TOKEN = 'device-token-not-for-pages';
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
-/** What the test device was sent. */
-const SENT: { item: SentItem; file: Uint8Array }[] = [];
+/** What the test device was sent, and where it was told it came from. */
+const SENT: { item: SentItem; file: Uint8Array; origin: PdfOrigin | null }[] = [];
 /** Who listens for the test device's changes (its subscriptions, as made), and how many were made. */
 const HEARING = new Set<() => void>();
 let subscriptions = 0;
@@ -45,18 +46,23 @@ function testDevice(): Device {
       if (secret !== CODE) throw new Error('Tablet did not accept this code.');
       return { credential: TOKEN, account: { name: 'ana@example.org', limits: 'Kept for a month.' } };
     },
-    open(credential) {
+    open(credential, ctx: DeviceContext) {
       if (credential !== TOKEN) throw new Error('not paired');
       return {
         // Highlights on what was sent: on the first page of each, two passages of paper.md as rendered, and one of no document's.
         marks: {
           async marks(item) {
-            if (!SENT.some((s) => s.item.id === item.id)) throw new Error('not sent');
+            const sent = SENT.find((s) => s.item.id === item.id);
+            if (!sent) throw new Error('not sent');
+            // Its ink placed by the words of the page it is on: the PDF's text as the host reads it (the PDF format's).
+            const page = (await ctx.pdfText(sent.file))[0]!;
+            const box = { x: 0, y: 88, w: 80, h: 18 };
+            const about = placeInk(page, { x0: page.width / 2 + box.x, y0: box.y, x1: page.width / 2 + box.x + box.w, y1: box.y + box.h });
             return [{ id: 'p1', page: 0, marks: [
               { kind: 'highlight', id: 'p1:1', text: 'After the “flood”, the ﬁrst', colour: 'yellow' },
               { kind: 'highlight', id: 'p1:2', text: 'Something that was never in the field note at all', colour: 'green' },
               // A circle round the end of the line (from the page's middle, 88–106 points from its top).
-              { kind: 'ink', id: 'p1:3', svg: INK, box: { x: 0, y: 88, w: 80, h: 18 } },
+              { kind: 'ink', id: 'p1:3', svg: INK, box, about },
             ] }, { id: 'p2', page: null, marks: [
               // On a page added on the tablet, kept relative to typed text: about the page.
               { kind: 'ink', id: 'p2:1', svg: INK, box: null },
@@ -65,13 +71,13 @@ function testDevice(): Device {
         },
         send: {
           formats: ['pdf'],
-          async send(file, _format, name, folder) {
+          async send(file, _format, name, folder, o) {
             // An id never used before, as a device's are (what the host keeps of an item is by it).
             const item = { id: `doc-${++serial}`, version: 'v1', name, folder };
-            SENT.push({ item, file });
+            SENT.push({ item, file, origin: o?.origin ?? null });
             return item;
           },
-          async sent() { return SENT.map((s) => s.item); },
+          async sent() { return SENT.map((s) => ({ ...s.item, origin: s.origin })); },
           async file(item) { return SENT.find((s) => s.item.id === item.id)!.file; },
         },
         // A notebook in the Kuraa folder, to bring in.
@@ -230,9 +236,9 @@ describe('devices on a host', () => {
     expect(said.name).toMatch(/^A Field Note on councils · \d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/);
     expect(said.folder).toEqual([running.host.name]);
     expect(SENT).toHaveLength(1);
-    // The workspace by its first commit; the PDF by the one it was made from.
-    expect(await originOf(SENT[0]!.file)).toEqual({ workspace: git(dir, 'rev-list', '--max-parents=0', 'HEAD'), name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
-    // The PDF is otherwise the one rendered: its page and its text.
+    // The workspace by its first commit; the PDF by the one it was made from: given for the device to write in.
+    expect(SENT[0]!.origin).toEqual({ workspace: git(dir, 'rev-list', '--max-parents=0', 'HEAD'), name: running.host.name, path: 'paper.md', commit: head, sent: expect.any(String) });
+    // The PDF the one rendered: its page and its text.
     expect((await PDFDocument.load(SENT[0]!.file)).getPageCount()).toBe(1);
     // Nothing of it in the workspace: no commit, no file.
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
@@ -329,7 +335,7 @@ describe('devices on a host', () => {
     }
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(200);
     // Something sent from another workspace: not this one's to list.
-    SENT.push({ item: { id: `doc-${++serial}`, version: 'v1', name: 'Elsewhere', folder: [] }, file: await withOrigin((await PDFDocument.create().then(async (d) => (d.addPage(), d.save()))), { workspace: 'another', name: 'Another', path: 'x.md', commit: null, sent: new Date().toISOString() }) });
+    SENT.push({ item: { id: `doc-${++serial}`, version: 'v1', name: 'Elsewhere', folder: [] }, file: await PDFDocument.create().then(async (d) => (d.addPage(), d.save())), origin: { workspace: 'another', name: 'Another', path: 'x.md', commit: null, sent: new Date().toISOString() } });
     const head = git(dir, 'rev-parse', 'HEAD');
     let got = (await (await api('/api/devices/overview?fresh=1')).json()) as Overview;
     const tablet = got.devices[0]!;
@@ -487,14 +493,7 @@ describe('devices on a host', () => {
     expect(((await gone.json()) as { error: string }).error).toBe('That is no longer on your Tablet.');
   }, 60_000);
 
-  it('reads an origin back as written, and none from a PDF Kuraa did not write one into', async () => {
-    const doc = await PDFDocument.create();
-    doc.addPage();
-    const plain = await doc.save();
-    expect(await originOf(plain)).toBeNull();
-    const origin = { workspace: 'abc', name: 'Fieldwork', path: 'book/', commit: null, sent: '2026-11-30T14:05:00.000Z' };
-    expect(await originOf(await withOrigin(plain, origin))).toEqual(origin);
-    expect(await originOf(new TextEncoder().encode('not a pdf'))).toBeNull();
+  it('names what is sent by when', () => {
     expect(sentStamp(new Date(2026, 10, 30, 9, 5))).toBe('30 Nov 09:05');
   });
 });

@@ -371,12 +371,14 @@ export interface PassageMark {
 // component's (0196, step 2).
 
 /**
- * The format contract's version (0196): major and minor, as the feature contract's. A format written for 1.n
- * (`defineFormat` stamps the kit's) is refused where the minor is older.
+ * The format contract's version (0196): major and minor, as the feature contract's. A format written for 2.n
+ * (`defineFormat` stamps the kit's) is refused where the minor is older, and one written for another major always.
+ * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa/text-type. Members marked
+ * `@since 1.n` were added in 1.x and are all there in 2.0; what is added now says `@since 2.n`.
  */
-export const FORMAT_API_VERSION = 1;
+export const FORMAT_API_VERSION = 2;
 /** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 3;
+export const FORMAT_API_MINOR = 0;
 
 /** A format, as a component gives it. */
 export interface Format {
@@ -404,13 +406,12 @@ export function isFormat(v: unknown): v is Format {
 
 /**
  * What a format is made of, as the contract names it: the kernel's, given here so that a format needs only this
- * kit. And the general text format's `createTextType`, a document type of lines whose round trip is exact.
+ * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa/text-type's (0245).
  */
 export type {
   DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
-  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownType, SourceMap,
+  MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType, SourceMap,
 } from '@kuraa/kernel';
-export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
 
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockRenderer, type BlockRenderOptions } from './blocks.js';

@@ -7,7 +7,7 @@
 > components passed in), and [0216](0216-comments-exported-to-word.md) (comments exported to Word). Adds to the
 > format contract (1.3) and the run contract (1.7). No `PROTOCOL` bump; nothing a workspace keeps changes.
 
-**Status: steps 1 to 3 built.** Code that had leaked into the core (the host, the page, the contracts) goes to the
+**Status: built (steps 1 to 5).** Code that had leaked into the core (the host, the page, the contracts) goes to the
 components it belongs to, one step at a time, each merged on its own. Nothing a person sees changes.
 
 ## Step 1: Pandoc's helpers reached through the type
@@ -82,6 +82,41 @@ decided by `format === 'docx'` that it should. Both are pandoc's and Word's busi
   engine-r (R Markdown where code runs, with rmarkdown's own pandoc), and any written before 1.7. Giving engine-r the
   same would mean a second copy of the placement in R's world; the fallback stays until a renderer needs it no more.
 
+## Steps 4 and 5: the reMarkable's PDF work into the device, one PDF text reader
+
+The core drew a document's comments into the PDF sent to a reMarkable (device-comments.ts: pdf-lib, fontkit, a font
+of its own), wrote and read where a PDF came from (devices.ts: pdf-lib), and read a PDF's text with each character's
+place (pdf-text.ts: a second pdf.js reader beside format-pdf's). Taking them out of the core's `devices` service is a
+new major of the run contract, which the owner chose: [0245](0245-new-majors-of-the-contracts.md) says what run 2.0
+is. In short:
+
+- **device-remarkable** writes where a PDF came from and draws the comments in as it sends
+  (`DeviceSend.send(…, { origin, comments })`), says where each item sent came from (`SentItem.origin`, from
+  `sent()`), and places its ink by the words of the page (`DeviceInk.about`). Its font is its own asset, copied
+  beside the desktop app's and the server's bundles.
+- **One PDF text reader**: format-pdf's, through its type (`ShownType.layout`, format contract 1.4), given to a
+  device's component as `DeviceContext.pdfText`.
+- **The host** drops `pdfjs-dist`, `pdf-lib`, `@pdf-lib/fontkit` and `@pdf-lib/standard-fonts` (0135: the
+  desktop download carries them once, with the components that use them).
+- **The same as before**: the PDF sent with comments and its origin is compared, annotation by annotation, with what
+  the host made before the move.
+
+## Left in the core for now
+
+Two things that belong with the formats stay in the core a while, each said here so it is not lost:
+
+- **The kernel skips a Pandoc header itself.** `kernel/src/readable.ts`, reading a Markdown source as plain text (for
+  search and finding a quote), passes over a YAML header at the top by a pattern of its own. That breaks, in spirit,
+  the kernel's rule that it knows no format: the header is Pandoc's. It waits because every Markdown format here writes
+  the same header, so nothing reads differently yet. The fix is an optional member on the format type (where its text
+  starts, or what of it is read), taken where it is there; worth making once a second format needs something
+  different.
+- **The host's default formats are `@kuraa/formats`' `standardTypes`.** `host.ts`, `hub.ts` and
+  `component-packages.ts` fall back to it where they are given no list, so the host depends on every standard format.
+  The shells could pass the formats in, as they now pass block renderers (step 2). It waits for the services work
+  ([0189](0189-what-a-review-of-the-components-found.md), [0196](0196-components-from-elsewhere.md)), which changes how the host
+  is put together anyway; the command line's and the server's builds would still need a default list of their own.
+
 ## Contracts
 
 - **The format contract 1.3** (`FORMAT_API_MINOR`): `DocumentHeaderFields.body?` and `withBody?`, optional. A format
@@ -92,5 +127,6 @@ decided by `format === 'docx'` that it should. Both are pandoc's and Word's busi
 - **The run contract 1.7** (`RUN_API_MINOR`): `RenderRequest.comments?`, `RenderResult.comments?`,
   `Renderer.takesComments?` and `DocumentRenderer.takesComments?`, all optional. A renderer written for 1.6 is served
   as before, and its Word renders have comments as before, the host's way.
+- **Run contract 2.0 and format contract 1.4** (steps 4 and 5): [0245](0245-new-majors-of-the-contracts.md).
 - **The page's `AppProps`** gains `blocks?`, optional: a shell that passes none has no block renderers but its
   components'.

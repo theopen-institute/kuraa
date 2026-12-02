@@ -162,12 +162,29 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     for (const m of ctx.renaming()) kept = L.renamed(kept, m.from, m.to);
     browserStorage().local.set(layoutOf, JSON.stringify(kept));
   }
-  watch([layout, drafts], keepLayout);
+  /**
+   * A divider being dragged (`holdLayout(true)`): the panes kept once it is let go, not written at every move of the
+   * pointer; kept a moment after the last, should it never say it was let go.
+   */
+  let held = false;
+  let heldTimer: ReturnType<typeof setTimeout> | undefined;
+  watch([layout, drafts], () => {
+    clearTimeout(heldTimer);
+    if (held) heldTimer = setTimeout(keepLayout, 500);
+    else keepLayout();
+  });
+  function holdLayout(on: boolean) {
+    held = on;
+    if (on) return;
+    clearTimeout(heldTimer);
+    keepLayout();
+  }
+  onBeforeUnmount(() => clearTimeout(heldTimer));
   /** The open workspace left (leaveWorkspace): the panes as they were stay kept for it; nothing is open until the next one's are read. */
   function leaveLayout() {
     layoutOf = null;
     layout.value = L.single();
   }
 
-  return { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout };
+  return { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout };
 }

@@ -18,7 +18,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
-import type { DeviceHighlight, DeviceInk, LibraryEntry, MarkedPage, OpenedDocument, SentItem } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, LibraryEntry, MarkedPage, OpenedDocument, PdfPage, SentItem } from '@kuraa/run-kit';
+import { placeInk } from './place.js';
 import { DPI, inkMarks, strokesOf } from './ink.js';
 import { notebookBlocks } from './notebook.js';
 
@@ -227,9 +228,11 @@ export class KuraaFolder {
   /**
    * The marks made on a document sent, page by page: its highlights, read from each page's own file (a Paper Pro
    * keeps them there, as glyph items of the page's scene, not in files of their own; a passage over several lines is
-   * one fragment a line, and fragments that follow on, in one colour, are joined); then its ink (ink.ts).
+   * one fragment a line, and fragments that follow on, in one colour, are joined); then its ink (ink.ts), each placed
+   * by the words of the page of the PDF it was made on (0242: `textOf`, the PDF's text where it lies), where it is on
+   * one.
    */
-  async marks(item: SentItem): Promise<MarkedPage[]> {
+  async marks(item: SentItem, textOf?: (read: () => Promise<Uint8Array>) => Promise<PdfPage[] | null>): Promise<MarkedPage[]> {
     const doc = (await this.documents()).find((d) => d.id === item.id);
     if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
     const ref = { id: doc.id, hash: doc.version };
@@ -250,6 +253,19 @@ export class KuraaFolder {
       const highlights = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
       const marks: (DeviceHighlight | DeviceInk)[] = [...highlights, ...inkMarks(p.id, strokesOf(page.blocks), this.dpi)];
       if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
+    }
+    // Ink on a page of the PDF: what text it is about, by the words of that page.
+    const placed = out.some((m) => m.page !== null && m.marks.some((x) => x.kind === 'ink' && x.box));
+    const text = placed && textOf && doc.format === 'pdf' ? await textOf(() => this.fileOf(doc)).catch(() => null) : null;
+    if (text) {
+      for (const m of out) {
+        const page = m.page === null ? undefined : text[m.page];
+        if (!page) continue;
+        for (const x of m.marks) {
+          if (x.kind !== 'ink' || !x.box) continue;
+          x.about = placeInk(page, { x0: page.width / 2 + x.box.x, y0: x.box.y, x1: page.width / 2 + x.box.x + x.box.w, y1: x.box.y + x.box.h });
+        }
+      }
     }
     return out;
   }
@@ -324,7 +340,12 @@ export class KuraaFolder {
   async file(item: SentItem): Promise<Uint8Array> {
     const doc = (await this.documents()).find((d) => d.id === item.id);
     if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
-    if (doc.format === 'notebook') throw new Error(`${item.name} is a notebook, not a document Kuraa sent.`);
+    return this.fileOf(doc);
+  }
+
+  /** The file of a document `documents` listed. */
+  fileOf(doc: SentItem & { format: 'pdf' | 'epub' | 'notebook' }): Promise<Uint8Array> {
+    if (doc.format === 'notebook') throw new Error(`${doc.name} is a notebook, not a document Kuraa sent.`);
     const ref = { id: doc.id, hash: doc.version };
     return within(this.limits.callMs, `with ${doc.name}`, doc.format === 'pdf' ? this.cloud.getPdf(ref) : this.cloud.getEpub(ref));
   }

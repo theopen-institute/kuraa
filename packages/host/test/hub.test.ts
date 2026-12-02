@@ -624,6 +624,22 @@ describe('the owner’s routes', () => {
   });
 });
 
+describe('this computer’s folders', () => {
+  it('are told the owner alone: a workspace listed or made for someone else names no folder', async () => {
+    const seat = await startHub({ root: temp('kuraa-hub-seat-'), owner: false, settings: new SettingsStore(join(temp('kuraa-hub-seat-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    running.push(seat);
+    const made = (await (await call(seat, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { name: string; path?: string } };
+    expect(made.workspace.name).toBe('Notes');
+    expect(made.workspace.path).toBeUndefined();
+    const listed = (await (await call(seat, '/hub/api/workspaces')).json()) as { workspaces: { path?: string }[] };
+    expect(listed.workspaces).toHaveLength(1);
+    expect(listed.workspaces[0]!.path).toBeUndefined();
+    const own = await hub();
+    await call(own, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+    expect(((await (await call(own, '/hub/api/workspaces')).json()) as { workspaces: { path?: string }[] }).workspaces[0]!.path).toMatch(/notes$/);
+  });
+});
+
 describe('invite links from the app', () => {
   it('a hub’s workspace makes invite links, turning syncing on, and revokes them', async () => {
     const root = temp('kuraa-hub-');

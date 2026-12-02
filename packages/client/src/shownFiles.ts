@@ -5,6 +5,7 @@ import type { ShownType } from '@kuraa/kernel';
 import type { FilePlaces, FormatView } from '@kuraa/editor-kit';
 import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
+import { cachedMount, keepMount } from './mountCache.js';
 
 export interface ShownFilesContext {
   api: () => HostApi;
@@ -74,7 +75,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
   const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
   function shownMountOf(p: string, t: ShownType, tab: string | null) {
     const key = `${ctx.api().baseUrl}|${t.id}|${p}|${tab ?? ''}`;
-    let m = shownMounts.get(key);
+    let m = cachedMount(shownMounts, key);
     if (!m) {
       const view = ctx.views()[t.id]!;
       const host = ctx.api();
@@ -117,7 +118,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
           if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
         };
       };
-      shownMounts.set(key, m);
+      keepMount(shownMounts, key, m);
     }
     return m;
   }

@@ -612,7 +612,7 @@ export class Host {
           this.log(`could not save ${rec.path} while stopping (kept for next time): ${(e as Error).message}`);
         }
         clearTimers(rec);
-        if (rec.session) this.peers?.rooms.left(roomKey(rec), rec.baseCommit);
+        if (rec.session) this.peers?.rooms.left(roomKey(rec), rec.baseCommit, this.sessions.roomVector(rec.room));
         if (leads(rec)) await this.saving.saveUnsaved(rec).catch(() => undefined);
       }
     });
@@ -932,8 +932,8 @@ export class Host {
     return this.commits.commitIntoSpace(id, paths, message, coAuthors);
   }
 
-  /** The branch checked out, or HEAD where none is (its commit checked out alone). */
-  branchName(): Promise<string> {
+  /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
+  branchName(): Promise<string | null> {
     return this.commits.branchName();
   }
 
@@ -1085,9 +1085,14 @@ export class Host {
     this.sessions.addContributors(name, users);
   }
 
-  /** A commit the room holds, as the device that leads its session says (it left, or committed): the next to lead builds on it. */
-  roomHolds(name: string, commit: string): void {
-    this.sessions.roomHolds(name, commit);
+  /** A commit the room holds, as the device that leads its session says (it left, or committed; `at`: its room's state vector then): the next to lead builds on it, once held here too (0246). */
+  roomHolds(name: string, commit: string, at: Uint8Array | null = null): void {
+    this.sessions.roomHolds(name, commit, at);
+  }
+
+  /** A room's state vector now (null where it is not open), for what other devices are told it held a commit at (0246). */
+  roomVector(name: string): Uint8Array | null {
+    return this.sessions.roomVector(name);
   }
 
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */

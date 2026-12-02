@@ -3,12 +3,12 @@
 // where it is led; and a room moved to another device's session of its file.
 import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
-import type { PresenceUser, Relay } from '@kuraa/session/server';
+import { vectorOf, type PresenceUser, type Relay } from '@kuraa/session/server';
 import { readNoFollow } from './files.js';
 import { pausedBecause } from './git-state.js';
 import type { Host, RoomView } from './host.js';
 import { oneLine } from './messages.js';
-import { fileSeen, handOver, leads, moveToSession, noteBase, roomKey, stopTimers, takeLead, type RoomRecord, type RoomTable } from './room-records.js';
+import { fileSeen, handOver, heldBase, holdsBase, leads, moveToSession, noteBase, roomKey, stopTimers, takeLead, type RoomRecord, type RoomTable } from './room-records.js';
 
 /** How long a device that is to lead a room's session waits for the last commit of the one before (Host.takeOver). */
 const LEAD_WAIT_MS = 10_000;
@@ -28,7 +28,18 @@ export class RoomSessions {
 
   roomView(name: string): RoomView | undefined {
     const rec = this.port.rooms().named(name);
-    return rec && { name: rec.room, key: roomKey(rec), session: rec.session, leading: leads(rec), path: rec.path, branch: rec.branch, base: rec.baseCommit };
+    return rec && { name: rec.room, key: roomKey(rec), session: rec.session, leading: leads(rec), path: rec.path, branch: rec.branch, base: heldBase(rec, () => this.vectorOf(rec)) };
+  }
+
+  /** A room's state vector as it is now: its relay's, or the state it holds to open or kept unwritten; null if none. */
+  private vectorOf(rec: RoomRecord): Uint8Array | null {
+    return this.port.relay().stateVector(rec.room) ?? (rec.state ? vectorOf(rec.state) : null);
+  }
+
+  /** A room's state vector, for what another device is told it held a commit at (0246): null where it is not open. */
+  roomVector(name: string): Uint8Array | null {
+    const rec = this.port.rooms().named(name);
+    return rec ? this.vectorOf(rec) : null;
   }
 
   /** Rooms in a session, open here. */
@@ -69,10 +80,13 @@ export class RoomSessions {
     }
   }
 
-  /** A commit the room holds, as the device that leads its session says (it left, or committed): the next to lead builds on it. */
-  roomHolds(name: string, commit: string): void {
+  /**
+   * A commit the room holds, as the device that leads its session says (it left, or committed): the next to lead
+   * builds on it, once the room here holds it too (`at`: that device's room's state vector then; 0246).
+   */
+  roomHolds(name: string, commit: string, at: Uint8Array | null = null): void {
     const rec = this.port.rooms().named(name);
-    if (rec && /^[0-9a-f]{40,64}$/.test(commit)) noteBase(rec, commit);
+    if (rec && /^[0-9a-f]{40,64}$/.test(commit)) noteBase(rec, commit, at);
   }
 
   /** The room's session is now another (a fork: the same document, apart from those this device no longer hears). */
@@ -154,8 +168,12 @@ export class RoomSessions {
       const st = await this.host.readGitState();
       if (pausedBecause(st) || st.branch !== rec.branch) return again();
       const head = await this.host.git.head();
+      // The newest commit here that the room holds (0246): one whose edits have not all come here is not built on, or
+      // what it changed, missing from the room, would be taken away by the room's text written over it.
+      const vector = this.vectorOf(rec);
       let base: string | null = null;
       for (const b of [...rec.bases].reverse()) {
+        if (!holdsBase(rec, b, vector)) continue;
         if (head && (b === head || (await this.host.git.isAncestor(b, head)))) {
           base = b;
           break;

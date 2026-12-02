@@ -227,8 +227,11 @@ export interface HubWorkspace {
 }
 
 /** What GET /hub/api/workspaces answers. */
+/** A workspace as told to whoever asks (Hub.shown): its folder only to the owner (0047, 0243), as the rest of this computer's folders are. */
+export type ShownWorkspace = Omit<HubWorkspace, 'path'> & { path?: string };
+
 export interface HubList {
-  workspaces: HubWorkspace[];
+  workspaces: ShownWorkspace[];
   /** People may add workspaces (and take them off the list). */
   canAdd: boolean;
   /** People may invite others to its workspaces (always: every member has the same say, 0038). */
@@ -579,10 +582,21 @@ export class Hub {
     }
   }
 
+  /**
+   * A workspace as told to whoever asks: its folder only to the owner. On a hub open to the network, or a seat's, the
+   * others who reach it are told nothing of this computer's folders (its user's name, where they keep things).
+   */
+  private shown(w: HubWorkspace): ShownWorkspace {
+    if (this.owner) return w;
+    const { path, ...rest } = w;
+    void path;
+    return rest;
+  }
+
   /** The workspaces, and what people may do with them. */
   listing(): HubList {
     return {
-      workspaces: this.list(),
+      workspaces: this.list().map((w) => this.shown(w)),
       canAdd: this.canAdd,
       canInvite: true,
       canOpenFolder: this.owner && this.canAdd,
@@ -807,7 +821,7 @@ export class Hub {
     const ws = node && (await node.identity.workspace());
     if (!e || !h || !node || !ws?.secret) return null;
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: await h.host.branchName(), records: await node.identity.records() },
+      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.host.branchName()) ?? 'HEAD', records: await node.identity.records() },
       // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
       name: e.name,
@@ -1254,7 +1268,7 @@ export class Hub {
    * owner, or blocked; its copy goes within the minute (sweepRemoved).
    */
   private async serverListing(): Promise<{ id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string }[]> {
-    return Promise.all(this.listing().workspaces.map(async (w) => {
+    return Promise.all(this.list().map(async (w) => {
       const out = await this.outOf(w.id);
       return { id: w.id, name: w.name, path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.opening.has(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
     }));
@@ -1550,8 +1564,8 @@ export class Hub {
         body({ kind: z.literal('new'), name: opaque }),
         joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
       ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
-      if (b.kind === 'new') return send(res, 201, { workspace: await this.create(String(b.name ?? '')) });
-      return send(res, 201, { workspace: await this.join(b.invitation, b.progress) });
+      if (b.kind === 'new') return send(res, 201, { workspace: this.shown(await this.create(String(b.name ?? ''))) });
+      return send(res, 201, { workspace: this.shown(await this.join(b.invitation, b.progress)) });
     }
     const joining = /^\/hub\/api\/joins\/([^/]+)$/.exec(url.pathname);
     if (joining && req.method === 'GET') {

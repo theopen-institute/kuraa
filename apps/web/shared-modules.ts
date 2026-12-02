@@ -33,6 +33,7 @@ export const SHARED: { name: string; default?: true }[] = [
   { name: '@kuraa/feature-kit/storage' },
   { name: '@kuraa/feature-kit/theme' },
   { name: '@kuraa/editor-kit' },
+  { name: '@kuraa/text-type' },
   { name: '@kuraa/feature-ui' },
   { name: '@kuraa/feature-ui/FileIcon.vue', default: true },
   { name: '@kuraa/feature-ui/PdfView.vue', default: true },

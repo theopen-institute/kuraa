@@ -103,7 +103,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(thread.getByTestId('annotations-quote')).toHaveText('“After the flood, I never trusted the council.”');
   await expect(thread.getByTestId('annotations-reply')).toContainText('The new one');
 
-  // On the document as a whole: begun from the panel, written in a thread at the top of the document, above its text.
+  // On the document as a whole: begun from the panel, written in a thread under its title, above its text.
   await panel.getByTestId('annotations-on-document').click();
   const top = editor.getByTestId('document-annotations');
   await expect(top.getByTestId('document-new')).toBeVisible();
@@ -112,8 +112,18 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.keyboard.press('Enter');
   await expect(top.getByTestId('document-new')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toContainText('A short interview: ask for more.');
-  const [topBox, heading] = await Promise.all([top.boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  const [topBox, title, heading] = await Promise.all([top.boundingBox(), editor.locator('h1.doc-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
+  expect(topBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
   expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(heading!.y);
+  // Another, from Comment under the title: shown while the title is pointed at, not in the ⋯ menu.
+  const add = top.getByTestId('document-comment-add');
+  await expect(add).toBeHidden();
+  await editor.locator('h1.doc-title').hover();
+  await expect(add).toBeVisible();
+  await add.click();
+  await expect(top.getByTestId('document-new-text')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(top.getByTestId('document-new')).toHaveCount(0);
   await expect(panel.getByTestId('annotations-thread')).toHaveCount(2);
   await expect(panel.getByTestId('annotations-thread').first()).toContainText('On the document');
   await expect.poll(() => annotations(path).length).toBe(3);
@@ -137,7 +147,8 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   await expect(editor.locator('.kuraa-commented')).toHaveCount(0);
-  await expect(top).toHaveCount(0);
+  await expect(top.getByTestId('document-thread')).toHaveCount(0);
+  await expect(editor.getByTestId('document-comment-add')).toBeHidden();
   await editor.locator('p', { hasText: 'council' }).selectText();
   // Nothing beside the selection: coding is off here too.
   await expect(page.getByTestId('selection-actions')).toHaveCount(0);

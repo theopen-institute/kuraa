@@ -5,11 +5,12 @@ import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { NOTES } from './env.js';
+import { checkoutPort, NOTES } from './env.js';
 import { openSettings } from './settings.js';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const PORT = 5199;
+// `pnpm dev`'s page: 5199 in the main checkout; a worktree's own, in 5210–5789 (env.ts), or KURAA_E2E_DEV_PORT.
+const PORT = Number(process.env.KURAA_E2E_DEV_PORT || checkoutPort(5199, 5210, 580));
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
 test('pnpm dev serves the client against a live host with nothing to configure', async ({ page }) => {

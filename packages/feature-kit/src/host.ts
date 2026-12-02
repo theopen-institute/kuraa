@@ -654,11 +654,6 @@ export interface WorkspaceIndexService {
   linksTo(path: string): Promise<IndexedDocument[]>;
 }
 
-/**
- * A document type for a feature's own files (its companions, a codebook: `types`), each line a node, a round trip
- * exact for any text: the general text format's, given here so that a feature needs no format of its own (0196).
- */
-export { createTextType, type TextTypeOptions } from '@kuraa/format-text';
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries (as the client half's contract has it). @since 2.7 */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 

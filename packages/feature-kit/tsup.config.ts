@@ -1,9 +1,9 @@
 // The feature contract built to be published (0196, step 6): JavaScript and declarations in dist/, each entry its own.
-// What it takes from packages that are not published (the kernel's types, the text format's createTextType) is
+// What it takes from packages that are not published (the kernel's types) is
 // built into it; ProseMirror, and editor-kit (published too), are the page's and the host's, never copied.
 import { defineConfig } from 'tsup';
 
-const unpublished = /^@kuraa\/(kernel|format-text|session)(\/|$)/;
+const unpublished = /^@kuraa\/(kernel|session)(\/|$)/;
 
 export default defineConfig({
   entry: { index: 'src/index.ts', host: 'src/host.ts', client: 'src/client.ts', storage: 'src/storage.ts', theme: 'src/theme.ts' },

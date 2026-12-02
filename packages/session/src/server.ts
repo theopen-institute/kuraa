@@ -162,7 +162,8 @@ export class Relay {
           const mine = this.peerClients.get(`${documentName}\0${transactionOrigin.peer}`) ?? new Set<number>();
           for (const id of added) mine.add(id);
           for (const id of removed) mine.delete(id);
-          this.peerClients.set(`${documentName}\0${transactionOrigin.peer}`, mine);
+          if (mine.size) this.peerClients.set(`${documentName}\0${transactionOrigin.peer}`, mine);
+          else this.peerClients.delete(`${documentName}\0${transactionOrigin.peer}`);
         }
         if (!changed.length) return;
         const update = encodeAwarenessUpdate(awareness, changed);
@@ -173,6 +174,10 @@ export class Relay {
         // Kept open with no one in it (thrown without a message, Hocuspocus keeps it quietly), until the host releases it.
         if (this.hooks.keep?.(documentName)) throw null;
         this.hooks.unloaded?.(documentName, Y.encodeStateAsUpdate(document));
+      },
+      afterUnloadDocument: async ({ documentName }) => {
+        // The room gone: who of other devices was in it, forgotten with it.
+        for (const k of [...this.peerClients.keys()]) if (k.startsWith(`${documentName}\0`)) this.peerClients.delete(k);
       },
       onDisconnect: async ({ documentName, clientsCount }) => {
         if (clientsCount === 0) this.hooks.empty(documentName);

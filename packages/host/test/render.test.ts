@@ -11,8 +11,12 @@ import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import pandocComponent, { pandocWasm, typstParts } from '@kuraa/render-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { writeFile, readFile } from 'node:fs/promises';
+import type { Renderer, RendererContext, RenderResult } from '@kuraa/run-kit';
+import type { MadeFrom } from '@kuraa/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
-import type { RenderInfo, RenderState } from '../src/renders.js';
+import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
+import type { Runner } from '../src/runner.js';
 
 const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
 const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
@@ -216,5 +220,51 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
     expect(ran(await render('notes.md'))).toBe('Rendered to html.');
     // Where the engine cannot make a format, the built-in pandoc still does.
     expect(ran(await render('notes.md', 'epub'))).toBe('Rendered to EPUB.');
+  });
+});
+
+describe('renders at once', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const until = async (cond: () => boolean) => {
+    for (const end = Date.now() + 3000; !cond();) {
+      if (Date.now() > end) throw new Error('Timed out waiting');
+      await sleep(5);
+    }
+  };
+  const made = async (ctx: RendererContext): Promise<RenderResult> => {
+    await writeFile(join(ctx.scratch, 'out.html'), 'made');
+    return { ok: true, output: 'out.html', message: 'Rendered.', log: '' };
+  };
+  const closing: Renders[] = [];
+  afterEach(() => {
+    for (const r of closing.splice(0)) r.close();
+  });
+
+  /** Renders of a.md, b.md and c.md by a renderer of the test's own that needs no environment, with a runner that offers only it. */
+  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number } = {}): Renders {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
+    for (const name of ['a', 'b', 'c']) writeFileSync(join(dir, `${name}.md`), `# ${name}\n\nThe tide was out.\n`);
+    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render };
+    const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
+    const renders = new Renders({
+      root: dir, stateDir: join(dir, '.state'), runner, flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
+      compile: async () => 'no', read: async () => null, log: () => undefined,
+    });
+    closing.push(renders);
+    return renders;
+  }
+
+  it('asked for twice at once, render once, with the comments they were asked with (0216)', async () => {
+    const read: string[] = [];
+    const renders = setup(async (ctx, req) => {
+      read.push(await readFile(req.input, 'utf8'));
+      return made(ctx);
+    });
+    const comments = [{ quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [] }];
+    const [a, b] = await Promise.all([0, 1].map(() => renders.render('a.md', 'docx', null, undefined, comments)));
+    expect(b).toBe(a);
+    expect((await a!.done).state).toBe('done');
+    expect(read).toHaveLength(1);
+    expect(read[0]).toContain('{.comment-start id="0" author="Ed"}tide');
   });
 });

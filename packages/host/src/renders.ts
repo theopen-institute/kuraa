@@ -127,6 +127,12 @@ export const bookName = (path: string): string => (path === '/' ? 'book' : path.
 /** How a render is made: by a renderer with no environment (0107), by an engine where code runs, or why not. */
 type RenderRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> } | { why: string };
 
+/** What one render was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216). */
+interface Asked {
+  compile?: Json;
+  comments?: readonly SentComment[];
+}
+
 export class Renders {
   private readonly current = new Map<string, { state: RenderState; done: Promise<RenderState> }>();
   /** One render at a time per document. */
@@ -183,11 +189,6 @@ export class Renders {
     }
     return { found: [...found.values()], undrawn };
   }
-
-  /** What a render of a folder (a path ending in `/`, the top level `/`: 0093) compiles, as it was asked. */
-  private readonly compiling = new Map<string, Json>();
-  /** The comments a document's Word render puts in, as Word's (0216), as it was asked. */
-  private readonly commenting = new Map<string, readonly SentComment[]>();
 
   private dir(path: string): string {
     return join(this.o.stateDir, 'renders', createHash('sha1').update(path).digest('hex').slice(0, 20));
@@ -299,38 +300,49 @@ export class Renders {
     const key = `${path}\0${format}`;
     const under = this.current.get(key);
     if (under) return under;
-    if (path.endsWith('/')) this.compiling.set(key, compile ?? {});
-    else if (format === 'docx' && comments?.length) this.commenting.set(key, comments);
-    const route = await this.route(path, format);
-    const previous = await this.saved(path, format);
+    // Listed before anything is awaited: asked again meanwhile, it is this render that is joined, not a second one
+    // started that would take the first's place (and the first, finishing, take away what the second was asked with).
     const now = new Date().toISOString();
     const state: RenderState = {
       path, format, state: 'rendering', message: 'Waiting to render…', progress: null, log: '', by,
-      startedAt: now, finishedAt: null, output: previous?.output ?? null,
+      startedAt: now, finishedAt: null, output: null,
     };
-    if ('why' in route) {
-      this.compiling.delete(key);
-      this.commenting.delete(key);
-      const failed = { ...state, state: 'failed' as const, message: route.why, finishedAt: now };
-      return { state: failed, done: Promise.resolve(failed) };
+    let finish!: (s: RenderState) => void;
+    const entry = { state, done: new Promise<RenderState>((r) => (finish = r)) };
+    this.current.set(key, entry);
+    const over = () => {
+      if (this.current.get(key) === entry) this.current.delete(key);
+    };
+    // What it was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216): this render's own.
+    const asked: Asked = path.endsWith('/') ? { compile: compile ?? {} } : format === 'docx' && comments?.length ? { comments } : {};
+    let route: RenderRoute;
+    try {
+      route = await this.route(path, format);
+      state.output = (await this.saved(path, format))?.output ?? null;
+    } catch (e) {
+      over();
+      finish(Object.assign(state, { state: 'failed' as const, message: (e as Error).message, finishedAt: now }));
+      throw e;
     }
-    const job = (this.queues.get(path) ?? Promise.resolve()).then(() => this.run(state, person));
+    if ('why' in route) {
+      over();
+      finish(Object.assign(state, { state: 'failed' as const, message: route.why, finishedAt: now }));
+      return entry;
+    }
+    const job = (this.queues.get(path) ?? Promise.resolve()).then(() => this.run(state, person, asked));
     const done = job.then(() => state, (e: Error) => {
       Object.assign(state, { state: 'failed', message: e.message, finishedAt: new Date().toISOString(), progress: null });
       return state;
     }).then(async (s) => {
-      this.current.delete(key);
-      this.compiling.delete(key);
-      this.commenting.delete(key);
+      over();
       await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
       return s;
     });
     this.queues.set(path, done);
-    void done.then(() => {
+    void done.then((s) => {
       if (this.queues.get(path) === done) this.queues.delete(path);
+      finish(s);
     });
-    const entry = { state, done };
-    this.current.set(key, entry);
     return entry;
   }
 
@@ -342,11 +354,11 @@ export class Renders {
     return this.o.links({ text, path: joined ? null : path, anchors: joined?.anchors ?? {} });
   }
 
-  private async run(state: RenderState, person: PresenceUser | null): Promise<void> {
+  private async run(state: RenderState, person: PresenceUser | null, asked: Asked): Promise<void> {
     const { path, format } = state;
     state.message = 'Rendering…';
     // A folder (0093): its documents joined, each as it is now, into one in scratch.
-    const compile = this.compiling.get(`${path}\0${format}`);
+    const { compile } = asked;
     let joined: CompiledBook | null = null;
     if (compile !== undefined) {
       state.message = 'Putting the documents together…';
@@ -374,7 +386,7 @@ export class Renders {
       return { found: [], undrawn: 0 };
     });
     // A document's comments, as Word's (0216): put into a copy of its text in scratch, never into the workspace.
-    const comments = joined ? undefined : this.commenting.get(`${path}\0${format}`);
+    const comments = joined ? undefined : asked.comments;
     let commented: Commented | null = null;
     if (comments) commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */

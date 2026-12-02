@@ -7,8 +7,8 @@ import { ApiError, HostApi } from './hostApi.js';
 export interface HubWorkspace {
   id: string;
   name: string;
-  /** Its folder, on the hub's computer. */
-  path: string;
+  /** Its folder, on the hub's computer: told only where this is the hub's owner (0047). */
+  path?: string;
   /** It syncs with other devices. */
   peers: boolean;
   /** Why it is not open, if it is not. */

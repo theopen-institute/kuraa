@@ -8,8 +8,7 @@
     ".": "./src/index.ts"
   },
   "files": [
-    "dist",
-    "assets"
+    "dist"
   ],
   "bin": {
     "kuraa-component": "./dist/cli.js"

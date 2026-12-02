@@ -110,7 +110,7 @@ const mount = computed(() => {
       <FeatureMount :key="`${active.feature.id}:${panel.id}`" class="feature-dialog-body" :mount="mount" />
     </div>
   </dialog>
-  <aside v-else ref="root" :class="['pane', 'pane-right', 'feature-panel', panel.place === 'inspector' ? 'inspector-panel' : 'side-panel']" :aria-label="panel.label" :data-testid="`feature-panel-${active.feature.id}-${panel.id}`" @keydown.esc="emit('close')">
+  <aside v-else ref="root" :class="['pane', 'pane-right', 'feature-panel', panel.place === 'inspector' ? 'inspector-panel' : 'side-panel']" :aria-label="panel.label" :data-testid="`feature-panel-${active.feature.id}-${panel.id}`" @keydown.esc="(e: KeyboardEvent) => { if (!e.defaultPrevented) emit('close'); }">
     <div class="pane-header">
       <span>{{ panel.label }}</span>
       <div class="pane-header-actions">

@@ -22,6 +22,7 @@ import {
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { ProgramRepository } from './repositoryProgram.js';
+import { gather, LOOSE_LIMIT, PACK_LIMIT } from './housekeeping.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, nestedRepos } from './worktree-paths.js';
 
@@ -1097,8 +1098,40 @@ export class LibgitRepository implements Repository {
   }
 
   async tidy(): Promise<void> {
-    // libgit2 does not repack: the git program, where there is one. A phone's packs gathered by Kuraa: still to do.
-    await this.program?.tidy();
+    // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256).
+    if (this.program) return this.program.tidy();
+    const limit = async (key: string, otherwise: number) => {
+      const n = Number.parseInt((await this.setting(key)) ?? '', 10);
+      return Number.isFinite(n) && n >= 0 ? n : otherwise;
+    };
+    const repo = await this.repo();
+    const done = gather({
+      objects: join(await this.gitDir(), 'objects'),
+      looseLimit: await limit('gc.auto', LOOSE_LIMIT),
+      packLimit: await limit('gc.autoPackLimit', PACK_LIMIT),
+      build: (ids) => {
+        const builder = repo.packBuilder();
+        for (const id of ids) {
+          try {
+            builder.insert(id);
+          } catch { /* not to be read (a file cut short): left as it is */ }
+        }
+        return builder.writeBuffer();
+      },
+      take: (pack) => {
+        const writer = repo.odb().packwriter();
+        writer.append(pack);
+        writer.commit();
+      },
+    });
+    // Opened again where packs were taken away: libgit2 keeps the packs it found open.
+    if (done?.packsRemoved) this.reopen();
+  }
+
+  /** The repository opened again, here and in each repository for merging made from this one. */
+  private reopen(): void {
+    this.opened = null;
+    for (const r of this.merging.values()) r.opened = null;
   }
 
   async fetch(remote: string, refspecs: string[], o?: NetworkOptions & { prune?: boolean; checkObjects?: boolean }): Promise<NetworkResult> {

@@ -29,8 +29,13 @@ export interface CommitterHost {
 }
 
 /** The host's commits. */
+/** Commits between looks at whether housekeeping is due (git's own `commit` looks each time: `gc --auto`). */
+const TIDY_EVERY = 50;
+
 export class Committer {
   constructor(private readonly host: CommitterHost) {}
+  /** Commits made since housekeeping was last looked at. */
+  private untidied = 0;
 
   /** Told when a branch moves (a commit, a merge): the peer layer tells other devices. */
   private readonly refsListeners = new Set<() => void>();
@@ -114,10 +119,22 @@ export class Committer {
     const head = await this.host.git.head();
     this.host.log(`committed ${head?.slice(0, 7)} ${message}`);
     this.refsChanged();
+    this.tidyNow();
     if (head) void this.host.features.emit('commit', { commit: head, paths });
     // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
     this.host.filesChanged(paths);
     return head;
+  }
+
+  /**
+   * Housekeeping where due, every so many commits: else a workspace no other device fetches from would only ever
+   * gather loose objects (a fetch looks too: peers/packs.ts). Nothing is waited for; where it fails, it is looked
+   * at again later.
+   */
+  private tidyNow(): void {
+    if (++this.untidied < TIDY_EVERY) return;
+    this.untidied = 0;
+    void this.host.git.tidy().catch((e: unknown) => this.host.log(`housekeeping failed: ${(e as Error).message}`));
   }
 
   /**

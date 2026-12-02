@@ -12,7 +12,7 @@ import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
-import { KURAA_SCHEME } from './identity.js';
+import { KURAA_SCHEME } from './config.js';
 
 /** The helper, as plain JavaScript with no imports beyond Node's, so any Node (or Electron as Node) runs it. */
 const HELPER = String.raw`// git-remote-kuraa: written by the kuraa host. Fetches from paired devices through it.

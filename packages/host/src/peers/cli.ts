@@ -32,6 +32,7 @@ import { syncGitOf } from '../syncGit.js';
 import { loadRunComponents } from '../components.js';
 import { Identity } from './identity.js';
 import { decodeLink, type LinkHints } from './invite.js';
+import { branchTips } from './tips.js';
 import { readFile } from 'node:fs/promises';
 import { joinWorkspace } from './join.js';
 import { useDht } from './dht.js';
@@ -260,8 +261,8 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       const { key } = await asPerson(git, id, false);
       const who = await personNamed(id, arg);
       const devices = (await id.people()).find((p) => p.key === who)?.devices ?? [];
-      const tips = (await git.refs('refs/heads', 'refs/spaces/')).map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid));
-      await id.adminOp({ t: 'revoke', group: WORKSPACE, who, cutoff: [...new Set(tips)].sort() }, key);
+      const tips = await branchTips(git);
+      await id.adminOp({ t: 'revoke', group: WORKSPACE, who, cutoff: tips }, key);
       // Their devices are out with them (0072); they knew the workspace's secret: a new one.
       if (devices.length) await id.newSecret();
       return say(`Took ${arg} out of this workspace, with their devices. Other devices learn of it when they next meet this one.`);
@@ -276,7 +277,7 @@ export async function peerCommand(argv: string[], o: { components?: (RunComponen
       const { key } = await asPerson(git, id, false);
       const target = await id.signingKeyOf(m.key);
       if (!target) throw new Error(`${m.name} has said no key it signs with`);
-      const tips = (await git.refs('refs/heads', 'refs/spaces/')).map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid));
+      const tips = await branchTips(git);
       await id.dropKey(target, tips, key);
       // It knew the workspace's secret: a new one, so it can no longer find the others (0050).
       await id.newSecret();

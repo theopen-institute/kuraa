@@ -442,11 +442,25 @@ export class Hub {
     }));
   }
 
-  private async save(): Promise<void> {
-    if (this.o.folder) return; // one folder, no list
+  /** The list's saves, one after another (see save). */
+  private saving: Promise<void> = Promise.resolve();
+
+  /**
+   * Write the list. Saves come one after another, each writing the list as it is when its turn comes: one asked for
+   * outside the list's turn (a workspace renamed, a server's sweep) never lands after a later one with what was then
+   * older, leaving a workspace just added off the list once the hub starts again.
+   */
+  private save(): Promise<void> {
+    if (this.o.folder) return Promise.resolve(); // one folder, no list
+    const next = this.saving.then(() => this.saveNow());
+    this.saving = next.catch(() => undefined);
+    return next;
+  }
+
+  private async saveNow(): Promise<void> {
     await mkdir(dirname(this.registry), { recursive: true });
-    // Its own temporary file: two saves may overlap (a workspace added while another is removed). On the disk for
-    // sure before it takes the list's place, so the computer going off then leaves the old list or the new (0099).
+    // Its own temporary file, on the disk for sure before it takes the list's place, so the computer going off then
+    // leaves the old list or the new (0099).
     const tmp = `${this.registry}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
     const fh = await openFile(tmp, 'w');
     try {

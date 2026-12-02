@@ -400,6 +400,39 @@ describe('one leader per session (0077)', () => {
     }
   });
 
+  it('three devices meeting: the lowest key’s merge comes to the middle one through the highest, and is taken, not merged again', async () => {
+    // Of three, the middle one merges the highest's work and takes the lowest's merges. The highest takes the lowest's
+    // merge as it is; the middle one, finding it there, made a merge of its own, which the lowest merged in turn: two
+    // merges where one was needed, and while work went on, a new one each way for ever (seen as this file's test at
+    // random failing now and then, on CI and on a busy computer: three heads, the same text in each).
+    const { net, devices } = await workspace(3);
+    const [low, mid, high] = [...devices].sort((a, b) => (a.key < b.key ? -1 : 1)) as [Device, Device, Device];
+    const post = (d: Device, path: string) => fetch(d.host.url + '/api/files', { method: 'POST', headers: { authorization: `Bearer ${d.host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: `# ${path}\n` }) });
+    const has = (d: Device, path: string) => git(d.dir, 'ls-tree', '--name-only', 'HEAD').split('\n').includes(path);
+    // What the middle one does with the work it brings in: merges, or takes as it is.
+    const host = mid.host.host;
+    const bring = host.bringBranch.bind(host);
+    const kinds: string[] = [];
+    host.bringBranch = async (branch, ref) => {
+      const outcome = await bring(branch, ref);
+      kinds.push(outcome.kind);
+      return outcome;
+    };
+    net.split([mid]);
+    await until(() => !mid.node.links.get(low.key)?.accepted && !mid.node.links.get(high.key)?.accepted, 10_000, 'apart');
+    expect((await post(mid, 'middle.md')).status).toBe(201);
+    expect((await post(low, 'lowest.md')).status).toBe(201);
+    await until(() => has(mid, 'middle.md') && has(low, 'lowest.md') && head(high) === head(low), 20_000, 'each side committed, the highest at the lowest’s commit');
+    net.heal();
+    await until(() => devices.every((d) => has(d, 'middle.md') && has(d, 'lowest.md') && head(d) === head(low)), 30_000, 'one commit everywhere, with both');
+    await sleep(1000);
+    expect(devices.map(head)).toEqual(devices.map(() => head(low)));
+    // One merge, the lowest key's: the middle one took it.
+    expect(git(low.dir, 'rev-list', '--merges', '--count', 'HEAD')).toBe('1');
+    expect(kinds).not.toContain('merge');
+    expect(kinds).toContain('fast-forward');
+  });
+
   it('the last device leaves: its text written, committed and let go of; opened again, a new session from the file', async () => {
     const { devices } = await workspace(2, { dropMs: 300 });
     const [a, b] = devices as [Device, Device];

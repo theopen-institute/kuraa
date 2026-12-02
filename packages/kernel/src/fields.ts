@@ -47,3 +47,13 @@ export function writingFields<V>(fields: Record<string, V>): Record<string, V | 
   }
   return Object.assign(out, fields);
 }
+
+/**
+ * The bibliography files a header's fields name (`bibliography:` one file, or a list), as written: one of the fields
+ * that mean the same everywhere (0207), read alike whatever the format keeps them in.
+ */
+export function bibliographyPaths(fields: unknown): string[] {
+  const b = fields && typeof fields === 'object' ? (fields as Record<string, unknown>).bibliography : undefined;
+  const list = Array.isArray(b) ? b : b === undefined || b === null ? [] : [b];
+  return list.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim());
+}

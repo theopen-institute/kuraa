@@ -26,8 +26,7 @@
 // shown in the editor and never sent.
 import { createHash } from 'node:crypto';
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, type FeatureContext, type FeatureResponse, type FeatureRoute, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
-import { byView, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
-import { countConflicts, pandocMarkdown, pandocTitle, withHeaderFields } from '@kuraa/format-pandoc';
+import { byView, countMarkers, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type DocumentType, type Linker, type MergeResult, type MergeSide } from '@kuraa/kernel';
 import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa/run-kit';
 import { entriesText, makeKey, readEntries, withItem } from './cite.js';
 import { fail, refuse, route, str, type Cited, type LibraryAccess } from './references.js';
@@ -45,22 +44,46 @@ const LINK_NAMES = [...fieldNames(LINK_FIELD), ...fieldNames(FORMER_LINK_FIELD)]
 const linkFields = (note: string | null): { [field: string]: Json } => ({ ...writingFields({ [FORMER_LINK_FIELD]: null }), ...writingFields({ [LINK_FIELD]: note }) });
 /** How often links are kept in step while the host runs. */
 export const LINK_SYNC_MS = 60_000;
+/** A file of the kind a note's text is (Markdown), for the type that reads one here. */
+const NOTE_FILE = 'note.md';
 
 // ---------------------------------------------------------------------------
-// The document's text and the note's
+// The document's text and the note's, each asked of the document's type (0207), never of a format's package: its
+// title, its header's fields, its body apart from the header, its merge. A note's own text is Markdown (the references
+// contract), merged as a Markdown file is here.
 
-const HEADER = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
+/** What keeping a document in step with a note asks of the document's type. */
+export interface NoteText {
+  title(text: string): string | null;
+  withTitle(text: string, title: string): string;
+  withFields(text: string, fields: Record<string, unknown>): string;
+  body(text: string): string;
+  withBody(text: string, body: string): string;
+  merge(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): MergeResult;
+  conflicts(text: string): number;
+}
 
-/** A document's header (as written) and body. */
-function splitDoc(text: string): { header: string; body: string } {
-  const m = HEADER.exec(text);
-  return { header: m ? m[0] : '', body: (m ? text.slice(m[0].length) : text).replace(/^\s*\n/, '') };
+/** What a type gives for it; null where it lacks a part (a document of it is then not kept in step with a note). */
+export function noteTextOf(type: DocumentType | undefined): NoteText | null {
+  const header = type?.header;
+  const title = type?.title;
+  if (!type?.markdown || !title || !header?.body || !header.withBody || !type.merge) return null;
+  const { body, withBody } = header;
+  return {
+    title: (text) => title.read(text),
+    withTitle: (text, t) => title.write(text, t),
+    withFields: (text, fields) => header.write(text, fields),
+    body: (text) => body.call(header, text),
+    withBody: (text, b) => withBody.call(header, text, b),
+    merge: (base, a, b, sides) => type.merge!(base, a, b, sides),
+    conflicts: (text) => (type.conflicts ? type.conflicts(text) : countMarkers(text)),
+  };
 }
 
 /** The note a document says: its title as the first heading (where the link began with one), then its body. */
-export function noteOfDoc(text: string, titled: boolean): string {
-  const title = pandocTitle.read(text);
-  const { body } = splitDoc(text);
+export function noteOfDoc(md: NoteText, text: string, titled: boolean): string {
+  const title = md.title(text);
+  const body = md.body(text);
   return titled && title ? `# ${title}\n\n${body}` : body;
 }
 
@@ -71,20 +94,16 @@ export function docOfNote(note: string): { title: string | null; body: string; t
 }
 
 /** The document with this body (and title, where given), its header otherwise as it was. */
-function withBody(text: string, body: string, title: string | null): string {
-  const { header } = splitDoc(text);
-  const next = header ? `${header}\n${body}` : body;
-  return title !== null && title !== pandocTitle.read(text) ? withHeaderFields(next, { title }) : next;
+function withBody(md: NoteText, text: string, body: string, title: string | null): string {
+  const next = md.withBody(text, body);
+  return title !== null && title !== md.title(text) ? md.withTitle(next, title) : next;
 }
 
-/** The note a document's header names, if it names one. */
-function linkOf(text: string): string | null {
-  const m = HEADER.exec(text);
-  if (!m) return null;
-  // By its name now, else by its name before 0207.
+/** The note a document's header fields name, if they name one (by its name now, else by a name before). */
+function linkOf(fields: Record<string, unknown> | null | undefined): string | null {
   for (const name of LINK_NAMES) {
-    const note = new RegExp(`^${name}:[ \\t]*["']?(\\S+?)["']?[ \\t]*$`, 'm').exec(m[0])?.[1];
-    if (note) return note;
+    const note = fields?.[name];
+    if (typeof note === 'string' && note.trim()) return note.trim();
   }
   return null;
 }
@@ -204,6 +223,13 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
 
   /** Who the document's header says linked it, if it says. */
   const linkerOfText = (path: string, text: string): Linker | null => linkerOf(ctx.typeOf(path)?.header?.read(text) ?? null);
+  /** The note the document's header names, if it names one. */
+  const noteOfText = (path: string, text: string): string | null => linkOf(ctx.typeOf(path)?.header?.read(text));
+  /** What keeping a document in step with a note asks of its type, as this host opens it; null where it cannot. */
+  const textOf = (path: string): NoteText | null => noteTextOf(ctx.typeOf(path));
+  /** A note's own text, Markdown, as a Markdown file is read and merged here. */
+  const noteText = (): NoteText | null => noteTextOf(ctx.typeOf(NOTE_FILE));
+  const unreadable = (path: string) => `No format here reads ${path} as a Markdown document with a header, so it cannot be kept in step with a note.`;
 
   /** The workspace's documents linked to notes: each one's path, the note it names, and who linked it. */
   const linkedDocs = async (): Promise<{ path: string; note: string; by: Linker | null }[]> =>
@@ -339,6 +365,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     if (linker && whose(me, linker) === 'other') return void said({ path, note: uri, state: 'elsewhere', why: othersLink(linker, 'the note') });
     if (!state) return void said({ path, note: uri, state: 'elsewhere', why: elsewhereWhy(me, linker) });
     state.path = path;
+    const md = textOf(path);
+    if (!md) return void said({ path, note: uri, state: 'problem', why: [unreadable(path)] });
     const found = await readNote(libs, uri, path, state.by);
     if (!found) return void said({ path, note: uri, state: 'gone', why: [`The note is not in your libraries switched on (deleted or trashed in ${l0label()}, or its library switched off): nothing is kept in step.`] });
     const { l, read } = found;
@@ -346,7 +374,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     // Only what is committed is sent: what is being typed goes once it is.
     const committed = await committedText(path);
     if (committed === null) return void said({ place, path, note: uri, state: 'waiting', why: ['Not yet committed.'] });
-    const ours = ending(noteOfDoc(committed, state.titled));
+    const ours = ending(noteOfDoc(md, committed, state.titled));
     let now = ours;
     if (read.note.version !== state.version) {
       const base = ending(state.base);
@@ -358,15 +386,15 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       let conflicted = false;
       await ctx.edit(path, (text) => {
         if (text === null) return null;
-        const live = ending(noteOfDoc(text, state.titled));
-        const merged = pandocMarkdown.merge!(base, live, theirs, sides);
+        const live = ending(noteOfDoc(md, text, state.titled));
+        const merged = md.merge(base, live, theirs, sides);
         conflicted = merged.conflicts > 0;
         if (merged.text === live) return text;
         const { title, body } = state.titled ? docOfNote(merged.text) : { title: null, body: merged.text };
-        return withBody(text, body, title);
-      }, { message: `From ${l.source.label}: ${pandocTitle.read(committed) ?? path}`, by: credited(state.by) });
+        return withBody(md, text, body, title);
+      }, { message: `From ${l.source.label}: ${md.title(committed) ?? path}`, by: credited(state.by) });
       // What is sent: the note's change with what was committed; what was being typed goes at a round after.
-      const sent = pandocMarkdown.merge!(base, ours, theirs, sides);
+      const sent = md.merge(base, ours, theirs, sides);
       state.version = read.note.version;
       state.base = theirs;
       if (conflicted) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
@@ -375,7 +403,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     }
     if (ending(now) === ending(state.base)) return void said({ place, path, note: uri, state: 'in-step' });
     // A conflict is never sent: once it is resolved in the document, the text goes.
-    if (countConflicts(now)) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
+    if (md.conflicts(now)) return void said({ place, path, note: uri, state: 'conflict', why: ['Changed on both sides in the same place: resolve it in the document, and it is sent.'] });
     if (!l.info.write) return void said({ place, path, note: uri, state: 'not-sent', why: [`Your ${l.source.label} key may not change ${l.info.name}.`] });
     if (!l.library.updateNote) return void said({ place, path, note: uri, state: 'not-sent', why: [`${l.source.label} cannot be written to here.`] });
     const r = await l.library.updateNote(uri, now, state.version, await writingFor(libs, now));
@@ -469,7 +497,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   /** The document unlinked from its note, if it is linked to one: the fields taken out of its header; both stay. */
   const unlinkNote = async (path: string, by: Person | null): Promise<boolean> => {
     const text = await ctx.read(path);
-    const note = text ? linkOf(text) : null;
+    const note = text ? noteOfText(path, text) : null;
     if (!note) return false;
     // A copy unlinked: the document it is a copy of stays linked, and what is kept of the link with it.
     const others = (await linkedDocs()).some((d) => d.note === note && d.path !== path);
@@ -621,8 +649,10 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       const libs = await libsHere();
       const path = docPath(str((body as { path?: unknown } | undefined)?.path));
       const text = await ctx.read(path);
-      const note = text ? linkOf(text) : null;
+      const note = text ? noteOfText(path, text) : null;
       if (!text || !note) return fail(404, `${path} is not linked to a note.`);
+      const md = textOf(path);
+      if (!md) return fail(409, unreadable(path));
       const linker = linkerOfText(path, text);
       const me = ctx.me();
       if (linker && whose(me, linker) === 'other') {
@@ -637,7 +667,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       const committed = await committedText(path);
       if (committed === null) return fail(409, `${path} is not yet committed.`);
       const titled = docOfNote(read.markdown).titled;
-      if (ending(noteOfDoc(committed, titled)) !== ending(read.markdown)) {
+      if (ending(noteOfDoc(md, committed, titled)) !== ending(read.markdown)) {
         return fail(409, `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);
       }
       await changeLink(note, (now) => now ?? { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}), path });
@@ -722,7 +752,9 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       if (!id || typeof b.text !== 'string' || typeof b.base !== 'string' || !Number.isInteger(b.version)) return fail(400, 'Say the note, what was typed, the text it began from, and its version');
       const version = b.version as number;
       await keepDraft(refs, id, { text: b.text, base: b.base, version });
-      if (countConflicts(b.text)) return { body: { state: 'conflict', text: b.text, base: b.base, version } };
+      const md = noteText();
+      if (!md) return fail(409, 'No format here reads Markdown, so what was typed is kept on this computer and not sent.');
+      if (md.conflicts(b.text)) return { body: { state: 'conflict', text: b.text, base: b.base, version } };
       // The note as it is now: the copies brought up to date first.
       for (const l of libs) await refs.refresh(l, { now: true });
       const found = await readForEditing(libs, id);
@@ -733,7 +765,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       let base = ending(b.base);
       let at = version;
       if (read.note.version !== version) {
-        const merged = pandocMarkdown.merge!(base, text, theirs, [{ by: 'Kuraa' }, { by: l.source.label }]);
+        const merged = md.merge(base, text, theirs, [{ by: 'Kuraa' }, { by: l.source.label }]);
         text = merged.text;
         base = theirs;
         at = read.note.version;
@@ -768,6 +800,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       const id = str(b.id);
       const path = docPath(str(b.path));
       if (!/\.(md|markdown)$/i.test(path)) return fail(400, 'Only a Markdown document can be linked to a note.');
+      const md = textOf(path);
+      if (!md) return fail(409, unreadable(path));
       const who = kept(person);
       const other = (await linkedDocs()).find((d) => d.note === id);
       if (other && other.path !== path) return fail(409, `The note is linked to ${other.path} already.`);
@@ -781,8 +815,8 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       // What is being typed in it and not yet committed, committed first, with the link: the note's text written over
       // the document's straight away would take it with it, where the rest of its own text stays in its history.
       const live = await ctx.live(path);
-      if (live !== null && live !== (await committedText(path))) await ctx.edit(path, (t) => (t === null ? null : withHeaderFields(t, fields)), { message, by: credited(who) });
-      await ctx.edit(path, (t) => (t === null ? null : withHeaderFields(withBody(t, text, title), fields)), { message, by: credited(who) });
+      if (live !== null && live !== (await committedText(path))) await ctx.edit(path, (t) => (t === null ? null : md.withFields(t, fields)), { message, by: credited(who) });
+      await ctx.edit(path, (t) => (t === null ? null : md.withFields(withBody(md, t, text, title), fields)), { message, by: credited(who) });
       await keepLink(id, { version: read.note.version, base: read.markdown, titled, ...(who ? { by: who } : {}), path });
       said({ path, note: id, state: 'in-step', place: l.info.name });
       return { body: { path } };
@@ -809,9 +843,11 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       if (!/\.(md|markdown)$/i.test(path)) return fail(400, 'A note is made from a Markdown document.');
       const text = await ctx.read(path);
       if (text === null) return fail(404, `${path} is not there.`);
+      const md = textOf(path);
+      if (!md) return fail(409, unreadable(path));
       // Its title is the note's first line, as a library names notes; its header is not part of the note.
-      const title = pandocTitle.read(text);
-      const bodyText = text.replace(/^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/, '').replace(/^\s*\n/, '');
+      const title = md.title(text);
+      const bodyText = md.body(text);
       const markdown = `${title ? `# ${title}\n\n` : ''}${bodyText}`;
       if (!markdown.trim()) return fail(422, `Not sent to ${l.source.label}: the document has no text.`);
       // Its citations by the keys the workspace's bibliographies give them, each item's data with it, for its library to show.

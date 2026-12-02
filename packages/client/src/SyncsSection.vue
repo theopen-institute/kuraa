@@ -8,9 +8,10 @@
 // removing them is for whoever runs the host (the desktop app, pnpm dev), with
 // their own git credentials. Each leads with one target; any more added are
 // listed the same way. Its name and its words come from the component.
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { ref, shallowRef } from 'vue';
 import type { HostApi, SyncInfo, SyncTargetInfo } from './api.js';
 import { time } from './labels.js';
+import { usePolling } from './polling.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 
@@ -28,12 +29,8 @@ async function load() {
     canManage.value = r.canManage;
   } catch { /* not reachable now: read again on the next round */ }
 }
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  void load();
-  timer = setInterval(() => void load(), 3000);
-});
-onBeforeUnmount(() => clearInterval(timer));
+// Read every 3 s while shown (polling.ts).
+usePolling(load, 3000);
 
 async function act(id: string, fn: () => Promise<SyncInfo>) {
   busy.value = true;

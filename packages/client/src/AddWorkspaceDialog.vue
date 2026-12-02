@@ -6,11 +6,12 @@
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder).
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { HubApi, HubWorkspace, JoinStatus } from './api.js';
 import { S } from './strings.js';
-import { useDialog, vFocus } from './vue.js';
+import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
+import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
   hub: HubApi;
@@ -74,10 +75,9 @@ const slowText = computed(() => {
   return step === 'looking' && seconds.value >= 20 ? S.addWorkspace.stillLooking : '';
 });
 
-const root = useTemplateRef<HTMLDialogElement>('root');
-useDialog(root, () => {
+function onEscape() {
   if (!busy.value) emit('cancel');
-});
+}
 
 async function submit() {
   error.value = null;
@@ -111,7 +111,7 @@ async function submit() {
 </script>
 
 <template>
-  <dialog ref="root" class="modal-backdrop" aria-labelledby="add-workspace-title" @mousedown.self="!busy && emit('cancel')">
+  <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="!busy && emit('cancel')">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
       <h2 id="add-workspace-title">{{ S.addWorkspace.title }}</h2>
       <div class="segmented" role="group" :aria-label="S.addWorkspace.how">
@@ -163,5 +163,5 @@ async function submit() {
         </button>
       </div>
     </form>
-  </dialog>
+  </ModalDialog>
 </template>

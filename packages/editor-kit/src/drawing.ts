@@ -96,7 +96,10 @@ function write(source: string, given: string | null): string {
   /** A value's url(…)s, each within it. */
   const urls = (value: string, what: string): string =>
     value.replace(/url\(\s*(["']?)([^"')]*)\1\s*\)/gi, (_m, _q, ref: string) => `url(${internal(ref, what)})`);
-  const unsafe = (value: string) => /expression\s*\(|javascript:|@import|-moz-binding|behavior\s*:/i.test(value) || /url\(/i.test(value.replace(/url\(\s*(["']?)#[^"')\s]*\1\s*\)/gi, ''));
+  // The functions that load what a string names, or show another element (image-set("x.png"), src("x"), element(#x)),
+  // besides url(): none of them in a drawing.
+  const loads = /(?:^|[^\w-])(?:-[a-z]+-)?(?:image-set|image|cross-fade|element|src)\s*\(/i;
+  const unsafe = (value: string) => /expression\s*\(|javascript:|@import|-moz-binding|behavior\s*:/i.test(value) || loads.test(value) || /url\(/i.test(value.replace(/url\(\s*(["']?)#[^"')\s]*\1\s*\)/gi, ''));
 
   const css = (text: string, where: string, inline: boolean): string => {
     let tree: Root;

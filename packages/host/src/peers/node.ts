@@ -1194,7 +1194,12 @@ export class PeerNode {
       }
       // By the name its welcome says: its hello says none to a device joining, which cannot show it knows the secret (0136).
       const name = await this.identity.addRemote(link.key, typeof m.name === 'string' && m.name ? m.name : link.hello.name ?? 'device');
-      if (!name) return;
+      if (!name) {
+        // Removed, as this device's own records say: nothing joined through it, and said, not waited on in silence.
+        this.o.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but it is out of the workspace; not joining through it`);
+        link.close();
+        return;
+      }
       link.accepted = true;
       link.remote = name;
       members = members.filter((x) => known.has(x.key));

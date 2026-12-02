@@ -32,9 +32,10 @@ import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, t
 import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
+import { ANOTHER_COPY_HERE } from './identity.js';
 
-/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). */
-export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
+/** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
+export { ANOTHER_COPY_HERE };
 
 /** How soon this device tells the others its outputs changed, in ms: sooner than branches, which come in bursts. */
 const OUTPUTS_ANNOUNCE_MS = 20;

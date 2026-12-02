@@ -3,7 +3,7 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, shallowReactive, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
-import { browserStorage, otherVersion, type OpenIn, type PaletteCommand, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import { browserStorage, otherVersion, type OpenIn, type WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import { ApiError, type FileAccess, type HubWorkspace, type NotRepository, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -20,6 +20,7 @@ import { useShownFiles } from './shownFiles.js';
 import { useVersions, type Viewing } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
+import { useAppCommands } from './appCommands.js';
 import { webShell } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -1665,42 +1666,32 @@ function toggleBeside() {
   for (const t of again.slice(1)) next = L.open(next, t, { tab: true });
   layout.value = L.activate(next, here);
 }
-/**
- * What can be done now, by name (0192: Go to file's, after `>`): the core's own (a new document, Back and Forward, a
- * pane beside, the sidebar, Settings, the shortcuts; with a document, how it is seen and what is done with it), then
- * every component's.
- */
-function commandList(): PaletteCommand[] {
-  const c = S.commands;
-  const group = S.help.findYourWay;
-  const t = tabOf(layout.value.active);
-  const two = L.groupOrder(layout.value).length > 1;
-  const out: PaletteCommand[] = [{ id: 'core:new-document', label: c.newDocument, keys: newDocumentKeys[0], group, run: () => newDocument() }];
-  if (L.canGo(t, -1, stillThere)) out.push({ id: 'core:back', label: S.panes.back, keys: APP_KEYS.back, group, run: () => goTab(-1) });
-  if (L.canGo(t, 1, stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, keys: APP_KEYS.forward, group, run: () => goTab(1) });
-  out.push({ id: 'core:beside', label: two ? c.closeBeside : c.openBeside, keys: APP_KEYS.beside, group, run: () => toggleBeside() });
-  if (t) out.push({ id: 'core:close-tab', label: c.closeTab, group, run: () => closeTab(layout.value.active, t.id) });
-  if (layoutMount.value) out.push({ id: 'core:sidebar', label: navHidden.value ? c.showSidebar : c.hideSidebar, keys: APP_KEYS.navigation, group, run: () => setNavHidden(!navHidden.value) });
-  const doc = !!path.value && !!type.value && !viewing.value;
-  if (doc) {
-    const layoutType = !!type.value?.editor?.layout;
-    const d = S.commands.documentGroup;
-    if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, group: d, run: () => (showSource.value = !showSource.value) });
-    out.push({ id: 'core:history', label: historyOpen.value ? c.historyClose : c.history, group: d, run: () => (historyOpen.value = !historyOpen.value) });
-    if (!layoutType && !showSource.value) {
-      out.push({ id: 'core:find', label: c.find, keys: APP_KEYS.find, group: d, run: () => editor.value?.openFind() });
-      if (!readOnly.value) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => editor.value?.command('insertTable') });
-      if ((fileAt(path.value)?.conflicts ?? 0) > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => editor.value?.command('nextConflict') });
-    }
-    out.push({ id: 'core:save-version', label: S.menu.saveVersion, group: d, run: () => void saveVersion() });
-    out.push({ id: 'core:document-settings', label: S.menu.documentSettings, group: d, run: () => openSettings('document') });
-  }
-  out.push(
-    { id: 'core:settings', label: c.settings, keys: APP_KEYS.menu, group: S.help.app, run: () => openSettings() },
-    { id: 'core:help', label: S.menu.help, keys: APP_KEYS.help, group: S.help.app, run: () => toggleHelp() },
-  );
-  return [...out, ...fh.featureCommandList()];
-}
+// What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
+const { commandList } = useAppCommands({
+  layout,
+  activeTab: () => tabOf(layout.value.active),
+  stillThere,
+  newDocumentKeys: () => newDocumentKeys[0],
+  newDocument: () => newDocument(),
+  goTab: (dir) => goTab(dir),
+  toggleBeside: () => toggleBeside(),
+  closeTab: (group, tab) => closeTab(group, tab),
+  navigationDrawn: () => !!layoutMount.value,
+  navHidden,
+  setNavHidden,
+  path: () => path.value,
+  type: () => type.value,
+  viewing: () => viewing.value,
+  editor: () => editor.value,
+  showSource,
+  historyOpen,
+  readOnly: () => readOnly.value,
+  conflicts: () => fileAt(path.value)?.conflicts ?? 0,
+  saveVersion: () => saveVersion(),
+  openSettings: (section) => openSettings(section),
+  toggleHelp,
+  featureCommands: () => fh.featureCommandList(),
+});
 /** Open beside (a file's menu, ⌥-click): in the other pane, else in a new one at the right (0192). */
 function openToSide(p: string) {
   select(p, { in: 'beside' });

@@ -62,6 +62,8 @@ const props = defineProps<{
   header: { view: EditorView; spec: HeaderSpec; version: number; hidden?: string[] } | null;
   /** The open document's editor is not ready yet. */
   opening: boolean;
+  /** The open document's live view (none while its editor opens it, or opens it again). */
+  documentView: () => EditorView | null;
   workspace: WorkspaceInfo | null;
   canRemoveWorkspace: boolean;
   editors: Record<string, FormatEditor>;
@@ -217,7 +219,7 @@ useDialog(root, () => {
             :here="youHere ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
           />
-          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" />
+          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" />
           <SettingsWorkspace
             v-show="section === 'workspace'"
             :api="api"

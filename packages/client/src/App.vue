@@ -2685,6 +2685,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :doc-name="path && type && !viewing && !drafts.has(path) ? fileName : null"
       :header="header"
       :opening="!!path && !drafts.has(path) && !editor?.view"
+      :document-view="() => editor?.view ?? null"
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :editors="editors"

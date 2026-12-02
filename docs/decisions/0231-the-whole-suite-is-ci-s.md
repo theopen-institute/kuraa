@@ -3,7 +3,7 @@
 Interprets [0193](0193-tests-for-the-change.md) (which tests run where); follows
 [0228](0228-against-a-main-that-moves.md).
 
-**Status: built.** Before a merge into `main`, a branch runs the tests its change reaches, as it did
+**Status: built**, loosened by [0238](0238-tests-for-real-questions.md) (tests for real questions, none before a merge as a matter of course). Before a merge into `main`, a branch runs the tests its change reaches, as it did
 while working, not `pnpm test`. The whole suite runs on CI, and only there, on each push to `main`. It
 is obligatory there: a release is made only of a commit on which it passed (0228).
 

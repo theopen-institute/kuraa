@@ -12,9 +12,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type Device, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
+import { defineRunComponent, type Device, type DeviceConnection, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
-import { lineText, originOf, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
+import { lineText, originOf, remarkableDevice, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
+import { FakeCloud } from '../../packages/device-remarkable/test/fake-cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
@@ -28,6 +29,16 @@ const LATER: { kind: 'highlight'; id: string; text: string; colour: string }[] =
 const HEARING = new Set<() => void>();
 /** The notebook in the person's own folder as the tablet has it now, and how often it was read to show. */
 const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z', opened: 0 };
+/**
+ * The owner's notebook and their field note as their tablet left them (0181's recorded files), read by the reMarkable
+ * component itself from a cloud of the tests' own: the tablet's library has them as 'drawn-nb' and 'drawn-pdf', their
+ * pages as the tablet draws them (0252, step 2).
+ */
+const FIXTURES = new URL('../../packages/device-remarkable/test/fixtures/', import.meta.url);
+const NOTE_PDF = readFileSync(new URL('field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf', FIXTURES));
+const DRAWN = new Map<string, string>();
+let remarkableCloud: FakeCloud;
+let remarkableOpened: DeviceConnection;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const device: Device = {
@@ -73,10 +84,13 @@ const device: Device = {
             { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
             { id: 'lib-pdf', name: 'A book of my own', parent: 'books', folder: false, modified: null },
             { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: THURSDAY.modified },
+            { id: 'drawn-nb', name: 'Notebook 3', parent: 'books', folder: false, modified: null },
+            { id: 'drawn-pdf', name: 'A field note, marked', parent: 'books', folder: false, modified: null },
           ] };
         },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
+          if (id === 'drawn-pdf') return { name: 'A field note, marked', format: 'pdf' as const, bytes: new Uint8Array(NOTE_PDF) };
           if (id === 'lib-nb') THURSDAY.opened++;
           if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook' as const, pages: [[
             { kind: 'text' as const, style: 'heading' as const, text: THURSDAY.heading },
@@ -84,6 +98,14 @@ const device: Device = {
             { kind: 'drawing' as const, svg: INK, share: 30 },
           ]] };
           throw new Error('That document is no longer in your tablet’s library.');
+        },
+      },
+      // Pages as the tablet draws them, for the owner's recorded documents only; the rest are shown as before.
+      pages: {
+        async read(id: string) {
+          const real = DRAWN.get(id);
+          if (!real) throw new Error('This tablet draws only its recorded documents.');
+          return remarkableOpened.pages!.read(real);
         },
       },
       changes(fn: () => void) {
@@ -155,6 +177,17 @@ test.beforeAll(async () => {
   writeFileSync(join(dir, 'paper.md'), '---\ntitle: Field Note\n---\n\nAfter the “flood”, I never *trusted* the council.\n\nNobody came for us.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
+  // The reMarkable component, against a cloud of the tests' own holding the owner's recorded documents.
+  remarkableCloud = await new FakeCloud().start();
+  const real = remarkableDevice({ authHost: remarkableCloud.url, rawHost: remarkableCloud.url, uploadHost: remarkableCloud.url });
+  const ctx: DeviceContext = { cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-remarkable-')), log: () => {}, pdfText: async () => [] };
+  remarkableOpened = real.open((await real.pair(CODE, ctx)).credential, ctx);
+  remarkableCloud.seed(fileURLToPath(new URL('notebook', FIXTURES)), '');
+  remarkableCloud.seed(fileURLToPath(new URL('field-note', FIXTURES)), '');
+  for (const e of (await remarkableOpened.library!.list()).entries) {
+    if (e.name === 'Notebook 3') DRAWN.set('drawn-nb', e.id);
+    if (e.name.startsWith('A Field Note')) DRAWN.set('drawn-pdf', e.id);
+  }
   host = await startHost({
     dir,
     managePerson: true,
@@ -168,6 +201,8 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await fetch(`${host.url}/api/devices/pair?device=tablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
+  remarkableOpened?.close();
+  await remarkableCloud?.stop();
 });
 
 test('a device paired under Components, and a document sent to it from Export', async ({ page }) => {
@@ -451,4 +486,49 @@ test('a notebook open from the library shown as it is now: read again once the t
   } finally {
     Object.assign(THURSDAY, { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z' });
   }
+});
+
+test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each stroke and highlight where it is, the handwriting hung from the typed text', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await showView(page, 'devices:devices');
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
+
+  // The owner's notebook: one page on its template, its typed text in its styles, and its two lines written by hand
+  // (17 and 6 strokes), each hung below the text's end, where they were written.
+  await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  const drawn = nb.getByTestId('device-page');
+  await expect(drawn).toHaveCount(1);
+  await expect(drawn.locator('[data-paragraph]')).toHaveText(['One item', 'Item', 'Another', 'Third']);
+  await expect(drawn.locator('[data-paragraph="1"]')).toHaveAttribute('data-number', '1');
+  await expect(drawn.locator('svg path')).toHaveCount(23);
+  await expect(drawn.locator('svg g')).toHaveCount(2);
+  for (const g of await drawn.locator('svg g').all()) await expect(g).toBeVisible();
+  const third = (await drawn.locator('[data-paragraph="3"]').boundingBox())!;
+  for (const g of await drawn.locator('svg g').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
+  // Nothing of the old view: no drawings as images.
+  await expect(nb.locator('img.device-notebook-drawing')).toHaveCount(0);
+
+  // Their field note, a PDF: on its first page their five highlights over their words and their fourteen strokes; the
+  // page they added on the tablet said not to be shown; its second page, unmarked, has nothing over it.
+  await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+  const doc = page.getByTestId('device-document');
+  await expect(doc.getByTestId('device-added-pages')).toHaveText('A page added on your Tablet, not shown here yet.');
+  const first = doc.getByTestId('pdf-page:1');
+  await expect(first.locator('.pdf-overlay rect.page-ink-highlight')).toHaveCount(5);
+  await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
+  // A highlight where its words are: the line of the text holding them runs through it.
+  const mark = (await first.locator('.pdf-overlay rect.page-ink-highlight').filter({ hasText: 'I never trusted the council' }).boundingBox())!;
+  const words = (await first.locator('.textLayer span').filter({ hasText: 'I never trusted the c' }).first().boundingBox())!;
+  expect(mark.y + mark.height / 2).toBeGreaterThan(words.y);
+  expect(mark.y + mark.height / 2).toBeLessThan(words.y + words.height);
+  expect(mark.x).toBeGreaterThan(words.x);
+  await doc.getByTestId('pdf-page:2').scrollIntoViewIfNeeded();
+  await expect(doc.getByTestId('pdf-page:2').locator('canvas')).toBeVisible();
+  await expect(doc.getByTestId('pdf-page:2').locator('.pdf-overlay *')).toHaveCount(0);
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
 });

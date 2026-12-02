@@ -5,7 +5,7 @@ import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
-import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
@@ -209,6 +209,10 @@ export class HostApi {
     // Its name as the file is given (a feature's route names a file so: 0196, step 10).
     const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? '').replace(/\.epub$/, '');
     return { name, format: type === 'application/pdf' ? 'pdf' : 'epub', blob: await res.blob() };
+  }
+  /** One document of a device's library, its pages as the device draws them (0252, step 2); null where it cannot say. */
+  devicePages(device: string, id: string, o: { signal?: AbortSignal } = {}) {
+    return this.json<DevicePages | null>(`${DEVICES}/pages?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
   }
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
   deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`${DEVICES}/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }

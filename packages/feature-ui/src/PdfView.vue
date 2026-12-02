@@ -11,6 +11,11 @@
 // (pdfText.ts): the passage selected is said (`selection`), passages are marked
 // over its pages (`marks`: highlights, comments' passages), a mark clicked is
 // said (`mark`), and a place is brought into view (`reveal`).
+//
+// With `overlay` (0252), something of the caller's is put over each page as it is
+// drawn (a device's ink and highlights): given an element over the page, and the
+// page's size in points; what it returns is called when the page is drawn again or
+// the PDF closed.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -28,7 +33,15 @@ const S = {
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-const props = defineProps<{ blob: Blob; title: string; places?: boolean; marks?: PdfMark[]; place?: unknown }>();
+const props = defineProps<{
+  blob: Blob;
+  title: string;
+  places?: boolean;
+  marks?: PdfMark[];
+  place?: unknown;
+  /** Put over each page as it is drawn: its number (from 1), an element over it, its size in points; returns how to take it away. */
+  overlay?: (page: number, el: HTMLElement, size: { width: number; height: number }) => (() => void) | void;
+}>();
 const emit = defineEmits<{
   /** Its text, read (with `places`): what places in it are counted in. */
   ready: [text: PdfText];
@@ -76,6 +89,7 @@ async function lay(to: PdfPlace | null = null) {
   laying = true;
   drawn = new Set();
   drawing.clear();
+  for (const n of [...overlaid.keys()]) unlay(n);
   observer?.disconnect();
   box.value.replaceChildren();
   observer = new IntersectionObserver((seen) => {
@@ -140,6 +154,24 @@ const sayWaiting = () => {
 
 const slotOf = (n: number) => box.value?.querySelector<HTMLElement>(`[data-page="${n}"]`) ?? null;
 
+/** What was put over each page drawn (`overlay`), by number: how to take it away. */
+const overlaid = new Map<number, () => void>();
+function unlay(n: number) {
+  overlaid.get(n)?.();
+  overlaid.delete(n);
+}
+/** The caller's layer put over a page drawn. */
+async function overlayOn(n: number) {
+  unlay(n);
+  const el = slotOf(n)?.querySelector<HTMLElement>('.pdf-overlay');
+  if (!el || !props.overlay || !pdf) return;
+  el.replaceChildren();
+  const vp = (await pdf.getPage(n)).getViewport({ scale: 1 });
+  if (gone) return;
+  const undo = props.overlay(n, el, { width: vp.width, height: vp.height });
+  if (undo) overlaid.set(n, undo);
+}
+
 /** Pages being drawn, by number: what waits for one (`reveal`) waits for this. */
 const drawing = new Map<number, Promise<void>>();
 
@@ -169,7 +201,11 @@ async function drawPage(n: number) {
   // Marks are under the text, so that it is still selected over them.
   const marks = document.createElement('div');
   marks.className = 'pdf-marks';
-  slot.replaceChildren(canvas, marks, text);
+  // The caller's layer (`overlay`), over the page and its marks, under its text.
+  const over = document.createElement('div');
+  over.className = 'pdf-overlay';
+  unlay(n);
+  slot.replaceChildren(canvas, marks, over, text);
   try {
     await page.render({ canvas, viewport: page.getViewport({ scale: scale * ratio }) }).promise;
     const layer = new TextLayer({ textContentSource: contents[n - 1] ?? page.streamTextContent(), container: text, viewport: vp });
@@ -180,6 +216,7 @@ async function drawPage(n: number) {
       if (at[i] !== undefined) span.dataset.o = String(at[i]);
     });
     drawMarks(n);
+    await overlayOn(n);
   } catch (e) {
     if (!gone) console.error('[kuraa] a page of a PDF could not be drawn', e);
   }
@@ -230,6 +267,9 @@ function drawMarks(n: number) {
 
 watch(() => props.marks, () => {
   for (const n of drawn) drawMarks(n);
+});
+watch(() => props.overlay, () => {
+  for (const n of drawn) void overlayOn(n);
 });
 
 /** Where a selection's ends are in the text: from the spans it covers. Null where it covers none. */
@@ -359,6 +399,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', sayWaiting, { capture: true });
   document.removeEventListener('selectionchange', selectionChanged);
   observer?.disconnect();
+  for (const n of [...overlaid.keys()]) unlay(n);
   void task?.destroy();
 });
 
@@ -395,6 +436,8 @@ const step = (by: number) => {
 .pdf-page .pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .pdf-page .pdf-mark { position: absolute; border-radius: var(--r-2); background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
 .pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
+/* The caller's layer over each page (0252: a device's ink): over its marks, under its text, so the text is still selected. */
+.pdf-page .pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 /* pdf.js's text layer, as its own viewer has it: the text over each page, clear, to select and copy. */
 .pdf-page .textLayer { color-scheme: only light; position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
 .pdf-page .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }

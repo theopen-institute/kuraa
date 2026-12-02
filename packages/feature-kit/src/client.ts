@@ -884,6 +884,44 @@ export type DeviceDocument =
   | { name: string; format: 'pdf' | 'epub'; blob: Blob }
   | { name: string; format: 'notebook'; pages: DeviceNotebookBlock[][]; /** The document linked to it in this workspace (0191), if one is. */ linked?: string | null };
 
+/**
+ * A stroke on a device's page, as the device draws it (0252): in the page's units (`DevicePages.dpi` to the inch),
+ * `x` from the page's middle, `y` from its top; in a group, from its anchor. Its points, `x` and `y` after one another.
+ */
+export interface DevicePageStroke { id: string; pen: string; colour: string; opacity?: number; width: number; points: number[] }
+/** A highlight on a page's text: its words, a rectangle for each line, in the page's units. */
+export interface DevicePageHighlight { id: string; text: string; colour: string; rects: { x: number; y: number; w: number; h: number }[] }
+/**
+ * Strokes kept relative to a character of the page's typed text (its paragraph and offset, or the text's end): `x`
+ * from `originX`, `y` from the top of that character's line.
+ */
+export interface DevicePageGroup { id: string; anchor: { paragraph: number; offset: number } | 'end'; originX: number; strokes: DevicePageStroke[] }
+/** A page of a device's document as the device draws it (0252). */
+export interface DevicePage {
+  id: string;
+  /** Its page in the document's PDF, from 0; null for a notebook's page or one added on the device. */
+  pdfPage: number | null;
+  /** Its size in the page's units, where it is its own (a PDF's page is as big as the PDF's). */
+  size: { width: number; height: number } | null;
+  /** What it is drawn on, as the device names it ('P Dots S'). */
+  template: string | null;
+  strokes: DevicePageStroke[];
+  groups: DevicePageGroup[];
+  highlights: DevicePageHighlight[];
+  text: { x: number; y: number; width: number; paragraphs: { style: Extract<DeviceNotebookBlock, { kind: 'text' }>['style']; text: string; number?: number }[] } | null;
+}
+/** A document of a device's library, its pages as the device draws them (0252, step 2). */
+export interface DevicePages {
+  name: string;
+  format: 'pdf' | 'epub' | 'notebook';
+  version: string;
+  /** The page's units to the inch; a PDF's point is `dpi / 72` of them. */
+  dpi: number;
+  pages: DevicePage[];
+  /** The document linked to it in this workspace (0191), if one is (a notebook). */
+  linked: string | null;
+}
+
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {
   device: { id: string; label: string };
@@ -954,6 +992,11 @@ export interface DeviceService {
    * there, or a notebook's pages. Stopped by `signal`.
    */
   open(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DeviceDocument>;
+  /**
+   * One document of a device's library, its pages as the device draws them (0252, step 2): each stroke, highlight and
+   * line of typed text where it is. Null where the device cannot say. Stopped by `signal`.
+   */
+  pages(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DevicePages | null>;
   /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. */
   onMarks(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */

@@ -156,6 +156,12 @@ export interface TreeContext {
   contextMenu(e: MouseEvent, path: string, kind: 'file' | 'folder' | 'top'): void;
   /** An element of a row attached to the drag (0161), as it is drawn: its cleanup, as it goes. */
   attachRow(el: HTMLElement, get: () => DropAt): () => void;
+  /** The file being named in its row (0310: double-clicked), if one is. */
+  naming: Ref<string | null>;
+  /** A file's row double-clicked: its name (a document's title) typed there. */
+  startNaming(path: string): void;
+  /** Its name typed (Enter, or the field left: `done`), or let go of (Escape, `typed` null). Whether the field closes. */
+  endNaming(path: string, typed: string | null, done: 'enter' | 'leave'): Promise<boolean>;
 }
 
 export { DRAGGED } from './contract.js';

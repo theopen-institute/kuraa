@@ -12,15 +12,18 @@ import { unzipSync } from 'fflate';
 import type { Change, Entry, LogOptions, Repository, Signature } from '../src/repository.js';
 import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
+import { rm } from 'node:fs/promises';
+import { whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
 const opened: Repository[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   for (const r of opened.splice(0)) r.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // On Windows a repository's files are held a while after it closes (heldFiles.ts): let go of, and tried again.
+  for (const d of dirs.splice(0)) await whenLetGo(() => rm(d, { recursive: true, force: true }));
 });
 
 /** A history with a little of everything: a merge of two branches, a file become a folder, a link, a script. */

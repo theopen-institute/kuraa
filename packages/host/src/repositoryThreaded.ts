@@ -1,0 +1,295 @@
+// libgit2 on threads of its own (0266): the host's side. A repository whose every call goes to a worker
+// (libgitWorker.ts), where libgit2 holds that thread, not the host's (which relays live editing, and answers the page):
+// one worker for every call, and one more for the few long ones (a pack made or taken in, housekeeping, a zip), so
+// they never hold up the rest. A call costs some 15–25 µs more than made in place; the thread is never held.
+//
+// What a worker cannot take stays here: serving git to git (a stream; the git program's, beside libgit2, where there
+// is one). Where no worker can start (a build that has none: setLibgitWorker), libgit2 runs here, as it did.
+import { Worker } from 'node:worker_threads';
+import type { Duplex } from 'node:stream';
+import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
+import type { ProgramRepository } from './repositoryProgram.js';
+import { LibgitRepository } from './repositoryLibgit.js';
+
+// —— What goes between the two sides ——
+
+export type FromHost =
+  | { t: 'open'; h: number; dir: string; env: Record<string, string>; program: boolean }
+  | { t: 'close'; h: number }
+  | { t: 'call'; id: number; h: number; method: string; args: unknown[] }
+  | { t: 'chunk'; stream: number; value: Uint8Array }
+  | { t: 'end'; stream: number }
+  | { t: 'reply'; reply: number; value: unknown }
+  | { t: 'replyFail'; reply: number; error: WireError };
+export interface WireError {
+  name: string;
+  message: string;
+  code?: string;
+  notHere: boolean;
+}
+export type ToHost =
+  | { t: 'done'; id: number; value: unknown }
+  | { t: 'fail'; id: number; error: WireError }
+  | { t: 'cb'; call: number; fn: number; args: unknown[]; reply: number }
+  | { t: 'pull'; stream: number };
+/** A repository made in a worker (a quarantine's, one for merging), as the host is told of it. */
+export interface Opened {
+  __repo: number;
+  dir: string;
+  program: boolean;
+}
+
+/** The calls that may take long (seconds, on a large workspace): made on a worker of their own. */
+const LONG = new Set(['writePack', 'takePack', 'tidy', 'zip', 'unpack']);
+
+// —— The workers ——
+
+/**
+ * Where the worker's module is: where KURAA_GIT_WORKER says (a build's, packed beside it: the host under Bare's,
+ * host-bare), else the source, in development and tests (with tsx); else none, and libgit2 runs on the host's thread.
+ */
+let entry: string | URL | null = process.env.KURAA_GIT_WORKER || (import.meta.url.endsWith('.ts') ? new URL('./libgitWorker.ts', import.meta.url) : null);
+
+/** Where a build put the worker's module (or none: libgit2 runs on the host's thread). */
+export function setLibgitWorker(where: string | URL | null): void {
+  entry = where;
+}
+
+/** Whether repositories may be had off the host's thread here. */
+export function libgitThreads(): boolean {
+  return entry !== null && process.env.KURAA_GIT_THREAD !== '0';
+}
+
+class Thread {
+  private worker: Worker | null = null;
+  private nextId = 1;
+  private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; fns: ((...a: unknown[]) => unknown)[] }>();
+  private readonly streams = new Map<number, AsyncIterator<Uint8Array>>();
+  /** What each repository the host opened is, so a worker started again opens it again. */
+  private readonly opened = new Map<number, Extract<FromHost, { t: 'open' }>>();
+
+  private start(): Worker {
+    if (this.worker) return this.worker;
+    const ts = String(entry).endsWith('.ts');
+    const w = new Worker(entry!, {
+      // The source, in development: TypeScript, by tsx.
+      // (tsx found from here, not from where the process runs: a host may run in a folder of its own.)
+      ...(ts ? { execArgv: ['--import', import.meta.resolve('tsx')] } : {}),
+      workerData: { env: { KURAA_GIT_NATIVE: process.env.KURAA_GIT_NATIVE ?? '' } },
+    });
+    w.on('message', (m: ToHost) => this.heard(m));
+    const lost = (why: Error) => {
+      if (this.worker !== w) return;
+      this.worker = null;
+      for (const [id, c] of this.calls) {
+        this.calls.delete(id);
+        c.reject(new Error(`libgit2's thread stopped: ${why.message}`));
+      }
+    };
+    w.on('error', lost);
+    w.on('exit', (code) => lost(new Error(`it ended (${code})`)));
+    this.worker = w;
+    this.idle();
+    for (const o of this.opened.values()) w.postMessage(o);
+    return w;
+  }
+
+  /** With no call out, never what keeps the process going: it ends when the host does. */
+  private idle(): void {
+    if (!this.calls.size) (this.worker as { unref?: () => void } | null)?.unref?.();
+  }
+
+  /** A repository the host opened, opened on this thread too: once (a long call asks for it each time). */
+  open(o: Extract<FromHost, { t: 'open' }>): void {
+    if (this.opened.has(o.h)) return;
+    this.opened.set(o.h, o);
+    this.worker?.postMessage(o);
+  }
+
+  close(h: number): void {
+    this.opened.delete(h);
+    this.worker?.postMessage({ t: 'close', h } satisfies FromHost);
+  }
+
+  call(h: number, method: string, args: unknown[], wrap: (v: unknown) => unknown): Promise<unknown> {
+    const w = this.start();
+    const id = this.nextId++;
+    const fns: ((...a: unknown[]) => unknown)[] = [];
+    const sent = args.map((a) => this.outgoing(a, fns));
+    return new Promise((resolve, reject) => {
+      this.calls.set(id, { resolve: (v) => resolve(wrap(v)), reject, fns });
+      // Kept going while a call is out, as a process the git program runs is.
+      (w as { ref?: () => void }).ref?.();
+      w.postMessage({ t: 'call', id, h, method, args: sent } satisfies FromHost);
+    });
+  }
+
+  /** An argument as it can go: callbacks and streams by number, repositories of a worker's by theirs. */
+  private outgoing(a: unknown, fns: ((...a: unknown[]) => unknown)[]): unknown {
+    if (typeof a === 'function') return { __fn: fns.push(a as (...x: unknown[]) => unknown) - 1 };
+    if (a instanceof ThreadedRepository) return { __ref: a.handle };
+    if (Array.isArray(a)) return a.map((x) => this.outgoing(x, fns));
+    if (!a || typeof a !== 'object' || ArrayBuffer.isView(a) || a instanceof Date || a instanceof Map) return a;
+    if (Symbol.asyncIterator in a) {
+      const s = this.nextId++;
+      this.streams.set(s, (a as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]());
+      return { __stream: s };
+    }
+    return Object.fromEntries(Object.entries(a).map(([k, x]) => [k, this.outgoing(x, fns)]));
+  }
+
+  private heard(m: ToHost): void {
+    if (m.t === 'pull') return void this.pull(m.stream);
+    if (m.t === 'cb') return void this.answer(m);
+    const c = this.calls.get(m.id);
+    if (!c) return;
+    this.calls.delete(m.id);
+    this.idle();
+    if (m.t === 'done') c.resolve(buffers(m.value));
+    else c.reject(rebuilt(m.error));
+  }
+
+  /** A callback the worker called (a commit's signing, a fetch's progress): made here, and what it gave said back. */
+  private async answer(m: Extract<ToHost, { t: 'cb' }>): Promise<void> {
+    try {
+      const fn = this.calls.get(m.call)?.fns[m.fn];
+      const value = fn ? await fn(...m.args.map(buffers)) : undefined;
+      this.worker?.postMessage({ t: 'reply', reply: m.reply, value } satisfies FromHost);
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      this.worker?.postMessage({ t: 'replyFail', reply: m.reply, error: { name: err.name, message: err.message, code: (err as NodeJS.ErrnoException).code, notHere: err instanceof NotHere } } satisfies FromHost);
+    }
+  }
+
+  /** The next piece of a stream the worker takes; its end, once there is no more. */
+  private async pull(s: number): Promise<void> {
+    const it = this.streams.get(s);
+    if (!it) return;
+    try {
+      const r = await it.next();
+      if (r.done) {
+        this.streams.delete(s);
+        this.worker?.postMessage({ t: 'end', stream: s } satisfies FromHost);
+      } else this.worker?.postMessage({ t: 'chunk', stream: s, value: r.value } satisfies FromHost);
+    } catch {
+      this.streams.delete(s);
+      this.worker?.postMessage({ t: 'end', stream: s } satisfies FromHost);
+    }
+  }
+}
+
+/** An error as the worker said it, made again: NotHere as itself, a code where it had one. */
+function rebuilt(w: WireError): Error {
+  const e: Error & { code?: string } = w.notHere ? Object.assign(new NotHere(''), { message: w.message }) : new Error(w.message);
+  if (!w.notHere) e.name = w.name;
+  if (w.code !== undefined) e.code = w.code;
+  return e;
+}
+
+/** What came across, its bytes Buffers again (a worker's message gives them as Uint8Array). */
+function buffers(v: unknown): unknown {
+  if (v instanceof Uint8Array) return Buffer.isBuffer(v) ? v : Buffer.from(v.buffer, v.byteOffset, v.byteLength);
+  if (Array.isArray(v)) return v.map(buffers);
+  if (v instanceof Map) return new Map([...v].map(([k, x]) => [k, buffers(x)]));
+  if (!v || typeof v !== 'object' || v instanceof Date) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, buffers(x)]));
+}
+
+const threads = { every: new Thread(), long: new Thread() };
+/** Repositories the host opened and no longer holds: closed on the threads too. */
+const unheld = new FinalizationRegistry<number>((h) => {
+  threads.every.close(h);
+  threads.long.close(h);
+});
+let methods: Set<string> | null = null;
+/** The methods a repository on libgit2's thread has: LibgitRepository's (never `then`, `toJSON` and the like). */
+function libgitMethods(): Set<string> {
+  methods ??= new Set(Object.getOwnPropertyNames(LibgitRepository.prototype).filter((n) => n !== 'constructor'));
+  return methods;
+}
+/** The host's numbers for what it opens (a worker's own are from 2^30). */
+let nextHandle = 1;
+
+// —— A repository on libgit2's thread ——
+
+/**
+ * A repository whose calls are made on libgit2's thread (or, for the long ones, its second): as LibgitRepository is,
+ * every method of Repository; `program`, the git program beside it where there is one, here.
+ */
+export class ThreadedRepository {
+  private constructor(
+    readonly dir: string,
+    readonly handle: number,
+    /** The git program beside libgit2, where this computer has it: what streams (serving git to git) goes to it here. */
+    readonly program: ProgramRepository | null,
+    /** Opened by the host (so the second thread can open it too), not made by a worker. */
+    private readonly own: { env: Record<string, string> } | null,
+  ) {}
+
+  /** A repository at `dir`, on libgit2's threads. */
+  static at(dir: string, env: Record<string, string>, program: ProgramRepository | null): Repository {
+    const h = nextHandle++;
+    threads.every.open({ t: 'open', h, dir, env, program: program !== null });
+    const repo = new ThreadedRepository(dir, h, program, { env }).proxy();
+    // Let go of there once nothing here holds it: one never closed (most are not) was freed by the collector, in place.
+    unheld.register(repo, h);
+    return repo;
+  }
+
+  /** As the worker made it (a quarantine's repository, one for merging). */
+  private static made(o: Opened, program: ProgramRepository | null): Repository {
+    return new ThreadedRepository(o.dir, o.__repo, o.program ? program : null, null).proxy();
+  }
+
+  /** Every Repository method, made on a thread; what is here, here. */
+  private proxy(): Repository {
+    return new Proxy(this, {
+      get: (target, key, receiver) => {
+        if (typeof key !== 'string' || key in target || !libgitMethods().has(key)) return Reflect.get(target, key, receiver);
+        return (...args: unknown[]) => target.call(key, args);
+      },
+    }) as unknown as Repository;
+  }
+
+  private call(method: string, args: unknown[]): Promise<unknown> {
+    const long = LONG.has(method) && this.own !== null;
+    if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
+    return (long ? threads.long : threads.every).call(this.handle, method, args, (v) => this.wrap(v));
+  }
+
+  /** A worker's repositories and quarantines, as the host's. */
+  private wrap(v: unknown): unknown {
+    if (v && typeof v === 'object' && '__repo' in v) return ThreadedRepository.made(v as Opened, this.program);
+    if (v && typeof v === 'object' && '__quarantine' in v) {
+      const q = v as { __quarantine: number; repo: Opened };
+      const h = q.__quarantine;
+      return {
+        repo: ThreadedRepository.made(q.repo, this.program),
+        keep: async () => void (await threads.every.call(h, 'keep', [], (x) => x)),
+        drop: async () => void (await threads.every.call(h, 'drop', [], (x) => x)),
+      } satisfies Quarantine;
+    }
+    return v;
+  }
+
+  setAuthor(who: { name: string; email: string }): void {
+    void this.call('setAuthor', [who]).catch(() => undefined);
+    this.program?.setAuthor(who);
+  }
+
+  close(): void {
+    threads.every.close(this.handle);
+    threads.long.close(this.handle);
+    this.program?.close();
+  }
+
+  serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
+    if (!this.program) return Promise.reject(new NotHere('Serving a fetch'));
+    return this.program.serveFetch(stream, o);
+  }
+
+  serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
+    if (!this.program) throw new NotHere('Serving git over HTTP');
+    return this.program.serveHttp(env, o);
+  }
+}

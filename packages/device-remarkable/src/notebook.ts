@@ -16,11 +16,10 @@
 //   it (0233). Ink not anchored (a page with no typed text) is one drawing after
 //   the page's text.
 // - Pages: one after another, a rule between.
-import { crdtKey } from 'rmapi-js';
 import { strokesOf, svgOf, type Stroke } from './ink.js';
 import { END, LISTED, typedText } from './pages.js';
 import type { NotebookBlock } from '@kuraa/run-kit';
-import type { RmScene as Scene } from './folder.js';
+import { key, type Scene } from './scene.js';
 
 /** A paragraph as Markdown, by its style. */
 const MARKDOWN: Record<string, (text: string, n: number) => string> = {
@@ -59,9 +58,9 @@ function pageBlocks(scene: Scene): Placed[] {
   // are one drawing, each where it was: their points made relative to the same
   // origin (0233).
   const anchorOf = new Map<string, { id: string; originX: number }>();
-  for (const b of scene.blocks) {
-    const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: { id: { value: Parameters<typeof crdtKey>[0] }; originX?: { value: number } } };
-    if (n.type === 'treeNode' && n.nodeId && n.anchor) anchorOf.set(crdtKey(n.nodeId), { id: crdtKey(n.anchor.id.value), originX: n.anchor.originX?.value ?? 0 });
+  for (const b of scene.of('treeNode')) {
+    const n = b.body.value;
+    if (n.anchor) anchorOf.set(key(n.nodeId), { id: key(n.anchor.id.value), originX: n.anchor.originX.value });
   }
   const groups = new Map<string, Stroke[]>();
   for (const s of strokesOf(scene.blocks)) {
@@ -77,7 +76,7 @@ function pageBlocks(scene: Scene): Placed[] {
   // edges widens the drawing, and the whole is then shown a little smaller.
   const pageWidth = scene.paperSize?.[0] ?? 1404;
   const typed = scene.text();
-  const x0 = typed?.posX ?? -pageWidth / 3;
+  const x0 = typed?.x ?? -pageWidth / 3;
   const across = { x0, x1: x0 + (typed?.width || (pageWidth * 2) / 3) };
   let k = 0;
   for (const [key, set] of groups) {

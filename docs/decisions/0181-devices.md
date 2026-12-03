@@ -1,5 +1,8 @@
 # 0181 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
+> Changed by [0277](0277-rmapi-js-15-on-its-rust-core.md): rmapi-js 15, on its new Rust core, in place of 14.4.3
+> (the last of its old line); the three things worked around below, answered by the library itself.
+
 **Status: built** (sending; highlights shown and kept; ink shown and kept; comments sent with a document;
 notebooks brought in: see *Step 1, as built* to *Step 5, as built*; and the Devices view in the sidebar's
 strip, the device's whole library browsed: *The Devices view*); the spike run (*The spike, as run*). The owner, after step 1:

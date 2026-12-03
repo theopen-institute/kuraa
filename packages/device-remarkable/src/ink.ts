@@ -12,8 +12,8 @@
 // are in the same units. Another model may have another resolution (`dpi`).
 // Strokes in a group anchored to typed text are relative to a character of it:
 // drawn, but not placed (`box` null).
-import { crdtKey, rmBrushes, rmColors } from 'rmapi-js';
 import type { DeviceInk } from '@kuraa/run-kit';
+import { colourName, key, penName, pointsOf, type Block, type BlockOf } from './scene.js';
 
 /** A stroke's units to the inch, where nothing says otherwise: a Paper Pro's. */
 export const DPI = 229;
@@ -39,10 +39,10 @@ export const COLOURS: Record<string, string> = {
   blue: '#2f6fd6', red: '#d63a2f', grayOverlap: '#7f7f7f', highlight: '#f2d300', cyan: '#3ab7c6', magenta: '#c43ab8',
 };
 
-/** A colour of the tablet's, as rmapi-js names it ('yellow', 'highlight'), as it is shown (hex); black where it is not known. */
+/** A colour of the tablet's, by its name ('yellow', 'highlight'), as it is shown (hex); black where it is not known. */
 export const hexOf = (name: string): string => COLOURS[name] ?? '#000000';
 /** A stroke's colour as it is shown (hex). */
-const strokeHex = (s: Stroke) => hexOf(rmColors[s.color as keyof typeof rmColors] ?? 'black');
+const strokeHex = (s: Stroke) => hexOf(colourName(s.color) ?? 'black');
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -54,7 +54,7 @@ const boxOf = (s: Stroke): Box => ({
 const near = (a: Box, b: Box) => a.x0 - NEAR <= b.x1 && b.x0 - NEAR <= a.x1 && a.y0 - NEAR <= b.y1 && b.y0 - NEAR <= a.y1;
 
 /** Whether a pen is an eraser's (its strokes are not drawn). */
-export const isEraser = (tool: number) => /eraser|eraseArea/i.test(String(rmBrushes[tool as keyof typeof rmBrushes] ?? ''));
+export const isEraser = (tool: number) => /eraser|eraseArea/i.test(penName(tool));
 
 /** How wide a stroke is drawn, in the page's units: a point's width is in quarters of them (as rmscene and rmc read version-2 points). */
 export const strokeWidth = (s: { thicknessScale: number; points: { width: number }[] }) =>
@@ -72,7 +72,7 @@ export function svgOf(strokes: Stroke[], across?: { x0: number; x1: number }): s
   const w = r1(b.x1 - b.x0 + 2 * pad);
   const h = r1(b.y1 - b.y0 + 2 * pad);
   const paths = strokes.map((s) => {
-    const brush = rmBrushes[s.tool as keyof typeof rmBrushes];
+    const brush = penName(s.tool);
     const highlighter = brush === 'highlighter' || brush === 'shader';
     const colour = strokeHex(s);
     const width = strokeWidth(s);
@@ -112,19 +112,17 @@ export function inkMarks(pageId: string, strokes: Stroke[], dpi = DPI): DeviceIn
   });
 }
 
-/** A page's strokes, as `inkMarks` takes them: from its scene's blocks, each knowing whether its group is anchored. */
-export function strokesOf(blocks: readonly { type: string }[]): Stroke[] {
+/** A page's strokes, as `inkMarks` takes them: from its blocks, each knowing whether its group is anchored. */
+export function strokesOf(blocks: readonly Block[]): Stroke[] {
   const anchored = new Set<string>();
-  for (const b of blocks) {
-    const n = b as { type: string; nodeId?: Parameters<typeof crdtKey>[0]; anchor?: unknown };
-    if (n.type === 'treeNode' && n.anchor && n.nodeId) anchored.add(crdtKey(n.nodeId));
-  }
+  for (const b of blocks) if (b.body.type === 'treeNode' && b.body.value.anchor) anchored.add(key(b.body.value.nodeId));
   const out: Stroke[] = [];
   for (const b of blocks) {
-    const l = b as { type: string; parentId?: Parameters<typeof crdtKey>[0]; item?: { itemId: Parameters<typeof crdtKey>[0]; deletedLength: number; value?: { tool: number; color: number; thicknessScale: number; points: { x: number; y: number; width: number }[] } } };
-    if (l.type !== 'sceneLineItem' || !l.item?.value || l.item.deletedLength) continue;
-    const v = l.item.value;
-    out.push({ id: crdtKey(l.item.itemId), tool: v.tool, color: v.color, thicknessScale: v.thicknessScale, points: v.points, anchored: !!l.parentId && anchored.has(crdtKey(l.parentId)), ...(l.parentId ? { group: crdtKey(l.parentId) } : {}) });
+    if (b.body.type !== 'stroke') continue;
+    const { parentId, item } = (b as BlockOf<'stroke'>).body.value;
+    if (!item.value || item.deletedLength) continue;
+    const v = item.value;
+    out.push({ id: key(item.itemId), tool: v.pen, color: v.color, thicknessScale: v.thicknessScale, points: pointsOf(v), anchored: anchored.has(key(parentId)), group: key(parentId) });
   }
   return out;
 }

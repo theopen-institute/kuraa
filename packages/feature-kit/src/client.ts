@@ -233,7 +233,7 @@ export interface LayoutContext extends FeatureClientContext {
   newMenu(at: HTMLElement): void;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
   newMenuOpen(): boolean;
-  /** A new document, at once (0097: ＋): opened with the cursor in its title, no file until something is written in it. */
+  /** A new document, at once (0097: ＋): opened with the cursor in its text, no file until something is written in it. */
   newDocument(): void;
   /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
   newDocumentKeys(): string;
@@ -371,17 +371,19 @@ export interface NavigationContext extends FeatureClientContext {
   prefetch(path: string | null, now?: boolean): void;
   /** Nothing open: a blank page, a new document with no file until something is written in it (0097: the space below the files clicked). */
   blank(): void;
-  /** A new document, in a folder (none: the top level), opened with the cursor in its title: its path once made, or null if it was not. */
+  /** A new document, in a folder (none: the top level), opened with the cursor in its text: its path once made, or null if it was not. */
   newFile(folder?: string): Promise<string | null>;
   /** A new folder, its name asked for, in a folder (none: the top level). */
   newFolder(parent?: string): void;
   /**
    * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
    * their own (0209, 0297): the images among them asked about as images pasted into a document are (their size, what is
-   * removed from them, what they add to the workspace) and added, any other file added as it is; the first opened.
-   * Their paths once added (none: cancelled, or none could be). @since 2.4
+   * removed from them, what they add to the workspace) and added, any other file added as it is, large ones or many
+   * asked about first (0301); the first opened. `paths`, a dropped folder's files' paths in it, the folder's name
+   * first (`Notes/2026/a.md`), one for each file, '' (or none) for a file dropped on its own (@since 3.3). Their paths
+   * once added (none: cancelled, or none could be). @since 2.4
    */
-  addFiles(folder: string, files: File[]): Promise<string[]>;
+  addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /** Delete a file, once the person says so. */
@@ -605,7 +607,7 @@ export interface FeatureClientContext {
    * `names`. Whether it was done. (0147)
    */
   place(path: string, folder: string, names: string[]): Promise<boolean>;
-  /** A new document in a folder, opened with the cursor in its title, as navigation's ＋ makes one: its path once made, or null. (0147) */
+  /** A new document in a folder, opened with the cursor in its text, as navigation's ＋ makes one: its path once made, or null. (0147) */
   newFile(folder?: string): Promise<string | null>;
   /**
    * Delete a file (or a folder, all in it), as navigation's Delete… does once

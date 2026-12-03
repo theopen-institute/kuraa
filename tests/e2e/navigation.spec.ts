@@ -44,6 +44,7 @@ test('with the sidebar off, the menu at the upper left opens files, makes them a
     await expect(page.getByTestId('context-menu').getByRole('menuitemcheckbox', { name: /kuraa-e2e-workspace/ })).toBeVisible();
     await page.getByTestId('fallback-settings').click();
     await expect(page.getByTestId('settings-window')).toBeVisible();
+    await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   } finally {
     expect((await turn('sidebar', true)).status).toBe(200);
   }
@@ -250,7 +251,7 @@ test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from
   await expect(tree).toBeVisible();
 });
 
-test('Settings at the sidebar\'s foot, at its right, not in ＋\'s menu (0186, 0190): opened at the workspace', async ({ page }) => {
+test('Settings at the sidebar\'s foot, at its right, not in ＋\'s menu (0186, 0190): opened at You (0304)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
@@ -273,9 +274,10 @@ test('Settings at the sidebar\'s foot, at its right, not in ＋\'s menu (0186, 0
   await expect(page.getByTestId('context:settings')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
+  // At You (0304), with a workspace open.
   await settings.click();
   await expect(page.getByTestId('settings-window')).toBeVisible();
-  await expect(page.getByTestId('settings-tab-workspace')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
 });

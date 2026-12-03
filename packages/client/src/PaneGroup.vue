@@ -26,6 +26,7 @@ import AccessBar from './AccessBar.vue';
 import LinkBar from './LinkBar.vue';
 import PastVersion from './PastVersion.vue';
 import TabStrip from './TabStrip.vue';
+import OpenElsewhere from './OpenElsewhere.vue';
 
 type Mount = (el: HTMLElement) => () => void;
 
@@ -62,7 +63,7 @@ export interface PaneGroupApp {
   readonly shownDrawn: Map<string, number>;
   readonly docMenu: { anchor: HTMLElement } | null;
   readonly conflictJump: string | null;
-  readonly titleFocus: string | null;
+  readonly textFocus: string | null;
   readonly drafts: Set<string>;
   readonly carriedEdits: { path: string; edits: CarriedEdits } | null;
   readonly features: FeatureHost['features']['value'];
@@ -99,7 +100,7 @@ export interface PaneGroupApp {
   keepPlace: (key: string, place: { editor: Place }) => void;
   placeKey: (tab: string, t: L.TabTarget) => string;
   jumped: () => void;
-  titleFocused: () => void;
+  textFocused: () => void;
   setStatus: (pane: Pane, s: EditorStatus | null) => void;
   setLiveTitle: (p: string, t: string | null) => void;
   setLiveConflicts: (p: string, n: number) => void;
@@ -197,7 +198,8 @@ defineProps<{
           />
         </div>
       </div>
-      <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
+      <!-- A kind Kuraa does not open (0301): one button, to open it in this computer's own app (else download it). -->
+      <OpenElsewhere v-else-if="v.path && !v.type && v.known" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" />
       <template v-if="v.mismatch && v.type">
         <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
         <details class="banner-details">
@@ -254,10 +256,10 @@ defineProps<{
             @place="(p, at, tab) => tab && app.keepPlace(app.placeKey(tab, { kind: 'file', path: at }), { editor: p })"
             :jump-to-conflict="v.active && app.conflictJump === v.path"
             @jumped="app.jumped()"
-            :focus-title="v.active && app.titleFocus === v.path"
+            :focus-text="v.active && app.textFocus === v.path"
             :draft="app.drafts.has(v.path)"
             :carried="app.carriedEdits?.path === v.path ? app.carriedEdits.edits : null"
-            @title-focused="app.titleFocused()"
+            @text-focused="app.textFocused()"
             @status="(s) => app.setStatus(v.pane, s)"
             @title="(t) => app.setLiveTitle(v.path!, t)"
             @conflicts="(n) => app.setLiveConflicts(v.path!, n)"

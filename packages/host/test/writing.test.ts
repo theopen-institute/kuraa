@@ -138,42 +138,79 @@ describe('writing: images and files', () => {
     expect((await add('.git', 'x.png', PNG)).status).toBe(400);
   });
 
+  /** Files sent to a folder as the page sends them (0301): a line saying each, then their bytes. */
+  const addFiles = (folder: string, files: { path: string; body: Buffer }[]) => {
+    const head = Buffer.from(`${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.body.length })) })}\n`);
+    return call(`/api/folder-files?folder=${encodeURIComponent(folder)}&by=Ada&email=ada@example.org`, { method: 'POST', body: new Uint8Array(Buffer.concat([head, ...files.map((f) => f.body)])) });
+  };
+
   it('keeps a file of any kind in a folder as it is (0297): named as it came, numbered where taken, images cleaned', async () => {
-    const add = (folder: string, name: string, body: Buffer) => call(`/api/folder-files?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}&by=Ada&email=ada@example.org`, { method: 'POST', body: new Uint8Array(body) });
+    const add = async (folder: string, name: string, body: Buffer) => addFiles(folder, [{ path: name, body }]);
+    const one = async (folder: string, name: string, body: Buffer) => ((await (await add(folder, name, body)).json()) as { added: { path: string; existed: boolean }[]; skipped: { path: string; why: string }[] });
     const sheet = Buffer.from([80, 75, 3, 4, 0, 1, 2, 255, 254]);
     const first = await add('chapters', 'Budget 2026.xlsx', sheet);
     expect(first.status).toBe(201);
-    expect(await first.json()).toEqual({ path: 'chapters/Budget 2026.xlsx', size: sheet.length, removed: [], existed: false });
+    expect(await first.json()).toEqual({ added: [{ from: 'Budget 2026.xlsx', path: 'chapters/Budget 2026.xlsx', size: sheet.length, existed: false }], skipped: [] });
     expect(readFileSync(join(dir, 'chapters/Budget 2026.xlsx')).equals(sheet)).toBe(true);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add file chapters/Budget 2026.xlsx');
     expect(git(dir, 'log', '-1', '--format=%b')).toContain('Co-authored-by: Ada <ada@example.org>');
     expect(git(dir, 'status', '--porcelain')).toBe('');
 
     // The same file again is kept once; another under the name numbered as it is named.
-    expect(await (await add('chapters', 'Budget 2026.xlsx', sheet)).json()).toMatchObject({ path: 'chapters/Budget 2026.xlsx', existed: true });
-    expect(await (await add('chapters', 'Budget 2026.xlsx', Buffer.from('other'))).json()).toMatchObject({ path: 'chapters/Budget 2026 2.xlsx', existed: false });
+    expect((await one('chapters', 'Budget 2026.xlsx', sheet)).added).toEqual([{ from: 'Budget 2026.xlsx', path: 'chapters/Budget 2026.xlsx', size: sheet.length, existed: true }]);
+    expect((await one('chapters', 'Budget 2026.xlsx', Buffer.from('other'))).added).toMatchObject([{ path: 'chapters/Budget 2026 2.xlsx', existed: false }]);
     // A Markdown file kept as it came (no header fields added), and listed as the document it is.
     const notes = '# Notes\n\nAs they came.\n';
-    expect(await (await add('', 'notes.md', Buffer.from(notes))).json()).toMatchObject({ path: 'notes.md' });
+    expect((await one('', 'notes.md', Buffer.from(notes))).added).toMatchObject([{ path: 'notes.md' }]);
     expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe(notes);
     // Names no computer can keep made safe, the extension kept; one with none named as it is.
-    expect(await (await add('', 'con.txt', Buffer.from('x'))).json()).toMatchObject({ path: 'file-con.txt' });
-    expect(await (await add('', '.env', Buffer.from('x'))).json()).toMatchObject({ path: 'file.env' });
-    expect(await (await add('', 'README', Buffer.from('x'))).json()).toMatchObject({ path: 'README' });
-    expect(await (await add('', 'Archive.zip', Buffer.from([80, 75, 5, 6]))).json()).toMatchObject({ path: 'Archive.zip' });
-    // An image sent here is taken as one: cleaned, or refused if it is not one.
-    expect(await (await add('chapters', 'Signed.png', withChunk('tEXt', 'Author\0Ada'))).json()).toMatchObject({ path: 'chapters/Signed.png', removed: ['author'] });
-    expect((await add('chapters', 'x.png', Buffer.from('<html><script>alert(1)</script>'))).status).toBe(415);
+    expect((await one('', 'con.txt', Buffer.from('x'))).added).toMatchObject([{ path: 'file-con.txt' }]);
+    expect((await one('', '.env', Buffer.from('x'))).added).toMatchObject([{ path: 'file.env' }]);
+    expect((await one('', 'README', Buffer.from('x'))).added).toMatchObject([{ path: 'README' }]);
+    expect((await one('', 'Archive.zip', Buffer.from([80, 75, 5, 6]))).added).toMatchObject([{ path: 'Archive.zip' }]);
+    // An image is taken as one: cleaned, or left out and said if it is not one.
+    expect((await one('chapters', 'Signed.png', withChunk('tEXt', 'Author\0Ada'))).added).toMatchObject([{ path: 'chapters/Signed.png' }]);
+    expect(readFileSync(join(dir, 'chapters/Signed.png')).equals(PNG)).toBe(true);
+    expect((await one('chapters', 'x.png', Buffer.from('<html><script>alert(1)</script>'))).skipped).toMatchObject([{ path: 'x.png' }]);
 
     const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null }[] };
     expect(tree.files.find((f) => f.path === 'chapters/Budget 2026.xlsx')).toBeDefined();
     expect(tree.files.find((f) => f.path === 'Archive.zip')).toMatchObject({ type: null });
     expect(tree.files.find((f) => f.path === 'notes.md')?.type).toBeTruthy();
 
-    // Too large, or outside the workspace: refused, nothing made.
-    expect((await add('', 'big.bin', Buffer.alloc(50 * 1024 * 1024 + 1))).status).toBe(413);
+    // Too large: left out and said. Outside the workspace, or not said as they are: refused, nothing made.
+    expect((await one('', 'big.bin', Buffer.alloc(50 * 1024 * 1024 + 1))).skipped).toMatchObject([{ path: 'big.bin', why: expect.stringContaining('50 MB') }]);
     expect((await add('../elsewhere', 'x.txt', Buffer.from('x'))).status).toBe(400);
     expect((await add('.git', 'x.txt', Buffer.from('x'))).status).toBe(400);
+    expect((await addFiles('', [{ path: '../x.txt', body: Buffer.from('x') }])).status).toBe(400);
+    const short = Buffer.concat([Buffer.from(`${JSON.stringify({ files: [{ path: 'a.txt', size: 10 }] })}\n`), Buffer.from('abc')]);
+    expect((await call('/api/folder-files?folder=', { method: 'POST', body: new Uint8Array(short) })).status).toBe(400);
+  });
+
+  it('keeps a dropped folder\'s files where they were in it, in one commit (0301)', async () => {
+    const res = await addFiles('chapters', [
+      { path: 'Field notes/day one.md', body: Buffer.from('# Day one\n') },
+      { path: 'Field notes/photos/Shore.png', body: withChunk('tEXt', 'Author\0Ada') },
+      { path: 'Field notes/con/data.csv', body: Buffer.from('a,b\n1,2\n') },
+      { path: 'Field notes/DATA.txt', body: Buffer.from('1') },
+      { path: 'Field notes/data.TXT', body: Buffer.from('2') },
+    ]);
+    expect(res.status).toBe(201);
+    const done = (await res.json()) as { added: { path: string }[]; skipped: { path: string; why: string }[] };
+    expect(done.added.map((f) => f.path)).toEqual(['chapters/Field notes/day one.md', 'chapters/Field notes/photos/Shore.png', 'chapters/Field notes/file-con/data.csv', 'chapters/Field notes/DATA.txt']);
+    // Two names one on a computer that does not tell case apart: the second left out, said.
+    expect(done.skipped).toMatchObject([{ path: 'Field notes/data.TXT', why: expect.stringContaining('named twice') }]);
+    expect(readFileSync(join(dir, 'chapters/Field notes/photos/Shore.png')).equals(PNG)).toBe(true);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add 4 files to chapters');
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n')).toHaveLength(4);
+    // A file of a dropped folder there already: left out, said; the others added.
+    const again = (await (await addFiles('chapters', [
+      { path: 'Field notes/day one.md', body: Buffer.from('# Changed\n') },
+      { path: 'Field notes/day two.md', body: Buffer.from('# Day two\n') },
+    ])).json()) as { added: { path: string }[]; skipped: { path: string; why: string }[] };
+    expect(again.added.map((f) => f.path)).toEqual(['chapters/Field notes/day two.md']);
+    expect(again.skipped).toMatchObject([{ path: 'Field notes/day one.md', why: expect.stringContaining('there already') }]);
+    expect(readFileSync(join(dir, 'chapters/Field notes/day one.md'), 'utf8')).toBe('# Day one\n');
   });
 
   it('lists a document\'s own image as an image of that document (0109, 0209)', async () => {

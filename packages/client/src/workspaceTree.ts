@@ -3,6 +3,7 @@
 // and a move shown at once while the host makes it (0093).
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
+import type { Json } from '@kuraa/feature-kit/client';
 import { followChanges } from './changes.js';
 import * as L from './layout.js';
 import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
@@ -34,6 +35,8 @@ export interface WorkspaceTreeContext {
   /** Which features are on asked again; your settings asked again (0205). */
   loadFeatures: () => Promise<void>;
   loadYou: () => Promise<void>;
+  /** What a component's host half told its client halves about no document in particular (0305), for them to hear. */
+  featureMessage: (feature: string, message: Json) => void;
 }
 
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
@@ -136,6 +139,8 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       you: () => void ctx.loadYou(),
       // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
       deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
+      // A component's word to its client halves (0305): a set's list, the corkboard, shown with no document open too.
+      feature: (feature, message) => ctx.featureMessage(feature, message as Json),
     }));
   }, { immediate: true });
 

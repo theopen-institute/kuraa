@@ -139,7 +139,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
       v-drag="fileRow(c.file)"
       @focus.self="t.focused(c.file.path)"
       @contextmenu="t.contextMenu($event, c.file.path, 'file')"
-      @click="t.click($event, c.file.path, false, (how) => c.file.type && t.select(c.file.path, how))"
+      @click="t.click($event, c.file.path, false, (how) => !c.file.cannotOpen && t.select(c.file.path, how))"
       @mouseenter="c.file.type && t.prefetch(c.file.path)"
       @mouseleave="t.prefetch(null)"
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"

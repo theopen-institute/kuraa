@@ -41,7 +41,6 @@ import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
-import { smartPunctuation } from './smartPunctuation.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -569,7 +568,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     // Citing (0177), as the first feature in use that gives it gives it (0298: the Library's); none, and nothing is cited.
     const citer = (props.features ?? []).find((f) => f.feature.citing);
     const references = citer?.feature.citing?.(citer.ctx);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
     const opened = openRoomFeatures({
@@ -599,7 +598,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     // A feature's plugins come after the format's, before the client's generic ones.
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, ...smartPunctuation({ language: () => shownLanguage }), historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
+      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
@@ -1082,7 +1081,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
   (props.draft ? Promise.resolve('') : api.fileText(path).catch(() => '')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage, props.formatEditor?.source?.() ?? null);
     source.focus();
   });
   onCleanup(() => {

@@ -40,8 +40,8 @@ export function changedParts(type: DocumentType, before: string, after: string):
     let heading: string | null = null;
     return p.blocks.map((r, i) => {
       const node = i < p.doc.childCount ? p.doc.child(i) : null;
-      if (node?.type.name === 'heading') heading = node.textContent.trim();
-      const part = node?.type.name === 'front_matter' ? 'header' : heading;
+      if (node && type.outline?.heading(node) != null) heading = node.textContent.trim();
+      const part = node && type.outline?.header?.(node) ? 'header' : heading;
       return { key: text.slice(r.from, r.to).trimEnd(), part };
     });
   };
@@ -72,8 +72,8 @@ export function describeEdit(type: DocumentType | undefined, path: string, befor
   // Only what features keep beside it changed (0082): what they say of it, for the document.
   if (beside.length && before === after) return `${name}: ${beside.join(', ')}${by}`;
   const verb = before === null ? 'Create' : 'Edit';
-  // Parts are headings: types without them (source files) have none.
-  const parts = type?.schema.nodes.heading && before !== null ? changedParts(type, before, after) : [];
+  // Parts are headings, as its type says (0298: `outline`): types without (source files) have none.
+  const parts = type?.outline && before !== null ? changedParts(type, before, after) : [];
   const shown = parts.length > MAX_PARTS ? `${parts.slice(0, MAX_PARTS).join(', ')} and ${parts.length - MAX_PARTS} more` : parts.join(', ');
   return `${verb} ${name}${shown ? `: ${shown}` : ''}${beside.length ? `; ${beside.join(', ')}` : ''}${by}`;
 }

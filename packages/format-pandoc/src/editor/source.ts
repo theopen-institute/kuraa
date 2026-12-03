@@ -1,7 +1,8 @@
-// The Source view's markup (decision 0274, step 6): a document's Markdown in the face and column of the rich view, its
-// syntax dimmed, never hidden and always editable, and the markers that begin a line (a heading's #, a list's - or 1.,
-// a quotation's >) hung in the left margin, so the text's edge stays straight as it does on a page. The header (YAML
-// front matter) is read as YAML, not as Markdown, whose `---` under a line would make it a heading.
+// The Source view's markup (decision 0274, step 6; the client's until 0298, `FormatEditor.source`): a document's
+// Markdown in the face and column of the rich view, its syntax dimmed, never hidden and always editable, and the markers
+// that begin a line (a heading's #, a list's - or 1., a quotation's >) hung in the left margin, so the text's edge stays
+// straight as it does on a page. The header (YAML front matter) is read as YAML, not as Markdown, whose `---` under a
+// line would make it a heading. The classes (`tok-mark`, `tok-url`, `tok-code`, `cm-hung`) are styled by the page.
 import { RangeSetBuilder, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { syntaxHighlighting, syntaxTree } from '@codemirror/language';
@@ -53,15 +54,7 @@ const hangMarkers = ViewPlugin.fromClass(class {
   }
 }, { decorations: (v) => v.decorations });
 
-/**
- * The Source view's Markdown: its language (the header as YAML), its markup dimmed, markers hung, and each line's
- * direction its own (0274, step 3), so a line in Hebrew runs right to left beside one in English.
- */
-export function sourceMarkup(): Extension {
-  return [
-    yamlFrontmatter({ content: markdown() }),
-    syntaxHighlighting(markupHighlighter),
-    hangMarkers,
-    EditorView.perLineTextDirection.of(true),
-  ];
+/** The Source view's Markdown: its language (the header as YAML), its markup dimmed, markers hung. */
+export function markdownSource(): Extension {
+  return [yamlFrontmatter({ content: markdown() }), syntaxHighlighting(markupHighlighter), hangMarkers];
 }

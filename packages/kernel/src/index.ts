@@ -12,7 +12,7 @@ export { charWidth, displayWidth } from './width.js';
 export { createdAt, createdStamp, folderName, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
-export { readable, readableQuote } from './readable.js';
+export { readable, readableOf, readableQuote } from './readable.js';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
 import type { SourceMap } from './sourcemap.js';
@@ -38,9 +38,12 @@ export type NodeViewHint =
       /**
        * The block can be run, like a knitr chunk. Its engine is the first word of
        * `header.attr` if there is one, else `engineAttr`; whether that engine can
-       * run is up to the host.
+       * run is up to the host. `parseHeader` reads the header as the format does
+       * (knitr's `r label, echo = FALSE`: R Markdown's), for its engine and the
+       * label its runs are matched by; without it, the first word is the engine
+       * and there is no label. `parseHeader` @since 2.3 (the format contract)
        */
-      run?: { engineAttr: string };
+      run?: { engineAttr: string; parseHeader?(header: string): { engine: string; label: string | null } };
     }
   | {
       kind: 'atom'; attr: string; className?: string; display?: 'inline' | 'block';
@@ -75,6 +78,14 @@ export interface EditorContribution {
   layout?: LayoutHint;
 }
 
+/** What a type's blocks are, by its own nodes (`DocumentType.outline`). @since 2.3 (the format contract) */
+export interface DocumentOutline {
+  /** A heading's level, 1 for the highest; null for a node that is not a heading. */
+  heading(node: Node): number | null;
+  /** Whether a top-level node is the document's header (its fields), named so in a commit message. */
+  header?(node: Node): boolean;
+}
+
 export interface DocumentType {
   /** 'pandoc-markdown', 'rmarkdown' */
   id: string;
@@ -93,6 +104,24 @@ export interface DocumentType {
   match(path: string, head: string): boolean;
   /** Extensions for new files of this type, the usual one first: ['.md'], ['.R']. */
   extensions?: string[];
+  /**
+   * New file makes a document of this type, and it leads the types offered for a new file (0298: Pandoc's Markdown
+   * named in the client until then). Of several, the one of highest `priority`, then the first by id; of none, the
+   * first titled type. Needs `extensions`. @since 2.3 (the format contract)
+   */
+  defaultNew?: boolean;
+  /**
+   * What its documents' blocks are, for what reads documents of any type without knowing its nodes (the workspace's
+   * index, commit messages naming the parts changed): a node that is a heading, and the block that is its header.
+   * Without it, its documents have no headings there. @since 2.3 (the format contract)
+   */
+  outline?: DocumentOutline;
+  /**
+   * What a node links to, as written (`doc:k7f3q2`, `notes/other.md`, `https://…`): by itself or by its marks. For
+   * the workspace's index (links out, and in). Without it, its documents link nowhere there. @since 2.3 (the format
+   * contract)
+   */
+  links?(node: Node): string[];
   schema: Schema;
   /** Must not throw on any UTF-8 input. Unrecognised syntax becomes raw nodes. */
   parse(text: string): ParsedDocument;

@@ -32,8 +32,9 @@ the same versions (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it on
 ## Building
 
 `build.mjs` makes each half one module in `dist/`. It leaves out what Kuraa shares (`@kuraa/*`, ProseMirror, Yjs,
-Vue): the host and the page give their own copies, one of each, so that what your component makes (a ProseMirror
-plugin, a document's nodes) is the app's own kind. Anything else you use is built in.
+Vue, and in the page CodeMirror's core: `@codemirror/state`, `view`, `language` and `@lezer/common`, `lr`, `highlight`): the host and
+the page give their own copies, one of each, so that what your component makes (a ProseMirror plugin, a document's
+nodes, a format's Source view) is the app's own kind. Anything else you use is built in.
 
 ## Testing
 

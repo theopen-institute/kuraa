@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
-import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath } from '@kuraa/kernel';
+import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath, type DocumentType } from '@kuraa/kernel';
 import { readWorkspaceFile } from '@kuraa/run-kit';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import type { Host } from './host.js';
@@ -17,8 +17,8 @@ const MOST = 4 * 1024 * 1024;
 /** The header field naming a document's id (0182; 0207: Kuraa's own), as a link to it names it. */
 const ID_FIELD = 'kuraa-document-id';
 
-/** What a parsed document says of itself: its headings, and what it links to. */
-function read(doc: PMNode, from: string): Pick<IndexedDocument, 'headings' | 'links'> {
+/** What a parsed document says of itself, as its type reads its nodes (0298: `outline`, `links`): its headings, and what it links to. */
+function read(type: DocumentType, doc: PMNode, from: string): Pick<IndexedDocument, 'headings' | 'links'> {
   const headings: IndexedDocument['headings'] = [];
   const links: IndexedDocument['links'] = [];
   const seen = new Set<string>();
@@ -28,10 +28,11 @@ function read(doc: PMNode, from: string): Pick<IndexedDocument, 'headings' | 'li
     const id = documentIdOf(href);
     links.push(id !== null ? { href, id, path: null } : { href, id: null, path: workspacePath(from, href) });
   };
+  if (!type.outline && !type.links) return { headings, links };
   doc.descendants((node) => {
-    if (node.type.name === 'heading') headings.push({ level: Number(node.attrs.level) || 1, text: node.textContent.trim() });
-    if (node.type.name === 'doc_link' && node.attrs.id) add(`doc:${String(node.attrs.id)}`);
-    for (const mark of node.marks) if (mark.type.name === 'link') add(String(mark.attrs.href ?? ''));
+    const level = type.outline?.heading(node) ?? null;
+    if (level !== null) headings.push({ level, text: node.textContent.trim() });
+    for (const href of type.links?.(node) ?? []) add(href);
     return true;
   });
   return { headings, links };
@@ -72,7 +73,7 @@ export class WorkspaceIndex {
         const id = fieldIn(fields, ID_FIELD);
         const idText = typeof id === 'string' ? id.trim() : typeof id === 'number' ? String(id) : '';
         doc.id = DOCUMENT_ID.test(idText) ? idText : null;
-        Object.assign(doc, read(type.parse(text).doc, path));
+        Object.assign(doc, read(type, type.parse(text).doc, path));
       } catch (e) {
         this.host.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);
       }

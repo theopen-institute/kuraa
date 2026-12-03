@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
-import { pandocEditor } from '@kuraa/format-pandoc/editor';
-import { entryFor, headerText, mergeHeader, readEntries, writeHeader, type Entry } from '../src/header.js';
+import { pandocMarkdown as md } from '../src/index.js';
+import { pandocEditor } from '../src/editor/index.js';
+import { entryFor, headerText, mergeHeader, readEntries, writeHeader, type Entry } from '../src/editor/header-form/fields.js';
 
 const spec = pandocEditor.header!;
 const field = (key: string) => spec.fields.find((f) => f.key === key);
@@ -139,7 +139,7 @@ describe('the header in the document', () => {
 
 describe('the title every document has', () => {
   it('is added first, empty, when the header has none, and saved first', async () => {
-    const { withRequired, emptyRequired } = await import('../src/header.js');
+    const { withRequired, emptyRequired } = await import('../src/editor/header-form/fields.js');
     const list = withRequired(entries('author: Ada\nlang: fr'), spec);
     expect(list.map((e) => e.key)).toEqual(['title', 'author', 'lang']);
     expect(emptyRequired(list, spec)).toEqual(['title']);

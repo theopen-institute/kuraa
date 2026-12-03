@@ -5,8 +5,8 @@
 // annotations feature then writes it as their own annotation).
 //
 // Placing a highlight: the device has the text as it was rendered (curly quotes, ligatures, a word broken over a line,
-// no Markdown), the document its source. So both are read as a reader sees them (the kernel's `readable`: the source
-// with its markup left out, each character with where it is in the source), the highlight is looked for in that,
+// no Markdown), the document its source. So both are read as a reader sees them (the kernel's `readableOf`: the source
+// read by its type, with its markup left out, each character with where it is in the source), the highlight is looked for in that,
 // exactly or, failing that, approximately (approx-string-match, as Hypothesis finds passages), and what it matched is
 // taken back to the source: a passage as the annotations format names one (0082: the quote, 32 characters either
 // side, and where it starts and ends).
@@ -16,7 +16,7 @@
 // margin, an arrow), each then placed here as a highlight's text is; else it is about the page, and says what it was
 // near. Ink the device keeps relative to typed text (a page added on the tablet) is about the page it is on.
 import search from 'approx-string-match';
-import { readable, readableQuote } from '@kuraa/kernel';
+import { readable, readableOf, readableQuote, type DocumentType } from '@kuraa/kernel';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, DevicesService, MarkedPage, PdfOrigin, SentItem } from '@kuraa/run-kit';
 
 /** A passage of the source, as an annotation names it (TextQuoteSelector and TextPositionSelector, in code points). */
@@ -55,10 +55,10 @@ function balanced(source: string, from: number, to: number): [number, number] {
  * Where a highlight is in a source: exactly, else approximately (at most one character in eight wrong, for a quote
  * of 12 characters or more), the best match nearest the start of the source; null where it is not there.
  */
-export function placeHighlight(source: string, highlight: string): Passage | null {
+export function placeHighlight(source: string, highlight: string, read: { text: string; at: number[] } = readable(source)): Passage | null {
   const quote = readableQuote(highlight);
   if (!quote) return null;
-  const { text, at } = readable(source);
+  const { text, at } = read;
   let s = text.indexOf(quote);
   let e = s + quote.length;
   if (s < 0) {
@@ -124,7 +124,7 @@ export class SentMarks {
   private readonly pages = new Map<string, Promise<MarkedPage[]>>();
   private readonly listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
 
-  constructor(private readonly devices: () => DevicesService | null) {}
+  constructor(private readonly devices: () => DevicesService | null, private readonly typeOf: (path: string) => DocumentType | undefined = () => undefined) {}
 
   /** What was kept of a device let go: it said it changed. */
   changed(device: string): void {
@@ -165,6 +165,10 @@ export class SentMarks {
     const svc = this.devices();
     const workspace = svc ? await svc.workspace() : null;
     if (!svc || !workspace) return { marks, problems };
+    // The source as a reader sees it, by its type (0298): read once, for every mark.
+    const type = this.typeOf(path);
+    let reading: { text: string; at: number[] } | null = null;
+    const read = () => (reading ??= type ? readableOf(type, source) : readable(source, false));
     for (const device of svc.devices()) {
       if (!(await svc.paired(device.id))) continue;
       const connection = await svc.connection(device.id);
@@ -178,7 +182,7 @@ export class SentMarks {
             for (const m of page.marks as (DeviceHighlight | DeviceInk)[]) {
               const id = `urn:kuraa:${device.id}:${item.id}:${m.id}`;
               if (m.kind === 'highlight') {
-                const passage = placeHighlight(source, m.text);
+                const passage = placeHighlight(source, m.text, read());
                 if (!passage && from.path !== path) continue;
                 marks.push({ id, ...common, kind: 'highlight', text: m.text, colour: m.colour, passage });
                 continue;
@@ -191,7 +195,7 @@ export class SentMarks {
               if (at) {
                 placed = at.how;
                 text = at.text;
-                passage = at.how !== 'near' && at.text ? placeHighlight(source, at.text) : null;
+                passage = at.how !== 'near' && at.text ? placeHighlight(source, at.text, read()) : null;
               }
               if (!passage && from.path !== path) continue;
               marks.push({ id, ...common, kind: 'ink', text, colour: '', svg: m.svg, placed, passage });

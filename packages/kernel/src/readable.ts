@@ -1,7 +1,10 @@
 // Text as a reader sees it (0181, 0216): a document's source with its markup left out and its typography plain, each
 // character with where it is in the source. A passage a reader marks on what was rendered (a device's highlight, a
 // comment's words) is found in it, and taken back to the source. The core's Word comments and the Devices feature's
-// marks both read text so.
+// marks both read text so. `readableOf` reads a document of any type by the type's own parse (0298); `readable` reads
+// Pandoc's Markdown by its syntax, for what is Markdown whatever the type (a render's source, a passage of one).
+import type { DocumentType } from './index.js';
+import { sourceMapOf } from './sourcemap.js';
 
 /** One character as a reader sees it: curly quotes straight, dashes one dash, ligatures and the like taken apart. */
 function plain(ch: string): string {
@@ -77,6 +80,51 @@ export function readable(source: string, markdown = true): { text: string; at: n
     push(plain(ch), i);
     lineStart = ch === '\n';
     i += ch.length;
+  }
+  return { text, at };
+}
+
+/**
+ * A document's text as a reader sees it, read by its type (0298; Markdown's syntax, whatever the type, until then):
+ * its blocks' text in order, its header left out (`outline.header`), typography plain, each character with where it is
+ * in the source (`sourceMapOf`). A space between blocks, and for an inline node that is not text (a line break, an
+ * image, a citation drawn as one: what it shows is not the document's text). Never throws: a type's parse never does.
+ */
+export function readableOf(type: DocumentType, source: string): { text: string; at: number[] } {
+  const parsed = type.parse(source);
+  const map = sourceMapOf(type, parsed.doc, parsed);
+  let text = '';
+  const at: number[] = [];
+  const space = (i: number) => {
+    if (text === '' || text.endsWith(' ')) return;
+    text += ' ';
+    at.push(i);
+  };
+  parsed.doc.forEach((block, offset) => {
+    if (type.outline?.header?.(block)) return;
+    space(map.toText(offset));
+    block.descendants((node, pos) => {
+      const start = offset + 1 + pos;
+      if (node.isText) {
+        const t = node.text ?? '';
+        for (let k = 0; k < t.length;) {
+          const ch = String.fromCodePoint(t.codePointAt(k)!);
+          const i = map.toText(start + k);
+          const p = plain(ch);
+          if (p === ' ') space(i);
+          else {
+            text += p;
+            for (let u = 0; u < p.length; u++) at.push(i);
+          }
+          k += ch.length;
+        }
+      } else if (node.isTextblock || (node.isLeaf && node.isInline)) space(map.toText(start));
+      return true;
+    });
+  });
+  if (text.endsWith(' ')) {
+    text = text.slice(0, -1);
+    at.pop();
   }
   return { text, at };
 }

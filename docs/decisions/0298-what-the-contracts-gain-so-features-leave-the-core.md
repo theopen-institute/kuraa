@@ -7,7 +7,7 @@
 > [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
 
 **Status: accepted; steps 1 and 2 built (feature 4.0): the PDF links, the Library's and the Devices' APIs and their
-settings out of the core; step 3 built (run 3.0).** The owner, on the review: *"Let's start with the
+settings out of the core; step 3 built (run 3.0); step 4 built (format 2.3).** The owner, on the review: *"Let's start with the
 contract additions first"*, then *"start with the decision record and step A"*, then *"Do C, and follow up with the
 PDF-link move"*.
 
@@ -197,7 +197,7 @@ feature's own Settings panel.
 
 ## Step 4: what a format says of itself
 
-Optional members, each a minor, each made with the move it serves:
+Optional members, each made with the move it serves:
 
 - `FormatEditor.headerForm?(el, …)`: the header form, Pandoc's, into format-pandoc's editor (one writer of headers);
 - `FormatEditor.source?()`: the source view's highlighting;
@@ -208,6 +208,43 @@ Optional members, each a minor, each made with the move it serves:
 - `DocumentType.outline?` / `links?`: in place of Pandoc's node names in the workspace index and commit messages;
 - `readable()` made from `type.parse()` and its source map, for any format (0242 kept it "for now");
 - a type that is the default for New file, in place of `'pandoc-markdown'` in the client.
+
+### Built (format 2.3)
+
+All of them, as one minor of the format contract (2.3; `FORMAT_API_MINOR`), since none was released apart:
+
+- **`DocumentType.defaultNew`**: New file makes a document of the type that says so, and it leads the types offered;
+  of several, the one of highest priority. Pandoc's Markdown says so (R Markdown, made from it, does not). The
+  client names no type.
+- **`NodeViewHint.run.parseHeader`**: knitr's reading of a chunk header (`r label, echo = FALSE`) is
+  format-rmarkdown's `knitrHeader`; a format that says nothing has its header's first word as the engine and no label.
+- **`FormatEditor.languages`**: a format names languages the client highlights in, written as CodeMirror's stream
+  parsers are (`HighlightLanguage`, with `aliases`), so it needs no CodeMirror of its own; given whether or not its
+  editing is on, and never in place of one the client has. BibTeX is format-text's, in its new editor module
+  (`@kuraa/format-text/editor`), which does nothing else, so Settings › Components shows no switch for its editing.
+  `@codemirror/language-data` is left for the libraries' review (Section 2), not made here.
+- **`FormatEditor.source`**: the Source view's language and look, as CodeMirror extensions made with the page's
+  CodeMirror, which the page now shares with components as it shares ProseMirror (`@codemirror/state`, `view`,
+  `language`, `@lezer/common`, `lr` and `highlight` in the import map, one copy of each, or a language's syntax tree is
+  not known to what highlights it; the component template leaves them out of its build).
+  Markdown's, with its header as YAML, its markup dimmed and line markers hung (0274, step 6), is format-pandoc's; a
+  past version's source is shown with it too. Without it, plain text; each line's direction stays the client's.
+- **`DocumentType.outline` and `links`**: a heading's level and the header's block, and what a node links to,
+  by the type's own nodes. The workspace's index and the commit messages' parts read them; a type without has no
+  headings or links there, where before it was read for Pandoc's node names.
+- **`EditorContext.language()` and `typing()`**: the document's language, and whether the person wants smart
+  punctuation (Settings › You, kept by the client). Smart punctuation is format-pandoc's editor's, at the end of its
+  plugins; other formats (source files, a component's) no longer get Pandoc's typing rules.
+- **`readableOf(type, source)`** (the kernel): a document read as a reader sees it by its type's parse and source map,
+  its header left out by `outline.header`, an inline node that is not text read as a space. The Devices feature
+  places a device's marks with it (`FeatureContext.typeOf`). `readable(source)` stays, Markdown's syntax, for what is
+  Markdown whatever the type: the Word comments of a render (render-pandoc's), and a passage the tablet's PDF is
+  searched for.
+- **`FormatEditor.headerForm` and `HeaderSpec.fieldsOf`**: the header form (fields or YAML; `HeaderForm.vue`,
+  `HeaderList.vue`, its helpers and words) is format-pandoc's, drawn with the page's Vue into the element the client
+  gives, told of the document's changes (`onChange`) and asked to `commit` as Settings closes. The fields features set
+  (`ctx.header`, 0094) are written by format-pandoc's `withHeaderFields`, the host's writer: the client's second
+  writer of YAML is gone. Editor modules may use Vue and CodeMirror for these two parts alone (the lint's rule).
 
 ## Step 5: marks drawn by the library they go to
 
@@ -226,4 +263,7 @@ references-zotero.
 - **Run 3.0** (step 3): `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`; `credential` on reference
   sources, devices, voices and syncs; the per-kind credential members out (above). With step 2's rest:
   `ReferencesService.account` and `setLibrary`, `DevicesService.writes` and `setWrites`, `paired`'s `limits`.
-- Steps 4 and 5 say theirs as they are built.
+- **Format 2.3** (step 4): `DocumentType.defaultNew`, `outline` (`DocumentOutline`) and `links`; `NodeViewHint.run.parseHeader`;
+  `FormatEditor.languages` (`HighlightLanguage`, `HighlightStream`), `source` and `headerForm` (`HeaderFormContext`,
+  `HeaderForm`); `HeaderSpec.fieldsOf`; `EditorContext.language` and `typing`. Additions; the kernel's `readableOf`.
+- Step 5 says its own as it is built.

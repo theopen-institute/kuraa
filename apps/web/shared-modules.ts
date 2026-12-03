@@ -28,6 +28,14 @@ export const SHARED: { name: string; default?: true }[] = [
   { name: 'prosemirror-inputrules' },
   { name: 'yjs' },
   { name: 'y-prosemirror' },
+  // CodeMirror's core, for a format's Source view (FormatEditor.source, 0298), with the syntax trees its languages are
+  // made of: one copy of each for the page, or a tree's node types are not known to what highlights it.
+  { name: '@codemirror/state' },
+  { name: '@codemirror/view' },
+  { name: '@codemirror/language' },
+  { name: '@lezer/common' },
+  { name: '@lezer/lr' },
+  { name: '@lezer/highlight' },
   { name: '@kuraa/feature-kit' },
   { name: '@kuraa/feature-kit/client' },
   { name: '@kuraa/feature-kit/storage' },

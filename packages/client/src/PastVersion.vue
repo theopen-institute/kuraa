@@ -104,7 +104,7 @@ onMounted(() => {
           <div v-else :class="['compare-block', `compare-${b.kind}`]" :data-testid="`compare-${b.kind}`">{{ b.text }}</div>
         </template>
       </div>
-      <ReadOnlyCode v-else-if="mode === 'source' && !type.editor?.layout" :text="text" />
+      <ReadOnlyCode v-else-if="mode === 'source' && !type.editor?.layout" :text="text" :look="formatEditor?.source?.()" />
       <ReadOnlyDoc v-else :text="text" :type="type" :path="path" :format-editor="formatEditor" :extend="extend" />
     </div>
   </div>

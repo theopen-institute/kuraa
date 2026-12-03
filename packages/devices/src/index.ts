@@ -113,7 +113,7 @@ export const devicesFeature = defineFeature({
   person: devicesPart,
   open(ctx) {
     const devices = () => ctx.service<DevicesService>(DEVICES_SERVICE);
-    const marks = new SentMarks(devices);
+    const marks = new SentMarks(devices, (p) => ctx.typeOf(p));
     const books = notebooks(ctx, devices);
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,
     // after its features open): what it sent let go as it says it changed, its marks read afresh when next asked, and

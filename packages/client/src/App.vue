@@ -7,7 +7,6 @@ import { otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
-import { documentHeader } from './header.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
@@ -356,7 +355,7 @@ const openDoc = () => ({
   header: () => {
     const v = editor.value?.view ?? null;
     const spec = type.value ? editorFor(type.value.id)?.header : undefined;
-    return v && spec ? documentHeader(v, spec) : null;
+    return v && spec?.fieldsOf ? spec.fieldsOf(v) : null;
   },
 });
 const featureMenu = () => (path.value && type.value ? fh.documentMenu(path.value, type.value, showSource.value, openDoc()) : { panels: [], groups: [] });
@@ -451,9 +450,9 @@ const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt,
 
 /** The open document's header, for Document settings to edit: its format's editor module (if on) says how, through the live editor. */
 const header = computed(() => {
-  const spec = type.value ? editorFor(type.value.id)?.header : undefined;
+  const module = type.value ? editorFor(type.value.id) : undefined;
   const e = editor.value;
-  return spec && e?.view ? { view: e.view, spec, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
+  return module?.headerForm && e?.view ? { view: e.view, form: module.headerForm, version: e.docVersion, hidden: fh.ownHeaderFields() } : null;
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));

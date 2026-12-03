@@ -206,6 +206,8 @@ const stopBlocks = onBlockRenderers(() => {
 });
 onBeforeUnmount(stopBlocks);
 
+/** An editor module that does something in the editor, to be turned off: not one that only names languages (format-text's). */
+const edits = (e: FormatEditor) => !!(e.plugins || e.nodeViews || e.commands || e.header || e.help);
 function toggleEditor(id: string, on: boolean) {
   emit('editorsOff', on ? props.editorsOff.filter((x) => x !== id) : [...props.editorsOff, id]);
 }
@@ -491,7 +493,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   </td>
                   <td v-if="tier === 'you'" class="component-cell">
                     <input
-                      v-if="editors[t.id]"
+                      v-if="editors[t.id] && edits(editors[t.id]!)"
                       type="checkbox"
                       :checked="!editorsOff.includes(t.id)"
                       :aria-label="editors[t.id]!.label ?? t.label"

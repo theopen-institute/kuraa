@@ -27,6 +27,7 @@ import { standardSQL } from '@codemirror/legacy-modes/mode/sql';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { toml } from '@codemirror/legacy-modes/mode/toml';
 import { html, xml } from '@codemirror/legacy-modes/mode/xml';
+import type { FormatEditor } from '@kuraa/editor-kit';
 
 export const highlighter = tagHighlighter([
   { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], class: 'tok-comment' },
@@ -52,68 +53,6 @@ export const highlighter = tagHighlighter([
   { tag: t.invalid, class: 'tok-invalid' },
 ]);
 
-// BibTeX has no CodeMirror mode. Entries are `@type{key, field = {value} # "value", …}`;
-// text outside entries is ignored by BibTeX, so it shows as a comment.
-interface BibState { depth: number; quote: boolean; key: boolean }
-const bibtex: StreamParser<BibState> = {
-  name: 'bibtex',
-  startState: () => ({ depth: 0, quote: false, key: false }),
-  token(stream, s) {
-    if (s.quote || s.depth > 1) {
-      while (!stream.eol()) {
-        const ch = stream.next();
-        if (ch === '\\') stream.next();
-        else if (ch === '{') s.depth++;
-        else if (ch === '}') {
-          s.depth--;
-          if (s.depth <= 1 && !s.quote) {
-            s.depth = Math.max(s.depth, 1);
-            return 'string';
-          }
-        } else if (ch === '"' && s.quote && s.depth === 1) {
-          s.quote = false;
-          return 'string';
-        }
-      }
-      return 'string';
-    }
-    if (stream.eatSpace()) return null;
-    if (s.depth === 0) {
-      if (stream.match(/^@[A-Za-z]+/)) return 'keyword';
-      if (stream.match(/^[{(]/)) {
-        s.depth = 1;
-        s.key = true;
-        return 'bracket';
-      }
-      stream.skipToEnd();
-      return 'comment';
-    }
-    if (s.key) {
-      s.key = false;
-      if (stream.match(/^[^,\s})=]+(?=\s*,)/)) return 'def';
-    }
-    if (stream.match(/^%.*/)) return 'comment';
-    if (stream.match(/^[A-Za-z][\w:.+-]*(?=\s*=)/)) return 'property';
-    if (stream.match(/^\d+/)) return 'number';
-    if (stream.eat('"')) {
-      s.quote = true;
-      return 'string';
-    }
-    if (stream.eat('{')) {
-      s.depth = 2;
-      return 'string';
-    }
-    if (stream.match(/^[})]/)) {
-      s.depth = 0;
-      return 'bracket';
-    }
-    if (stream.match(/^[=#,]/)) return 'operator';
-    if (stream.match(/^[A-Za-z][\w-]*/)) return 'atom';
-    stream.next();
-    return null;
-  },
-};
-
 const stream = (parser: StreamParser<unknown>) => () => new LanguageSupport(StreamLanguage.define(parser));
 
 const LANGUAGES: Record<string, () => LanguageSupport> = {
@@ -122,7 +61,6 @@ const LANGUAGES: Record<string, () => LanguageSupport> = {
   yaml: yaml,
   markdown: markdown,
   latex: stream(stex),
-  bibtex: stream(bibtex as StreamParser<unknown>),
   shell: stream(shell),
   julia: stream(julia),
   json: stream(json),
@@ -150,7 +88,7 @@ const LANGUAGES: Record<string, () => LanguageSupport> = {
 };
 
 const ALIASES: Record<string, string> = {
-  py: 'python', yml: 'yaml', md: 'markdown', tex: 'latex', bib: 'bibtex',
+  py: 'python', yml: 'yaml', md: 'markdown', tex: 'latex',
   bash: 'shell', sh: 'shell', zsh: 'shell', console: 'shell',
   jl: 'julia', js: 'javascript', ts: 'typescript', ini: 'properties', cfg: 'properties',
   svg: 'xml', htm: 'html', 'c++': 'cpp', matlab: 'octave', stan: 'cpp', rscript: 'r',
@@ -158,14 +96,35 @@ const ALIASES: Record<string, string> = {
 
 const loaded = new Map<string, LanguageSupport>();
 
+/** Languages the formats give (FormatEditor.languages, 0298: BibTeX, format-text's), by name; after the client's own. */
+const given = new Map<string, () => LanguageSupport>();
+/** Their other names, each to its name. */
+const givenAliases = new Map<string, string>();
+
+/** The formats' languages, as the page has them now (their editor modules, whether or not their editing is on). */
+export function setFormatLanguages(editors: Record<string, FormatEditor>): void {
+  for (const n of given.keys()) loaded.delete(n);
+  given.clear();
+  givenAliases.clear();
+  const known = (n: string) => n in LANGUAGES || n in ALIASES || given.has(n) || givenAliases.has(n);
+  for (const e of Object.values(editors)) {
+    for (const [raw, l] of Object.entries(e.languages ?? {})) {
+      const name = raw.toLowerCase();
+      if (known(name)) continue;
+      given.set(name, () => new LanguageSupport(StreamLanguage.define({ ...l, name } as unknown as StreamParser<unknown>)));
+      for (const a of l.aliases ?? []) if (!known(a.toLowerCase())) givenAliases.set(a.toLowerCase(), name);
+    }
+  }
+}
+
 /**
  * The language for a name: a type's language, or a code block's info string
  * (`r`, `{r setup}`, `.python`). Null if unknown.
  */
 export function languageSupport(name: string | undefined): LanguageSupport | null {
   let n = (name ?? '').toLowerCase().replace(/^[{.\s]+/, '').split(/[\s,}]/)[0] ?? '';
-  n = ALIASES[n] ?? n;
-  const make = LANGUAGES[n];
+  n = ALIASES[n] ?? givenAliases.get(n) ?? n;
+  const make = LANGUAGES[n] ?? given.get(n);
   if (!make) return null;
   let support = loaded.get(n);
   if (!support) loaded.set(n, (support = make()));

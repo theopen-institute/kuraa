@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorContext } from '@kuraa/editor-kit';
-import { pandocMarkdown as md } from '@kuraa/format-pandoc';
-import { pandocEditor } from '@kuraa/format-pandoc/editor';
-import { inMarkup, quoteFor, quotesFor, smartPunctuation } from '../src/smartPunctuation.js';
+import { pandocMarkdown as md } from '../src/index.js';
+import { pandocEditor } from '../src/editor/index.js';
+import { inMarkup, quoteFor, quotesFor } from '../src/editor/smartPunctuation.js';
 
 const ctx: EditorContext = {
   schema: md.schema,
@@ -20,7 +20,7 @@ function typed(text: string, language: string | null = 'en', on = true): { state
   const doc = md.parse('').doc;
   let state = EditorState.create({
     doc,
-    plugins: [...pandocEditor.plugins!(ctx), ...smartPunctuation({ language: () => language, on: () => on })],
+    plugins: pandocEditor.plugins!({ ...ctx, language: () => language, typing: () => ({ smartPunctuation: on }) }),
     selection: TextSelection.create(doc, 1),
   });
   const view = { get state() { return state; }, composing: false, dispatch: (tr: Transaction) => { state = state.apply(tr); } };

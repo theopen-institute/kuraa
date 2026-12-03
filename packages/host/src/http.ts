@@ -35,6 +35,7 @@ import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
 import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
+import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
 
@@ -1126,9 +1127,10 @@ const featureRoutes: Route[] = [
   }),
   // A font one of them brings (0212, step 3), by its place in the theme's fontFiles: read and checked as the host started.
   route('GET', /^\/api\/themes\/([a-z0-9.-]{1,90})\/fonts\/(\d{1,2})$/, async ({ host, res, params }) => {
-    const bytes = host.options.themes?.find((t) => t.id === params[0])?.fontBytes?.[Number(params[1])];
+    const theme = host.options.themes?.find((t) => t.id === params[0]);
+    const bytes = theme?.fontBytes?.[Number(params[1])];
     if (!bytes) throw new HttpError(404, 'No such font');
-    res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
+    res.writeHead(200, { 'content-type': fontType(theme!.theme.fontFiles?.[Number(params[1])]?.file ?? ''), 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
     res.end(bytes);
   }),
   // The language packs (0269): Kuraa's own English and those the host's owner added, for each person to choose among.

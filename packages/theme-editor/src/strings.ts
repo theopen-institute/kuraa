@@ -1,6 +1,6 @@
 // The theme editor's words (0212), in English: the language chosen in Settings › You where a pack gives them (0269).
 import { message, messages, type Template } from '@kuraa/feature-kit/language';
-import type { ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
+import type { FaceKind, ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
 
 export const S = messages('theme-editor', {
   label: 'Theme editor',
@@ -47,25 +47,32 @@ export const S = messages('theme-editor', {
     'tok-deleted': 'Deleted',
   } as Record<ThemeColour, string>,
   fontsLegend: 'Fonts',
-  fontsAbout: 'Fonts by name, as this computer has them, the first it has used; a list, separated by commas, ending in serif, sans-serif or monospace.',
-  fonts: { font: 'The app’s', serif: 'A document’s text', mono: 'Code' } as Record<ThemeFont, string>,
-  sample: { font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,
+  fontsAbout: 'One of Kuraa’s own fonts, or fonts by name, as this computer has them, the first it has used; a list, separated by commas, ending in serif, sans-serif or monospace.',
+  fonts: { font: 'The app’s', serif: 'A document’s text', title: 'Its title and headings', mono: 'Code' } as Record<ThemeFont, string>,
+  sample: { title: 'Chapter One: The Harbour at Night', font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,
+  faceOf: message('Kuraa’s fonts for {what}', 'what'),
+  faceOther: 'Another, named below',
+  titleAsText: 'As a document’s text',
+  faceKinds: { mono: 'Monospaced', serif: 'Serif', sans: 'Sans serif' } as Record<FaceKind, string>,
   addFont: 'Add a font file…',
-  addFontAbout: 'A WOFF2 font for a document’s text or its code, brought with the theme. The app’s own words stay in its own font.',
+  addFontAbout: 'A font file (WOFF2, TTF or OTF) for a document’s text or its code, brought with the theme. The app’s own words stay in its own font.',
   fontBrought: message('{family} · {weight}{italic, select, true { italic} other {}}', 'family', 'weight', 'italic'),
   removeFont: 'Remove',
   removeFontAbout: message('Remove {family} from the theme', 'family'),
   fontNotTaken: message('{name} was not added: {why}.', 'name', 'why'),
-  notWoff2: 'it is not a WOFF2 font',
+  notFont: 'it is not a WOFF2, TTF or OTF font (a collection of fonts, .ttc, is added one font at a time)',
   tooLarge: message('it is larger than a theme’s font may be ({mb, number} MB)', 'mb'),
   tooMuch: message('the theme’s fonts would be larger together than they may be ({mb, number} MB)', 'mb'),
   tooMany: message('a theme brings at most {n, number} font files', 'n'),
   fontsMissing: 'The fonts this theme brings could not be had here: it is shown, and kept, without them.',
+  marksLegend: 'Markdown',
+  marks: 'Show Markdown’s marks',
+  marksAbout: 'In a document, **bold**, *italic*, `code`, [links](address) and # headings with their Markdown around them, dimmed. Only shown: change the formatting as ever.',
   sizesLegend: 'Sizes',
-  sizesAbout: 'A document’s text and headings, and the interface’s text, corners and spacing: the same in light and dark.',
-  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-width': 'Width', 'doc-headings': 'Headings', 'ui-text': 'Interface text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
+  sizesAbout: 'A document’s text, its line length (in characters, on average) and headings, and the interface’s text, corners and spacing: the same in light and dark.',
+  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-headings': 'Headings', 'ui-text': 'Interface text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
   sizeShown: {
-    'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-width': message('{n, number} rem', 'n'),
+    'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-measure': message('{n, number} characters', 'n'),
     // Factors, as a share of the app's own.
     'doc-headings': message('{n, number, ::percent}', 'n'), 'ui-text': message('{n, number, ::percent}', 'n'),
     radius: message('{n, plural, =0 {square} other {{n, number, ::percent}}}', 'n'), density: message('{n, number, ::percent}', 'n'),

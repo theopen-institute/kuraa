@@ -1287,6 +1287,15 @@ export const S = {
       mermaid: 'Diagrams drawn from text in a document.',
       pdfjs: 'Showing PDFs.',
       pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
+      plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',
+      atkinson: 'Atkinson Hyperlegible Mono and Next, a document’s fonts made to be told apart letter by letter, by the Braille Institute with Applied Design Works.',
+      courierPrime: 'A document’s typewriter font, made for screenplays, by Alan Dague-Greene for Quote-Unquote Apps.',
+      literata: 'A document’s font for long reading, made for Google Play Books by TypeTogether.',
+      sourceSerif: 'Source Serif 4, a document’s font, by Frank Grießhammer at Adobe.',
+      charis: 'A document’s font, after Matthew Carter’s Bitstream Charter, by SIL International.',
+      newsreader: 'A document’s font, made for reading the news on screens, by Production Type.',
+      inter: 'A document’s sans serif, by Rasmus Andersson.',
+      fontsource: 'The fonts above other than IBM Plex and Source Serif, in their parts by writing system.',
       yjs: 'Edits by several people at once, merged without conflicts; y-prosemirror brings them into the editor.',
       hocuspocus: 'Carrying those edits between the app and its host.',
       libgit2: 'Every version of every file, kept as git history, through es-git (MIT).',
@@ -1372,6 +1381,29 @@ export const S = {
     editCopy: 'Edit a copy…',
     copyOf: message('{label} (copy)', 'label'),
   }, 'theme'),
+  /** Settings › You › Document font (0274): the face a document's text is drawn in, for this person in this browser. */
+  face: messages('core', {
+    legend: 'Document font',
+    about: 'The font your documents’ text is drawn in, in this browser, for you alone. These come with Kuraa, each known for being clear to read or to write in; below them, the fonts your own themes bring (add one in the theme editor: WOFF2, TTF or OTF). Letters one does not have, such as Hebrew, Arabic or Chinese, are drawn in your system’s fonts. “As the theme has it” uses your theme’s font.',
+    theme: 'As the theme has it',
+    kinds: { mono: 'For writing: each letter the same width', serif: 'For reading: serif', sans: 'For reading: sans serif', own: 'Your fonts, from your themes' },
+    from: message('from {theme}', 'theme'),
+    system: 'Your system’s serif',
+    sample: 'The quick brown fox jumps over the lazy dog.',
+  }, 'face'),
+  /** Settings › You › Title font (0274, step 8): the face a document's title and headings are drawn in, for this person in this browser. */
+  titleFace: messages('core', {
+    legend: 'Title font',
+    about: 'The font your documents’ titles and headings are drawn in, in this browser, for you alone; their text stays in the Document font. “As the theme has it” uses your theme’s title font, or, where it has none, the text’s.',
+    theme: 'As the theme has it',
+    sample: 'Chapter One: The Harbour at Night',
+  }, 'titleFace'),
+  /** Settings › You › Typing (0274, step 4): smart punctuation, for this person in this browser. */
+  smart: messages('core', {
+    legend: 'Typing',
+    label: 'Smart punctuation',
+    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.',
+  }, 'smart'),
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {
     legend: 'Language',

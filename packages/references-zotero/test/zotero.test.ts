@@ -199,7 +199,7 @@ describe('an item’s notes (0177, step 3)', () => {
     expect(read.note).toMatchObject({ parent: 'http://zotero.org/users/4242/items/AAAA1111', title: 'Reading notes' });
     expect(read.markdown).toBe('# Reading notes\n\nOn **refuge** $x^2$.\n');
     expect(read.lost).toEqual([]);
-    expect(read.shown).toContain('<h1>Reading notes</h1>');
+    expect(read.shown).toContain('<h1 dir="auto">Reading notes</h1>');
     // Drawn from the schema's own elements: nothing of the note's HTML that would run.
     const second = (await lib.note!('http://zotero.org/users/4242/items/NOTE0002', () => null))!;
     expect(second.shown).not.toContain('<script');

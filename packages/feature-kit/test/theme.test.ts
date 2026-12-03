@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontNames, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles, type ThemeSize } from '../src/theme.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontFormat, fontNames, fontType, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles, type ThemeSize } from '../src/theme.js';
 
 describe('themes', () => {
   it('know the page’s own colours and fonts, as style.css has them', () => {
@@ -14,7 +14,7 @@ describe('themes', () => {
     const dark = tokens(block(css.indexOf('@media (prefers-color-scheme: dark)')));
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, light[k]]))).toEqual(DEFAULT_COLOURS.light);
     expect(Object.fromEntries(THEME_COLOURS.map((k) => [k, dark[k]]))).toEqual(DEFAULT_COLOURS.dark);
-    expect({ font: light.font, serif: light.serif, mono: light.mono }).toEqual(DEFAULT_FONTS);
+    expect({ font: light.font, serif: light.serif, title: light.title, mono: light.mono }).toEqual(DEFAULT_FONTS);
     // Its sizes (0212): written with their units.
     expect(Object.fromEntries(Object.keys(DEFAULT_SIZES).map((k) => [k, light[k]]))).toEqual(Object.fromEntries(Object.entries(DEFAULT_SIZES).map(([k, n]) => [k, sizeValue(k as ThemeSize, n)])));
     // Every colour the page has in its :root is one a theme may give.
@@ -55,7 +55,13 @@ describe('sizes (0212, theme 1.1)', () => {
   it('take a document’s text size, line spacing and width, set with their units in either scheme', () => {
     const theme = { label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8, 'doc-width': 38 } };
     expect(themeProblem(theme)).toBeNull();
-    expect(themeTokens(theme, 'dark')).toEqual({ '--doc-text': '21px', '--doc-leading': '1.8', '--doc-width': '38rem' });
+    // The text in rem, as so many px at the browser's own size (0274); 1.1's width still read, in rem.
+    expect(themeTokens(theme, 'dark')).toEqual({ '--doc-text': 'calc(21rem / 16)', '--doc-leading': '1.8', '--doc-width': '38rem' });
+  });
+
+  it('take a document’s line length in characters (0274, theme 1.4), within what can be read', () => {
+    expect(themeTokens({ label: 'Narrow', sizes: { 'doc-measure': 56 } }, 'light')).toEqual({ '--doc-measure': '56' });
+    expect(themeProblem({ label: 'X', sizes: { 'doc-measure': 120 } })).toMatch(/"doc-measure" is a number from 50 to 80, not 120/);
   });
 
   it('refuse a size out of its bounds, not a number, or one the page does not have', () => {
@@ -80,21 +86,40 @@ describe('font files (0212, theme 1.2)', () => {
     expect(fontNames(`"Fira Code", Menlo, monospace`)).toEqual(['Fira Code', 'Menlo', 'monospace']);
     expect(isWoff2(new TextEncoder().encode('wOF2…'))).toBe(true);
     expect(isWoff2(new TextEncoder().encode('wOFF…'))).toBe(false);
+    // A font's format by its signature (0274, step 8): WOFF2, TrueType, OpenType; not WOFF, a collection or anything else.
+    const sig = (...b: number[]) => new Uint8Array([...b, 0, 0]);
+    expect(fontFormat(new TextEncoder().encode('wOF2…'))).toBe('woff2');
+    expect(fontFormat(sig(0, 1, 0, 0))).toBe('ttf');
+    expect(fontFormat(new TextEncoder().encode('true…'))).toBe('ttf');
+    expect(fontFormat(new TextEncoder().encode('OTTO…'))).toBe('otf');
+    for (const other of ['wOFF…', 'ttcf…', '<svg/>', 'PK\u0003\u0004']) expect(fontFormat(new TextEncoder().encode(other)), other).toBeNull();
+    expect(fontFormat(new Uint8Array([0, 1, 0]))).toBeNull();
+    expect(fontType('fonts/a.ttf')).toBe('font/ttf');
+    expect(fontType('fonts/a.OTF')).toBe('font/otf');
+    expect(fontType('fonts/a.woff2')).toBe('font/woff2');
   });
 
   it('refuse one for the app’s own font, one no font names, or a name of the app’s own', () => {
-    expect(themeProblem({ label: 'X', fonts: { font: 'Literata, sans-serif', serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/may be a document's \(serif, mono\) but not the app's own \(font\)/);
+    expect(themeProblem({ label: 'X', fonts: { font: 'Literata, sans-serif', serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/may be a document's \(serif, title, mono\) but not the app's own \(font\)/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Georgia, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/brings "Literata" but its fonts do not name it/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa Literata, serif' } })).toMatch(/names a font beginning "Kuraa"/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa X, serif' }, fontFiles: [{ family: 'Kuraa X', file: 'l.woff2' }] })).toMatch(/beginning "Kuraa"/);
+    // Kuraa's bundled faces (0274) a theme may name, as any font; a font it brings may not take one's name.
+    expect(themeProblem({ label: 'X', fonts: { serif: "'Kuraa Face Plex Sans', sans-serif", mono: 'Kuraa Face Plex Mono, monospace', font: 'Kuraa Face Plex Serif, serif' } })).toBeNull();
+    expect(themeProblem({ label: 'X', fonts: { serif: "'Face Literata', serif" }, fontFiles: [{ family: 'Face Literata', file: 'fonts/Literata.woff2' }] })).toMatch(/one of Kuraa's own fonts/);
+    // One that brings its own Literata stays as it was (loaded as Kuraa Literata): Kuraa's is Kuraa Face Literata.
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/Literata.woff2' }] })).toBeNull();
   });
 
   it('refuse a file not beside the theme, not WOFF2, or more than a theme may bring', () => {
     const one = (file: object) => themeProblem({ label: 'X', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'l.woff2', ...file }] });
-    expect(one({ file: '../../etc/l.woff2' })).toMatch(/a \.woff2 file beside the theme/);
+    expect(one({ file: '../../etc/l.woff2' })).toMatch(/a \.woff2, \.ttf or \.otf file beside the theme/);
     expect(one({ file: '/abs/l.woff2' })).toMatch(/beside the theme/);
     expect(one({ file: 'https://example.org/l.woff2' })).toMatch(/beside the theme/);
-    expect(one({ file: 'l.ttf' })).toMatch(/beside the theme/);
+    // TrueType and OpenType too (0274, step 8; theme 1.6); WOFF, the first, not.
+    expect(one({ file: 'l.ttf' })).toBeNull();
+    expect(one({ file: 'fonts/l.otf' })).toBeNull();
+    expect(one({ file: 'l.woff' })).toMatch(/beside the theme/);
     expect(one({ weight: 'bold' })).toMatch(/weight .* 100 to 900/);
     expect(one({ style: 'oblique' })).toMatch(/normal or italic/);
     expect(one({ src: 'url(x)' })).toMatch(/not "src"/);
@@ -129,6 +154,29 @@ describe('sizes as factors (0196, step 13; theme 1.3)', () => {
     // Within bounds where nothing is hidden or unreadable.
     expect(themeProblem({ label: 'X', sizes: { 'ui-text': 0.5 } })).toMatch(/"ui-text" is a number from 0\.85 to 1\.4, not 0\.5/);
     expect(themeProblem({ label: 'X', sizes: { density: 3 } })).toMatch(/"density" is a number from 0\.75 to 1\.4, not 3/);
+  });
+
+  it('show a document’s marks, or not (0274, step 7; theme 1.5): only "shown" or "hidden", and a theme may give that alone', () => {
+    expect(themeProblem({ label: 'Marked', marks: 'shown' })).toBeNull();
+    expect(themeProblem({ label: 'Plain', marks: 'hidden', light: { bg: '#ffffff' } })).toBeNull();
+    expect(themeProblem({ label: 'X', marks: 'yes' })).toMatch(/its marks are "shown" or "hidden", not "yes"/);
+    expect(themeProblem({ label: 'X', marks: true })).toMatch(/its marks are "shown" or "hidden"/);
+    // Nothing of CSS: no token, the page's own rules draw them.
+    expect(themeTokens({ label: 'Marked', marks: 'shown' }, 'light')).toEqual({});
+  });
+
+  it('give a document’s title and headings a font of their own (0274, step 8; theme 1.6), the text’s where not given; a font it brings may be theirs', () => {
+    expect(themeProblem({ label: 'X', fonts: { title: "'Kuraa Face Inter', system-ui, sans-serif" } })).toBeNull();
+    expect(themeTokens({ label: 'X', fonts: { title: 'Georgia, serif' } }, 'light')['--title']).toBe('Georgia, serif');
+    // Not given: no token, so the page's own (`--title: var(--serif)`) follows the text.
+    expect(themeTokens({ label: 'X', fonts: { serif: 'Georgia, serif' } }, 'light')).not.toHaveProperty('--title');
+    expect(DEFAULT_FONTS.title).toBe('var(--serif)');
+    // Nor may a theme write the page's var() itself: a list of fonts or nothing.
+    expect(themeProblem({ label: 'X', fonts: { title: 'var(--serif)' } })).toMatch(/is a list of fonts by name/);
+    // A font it brings, for its title alone: taken, loaded as the app's own name for it.
+    const gothic = { label: 'G', fonts: { title: "'Fraktur', serif" }, fontFiles: [{ family: 'Fraktur', file: 'fonts/Fraktur.ttf' }] };
+    expect(themeProblem(gothic)).toBeNull();
+    expect(themeTokens(gothic, 'light')['--title']).toBe('"Kuraa Fraktur", serif');
   });
 
   it('scale every interface size of the page: none is written as a number outside a document’s own styles', () => {

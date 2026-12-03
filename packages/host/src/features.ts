@@ -366,6 +366,8 @@ export class HostFeatures {
         sync: () => l.sync().catch(failed('kept in step')),
         // Refused (not allowed, not there) as the feature says: the banner says why.
         unlink: (path, by) => l.unlink(path, by),
+        // Likewise taken over (0298), where the feature takes its links over.
+        ...(l.takeOver ? { takeOver: (path: string, by: Person | null) => l.takeOver!(path, by) } : {}),
       });
     }
     return out;

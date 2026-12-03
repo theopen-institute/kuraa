@@ -606,8 +606,9 @@ export interface FeatureSession {
   renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
   /**
    * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner
-   * above a linked document: how each stands, every one kept in step now, and one unlinked (its header's fields taken
-   * away: whether it was one of its own). Asked of every feature in use. @since 2.13
+   * above a linked document: how each stands, every one kept in step now, one unlinked (its header's fields taken
+   * away: whether it was one of its own), and one kept in step from another computer taken over here (`takeOver`,
+   * 0298: the Library's route, named by the client, until then). Asked of every feature in use. @since 2.13
    */
   outsideLinks?: OutsideLinks;
   close?(): void | Promise<void>;
@@ -618,6 +619,13 @@ export interface OutsideLinks {
   statuses(): Promise<OutsideLinkView[]>;
   sync(): Promise<void>;
   unlink(path: string, by: Person | null): Promise<boolean>;
+  /**
+   * A link kept in step by another computer (`elsewhere`), kept in step by this one instead: whether it was one of its
+   * own (false: not). Rejects, with words to show, where it cannot be (another person's link; the document and what
+   * it is linked to differ, so nothing tells which side changed). Without it, its links are not taken over from the
+   * banner. @since 4.0
+   */
+  takeOver?(path: string, by: Person | null): Promise<boolean>;
 }
 
 /** A link, and how it stands, as the banner above its document shows it (0191). @since 2.13 */

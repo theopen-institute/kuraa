@@ -193,6 +193,10 @@ export class HostApi {
   async unlinkOutside(path: string, by: { name: string; email: string }) {
     await this.json<{ ok: boolean }>('/api/outside-links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
+  /** A link kept in step from another computer, kept in step from this one instead (by the feature whose it is: 0298). */
+  async takeOverOutside(path: string, by: { name: string; email: string }) {
+    await this.json<{ ok: boolean }>('/api/outside-links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) });
+  }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }
   revokeKey(key: string) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key }) }); }

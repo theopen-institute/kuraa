@@ -627,13 +627,21 @@ describe('reference libraries on a host', () => {
     type Links = { links: { path: string; state: string }[] };
     const links = async () => ((await (await post('/api/references/links/sync', {})).json()) as Links).links;
     expect(await links()).toEqual([expect.objectContaining({ path: 'paper.md', state: 'elsewhere' })]);
-    // Not the same as the note: nothing tells which changed, so not taken over.
+    // Not the same as the note: nothing tells which changed, so not taken over (from the Library's page, and from the
+    // banner above the document, which asks every feature's links: 0298).
     const differs = await post('/api/references/links/take-over', { path: 'paper.md', by: ANA });
     expect(differs.status).toBe(409);
     expect(((await differs.json()) as { error: string }).error).toMatch(/differ/);
+    const fromBanner = await post('/api/outside-links/take-over', { path: 'paper.md', by: ANA });
+    expect(fromBanner.status).toBe(409);
+    expect(((await fromBanner.json()) as { error: string }).error).toMatch(/differ/);
+    expect((await post('/api/outside-links/take-over', { path: 'references.json', by: ANA })).status).toBe(404);
     // The same: kept in step here from now on.
     writeFileSync(join(dir, 'paper.md'), `---\ntitle: "Reading notes"\nzotero-note: ${NOTE}\nbibliography: references.json\n---\n\nAs argued [@okafor2020].\n`);
     git(dir, 'commit', '-q', '-am', 'The same');
+    expect((await post('/api/outside-links/take-over', { path: 'paper.md', by: ANA })).status).toBe(200);
+    expect(await links()).toEqual([expect.objectContaining({ path: 'paper.md', state: 'in-step' })]);
+    // Taken over already: the Library's route says so too.
     const r = await post('/api/references/links/take-over', { path: 'paper.md', by: ANA });
     expect(r.status).toBe(200);
     expect(((await r.json()) as Links).links).toEqual([expect.objectContaining({ path: 'paper.md', state: 'in-step' })]);
@@ -674,6 +682,9 @@ describe('reference libraries on a host', () => {
       const taken = await post('/api/references/links/take-over', { path: 'reading-notes.md', by: ANA });
       expect(taken.status).toBe(403);
       expect(((await taken.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
+      const banner = await post('/api/outside-links/take-over', { path: 'reading-notes.md', by: ANA });
+      expect(banner.status).toBe(409);
+      expect(((await banner.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
 
       // Unlinked by anyone who may change it: what it is linked to, and who linked it, gone; both stay.
       expect((await post('/api/outside-links/unlink', { path: 'reading-notes.md', by: ANA })).status).toBe(200);

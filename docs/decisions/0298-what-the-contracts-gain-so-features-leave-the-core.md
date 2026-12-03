@@ -159,8 +159,11 @@ member that names no feature:
 - **`ctx.onCredentialsChange(fn)`, `ctx.fetch(path)`, `ctx.request(…, { signal })`**: a service hears when a credential
   is added or removed, and fetches a route's raw response (a file as it comes, with its progress).
 - **The core drops** `CoreHost.references` and `devices`, `hostApi`'s thirty-odd reference and device calls and their
-  types, `DEVICE_MARKS_CHANGED` and `workspaceReferences`. What is left naming the Library is one call in `paneAccess.ts`
-  (a note's link taken over when its document is), made through `featureRequest`.
+  types, `DEVICE_MARKS_CHANGED` and `workspaceReferences`.
+- **`OutsideLinks.takeOver?(path, by)`**: the banner above a linked document takes a link kept in step by another
+  computer over as it unlinks one, through the core's `/api/outside-links/take-over`, asking every feature's links
+  (the Library's notes; a feature's refusal, in its words, answered as a 409). The client named the Library's route
+  until then; now nothing in the core names the Library or the Devices feature.
 
 ## Step 3: credentials declared
 
@@ -258,7 +261,7 @@ references-zotero.
 - **Feature 4.0** (steps 1 and 2): `HostFeature.person?`, `PersonContext`, `PersonSession`; `ClientFeature.services`,
   `FeatureClientContext.service`, `FeatureServiceName`; `CoreHost.pdfLinks` and the `PdfLink…` types out (into
   `@kuraa/devices/contract`); `CoreHost.references` and `devices` out (into `@kuraa/library/contract` and
-  `@kuraa/devices/contract`); `ClientFeature.citing`, `FeatureSettingsPanel.beside`, `PersonContext.tell`,
+  `@kuraa/devices/contract`); `ClientFeature.citing`, `FeatureSettingsPanel.beside`, `PersonContext.tell`, `OutsideLinks.takeOver`,
   `FeatureClientContext.onCredentialsChange`, `fetch`, and `request`'s signal.
 - **Run 3.0** (step 3): `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`; `credential` on reference
   sources, devices, voices and syncs; the per-kind credential members out (above). With step 2's rest:

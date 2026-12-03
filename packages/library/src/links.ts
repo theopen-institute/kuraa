@@ -496,6 +496,42 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   };
 
   /** The document unlinked from its note, if it is linked to one: the fields taken out of its header; both stay. */
+  /**
+   * A link kept in step from another computer, taken over here: only where the document and the note are the same now
+   * (else nothing tells which side changed since they last were), from the note as it is. False where the document is
+   * not linked to a note; refused (an Answer, its words) where it cannot be taken over.
+   */
+  const takeOverNote = async (path: string, person: Person | null): Promise<boolean> => {
+    const text = await ctx.read(path);
+    const note = text ? noteOfText(path, text) : null;
+    if (!text || !note) return false;
+    const libs = await libsHere();
+    const md = textOf(path);
+    if (!md) refuse(409, unreadable(path));
+    const linker = linkerOfText(path, text);
+    const me = ctx.me();
+    if (linker && whose(me, linker) === 'other') {
+      refuse(403, `Only ${linker.name}, who linked it, keeps it in step. To keep it in step yourself, unlink it and link it again (the note’s text is then the document’s).`);
+    }
+    const links = await readStore();
+    if (links[note]) return true;
+    const who = kept(person);
+    const found = await readNote(libs, note, path, who);
+    if (!found) return refuse(404, 'The note is not in your libraries switched on.');
+    const { read } = found;
+    const committed = await committedText(path);
+    if (committed === null) refuse(409, `${path} is not yet committed.`);
+    const titled = docOfNote(read.markdown).titled;
+    if (ending(noteOfDoc(md!, committed!, titled)) !== ending(read.markdown)) {
+      refuse(409, `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);
+    }
+    await changeLink(note, (now) => now ?? { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}), path });
+    // A link from before 0191 names no one: it is this person's now, and says so.
+    if (!linker?.id && me) await ctx.setHeader(path, linkerFields(me, person), { message: `Keep ${path} in step with its note here`, by: person });
+    said({ path, note, state: 'in-step', place: found.l.info.name });
+    return true;
+  };
+
   const unlinkNote = async (path: string, by: Person | null): Promise<boolean> => {
     const text = await ctx.read(path);
     const note = text ? noteOfText(path, text) : null;
@@ -644,37 +680,10 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
       return { body: { links: (await statusList()) as unknown as Json } };
     }),
 
-    // A link kept in step from another computer, taken over here: only where the document and the note are the same now
-    // (else nothing tells which side changed since they last were), from the note as it is.
+    // A link kept in step from another computer, taken over here (takeOverNote).
     route('POST', 'links/take-over', async ({ body, person }): Promise<FeatureResponse> => {
-      const libs = await libsHere();
       const path = docPath(str((body as { path?: unknown } | undefined)?.path));
-      const text = await ctx.read(path);
-      const note = text ? noteOfText(path, text) : null;
-      if (!text || !note) return fail(404, `${path} is not linked to a note.`);
-      const md = textOf(path);
-      if (!md) return fail(409, unreadable(path));
-      const linker = linkerOfText(path, text);
-      const me = ctx.me();
-      if (linker && whose(me, linker) === 'other') {
-        return fail(403, `Only ${linker.name}, who linked it, keeps it in step. To keep it in step yourself, unlink it and link it again (the note’s text is then the document’s).`);
-      }
-      const links = await readStore();
-      if (links[note]) return { body: { links: (await statusList()) as unknown as Json } };
-      const who = kept(person);
-      const found = await readNote(libs, note, path, who);
-      if (!found) return fail(404, 'The note is not in your libraries switched on.');
-      const { read } = found;
-      const committed = await committedText(path);
-      if (committed === null) return fail(409, `${path} is not yet committed.`);
-      const titled = docOfNote(read.markdown).titled;
-      if (ending(noteOfDoc(md, committed, titled)) !== ending(read.markdown)) {
-        return fail(409, `${path} and its note differ, and nothing here tells which changed since they were last the same. Keep it in step from the computer that linked it first, or unlink it and link it again here (the note’s text is then the document’s).`);
-      }
-      await changeLink(note, (now) => now ?? { version: read.note.version, base: ending(read.markdown), titled, ...(who ? { by: who } : {}), path });
-      // A link from before 0191 names no one: it is this person's now, and says so.
-      if (!linker?.id && me) await ctx.setHeader(path, linkerFields(me, person), { message: `Keep ${path} in step with its note here`, by: person });
-      said({ path, note, state: 'in-step', place: found.l.info.name });
+      if (!(await takeOverNote(path, person))) return fail(404, `${path} is not linked to a note.`);
       return { body: { links: (await statusList()) as unknown as Json } };
     }),
 
@@ -943,7 +952,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     }),
   ];
 
-  const outside: OutsideLinks = { statuses: linkViews, sync: syncLinks, unlink: unlinkNote };
+  const outside: OutsideLinks = { statuses: linkViews, sync: syncLinks, unlink: unlinkNote, takeOver: takeOverNote };
   return { routes, outside, stop };
 }
 

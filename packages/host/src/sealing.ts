@@ -5,7 +5,7 @@
 // sealed and cannot read it.
 //
 // Sealed with AES-256-GCM: what it seals cannot be read, nor changed unnoticed, without the key.
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { openWith, randomBytes, sealWith } from './crypto.js';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './keys.js';
@@ -46,10 +46,9 @@ export async function keepSealKey(text: string): Promise<boolean> {
  */
 export function seal(key: Buffer, value: unknown, name: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(name, 'utf8'));
-  const sealed = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
-  return ['v2', iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), sealed.toString('base64url')].join('.');
+  const sealed = sealWith('aes-256-gcm', key, iv, JSON.stringify(value), Buffer.from(name, 'utf8'));
+  const tag = sealed.subarray(sealed.length - 16);
+  return ['v2', iv.toString('base64url'), tag.toString('base64url'), sealed.subarray(0, sealed.length - 16).toString('base64url')].join('.');
 }
 
 /**
@@ -59,11 +58,10 @@ export function seal(key: Buffer, value: unknown, name: string): string {
 export function unseal(key: Buffer, text: string, name: string): unknown {
   const [v, iv, tag, sealed] = text.split('.');
   if (v !== 'v2' || !iv || !tag || sealed === undefined) return null;
+  const opened = openWith('aes-256-gcm', key, Buffer.from(iv, 'base64url'), Buffer.concat([Buffer.from(sealed, 'base64url'), Buffer.from(tag, 'base64url')]), Buffer.from(name, 'utf8'));
+  if (!opened) return null;
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
-    decipher.setAAD(Buffer.from(name, 'utf8'));
-    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-    return JSON.parse(Buffer.concat([decipher.update(Buffer.from(sealed, 'base64url')), decipher.final()]).toString('utf8')) as unknown;
+    return JSON.parse(opened.toString('utf8')) as unknown;
   } catch {
     return null;
   }

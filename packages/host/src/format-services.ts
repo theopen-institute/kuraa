@@ -4,7 +4,7 @@
 // /api/formats/<type>/<path>; what it reads and writes is only ever files of its own type in the workspace, never
 // through a link, and what it writes is committed as the host commits anything, in the file's space.
 import { chmod, lstat, readFile, rm, writeFile } from 'node:fs/promises';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { basename, dirname, join } from 'node:path';
 import type { FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa/run-kit';
 import { shownTypeFor } from '@kuraa/kernel';

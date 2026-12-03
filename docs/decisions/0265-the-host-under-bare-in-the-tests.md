@@ -14,9 +14,10 @@ in a process of its own, and asked from the tests as a phone's page and its othe
   link, and served on loopback; its settings in its environment, which an app passes as `NAME=value` arguments. It says
   `KURAA_READY <url> <token>` once it serves.
 - **`src/fills.ts`**, what Bare's modules lack of Node's that the host, or what it bundles, uses (0221's step 0 found
-  the list): `zlib.crc32`, `crypto.randomInt` and `hkdfSync`, a file handle's `readFile` and `writeFile`, made of what
+  the list): `zlib.crc32`, `crypto.randomInt` and `hkdfSync` (no longer: the host's crypto interface makes them itself, [0321](0321-the-hosts-node-only-edges-named.md)), a file handle's `readFile` and `writeFile`, made of what
   Bare has; starting a program answered as Node answers for a program that is not there (`ENOENT`: a phone starts none,
-  and the host says *not on this device* where it would); and what a phone's host never reaches
+  and the host says *not on this device* where it would; since [0321](0321-the-hosts-node-only-edges-named.md) the
+  host's own module for starting programs says so, and these fills are gone); and what a phone's host never reaches
   (`crypto.createPublicKey`, a server's updates; `module.register`, components from elsewhere; `util.parseArgs`, the
   command line) said where it is asked for.
 - **`build.mjs`**: the host bundled by esbuild as CommonJS, the fills put in for Node's names only where Bare's module

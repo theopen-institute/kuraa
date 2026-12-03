@@ -10,10 +10,10 @@
 // service that keeps it (com.apple.file-provider-domain-id): Desktop and
 // Documents, when iCloud keeps them; everything under ~/Library/CloudStorage.
 // Elsewhere, and for the older ways these services kept folders, by where it is.
-import { execFile } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, resolve, sep } from 'node:path';
+import { runProgram } from './programs.js';
 
 const ATTRIBUTE = 'com.apple.file-provider-domain-id';
 
@@ -65,9 +65,10 @@ export function serviceByPath(path: string, home = homedir()): string | null {
 
 /** The id the system gives the service keeping this folder (macOS), or null. */
 function domainOf(path: string): Promise<string | null> {
-  return new Promise((done) => {
-    execFile('/usr/bin/xattr', ['-p', ATTRIBUTE, path], { timeout: 5000 }, (err, out) => done(err ? null : String(out).trim() || null));
-  });
+  return runProgram('/usr/bin/xattr', ['-p', ATTRIBUTE, path], { timeout: 5000 }).then(
+    (r) => r.stdout.trim() || null,
+    () => null,
+  );
 }
 
 /**

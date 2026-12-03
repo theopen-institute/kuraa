@@ -1,7 +1,7 @@
 // What a workspace's secret is turned into for finding and knowing its devices (0028, 0050, 0136): the swarm
 // topics they announce, the key of their announcements on the local network, and what a device says in its hello
 // to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { hashing, keyedHashing, sameSecret } from '../crypto.js';
 
 /** How long a workspace's topic lasts before the next (topicsFor). */
 export const TOPIC_WEEK = 7 * 24 * 3600_000;
@@ -15,12 +15,12 @@ export const TOPIC_WEEK = 7 * 24 * 3600_000;
  */
 export function topicsFor(secret: string, now = Date.now()): Buffer[] {
   const week = Math.floor(now / TOPIC_WEEK);
-  return [week, week - 1].map((w) => createHash('sha256').update(`kuraa workspace topic\0${secret}\0${w}`).digest());
+  return [week, week - 1].map((w) => hashing('sha256').update(`kuraa workspace topic\0${secret}\0${w}`).digest());
 }
 
 /** The key a device's announcements on the local network are made with (lan.ts): from the secret, so only devices that know it can tell them. */
 export function lanKeyFor(secret: string): Buffer {
-  return createHash('sha256').update(`kuraa local network\0${secret}`).digest();
+  return hashing('sha256').update(`kuraa local network\0${secret}`).digest();
 }
 
 /**
@@ -29,11 +29,11 @@ export function lanKeyFor(secret: string): Buffer {
  * learns nothing of who this one's person is.
  */
 export function belongsFor(secret: string, from: string, to: string): string {
-  return createHmac('sha256', secret).update(`kuraa belongs\0${from}\0${to}`).digest('hex');
+  return keyedHashing('sha256', secret).update(`kuraa belongs\0${from}\0${to}`).digest('hex');
 }
 
 /** Whether a device's hello shows it knows the workspace's secret (belongsFor). */
 export function belongs(secret: string, from: string, to: string, said: unknown): boolean {
   if (!secret || typeof said !== 'string' || !/^[0-9a-f]{64}$/.test(said)) return false;
-  return timingSafeEqual(Buffer.from(said, 'hex'), Buffer.from(belongsFor(secret, from, to), 'hex'));
+  return sameSecret(Buffer.from(said, 'hex'), Buffer.from(belongsFor(secret, from, to), 'hex'));
 }

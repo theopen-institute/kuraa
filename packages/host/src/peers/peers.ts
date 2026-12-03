@@ -11,7 +11,7 @@
 // trust: between two devices that merge differently (another version of
 // kuraa), only the one with the lower key makes the merges, and the other
 // takes them.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { NamesSeen } from './namesSeen.js';

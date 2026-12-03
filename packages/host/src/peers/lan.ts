@@ -20,7 +20,7 @@
 // every network the computer is on, and said on each (not only the one the
 // system routes by: with a VPN taking every route, or Ethernet and Wi-Fi both
 // up, that one is not the local network).
-import { createHmac } from 'node:crypto';
+import { keyedHashing } from '../crypto.js';
 import dgram from 'node:dgram';
 import { networkInterfaces } from 'node:os';
 
@@ -43,7 +43,7 @@ export interface LanMember {
 interface Said { k: string; p: number; t: string[]; a?: boolean }
 
 /** A device's tag for a workspace: its key, port, and the address it says it from ('' where it cannot tell: only taken from this computer itself). */
-export const lanTag = (key: Buffer, device: string, port: number, from: string) => createHmac('sha256', key).update(`kuraa lan/2\0${device}\0${port}\0${from}`).digest('hex').slice(0, 32);
+export const lanTag = (key: Buffer, device: string, port: number, from: string) => keyedHashing('sha256', key).update(`kuraa lan/2\0${device}\0${port}\0${from}`).digest('hex').slice(0, 32);
 
 /** An address of this computer itself. */
 const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;

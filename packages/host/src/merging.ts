@@ -13,7 +13,7 @@
 // dates, and a message made from them. So two devices merging the same commits
 // make the same commit, whichever git they run, and nothing more needs merging.
 import { isUtf8 } from 'node:buffer';
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { mergeLines, countMarkers, type DocumentType, type MergeResult, type MergeSide } from '@kuraa/kernel';
 import type { Entry, Repository } from './repository.js';
 import { mergeFeatureFile } from './featureFiles.js';
@@ -66,7 +66,7 @@ export function mergeSignature(types: DocumentType[]): string {
  * check it only where the trailer says what its own would.
  */
 export function mergeTrailerValue(signature?: string): string {
-  return signature ? `${MERGE_VERSION} ${createHash('sha256').update(signature).digest('hex').slice(0, 12)}` : String(MERGE_VERSION);
+  return signature ? `${MERGE_VERSION} ${hashing('sha256').update(signature).digest('hex').slice(0, 12)}` : String(MERGE_VERSION);
 }
 
 export interface MergeOptions {

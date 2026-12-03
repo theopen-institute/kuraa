@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { createTextType } from '@kuraa/text-type';
 import type { DocumentType, FormatType } from '@kuraa/kernel';
 import { HttpError } from './errors.js';

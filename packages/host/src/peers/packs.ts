@@ -12,7 +12,7 @@
 // as had only commits those reach: what is hidden is neither sent nor answered about. The asking device takes a pack
 // no larger than it said it has room for, checks what it reaches as git would (objectCheck.ts), and only then sets
 // its refs: those named, and none left that the other no longer has (as a fetch with --prune).
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';

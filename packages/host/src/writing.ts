@@ -11,7 +11,7 @@
 // Files are read and written only inside the workspace, never through a
 // symbolic link, and never in .git (host.resolvePath).
 import type { IncomingMessage } from 'node:http';
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
@@ -112,7 +112,7 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
   const folder = filesFolderOf(docPath);
   const base = safeImageName(name, ext);
   const stem = base.slice(0, -(ext.length + 1));
-  const hash = createHash('sha256').update(bytes).digest('hex');
+  const hash = hashing('sha256').update(bytes).digest('hex');
   return host.serial(async () => {
     // Not while git is busy outside the app (a rebase, a merge): 409 until it is done.
     await host.requireWritable();
@@ -136,7 +136,7 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
         break;
       }
       // The same image already there: use it.
-      if (createHash('sha256').update(existing).digest('hex') === hash) break;
+      if (hashing('sha256').update(existing).digest('hex') === hash) break;
     }
     // As the document writes it: relative to its folder (spaces and the like made safe).
     const src = encodeURI(relativeTarget(docPath, path));
@@ -185,7 +185,7 @@ export async function addImageToFolder(host: Host, folder: string, name: string,
   const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
   const base = folderImageName(name, ext);
   const stem = base.slice(0, -(ext.length + 1));
-  const hash = createHash('sha256').update(bytes).digest('hex');
+  const hash = hashing('sha256').update(bytes).digest('hex');
   // `Bay at dusk 2.jpg`, `bay-at-dusk-2.jpg`: numbered as it is named.
   const join = stem.includes(' ') ? ' ' : '-';
   for (let n = 1; n < 1000; n++) {
@@ -198,7 +198,7 @@ export async function addImageToFolder(host: Host, folder: string, name: string,
     } catch { /* free */ }
     if (existing !== null) {
       // The same image already there: kept once.
-      if (createHash('sha256').update(existing).digest('hex') === hash) return { path, size: bytes.length, removed, existed: true };
+      if (hashing('sha256').update(existing).digest('hex') === hash) return { path, size: bytes.length, removed, existed: true };
       continue;
     }
     try {
@@ -315,7 +315,7 @@ export async function addFilesToFolder(host: Host, folder: string, files: FileTo
     const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? '';
     const stem = base.slice(0, base.length - ext.length);
     const join = stem.includes(' ') ? ' ' : '-';
-    const hash = createHash('sha256').update(bytes).digest('hex');
+    const hash = hashing('sha256').update(bytes).digest('hex');
     for (let n = 1; ; n++) {
       if (n === 1000) throw new HttpError(409, `Too many files named ${base} in ${dir || 'the top of the workspace'}.`);
       const path = under(n === 1 ? base : `${stem}${join}${n}${ext}`);
@@ -325,7 +325,7 @@ export async function addFilesToFolder(host: Host, folder: string, files: FileTo
         break;
       }
       const abs = host.resolvePath(path);
-      if (!claimed.has(path.toLowerCase()) && lstatSync(abs).isFile() && createHash('sha256').update(readFileSync(abs)).digest('hex') === hash) {
+      if (!claimed.has(path.toLowerCase()) && lstatSync(abs).isFile() && hashing('sha256').update(readFileSync(abs)).digest('hex') === hash) {
         added.push({ from: f.path, path, size: bytes.length, existed: true });
         break;
       }

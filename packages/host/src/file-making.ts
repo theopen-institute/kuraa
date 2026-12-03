@@ -1,7 +1,7 @@
 // Files made by the app (0097, 0109, 0116, 0136, 0182): new files, all or none, each in the space of who reads its
 // folder, with the header fields features give a new document; a document's own files made as they are now; and a
 // file converted into Markdown to import it.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';

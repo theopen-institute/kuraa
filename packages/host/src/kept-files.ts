@@ -2,7 +2,7 @@
 // devices services): `<their folder>/<beside>/<name>.json`, or for one workspace `<beside>/<name>/<the workspace's
 // folder, hashed>.json`. Where the core kept these things before the features did, so that what was kept stays;
 // private to the person (writePrivate), never in a workspace.
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { KeptFile } from '@kuraa/run-kit';
@@ -19,7 +19,7 @@ const KEPT_NAME = /^[a-z0-9][a-z0-9-]{0,80}(?:\/[a-z0-9][a-z0-9-]{0,80}){0,2}$/;
 export function keptFile(beside: string, withWhat: string, name: string, workspace: string | null): KeptFile {
   if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept with ${withWhat}`);
   const base = join(dirname(personFile()), beside);
-  const file = workspace ? join(base, name, `${createHash('sha256').update(workspace).digest('hex').slice(0, 24)}.json`) : join(base, `${name}.json`);
+  const file = workspace ? join(base, name, `${hashing('sha256').update(workspace).digest('hex').slice(0, 24)}.json`) : join(base, `${name}.json`);
   return {
     read: () => readFile(file, 'utf8').catch(() => null),
     write: async (text) => {

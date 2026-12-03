@@ -45,6 +45,8 @@ touch; Playwright's touchscreen only taps), and sees the file's menu open, neith
 and the items 44 pixels tall. A press that moved opens no menu. A tap still opens the file. A press in the document's
 text sends no `contextmenu`.
 
+**On the owner's iPhone** (2026-12-03, the app built from this): a long press opens the menus.
+
 ## Not here
 
 The rest of step 6, a merge each: **Move to…** beside each drag; the on-screen keyboard and the safe areas

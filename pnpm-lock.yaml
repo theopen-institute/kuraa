@@ -204,7 +204,7 @@ importers:
         version: 4.10.2
       hyperdht:
         specifier: ^6.36.0
-        version: 6.36.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+        version: 6.36.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -477,10 +477,10 @@ importers:
     dependencies:
       sodium-native:
         specifier: 5.2.1
-        version: 5.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+        version: 5.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       udx-native:
         specifier: 1.22.1
-        version: 1.22.1(bare-url@2.5.8)
+        version: 1.22.1(bare-abort-controller@1.1.3)(bare-url@2.5.8)
     devDependencies:
       '@kuraa/editor-kit':
         specifier: workspace:*
@@ -1014,7 +1014,7 @@ importers:
     dependencies:
       '@hyperswarm/secret-stream':
         specifier: ^6.9.2
-        version: 6.9.2(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+        version: 6.9.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -1059,7 +1059,7 @@ importers:
         version: 1.9.0
       blind-relay:
         specifier: ^1.6.1
-        version: 1.6.1(bare-buffer@3.7.3)(bare-url@2.5.8)
+        version: 1.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
       chokidar:
         specifier: 6.0.0
         version: 6.0.0
@@ -1071,13 +1071,13 @@ importers:
         version: 0.8.3
       hypercore-crypto:
         specifier: ^3.7.0
-        version: 3.7.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+        version: 3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       hyperdht:
         specifier: ^6.36.0
-        version: 6.36.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+        version: 6.36.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
       hyperswarm:
         specifier: ^4.17.2
-        version: 4.17.2(bare-buffer@3.7.3)(bare-url@2.5.8)
+        version: 4.17.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
       lib0:
         specifier: 0.2.120
         version: 0.2.120
@@ -1196,6 +1196,39 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+
+  packages/host-bare:
+    devDependencies:
+      '@kuraa/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
+      '@kuraa/git-native':
+        specifier: workspace:*
+        version: link:../git-native
+      '@kuraa/host':
+        specifier: workspace:*
+        version: link:../host
+      '@kuraa/session':
+        specifier: workspace:*
+        version: link:../session
+      bare-node-runtime:
+        specifier: 1.5.6
+        version: 1.5.6(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)))
+      bare-pack:
+        specifier: 3.3.0
+        version: 3.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      bare-runtime:
+        specifier: 1.39.0
+        version: 1.39.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
+      hypercore-crypto:
+        specifier: ^3.7.0
+        version: 3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      sodium-native:
+        specifier: 5.2.1
+        version: 5.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      udx-native:
+        specifier: 1.22.1
+        version: 1.22.1(bare-abort-controller@1.1.3)(bare-url@2.5.8)
 
   packages/import:
     dependencies:
@@ -1579,11 +1612,11 @@ importers:
         version: 5.4.0(supports-color@7.2.0)
       hypercore-crypto:
         specifier: ^3.7.0
-        version: 3.7.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+        version: 3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
     devDependencies:
       hyperdht:
         specifier: ^6.36.0
-        version: 6.36.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+        version: 6.36.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
 
   packages/session:
     dependencies:
@@ -3195,6 +3228,12 @@ packages:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
 
+  bare-abort-controller@1.1.3:
+    resolution: {integrity: sha512-xmmT/6yha/vGBkrhdPbQ0T/3za1158fDPQPNyzZM1wDLoRXH+6/XeG88u454s1pzQG+7mIpAP4euIhPFm70H5w==}
+
+  bare-abort@2.0.14:
+    resolution: {integrity: sha512-6H2FRP7HmZG5aDHvezZksGk/QgwTMYPvMrfYMITTsD8M39z97RYAq2gGMvuznN1vgN/Iw0f/A552pcv3dCtaTw==}
+
   bare-addon-resolve@1.12.0:
     resolution: {integrity: sha512-MJHQVQXD2QI0O6Lq6kkRFARfJ2/vlS9NSHdK/aXtKn+0+ysbvFjjOIaKKvNXCBs3PBxX67rny81zo7ne/mceHg==}
     peerDependencies:
@@ -3214,9 +3253,85 @@ packages:
   bare-assert@1.3.0:
     resolution: {integrity: sha512-tF3A1xa5WHzOwn2Y6Pm+mV1NGOztWUKyUQycmtMCnIcEx/0xv5MMgv2qerXQVvhkv6IZJNaEbiGBJNFD6RmunA==}
 
+  bare-async-hooks@0.1.0:
+    resolution: {integrity: sha512-Y0wy9KXrN6KQRq2PDTLKdmPkLNjZDvBx/JatggVfvkxscTg8tqFruqLIpdbZZOCvgNKBMprN42s12h9qpAanDQ==}
+
+  bare-broadcast-channel@0.2.1:
+    resolution: {integrity: sha512-5D3s9I/SeOelkJkfFyycRtpHKeaGat+RYlao3UWT8SV6c/CzOACZmLftD8Zz2WvjmMulXsGotumm0clzfLD+Fg==}
+
   bare-buffer@3.7.3:
     resolution: {integrity: sha512-77owW16RX6YgdOzddHtM0oGz8wsd0/F9k/0coz6TPmjUHnr/9FwWODVMNKwyYWM/a/ESdTum855nfQxnsKUygA==}
     engines: {bare: '>=1.20.0'}
+
+  bare-bundle-id@2.0.0:
+    resolution: {integrity: sha512-rodKUpxRoTXpH+WgkCltJSXuugtZstIyYtSCoxRflyi2KFXff7IUPfksSPa077ktK0rZRbJgwRM+PooHvCoYZA==}
+    peerDependencies:
+      bare-buffer: '*'
+      bare-bundle: '*'
+
+  bare-bundle@1.12.0:
+    resolution: {integrity: sha512-5z++cPzR3Mz6zafYfu6DckvX3Xu9XxgNM9l8R6sSCnGqjyNhXKFHPjfoEYaVDFyo+p6B9PN55gcMkVgSUC20lw==}
+    peerDependencies:
+      bare-buffer: '*'
+      bare-url: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+      bare-url:
+        optional: true
+
+  bare-channel@5.3.0:
+    resolution: {integrity: sha512-W42Pkl/IjfkIVObQnixidRThST6ZcqY0u6AMTLb2+Jc/enBVsXPxzmyhEDoQjNNYi4WBGkOG7YHR4X46Ah9xfA==}
+    engines: {bare: '>=1.7.0'}
+
+  bare-console@6.2.0:
+    resolution: {integrity: sha512-qQ+Vasa3NwNdVDcUWKIIEG5p7MKO7uABcV/xBR9MDwQg3QklC5ayemaHzBa/ER4h6TKN2PRQN5IppNwUAMtb8Q==}
+
+  bare-crypto@1.16.1:
+    resolution: {integrity: sha512-yUCTVph18+oZ7h0znegBe3lBDYS7iLLuQ+WNqWS1tU/X6B6bm4Bm7PpxEGHR9tE/Gcp4QbxhBO/vf+IxhoQnig==}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-debug-log@2.0.1:
+    resolution: {integrity: sha512-bL1NxTmuRHGaT6XmqsZjLH0nElNPQJdKLjubyL7LZpqlCQqmqQfIZgQX8uqbvJ1J3NdvF7dKUgQJe5KplCZx7g==}
+
+  bare-dgram@1.1.2:
+    resolution: {integrity: sha512-nJr0et70LCg/AGBAjtob6GfpKqD0ex8LlSj3xU9zy5LxYupFnufDSc/611/e7pZq6Bv9zZXn7ZLy7d0wnpEXtw==}
+    engines: {bare: '>=1.16.0'}
+    peerDependencies:
+      bare-buffer: '*'
+      bare-pipe: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+      bare-pipe:
+        optional: true
+
+  bare-diagnostics-channel@1.1.1:
+    resolution: {integrity: sha512-w7XYTkwGbWmEl0IY5qplBpWbq+8MAnopJiKGaxxqDcemjdue6UCPv+GMY1TeS7yJKvlNwGLZeJZ3iZf2Rlq0tw==}
+
+  bare-dns@2.3.5:
+    resolution: {integrity: sha512-8EuvgzK4stdPMZcnp1ALOMcBqq2yrPohtuIWPn6PRCp6SDez0axbjq1psXlfH63vq9hVbqDZMjWAGjyA/e5Igw==}
+    engines: {bare: '>=1.33.0'}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-encoding@1.1.0:
+    resolution: {integrity: sha512-KTiTlARub8qZ8Vn4fBBeiG6xaEXp/tePpxNJbPCspwCSUMkoC0WqhGEw/ZTXy1RPjmXxt2kCyoYZH2kNW2iFYw==}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-env@3.0.1:
+    resolution: {integrity: sha512-BdoLvnzaWR0YyyJreEx4zG2Od0AC/s9JSZ+EXyMZKunpn8zEgR/dGv37hdFUaY1bjDkcRKvcKkFyJIwlJ0CaYA==}
 
   bare-events@2.9.2:
     resolution: {integrity: sha512-AIPKioV7/Y/8KfZ3AAhjPJxLLbY49S64Ym5DakZlUg75qQiTgUq9hEJoEwa4eUezPUlXRy/i5NpsKvo9jgKmoA==}
@@ -3225,6 +3340,23 @@ packages:
     peerDependenciesMeta:
       bare-abort-controller:
         optional: true
+
+  bare-fetch@3.5.0:
+    resolution: {integrity: sha512-RNQA7Ja+kOUXjyqMYhs0GXS6n/mUXAEQHw0MFwZexhSoMki6WirungFXlz29C+GftZ8QtLWe4YFnni70RLli3A==}
+    peerDependencies:
+      bare-abort-controller: '*'
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-abort-controller:
+        optional: true
+      bare-buffer:
+        optional: true
+
+  bare-form-data@1.2.2:
+    resolution: {integrity: sha512-DQyAkCf5mgKT07orewuvaJfoalw7RBSHia4wgkrG7+seI6aHLB+r6gMRdCGrlO+BmCqMwgTeHAHxDU2NrOjQnQ==}
+
+  bare-format@1.0.3:
+    resolution: {integrity: sha512-E/LJdhZ06VSWLlquAjJKZM2B+vLr7lluthTQ6H3H0KvrHMd+Zmdyy6+bW1IITd0x5tYa+C5AYSggyY5ojL9+sg==}
 
   bare-fs@4.8.4:
     resolution: {integrity: sha512-MPC2eyrpbk3A873sK4y6rk+Iv4o2enxTjHZ8zH3HO0mjrpm5XjnguY2XmfidIsDV6vnjpbMBKUAJpV0ISD2SsQ==}
@@ -3238,9 +3370,53 @@ packages:
   bare-host-parser@1.0.0:
     resolution: {integrity: sha512-Tzb/ty4aliZzZmMETMzQQUYhVs8s8cLSIweoJEA03xkrDfpLUvEyOkaGWunAxRaDBXMskP0HFvjpxMPCuNh7Nw==}
 
+  bare-hrtime@2.1.2:
+    resolution: {integrity: sha512-ePu0axonbewvuUv9TFqjfvnZTaw+mL4JNx1q79dw8T3DIQEjqHs+pXyj92ghepa8K14KLtX3GdUuAVB+faaGDw==}
+
+  bare-http-parser@2.1.4:
+    resolution: {integrity: sha512-6CRjxqMdrEoKKBCS6FbdZUuVsRtyqq18BUae9l9N5okSV75S9lUAF9f5aFSKTNybBS/hcnlxFNocdpXbd2Ohaw==}
+
+  bare-http1@4.6.3:
+    resolution: {integrity: sha512-ZkQgU73JWPyjSKOWHeB2EV1HABokjbuwXLbqnsAfmVpy6Ox3Pq4y+A4+A3r15E2HrcybYDz3TCnRBIgUfTn3zw==}
+    peerDependencies:
+      bare-buffer: '*'
+      bare-url: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+      bare-url:
+        optional: true
+
+  bare-https@4.0.0:
+    resolution: {integrity: sha512-vLKYUY5OhNSwMCU8hImxeuTWJ+JKY4LAGda8xUAszhoQL/jiUrF0e8vdm1bz92EVw4ciZ7zXHYZNwz5hL7cYUg==}
+
   bare-inspect@3.1.11:
     resolution: {integrity: sha512-/PIv+imyeQolmrK/HuLyFQhT0Y+w1Fjn/+12HndQdJuFtbQGta/Dc+m4fn/gVC1HILA5GG4daru/GMTN5Roo7g==}
     engines: {bare: '>=1.18.0'}
+
+  bare-inspector@6.1.0:
+    resolution: {integrity: sha512-PRxmZ4gF+K3TLzGubgRFvzdECybTCSKackgNsAdd4e7SdvICxMkGj+p5iX7bSKYSmgDnxgCR+2Z6UXmWykKhvw==}
+    engines: {bare: '>=1.29.0'}
+    peerDependencies:
+      bare-tcp: '*'
+    peerDependenciesMeta:
+      bare-tcp:
+        optional: true
+
+  bare-logger@2.0.6:
+    resolution: {integrity: sha512-25Y20E1DH+GylRmnWpWur49GT25fkkxWjCm817KWuWcq7+wlKpBXU4ckDo0Hi51C0qOGRpFvwdbWK9Duh9/PQA==}
+
+  bare-mime@1.0.0:
+    resolution: {integrity: sha512-lUOswzBkfqham4zjLDueKOd4Qj3gS56BiZ3q2f0g0adoFhF+HFNupvTUfZBWoicl7fWJ7Hp2RUZjmkY47dxxOQ==}
+
+  bare-module-lexer@1.7.1:
+    resolution: {integrity: sha512-Zjmq3qgpjRSygULXwbu8g4/98ZJbnnGZZ95O7XGOeg5KKTiadZNDjrR2RgdwK71DyzyC3YUWXMCPxFBZtG+9zA==}
+    engines: {bare: '>=1.0.0', node: ^22.21.0 || >=24.9.0}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
 
   bare-module-resolve@1.12.6:
     resolution: {integrity: sha512-tsoOqHmtF6VmNX4LYDBZwvQVkSmEagnbykNjK31LMxz/amyKfjCs4K976n7uJd1bvWfxbpLQ3Fy7qq8an6jR6Q==}
@@ -3250,11 +3426,189 @@ packages:
       bare-url:
         optional: true
 
+  bare-module-traverse@2.8.0:
+    resolution: {integrity: sha512-aVcz40D0nhCcasafp43/f1agsD5e8PtEKrlItPcJuJRuEl8L+W2B4rJ8VaqmVlAwXSRzW6i4fiJaPxseMSzukA==}
+    peerDependencies:
+      bare-buffer: '*'
+      bare-url: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+      bare-url:
+        optional: true
+
+  bare-module@7.5.4:
+    resolution: {integrity: sha512-tmO9nsrP3q7kd/EAcXzM5XLiWmn1v8RT46eqt4AbH9ew47KkxUhU5utH0CFVoVU9JFFQfXFtrsTXyTJls1W8wg==}
+    engines: {bare: '>=1.35.0'}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-net@2.3.3:
+    resolution: {integrity: sha512-q1noXFJKn+eNi6vXYv2Y+5FTnn+o7qpli4m2lUZTdK8cBjVs2zGaykuzTUIa29v70eOsQI9OAIyYwN3ODHtFaQ==}
+
+  bare-node-runtime@1.5.6:
+    resolution: {integrity: sha512-Noc1jP97D2qHfwlf4i0sOjJ367bHPCyOsRb9cWXxE1IoWye3egPTZh24oxEJB0cJVHgrkCVofn13DOpmvz9tXw==}
+
+  bare-os@3.9.4:
+    resolution: {integrity: sha512-8ktmRKEyGd9FcTKT2iiYel2bBAUanxHCOQXb+SkU/rddYkLweTgcz+nD0slw3rIuRGVRJMGFCeobvUJtkLB1wQ==}
+    engines: {bare: '>=1.14.0'}
+
+  bare-pack@3.3.0:
+    resolution: {integrity: sha512-W5Dnz2WdoO4iY/KB0IgyieEESWzHsqEUc30PCOCUCjNN7WQ6bqicSm7uksmj7PvicYHwDvQUDdvCsiq70PyGBQ==}
+    hasBin: true
+    peerDependencies:
+      bare-buffer: ^3.6.0
+      bare-url: ^2.4.0
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+      bare-url:
+        optional: true
+
   bare-path@3.1.3:
     resolution: {integrity: sha512-8r+FVU/o4zcFmpCDqbqAYhHHbtXPP+cyZKo7DRGRWc7OLlNs4TMaSQEpXL/sIdzyEG0M7RHw4B7xYMGrTc+qrg==}
 
+  bare-performance@2.1.2:
+    resolution: {integrity: sha512-YeeBc/VsS0Q0UvsB5OiKYMqpZ/8e9mrDLHcm/503dyUgxeWA9rkGnA1S6OKAfzkJHfw4Juv5ZTnxdLpmJvoIVA==}
+    engines: {bare: '>=1.27.0'}
+
+  bare-pipe@4.4.2:
+    resolution: {integrity: sha512-1GI7QpAOMisNkHnjLB5WeXyVcGNYYp1j9FTiv2tOy8yNhGJA4BpP86NHl8qUe9m57NEfmHuNrKKg+luMLa7Onw==}
+    engines: {bare: '>=1.16.0'}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-posix@1.0.2:
+    resolution: {integrity: sha512-JC9Uw5a31F8fnP5XOKGC02jUtRdPi4hisZIEnjBblR58a/vZx4LU+q4dUHhUtFE1VqhvzopRO4dCPTKW6dAuOw==}
+
+  bare-process@4.5.1:
+    resolution: {integrity: sha512-CaAvy1trputD49mtwfJ6G75vydhnirLrW/F3Sznp4H556e1uZn8YMo9ELicBTrGYy7RBNUgPl9bpB/ERzRCiDw==}
+
+  bare-punycode@0.2.0:
+    resolution: {integrity: sha512-VFXtaBv4OKwEAWXkELvKw8jAFCPtB8xc3Pw7wSNa8IYRgy446gs7pDZIMpceyLvdtzXRcI7FOsIbK0hBPKQEnw==}
+
+  bare-querystring@1.1.0:
+    resolution: {integrity: sha512-pUtEM6JrX53MbEJFwO92F0Ch7BwZ67KD7LyglcB8/tvkkVdwTgN1f7oIklRe+NTT/WCYZgwjDFYS9efBxDSq8g==}
+
+  bare-readline@1.3.1:
+    resolution: {integrity: sha512-QtSU4ZfgQcDI6AQssjDFqTiRe4rCiciMn+Yqx6siMJZBIftAIFrNSOK0sa5SBrmNv/a7CD9Dm0onUDCRyn5Fdg==}
+
+  bare-realm@2.1.1:
+    resolution: {integrity: sha512-PCxmXBj1QfO+YO+f30xDdDGIQxUbcfccN0hMoP736vgfSjCF/19aSkHCwMjDA1li/n3ySvqleherOn2yalVf4w==}
+    engines: {bare: '>=1.37.0'}
+
+  bare-repl@7.1.0:
+    resolution: {integrity: sha512-8/kWsXIFEWr8KDUAxKjVIJD/Mf/roJjVI9zqgIDoLGj61kU9eR0Rn83yurDjFhxavjCJdnvq2rn2ESmKhw34Zg==}
+    engines: {bare: '>=1.32.0'}
+
+  bare-runtime-android-arm64@1.39.0:
+    resolution: {integrity: sha512-ly8kRjL4NnI47SNRzzcnhxSLKHS2QXvtNgQgaEd1qxzUaOaI4eTBF7AfO44S60q4MRlSZqQQrquOmTyR8kT7rA==}
+    cpu: [arm64]
+    os: [android]
+    hasBin: true
+
+  bare-runtime-android-arm@1.39.0:
+    resolution: {integrity: sha512-N7ms/FKtarqggQvrSw6vfhZq5n7EY31gQEQGwu5Hf1jQVIRcDxAnYGNZSa6Lt2jzLsUc7Wtj1kiwYr1az/O3gQ==}
+    cpu: [arm]
+    os: [android]
+    hasBin: true
+
+  bare-runtime-android-ia32@1.39.0:
+    resolution: {integrity: sha512-Nw9+erDWmXPTlSY+mxHGKCR3c2a89sbvZbLAU20nTjtqHmYslEYQDQY09Nau9DH0xsbvzkR58YRpnPiM3M32Sg==}
+    cpu: [ia32]
+    os: [android]
+    hasBin: true
+
+  bare-runtime-android-x64@1.39.0:
+    resolution: {integrity: sha512-oJ0aSK565OCI2rv4TQdt+AXUx+LF/2dIh1J7YQLIVGUjYnCZUcBO1NcomiN2nJ1RmVbpiCjjgqfgrh9aaRJ7Xg==}
+    cpu: [x64]
+    os: [android]
+    hasBin: true
+
+  bare-runtime-darwin-arm64@1.39.0:
+    resolution: {integrity: sha512-cjxTJcKg/ZvbRnMLfjpeRAni+P/yNSwIJA54fZr8rk23CW9Qnu9MOqUU6Atgp1Lg8v6zq8XT6G0xo/BnakQ8Nw==}
+    cpu: [arm64]
+    os: [darwin]
+    hasBin: true
+
+  bare-runtime-darwin-x64@1.39.0:
+    resolution: {integrity: sha512-uv0GXAkHt0zgo0niL9gRB0R5iUBJL2qsnyF8GFEsHjfWRnPFDONruTdeisTPg1DXb8Aw0SaYF0QsyXJf9HvDgw==}
+    cpu: [x64]
+    os: [darwin]
+    hasBin: true
+
+  bare-runtime-ios-arm64-simulator@1.39.0:
+    resolution: {integrity: sha512-2kaCFAN2Dgl3C9F7gzzkR+G+4/WdoqrZJJwFpMsWTrbtQ2C40LwAcROhwHEJa87rpDY8cwJ3cavowyCUeRUQMQ==}
+    cpu: [arm64]
+    os: [ios]
+    hasBin: true
+
+  bare-runtime-ios-arm64@1.39.0:
+    resolution: {integrity: sha512-lL1wgUsW6OjkDLjm3wt8vpxKf1bqNQ9pJXlMa08WOQ+kIvixt0cC8UgS9XTDn+1Tj6zwdbyt940r8R78mV3/QQ==}
+    cpu: [arm64]
+    os: [ios]
+    hasBin: true
+
+  bare-runtime-ios-x64-simulator@1.39.0:
+    resolution: {integrity: sha512-lo7OfNNZjvt8WcCM+eIC4lZH9rc69FKTOvV+ipZAlo2XBwZRrOJKoVsrtdQjRFLF9A5pOrH05FmHSG884H4RYw==}
+    cpu: [x64]
+    os: [ios]
+    hasBin: true
+
+  bare-runtime-linux-arm64@1.39.0:
+    resolution: {integrity: sha512-+yDhwt86rjnTZeF7+nWgVE2hD+J6myQrzhhTWpU9e0IVjv5gll+uCbyvd2ev9+YQlDUHTE73z+eXsoKlm+0t+A==}
+    cpu: [arm64]
+    os: [linux]
+    hasBin: true
+
+  bare-runtime-linux-x64@1.39.0:
+    resolution: {integrity: sha512-baR1Zg5g1mEu3hfIaOOAieKkbEMtCpM4rLOJKKHjy1O477GvLWQGhxt3ycuXhgqVC0aVMclB7JhDoATXzZt6ww==}
+    cpu: [x64]
+    os: [linux]
+    hasBin: true
+
+  bare-runtime-win32-arm64@1.39.0:
+    resolution: {integrity: sha512-H3DQlF5lp20lh4eYJFJShPPC0/e2vF70968rgs5UzEYC/qkGJxvQxbeYQP8MqKDLW55nT72rzlrMzeXJ8Rh44Q==}
+    cpu: [arm64]
+    os: [win32]
+    hasBin: true
+
+  bare-runtime-win32-x64@1.39.0:
+    resolution: {integrity: sha512-AuZcSCYp95AA8DRPbQH+AwHZM2Mo3MV0x1s9lZkP4Lf3FSlsbaGpE4AlkHEc97ksuUWN2mTwT1wc6514BK0QTw==}
+    cpu: [x64]
+    os: [win32]
+    hasBin: true
+
+  bare-runtime@1.39.0:
+    resolution: {integrity: sha512-VxibJjbpHpZdPbvTWZfqji7RuYOrqTu3gxT8W7K+yJwrl9X/MLLb3M9T7ArXG/ZPt9YGSin8fQfdxE1WIbZDaw==}
+    hasBin: true
+
   bare-semver@1.1.0:
     resolution: {integrity: sha512-1Hw5qJ7hXdVt3uPUqjeFTuxyvBUJauvz5A1I2jk8gzjZMHp04n//6nV9MDbG9CMw78JHY2lGV0w6s//LrASm2w==}
+
+  bare-signals@5.0.1:
+    resolution: {integrity: sha512-cdClWq35Tpjm/8C4h6gajbxWhODmSlDZI+8UMvF+1fwC/syrRlMDrTyksEzeWhD1lWhEc1DH3OPZBdUq0YAqgA==}
+    engines: {bare: '>=1.7.0'}
+
+  bare-sleep@1.0.1:
+    resolution: {integrity: sha512-NdpiGgKBdCwsmFiPN8KjFbGWb1jGncKesR4xBXPGVP4hBFhB//cvDb2kaSGmGLDRuETfC37U73L33DyB2wvRLA==}
+
+  bare-sqlite@0.1.8:
+    resolution: {integrity: sha512-JWLcT8XVZMzg5up8O4nKZJzhasPRvclCPrl5VVjfRAxwAytfkX3JkOyX6nWR4Db5Jmg9fC1Ub2NgwUPsqSvrVw==}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-stdio@1.0.3:
+    resolution: {integrity: sha512-8BRMx7RWMWCbBmKhyHgBco62J+Pgss7+EPI21L3R9+w0UpwDYWUUcbE0YTOesGyt7M6N7VtoshYbzwrP0pI52Q==}
 
   bare-stream@2.13.4:
     resolution: {integrity: sha512-PcrQ8lVLbiJscNm1Kez+Yp4Gy4AHGcN1lzwjvf5NybWen7VvEgUfyfnXYJ2zNqWnzOfCb1Abq6lH8ti0syQszA==}
@@ -3270,12 +3624,128 @@ packages:
       bare-events:
         optional: true
 
+  bare-string-decoder@1.1.0:
+    resolution: {integrity: sha512-1RWYA1wDmU6verZb0UVeK65Cbo/t8x3PwMM+85gZPCQ7o9Ue5k1NCVKX5a3EdFcbZcrIDQi/m764VqY9snvL5Q==}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-structured-clone@2.0.1:
+    resolution: {integrity: sha512-F/n/etzjf4YlW4OCF0kpe0H6UOcCXZg0LrPMCY2dP9fg2R7fME5crkmQlM1Hl62iKipMQFaT9S2eSyx0tBCJ8g==}
+    engines: {bare: '>=1.2.0'}
+
+  bare-stylize@0.0.1:
+    resolution: {integrity: sha512-l3MjmIl476bWijYWf3RbE+osl4iuXSOMudzp0vAqzIK7gPgn/+G3oAxp8Oin9CFF911KBP0LO9kts8Ci8mGZaQ==}
+
+  bare-subprocess@6.2.3:
+    resolution: {integrity: sha512-Qz9T1Ej+xTdsWdh5uTL4CSaMtUlcK+Hji+6QktP8kWWHc91N3V79OsjUigaYWdBSpoPf8ZgGeXAXkn7T2LXimQ==}
+    engines: {bare: '>=1.7.0'}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-system-logger@1.0.9:
+    resolution: {integrity: sha512-RFQvkqYdkcLTIZN75kZNtQ0hmI0K96abccE46EQ+/kkcMjNk81ed81ouUP+cW6YMhrz/c5DOM2kYOZen6WDTxA==}
+
+  bare-tcp@2.6.1:
+    resolution: {integrity: sha512-8f8UFP7O27gIGaVWJPysQ2am8LSD6YCuVSbnTbOrQjUD0RkWEZexvi2Q66P99MLxSephlyjoU0mLxWmozRJMnA==}
+    engines: {bare: '>=1.16.0'}
+    peerDependencies:
+      bare-pipe: '*'
+    peerDependenciesMeta:
+      bare-pipe:
+        optional: true
+
+  bare-thread@1.4.0:
+    resolution: {integrity: sha512-WkLdv7BRdGlChAdM3rLPgM2/1kRHk2dlDyf1Jedfc2LbUjzY6kjJ2W5IHB0DfVjY0r+XdfpCk4PomcpINeBW6w==}
+    engines: {bare: '>=1.33.0'}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-timers@3.2.4:
+    resolution: {integrity: sha512-QwPv9Qu5mFQIdonIV4phLqaycRhgaT66ls66QR+89sj0f2r1C5DzyktnTALdJDa/CN9ebIlsXP0xaqefSD4Wsw==}
+    engines: {bare: '>=1.7.0'}
+    peerDependencies:
+      bare-abort-controller: '*'
+    peerDependenciesMeta:
+      bare-abort-controller:
+        optional: true
+
+  bare-tls@4.2.0:
+    resolution: {integrity: sha512-skWnOwNHYsOEX7ln1hAuOBJ7WZR/6cEniPXck+0cEvzlDh7jAbR3JSZm0NsjRDYgv2TpeuiadasQPZ79AtaIAg==}
+    engines: {bare: '>=1.7.0'}
+
+  bare-tty@5.2.2:
+    resolution: {integrity: sha512-oyrepHCXHn4uLNCW1BKa61340ymtiAnvdVaW3qOot/yqmBWJqDSOqVBzLCeroMsZKuaODaIrAGVpTxXWxIZskg==}
+    engines: {bare: '>=1.16.0'}
+
+  bare-type-stripper@0.1.7:
+    resolution: {integrity: sha512-kiYTY1PqJnCQmaGT4Q23gskKCTtxqinPdA0SKMO80rjyLMdZhkT+mALf+/UryvovV6ysXtYXGSNPZR4wFhCI/g==}
+    engines: {bare: '>=1.0.0', node: ^22.21.0 || >=24.9.0}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
   bare-type@1.6.0:
     resolution: {integrity: sha512-MxcXJP14DYFVQVmsKuROEuFsevwbf80kyWnai3cd8nio2OIjSkoYq+60KK31OE6LyIrXq190ER1MNcmUpVEmYA==}
     engines: {bare: '>=1.37.0'}
 
   bare-url@2.5.8:
     resolution: {integrity: sha512-G5KTe5Bj6z5pqIxcn3lWlIFIv0rkXbccx0T0Xuf7t4RapfSWvFlcVbrwYXxFZ00PC4lp57OCIk6uXP/r3GbpDw==}
+
+  bare-utils@1.6.1:
+    resolution: {integrity: sha512-k3yAod0yDg/qctLnbhefmtwdufkzbpDFqmcympxenmRwGk7euZ0ll6gha2bC6rM230G5XS5BHyzcHyYSuXcfzQ==}
+
+  bare-v8@1.0.2:
+    resolution: {integrity: sha512-Yf3XGhcujoFawqR2UlGpVNsXvpYvbLCRsqid3fCrQvsKNeCl1BZu3s34G8hyBtmiwWbtiJQXMpkNAh/EaPlhZA==}
+
+  bare-vm@1.0.2:
+    resolution: {integrity: sha512-YUUinjUpdOSYhHK+9PvzyAeQVZR2wb/58xXUR67MVU3tb3f2qZeHEoQeCwTOGlmi0ntUQRR6LzJWYnF3HzS1qg==}
+
+  bare-wasi@0.1.3:
+    resolution: {integrity: sha512-G19m8Ybu8B5AbrZKRJUDC3W/odR4CcLnS6uAo8XfPXnjvvbT/1u27srli1/jtXfk49URLsHmLB/HQyN6xyaUJg==}
+    peerDependencies:
+      bare-directory: '*'
+    peerDependenciesMeta:
+      bare-directory:
+        optional: true
+
+  bare-wasm-abi@0.1.2:
+    resolution: {integrity: sha512-kDJ7Om196H3UFcWNldJzJM8Ur+hUuecJlTAv1vJYcCgbKt96vudi8hpi3KUS/KNCFISkQVAuLVzKvu4h9iRqgA==}
+
+  bare-wasm@0.1.1:
+    resolution: {integrity: sha512-fkulwnM0ccGPIC369d3tGH95hZiG54AE4PMmSUcJpasmiBM6+HcKnpQOVCb0BeuwXzg3KJdxVhPik3KWo/zM9g==}
+
+  bare-worker@4.5.3:
+    resolution: {integrity: sha512-foRSBht6nr/6NbmNy8Cw2No0uozzG1pMEZX1q1a5IiubboRL4eTUbiQPhUtW/LwQZTeTZ5/ct6n+52akb59cMQ==}
+
+  bare-ws@3.3.0:
+    resolution: {integrity: sha512-q91Bom9rttEn6DH7b7Bgsnj1h7gXZBSyX8cRNJiR3pCuaZpddZucybWTJMMexU39cnuMjwNmqxFcpwTykOQ/bg==}
+    peerDependencies:
+      bare-buffer: '*'
+      bare-url: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+      bare-url:
+        optional: true
+
+  bare-zlib@1.4.2:
+    resolution: {integrity: sha512-ZnEEAQIZ+jGlRTHrCs7rgpR+ilIhUMRdJFAHZMEkAgLeAQQysHCbaY71/DHCx1wyX5xisT9vGUjbZfeu5y7fIw==}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
 
   bind-event-listener@3.0.0:
     resolution: {integrity: sha512-PJvH288AWQhKs2v9zyfYdPzlPqf5bXbGMmhmUIY9x4dAUGIWgomO771oBQNwJnMQSnUIXhKu6sgzpBRXTlvb8Q==}
@@ -4446,6 +4916,9 @@ packages:
   papaparse@5.7.1:
     resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
 
+  paparam@1.15.0:
+    resolution: {integrity: sha512-uqzbmSz/Apv056bkTeC1zy+INGfNH+XnRwuzX7ZIk34aPknomrgxJz64DrINdFELlnUA0CBHOBDEmsMVPT9ZkQ==}
+
   path-browserify@1.0.1:
     resolution: {integrity: sha512-b7uo2UCUOYZcnF/3ID0lulOJi/bafxa1xPe7ZPsammBSpjSWQkjNxlt635YGS2MiR9GjvuXCtz2emr3jbsz98g==}
 
@@ -4622,6 +5095,10 @@ packages:
   require-addon@1.3.0:
     resolution: {integrity: sha512-j8pifaPNZI7ShKY3ihXZwF0qaEjua8zmlqPvDil0a8SBnyRvjCbAiEQuzO0UcoXH1sqU5U/ilXSjYd1W5NYwAA==}
     engines: {bare: '>=1.10.0'}
+
+  require-asset@1.2.4:
+    resolution: {integrity: sha512-wGqZYy8rDKHNvBJ4qmxM+34zatGwuGQhHpTxunnnjJkT29wO8vGfZQRCfN6hCR7qstENQbem4fAJ2XqwK3O8KQ==}
+    engines: {bare: '>=1.10.0', node: '>=18'}
 
   resolve-from@5.0.0:
     resolution: {integrity: sha512-qYg9KP24dD5qka9J47d0aVky0N+b4fTU89LN9iDnjB5waksiC49rvMB0PrUJQGoTmH50XPiqOvAjDfaijGxYZw==}
@@ -5510,15 +5987,15 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@hyperswarm/secret-stream@6.9.2(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)':
+  '@hyperswarm/secret-stream@6.9.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)':
     dependencies:
       b4a: 1.9.0
-      hypercore-crypto: 3.7.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      noise-curve-ed: 2.1.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      noise-handshake: 4.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      sodium-secretstream: 1.2.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      streamx: 2.28.1
+      hypercore-crypto: 3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      noise-curve-ed: 2.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      noise-handshake: 4.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      sodium-secretstream: 1.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
       timeout-refresh: 2.0.1
       unslab: 1.3.1
     transitivePeerDependencies:
@@ -6553,6 +7030,12 @@ snapshots:
 
   balanced-match@4.0.4: {}
 
+  bare-abort-controller@1.1.3:
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+
+  bare-abort@2.0.14: {}
+
   bare-addon-resolve@1.12.0(bare-url@2.5.8):
     dependencies:
       bare-host-parser: 1.0.0
@@ -6561,9 +7044,9 @@ snapshots:
     optionalDependencies:
       bare-url: 2.5.8
 
-  bare-ansi-escapes@2.2.4(bare-buffer@3.7.3)(bare-events@2.9.2):
+  bare-ansi-escapes@2.2.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
     dependencies:
-      bare-stream: 2.13.4(bare-buffer@3.7.3)(bare-events@2.9.2)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
     optionalDependencies:
       bare-buffer: 3.7.3
     transitivePeerDependencies:
@@ -6571,9 +7054,9 @@ snapshots:
       - bare-events
       - react-native-b4a
 
-  bare-assert@1.3.0(bare-buffer@3.7.3)(bare-events@2.9.2):
+  bare-assert@1.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
     dependencies:
-      bare-inspect: 3.1.11(bare-buffer@3.7.3)(bare-events@2.9.2)
+      bare-inspect: 3.1.11(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
       bare-type: 1.6.0
     transitivePeerDependencies:
       - bare-abort-controller
@@ -6581,15 +7064,142 @@ snapshots:
       - bare-events
       - react-native-b4a
 
+  bare-async-hooks@0.1.0: {}
+
+  bare-broadcast-channel@0.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-structured-clone: 2.0.1
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
   bare-buffer@3.7.3: {}
 
-  bare-events@2.9.2: {}
-
-  bare-fs@4.8.4(bare-buffer@3.7.3):
+  bare-bundle-id@2.0.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-bundle@1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8))(bare-events@2.9.2(bare-abort-controller@1.1.3)):
     dependencies:
-      bare-events: 2.9.2
+      bare-buffer: 3.7.3
+      bare-bundle: 1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-crypto: 1.16.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-events
+      - react-native-b4a
+
+  bare-bundle@1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8):
+    optionalDependencies:
+      bare-buffer: 3.7.3
+      bare-url: 2.5.8
+
+  bare-channel@5.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-structured-clone: 2.0.1
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  bare-console@6.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-format: 1.0.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-hrtime: 2.1.2
+      bare-logger: 2.0.6(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-system-logger: 1.0.9(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-type: 1.6.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-crypto@1.16.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-assert: 1.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-events
+      - react-native-b4a
+
+  bare-debug-log@2.0.1:
+    dependencies:
+      bare-os: 3.9.4
+
+  bare-dgram@1.1.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)):
+    dependencies:
+      bare-dns: 2.3.5(bare-buffer@3.7.3)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+    optionalDependencies:
+      bare-buffer: 3.7.3
+      bare-pipe: 4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+
+  bare-diagnostics-channel@1.1.1: {}
+
+  bare-dns@2.3.5(bare-buffer@3.7.3):
+    optionalDependencies:
+      bare-buffer: 3.7.3
+
+  bare-encoding@1.1.0(bare-buffer@3.7.3):
+    optionalDependencies:
+      bare-buffer: 3.7.3
+
+  bare-env@3.0.1:
+    dependencies:
+      bare-os: 3.9.4
+
+  bare-events@2.9.2(bare-abort-controller@1.1.3):
+    optionalDependencies:
+      bare-abort-controller: 1.1.3
+
+  bare-fetch@3.5.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)):
+    dependencies:
+      bare-form-data: 1.2.2(bare-abort-controller@1.1.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-http1: 4.6.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-https: 4.0.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-mime: 1.0.0
+      bare-performance: 2.1.2(bare-abort-controller@1.1.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-url: 2.5.8
+      bare-zlib: 1.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    optionalDependencies:
+      bare-abort-controller: 1.1.3
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-events
+      - bare-pipe
+      - react-native-b4a
+
+  bare-form-data@1.2.2(bare-abort-controller@1.1.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-buffer: 3.7.3
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-events
+      - react-native-b4a
+
+  bare-format@1.0.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-inspect: 3.1.11(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-fs@4.8.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
       bare-path: 3.1.3
-      bare-stream: 2.13.4(bare-buffer@3.7.3)(bare-events@2.9.2)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
       bare-url: 2.5.8
       fast-fifo: 1.3.2
     optionalDependencies:
@@ -6600,9 +7210,41 @@ snapshots:
 
   bare-host-parser@1.0.0: {}
 
-  bare-inspect@3.1.11(bare-buffer@3.7.3)(bare-events@2.9.2):
+  bare-hrtime@2.1.2: {}
+
+  bare-http-parser@2.1.4: {}
+
+  bare-http1@4.6.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8):
     dependencies:
-      bare-ansi-escapes: 2.2.4(bare-buffer@3.7.3)(bare-events@2.9.2)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-hrtime: 2.1.2
+      bare-http-parser: 2.1.4
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-tcp: 2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+    optionalDependencies:
+      bare-buffer: 3.7.3
+      bare-url: 2.5.8
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-pipe
+      - react-native-b4a
+
+  bare-https@4.0.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8):
+    dependencies:
+      bare-http1: 4.6.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-tcp: 2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+      bare-tls: 4.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - bare-pipe
+      - bare-url
+      - react-native-b4a
+
+  bare-inspect@3.1.11(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-ansi-escapes: 2.2.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
       bare-type: 1.6.0
     transitivePeerDependencies:
       - bare-abort-controller
@@ -6610,26 +7252,470 @@ snapshots:
       - bare-events
       - react-native-b4a
 
+  bare-inspector@6.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-http1: 4.6.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-url: 2.5.8
+      bare-ws: 3.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+    optionalDependencies:
+      bare-tcp: 2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-pipe
+      - react-native-b4a
+
+  bare-logger@2.0.6(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-format: 1.0.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-mime@1.0.0: {}
+
+  bare-module-lexer@1.7.1(bare-buffer@3.7.3)(bare-url@2.5.8):
+    dependencies:
+      require-addon: 1.3.0(bare-url@2.5.8)
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-url
+
   bare-module-resolve@1.12.6(bare-url@2.5.8):
     dependencies:
       bare-semver: 1.1.0
     optionalDependencies:
       bare-url: 2.5.8
 
+  bare-module-traverse@2.8.0(bare-buffer@3.7.3)(bare-url@2.5.8):
+    dependencies:
+      bare-addon-resolve: 1.12.0(bare-url@2.5.8)
+      bare-bundle: 1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-host-parser: 1.0.0
+      bare-mime: 1.0.0
+      bare-module-lexer: 1.7.1(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-module-resolve: 1.12.6(bare-url@2.5.8)
+    optionalDependencies:
+      bare-buffer: 3.7.3
+      bare-url: 2.5.8
+
+  bare-module@7.5.4(bare-buffer@3.7.3):
+    dependencies:
+      bare-bundle: 1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-host-parser: 1.0.0
+      bare-module-lexer: 1.7.1(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-module-resolve: 1.12.6(bare-url@2.5.8)
+      bare-module-traverse: 2.8.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-path: 3.1.3
+      bare-type-stripper: 0.1.7(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-url: 2.5.8
+      bare-wasm-abi: 0.1.2
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-directory
+
+  bare-net@2.3.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-pipe: 4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-tcp: 2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  bare-node-runtime@1.5.6(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))):
+    dependencies:
+      bare-abort-controller: 1.1.3
+      bare-assert: 1.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-async-hooks: 0.1.0
+      bare-buffer: 3.7.3
+      bare-console: 6.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-crypto: 1.16.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-dgram: 1.1.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+      bare-diagnostics-channel: 1.1.1
+      bare-dns: 2.3.5(bare-buffer@3.7.3)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-fetch: 3.5.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+      bare-fs: 4.8.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-http1: 4.6.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-https: 4.0.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-inspector: 6.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)))
+      bare-module: 7.5.4(bare-buffer@3.7.3)
+      bare-net: 2.3.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-os: 3.9.4
+      bare-path: 3.1.3
+      bare-performance: 2.1.2(bare-abort-controller@1.1.3)
+      bare-process: 4.5.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-punycode: 0.2.0
+      bare-querystring: 1.1.0
+      bare-readline: 1.3.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-repl: 7.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-sqlite: 0.1.8(bare-buffer@3.7.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-string-decoder: 1.1.0(bare-buffer@3.7.3)
+      bare-subprocess: 6.2.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-timers: 3.2.4(bare-abort-controller@1.1.3)
+      bare-tls: 4.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-tty: 5.2.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-url: 2.5.8
+      bare-utils: 1.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-v8: 1.0.2
+      bare-vm: 1.0.2
+      bare-worker: 4.5.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-ws: 3.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-zlib: 1.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-directory
+      - bare-pipe
+      - bare-tcp
+      - react-native-b4a
+
+  bare-os@3.9.4: {}
+
+  bare-pack@3.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
+    dependencies:
+      bare-bundle: 1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-bundle-id: 2.0.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-bundle@1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8))(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-fs: 4.8.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-module-traverse: 2.8.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-path: 3.1.3
+      paparam: 1.15.0
+    optionalDependencies:
+      bare-buffer: 3.7.3
+      bare-url: 2.5.8
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-events
+      - react-native-b4a
+
   bare-path@3.1.3: {}
+
+  bare-performance@2.1.2(bare-abort-controller@1.1.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+
+  bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - react-native-b4a
+
+  bare-posix@1.0.2: {}
+
+  bare-process@4.5.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-abort: 2.0.14
+      bare-env: 3.0.1
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-hrtime: 2.1.2
+      bare-os: 3.9.4
+      bare-posix: 1.0.2
+      bare-signals: 5.0.1(bare-abort-controller@1.1.3)
+      bare-stdio: 1.0.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  bare-punycode@0.2.0: {}
+
+  bare-querystring@1.1.0: {}
+
+  bare-readline@1.3.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-ansi-escapes: 2.2.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-realm@2.1.1: {}
+
+  bare-repl@7.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-inspect: 3.1.11(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-pipe: 4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-readline: 1.3.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-tty: 5.2.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-url: 2.5.8
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-runtime-android-arm64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-android-arm@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-android-ia32@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-android-x64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-darwin-arm64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-darwin-x64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-ios-arm64-simulator@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-ios-arm64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-ios-x64-simulator@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-linux-arm64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-linux-x64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-win32-arm64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime-win32-x64@1.39.0(bare-url@2.5.8):
+    dependencies:
+      require-asset: 1.2.4(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
+  bare-runtime@1.39.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8):
+    dependencies:
+      bare-fs: 4.8.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-os: 3.9.4
+      bare-path: 3.1.3
+      bare-process: 4.5.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-subprocess: 6.2.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+    optionalDependencies:
+      bare-runtime-android-arm: 1.39.0(bare-url@2.5.8)
+      bare-runtime-android-arm64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-android-ia32: 1.39.0(bare-url@2.5.8)
+      bare-runtime-android-x64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-darwin-arm64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-darwin-x64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-ios-arm64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-ios-arm64-simulator: 1.39.0(bare-url@2.5.8)
+      bare-runtime-ios-x64-simulator: 1.39.0(bare-url@2.5.8)
+      bare-runtime-linux-arm64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-linux-x64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-win32-arm64: 1.39.0(bare-url@2.5.8)
+      bare-runtime-win32-x64: 1.39.0(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-url
+      - react-native-b4a
 
   bare-semver@1.1.0: {}
 
-  bare-stream@2.13.4(bare-buffer@3.7.3)(bare-events@2.9.2):
+  bare-signals@5.0.1(bare-abort-controller@1.1.3):
     dependencies:
-      b4a: 1.9.0
-      streamx: 2.28.1
-      teex: 1.0.1
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+
+  bare-sleep@1.0.1: {}
+
+  bare-sqlite@0.1.8(bare-buffer@3.7.3):
     optionalDependencies:
       bare-buffer: 3.7.3
-      bare-events: 2.9.2
+
+  bare-stdio@1.0.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-fs: 4.8.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-pipe: 4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-tty: 5.2.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  bare-stream@2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      b4a: 1.9.0
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
+      teex: 1.0.1(bare-abort-controller@1.1.3)
+    optionalDependencies:
+      bare-abort-controller: 1.1.3
+      bare-buffer: 3.7.3
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
     transitivePeerDependencies:
       - react-native-b4a
+
+  bare-string-decoder@1.1.0(bare-buffer@3.7.3):
+    dependencies:
+      bare-encoding: 1.1.0(bare-buffer@3.7.3)
+    optionalDependencies:
+      bare-buffer: 3.7.3
+
+  bare-structured-clone@2.0.1:
+    dependencies:
+      bare-buffer: 3.7.3
+      bare-type: 1.6.0
+      bare-url: 2.5.8
+      compact-encoding: 3.7.0
+    transitivePeerDependencies:
+      - react-native-b4a
+
+  bare-stylize@0.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-ansi-escapes: 2.2.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-process: 4.5.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-subprocess@6.2.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-env: 3.0.1
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-os: 3.9.4
+      bare-pipe: 4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-structured-clone: 2.0.1
+      bare-tcp: 2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))
+      bare-url: 2.5.8
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - react-native-b4a
+
+  bare-system-logger@1.0.9(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-logger: 2.0.6(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-tcp@2.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)):
+    dependencies:
+      bare-dns: 2.3.5(bare-buffer@3.7.3)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    optionalDependencies:
+      bare-pipe: 4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  bare-thread@1.4.0(bare-buffer@3.7.3):
+    dependencies:
+      bare-bundle: 1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-module-resolve: 1.12.6(bare-url@2.5.8)
+      bare-module-traverse: 2.8.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-url: 2.5.8
+    optionalDependencies:
+      bare-buffer: 3.7.3
+
+  bare-timers@3.2.4(bare-abort-controller@1.1.3):
+    optionalDependencies:
+      bare-abort-controller: 1.1.3
+
+  bare-tls@4.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-net: 2.3.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-tty@5.2.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
+    dependencies:
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-signals: 5.0.1(bare-abort-controller@1.1.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  bare-type-stripper@0.1.7(bare-buffer@3.7.3)(bare-url@2.5.8):
+    dependencies:
+      require-addon: 1.3.0(bare-url@2.5.8)
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-url
 
   bare-type@1.6.0: {}
 
@@ -6637,6 +7723,83 @@ snapshots:
     dependencies:
       bare-buffer: 3.7.3
       bare-path: 3.1.3
+
+  bare-utils@1.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-debug-log: 2.0.1
+      bare-encoding: 1.1.0(bare-buffer@3.7.3)
+      bare-format: 1.0.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-inspect: 3.1.11(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-stylize: 0.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-type: 1.6.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-v8@1.0.2: {}
+
+  bare-vm@1.0.2:
+    dependencies:
+      bare-realm: 2.1.1
+
+  bare-wasi@0.1.3:
+    dependencies:
+      bare-hrtime: 2.1.2
+      bare-sleep: 1.0.1
+      bare-wasm: 0.1.1
+
+  bare-wasm-abi@0.1.2:
+    dependencies:
+      bare-type: 1.6.0
+      bare-wasi: 0.1.3
+      bare-wasm: 0.1.1
+    transitivePeerDependencies:
+      - bare-directory
+
+  bare-wasm@0.1.1: {}
+
+  bare-worker@4.5.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8):
+    dependencies:
+      bare-broadcast-channel: 0.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-bundle: 1.12.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-channel: 5.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-module: 7.5.4(bare-buffer@3.7.3)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-thread: 1.4.0(bare-buffer@3.7.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-directory
+      - bare-url
+      - react-native-b4a
+
+  bare-ws@3.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8):
+    dependencies:
+      bare-crypto: 1.16.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      bare-http1: 4.6.3(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-https: 4.0.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-pipe@4.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3))(bare-url@2.5.8)
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    optionalDependencies:
+      bare-buffer: 3.7.3
+      bare-url: 2.5.8
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-pipe
+      - react-native-b4a
+
+  bare-zlib@1.4.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3)):
+    dependencies:
+      bare-stream: 2.13.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
+    optionalDependencies:
+      bare-buffer: 3.7.3
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-events
+      - react-native-b4a
 
   bind-event-listener@3.0.0: {}
 
@@ -6646,16 +7809,16 @@ snapshots:
     transitivePeerDependencies:
       - react-native-b4a
 
-  blind-relay@1.6.1(bare-buffer@3.7.3)(bare-url@2.5.8):
+  blind-relay@1.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
-      bare-events: 2.9.2
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
       bits-to-bytes: 1.3.0
       compact-encoding: 3.7.0
       compact-encoding-bitfield: 1.1.0
       protomux: 3.13.1
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      streamx: 2.28.1
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -7021,20 +8184,20 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  dht-rpc@6.28.0(bare-buffer@3.7.3)(bare-url@2.5.8):
+  dht-rpc@6.28.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8):
     dependencies:
       adaptive-timeout: 1.0.1
       b4a: 1.9.0
-      bare-events: 2.9.2
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
       compact-encoding: 3.7.0
       compact-encoding-net: 1.3.0
       fast-fifo: 1.3.2
-      kademlia-routing-table: 1.0.6
+      kademlia-routing-table: 1.0.6(bare-abort-controller@1.1.3)
       nat-sampler: 1.0.1
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      streamx: 2.28.1
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
       time-ordered-set: 2.0.1
-      udx-native: 1.22.1(bare-url@2.5.8)
+      udx-native: 1.22.1(bare-abort-controller@1.1.3)(bare-url@2.5.8)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -7233,9 +8396,9 @@ snapshots:
 
   esutils@2.0.3: {}
 
-  events-universal@1.0.1:
+  events-universal@1.0.1(bare-abort-controller@1.1.3):
     dependencies:
-      bare-events: 2.9.2
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
     transitivePeerDependencies:
       - bare-abort-controller
 
@@ -7396,11 +8559,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  hypercore-crypto@3.7.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8):
+  hypercore-crypto@3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
       compact-encoding: 3.7.0
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -7416,34 +8579,34 @@ snapshots:
     transitivePeerDependencies:
       - react-native-b4a
 
-  hyperdht-address@1.1.1(bare-buffer@3.7.3):
+  hyperdht-address@1.1.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
     dependencies:
       compact-encoding: 3.7.0
-      hyperschema: 1.26.2(bare-buffer@3.7.3)
+      hyperschema: 1.26.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
 
-  hyperdht@6.36.0(bare-buffer@3.7.3)(bare-url@2.5.8):
+  hyperdht@6.36.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8):
     dependencies:
-      '@hyperswarm/secret-stream': 6.9.2(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      '@hyperswarm/secret-stream': 6.9.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       b4a: 1.9.0
-      bare-events: 2.9.2
-      blind-relay: 1.6.1(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      blind-relay: 1.6.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
       bogon: 1.3.0
       compact-encoding: 3.7.0
-      dht-rpc: 6.28.0(bare-buffer@3.7.3)(bare-url@2.5.8)
-      hypercore-crypto: 3.7.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      dht-rpc: 6.28.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
+      hypercore-crypto: 3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       hypercore-id-encoding: 1.3.0
-      hyperdht-address: 1.1.1(bare-buffer@3.7.3)
-      noise-curve-ed: 2.1.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      noise-handshake: 4.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      hyperdht-address: 1.1.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
+      noise-curve-ed: 2.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      noise-handshake: 4.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
       record-cache: 1.2.0
       safety-catch: 1.0.3
       signal-promise: 1.0.3
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
-      streamx: 2.28.1
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
       unslab: 1.3.1
       xache: 1.3.0
     transitivePeerDependencies:
@@ -7453,9 +8616,9 @@ snapshots:
       - react-native-b4a
       - sodium-javascript
 
-  hyperschema@1.26.2(bare-buffer@3.7.3):
+  hyperschema@1.26.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3):
     dependencies:
-      bare-fs: 4.8.4(bare-buffer@3.7.3)
+      bare-fs: 4.8.4(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)
       compact-encoding: 3.7.0
       generate-object-property: 2.0.0
       generate-string: 1.0.1
@@ -7464,14 +8627,14 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  hyperswarm@4.17.2(bare-buffer@3.7.3)(bare-url@2.5.8):
+  hyperswarm@4.17.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
-      bare-events: 2.9.2
-      hyperdht: 6.36.0(bare-buffer@3.7.3)(bare-url@2.5.8)
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
+      hyperdht: 6.36.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
       safety-catch: 1.0.3
       shuffled-priority-queue: 2.1.0
-      streamx: 2.28.1
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
       unslab: 1.3.1
     transitivePeerDependencies:
       - bare-abort-controller
@@ -7535,9 +8698,9 @@ snapshots:
       readable-stream: 2.3.8
       setimmediate: 1.0.5
 
-  kademlia-routing-table@1.0.6:
+  kademlia-routing-table@1.0.6(bare-abort-controller@1.1.3):
     dependencies:
-      bare-events: 2.9.2
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
     transitivePeerDependencies:
       - bare-abort-controller
 
@@ -8049,11 +9212,11 @@ snapshots:
 
   node-forge@1.4.4: {}
 
-  noise-curve-ed@2.1.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8):
+  noise-curve-ed@2.1.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
       nanoassert: 2.0.0
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -8062,11 +9225,11 @@ snapshots:
       - react-native-b4a
       - sodium-javascript
 
-  noise-handshake@4.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8):
+  noise-handshake@4.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
       nanoassert: 2.0.0
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -8123,6 +9286,8 @@ snapshots:
   pako@1.0.11: {}
 
   papaparse@5.7.1: {}
+
+  paparam@1.15.0: {}
 
   path-browserify@1.0.1: {}
 
@@ -8327,6 +9492,13 @@ snapshots:
     transitivePeerDependencies:
       - bare-url
 
+  require-asset@1.2.4(bare-url@2.5.8):
+    dependencies:
+      bare-module-resolve: 1.12.6(bare-url@2.5.8)
+    transitivePeerDependencies:
+      - bare-url
+    optional: true
+
   resolve-from@5.0.0: {}
 
   rmapi-js@14.4.3:
@@ -8449,9 +9621,9 @@ snapshots:
       mrmime: 2.0.1
       totalist: 3.0.1
 
-  sodium-native@5.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8):
+  sodium-native@5.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
     dependencies:
-      bare-assert: 1.3.0(bare-buffer@3.7.3)(bare-events@2.9.2)
+      bare-assert: 1.3.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))
       require-addon: 1.3.0(bare-url@2.5.8)
       which-runtime: 1.4.0
     transitivePeerDependencies:
@@ -8461,10 +9633,10 @@ snapshots:
       - bare-url
       - react-native-b4a
 
-  sodium-secretstream@1.2.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8):
+  sodium-secretstream@1.2.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
-      sodium-universal: 5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      sodium-universal: 5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -8473,9 +9645,9 @@ snapshots:
       - react-native-b4a
       - sodium-javascript
 
-  sodium-universal@5.0.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8):
+  sodium-universal@5.0.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8):
     dependencies:
-      sodium-native: 5.2.1(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)
+      sodium-native: 5.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -8487,9 +9659,9 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  streamx@2.28.1:
+  streamx@2.28.1(bare-abort-controller@1.1.3):
     dependencies:
-      events-universal: 1.0.1
+      events-universal: 1.0.1(bare-abort-controller@1.1.3)
       fast-fifo: 1.3.2
       text-decoder: 1.2.7
     transitivePeerDependencies:
@@ -8519,9 +9691,9 @@ snapshots:
       has-flag: 4.0.0
     optional: true
 
-  teex@1.0.1:
+  teex@1.0.1(bare-abort-controller@1.1.3):
     dependencies:
-      streamx: 2.28.1
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
@@ -8643,12 +9815,12 @@ snapshots:
 
   uc.micro@2.1.0: {}
 
-  udx-native@1.22.1(bare-url@2.5.8):
+  udx-native@1.22.1(bare-abort-controller@1.1.3)(bare-url@2.5.8):
     dependencies:
       b4a: 1.9.0
-      bare-events: 2.9.2
+      bare-events: 2.9.2(bare-abort-controller@1.1.3)
       require-addon: 1.3.0(bare-url@2.5.8)
-      streamx: 2.28.1
+      streamx: 2.28.1(bare-abort-controller@1.1.3)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-url

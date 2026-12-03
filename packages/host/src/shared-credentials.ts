@@ -7,6 +7,7 @@
 //   keep it in step as it changes (a new key given here is sealed again).
 // - Off: taken out of the store; your other computers forget it (those that took it from there), this one keeps it.
 // - Taking out what a component has removed (a key removed here) is done for you: it is taken out of the store too.
+// - Tokens for online copies' sites (0285) travel as a key that always may: they are no component's, so by their site.
 // - A computer that has no sealing key, where the store already holds credentials sealed by another of yours, offers
 //   none: a new key here could not open theirs, nor they its. Taking your identity from that computer again (Copy
 //   identity) brings the key.
@@ -19,6 +20,7 @@ import { personDevices } from './devices.js';
 import { refs } from './references-service.js';
 import { ensureSealKey, readSealKey, seal, unseal } from './sealing.js';
 import { voiceKeys } from './voices-service.js';
+import { onlineLogins, shownSite } from './online-logins.js';
 
 /** Your settings' store, as far as credentials go (the hub's YouKeeper). */
 export interface CredentialStore {
@@ -26,7 +28,7 @@ export interface CredentialStore {
   changeSealed(change: { sealed?: Record<string, string | null>; travel?: Record<string, boolean> }): Promise<void>;
 }
 
-export type Kind = 'references' | 'devices' | 'voices';
+export type Kind = 'references' | 'devices' | 'voices' | 'online';
 type Component = ReferenceSource | Device | VoiceSource;
 
 /** How a credential stands for sharing, as Settings shows it beside it. */
@@ -46,13 +48,16 @@ const isTravelled = (v: unknown): v is { credential: string; account: { name: st
   !!v && typeof v === 'object' && typeof (v as { credential?: unknown }).credential === 'string' && !!(v as { account?: unknown }).account && typeof (v as { account: { name?: unknown } }).account.name === 'string';
 
 const storeOf = (host: Host): CredentialStore | null => host.options.youCredentials?.() ?? null;
-const componentOf = (host: Host, kind: Kind, id: string): Component | undefined =>
-  (kind === 'references' ? host.referenceSources.get(id) : kind === 'voices' ? host.voiceSources.get(id) : host.devices.get(id));
-const travelsOf = (c: Component | undefined): boolean | 'if-allowed' => (c?.travels === true || c?.travels === 'if-allowed' ? c.travels : false);
+/** What a credential is for, as sharing asks it: its component; a site's token (0285), as one that always travels. */
+type Holder = Pick<Component, 'id' | 'label' | 'travels'>;
+const componentOf = (host: Host, kind: Kind, id: string): Holder | undefined =>
+  (kind === 'online' ? { id, label: shownSite(id), travels: true } : kind === 'references' ? host.referenceSources.get(id) : kind === 'voices' ? host.voiceSources.get(id) : host.devices.get(id));
+const travelsOf = (c: Holder | undefined): boolean | 'if-allowed' => (c?.travels === true || c?.travels === 'if-allowed' ? c.travels : false);
 
 /** What is kept on this computer for a credential, of either kind. */
 async function localOf(host: Host, kind: Kind, id: string): Promise<{ credential: string; account: { name: string }; fromStore?: boolean } | null> {
   if (kind === 'voices') return voiceKeys().read(id);
+  if (kind === 'online') return onlineLogins().read(id);
   return kind === 'references' ? refs(host).credential(id) : personDevices((m) => host.log(m), () => host.shown).paired(id);
 }
 
@@ -119,10 +124,14 @@ export async function takeShared(host: Host): Promise<void> {
   if (!store) return;
   const key = await readSealKey();
   const people = personDevices((m) => host.log(m), () => host.shown);
-  const each: [Kind, Component][] = [
+  const logins = onlineLogins();
+  // Sites' tokens by what is shared and what is kept here: no component names them.
+  const sites = new Set([...Object.keys(store.sealed).filter((n) => n.startsWith('online/')).map((n) => n.slice('online/'.length)), ...(await logins.ids())]);
+  const each: [Kind, Holder][] = [
     ...[...host.referenceSources.values()].map((s) => ['references', s] as [Kind, ReferenceSource]),
     ...[...host.devices.values()].map((d) => ['devices', d] as [Kind, Device]),
     ...[...host.voiceSources.values()].filter((v) => v.credential).map((v) => ['voices', v] as [Kind, VoiceSource]),
+    ...[...sites].map((site) => ['online', componentOf(host, 'online', site)!] as [Kind, Holder]),
   ];
   const voices = voiceKeys();
   for (const [kind, c] of each) {
@@ -137,6 +146,7 @@ export async function takeShared(host: Host): Promise<void> {
         if (local?.fromStore) {
           if (kind === 'references') await refs(host).disconnect(c.id);
           else if (kind === 'voices') await voices.remove(c.id);
+          else if (kind === 'online') await logins.remove(c.id);
           else await people.unpair(c.id);
           host.log(`${c.label}: taken off this computer, as it was off your others`);
         }
@@ -151,6 +161,7 @@ export async function takeShared(host: Host): Promise<void> {
       if (local && local.credential === v.credential) continue;
       if (kind === 'references') await refs(host).adopt(c.id, v as Parameters<ReturnType<typeof refs>['adopt']>[1]);
       else if (kind === 'voices') await voices.keep(c.id, { credential: v.credential, account: { name: v.account.name }, fromStore: true });
+      else if (kind === 'online') await logins.keep(c.id, { credential: v.credential, account: { name: v.account.name }, fromStore: true });
       else await people.adopt(c as Device, v as Parameters<typeof people.adopt>[1]);
       host.log(`${c.label}: taken from your other computers`);
     } catch (e) {

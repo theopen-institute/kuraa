@@ -260,10 +260,10 @@ describe('a hub’s settings', () => {
       const { h } = await ownHub();
       const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { path: string } };
       const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown>; git: { libgit2: boolean; inUse: string } };
-      expect(view.git).toMatchObject({ libgit2: true, inUse: expect.stringContaining('the git program beside it') });
+      expect(view.git).toMatchObject({ libgit2: true, inUse: expect.stringMatching(/^libgit2, the git program \S+ beside it,/) });
       expect(hasGitProgram(repositoryAt(made.workspace.path))).toBe(true);
       const saved = (await (await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, gitProgram: false }) })).json()) as { git: { inUse: string } };
-      expect(saved.git.inUse).toMatch(/^libgit2, alone,/);
+      expect(saved.git.inUse).toMatch(/^libgit2, alone \(as set\),/);
       expect(hasGitProgram(repositoryAt(made.workspace.path))).toBe(false);
       // The workspace reopened on it still keeps versions.
       expect((await call(h, '/w/notes/api/files', { method: 'POST', body: JSON.stringify({ path: 'a.md', content: '# A\n' }) })).ok).toBe(true);

@@ -162,6 +162,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   const unlock = await lockFolder(data);
   const signing = await serverKey(data);
   const key = signing.publicKey.toString('hex');
+  // Where its web side will be, said to the members (0268: where its pages published are).
+  let webAt: string | undefined;
+  try {
+    webAt = o.web ? webOrigin(o.web, o.web.port ?? (o.web.behindProxy ? WEB_PROXIED_PORT : 443)) : undefined;
+  } catch {
+    webAt = undefined;
+  }
   const peers: PeerOptions = Object.fromEntries(Object.entries({
     signing,
     person: null,
@@ -175,6 +182,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     peerPort: o.peerPort ?? PEER_PORT,
     dhtPort: o.dhtPort ?? PEER_PORT,
     serveDht: o.serveDht,
+    webOrigin: webAt,
     bootstrap: o.bootstrap,
     relays: o.relays,
   }).filter(([, v]) => v !== undefined));

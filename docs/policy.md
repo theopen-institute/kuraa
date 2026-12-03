@@ -29,6 +29,8 @@ person's, whatever vouches for it).
 | `space` | a space's audience | anyone in the workspace who is in that audience (to make it: with a `nonce`, only where the space's ID is the hash of the workspace, its maker and the nonce; once a space was made so, never again without one: 0121); whoever made it, or the owner (to change it; [0110](decisions/0110-the-owner-reads-everything.md)) |
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
 | `rules` | the version of these rules the workspace is judged by (13; none: 12) | the owner ([0121](decisions/0121-server-review.md)) |
+| `publish` | a page published for anyone with its link ([0268](decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | under rules 16: whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
+| `unpublish` | a page is taken away, its ID for good: a `publish` of it at the same time does not bring it back | under rules 16: whoever may publish its file |
 
 Operations made before [0078](decisions/0078-restrictive-wins.md) are no longer read
 ([0163](decisions/0163-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
@@ -139,6 +141,10 @@ What rules 14 adds ([0174](decisions/0174-keys-a-server-holds-change-no-one.md))
 server change nothing about the workspace (step 1), beyond what their own `held` records had.
 Judged, as a revoked key's cutoff is, by an operation's place in the history, so an operation made
 after a mark is in no mark's past whatever parents its maker chose.
+
+What rules 16 adds ([0268](decisions/0268-pages-published-from-a-server.md)): `publish` and
+`unpublish`, which count for nothing before it. (No rules 15: a device on protocol 15 would sync with a
+workspace on rules 15 without reading either; 16 keeps it out until it is updated.)
 
 ## What always holds
 

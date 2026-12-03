@@ -44,6 +44,8 @@ export interface JoinOptions {
   publicAddress?: string;
   dhtPort?: number;
   serveDht?: boolean;
+  /** A server's web side (0268): where its pages published are, said to the members once it is in. */
+  webOrigin?: string;
   /** How long to look for a device to let this one in. Default 2 minutes. */
   timeoutMs?: number;
   log?: (m: string) => void;
@@ -110,7 +112,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, vouched: o.vouched, heldByServer: o.heldByServer, present: o.present, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, vouched: o.vouched, heldByServer: o.heldByServer, present: o.present, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);

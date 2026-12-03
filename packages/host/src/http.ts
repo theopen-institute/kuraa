@@ -1054,6 +1054,25 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.setAudience(path, audience));
     send(res, 200, await peers.access(path));
   }),
+  // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
+  route('GET', '/api/publications', async ({ host, res, q }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+    send(res, 200, await peers.publications(host.relPath(query(PathIn, q).path)));
+  }),
+  route('POST', '/api/publications', async ({ host, req, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+    const b = await readChecked(req, body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
+    const path = host.relPath(b.path);
+    send(res, 200, await allowed(() => peers.publish(path, b.update)));
+  }),
+  route('DELETE', '/api/publications', async ({ host, res, q }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+    const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }), q);
+    send(res, 200, await allowed(() => peers.unpublish(host.relPath(path), id)));
+  }),
   route('GET', '/api/rules', async ({ host, res }) => {
     send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });
   }),

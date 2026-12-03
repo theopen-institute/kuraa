@@ -75,7 +75,7 @@ export class Announcing {
       if (!this.ctx.joining()) {
         // The owner's device: the workspace judged by the rules this build knows (0121), where it is not yet.
         if (await this.ctx.identity.adoptRules(await this.ctx.signingKeyNow()).catch(() => false)) {
-          this.ctx.log('peers: this workspace is judged by the rules of kuraa’s policy 13 from now on (0121)');
+          this.ctx.log('peers: this workspace is judged by the latest rules of kuraa’s policy from now on (0121)');
           void this.ctx.membersChanged().catch((e: Error) => this.ctx.logUnlessClosing(e));
         }
         // A link from before that has expired since (its grant counts without anyone letting its holder in): unlinked.

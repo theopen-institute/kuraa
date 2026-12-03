@@ -53,6 +53,7 @@ import HistoryPanel from './HistoryPanel.vue';
 import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
+import PublishDialog from './PublishDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
@@ -133,6 +134,12 @@ function openPermissions(p: string) {
   const f = files.value.find((x) => x.path === p);
   const name = p === '' ? S.permissions.everything : p.endsWith('/') ? p.slice(0, -1).split('/').pop()! : (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1);
   permissionsFor.value = { path: p, name };
+}
+/** A document's pages published, open (0268): its path, and what it is called. */
+const publishFor = shallowRef<{ path: string; name: string } | null>(null);
+function openPublish(p: string) {
+  const f = files.value.find((x) => x.path === p);
+  publishFor.value = { path: p, name: (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1) };
 }
 
 const historyOpen = ref(false);
@@ -669,6 +676,7 @@ watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { i
 // to it, goes, rather than act on this one.
 watch(() => api.value.baseUrl, () => {
   permissionsFor.value = null;
+  publishFor.value = null;
   inviting.value = null;
 });
 
@@ -1098,10 +1106,12 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"
+      @publish="openPublish(path!)"
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
     <ReleaseNotesDialog v-if="releaseNotes" v-bind="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
+    <PublishDialog v-if="publishFor" :api="api" :path="publishFor.path" :name="publishFor.name" @close="publishFor = null" @done="(what) => (notice = { kind: 'info', text: what })" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog

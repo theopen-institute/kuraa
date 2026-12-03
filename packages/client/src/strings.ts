@@ -729,6 +729,30 @@ export const S = {
     everything: 'everything in the workspace',
   },
 
+  /** Pages published (0268): the Publish dialog, from the document's ⋯ menu. */
+  publish: {
+    menu: 'Publish…',
+    title: (name: string) => `Publish ${name}`,
+    about: 'A page of this document, as it is now, for anyone with its link: no account, no app. It stays as it is until you update it.',
+    fromSpace: 'Anyone with the link can read this page, people in the workspace who cannot read this file too.',
+    publish: 'Publish',
+    published: 'Published',
+    asOf: (when: string, by: string) => `Shows the document as it was ${when}, published by ${by}.`,
+    upToDate: 'It shows the document as it is now.',
+    behind: (n: number) => (n === 1 ? 'The document has changed once since.' : n > 1 ? `The document has changed ${n >= 100 ? '100 or more' : n} times since.` : 'The document has changed since.'),
+    update: 'Update the published page',
+    unpublish: 'Unpublish',
+    unpublishSure: 'Unpublish this page? Its link will show nothing from now on, for good: publishing again makes a new link.',
+    copy: 'Copy link',
+    copied: 'Link copied.',
+    open: 'Open',
+    done: 'Done',
+    publishedNotice: 'Published. Anyone with the link can read it.',
+    updatedNotice: 'The published page shows the document as it is now.',
+    unpublishedNotice: 'Unpublished.',
+    notShared: 'Pages are published from a workspace shared through a server.',
+  },
+
   readers: {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),

@@ -42,7 +42,7 @@ function outcomes(log) {
   return found;
 }
 
-const list = json('run', 'list', '--workflow', 'Browsers', '--limit', String(runs), '--json', 'databaseId,attempt,headSha');
+const list = json('run', 'list', '--workflow', 'browsers.yml', '--limit', String(runs), '--json', 'databaseId,attempt,headSha');
 // Each attempt's jobs, then their logs, eight at a time.
 const jobs = list.flatMap((run) => Array.from({ length: run.attempt }, (_, i) => ({ run, attempt: i + 1 })))
   .flatMap(({ run, attempt }) => json('api', `repos/{owner}/{repo}/actions/runs/${run.databaseId}/attempts/${attempt}/jobs`).jobs

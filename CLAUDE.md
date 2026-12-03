@@ -71,7 +71,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
     rename the typechecker covers.
   - **No test run before a merge as a matter of course**, nor on merge-to-main's exit 2 or 3 unless
     a real question is left; not `pnpm test`, nor the branch's whole reach again.
-- **The whole suite is CI's, and it is obligatory there**: Check, Tauri and Browsers run every test
+- **The whole suite is CI's, and it is obligatory there**: the `CI:` workflows (Check, Tauri, Browsers) run every test
   on each push to `main` (and each pull request), and `pnpm release` releases only a commit on which
   all three passed. A change whose reach can't be told (the lockfile, a `package.json`'s
   dependencies, a tsconfig, the test configs, the specs' shared setup) is left to it too, unless

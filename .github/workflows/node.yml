@@ -2,7 +2,7 @@
 # apps/tauri/scripts/build-node.mjs, English-only ICU, nothing the hub does not
 # use), on each platform the app ships on, and published as a release of its own
 # (node-v<version>-kuraa, not a version of Kuraa: release.yml looks only at v* tags),
-# with each archive's checksum. Run by hand (Actions › Node › Run workflow) when
+# with each archive's checksum. Run by hand (Actions › Dependency: Node › Run workflow) when
 # fetch-node.mjs's NODE_VERSION changes; then pin the checksums the release lists
 # in fetch-node.mjs's SLIM (with SLIM.version), and the app carries these;
 # until then it carries nodejs.org's.
@@ -15,7 +15,7 @@
 # rebuild a number: the release is node-v<version>-kuraa.<number>, and
 # fetch-node.mjs's SLIM.rebuild names it. It is a pre-release, never the latest:
 # servers and the apps ask GitHub for the latest release to update from (0136).
-name: Node
+name: "Dependency: Node"
 
 on:
   workflow_dispatch:

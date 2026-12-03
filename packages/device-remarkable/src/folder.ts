@@ -22,7 +22,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crdtKey, GenerationError, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
 import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa/run-kit';
-import { blankScene, editedPage, KURAA_AUTHOR } from './edit.js';
+import { blankScene, editedPage, KURAA_AUTHOR, pageForm } from './edit.js';
 import { placeInk } from './place.js';
 import { DPI, hexOf, inkMarks, strokesOf } from './ink.js';
 
@@ -45,6 +45,52 @@ export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' |
  * write). Given to `edit` alone.
  */
 export type PageWriter = Pick<Remarkable, 'putRmPages' | 'updateDocument'> & { raw: Pick<Remarkable['raw'], 'getEntries' | 'getHash'> };
+
+/** A page as a document's `.content` lists it: its id, the PDF's page it shows (none for a page added on the tablet). */
+export interface ContentPage { id: string; redir?: { value: number }; template?: { value: string }; deleted?: { value: number } }
+
+/** A document's `.content`, as far as its pages go: either layout. */
+export interface PagedContent {
+  fileType?: unknown;
+  /** The tablet's own layout (`formatVersion` 2): each page with its PDF page, template, and whether deleted. */
+  cPages?: { pages?: ContentPage[]; uuids?: { first: string; second: number }[] } & Record<string, unknown>;
+  /** The older layout (`formatVersion` 1), as a PDF sent by rmapi-js has it until the tablet writes its `.content` again: page ids in order… */
+  pages?: unknown;
+  /** …and the PDF's page each shows, −1 for a page added on the tablet. */
+  redirectionPageMap?: unknown;
+}
+
+/**
+ * A document's pages in order, deleted ones left out, from either layout of its `.content`. In the older one a PDF's
+ * pages are its own in order where it gives no map; a notebook's pages show none.
+ */
+export function pagesOf(content: PagedContent): ContentPage[] {
+  if (content.cPages?.pages) return content.cPages.pages.filter((p) => !p.deleted?.value);
+  if (!Array.isArray(content.pages)) return [];
+  const map = Array.isArray(content.redirectionPageMap) ? content.redirectionPageMap : null;
+  const document = content.fileType === 'pdf' || content.fileType === 'epub';
+  return content.pages.flatMap((id, i): ContentPage[] => {
+    if (typeof id !== 'string') return [];
+    const to = map ? map[i] : document ? i : undefined;
+    return [{ id, ...(typeof to === 'number' && to >= 0 ? { redir: { value: to } } : {}) }];
+  });
+}
+
+/**
+ * The authors a document's pages name (the older layout keeps them there alone), as `.content`'s `cPages.uuids` gives
+ * them: each UUID in `.content`'s form (`pageForm` turns it either way), with its number.
+ */
+function pageAuthors(files: Map<string, { version: number }>): { first: string; second: number }[] {
+  const out = new Map<number, string>();
+  for (const f of files.values()) {
+    if (f.version !== 6) continue;
+    for (const b of (f as RmScene).blocks) {
+      if (b.type !== 'authorIds') continue;
+      for (const [n, uuid] of b.authors) if (!out.has(n)) out.set(n, pageForm(uuid));
+    }
+  }
+  return [...out].map(([second, first]) => ({ first, second }));
+}
 
 /** How many copies of a page, as it was before Kuraa wrote to it, are kept on this computer. */
 const KEPT_BEFORE = 5;
@@ -259,11 +305,10 @@ export class KuraaFolder {
   async marks(item: SentItem, textOf?: (read: () => Promise<Uint8Array>) => Promise<PdfPage[] | null>): Promise<MarkedPage[]> {
     const doc = await this.reachable(item);
     const ref = { id: doc.id, hash: doc.version };
-    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; redir?: { value: number }; deleted?: { value: number } }[] } };
+    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
     const out: MarkedPage[] = [];
-    for (const p of content.cPages?.pages ?? []) {
-      if (p.deleted?.value) continue;
+    for (const p of pagesOf(content)) {
       const page = pages.get(p.id);
       if (!page || page.version !== 6) continue;
       const fragments: { id: string; text: string; colour: string; start?: number; length: number; rects: Rect[] }[] = [];
@@ -327,15 +372,15 @@ export class KuraaFolder {
     const e = items.find((x) => x.id === item.id && !x.folder);
     if (!e || !alive(items)(e)) throw new Error(`${item.name} is no longer in your reMarkable’s library.`);
     const ref = { id: e.id, hash: e.hash };
-    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     if (content.fileType === 'pdf' || content.fileType === 'epub') throw new Error(`${item.name} is not a notebook.`);
     return this.scenes(ref, e.name, content);
   }
 
   /** A notebook's pages in order, each its page file's scene (null for a page with none). */
-  private async scenes(ref: { id: string; hash: string }, name: string, content: { cPages?: { pages?: { id: string; deleted?: { value: number } }[] } }): Promise<(RmScene | null)[]> {
+  private async scenes(ref: { id: string; hash: string }, name: string, content: PagedContent): Promise<(RmScene | null)[]> {
     const pages = await within(this.limits.callMs, `with the pages of ${name}`, this.cloud.getRmPages(ref));
-    return (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+    return pagesOf(content).map((p) => {
       const page = pages.get(p.id);
       return page && page.version === 6 ? page : null;
     });
@@ -360,7 +405,7 @@ export class KuraaFolder {
     const item = items.find((x) => x.id === id && !x.folder);
     if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
     const ref = { id: item.id, hash: item.hash };
-    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     if (content.fileType === 'pdf') return { name: item.name, format: 'pdf', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getPdf(ref)) };
     if (content.fileType === 'epub') return { name: item.name, format: 'epub', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getEpub(ref)) };
     return { name: item.name, format: 'notebook', pages: notebookBlocks(await this.scenes(ref, item.name, content)) };
@@ -375,13 +420,10 @@ export class KuraaFolder {
     const item = items.find((x) => x.id === id && !x.folder);
     if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
     const ref = { id: item.id, hash: item.hash };
-    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as {
-      fileType?: unknown;
-      cPages?: { pages?: { id: string; redir?: { value: number }; template?: { value: string }; deleted?: { value: number } }[] };
-    };
+    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     const format = content.fileType === 'pdf' || content.fileType === 'epub' ? content.fileType : 'notebook';
     const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
-    const pages = (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+    const pages = pagesOf(content).map((p) => {
       const info = { id: p.id, pdfPage: format !== 'notebook' && typeof p.redir?.value === 'number' ? p.redir.value : null, template: p.template?.value || null };
       const scene = files.get(p.id);
       return scene && scene.version === 6 ? drawnPage(scene, info) : blankPage(info);
@@ -401,20 +443,22 @@ export class KuraaFolder {
       const item = items.find((x) => x.id === id && !x.folder);
       if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
       let ref: ItemRef = { id: item.id, hash: item.hash };
-      const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as {
-        cPages?: { pages?: { id: string; deleted?: { value: number } }[]; uuids?: { first: string; second: number }[] } & Record<string, unknown>;
-      };
-      const pages = new Set((content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => p.id));
+      const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
+      // The older layout (as a PDF rmapi-js sent keeps it, the tablet too once it has marked it): no authors in its
+      // `.content`, each page naming its own; Kuraa named in the pages alone, the `.content` left as it is.
+      const older = !content.cPages && Array.isArray(content.pages);
+      const pages = new Set(pagesOf(content).map((p) => p.id));
       const byPage = new Map<string, PageEdit[]>();
       for (const e of edits) {
         if (!pages.has(e.page)) throw new Error('That page is no longer in the document on your reMarkable.');
         byPage.set(e.page, [...(byPage.get(e.page) ?? []), e]);
       }
-      // Kuraa's number among the document's authors: its own where it has one, else the next.
-      const uuids = content.cPages?.uuids ?? [];
+      const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
+      // Kuraa's number among the document's authors: its own where it has one, else the next. In the older layout, as
+      // its pages name them: the one a page gives Kuraa, else one above every page's.
+      const uuids = older ? pageAuthors(files) : content.cPages?.uuids ?? [];
       const known = uuids.find((u) => u.first === KURAA_AUTHOR);
       const author = known?.second ?? Math.max(1, ...uuids.map((u) => u.second)) + 1;
-      const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
       const skeleton = [...files.values()].find((f): f is RmScene => f.version === 6)?.blocks ?? null;
       const written = new Map<string, RmScene>();
       const added: string[] = [];
@@ -428,7 +472,7 @@ export class KuraaFolder {
       }
       await this.keepBefore(ref, [...byPage.keys()], writer);
       try {
-        if (!known) ref = await within(this.limits.callMs, `with ${item.name}`, writer.updateDocument(ref, { cPages: { ...content.cPages, uuids: [...uuids, { first: KURAA_AUTHOR, second: author }] } } as never, true));
+        if (!known && !older) ref = await within(this.limits.callMs, `with ${item.name}`, writer.updateDocument(ref, { cPages: { ...content.cPages, uuids: [...uuids, { first: KURAA_AUTHOR, second: author }] } } as never, true));
         ref = await within(this.limits.callMs, `when writing to ${item.name}`, writer.putRmPages(ref, written, true));
         // In the order the edits were given: each page's strokes and highlights in its turn, as they were given.
         const adds = (e: PageEdit) => e.kind === 'stroke' || e.kind === 'highlight';

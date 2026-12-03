@@ -2,7 +2,7 @@
 # request, and on a release candidate (candidate/v<version>, 0237, 0272), its
 # release commit too (pnpm release pushes it there, 0228). A release runs them here only: the Release workflow starts once
 # this passes on a commit with a version tag (release.yml).
-name: Check
+name: "CI: Check"
 
 on:
   push:

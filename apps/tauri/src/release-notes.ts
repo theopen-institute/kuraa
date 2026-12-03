@@ -18,3 +18,19 @@ md.renderer.rules.image = (tokens, i) => md.utils.escapeHtml(tokens[i]!.content)
 export function releaseNotesHtml(text: string): string {
   return md.render(text.slice(0, NOTES_MAX));
 }
+
+/**
+ * Several releases' notes (0296), newest first, as HTML to show: each under its version, a link to its page where it
+ * has an https one. One release's alone are as releaseNotesHtml has them.
+ */
+export function releasesHtml(releases: { version: string; notes?: string | null; text: string }[], heading: (version: string) => string): string {
+  if (releases.length === 1) return releaseNotesHtml(releases[0]!.text);
+  const esc = md.utils.escapeHtml;
+  return releases
+    .map((r) => {
+      const name = esc(heading(r.version));
+      const title = r.notes && /^https:\/\//i.test(r.notes) ? `<a href="${esc(r.notes)}">${name}</a>` : name;
+      return `<section class="release"><h2 class="version">${title}</h2>\n${releaseNotesHtml(r.text)}</section>\n`;
+    })
+    .join('');
+}

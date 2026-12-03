@@ -85,6 +85,8 @@ const props = defineProps<{
   active?: boolean;
   /** Where the person was in it when it was last shown here (0178: a tab shown again, or the page loaded again): put back once it is open. */
   place?: Place | null;
+  /** The tab it is shown in (0178), told with its place: as it goes, its pane may show another tab already. */
+  tab?: string | null;
 }>();
 const emit = defineEmits<{
   status: [status: EditorStatus];
@@ -116,8 +118,8 @@ const emit = defineEmits<{
   /** A feature's host half told its client halves something (0082). */
   featureMessage: [feature: string, message: Json, path: string | null];
   /** Where the person is in it (0178): as it is scrolled, and as it goes, for it to be put back when shown again. */
-  /** Where the person is in it, and which document (0192: a tab may show another by the time it is told). */
-  place: [place: Place, path: string];
+  /** Where the person is in it, which document and in which tab (0192: a tab may show another by the time it is told, and its pane another tab). */
+  place: [place: Place, path: string, tab: string | null];
 }>();
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
@@ -332,8 +334,14 @@ function restorePlace(v: EditorView, place: Place) {
   } catch { /* the document is shorter now, or the place is no longer one: the selection it opened with */ }
   // The focus goes back only if nothing else has taken it meanwhile (a dialog, a panel's field).
   const active = document.activeElement;
-  const free = !dialogOpen() && (!active || active === document.body || !!mount.value?.contains(active));
-  if (free && place.focus === 'title') {
+  // Shown by a click on its tab, it has the focus, where it was (as in other editors with tabs): the tab took the focus
+  // as it was clicked, so the place told as the document went says none, and a selection without the focus is not
+  // drawn. Not when the tabs are gone through by the keyboard (the tab focused so is :focus-visible): it stays there.
+  const tabClicked = !!active && active.getAttribute('role') === 'tab' && !active.matches(':focus-visible')
+    && !!mount.value && active.closest('[data-group]') === mount.value.closest('[data-group]');
+  const free = !dialogOpen() && (!active || active === document.body || tabClicked || !!mount.value?.contains(active));
+  const focus = place.focus ?? (tabClicked ? 'text' : null);
+  if (free && focus === 'title') {
     const title = titleOf();
     if (title) {
       title.focus();
@@ -354,7 +362,7 @@ function restorePlace(v: EditorView, place: Place) {
         window.getSelection()?.setBaseAndExtent(a[0], a[1], h[0], h[1]);
       }
     } else v.focus();
-  } else if (free && place.focus === 'text') v.focus();
+  } else if (free && focus === 'text') v.focus();
   if (scroller.value) scroller.value.scrollTop = place.scroll;
 }
 
@@ -683,7 +691,7 @@ let placeTimer: ReturnType<typeof setTimeout> | undefined;
 function tellPlace() {
   clearTimeout(placeTimer);
   const p = placeNow();
-  if (p) emit('place', p, props.path);
+  if (p) emit('place', p, props.path, props.tab ?? null);
 }
 /** Where the person is, told now (as its file is renamed: 0178); not while it is still opening, as it goes. */
 function tellPlaceNow() {

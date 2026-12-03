@@ -91,13 +91,18 @@ class CodeView implements NodeView {
       this.label = Object.assign(document.createElement('span'), { className: 'code-node-label', textContent: h.prefix });
       header.append(this.label);
     }
+    // At the header's right: a chunk's run controls, then Copy, which every block has.
+    const tools = document.createElement('span');
+    tools.className = 'code-node-tools';
     if (hint.run && ctx.runner) {
       this.runner = ctx.runner;
       this.actions = document.createElement('span');
       this.actions.className = 'chunk-actions';
-      header.append(this.actions);
+      tools.append(this.actions);
     }
-    if (header.childNodes.length) this.dom.append(header);
+    tools.append(this.copyButton());
+    header.append(tools);
+    this.dom.append(header);
 
     const language = languageSupport(hint.language ?? (hint.languageAttr ? String(node.attrs[hint.languageAttr] ?? '') : undefined));
     this.cm = new CMView({
@@ -260,6 +265,27 @@ class CodeView implements NodeView {
       e.preventDefault();
       onClick();
     });
+    return b;
+  }
+
+  /** Copy: the block's code, all of it, onto the clipboard; where there is no clipboard, the code selected, to copy by hand. */
+  private copyButton(): HTMLButtonElement {
+    let reset: ReturnType<typeof setTimeout> | null = null;
+    const b = this.button(S.common.copy, S.code.copyTitle, () => {
+      const text = this.cm.state.doc.toString();
+      navigator.clipboard.writeText(text).then(
+        () => {
+          b.textContent = S.common.copied;
+          if (reset) clearTimeout(reset);
+          reset = setTimeout(() => (b.textContent = S.common.copy), 1500);
+        },
+        () => {
+          this.cm.focus();
+          this.cm.dispatch({ selection: { anchor: 0, head: text.length } });
+        },
+      );
+    }, 'copy');
+    b.dataset.testid = 'code-copy';
     return b;
   }
 

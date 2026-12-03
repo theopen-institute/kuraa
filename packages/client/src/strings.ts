@@ -1169,6 +1169,7 @@ export const S = {
     run: '▶ Run',
     runTitle: `Run this chunk (${keyLabel('Mod-Shift-Enter')}). ${keyLabel('Mod-Enter')} runs the current line or selection.`,
     cannotRun: 'Code cannot run here now.',
+    copyTitle: 'Copy all of this code',
     stop: 'Stop',
     stopTitle: 'Interrupt R, and drop queued runs',
     queued: 'Queued…',

@@ -13,7 +13,7 @@
 //                POST split {path,title,text}  the new document a split makes, after the one split
 //                POST text {folder}         a folder given a text of its own, titled by its name
 import { defineFeature, orderFileOf, parseOrder, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import { byShownName, inOrder } from '@kuraa/files/contract';
+import { arranged, byShownName, draftNames } from '@kuraa/files/contract';
 import { pathForTitle } from '@kuraa/kernel';
 import { folderTextName, placeAfter } from './contract.js';
 import { S } from './strings.js';
@@ -66,9 +66,9 @@ export async function shownNames(ctx: FeatureContext, folder: string, paths: rea
   }
   const own = folder ? folderTextName([...files.map((f) => nameOf(f.path))]) : null;
   files.sort(byShownName);
-  const byName = [...[...folders].sort((a, b) => a.localeCompare(b)), ...files.map((f) => nameOf(f.path)).filter((n) => n !== own)].map((name) => ({ name }));
   const order = await ctx.read(orderFileOf(folder));
-  return inOrder(byName, order === null ? null : parseOrder(order)).map((c) => c.name);
+  const named = (names: string[]) => names.map((name) => ({ name }));
+  return arranged(named([...folders].sort((a, b) => a.localeCompare(b))), named(files.map((f) => nameOf(f.path)).filter((n) => n !== own)), draftNames(files), order === null ? null : parseOrder(order)).map((c) => c.name);
 }
 
 const str = (body: Json | undefined, key: string): string | null => {

@@ -20,11 +20,8 @@
 import { readFile } from 'node:fs/promises';
 import { runWorker } from './worker.js';
 
-/** What Node gives as globals and the glue uses, written inside the context (nothing of the host's). */
-const PRELUDE = String.raw`
-var __said = [];
-var console = { log: (...a) => __said.push(a.join(' ')), info: (...a) => __said.push(a.join(' ')), warn: (...a) => __said.push(a.join(' ')), error: (...a) => __said.push(a.join(' ')), debug() {} };
-var queueMicrotask = (f) => { Promise.resolve().then(f); };
+/** The glue's few uses of new Function, as functions made in advance (sealGlue puts __fixed in their place). */
+const FIXED = String.raw`
 var __FIXED = new Map([
   ['return 0', () => 0],
   ['return true', () => true],
@@ -37,6 +34,14 @@ var __fixed = (body, args) => {
   if (!f) throw new Error('refused: code from a string');
   return f;
 };
+`;
+
+/** What Node gives as globals and the glue uses, written inside the context (nothing of the host's). */
+const PRELUDE = String.raw`
+var __said = [];
+var console = { log: (...a) => __said.push(a.join(' ')), info: (...a) => __said.push(a.join(' ')), warn: (...a) => __said.push(a.join(' ')), error: (...a) => __said.push(a.join(' ')), debug() {} };
+var queueMicrotask = (f) => { Promise.resolve().then(f); };
+${FIXED}
 class TextEncoder {
   get encoding() { return 'utf-8'; }
   encode(s = '') {
@@ -170,6 +175,14 @@ export function codeOf(gluePath: string): Promise<string> {
     sealed = { path: gluePath, code };
   }
   return sealed.code;
+}
+
+/**
+ * The glue as a module for the render page (0300), whose policy lets nothing make code from strings: sealed as for the
+ * context (no new Function but the fixed few, no import.meta), its initSync and TypstCompilerBuilder exported.
+ */
+export async function pageGlueOf(gluePath: string): Promise<string> {
+  return `${FIXED}\n${sealGlue(await readFile(gluePath, 'utf8'))}\nexport { initSync, TypstCompilerBuilder };\n`;
 }
 
 /** Typst's diagnostics, in words: the messages its errors give. */

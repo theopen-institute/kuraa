@@ -57,7 +57,8 @@ export const FEATURE_API_VERSION = 4;
  * and `edit`, 0252; `systemSpeech()`, 0254; a dropped folder's files at their paths, `NavigationContext.addFiles`'s
  * `paths`, 0301); a feature's `acknowledges`. 4.1: a file named in its row (`NavigationContext.renameInPlace`, 0310).
  * 4.2: find's and the link bubble's (0313, 0316): `FeatureEditor.over` and `atCursor`, `FeatureEditorContext.openLink` and
- * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor.
+ * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor. Device data (0319):
+ * `HostFeature.deviceData` and `FeatureContext.deviceData`, a shelf of each device's own data shared with the others.
  */
 export const FEATURE_API_MINOR = 2;
 

@@ -1,6 +1,6 @@
 // One connection to another device, split into channels (protomux): control
 // messages (JSON), rooms (their changes as bytes), components' device data as it happens
-// (deviceData.ts, 0318: run outputs, 0062), and git streams, any number at once. A channel's messages sent before the other end opens it wait there
+// (deviceData.ts, 0319: run outputs, 0062), and git streams, any number at once. A channel's messages sent before the other end opens it wait there
 // until it does (protomux), and both ends open both as they connect.
 // The connection itself is Hyperswarm's: encrypted (Noise), and the other end
 // proved it holds the key it claims (`remotePublicKey`).
@@ -129,7 +129,7 @@ const GIT = 'kuraa/git/1';
 const TUNNEL = 'kuraa/tunnel/1';
 const ROOMS = 'kuraa/rooms/1';
 /**
- * Components' device data as it happens (deviceData.ts, 0318: run outputs, 0062). Sent on only once the other
+ * Components' device data as it happens (deviceData.ts, 0319: run outputs, 0062). Sent on only once the other
  * end has opened it too: a device running an older kuraa never does, and
  * messages for a channel it never opens would wait there, holding the whole
  * connection up once enough of them did (protomux).

@@ -1,5 +1,8 @@
 // Types shared by both sides of the session layer. No runtime dependencies.
-import type { ChunkOutput } from '@kuraa/run-kit';
+import type { RunRecord, RunStep } from '@kuraa/run-kit';
+
+// A run's record is the run contract's (0319: the code component shares runs through the core's `runs` service).
+export type { ChunkOutput, ChunkRef, RunState, RunStep, RunBasis, MadeFrom, RunRecord } from '@kuraa/run-kit';
 
 /** The name of the shared type that holds the document in every room. */
 export const FRAGMENT = 'doc';
@@ -48,80 +51,6 @@ export type FeatureJson = null | boolean | number | string | FeatureJson[] | { [
 
 // Running code chunks. The host runs them; every client with the document open
 // sees the same runs and outputs. Outputs are never written into the file.
-
-/** One piece of a chunk's output, in the order it was produced: the run contract's (run-kit), as engines give it. */
-export type { ChunkOutput } from '@kuraa/run-kit';
-
-/**
- * Which chunk a run belongs to. Chunks have no ids in the file, so a client
- * matches outputs to chunks by label, then by code, then by position.
- */
-export interface ChunkRef {
-  /** The chunk's label, if it has one. */
-  label: string | null;
-  /** Position among the document's runnable chunks. */
-  index: number;
-  /** hashText of the chunk's code when it ran. */
-  codeHash: string;
-  /** Only part of the chunk ran (a line or a selection). */
-  partial?: boolean;
-}
-
-export type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
-
-/**
- * A chunk's run as a session remembers it. A session's steps, in the order they
- * ran, say what it holds: which version of which chunk it has run.
- */
-export interface RunStep {
-  label: string | null;
-  index: number;
-  codeHash: string;
-  /** The whole chunk ran, without an error. */
-  complete: boolean;
-}
-
-/** What a run's outputs were computed from: what its session had run before it. */
-export interface RunBasis {
-  /** The session it ran in. */
-  session: string;
-  steps: RunStep[];
-}
-
-/**
- * What an output was made from (0081): the commit of each history its code could read, and the files it
- * could read that differed from them. Enough to put those files together again, as they were.
- */
-export interface MadeFrom {
-  /** The workspace's own branch, at the commit it was on (null: none yet). */
-  commit: string | null;
-  /** Each space its code could read (0066), with the commit it was read at. */
-  spaces: { id: string; commit: string }[];
-  /** Files its code could read that differed from those commits (edited, new or taken away): the first 50. */
-  uncommitted: string[];
-  /** How many more there were. */
-  more?: number;
-}
-
-export interface RunRecord {
-  id: string;
-  path: string;
-  chunk: ChunkRef;
-  /** The engine that ran it, by id (absent on runs from older hosts). */
-  engine?: string;
-  /** What its session had run before it (absent on runs that never started, or from older hosts). */
-  basis?: RunBasis;
-  /** What its code could read, as it ran (0081; absent on runs that never started, or from older hosts). */
-  madeFrom?: MadeFrom;
-  state: RunState;
-  outputs: ChunkOutput[];
-  by: { name: string; color: string };
-  /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
-  device?: string;
-  queuedAt: string;
-  finishedAt: string | null;
-  ms: number | null;
-}
 
 export type RunSessionState = 'none' | 'starting' | 'ready' | 'busy' | 'stopped' | 'failed';
 

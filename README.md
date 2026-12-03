@@ -780,7 +780,7 @@ on another device shows where ("Running on ada-laptop… 3 s"). An output from
 another device says where it ran ("Ada · on ada-laptop · 14:02"); the newest output of a chunk is
 shown, whichever device it came from, dimmed as usual if the code has changed since. Clearing an
 output clears it on every device ([decisions 0058](docs/decisions/0058-shared-outputs.md),
-[0062](docs/decisions/0062-outputs-as-they-happen.md), [0318](docs/decisions/0318-device-data.md)). `KURAA_TIMINGS=1` logs how long each step takes.
+[0062](docs/decisions/0062-outputs-as-they-happen.md), [0319](docs/decisions/0319-device-data.md)). `KURAA_TIMINGS=1` logs how long each step takes.
 
 Code runs through two kinds of component, which meet only through the contract in `@kuraa/run-kit`
 ([decision 0019](docs/decisions/0019-engine-and-environment-components.md)): **engines** are

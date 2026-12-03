@@ -95,6 +95,12 @@ export interface HostFeature {
    */
   uses?: string[];
   /**
+   * A shelf of the device's data of its own (0319): what each device publishes there, signed by it, goes to every
+   * other device of the workspace, and it reads theirs (`FeatureContext.deviceData`). `maxBytes`: the most one
+   * device's may hold (64 MiB at the most, as the core allows); a device's holding more is not taken. @since 4.2
+   */
+  deviceData?: { maxBytes: number };
+  /**
    * Services it provides to other features' host halves, each named under its own id (`library.cite`): an object a
    * feature that `uses` it has from `ctx.service(name)`, while both are on. @since 2.11
    */
@@ -271,6 +277,71 @@ export interface FeatureStore {
   set(name: string, value: Json | null): Promise<void>;
 }
 
+/** A file of a device's data on a shelf (DeviceDataShelf.publish): its path, and its bytes, or the blob of one already there. @since 4.2 */
+export interface DeviceDataFile {
+  path: string;
+  content?: Uint8Array;
+  /** A blob already in the repository (one the last publish wrote: `PublishedData.files`), named again, not written again. */
+  oid?: string;
+}
+
+/** A device's data on a shelf as published there, signed by it. @since 4.2 */
+export interface PublishedData {
+  /** The device's key. */
+  key: string;
+  /** Its commit. */
+  oid: string;
+  /** When it was published, in seconds: each device's are taken newest first, by this. */
+  at: number;
+  /** Its files: path, blob and size. */
+  files: { path: string; oid: string; size: number }[];
+}
+
+/** A message as it happens (DeviceDataShelf.send): its fields as JSON, and bytes beside them. @since 4.2 */
+export interface DataMessage {
+  meta: { [key: string]: unknown };
+  data: Uint8Array[];
+}
+
+/**
+ * A component's shelf of each device's data (0319, FeatureContext.deviceData). Each device publishes its own, as a
+ * signed commit the core passes to the others (fetched beside the branches, never merged, the newest of each device
+ * taken, only a member's, signed by it, no larger than the shelf allows); what the files say is the component's.
+ * While the workspace is not shared with other devices, nothing is published, and there are none of theirs.
+ * Messages as they happen go to the devices connected now: they are lost to the others, who have the data later.
+ * @since 4.2
+ */
+export interface DeviceDataShelf {
+  /** Its name: the component's id. */
+  readonly id: string;
+  /** Publish this device's: these files, all of them, in place of what it published last; its commit, or null if nothing changed (or nothing is shared). Rejects what holds more than the shelf allows. */
+  publish(files: DeviceDataFile[]): Promise<string | null>;
+  /** What this device published last, or null. */
+  mine(): Promise<PublishedData | null>;
+  /** The other devices' taken so far. */
+  others(): Promise<PublishedData[]>;
+  /** Blobs by id (those of `files`): id → bytes, the missing ones left out. */
+  read(oids: string[]): Promise<Map<string, Uint8Array>>;
+  /** The workspace's other devices: key and name. */
+  members(): Promise<{ key: string; name: string }[]>;
+  /** Be told when another device's newer data is taken. Returns how to stop. */
+  onTaken(fn: (data: PublishedData) => void): () => void;
+  /** Be told when a device is no longer in the workspace: its data is gone. Returns how to stop. */
+  onGone(fn: (key: string) => void): () => void;
+  /** Be told when the device begins sharing with the others (or again): publish what it has, read `others()`. Returns how to stop. */
+  onReady(fn: () => void): () => void;
+  /** Send a message to the devices connected now: those with `path` open, or (null) every one. Whether it could go (not too large: 8 MiB). */
+  send(message: DataMessage, path: string | null): boolean;
+  /** Send a message to one connected device (by its key). Whether it could go. */
+  sendTo(device: string, message: DataMessage): boolean;
+  /** Be told when a connected device opens a document here (to send it what it should have of it now). Returns how to stop. */
+  onOpened(fn: (device: string, path: string) => void): () => void;
+  /** Be told of a message a connected device sent (`from`: its key, which the connection proves). Returns how to stop. */
+  onMessage(fn: (from: string, message: DataMessage) => void): () => void;
+  /** Be told when a connected device goes away. Returns how to stop. */
+  onDisconnected(fn: (key: string) => void): () => void;
+}
+
 /** A name a feature keeps something under in its store. */
 export const STORE_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
 
@@ -401,6 +472,12 @@ export interface FeatureContext {
    * when the workspace's folder goes. Its own, apart from every other feature's.
    */
   store: FeatureStore;
+  /**
+   * Its shelf of the device's data (0319), where it declares one (`HostFeature.deviceData`); null otherwise. What it
+   * publishes is this device's, the newest, and goes to the workspace's other devices, whatever their spaces: never
+   * put there what a space's documents hold (0066). @since 4.2
+   */
+  deviceData: DeviceDataShelf | null;
   /** You: this host's person's identity ID; null until there is one (then nothing of yours can be written). */
   me(): string | null;
   /** A person's own file beside a document (by default yours, by this feature's first suffix and its room's extension, or `.json`). */

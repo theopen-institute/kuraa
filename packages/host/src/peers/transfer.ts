@@ -144,7 +144,7 @@ export class GitTransfer {
   }
 
   /**
-   * Fetch the device data a paired device has (deviceData.ts: run outputs, 0318): not branches, and
+   * Fetch the device data a paired device has (deviceData.ts: run outputs, 0319): not branches, and
    * going nowhere else. In a queue of its own, beside its branches' (0062):
    * other refs, so the two never touch the same ones.
    */

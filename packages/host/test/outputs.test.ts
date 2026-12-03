@@ -1,5 +1,5 @@
 // Run outputs shared between devices (0058): published as a signed commit of the
-// device's own ref on the `code` shelf of its device data (0318), outside the
+// device's own ref on the `code` shelf of its device data (0319), outside the
 // branches; fetched, checked and taken by the others; cleared everywhere from
 // anywhere. Two repositories, real git, no network.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { RunRecord } from '@kuraa/session/model';
 import { commitSigner } from '../src/signing.js';
-import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '../src/peers/outputs.js';
+import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '@kuraa/code';
+import type { Json } from '@kuraa/feature-kit/host';
 import { DATA, DeviceData, dataRefspec, fetchedFrom, type DeviceDataDeps, type LiveFrame } from '../src/peers/deviceData.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
 
@@ -80,8 +81,9 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
     });
     d.out = new SharedOutputs({
       shelf: d.data.shelf(OUTPUTS_SHELF, { maxBytes: MAX_OUTPUTS_BYTES }),
-      stateDir: join(d.dir, '.git', 'kuraa'),
+      store: memoryStore(),
       cached: async () => d.cache,
+      pending: () => [],
       forget: async (ids) => {
         const out: { path: string; ids: string[] }[] = [];
         for (const c of d.cache) {
@@ -98,6 +100,15 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
     });
     await d.out.start();
   }
+}
+
+/** What a feature keeps on its device (FeatureContext.store), in memory. */
+function memoryStore(): SharedOutputsDeps['store'] {
+  const kept = new Map<string, Json>();
+  return {
+    get: async (name) => kept.get(name) ?? null,
+    set: async (name, value) => void (value === null ? kept.delete(name) : kept.set(name, value)),
+  };
 }
 
 /** `to` takes the outputs it fetched from `remote` (key `from`), as peers does, once its outputs have read them. */
@@ -281,7 +292,7 @@ describe('run outputs as they happen (0062)', () => {
     a.out.ran(done);
     const { frame } = a.sent[0]!;
     expect(frame.data).toHaveLength(1); // one plot, shown twice, sent once
-    expect(frame.data[0]!.toString('base64')).toBe(PLOT);
+    expect(Buffer.from(frame.data[0]!).toString('base64')).toBe(PLOT);
     expect(JSON.stringify(frame.meta)).not.toContain(PLOT);
     await deliver(a, b);
     expect(await b.out.pending(DOC)).toEqual([]);

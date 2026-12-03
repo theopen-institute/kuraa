@@ -22,12 +22,11 @@ import { mergeTrailerValue } from '../merging.js';
 import { isoTime } from '../repository.js';
 import { PEER_SPACES } from './transfer.js';
 import { spaceRef } from '../spaces.js';
-import { PROTOCOL, type PeerLink, type ServerHealth } from './link.js';
+import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
-import { MAX_OUTPUTS_BYTES, OUTPUTS_SHELF, SharedOutputs, liveRun } from './outputs.js';
 import { DeviceData, dataRefs } from './deviceData.js';
 import type { Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
@@ -91,8 +90,6 @@ export interface PeerOptions {
   maxFetchBytes?: number;
   /** How many connections the swarm keeps (node.ts): more for a server (0112). */
   maxPeers?: number;
-  /** How long publishing run outputs waits after a change, in ms (outputs.ts; tests). */
-  outputsPublishMs?: number;
   /** This computer's person's identity (person.ts); default: the one this computer keeps, if any. Tests give their own. */
   person?: Person | null;
   /**
@@ -385,11 +382,8 @@ const versionOf = (p: number | undefined) => (p === undefined || p === PROTOCOL 
 export class Peers {
   readonly node: PeerNode;
   readonly rooms: Rooms;
-  /** What each device keeps of its own for components, shared with the others (deviceData.ts, 0318); set once started. */
+  /** What each device keeps of its own for components, shared with the others (deviceData.ts, 0319): their shelves (host.shelves) joined to it while this runs; set once started. */
   data: DeviceData | null = null;
-  /** Run outputs shared with the other devices (outputs.ts), on the device data's `code` shelf; set once started. */
-  outputs: SharedOutputs | null = null;
-  private stopOutputs: (() => void) | null = null;
   private readonly fetching = new Map<string, Promise<void>>();
   private readonly again = new Set<string>();
   /** Fetching device data from a device, beside its branches (0062); and asked again meanwhile. */
@@ -483,12 +477,8 @@ export class Peers {
     }, this.events);
     this.rooms = new Rooms(host, this.node);
     // A device opened a document: the runs of it under way here, so it shows them as they go on.
-    this.rooms.onOpened = (link, path) => {
-      for (const run of this.host.runner.pending(path)) {
-        const frame = liveRun(run);
-        if (frame) link.sendData(OUTPUTS_SHELF, frame);
-      }
-    };
+    // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
+    this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
     this.stateDir = stateDir;
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.gate(x, y, space ?? null, o?.ours ?? false);
@@ -670,31 +660,18 @@ export class Peers {
       announce: () => this.announce(DATA_ANNOUNCE_MS),
       // As it happens (0062): about a document, to the devices with it open; anything else, to every one.
       live: (shelf, frame, path) => {
-        const links = path ? this.rooms.devicesWith(path) : [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id);
-        for (const link of links) link.sendData(shelf, frame);
+        const links = path ? this.rooms.devicesWith(path) : this.workspaceLinks();
+        for (const link of links) link.sendData(shelf, asBuffers(frame));
+      },
+      liveTo: (shelf, frame, device) => {
+        const link = this.workspaceLinks().find((l) => l.key === device);
+        return !!link && link.sendData(shelf, asBuffers(frame));
       },
       log: (m) => this.host.log(m),
     });
-    this.outputs = new SharedOutputs({
-      shelf: this.data.shelf(OUTPUTS_SHELF, { maxBytes: MAX_OUTPUTS_BYTES }),
-      stateDir: this.stateDir,
-      // Not a space's documents' (0066): this ref goes to every device of the workspace. Their outputs stay here.
-      cached: async () => (await this.host.runner.cached()).filter((c) => !this.host.spaceOf(c.path)),
-      forget: (ids) => this.host.runner.forgetRuns(ids),
-      changed: (path, added, removed) => {
-        for (const run of added) this.host.broadcastPath(path, { type: 'run', run });
-        if (removed.length) this.host.broadcastPath(path, { type: 'runs-removed', path, ids: removed });
-      },
-      log: (m) => this.host.log(m),
-      publishMs: this.opts.outputsPublishMs,
-    });
-    const stopCache = this.host.runner.onCacheChanged(() => this.outputs?.publish());
-    const stopRuns = this.host.runner.onRun((run) => this.outputs?.ran(run));
-    this.stopOutputs = () => {
-      stopCache();
-      stopRuns();
-    };
-    await this.outputs.start();
+    this.host.shelves.attach(this.data);
+    // Run outputs where they were kept before device data (0058; 0319): nothing reads them any more.
+    for (const { name } of await this.host.git.refs('refs/kuraa/outputs/').catch(() => [])) await this.host.git.deleteRef(name, { mayFail: true });
   }
 
   /**
@@ -860,7 +837,7 @@ export class Peers {
           this.retryLater(remote);
           continue;
         }
-        this.outputs?.timing(`fetched branches from ${remote} in ${Date.now() - asked} ms`);
+        this.timing(`fetched branches from ${remote} in ${Date.now() - asked} ms`);
         if (l.hello?.workspace !== this.node.ws.id) return; // a fork: fetched, never merged on its own
         if (this.closed) return;
         if (await this.bringIn(l)) this.retryLater(remote);
@@ -894,12 +871,22 @@ export class Peers {
         if (!(await this.data!.lacks(link.data))) continue;
         const asked = Date.now();
         if (!(await this.node.fetchData(remote))) return;
-        this.outputs?.timing(`fetched device data from ${remote} in ${Date.now() - asked} ms`);
+        this.timing(`fetched device data from ${remote} in ${Date.now() - asked} ms`);
         await this.data!.adopt(remote, link.key);
       } while (this.againData.has(remote) && !this.closed);
     })().catch((e: Error) => this.host.log(`peers: taking ${remote}’s device data failed: ${e.message}`)).finally(() => this.fetchingData.delete(remote));
     this.fetchingData.set(remote, run);
     return run;
+  }
+
+  /** The devices connected of this workspace, accepted. */
+  private workspaceLinks(): PeerLink[] {
+    return [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id);
+  }
+
+  /** A step's timing, logged when asked for (KURAA_TIMINGS). */
+  private timing(m: string): void {
+    if (process.env.KURAA_TIMINGS) this.host.log(`peers timing: ${m}`);
   }
 
   /** Sync with every connected device now. */
@@ -1814,8 +1801,7 @@ export class Peers {
     for (const t of this.retries.values()) clearTimeout(t);
     this.retries.clear();
     this.stopRefs?.();
-    this.stopOutputs?.();
-    this.outputs?.close();
+    this.host.shelves.detach();
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([Promise.allSettled([...this.fetching.values(), ...this.fetchingData.values()]), new Promise((r) => (timer = setTimeout(r, 5000)))]);
@@ -1825,4 +1811,9 @@ export class Peers {
     // Only now (0071): work a sync still brings in is judged by the write rules as ever.
     this.host.gate = null;
   }
+}
+
+/** A component's message as the link sends it: its bytes as Buffers. */
+function asBuffers(frame: { meta: Record<string, unknown>; data: Uint8Array[] }): DataFrame {
+  return { meta: frame.meta, data: frame.data.map((b) => (Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength))) };
 }

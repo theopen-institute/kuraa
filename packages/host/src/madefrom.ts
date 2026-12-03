@@ -8,15 +8,10 @@
 // into one tree (never kept on a ref: it holds every space it was made from).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MadeFrom } from '@kuraa/session/server';
+import { MADE_FROM_NAMED as NAMED, type MadeFrom } from '@kuraa/run-kit';
 import type { Entry, Repository } from './repository.js';
 
 export type { MadeFrom };
-
-/** The most files with changes not yet committed that are named; the rest are counted. */
-const NAMED = 50;
-const HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
-const SPACE = /^[0-9a-f]{32}$/;
 
 /** A space code could read, as this device holds it: the ref it is read from, and the files of it the folder shows. */
 export interface ReadableSpace {
@@ -52,22 +47,7 @@ export async function madeFrom(git: Repository, dir: string, spaces: ReadableSpa
   return { commit, spaces: out, uncommitted: sorted.slice(0, NAMED), ...(sorted.length > NAMED ? { more: sorted.length - NAMED } : {}) };
 }
 
-/** A record read back (from a file, or another device): its shape checked, or null. */
-export function checkMadeFrom(v: unknown): MadeFrom | null {
-  if (!v || typeof v !== 'object') return null;
-  const m = v as Record<string, unknown>;
-  if (m.commit !== null && !(typeof m.commit === 'string' && HASH.test(m.commit))) return null;
-  if (!Array.isArray(m.spaces) || !Array.isArray(m.uncommitted)) return null;
-  const spaces: MadeFrom['spaces'] = [];
-  for (const s of m.spaces as Record<string, unknown>[]) {
-    if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !SPACE.test(s.id) || typeof s.commit !== 'string' || !HASH.test(s.commit)) return null;
-    spaces.push({ id: s.id, commit: s.commit });
-  }
-  const uncommitted = (m.uncommitted as unknown[]).filter((p): p is string => typeof p === 'string');
-  if (uncommitted.length !== m.uncommitted.length || uncommitted.length > NAMED) return null;
-  const more = typeof m.more === 'number' && Number.isInteger(m.more) && m.more > 0 ? m.more : undefined;
-  return { commit: m.commit as string | null, spaces, uncommitted, ...(more ? { more } : {}) };
-}
+export { checkMadeFrom } from '@kuraa/run-kit';
 
 /** Why the files an output was made from cannot be put together again (a commit no longer here), or null. */
 export async function missingFrom(git: Repository, made: MadeFrom): Promise<string | null> {

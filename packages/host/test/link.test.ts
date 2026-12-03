@@ -48,7 +48,7 @@ describe('room messages between devices', () => {
   });
 });
 
-describe('device data as it happens (0062, 0318)', () => {
+describe('device data as it happens (0062, 0319)', () => {
   it('arrives with its bytes (plots) beside it, naming its shelf, on a channel of its own, once both ends have opened it', async () => {
     const [a, b] = linked();
     for (let i = 0; i < 100 && !a.takesData; i++) await new Promise((r) => setTimeout(r, 10));

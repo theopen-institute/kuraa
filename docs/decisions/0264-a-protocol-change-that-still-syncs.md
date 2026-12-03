@@ -3,6 +3,9 @@
 Changes [0112](0112-server-hardening.md) (a server holds a release that changes the protocol until a device of its
 workspaces runs it), as [0121](0121-server-review.md) has since let two protocols sync, in the older.
 
+*Changed by [0284](0284-a-server-takes-every-release.md): every release is taken at once, whether or not it still
+syncs; `MIN_PROTOCOL` only lets `kuraa-host update` say so.*
+
 **Status: built.** A server updating itself held every release whose `PROTOCOL` differed from its own. It let one
 go only when a member's device said it ran a newer protocol *that did not sync with the server's*, as only then is
 the device turned away and the news told (node.ts). Since 0121, a newer protocol usually still speaks the older

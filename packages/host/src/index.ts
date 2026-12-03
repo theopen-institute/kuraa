@@ -31,7 +31,7 @@ export async function setKuraaVersion(version: string | null): Promise<void> {
   (await import('./peers/versions.js')).setKuraaVersion(version);
 }
 
-/** A device runs a newer release of kuraa, speaking the same protocol (0099): at most once an hour. */
+/** A device runs a newer release of kuraa (0099): at most once an hour. */
 export async function onNewerRelease(fn: (version: string) => void): Promise<() => void> {
   const { versionNews } = await import('./peers/versions.js');
   versionNews.on('release', fn);
@@ -43,13 +43,6 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
   const { versionNews } = await import('./peers/versions.js');
   versionNews.on('newer', fn);
   return () => versionNews.off('newer', fn);
-}
-
-/** Call `fn` when a device of a workspace speaks a newer protocol than this one, synced or not (0282): once for each. */
-export async function onNewerProtocol(fn: (protocol: number, workspace: string) => void): Promise<() => void> {
-  const { versionNews } = await import('./peers/versions.js');
-  versionNews.on('protocol', fn);
-  return () => versionNews.off('protocol', fn);
 }
 
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */

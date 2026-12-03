@@ -1577,36 +1577,6 @@ describe('another version of kuraa', () => {
   });
 });
 
-describe('a newer protocol that still syncs (0282)', () => {
-  it('is told, with its workspace, though the two devices sync', async () => {
-    const { a, b } = await pair();
-    const { versionNews } = await import('../src/peers/versions.js');
-    const told: [number, string][] = [];
-    const newer: string[] = [];
-    const heard = (p: number, w: string) => told.push([p, w]);
-    const turnedAway = () => newer.push('newer');
-    versionNews.on('protocol', heard);
-    versionNews.on('newer', turnedAway);
-    try {
-      // Bo's device as a later kuraa that still speaks Ada's protocol (minProtocol at or below hers).
-      const bNode = b.host.peers!.node as unknown as { helloFor(l: unknown): Promise<object>; links: Map<string, { close(): void }>; dial(key: string): void };
-      const helloFor = bNode.helloFor.bind(bNode);
-      bNode.helloFor = async (l) => ({ ...(await helloFor(l)), protocol: PROTOCOL + 1, minProtocol: MIN_PROTOCOL });
-      const ada = a.host.peers!.node.myKey;
-      bNode.links.get(ada)!.close();
-      bNode.dial(ada);
-      await until(async () => told.length > 0, 15_000, 'Ada’s device: bee speaks a newer protocol');
-      expect(told[0]![0]).toBe(PROTOCOL + 1);
-      expect(told[0]![1]).toBe(a.host.peers!.node.ws.id);
-      await until(async () => (await a.host.peers!.status()).devices.some((d) => d.name === 'bee' && d.online), 15_000, 'Ada’s device: bee syncs');
-      expect(newer).toEqual([]);
-    } finally {
-      versionNews.off('protocol', heard);
-      versionNews.off('newer', turnedAway);
-    }
-  });
-});
-
 describe('reaching each other however the networks are (0053)', () => {
   /** Join a workspace from an invite link, into a new folder. */
   async function joinInto(invitation: string, name: string, o: { bootstrap?: unknown[]; lan?: boolean } = {}): Promise<string> {

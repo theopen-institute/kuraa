@@ -9,15 +9,13 @@ export interface Role {
   args: string[];
   /** It updates itself (a release, installed: 0052). */
   autoUpdate: boolean;
-  /** And takes releases that change the protocol at once (--auto-update-all, 0112). */
-  autoUpdateAll: boolean;
 }
 
 /** Which role the arguments ask for: `server` first (after `--auto-update`, if any), else a host. */
 export function roleOf(argv: string[]): Role {
-  const autoUpdateAll = argv.includes('--auto-update-all');
-  const autoUpdate = autoUpdateAll || argv.includes('--auto-update');
+  // --auto-update-all, once for a protocol change at once, is the same since 0284 (every release is taken).
+  const autoUpdate = argv.includes('--auto-update') || argv.includes('--auto-update-all');
   const rest = argv.filter((a) => a !== '--auto-update' && a !== '--auto-update-all');
-  if (rest[0] === 'server') return { role: 'server', args: rest.slice(1), autoUpdate, autoUpdateAll };
-  return { role: 'host', args: argv, autoUpdate, autoUpdateAll };
+  if (rest[0] === 'server') return { role: 'server', args: rest.slice(1), autoUpdate };
+  return { role: 'host', args: argv, autoUpdate };
 }

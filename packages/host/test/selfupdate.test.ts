@@ -219,52 +219,12 @@ describe('a released server', () => {
     expect(looked).toBe(1);
   });
 
-  it('holds a release that changes how devices sync, until a device runs it; takes one that does not at once (0112)', async () => {
+  it('takes a release that changes how devices sync at once, as any other, and restarts to it at once when a device runs it (0284)', async () => {
     const root = installed();
-    const holds: [string, number | null][] = [];
-    const hold = (v: string, p: number | null) => void holds.push([v, p]);
-    const same = published('0.2.0', privateKey, PROTOCOL);
-    expect(await updateFrom({ root, build: build(), latest: async () => same.release, fetch: async (url) => same.files.get(url)!, hold })).toBe('0.2.0');
-    expect(currentVersion(root)).toBe('0.2.0');
-    // The next changes the protocol: unpacked beside, not put in place, and said.
-    const next = published('0.3.0', privateKey, PROTOCOL + 1);
-    let fetched = 0;
-    const fetchNext = async (url: string) => (fetched++, next.files.get(url)!);
-    expect(await updateFrom({ root, build: build(), latest: async () => next.release, fetch: fetchNext, hold })).toBeNull();
-    expect(currentVersion(root)).toBe('0.2.0');
-    expect(existsSync(join(root, 'versions', '0.3.0', 'kuraa-host.mjs'))).toBe(true);
-    expect(holds).toEqual([['0.3.0', PROTOCOL + 1]]);
-    // Held: not downloaded again.
-    fetched = 0;
-    expect(await updateFrom({ root, build: build(), latest: async () => next.release, fetch: fetchNext, hold, held: '0.3.0' })).toBeNull();
-    expect(fetched).toBe(0);
-    // Asked for (kuraa-host update, no hold): put in place whatever it speaks.
-    expect(await updateFrom({ root, build: build(), latest: async () => next.release, fetch: fetchNext })).toBe('0.3.0');
-    expect(currentVersion(root)).toBe('0.3.0');
-  });
-
-  it('takes at once a newer protocol that still speaks this one, as devices on this one sync with it (0264)', async () => {
-    const root = installed();
-    const holds: string[] = [];
-    const hold = (v: string) => void holds.push(v);
-    // Newer, its oldest at or below this one's: placed, not held (as a 0.15 server stayed on 0.15, every later release held).
-    const compatible = published('0.2.0', privateKey, PROTOCOL + 1, PROTOCOL);
-    expect(await updateFrom({ root, build: build(), latest: async () => compatible.release, fetch: async (url) => compatible.files.get(url)!, hold })).toBe('0.2.0');
-    expect(currentVersion(root)).toBe('0.2.0');
-    // Its oldest above this one's: devices here would not sync with it, so held as before.
-    const ahead = published('0.3.0', privateKey, PROTOCOL + 2, PROTOCOL + 1);
-    expect(await updateFrom({ root, build: build(), latest: async () => ahead.release, fetch: async (url) => ahead.files.get(url)!, hold })).toBeNull();
-    // Older than this one, or not saying its oldest (a release from before 0264): held, as before.
-    expect(leavesDevicesBehind(releaseDir('0.4.0', PROTOCOL - 1, 1))).toBe(true);
-    expect(leavesDevicesBehind(releaseDir('0.4.1', PROTOCOL + 1))).toBe(true);
-    expect(leavesDevicesBehind(releaseDir('0.4.2', PROTOCOL, PROTOCOL))).toBe(false);
-    expect(holds).toEqual(['0.3.0']);
-    expect(currentVersion(root)).toBe('0.2.0');
-  });
-
-  it('puts a held release in place, and restarts at once, when a device runs the newer protocol (0112)', async () => {
-    const root = installed();
-    const next = published('0.2.0', privateKey, PROTOCOL + 1);
+    // Left by a version that held such a release (0112, before 0284): let go of.
+    writeFileSync(join(root, 'held'), JSON.stringify({ version: '0.1.5', protocol: PROTOCOL + 1 }));
+    // Its oldest above this one's: devices on this one will not sync with it, and it is taken all the same.
+    const next = published('0.2.0', privateKey, PROTOCOL + 2, PROTOCOL + 1);
     let newer: (() => void) | null = null;
     let release: ((v: string) => void) | null = null;
     let restarted = 0;
@@ -274,83 +234,26 @@ describe('a released server', () => {
       newer: (fn) => void (newer = fn), newerRelease: (fn) => void (release = fn),
       latest: async () => next.release, fetch: async (url) => next.files.get(url)!,
     });
-    // A device says a newer release is out: looked for, found, held (it changes the protocol).
+    expect(existsSync(join(root, 'held'))).toBe(false);
     release!('0.2.0');
-    for (let i = 0; i < 50 && !said.some((m) => m.includes('held until')); i++) await new Promise((r) => setTimeout(r, 20));
-    expect(currentVersion(root)).toBe('0.1.0');
-    expect(said.some((m) => m.includes('kuraa 0.2.0 changes how devices sync'))).toBe(true);
-    // A device runs the newer protocol: in place, and restarted at once.
+    for (let i = 0; i < 50 && currentVersion(root) !== '0.2.0'; i++) await new Promise((r) => setTimeout(r, 20));
+    expect(currentVersion(root)).toBe('0.2.0');
+    // In place, restarting at night (as any update), unless a device that does not sync with this one says so.
+    expect(said.some((m) => m.includes('restarting to use it in'))).toBe(true);
+    expect(restarted).toBe(0);
     newer!();
     await new Promise((r) => setTimeout(r, 30));
-    expect(currentVersion(root)).toBe('0.2.0');
     expect(restarted).toBe(1);
   });
 
-  it('switches to a held release only once devices of two of its workspaces run its protocol, and keeps it held across a restart (0121)', async () => {
-    const root = installed();
-    const next = published('0.2.0', privateKey, PROTOCOL + 1);
-    const start = () => {
-      let newer: ((p?: number, w?: string) => void) | null = null;
-      let release: ((v: string) => void) | null = null;
-      let restarted = 0;
-      let fetched = 0;
-      const said: string[] = [];
-      autoUpdate({
-        here: join(root, 'versions', '0.1.0'), build: build(), log: (m) => void said.push(m), restart: () => void restarted++,
-        newer: (fn) => void (newer = fn), newerRelease: (fn) => void (release = fn), workspaces: () => 3,
-        latest: async () => next.release, fetch: async (url) => (fetched++, next.files.get(url)!),
-      });
-      return { newer: (p: number, w: string) => newer!(p, w), release: (v: string) => release!(v), restarted: () => restarted, fetched: () => fetched, said };
-    };
-    const first = start();
-    first.release('0.2.0');
-    for (let i = 0; i < 50 && !first.said.some((m) => m.includes('held until')); i++) await new Promise((r) => setTimeout(r, 20));
-    // One workspace's device runs it: not enough, of three.
-    first.newer(PROTOCOL + 1, 'ws-a');
-    first.newer(PROTOCOL + 1, 'ws-a');
-    await new Promise((r) => setTimeout(r, 30));
-    expect(currentVersion(root)).toBe('0.1.0');
-    expect(first.restarted()).toBe(0);
-    // Restarted meanwhile: still held, not fetched again.
-    const second = start();
-    second.release('0.2.0');
-    await new Promise((r) => setTimeout(r, 100));
-    expect(second.fetched()).toBe(0);
-    // Two workspaces' devices: in place, and restarted at once.
-    second.newer(PROTOCOL + 1, 'ws-a');
-    second.newer(PROTOCOL + 1, 'ws-b');
-    await new Promise((r) => setTimeout(r, 30));
-    expect(currentVersion(root)).toBe('0.2.0');
-    expect(second.restarted()).toBe(1);
-  });
-
-  it('puts a held release in place once devices run its protocol, though they still sync and none is turned away (0282)', async () => {
-    const root = installed();
-    // Not saying the oldest it syncs with (as releases before 0264): held, though devices on this one may sync with it.
-    const next = published('0.2.0', privateKey, PROTOCOL + 1);
-    let protocol: ((p: number, w: string) => void) | null = null;
-    let release: ((v: string) => void) | null = null;
-    let restarted = 0;
-    const said: string[] = [];
-    autoUpdate({
-      here: join(root, 'versions', '0.1.0'), build: build(), log: (m) => void said.push(m), restart: () => void restarted++,
-      newer: () => undefined, newerRelease: (fn) => void (release = fn), newerProtocol: (fn) => void (protocol = fn), workspaces: () => 2,
-      latest: async () => next.release, fetch: async (url) => next.files.get(url)!,
-    });
-    // A device of one workspace already speaks it when the release is found: held all the same, of two.
-    protocol!(PROTOCOL + 1, 'ws-a');
-    release!('0.2.0');
-    for (let i = 0; i < 50 && !said.some((m) => m.includes('held until')); i++) await new Promise((r) => setTimeout(r, 20));
-    expect(currentVersion(root)).toBe('0.1.0');
-    // An older protocol than the release's: not it.
-    protocol!(PROTOCOL, 'ws-b');
-    await new Promise((r) => setTimeout(r, 30));
-    expect(currentVersion(root)).toBe('0.1.0');
-    // The other workspace's devices speak it too: in place, and restarted at once.
-    protocol!(PROTOCOL + 1, 'ws-b');
-    await new Promise((r) => setTimeout(r, 30));
-    expect(currentVersion(root)).toBe('0.2.0');
-    expect(restarted).toBe(1);
+  it('says whether a release leaves devices on this one behind, for kuraa-host update to say so (0264)', () => {
+    // Newer, its oldest at or below this one's: devices on this one sync with it.
+    expect(leavesDevicesBehind(releaseDir('0.4.2', PROTOCOL, PROTOCOL))).toBe(false);
+    expect(leavesDevicesBehind(releaseDir('0.4.3', PROTOCOL + 1, PROTOCOL))).toBe(false);
+    // Its oldest above this one's, older than this one, or not saying its oldest (before 0264): they may not.
+    expect(leavesDevicesBehind(releaseDir('0.4.4', PROTOCOL + 2, PROTOCOL + 1))).toBe(true);
+    expect(leavesDevicesBehind(releaseDir('0.4.0', PROTOCOL - 1, 1))).toBe(true);
+    expect(leavesDevicesBehind(releaseDir('0.4.1', PROTOCOL + 1))).toBe(true);
   });
 
   it('downloads no more than it may, and from GitHub or where it was asked (0112)', async () => {

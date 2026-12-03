@@ -3,6 +3,9 @@
 Interprets [0112](0112-server-hardening.md) and [0121](0121-server-review.md) after
 [0264](0264-a-protocol-change-that-still-syncs.md).
 
+*Superseded by [0284](0284-a-server-takes-every-release.md) before it was released: nothing is held, so nothing
+waits for devices.*
+
 **Status: built.** A server that updates itself holds a release that would leave devices behind, until devices
 of its workspaces run that release's protocol. Under 0121, devices of one workspace are enough when the server
 holds one; otherwise two workspaces are needed. The server learned that devices ran the newer protocol in only one

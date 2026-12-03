@@ -15,11 +15,10 @@ export { toPcm, joinPcm, fromBase64, type Audio, type Pcm } from './audio.js';
 export { elevenlabs, speechify };
 
 /**
- * The services offered, in the order they are listed. Not Speechify yet: what it does with the text it is sent is not
- * said anywhere found, and 0254 offers it only once it is (or the owner decides otherwise); its provider is here,
- * tested, for then.
+ * The services offered, in the order they are listed. Speechify says nothing found of what it does with the text it
+ * is sent: offered at the owner's word (0254), its consent saying so before anything is sent.
  */
-export const PROVIDERS = [elevenlabs];
+export const PROVIDERS = [elevenlabs, speechify];
 
 export default defineRunComponent({
   name: '@kuraa/voice-cloud',

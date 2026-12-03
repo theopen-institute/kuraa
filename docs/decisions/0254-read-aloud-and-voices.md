@@ -2,7 +2,7 @@
 
 **Status: going ahead; steps 1 to 4 built** (the reader in the editor, with the system's voices: *Step 1, as
 built*; the voices kind, with Kokoro: *Step 2, as built*; PDFs: *Step 3, as built*; cloud voices, ElevenLabs
-offered and Speechify ready behind its data policy: *Step 4, as built*); the spike run (*The spike, as run*; its
+and Speechify: *Step 4, as built*); the spike run (*The spike, as run*; its
 scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
 
 The owner:
@@ -141,9 +141,10 @@ gives only words (Cartesia, Inworld) matches them in its own component.
 
   Kokoro has no German; Piper (GPL, word times by a patch) or the system's voices would cover the
   languages it lacks.
-- **Speechify's API** says nothing found about keeping or learning from the text it is sent. It
-  is not offered for private work until it does. (Step 4: its provider is built and tested, not offered; the
-  consent asked before any text is sent would say so, if the owner chose to offer it now.)
+- ~~**Speechify's API** says nothing found about keeping or learning from the text it is sent. It
+  is not offered for private work until it does.~~ Decided: offered. Shown its provider built and held back, the
+  owner: *"you can include speechify"*. What it says of the text it is sent (nothing found; processed in the United
+  States) is what the person is told as they are asked, for each workspace, before any of it is sent.
 - **Scanned PDFs** (no text, or OCR that reads badly): later, by the system's OCR (Vision on a
   Mac) giving text in pdf.js's shape, so the map is unchanged.
 - **Reading in the background** (the screen locked on a phone, the window hidden), and **saving a
@@ -388,9 +389,9 @@ for many different apis."*
   with it (`previous_text`, `next_text`); 5,000 characters a request. What it does with what it is sent, as its
   documentation says: kept in the account's history; learned from unless turned off in its settings; nothing kept
   only for enterprise customers.
-- **Speechify**, built and tested but **not offered**: still nothing found of what it does with what it is sent
-  (*Not decided*). Simba 3.5, its words as offsets into the text (sent as SSML, escaped, so its offsets are into the
-  text as written), PCM at 24 kHz, 2,000 characters a request. Offered by adding it to `PROVIDERS`.
+- **Speechify**, offered at the owner's word (*Not decided*, now decided): still nothing found of what it does with
+  what it is sent, and its consent says so. Simba 3.5, its words as offsets into the text (sent as SSML, escaped, so
+  its offsets are into the text as written), PCM at 24 kHz, 2,000 characters a request.
 - **Tests**: every timing shape on text with a number, a currency, a time, a dash, an emoji, accents and Japanese;
   audio of each format; chunks; retries and refusals in words; a provider of a few lines said through the generic
   layer; ElevenLabs and Speechify against stand-ins answering as their documentation says (`cloud.test.ts`); keys

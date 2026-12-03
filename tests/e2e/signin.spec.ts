@@ -13,6 +13,7 @@ import { startHost } from '../../packages/host/src/index.js';
 import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { joinServer, startServer } from '../../packages/server/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
+import { KEYS } from './env.js';
 import { openSettings } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -104,7 +105,7 @@ test('someone with only a browser joins from a link, and someone with the app ap
     const editor = page.getByTestId('editor');
     await expect(editor).toContainText('Walk the transect.');
     await editor.getByText('Walk the transect.').click();
-    await page.keyboard.press('End');
+    await page.keyboard.press(KEYS.lineEnd);
     await page.keyboard.type(' Bo counts birds.');
     await expect.poll(() => readFileSync(join(dir, 'plan.md'), 'utf8'), { timeout: 60_000 }).toContain('Bo counts birds.');
     await openSettings(page);

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KEYS } from './env.js';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { standardRunComponents } from '../../packages/run-components/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
@@ -33,7 +34,7 @@ test('a format from a package: its documents opened and edited, its type the hos
     const editor = page.getByTestId('editor');
     await expect(editor).toContainText('milk');
     await editor.getByText('milk').click();
-    await page.keyboard.press('End');
+    await page.keyboard.press(KEYS.lineEnd);
     await page.keyboard.type(' and eggs');
     await expect.poll(() => readFileSync(join(w.path, 'todo.lines'), 'utf8'), { timeout: 10_000 }).toBe('bread\nmilk and eggs\n');
   } finally {

@@ -46,11 +46,15 @@ const device: Device = {
   id: 'tablet',
   label: 'Tablet',
   description: 'A tablet of the test’s own.',
-  pairing: { label: 'One-time code', placeholder: 'abcdefgh', help: 'Any code the test knows.' },
-  reach: 'Pairing lets Kuraa read and change everything on your tablet. Kuraa only adds documents to a folder named Kuraa.',
-  async pair(secret) {
-    if (secret !== CODE) throw new Error('Tablet did not accept this code.');
-    return { credential: TOKEN, account: { name: 'ana@example.org' } };
+  credential: {
+    label: 'One-time code',
+    placeholder: 'abcdefgh',
+    help: 'Any code the test knows.',
+    reach: 'Pairing lets Kuraa read and change everything on your tablet. Kuraa only adds documents to a folder named Kuraa.',
+    async check({ secret }) {
+      if (secret !== CODE) throw new Error('Tablet did not accept this code.');
+      return { credential: TOKEN, account: { name: 'ana@example.org' } };
+    },
   },
   open(_credential: string, ctx: DeviceContext) {
     return {
@@ -198,7 +202,7 @@ test.beforeAll(async () => {
   remarkableCloud = new TestCloud();
   const real = remarkableDevice(remarkableCloud.options());
   const ctx: DeviceContext = { cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-remarkable-')), log: () => {}, pdfText: async () => [] };
-  remarkableOpened = real.open((await real.pair(CODE, ctx)).credential, ctx);
+  remarkableOpened = real.open((await real.credential.check({ secret: CODE }, ctx)).credential, ctx);
   remarkableCloud.seed(fileURLToPath(new URL('notebook', FIXTURES)), '');
   remarkableCloud.seed(fileURLToPath(new URL('field-note', FIXTURES)), '');
   for (const e of (await remarkableOpened.library!.list()).entries) {
@@ -216,7 +220,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await fetch(`${host.url}/api/devices/pair?device=tablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=devices%2Ftablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
   remarkableOpened?.close();
 });
@@ -236,20 +240,20 @@ test('a device paired under Components, and a document sent to it from Export', 
 
   // Settings › Components › Devices: a row of its own, its pairing in a subpanel, what pairing reaches said first.
   await openComponents(page, 'devices');
-  await expect(page.getByTestId('component-devices:tablet')).toContainText('Not paired.');
+  await expect(page.getByTestId('component-devices:tablet')).toContainText('Not added yet.');
   await page.getByTestId('devices-settings:tablet').click();
   const sub = page.getByTestId('subpanel-devices:tablet');
-  await expect(sub.getByTestId('devices-reach')).toContainText('read and change everything on your tablet');
-  await sub.getByTestId('devices-code').fill('zzzzzzzz');
-  await sub.getByTestId('devices-pair').click();
+  await expect(sub.getByTestId('credential-reach')).toContainText('read and change everything on your tablet');
+  await sub.getByTestId('credential-secret').fill('zzzzzzzz');
+  await sub.getByTestId('credential-keep').click();
   await expect(sub).toContainText('Tablet did not accept this code.');
-  await sub.getByTestId('devices-code').fill(CODE);
-  await sub.getByTestId('devices-pair').click();
-  await expect(sub.getByTestId('devices-account')).toHaveText('Paired with ana@example.org.');
+  await sub.getByTestId('credential-secret').fill(CODE);
+  await sub.getByTestId('credential-keep').click();
+  await expect(sub.getByTestId('credential-account')).toHaveText('Added: ana@example.org.');
   await expect(sub).toContainText('Kept on this computer alone');
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('component-devices:tablet')).toContainText('Paired: ana@example.org.');
+  await expect(page.getByTestId('component-devices:tablet')).toContainText('Added: ana@example.org.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
@@ -657,7 +661,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
 
 test('highlighting a PDF’s words from the Devices view (0252, step 4): the words selected highlighted on the tablet, erased again, Undo', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
   expect((await writes(true)).ok).toBe(true);
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -717,7 +721,7 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
 
 test('a linked notebook both ways (0252, step 5): typed in here once its pages may be written, sent to the tablet, what is typed there coming in beside it', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
   expect((await writes(true)).ok).toBe(true);
   const real = DRAWN.get('drawn-nb')!;
   const paragraphs = async () => (await remarkableOpened.pages!.read(real)).pages[0]!.text!.paragraphs.map((p) => p.text);

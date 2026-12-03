@@ -7,24 +7,10 @@ import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { LanguagePack } from '@kuraa/feature-kit/language';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
-import type { PdfLinkMatch, PdfLinkTarget, PdfLinkView } from '@kuraa/feature-kit/client';
-import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, VoiceKeysInfo, OnlineLogin, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
+
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
-
-/**
- * Where the person's reference libraries are searched, cited from, browsed and read, and documents kept in step with
- * notes (0196, step 10): the Library feature's routes, no longer the core's. Their keys, and which libraries are on,
- * are still the core's (/api/references).
- */
-const LIBRARY = '/api/features/library';
-
-/**
- * Where what is done with the person's devices is asked (0196, step 10): the Devices feature's routes, sending,
- * marks, the overview and library, notebooks. Their pairings are still the core's (/api/devices).
- */
-const DEVICES = '/api/features/devices';
-
+import type { SentComment } from '@kuraa/feature-kit/client';
 
 export class ApiError extends Error {
   /** `body`: the whole answer, where it says more than its message. */
@@ -203,160 +189,16 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
-  /** The person's PDF links (0251): every link, as it stands. */
-  pdfLinks() { return this.json<{ links: PdfLinkView[] }>('/api/pdf-links'); }
-  /** A library's PDF sent to a device as it is, and linked. */
-  sendPdfLink(t: PdfLinkTarget) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/send', { method: 'POST', body: JSON.stringify(t) }); }
-  /** A PDF on a device linked to a library's file (the same file). */
-  linkPdf(t: PdfLinkTarget & { document: string }) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/link', { method: 'POST', body: JSON.stringify(t) }); }
-  /** What is marked on a PDF on a device written to the library once. */
-  copyPdfMarks(t: PdfLinkTarget & { document: string }) { return this.json<{ written: number; notWritten: string[] }>('/api/pdf-links/copy', { method: 'POST', body: JSON.stringify(t) }); }
-  /** The library's file a PDF on a device is, by its bytes. */
-  matchPdf(device: string, document: string) { return this.json<{ match: PdfLinkMatch | null }>(`/api/pdf-links/match?device=${encodeURIComponent(device)}&document=${encodeURIComponent(document)}`); }
-  /** A link kept in step now. */
-  keepPdfLink(id: string) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/keep', { method: 'POST', body: JSON.stringify({ id }) }); }
-  /** A link ended. */
-  unlinkPdf(id: string) { return this.json<{ ok: boolean }>(`/api/pdf-links?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); }
-  /** Devices (0181): whose account each reaches here (never the pairing), and what each can be sent. */
-  pairedDevices() { return this.json<PairedDevicesInfo>('/api/devices'); }
-  pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
-  /** A pairing on all your computers or not, or allowed to be (0206). */
-  shareDevice(device: string, change: { on?: boolean; allow?: boolean }) { return this.json<{ sharing: CredentialSharing }>('/api/devices/share', { method: 'POST', body: JSON.stringify({ device, ...change }) }); }
-  /** A device's pages written from Kuraa, or not (0252). */
-  setDeviceWrites(device: string, on: boolean) { return this.json<{ writes: boolean }>('/api/devices/writes', { method: 'POST', body: JSON.stringify({ device, on }) }); }
-  unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
-  /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
-  /** What can be brought in from the devices paired here (0181, step 5). */
-  deviceCaptures() { return this.json<{ captures: CaptureView[] }>(`${DEVICES}/captures`); }
-  /** One brought in as a new document in `folder`: its path. */
-  takeCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; files: number }>(`${DEVICES}/take`, { method: 'POST', body: JSON.stringify({ body: { device, id, folder }, by }) });
-  }
-  /** One brought in as a document linked to it (0191), kept in step from the device: its path. */
-  linkCapture(device: string, id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; already?: boolean }>(`${DEVICES}/link`, { method: 'POST', body: JSON.stringify({ body: { device, id, folder }, by }) });
-  }
-  /** The Devices view (0181): each device, what was sent to it from here with its marks, its notebooks. */
-  deviceOverview(fresh = false) { return this.json<{ devices: DeviceOverview[] }>(`${DEVICES}/overview${fresh ? '?fresh=1' : ''}`); }
-  /** Every folder and document on a device, to browse. */
-  deviceLibrary(device: string) { return this.json<{ entries: DeviceLibraryEntry[]; own: string | null }>(`${DEVICES}/library?device=${encodeURIComponent(device)}`); }
-  /** One document of a device's library, read now: a file as it is there, or a notebook's pages. */
-  async deviceDocument(device: string, id: string, o: { signal?: AbortSignal } = {}): Promise<DeviceDocument> {
-    const res = await this.req(`${DEVICES}/document?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
-    const type = res.headers.get('content-type') ?? '';
-    if (type.startsWith('application/json')) return await res.json() as DeviceDocument;
-    // Its name as the file is given (a feature's route names a file so: 0196, step 10).
-    const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? '').replace(/\.epub$/, '');
-    return { name, format: type === 'application/pdf' ? 'pdf' : 'epub', blob: await res.blob() };
-  }
-  /** One document of a device's library, its pages as the device draws them (0252, step 2); null where it cannot say. */
-  devicePages(device: string, id: string, o: { signal?: AbortSignal } = {}) {
-    return this.json<DevicePages | null>(`${DEVICES}/pages?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
-  }
-  /** Edits made here written to a device's document's pages (0252, step 3). */
-  editDevicePages(device: string, id: string, edits: DevicePageEdit[]) {
-    return this.json<{ version: string; added: string[] }>(`${DEVICES}/edit`, { method: 'POST', body: JSON.stringify({ body: { device, id, edits } }) });
-  }
-  /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
-  deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`${DEVICES}/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
-  sendToDevice(device: string, path: string, comments?: SentComment[]) {
-    return this.json<{ name: string; folder: string[]; device: string; inMargin?: number; atEnd?: number }>(`${DEVICES}/send`, { method: 'POST', body: JSON.stringify({ body: { device, path, ...(comments ? { comments } : {}) } }) });
-  }
-  /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
-  references() { return this.json<ReferencesInfo>('/api/references'); }
-  connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
-  /** A key on all your computers or not (0206). */
-  shareReferences(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/references/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
-  disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
-  // ── Cloud voices (0254, step 4): your keys to them, kept by the host as references' are ──
-  voiceKeys() { return this.json<VoiceKeysInfo>('/api/voices'); }
-  /** Your token for an online copy's site (0285): whether one is kept (never the token), and its sharing. */
-  login(url: string) { return this.json<OnlineLogin>(`/api/logins?url=${encodeURIComponent(url)}`); }
-  keepLogin(url: string, token: string, user?: string) { return this.json<OnlineLogin>('/api/logins', { method: 'POST', body: JSON.stringify({ url, token, ...(user ? { user } : {}) }) }); }
-  removeLogin(url: string) { return this.json<OnlineLogin>(`/api/logins?url=${encodeURIComponent(url)}`, { method: 'DELETE' }); }
-  shareLogin(url: string, on: boolean) { return this.json<OnlineLogin>('/api/logins/share', { method: 'POST', body: JSON.stringify({ url, on }) }); }
-  connectVoices(source: string, key: string) { return this.json<{ account: { name: string } }>('/api/voices/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
-  shareVoices(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/voices/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
-  disconnectVoices(source: string) { return this.json<{ ok: boolean }>(`/api/voices/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
-  /** A library your key reaches switched on (searched when you type @) or off. */
-  setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
-  /** Whether a library's notes may be edited in place from Kuraa (0191). */
-  setReferenceEdits(source: string, library: string, edits: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, edits }) }); }
-  /** A device's marks written to a library's PDFs, or not (0251). */
-  setReferenceMarks(source: string, library: string, marks: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, marks }) }); }
-  updateReferences(source?: string) { return this.json<{ libraries: { source: string; library: string; updated: string | null; size: number }[] }>('/api/references/update', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }); }
-  searchReferences(q: string, file: string | null, limit = 8) {
-    return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`${LIBRARY}/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);
-  }
-  cite(item: string, file: string | null, by: { name: string; email: string }) { return this.json<{ key: string; file: string }>(`${LIBRARY}/cite`, { method: 'POST', body: JSON.stringify({ body: { item, file: file ?? '' }, by }) }); }
-  /** Browsing a library (0177, step 2): its collections, a page of its items, one item, what the workspace cites. */
-  referenceCollections(source: string, library: string) {
-    return this.json<{ collections: ReferenceCollectionView[]; updated: string | null; size: number; problem: string | null }>(`${LIBRARY}/collections?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`);
-  }
-  referenceItems(source: string, library: string, q: { collection?: string | null; text?: string; sort?: string; start: number; limit: number }) {
-    const p = new URLSearchParams({ source, library, start: String(q.start), limit: String(q.limit) });
-    if (q.collection) p.set('collection', q.collection);
-    if (q.text) p.set('q', q.text);
-    if (q.sort) p.set('sort', q.sort);
-    return this.json<{ total: number; items: ReferenceListItem[] }>(`${LIBRARY}/items?${p}`);
-  }
-  referenceItem(id: string) { return this.json<ReferenceItemView>(`${LIBRARY}/item?id=${encodeURIComponent(id)}`); }
-  citedReferences() { return this.json<{ cited: CitedEntryView[] }>(`${LIBRARY}/cited`); }
-  /** Notes (0177, step 3): an item's, one read, one copied into the workspace. */
-  referenceNotes(item: string) { return this.json<{ notes: ReferenceNoteView[]; read: boolean }>(`${LIBRARY}/notes?item=${encodeURIComponent(item)}`); }
-  async referenceLibraryNotes(source: string, library: string) { return (await this.json<{ notes: ReferenceNoteView[] }>(`${LIBRARY}/notes?source=${encodeURIComponent(source)}&library=${encodeURIComponent(library)}`)).notes; }
-  /** One of an item's files kept at its library (0179). */
-  /** One of an item's files (0179), read as it comes, `progress` told how far (0185), stopped by `signal`. */
-  async referenceFile(item: string, key: string, o: { progress?(got: number, total: number | null): void; signal?: AbortSignal } = {}) {
-    const res = await this.req(`${LIBRARY}/file?item=${encodeURIComponent(item)}&key=${encodeURIComponent(key)}`, o.signal ? { signal: o.signal } : {});
-    const said = Number(res.headers.get('content-length'));
-    const total = res.headers.has('content-length') && Number.isFinite(said) ? said : null;
-    const type = res.headers.get('content-type') ?? '';
-    if (!res.body) return res.blob();
-    const reader = res.body.getReader();
-    const pieces: Uint8Array<ArrayBuffer>[] = [];
-    let got = 0;
-    o.progress?.(0, total);
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        pieces.push(value);
-        got += value.length;
-        o.progress?.(got, total);
-      }
-    } catch (e) {
-      if (o.signal?.aborted) throw e;
-      throw new ApiError(0, `The file stopped coming: ${(e as Error).message}`);
-    }
-    // Shorter than it was said to be: the source failed midway.
-    if (total !== null && got < total) throw new ApiError(0, 'The file stopped coming before it was whole.');
-    return new Blob(pieces, { type });
-  }
-  referenceNote(id: string) { return this.json<ReferenceNoteReadView>(`${LIBRARY}/note?id=${encodeURIComponent(id)}`); }
-  copyReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; lost: string[] }>(`${LIBRARY}/note/copy`, { method: 'POST', body: JSON.stringify({ body: { id, folder }, by }) });
-  }
-  newReferenceNote(item: string, file: string, by: { name: string; email: string }) {
-    return this.json<{ note: ReferenceNoteView; linked: string | null }>(`${LIBRARY}/note/new`, { method: 'POST', body: JSON.stringify({ body: { item, file }, by }) });
-  }
-  /** A new note on an item, empty, to be written in place (0239). */
-  async startReferenceNote(item: string) {
-    return (await this.json<{ note: ReferenceNoteView }>(`${LIBRARY}/note/start`, { method: 'POST', body: JSON.stringify({ body: { item } }) })).note;
-  }
-  /** Linked documents (0177, step 3): one made from a note, how each stands (kept in step first, `now`), one unlinked. */
-  linkReferenceNote(id: string, folder: string, by: { name: string; email: string }) {
-    return this.json<{ path: string; already?: boolean }>(`${LIBRARY}/note/link`, { method: 'POST', body: JSON.stringify({ body: { id, folder }, by }) });
-  }
-  async referenceLinks(now = false) {
-    return (await this.json<{ links: ReferenceLinkView[] }>(now ? `${LIBRARY}/links/sync` : `${LIBRARY}/links`, now ? { method: 'POST', body: JSON.stringify({ body: {} }) } : undefined)).links;
-  }
-  async unlinkReferenceNote(path: string, by: { name: string; email: string }) {
-    await this.json<{ ok: boolean }>(`${LIBRARY}/links/unlink`, { method: 'POST', body: JSON.stringify({ body: { path }, by }) });
-  }
-  async takeOverReferenceLink(path: string, by: { name: string; email: string }) {
-    return (await this.json<{ links: ReferenceLinkView[] }>(`${LIBRARY}/links/take-over`, { method: 'POST', body: JSON.stringify({ body: { path }, by }) })).links;
-  }
+  /**
+   * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
+   * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).
+   */
+  credentials(url?: string) { return this.json<CredentialsInfo>(`/api/credentials${url ? `?url=${encodeURIComponent(url)}` : ''}`); }
+  /** What was entered, checked by its component and kept on this computer. */
+  keepCredential(name: string, secret: string, user?: string) { return this.json<CredentialView>('/api/credentials', { method: 'POST', body: JSON.stringify({ name, secret, ...(user ? { user } : {}) }) }); }
+  removeCredential(name: string) { return this.json<CredentialView>(`/api/credentials?name=${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */
+  shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.json<CredentialView>('/api/credentials/share', { method: 'POST', body: JSON.stringify({ name, ...change }) }); }
   /** A document's link to something outside the workspace (0191), and how it stands; null where it has none. */
   async outsideLink(path: string) {
     return (await this.json<{ link: OutsideLinkView | null }>(`/api/outside-links?path=${encodeURIComponent(path)}`)).link;
@@ -365,17 +207,9 @@ export class HostApi {
   async unlinkOutside(path: string, by: { name: string; email: string }) {
     await this.json<{ ok: boolean }>('/api/outside-links/unlink', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
-  /** A note edited in place (0177, step 3): read to edit, what was typed sent, a key for an item cited in it. */
-  editReferenceNote(id: string) { return this.json<ReferenceNoteEditing>(`${LIBRARY}/note/edit?id=${encodeURIComponent(id)}`); }
-  saveReferenceNote(id: string, text: string, base: string, version: number) {
-    return this.json<ReferenceNoteSaved>(`${LIBRARY}/note/save`, { method: 'POST', body: JSON.stringify({ body: { id, text, base, version } }) });
-  }
-  async referenceNoteKey(item: string) { return (await this.json<{ key: string }>(`${LIBRARY}/note/key?item=${encodeURIComponent(item)}`)).key; }
-  linkDocumentToNote(id: string, path: string, by: { name: string; email: string }) {
-    return this.json<{ path: string }>(`${LIBRARY}/note/link-document`, { method: 'POST', body: JSON.stringify({ body: { id, path }, by }) });
-  }
-  updateCitedReferences(entries: { file: string; key: string }[] | undefined, by: { name: string; email: string }) {
-    return this.json<{ updated: number }>(`${LIBRARY}/cited/update`, { method: 'POST', body: JSON.stringify({ body: entries ? { entries } : {}, by }) });
+  /** A link kept in step from another computer, kept in step from this one instead (by the feature whose it is: 0298). */
+  async takeOverOutside(path: string, by: { name: string; email: string }) {
+    await this.json<{ ok: boolean }>('/api/outside-links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
   person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }
@@ -449,9 +283,14 @@ export class HostApi {
     return this.json<{ companions: { person: string; path: string; text: string }[] }>(`/api/companions?path=${encodeURIComponent(path)}&suffix=${encodeURIComponent(suffix)}${commit ? `&commit=${encodeURIComponent(commit)}` : ''}`).then((r) => r.companions);
   }
   /** One of a feature's own routes (/api/features/<id>/<path>), as the person asking. */
-  featureRequest(id: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body: Json | undefined, by: { name: string; email: string; color: string }) {
+  featureRequest(id: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body: Json | undefined, by: { name: string; email: string; color: string }, o: { signal?: AbortSignal } = {}) {
     const url = `/api/features/${encodeURIComponent(id)}/${path.replace(/^\/+/, '')}`;
-    return this.json<Json>(url, method === 'GET' ? {} : { method, body: JSON.stringify({ body, by }) });
+    const signal = o.signal ? { signal: o.signal } : {};
+    return this.json<Json>(url, method === 'GET' ? signal : { method, body: JSON.stringify({ body, by }), ...signal });
+  }
+  /** A feature's route, as it comes (a file: FeatureClientContext.fetch, 0298). */
+  featureFetch(id: string, path: string, o: { signal?: AbortSignal } = {}) {
+    return this.req(`/api/features/${encodeURIComponent(id)}/${path.replace(/^\/+/, '')}`, o.signal ? { signal: o.signal } : {});
   }
   clearRuns(path: string, chunk?: ChunkRef) { return this.json('/api/runs/clear', { method: 'POST', body: JSON.stringify({ path, chunk }) }); }
 }

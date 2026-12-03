@@ -24,21 +24,19 @@ export interface Chunk {
 
 type RunHint = Extract<NodeViewHint, { kind: 'code' }>;
 
-/** knitr's reading of a chunk header: `r label, opt = value` → engine and label. */
-export function parseHeader(header: string): { engine: string; label: string | null } {
-  const text = header.trim();
-  const engine = /^[A-Za-z][\w-]*/.exec(text)?.[0] ?? '';
-  const after = text.slice(engine.length).replace(/^[\s,]+/, '');
-  const named = /(?:^|,)\s*label\s*=\s*(["'])(.*?)\1/.exec(after);
-  const first = after.split(',')[0]!.trim();
-  const label = named ? named[2]! : first && !first.includes('=') ? first.replace(/^["']|["']$/g, '') : '';
-  return { engine: engine.toLowerCase(), label: label || null };
+/**
+ * A runnable block's header read as its format reads it (`run.parseHeader`: knitr's, R Markdown's); a format that
+ * says nothing: its first word the engine, no label.
+ */
+function parseHeader(header: string, hint: RunHint): { engine: string; label: string | null } {
+  if (hint.run?.parseHeader) return hint.run.parseHeader(header);
+  return { engine: (/^[A-Za-z][\w-]*/.exec(header.trim())?.[0] ?? '').toLowerCase(), label: null };
 }
 
 /** A runnable block's header, engine and label, without reading (or hashing) its code. */
 function headerOf(node: PMNode, hint: RunHint): { header: string; engine: string; label: string | null } {
   const header = hint.header ? String(node.attrs[hint.header.attr] ?? '') : '';
-  const parsed = parseHeader(header);
+  const parsed = parseHeader(header, hint);
   const engine = parsed.engine || String(node.attrs[hint.run!.engineAttr] ?? '').toLowerCase();
   return { header: header || engine, engine, label: parsed.label };
 }

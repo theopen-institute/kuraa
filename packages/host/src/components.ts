@@ -14,6 +14,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { acknowledgmentProblem, type Acknowledgment } from '@kuraa/kernel';
 import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa/run-kit';
 
 export interface RunComponents {
@@ -27,7 +28,12 @@ export interface RunComponents {
   /** By the shown type each serves. */
   formats: Map<string, FormatService>;
   voices: Map<string, VoiceSource>;
+  /** The open-source projects they rest on (0267), in the order they were loaded: one said by two, once. */
+  acknowledgments: Acknowledgment[];
 }
+
+/** Whether a component's credential is declared as one (0298): what it is called, and how it is checked. */
+const declares = (c: unknown): c is { label: string; check: unknown } => !!c && typeof (c as { label?: unknown }).label === 'string' && typeof (c as { check?: unknown }).check === 'function';
 
 function check(component: unknown, from: string): RunComponent {
   const p = component as Partial<RunComponent> | null;
@@ -64,12 +70,12 @@ function check(component: unknown, from: string): RunComponent {
   for (const r of p.references ?? []) {
     // Its id names it in the API's paths and its credential's file.
     if (typeof r?.id !== 'string' || !RUN_ID.test(r.id)) throw new Error(`${from}: a reference source needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
-    if (typeof r.label !== 'string' || typeof r.credential?.label !== 'string' || typeof r.connect !== 'function' || typeof r.open !== 'function') throw new Error(`${from}: the reference source "${r.id}" needs a label, a credential's label, connect() and open().`);
+    if (typeof r.label !== 'string' || !declares(r.credential) || typeof r.open !== 'function') throw new Error(`${from}: the reference source "${r.id}" needs a label, its credential (a label and check()) and open().`);
   }
   for (const d of p.devices ?? []) {
     // Its id names it in the API's paths and its pairing's file.
     if (typeof d?.id !== 'string' || !RUN_ID.test(d.id)) throw new Error(`${from}: a device needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
-    if (typeof d.label !== 'string' || typeof d.pairing?.label !== 'string' || typeof d.reach !== 'string' || typeof d.pair !== 'function' || typeof d.open !== 'function') throw new Error(`${from}: the device "${d.id}" needs a label, a pairing's label, what pairing reaches, pair() and open().`);
+    if (typeof d.label !== 'string' || !declares(d.credential) || typeof d.credential.reach !== 'string' || typeof d.open !== 'function') throw new Error(`${from}: the device "${d.id}" needs a label, its pairing (a label, what pairing reaches and check()) and open().`);
   }
   for (const f of p.formats ?? []) {
     // Its type names it in the API's paths.
@@ -80,6 +86,15 @@ function check(component: unknown, from: string): RunComponent {
     // Its id names it in the API's paths and the passages kept.
     if (typeof v?.id !== 'string' || !RUN_ID.test(v.id)) throw new Error(`${from}: a voice source needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
     if (typeof v.label !== 'string' || typeof v.version !== 'string' || typeof v.voices !== 'function' || typeof v.say !== 'function') throw new Error(`${from}: the voice source "${v.id}" needs a label, a version, voices() and say().`);
+    if (v.credential !== undefined && !declares(v.credential)) throw new Error(`${from}: the voice source "${v.id}" declares a credential without a label and check().`);
+  }
+  for (const s of p.syncs ?? []) {
+    if (s?.credential !== undefined && !declares(s.credential)) throw new Error(`${from}: the sync "${s.id}" declares a credential without a label and check().`);
+  }
+  if (p.acknowledges !== undefined && !Array.isArray(p.acknowledges)) throw new Error(`${from}: its acknowledges is a list.`);
+  for (const a of p.acknowledges ?? []) {
+    const why = acknowledgmentProblem(a);
+    if (why) throw new Error(`${from}: ${why}.`);
   }
   return p as RunComponent;
 }
@@ -106,7 +121,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map() };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -146,6 +161,7 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
       if (out.voices.has(v.id)) throw new Error(`Two run components define the voice source "${v.id}" (the second is ${from}).`);
       out.voices.set(v.id, v);
     }
+    for (const a of component.acknowledges ?? []) if (!out.acknowledgments.some((b) => b.name === a.name)) out.acknowledgments.push(a);
   }
   return out;
 }

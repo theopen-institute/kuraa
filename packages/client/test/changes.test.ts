@@ -36,22 +36,14 @@ describe('following the change feed', () => {
     // A page that does not listen for it passes it over.
     const quiet = followChanges(open, { files: () => undefined, ready: () => undefined });
     expect(() => sockets[1]!.say({ type: 'you' })).not.toThrow();
-    expect(() => sockets[1]!.say({ type: 'device-marks' })).not.toThrow();
     quiet();
-    // A paired device that changed (0181), for what shows something of it to ask again.
-    const devices: string[] = [];
-    const hearing = followChanges(open, { files: () => undefined, ready: () => undefined, deviceChanged: () => devices.push('device') });
-    sockets[2]!.say({ type: 'ready' });
-    sockets[2]!.say({ type: 'device-marks' });
-    expect(devices).toEqual(['device']);
-    hearing();
     // A component's word to its client halves about no document (0305): its id and its message; one with neither, passed over.
     const words: [string, unknown][] = [];
     const components = followChanges(open, { files: () => undefined, ready: () => undefined, feature: (f, m) => words.push([f, m]) });
-    sockets[3]!.say({ type: 'ready' });
-    sockets[3]!.say({ type: 'feature', feature: 'sets', message: { changed: true } });
-    sockets[3]!.say({ type: 'feature', message: { changed: true } });
-    sockets[3]!.say({ type: 'feature', feature: 'sets' });
+    sockets[2]!.say({ type: 'ready' });
+    sockets[2]!.say({ type: 'feature', feature: 'sets', message: { changed: true } });
+    sockets[2]!.say({ type: 'feature', message: { changed: true } });
+    sockets[2]!.say({ type: 'feature', feature: 'sets' });
     expect(words).toEqual([['sets', { changed: true }]]);
     components();
   });

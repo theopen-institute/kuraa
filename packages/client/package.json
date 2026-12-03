@@ -30,6 +30,7 @@
     "@kuraa/text-type": "workspace:*",
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
+    "@lezer/lr": "^1.4.12",
     "fflate": "^0.8.3",
     "franc": "^6.2.0",
     "markdown-it": "^14.3.3",

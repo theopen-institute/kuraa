@@ -121,4 +121,8 @@ export const pandocRenderer: Renderer = {
 export default defineRunComponent({
   name: '@kuraa/render-pandoc',
   renderers: [pandocRenderer],
+  acknowledges: [
+    { name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.', group: 'documents' },
+    { name: 'Typst', licence: 'Apache-2.0', url: 'https://github.com/typst/typst', about: 'Typesetting PDFs and their previews, through typst.ts.', group: 'documents' },
+  ],
 });

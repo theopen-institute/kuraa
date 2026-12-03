@@ -847,7 +847,7 @@ from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are
 [a feature in a package](packages/host/test/fixtures/acme-cloud/).
 
 ```json
-"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "3.0" } }
+"kuraa": { "id": "acme.cloud", "host": "./host.mjs", "contracts": { "feature": "4.0" } }
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's

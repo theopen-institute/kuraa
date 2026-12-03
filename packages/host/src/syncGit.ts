@@ -2,7 +2,7 @@
 // decision 0221, step 2): in Kuraa's terms. Since run contract 2.0 (0242), never the
 // git program itself: `run`, deprecated since 1.5, is gone.
 import type { SyncGit, SyncNetworkResult } from '@kuraa/run-kit';
-import { shownSite, siteOf } from './online-logins.js';
+import { shownSite, siteOf } from './credentialed.js';
 import type { Login, NetworkOptions, Repository } from './repository.js';
 
 /** What a site said that means it wants a sign-in: libgit2's words, and git's. */

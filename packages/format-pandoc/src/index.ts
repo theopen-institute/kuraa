@@ -1,5 +1,5 @@
-import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model';
-import type { DocumentType, FileIcon, NodeViewHint } from '@kuraa/kernel';
+import { Schema, type MarkSpec, type Node as PMNode, type NodeSpec } from 'prosemirror-model';
+import type { DocumentOutline, DocumentType, FileIcon, NodeViewHint } from '@kuraa/kernel';
 import { pandocMarks, pandocNodes } from './schema.js';
 import { createParser, type ParseHooks } from './parse.js';
 import { createSerializer, type SerializeHooks } from './serialize.js';
@@ -74,6 +74,20 @@ export const pandocNodeViews: Record<string, NodeViewHint> = {
   // Footnotes, inline notes and their references are drawn by the editor module (./editor/notes.ts).
 };
 
+/** Pandoc's headings and its header (`DocumentType.outline`), for what reads documents of any type. */
+export const pandocOutline: DocumentOutline = {
+  heading: (node) => (node.type.name === 'heading' ? Number(node.attrs.level) || 1 : null),
+  header: (node) => node.type.name === 'front_matter',
+};
+
+/** What a node links to (`DocumentType.links`): a link to a document by its id (0182), and a link's address. */
+export function pandocLinks(node: PMNode): string[] {
+  const out: string[] = [];
+  if (node.type.name === 'doc_link' && node.attrs.id) out.push(`doc:${String(node.attrs.id)}`);
+  for (const mark of node.marks) if (mark.type.name === 'link' && mark.attrs.href) out.push(String(mark.attrs.href));
+  return out;
+}
+
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };
   // Keep `text` and the inline nodes after the block nodes, as ProseMirror prefers.
@@ -89,6 +103,8 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     priority: ext?.priority ?? 0,
     match: ext?.match ?? ((path) => /\.(md|markdown)$/i.test(path)),
     extensions: ext?.extensions ?? (ext ? [] : ['.md', '.markdown']),
+    // What New file makes; a type made from this one (R Markdown) is not.
+    ...(ext ? {} : { defaultNew: true }),
     schema,
     parse,
     serialize,
@@ -99,6 +115,8 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     merge: createMerge(parse),
     conflicts: countConflicts,
     references: pandocReferences,
+    outline: pandocOutline,
+    links: pandocLinks,
     icon: () => ext?.icon ?? DOCUMENT_ICON,
     editor: { nodeViews: { ...pandocNodeViews, ...(ext?.nodeViews ?? {}) } },
   };

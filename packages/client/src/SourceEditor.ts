@@ -27,13 +27,12 @@ import type { Node as PMNode } from 'prosemirror-model';
 import type { Transaction as PMTransaction } from 'prosemirror-state';
 import { StepMap } from 'prosemirror-transform';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { Annotation, Compartment, EditorState } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, drawSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { search, searchKeymap } from '@codemirror/search';
 import { highlighter } from './languages.js';
-import { sourceMarkup } from './sourceMarkup.js';
 
 /** Marks document transactions made from the source view, so they are not echoed back. */
 export const FROM_SOURCE = 'kuraa-from-source';
@@ -99,7 +98,7 @@ export class SourceEditor {
    * `readOnly`: this person may not change the document (0066): the source is shown, not editable. `language`: the
    * document's (0274), or null where it is not known.
    */
-  constructor(parent: HTMLElement, private readonly view: PMView, private readonly type: DocumentType, initial: string, readOnly = false, language: string | null = null) {
+  constructor(parent: HTMLElement, private readonly view: PMView, private readonly type: DocumentType, initial: string, readOnly = false, language: string | null = null, look: unknown = null) {
     this.base = initial;
     this.cm = new EditorView({
       parent,
@@ -112,8 +111,11 @@ export class SourceEditor {
           // ⌘F: find and replace in the source, with CodeMirror's own bar; replacing is ordinary editing.
           search({ top: true }),
           keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
-          // The markup dimmed and its line markers hung (0274, step 6), then the tokens' colours as everywhere.
-          sourceMarkup(),
+          // The format's language and look (FormatEditor.source: Markdown's markup dimmed, its line markers hung, 0274
+          // step 6), then the tokens' colours as everywhere; each line's direction its own (0274, step 3), so a line
+          // in Hebrew runs right to left beside one in English.
+          (look ?? []) as Extension,
+          EditorView.perLineTextDirection.of(true),
           syntaxHighlighting(highlighter),
           EditorView.lineWrapping,
           this.readOnly.of(SourceEditor.editableAs(readOnly)),

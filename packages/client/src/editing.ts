@@ -9,6 +9,7 @@ import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { askConfirm, askText } from './ask.js';
 import { buildNodeViews, type NodeViewContext } from './nodeviews.js';
+import { smartPunctuationOn } from './smartPunctuation.js';
 
 type History = EditorContext['history'];
 
@@ -18,10 +19,10 @@ const nothing = () => false;
 /** The context for a live document (its room's undo and remote check), or a read-only one for a past version. */
 export function editorContext(
   type: DocumentType,
-  live?: { history: History; isRemote: EditorContext['isRemote']; path?: string; files?: EditorContext['files']; references?: EditorContext['references']; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile'] },
+  live?: { history: History; isRemote: EditorContext['isRemote']; language?: () => string | null; path?: string; files?: EditorContext['files']; references?: EditorContext['references']; notify?: EditorUi['notify']; spelling?: EditorUi['spelling']; chooseImages?: EditorUi['chooseImages']; openFile?: EditorUi['openFile'] },
 ): EditorContext {
   return live
-    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, references: live.references }
+    ? { schema: type.schema, readOnly: false, history: live.history, isRemote: live.isRemote, ui: { ...ui, notify: live.notify, ...(live.spelling ? { spelling: live.spelling } : {}), ...(live.chooseImages ? { chooseImages: live.chooseImages } : {}), ...(live.openFile ? { openFile: live.openFile } : {}) }, path: live.path, files: live.files, references: live.references, ...(live.language ? { language: live.language } : {}), typing: () => ({ smartPunctuation: smartPunctuationOn() }) }
     : { schema: type.schema, readOnly: true, history: { undo: nothing, redo: nothing }, isRemote: () => false, ui };
 }
 

@@ -1,8 +1,8 @@
 // The Tauri app's side of the ShellBridge (packages/client/src/shell.ts), as
 // window.kuraa: what the Electron app's preload offers, run in every page the
 // main window shows, before the page's own scripts (the shell's initialization
-// script, bundled into build/bridge.js). The launcher page uses home, openFolder
-// and join; the client reads config at start-up, uses leave from Settings, picks
+// script, bundled into build/bridge.js). The launcher page uses home and openFolder
+// (joining a shared host is the command line's, --join: 0249, 0311); the client reads config at start-up, uses leave from Settings, picks
 // folders with the system's dialog, asks the system's spell checker and its voices, and is told
 // when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
 // an update is ready. Everything else goes through the hub's API, as in a browser
@@ -107,7 +107,6 @@ if (isAppPage || config) {
   const bridge: ShellBridge = {
     config: () => config,
     openFolder: () => invoke('open_folder'),
-    join: (url, token) => invoke<string | null>('join', { url, token }),
     leave: () => invoke('leave'),
     home: () => invoke('home'),
     ...(own

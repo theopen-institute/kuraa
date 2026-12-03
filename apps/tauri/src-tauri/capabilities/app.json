@@ -5,7 +5,6 @@
   "windows": ["main", "updates"],
   "permissions": [
     "allow-open-folder",
-    "allow-join",
     "allow-home",
     "allow-leave",
     "allow-updates-ready",

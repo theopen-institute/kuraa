@@ -10,26 +10,28 @@ import type { Device, ReferenceSource } from '@kuraa/run-kit';
 import type { Host } from '../src/host.js';
 import { changeSealed, readSealed, readYou } from '../src/you.js';
 import { keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
-import { keptChanged, setAllowed, setShared, sharingOf, takeShared, type CredentialStore } from '../src/shared-credentials.js';
-import { personReferences } from '../src/references.js';
-import { personDevices } from '../src/devices.js';
+import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf, takeShared, type CredentialStore } from '../src/shared-credentials.js';
+import { keptOf } from '../src/credentialed.js';
 import { youOfLine, exportPerson } from '../src/peers/person.js';
 
 const ACCOUNT = { name: 'ana', libraries: [{ id: 'users/1', name: 'My Library', read: true, notes: true, write: false }] };
 const source: ReferenceSource = {
-  id: 'refs', label: 'Refs', credential: { label: 'Key' }, travels: true,
-  connect: async (credential) => {
-    if (!credential.startsWith('key-')) throw new Error('not a key');
-    return ACCOUNT;
+  id: 'refs', label: 'Refs',
+  credential: {
+    label: 'Key', travels: true,
+    check: async ({ secret }) => {
+      if (!secret.startsWith('key-')) throw new Error('not a key');
+      return { credential: secret, account: ACCOUNT };
+    },
   },
   open: () => { throw new Error('not opened here'); },
 };
 const tablet: Device = {
-  id: 'tablet', label: 'Tablet', pairing: { label: 'Code' }, reach: 'everything', travels: 'if-allowed',
-  pair: async (code) => ({ credential: `token-${code}`, account: { name: 'ana@tablet' } }),
+  id: 'tablet', label: 'Tablet',
+  credential: { label: 'Code', reach: 'everything', travels: 'if-allowed', check: async ({ secret }) => ({ credential: `token-${secret}`, account: { name: 'ana@tablet' } }) },
   open: () => ({ close() {} }),
 };
-const kept: Device = { ...tablet, id: 'kept', label: 'Kept', travels: undefined };
+const kept: Device = { ...tablet, id: 'kept', label: 'Kept', credential: { ...tablet.credential, travels: undefined } };
 
 /** One store, as the hub keeps it: its one file's text. */
 function store(): CredentialStore & { text: string } {
@@ -62,8 +64,17 @@ describe('credentials on all your computers (0206)', () => {
     referenceSources: new Map([[source.id, source]]),
     devices: new Map([[tablet.id, tablet], [kept.id, kept]]),
     voiceSources: new Map(),
+    syncs: new Map(),
     log: () => undefined,
   }) as unknown as Host;
+  /** A credential by its name (0298), as the routes find it. */
+  const named = (name: string) => credentialNamed(host(), name);
+  /** What is entered, checked by its component and kept, as the routes do. */
+  const give = async (name: string, secret: string) => {
+    const n = named(name);
+    await n.asker.keeper.keep(n.id, await n.asker.declared.check({ secret }, { cacheDir: '', log: () => {} }));
+  };
+  const read = (name: string) => keptOf(named(name));
 
   beforeAll(() => {
     a = computer();
@@ -78,12 +89,14 @@ describe('credentials on all your computers (0206)', () => {
     on(a);
     expect(await readSealKey()).toBeNull();
     const key = Buffer.alloc(32, 7);
-    const text = seal(key, { credential: 'key-1' });
-    expect(text).toMatch(/^v1\./);
+    const text = seal(key, { credential: 'key-1' }, 'references/refs');
+    expect(text).toMatch(/^v2\./);
     expect(text).not.toContain('key-1');
-    expect(unseal(key, text)).toEqual({ credential: 'key-1' });
-    expect(unseal(Buffer.alloc(32, 8), text)).toBeNull();
-    expect(unseal(key, `${text.slice(0, -2)}AA`)).toBeNull();
+    expect(unseal(key, text, 'references/refs')).toEqual({ credential: 'key-1' });
+    expect(unseal(Buffer.alloc(32, 8), text, 'references/refs')).toBeNull();
+    expect(unseal(key, `${text.slice(0, -2)}AA`, 'references/refs')).toBeNull();
+    // Bound to its name: moved to another credential's, it does not open.
+    expect(unseal(key, text, 'references/other')).toBeNull();
   });
 
   it('keeps what is sealed apart from your settings, merged as they are, never given to a page', () => {
@@ -97,66 +110,66 @@ describe('credentials on all your computers (0206)', () => {
   it('is shared from one computer, taken by another of yours once it has the key, and follows it', async () => {
     // Computer A: a key given, put on all your computers.
     on(a);
-    await personReferences().connect(source, 'key-1');
-    expect(await sharingOf(host(), 'references', 'refs')).toEqual({ travels: true, allowed: false, shared: false, why: null });
-    await setShared(host(), 'references', 'refs', true);
-    expect((await sharingOf(host(), 'references', 'refs')).shared).toBe(true);
+    await give('references/refs', 'key-1');
+    expect(await sharingOf(host(), credentialNamed(host(), 'references/refs'))).toEqual({ travels: true, allowed: false, shared: false, why: null });
+    await setShared(host(), credentialNamed(host(), 'references/refs'), true);
+    expect((await sharingOf(host(), credentialNamed(host(), 'references/refs'))).shared).toBe(true);
     const sealKey = (await readSealKey())!.toString('hex');
 
     // Computer B, without the key yet: nothing taken, and it says how to have it.
     on(b);
     await takeShared(host());
-    expect(await personReferences().credential('refs')).toBeNull();
-    expect((await sharingOf(host(), 'references', 'refs')).why).toMatch(/take your identity from it again/);
+    expect(await read('references/refs')).toBeNull();
+    expect((await sharingOf(host(), credentialNamed(host(), 'references/refs'))).why).toMatch(/take your identity from it again/);
 
     // The key carried in your identity's line (Copy identity): B takes the credential as its own.
     expect(await keepSealKey(sealKey)).toBe(true);
     await takeShared(host());
-    expect(await personReferences().credential('refs')).toMatchObject({ credential: 'key-1', account: { name: 'ana' }, fromStore: true });
+    expect(await read('references/refs')).toMatchObject({ credential: 'key-1', account: { name: 'ana' }, fromStore: true });
 
     // A new key given on A: sealed again, and B takes it.
     on(a);
-    await personReferences().connect(source, 'key-2');
-    await keptChanged(host(), 'references', 'refs');
+    await give('references/refs', 'key-2');
+    await keptChanged(host(), named('references/refs'));
     on(b);
     await takeShared(host());
-    expect((await personReferences().credential('refs'))?.credential).toBe('key-2');
+    expect((await read('references/refs'))?.credential).toBe('key-2');
 
     // Off on A: B forgets it; A keeps it.
     on(a);
-    await setShared(host(), 'references', 'refs', false);
+    await setShared(host(), credentialNamed(host(), 'references/refs'), false);
     on(b);
     await takeShared(host());
-    expect(await personReferences().credential('refs')).toBeNull();
+    expect(await read('references/refs')).toBeNull();
     on(a);
-    expect((await personReferences().credential('refs'))?.credential).toBe('key-2');
+    expect((await read('references/refs'))?.credential).toBe('key-2');
   });
 
   it('takes a pairing that asks to be allowed only once it is, and none whose component keeps it on one computer', async () => {
     on(a);
-    await personDevices().pair(tablet, 'one');
-    await personDevices().pair(kept, 'two');
-    expect(await sharingOf(host(), 'devices', 'tablet')).toMatchObject({ travels: 'if-allowed', allowed: false, shared: false });
-    await expect(setShared(host(), 'devices', 'tablet', true)).rejects.toThrow(/Allow it on all your computers first/);
-    await expect(setShared(host(), 'devices', 'kept', true)).rejects.toThrow(/stays on the computer it was given to/);
-    await setAllowed(host(), 'devices', 'tablet', true);
-    await setShared(host(), 'devices', 'tablet', true);
+    await give('devices/tablet', 'one');
+    await give('devices/kept', 'two');
+    expect(await sharingOf(host(), credentialNamed(host(), 'devices/tablet'))).toMatchObject({ travels: 'if-allowed', allowed: false, shared: false });
+    await expect(setShared(host(), credentialNamed(host(), 'devices/tablet'), true)).rejects.toThrow(/Allow it on all your computers first/);
+    await expect(setShared(host(), credentialNamed(host(), 'devices/kept'), true)).rejects.toThrow(/stays on the computer it was given to/);
+    await setAllowed(host(), credentialNamed(host(), 'devices/tablet'), true);
+    await setShared(host(), credentialNamed(host(), 'devices/tablet'), true);
     on(b);
     await takeShared(host());
-    expect(await personDevices().paired('tablet')).toMatchObject({ credential: 'token-one', fromStore: true });
-    expect(await personDevices().paired('kept')).toBeNull();
+    expect(await read('devices/tablet')).toMatchObject({ credential: 'token-one', fromStore: true });
+    expect(await read('devices/kept')).toBeNull();
     // No longer allowed: taken off your other computers.
     on(a);
-    await setAllowed(host(), 'devices', 'tablet', false);
+    await setAllowed(host(), credentialNamed(host(), 'devices/tablet'), false);
     on(b);
     await takeShared(host());
-    expect(await personDevices().paired('tablet')).toBeNull();
+    expect(await read('devices/tablet')).toBeNull();
   });
 
   it('offers nothing where your settings are not kept', async () => {
     on(a);
-    expect((await sharingOf(host({ store: null }), 'references', 'refs')).why).toMatch(/not kept on this computer/);
-    await expect(setShared(host({ store: null }), 'references', 'refs', true)).rejects.toThrow(/not kept on this computer/);
+    expect((await sharingOf(host({ store: null }), credentialNamed(host({ store: null }), 'references/refs'))).why).toMatch(/not kept on this computer/);
+    await expect(setShared(host({ store: null }), credentialNamed(host({ store: null }), 'references/refs'), true)).rejects.toThrow(/not kept on this computer/);
   });
 
   it('carries the key in your identity’s line, to your own computers alone', () => {

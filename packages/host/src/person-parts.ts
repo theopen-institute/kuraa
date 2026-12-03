@@ -1,0 +1,147 @@
+// Features' person parts (0298, step 1): what a feature does for the person, not for a workspace (HostFeature.person),
+// started once for them while a host that manages its person runs, whichever workspaces are open. One set for each
+// person (by their settings' folder, as their keys and pairings are), so that two people in one process never share
+// one. A host that manages its person joins as it starts and leaves as it closes: the parts are started through the
+// first to join, reaching the person's libraries, devices and formats through it, and started again through another
+// when that one leaves while others run; closed with the last. Their routes are served on every host that joined.
+import { existsSync } from 'node:fs';
+import { mkdir, rename } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import type { FeatureRoute, HostFeature, PersonContext, PersonSession } from '@kuraa/feature-kit/host';
+import { shownTypeFor } from '@kuraa/kernel';
+import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
+import type { Host } from './host.js';
+import { personDevicesService } from './devices-service.js';
+import { personReferencesService } from './references-service.js';
+import { personFile } from './peers/person.js';
+import { featureCacheDir } from './computer-cache.js';
+
+/** The core's services a person part may use, by name: the person's own, made through a host. */
+const SERVICES: Record<string, (host: Host) => object> = {
+  [REFERENCES_SERVICE]: personReferencesService,
+  [DEVICES_SERVICE]: personDevicesService,
+};
+
+/** What a person part is given, through one host; `hosts`, every host that manages the person here now. */
+function contextFor(host: Host, f: HostFeature, hosts: () => readonly Host[]): PersonContext {
+  return {
+    service: <T extends object>(name: string): T | null => {
+      if (!(f.uses ?? []).includes(name)) throw new Error(`The feature ${f.id} uses the service ${name} without saying so (uses: ['${name}']).`);
+      const make = SERVICES[name];
+      return make ? (make(host) as T) : null;
+    },
+    shownType: (name) => shownTypeFor(host.shown, name),
+    log: (m) => host.log(`${f.id}: ${m}`),
+    cacheDir: () => featureCacheDir(f.id),
+    tell: (message) => {
+      for (const h of hosts()) h.changes?.feature(f.id, message);
+    },
+  };
+}
+
+/**
+ * What the core kept for a part before it was one, moved once to where the part keeps it now: 0251's PDF links, the
+ * core's then, are the Devices feature's (`devices.kept('pdf-links')`). Nothing is moved over a file already there.
+ */
+async function moveKeptBefore(folder: string, log: (m: string) => void): Promise<void> {
+  const [from, to] = [join(folder, 'pdf-links.json'), join(folder, 'devices', 'pdf-links.json')];
+  if (!existsSync(from) || existsSync(to)) return;
+  try {
+    await mkdir(dirname(to), { recursive: true });
+    await rename(from, to);
+  } catch (e) {
+    log(`could not move your PDF links to the Devices feature's file: ${(e as Error).message}`);
+  }
+}
+
+class PersonParts {
+  /** The hosts that manage the person here, in the order they joined. */
+  private hosts: Host[] = [];
+  /** The host the parts were started through, while they run. */
+  private through: Host | null = null;
+  /** The parts running, by feature id. */
+  private readonly running = new Map<string, PersonSession>();
+  /** Starting and closing, one at a time. */
+  private turn: Promise<void> = Promise.resolve();
+
+  constructor(private readonly folder: string) {}
+
+  join(host: Host): Promise<void> {
+    this.hosts.push(host);
+    return this.inTurn(async () => {
+      if (!this.through && this.hosts.includes(host)) await this.start(host);
+    });
+  }
+
+  leave(host: Host): Promise<void> {
+    this.hosts = this.hosts.filter((h) => h !== host);
+    return this.inTurn(async () => {
+      if (this.through !== host) return;
+      await this.closeAll();
+      const next = this.hosts[0];
+      if (next) await this.start(next);
+    });
+  }
+
+  /** A running part's route; undefined where there is none of that feature, method and path. */
+  route(id: string, method: FeatureRoute['method'], path: string): FeatureRoute | undefined {
+    return this.running.get(id)?.routes?.find((r) => r.method === method && r.path === path);
+  }
+
+  private inTurn(fn: () => Promise<void>): Promise<void> {
+    this.turn = this.turn.then(fn, fn);
+    return this.turn;
+  }
+
+  private async start(host: Host): Promise<void> {
+    this.through = host;
+    await moveKeptBefore(this.folder, (m) => host.log(m));
+    for (const f of host.features.loaded.values()) {
+      if (!f.person || !host.features.onForHost(f.id)) continue;
+      try {
+        this.running.set(f.id, f.person(contextFor(host, f, () => this.hosts)));
+      } catch (e) {
+        host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
+      }
+    }
+  }
+
+  private async closeAll(): Promise<void> {
+    const log = (m: string) => this.through?.log(m);
+    for (const [id, part] of this.running) {
+      try {
+        await part.close?.();
+      } catch (e) {
+        log(`${id}: its part for you did not close cleanly: ${(e as Error).message}`);
+      }
+    }
+    this.running.clear();
+    this.through = null;
+  }
+}
+
+const people = new Map<string, PersonParts>();
+
+/** The person parts of this process's person, by their settings' folder. */
+function partsHere(): PersonParts {
+  const folder = dirname(personFile());
+  let p = people.get(folder);
+  if (!p) people.set(folder, (p = new PersonParts(folder)));
+  return p;
+}
+
+/**
+ * A host that manages its person joins its person's parts as it starts: they start with the first. Returns how it
+ * leaves, as it closes.
+ */
+export async function joinPersonParts(host: Host): Promise<() => Promise<void>> {
+  const parts = partsHere();
+  await parts.join(host);
+  return () => parts.leave(host);
+}
+
+/** A person part's route, for a host that manages its person; undefined where none answers it. */
+export function personRoute(host: Host, id: string, method: FeatureRoute['method'], path: string): FeatureRoute | undefined {
+  if (!host.options.managePerson) return undefined;
+  return partsHere().route(id, method, path);
+}

@@ -14,7 +14,6 @@ import type { TextEditorHandle, TextEditorOptions } from '@kuraa/feature-kit/cli
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { placeholderPlugin } from './placeholder.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
-import { smartPunctuation } from './smartPunctuation.js';
 import { S } from './strings.js';
 
 export function mountTextEditor(
@@ -26,11 +25,11 @@ export function mountTextEditor(
 ): TextEditorHandle {
   let readOnly = !!o.readOnly;
   const steps = { undo, redo };
-  const ctx = editorContext(type, { history: steps, isRemote: () => false, references: o.references, notify: ui.notify, spelling: ui.spelling });
+  const ctx = editorContext(type, { history: steps, isRemote: () => false, language: () => language, references: o.references, notify: ui.notify, spelling: ui.spelling });
   const stateOf = (text: string) => EditorState.create({
     schema: type.schema,
     doc: type.parse(text).doc,
-    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...smartPunctuation({ language: () => language }), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)],
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)],
   });
   // Its language (0274): told once from the text it opens with, unknown until then.
   let language: string | null = null;

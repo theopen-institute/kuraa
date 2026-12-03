@@ -7,6 +7,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@kuraa/run-kit": "workspace:*"
+    "@kuraa/kernel": "workspace:*",
+    "@kuraa/run-kit": "workspace:*",
+    "approx-string-match": "2.0.3"
+  },
+  "devDependencies": {
+    "@kuraa/render-pandoc": "workspace:*"
   }
 }

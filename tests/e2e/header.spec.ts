@@ -217,3 +217,42 @@ test('the title is typed in the page: only the header’s title changes', async 
     await host.close();
   }
 });
+
+test('the title is copied as plain text: pasted into the text, it is a paragraph, not a heading', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await page.getByTestId('file:paper.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor.locator('h1.doc-title')).toHaveText('Old title');
+
+    // Its whole text selected and copied: only text/plain on the clipboard, no <h1>.
+    const copied = await page.evaluate(() => {
+      const h1 = document.querySelector<HTMLElement>('[data-testid=editor] h1.doc-title')!;
+      h1.focus();
+      const range = document.createRange();
+      range.selectNodeContents(h1);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+      const data = new DataTransfer();
+      // The data set on the event, not given to it: Firefox empties what a page gives a ClipboardEvent it makes.
+      h1.dispatchEvent(Object.defineProperty(new ClipboardEvent('copy', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+      return Object.fromEntries(data.types.map((t) => [t, data.getData(t)]));
+    });
+    expect(copied).toEqual({ 'text/plain': 'Old title' });
+
+    // Pasted into an empty paragraph, where a heading on the clipboard would turn the paragraph into one.
+    await editor.getByText('The text.').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.evaluate((text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      document.querySelector('[data-testid=editor]')!.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+    }, copied['text/plain'] ?? '');
+    await expect.poll(onDisk(dir, 'paper.md')).toContain('The text.\n\nOld title\n');
+    expect(onDisk(dir, 'paper.md')()).not.toContain('# Old title');
+  } finally {
+    await host.close();
+  }
+});

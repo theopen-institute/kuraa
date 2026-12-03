@@ -155,11 +155,11 @@ describe('a server, run from its folder (0099)', () => {
     // Listed as out, once it hears; then let go of (looked at each minute; here, at once).
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.out === 'removed'), 20_000, 'the server hearing it is out');
     // Kept a week first (0121: a removal undone, or made by mistake, finds its copy there); then, still out, deleted.
-    await s.hub.hub.sweepRemoved();
+    await s.sweep();
     expect(existsSync(w.path)).toBe(true);
-    await s.hub.hub.sweepRemoved(Date.now() + 6 * 24 * 3600_000);
+    await s.sweep(Date.now() + 6 * 24 * 3600_000);
     expect(existsSync(w.path)).toBe(true);
-    await s.hub.hub.sweepRemoved(Date.now() + 8 * 24 * 3600_000);
+    await s.sweep(Date.now() + 8 * 24 * 3600_000);
     expect(await listServer(data)).toEqual([]);
     expect(existsSync(w.path)).toBe(false);
   });
@@ -172,7 +172,7 @@ describe('a server, run from its folder (0099)', () => {
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'the server taken in');
     await a.host.peers!.removeServer(s.key);
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.out === 'removed'), 20_000, 'the server hearing it is out');
-    await s.hub.hub.sweepRemoved();
+    await s.sweep();
     // Listed among the removed servers, and blocked from there: dropped for good, no longer listed.
     expect((await a.host.peers!.people()).formerServers).toMatchObject([{ key: s.key }]);
     await a.host.peers!.removeServer(s.key, { forGood: true });
@@ -180,7 +180,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(policy.dropped.has(s.key)).toBe(true);
     expect((await a.host.peers!.people()).formerServers).toEqual([]);
     // The server, no longer connected, does not hear it; its copy goes as a removed one's does.
-    await s.hub.hub.sweepRemoved(Date.now() + 8 * 24 * 3600_000);
+    await s.sweep(Date.now() + 8 * 24 * 3600_000);
     expect(existsSync(w.path)).toBe(false);
   });
 

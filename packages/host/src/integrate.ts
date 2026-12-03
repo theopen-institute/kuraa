@@ -4,7 +4,7 @@
 import { isUtf8 } from 'node:buffer';
 import { existsSync, lstatSync } from 'node:fs';
 import { mkdir, rm, rmdir } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa/feature-kit/host';
 import { needed } from './committer.js';
@@ -13,7 +13,6 @@ import type { Host } from './host.js';
 import { mergeCommits, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import type { GateResult } from './peers/gate.js';
-import { TOP_BIBLIOGRAPHY } from './references.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
@@ -26,8 +25,6 @@ export interface IntegratorPort {
   makeWayForOwn(head: string | null, next: string): Promise<void>;
   /** A path the workspace's own branch gave up that a space holds: the space's now (space-moves.ts). */
   showWhatOwnGaveUp(head: string | null, next: string): Promise<void>;
-  /** The workspace's bibliography, where it is at the top, moved into .kuraa (0195). */
-  moveBibliography(): Promise<void>;
 }
 
 /** Work brought in, and merges made. */
@@ -205,8 +202,6 @@ export class Integrator {
       if (diff?.includes(FORMAT_FILE)) void this.host.checkGit();
       await this.followRenamedDocuments(changed).catch((e) => this.host.log(`could not move what is kept beside renamed documents: ${(e as Error).message}`));
       void this.host.features.emit('merge', { from: head, to: outcome.commit, paths: changed });
-      // Again where the bibliography came back to the top (cited on a device of an older version: 0195).
-      if (existsSync(join(this.host.dir, TOP_BIBLIOGRAPHY))) void this.port.moveBibliography();
       // The files may have changed: every page reloads the list (and the workspace's name), and redraws a file shown that changed.
       this.host.filesChanged(diff?.length ? diff : null, { rooms: true });
     }

@@ -306,4 +306,8 @@ export const rEngine: Engine = {
   render: rRenderer,
 };
 
-export default defineRunComponent({ name: '@kuraa/engine-r', engines: [rEngine] });
+export default defineRunComponent({
+  name: '@kuraa/engine-r',
+  engines: [rEngine],
+  acknowledges: [{ name: 'R', licence: 'GPL-2.0 or GPL-3.0', url: 'https://www.r-project.org', about: 'Running the R code in a document.', group: 'programs' }],
+});

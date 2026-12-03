@@ -12,6 +12,17 @@ const INLINE_R = /^r\s+([\s\S]+)$/;
 
 export const RMARKDOWN_VERSION = 1;
 
+/** knitr's reading of a chunk header: `r label, opt = value` → engine and label (the client's until 0298). */
+export function knitrHeader(header: string): { engine: string; label: string | null } {
+  const text = header.trim();
+  const engine = /^[A-Za-z][\w-]*/.exec(text)?.[0] ?? '';
+  const after = text.slice(engine.length).replace(/^[\s,]+/, '');
+  const named = /(?:^|,)\s*label\s*=\s*(["'])(.*?)\1/.exec(after);
+  const first = after.split(',')[0]!.trim();
+  const label = named ? named[2]! : first && !first.includes('=') ? first.replace(/^["']|["']$/g, '') : '';
+  return { engine: engine.toLowerCase(), label: label || null };
+}
+
 export const rmarkdown: DocumentType = createPandocType({
   id: 'rmarkdown',
   // Changes to either schema must invalidate rooms.
@@ -83,7 +94,7 @@ export const rmarkdown: DocumentType = createPandocType({
 
   // Code keeps its lines whole and scrolls sideways, as in RStudio.
   nodeViews: {
-    code_chunk: { kind: 'code', language: 'r', header: { attr: 'header', prefix: '{', suffix: '}' }, run: { engineAttr: 'engine' }, wrap: false },
+    code_chunk: { kind: 'code', language: 'r', header: { attr: 'header', prefix: '{', suffix: '}' }, run: { engineAttr: 'engine', parseHeader: knitrHeader }, wrap: false },
     code_block: { ...pandocNodeViews.code_block!, wrap: false } as NodeViewHint,
   },
 });

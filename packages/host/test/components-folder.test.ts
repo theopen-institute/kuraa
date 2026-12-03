@@ -91,7 +91,7 @@ describe('the Components folder', () => {
     const copy = join(folder, 'acme-copy');
     mkdirSync(copy);
     writeFileSync(join(copy, 'package.json'), JSON.stringify({ name: '@acme/copy', version: '1.0.0', type: 'module', kuraa: { id: 'acme.copy', host: './host.mjs' } }));
-    writeFileSync(join(copy, 'host.mjs'), "export default { apiVersion: 3, id: 'acme.cloud', label: 'Copy', open: () => ({}) };\n");
+    writeFileSync(join(copy, 'host.mjs'), "export default { apiVersion: 4, id: 'acme.cloud', label: 'Copy', open: () => ({}) };\n");
     const again = await startHub({
       defaultRoot: join(folder, '..', '..', 'workspaces'), registry: join(folder, '..', 'workspaces.json'),
       settings: new SettingsStore(join(folder, '..', 'settings.json'), {}, join(folder, '..')), componentsDir: folder, hosts: { timings: FAST, features: [] },
@@ -116,7 +116,7 @@ describe('the Components folder', () => {
     const base = mkdtempSync(join(tmpdir(), 'kuraa-components-clash-'));
     temps.push(base);
     writeFileSync(join(base, 'package.json'), JSON.stringify({ name: '@acme/other', version: '1.0.0', type: 'module', kuraa: { id: 'acme.other', host: './host.mjs' } }));
-    writeFileSync(join(base, 'host.mjs'), "export default { apiVersion: 3, id: 'acme.cloud', label: 'Other', open: () => ({}) };\n");
+    writeFileSync(join(base, 'host.mjs'), "export default { apiVersion: 4, id: 'acme.cloud', label: 'Other', open: () => ({}) };\n");
     const other = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: base }) });
     expect(other.status).toBe(400);
     expect(((await other.json()) as { error: string }).error).toMatch(/brings the feature "acme\.cloud", which .* brings already/);

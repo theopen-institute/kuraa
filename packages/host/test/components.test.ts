@@ -12,6 +12,7 @@ import { defineRunComponent, RUN_API_MINOR, type Engine, type EngineSession, typ
 import { standardRunComponents } from '@kuraa/run-components';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
+import { loadRunComponents } from '../src/components.js';
 import { standardTypes } from '@kuraa/formats';
 
 const ECHO = join(import.meta.dirname, 'fixtures/echo-engine.mjs');
@@ -137,19 +138,28 @@ describe('run components', () => {
 
   it('refuses components for another version of the API, unknown ids, and environments that do not say if they are sandboxed', async () => {
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, OLD] } }))
-      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 2.${RUN_API_MINOR}`);
-    // One written for 1.x (before 0242's 2.0): refused, a component from elsewhere built against it too.
-    const first = { ...defineRunComponent({ name: 'first', engines: [] }), apiVersion: 1, apiMinor: 7 };
+      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 3.${RUN_API_MINOR}`);
+    // One written for 2.x (before 0298's 3.0): refused, a component from elsewhere built against it too.
+    const first = { ...defineRunComponent({ name: 'first', engines: [] }), apiVersion: 2, apiMinor: 3 };
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, first] } }))
-      .rejects.toThrow(`first was written for version 1 of the run component API; this host speaks version 2.${RUN_API_MINOR}.`);
+      .rejects.toThrow(`first was written for version 2 of the run component API; this host speaks version 3.${RUN_API_MINOR}.`);
     // A minor newer than the host's (0196): written for what this host does not have yet.
     const later = { ...defineRunComponent({ name: 'later', engines: [] }), apiMinor: 99 };
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, later] } }))
-      .rejects.toThrow(`later was written for version 2.99 of the run component API; this host speaks version 2.${RUN_API_MINOR}: it needs a newer Kuraa.`);
+      .rejects.toThrow(`later was written for version 3.99 of the run component API; this host speaks version 3.${RUN_API_MINOR}: it needs a newer Kuraa.`);
     await expect(startHost({ dir, port: 0, run: { engines: ['python'], components: standardRunComponents } })).rejects.toThrow('Unknown engine "python". Known: r.');
     await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker', components: standardRunComponents } })).rejects.toThrow('Unknown environment "docker". Known: podman.');
     const vague = defineRunComponent({ name: 'vague', environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
     await expect(startHost({ dir, port: 0, run: { engines: [], components: [vague] } })).rejects.toThrow('vague: the environment "vague" must say whether it is sandboxed.');
+  });
+
+  it('says what open-source projects each rests on (0267): Kuraa’s own theirs, one said twice once, one not what it says refused', async () => {
+    const standard = await loadRunComponents(standardRunComponents);
+    expect(standard.acknowledgments.map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'LibreOffice', 'Pandoc', 'Typst', 'Kokoro']));
+    const pandocToo = defineRunComponent({ name: 'again', acknowledges: [{ name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Again.', group: 'documents' }] });
+    expect((await loadRunComponents([...standardRunComponents, pandocToo])).acknowledgments.filter((a) => a.name === 'Pandoc')).toHaveLength(1);
+    const odd = defineRunComponent({ name: 'odd', acknowledges: [{ name: 'X', licence: 'MIT', url: 'ftp://x', about: 'X.', group: 'documents' }] });
+    await expect(loadRunComponents([odd])).rejects.toThrow('odd: the acknowledgment of X has a web address (http, https) as its "url".');
   });
 
   it('keeps what each session has run, and records it on every run', async () => {
@@ -283,7 +293,7 @@ describe('sessions', () => {
     const messages: RoomMessage[] = [];
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map() },
+      components: { engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] },
       options: { engines: ['slow'], allowInstalls: true },
       broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
     });
@@ -347,7 +357,7 @@ describe('whether the environment is there', () => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-checks-'));
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
-      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map() },
+      components: { engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] },
       options: { engines: ['e'] },
       broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     });

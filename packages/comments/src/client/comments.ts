@@ -25,7 +25,8 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { defineClientFeature, contribute, type DeviceMark, type DeviceView, type SentComment, type FeatureClientContext, type FeatureEditor, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { defineClientFeature, contribute, type SentComment, type FeatureClientContext, type FeatureEditor, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa/devices/contract';
 import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
@@ -669,12 +670,8 @@ function editor(base: Store): KindEditor {
   if (ctx.state) docs.set(ctx.path, store);
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
-  let devices: FeatureEditorContext['host']['devices'] | undefined;
-  try {
-    devices = ctx.state ? own(ctx).host.devices : undefined;
-  } catch {
-    devices = undefined;
-  }
+  // The Devices feature's (0298), while it is in use: none, and no marks are asked for.
+  const devices: DeviceService | undefined = ctx.state ? own(ctx).service<DeviceService>(DEVICE_SERVICE) ?? undefined : undefined;
   store.loadMarks = (fresh = false) => {
     if (!devices) return;
     devices.marks(ctx.path, fresh).then((r) => {
@@ -910,12 +907,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   let sendable: DeviceView[] = [];
   let sending: string | null = null;
   const loadSendable = () => {
-    let devices: FeaturePanelContext['host']['devices'] | undefined;
-    try {
-      devices = pctx.host.devices;
-    } catch {
-      devices = undefined;
-    }
+    const devices: DeviceService | undefined = pctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
     void devices?.list().then((l) => {
       sendable = l.filter((d) => d.formats.includes('pdf'));
       draw();
@@ -941,7 +933,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       const comments = threadsToSend(pctx, s.base.collect(view.state.doc));
       sending = `Sending to your ${d.label}…`;
       draw();
-      const r = await pctx.host.devices!.send(d.id, path, comments);
+      const r = await pctx.service<DeviceService>(DEVICE_SERVICE)!.send(d.id, path, comments);
       const n = comments.length;
       sending = `Sent to your ${d.label}: ${r.name}, in ${['Kuraa', ...r.folder].join(' / ')}, ${n === 1 ? 'with its comment' : `with ${n} comments`}${r.atEnd ? ` (${r.atEnd} on a page at the end)` : ''}.`;
     } catch (e) {
@@ -1288,7 +1280,7 @@ export const commentsClient = defineClientFeature({
   id: 'comments',
   // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
   // with its comments (rendered first).
-  uses: ['devices', 'renders'],
+  uses: [DEVICE_SERVICE, 'renders'],
   activate: (ctx) => {
     ownCtx = ctx;
     return () => {

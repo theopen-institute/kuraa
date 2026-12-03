@@ -31,7 +31,7 @@ import { findPlugin } from './find.js';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
-import { DEVICE_MARKS_CHANGED, workspaceFiles, workspaceReferences } from './workspaceFiles.js';
+import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
 import { APP_KEYS, isMac, keyLabel, keyMatches } from './keys.js';
@@ -42,7 +42,6 @@ import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
-import { smartPunctuation } from './smartPunctuation.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -515,7 +514,6 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
         }
         else if (m.type === 'tools') emit('toolsChanged');
         // A device paired here synced (0181): what shows its marks asks again.
-        else if (m.type === 'device-marks') window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED));
         else if (m.type === 'feature') emit('featureMessage', m.feature, m.message, m.path);
         else if (m.type === 'save-status') {
           // Paused or failing stays in a banner until it is over (App.vue); then a note says so.
@@ -571,8 +569,10 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => report({ notice: { kind, text } });
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
-    const references = workspaceReferences(api, () => user.value);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
+    // Citing (0177), as the first feature in use that gives it gives it (0298: the Library's); none, and nothing is cited.
+    const citer = (props.features ?? []).find((f) => f.feature.citing);
+    const references = citer?.feature.citing?.(citer.ctx);
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
     const opened = openRoomFeatures({
@@ -602,7 +602,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     // A feature's plugins come after the format's, before the client's generic ones.
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, ...smartPunctuation({ language: () => shownLanguage }), historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
+      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
@@ -1090,7 +1090,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
   (props.draft ? Promise.resolve('') : api.fileText(path).catch(() => '')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage, props.formatEditor?.source?.() ?? null);
     source.focus();
   });
   onCleanup(() => {

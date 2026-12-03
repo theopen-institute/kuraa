@@ -42,6 +42,7 @@ const route = (method: Route['method'], path: string, handle: (c: Context) => Pr
 //   GET  /api/outside-links[?path=]   the workspace's linked documents (or the one at path, else null), how each stands
 //   POST /api/outside-links/sync      every link this computer keeps, kept in step now: how each stands after
 //   POST /api/outside-links/unlink    { path, by }: the link taken out of its header; the document stays, its own now
+//   POST /api/outside-links/take-over { path, by }: a link kept in step from another computer, kept in step here instead
 
 export const outsideLinkRoutes: Route[] = [
   route('GET', '/api/outside-links', async ({ host, res, q }) => {
@@ -64,5 +65,24 @@ export const outsideLinkRoutes: Route[] = [
     const by = personOf(b.by);
     for (const l of host.features.outsideLinks()) if (await l.unlink(path, by)) return send(res, 200, { ok: true });
     throw new HttpError(404, `${path} is not linked to anything outside the workspace.`);
+  }),
+
+  route('POST', '/api/outside-links/take-over', async ({ host, req, res }) => {
+    if (!host.options.managePerson) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
+    const b = await readChecked(req, body({ path: given('path'), by: opaque }));
+    const path = host.relPath(b.path);
+    const by = personOf(b.by);
+    for (const l of host.features.outsideLinks()) {
+      if (!l.takeOver) continue;
+      let taken: boolean;
+      try {
+        taken = await l.takeOver(path, by);
+      } catch (e) {
+        // Why it cannot be, in the feature's words, for the banner to show.
+        throw new HttpError(409, (e as Error).message);
+      }
+      if (taken) return send(res, 200, { ok: true });
+    }
+    throw new HttpError(404, `${path} is not linked to anything kept in step here.`);
   }),
 ];

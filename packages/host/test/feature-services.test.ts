@@ -174,3 +174,83 @@ describe('a feature’s services, as its definition says them', () => {
     }
   });
 });
+
+describe('a feature’s part for the person (0298, step 1)', () => {
+  it('starts once for the hosts that manage their person, answers on each whether or not the workspace has it on, and moves to another as its host closes', async () => {
+    const dirs = [0, 1, 2].map((i) => mkdtempSync(join(tmpdir(), `kuraa-person-part-${i}-`)));
+    const started: string[] = [];
+    let closed = 0;
+    let workspaceMember: string | null = null;
+    const theirs = defineFeature({
+      id: 'theirs',
+      label: 'Theirs',
+      uses: ['devices'],
+      person: (ctx) => {
+        const n = String(started.length + 1);
+        started.push(n);
+        const devices = ctx.service<{ workspace(): Promise<string | null> }>('devices');
+        void devices?.workspace().catch((e: Error) => (workspaceMember = e.message));
+        return {
+          routes: [{ method: 'GET', path: 'which', handle: () => ({ body: { part: n } }) }],
+          close: () => void closed++,
+        };
+      },
+    });
+    const hosts: RunningHost[] = [];
+    try {
+      for (const d of dirs) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: d });
+      // Two of the person's own, and one that is not theirs (a host open to others: no part, no route).
+      hosts.push(await startHost({ dir: dirs[0]!, managePerson: true, features: [theirs], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[1]!, managePerson: true, features: [theirs], run: { engines: [], components: [] } }));
+      hosts.push(await startHost({ dir: dirs[2]!, features: [theirs], run: { engines: [], components: [] } }));
+      const which = async (h: RunningHost) => {
+        const r = await fetch(`${h.url}/api/features/theirs/which`, { headers: { authorization: `Bearer ${h.token}` } });
+        return r.ok ? ((await r.json()) as { part: string }).part : r.status;
+      };
+      // Off by default in each workspace: the part is theirs all the same, started once.
+      expect(started).toEqual(['1']);
+      expect(await which(hosts[0]!)).toBe('1');
+      expect(await which(hosts[1]!)).toBe('1');
+      // Not the person's host: asked of the workspace's feature, which is off there.
+      expect(await which(hosts[2]!)).toBe(409);
+      await expect.poll(() => workspaceMember).toMatch(/a workspace's, and a person part has none/);
+      // Its host closes while the other runs: started again through that one.
+      await hosts.shift()!.close();
+      expect(closed).toBe(1);
+      expect(started).toEqual(['1', '2']);
+      expect(await which(hosts[0]!)).toBe('2');
+      // The last of the person's closes: closed, and not started again.
+      await hosts.shift()!.close();
+      expect(closed).toBe(2);
+      expect(started).toEqual(['1', '2']);
+    } finally {
+      for (const h of hosts) await h.close();
+      for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  it('is refused a service it does not say it uses', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-uses-'));
+    let refused: string | null = null;
+    const sly = defineFeature({
+      id: 'sly',
+      label: 'Sly',
+      person: (ctx) => {
+        try {
+          ctx.service('references');
+        } catch (e) {
+          refused = (e as Error).message;
+        }
+        return {};
+      },
+    });
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const host = await startHost({ dir, managePerson: true, features: [sly], run: { engines: [], components: [] } });
+      await host.close();
+      expect(refused).toMatch(/uses the service references without saying so/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

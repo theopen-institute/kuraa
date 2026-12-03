@@ -307,7 +307,6 @@ fn main() {
         .manage(menu_bar)
         .invoke_handler(tauri::generate_handler![
             bridge::open_folder,
-            bridge::join,
             bridge::leave,
             bridge::home,
             bridge::choose_folder,

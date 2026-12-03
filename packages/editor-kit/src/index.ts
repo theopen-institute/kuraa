@@ -12,7 +12,7 @@
 import type { FormatType } from '@kuraa/kernel';
 import type { Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
-import type { NodeViewConstructor } from 'prosemirror-view';
+import type { EditorView, NodeViewConstructor } from 'prosemirror-view';
 
 /** Dialogs, drawn by the client in its own style. */
 export interface EditorUi {
@@ -77,6 +77,18 @@ export interface EditorContext {
   files?: WorkspaceFiles;
   /** The reference libraries of the person typing (decision 0177): absent where there is no host to ask. */
   references?: EditorReferences;
+  /**
+   * The document's language as the editor has it (0274, step 3: its header's, or its words'), a BCP 47 tag; null where
+   * it is not known. Asked each time it is wanted: it may change as the document is written. @since 2.3 (the format
+   * contract)
+   */
+  language?(): string | null;
+  /**
+   * How the person typing wants their typing taken (Settings › You), asked each time: `smartPunctuation`, quotation
+   * marks, apostrophes, dashes and the ellipsis made as they are typed (0274, step 4), where the format makes them.
+   * Absent: as it would be by default, on. @since 2.3 (the format contract)
+   */
+  typing?(): { smartPunctuation: boolean };
 }
 
 /**
@@ -192,10 +204,18 @@ export interface FormatEditor {
   nodeViews?(ctx: EditorContext): Record<string, NodeViewConstructor>;
   /**
    * The document's header (YAML metadata at the top), if the format has one. The
-   * client edits it in Document settings; the format keeps it out of the page
+   * client edits it in Document settings (`headerForm`); the format keeps it out of the page
    * (only the Source view shows it as text).
    */
   header?: HeaderSpec;
+  /**
+   * The form Document settings shows for the open document's header (0064; the client's, Pandoc's, until 0298),
+   * drawn into `element`: the format reads and writes its own header. What it returns writes what was changed as the
+   * window closes (`commit`: false keeps the window open), steps out of what Escape leaves (`escape`: true where it
+   * did), and takes the form down. Without it, Document settings says the document has no settings of its own.
+   * @since 2.3 (the format contract)
+   */
+  headerForm?(element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
   /** Commands the client may offer by name (FormatCommands). */
   commands?(ctx: EditorContext): FormatCommands;
   /**
@@ -204,6 +224,55 @@ export interface FormatEditor {
    * bindings, where that is practical, so the sheet says what the keys do.
    */
   help?: HelpItem[];
+  /**
+   * Languages the client highlights code in, by name (`bibtex`), beside its own: for files of this format, for code
+   * blocks of every format naming them, and for anything else shown highlighted. Each is written as CodeMirror's stream
+   * parsers are (`HighlightLanguage`), so it needs no CodeMirror of its own; a name the client already has is not
+   * taken. Given whether or not the format's editing is on. @since 2.3 (the format contract)
+   */
+  languages?: Record<string, HighlightLanguage>;
+  /**
+   * How the Source view shows a document of this type (0298: Pandoc's Markdown for every format until then): its
+   * language and look, as CodeMirror 6 extensions (an `Extension`), made with the page's CodeMirror, which the page
+   * shares with components as it shares ProseMirror (`@codemirror/state`, `view`, `language`; `@lezer/common`, `lr`,
+   * `highlight`).
+   * Tokens are coloured by the client's highlighter, as everywhere. Without it, the source is plain text. Also how a
+   * past version's source is shown. @since 2.3 (the format contract)
+   */
+  source?(): unknown;
+}
+
+/**
+ * A language to highlight, as `@codemirror/language`'s StreamParser is written (its `token` reads from `stream` and
+ * names what it read: 'keyword', 'string', 'comment', 'def', 'property', 'number', 'atom', 'operator', 'bracket', …,
+ * or null). The client makes it a language with its own CodeMirror. @since 2.3 (the format contract)
+ */
+export interface HighlightLanguage<State = unknown> {
+  /** Other names it is known by in a code block's info string (`bib`). */
+  aliases?: string[];
+  startState?(indentUnit: number): State;
+  token(stream: HighlightStream, state: State): string | null;
+  copyState?(state: State): State;
+  blankLine?(state: State, indentUnit: number): void;
+}
+
+/** What `HighlightLanguage.token` reads from: a line, from where the last token ended (CodeMirror's StringStream). */
+export interface HighlightStream {
+  pos: number;
+  start: number;
+  string: string;
+  eol(): boolean;
+  sol(): boolean;
+  peek(): string | undefined;
+  next(): string | void;
+  eat(match: string | RegExp | ((ch: string) => boolean)): string | void;
+  eatWhile(match: string | RegExp | ((ch: string) => boolean)): boolean;
+  eatSpace(): boolean;
+  skipToEnd(): void;
+  skipTo(ch: string): boolean | void;
+  backUp(n: number): void;
+  match(pattern: string | RegExp, consume?: boolean, caseInsensitive?: boolean): boolean | RegExpMatchArray | null;
+  current(): string;
 }
 
 /**
@@ -232,9 +301,40 @@ export interface HelpItem {
  */
 export const DELIBERATE_EDIT = 'kuraa:deliberate-edit';
 
+/** What a header form is given (`FormatEditor.headerForm`). @since 2.3 (the format contract) */
+export interface HeaderFormContext {
+  /** The document's path in the workspace. */
+  path: string;
+  /**
+   * The document's live view, asked each time: none for a moment while the editor opens it again (a feature turned
+   * on, its format's editing changed); the form stays as it is meanwhile, and what was changed in it is not lost.
+   */
+  view(): EditorView | null;
+  /** Be told whenever the document changes, or its view is opened again. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /** Fields components keep for themselves (0182: `kuraa-document-id`): not listed, and left as they are. */
+  hidden: string[];
+  ui: EditorUi;
+}
+
+/** A header form, as drawn (`FormatEditor.headerForm`). @since 2.3 (the format contract) */
+export interface HeaderForm {
+  /** Write what was changed, as the window closes: true to let it close, false to keep it open on what needs fixing. */
+  commit(): Promise<boolean>;
+  /** Escape: out of what it leaves (adding a field), if it was in it (true). */
+  escape(): boolean;
+  destroy(): void;
+}
+
 export interface HeaderSpec {
   /** The block that holds the header's YAML text. When present, it is the document's first block. */
   node: string;
+  /**
+   * The open document's header fields, as features read and set them (0094: `ctx.header` of a feature's document
+   * menu), through its live view: set as one edit, the rest of the header as it was, by the format's own writer.
+   * Without it, features are given none. @since 2.3 (the format contract)
+   */
+  fieldsOf?(view: EditorView): { get(key: string): unknown; set(fields: Record<string, unknown>): void };
   /** The fields the format knows, offered when adding one. Others can be added by name. */
   fields: HeaderField[];
   /** Fields every document has: always shown, first if missing, and never left empty or removed ('title'). */
@@ -386,8 +486,11 @@ export interface PassageMark {
  * `@since 1.n` were added in 1.x and are all there in 2.0; what is added now says `@since 2.n`.
  */
 export const FORMAT_API_VERSION = 2;
-/** The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251); 2: a view's places' `speech()` and `onPoint` (0254). */
-export const FORMAT_API_MINOR = 2;
+/**
+ * The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251); 2: a
+ * view's places' `speech()` and `onPoint` (0254); 3: what a format says of itself (0298: `defaultNew`, …).
+ */
+export const FORMAT_API_MINOR = 3;
 
 /** A format, as a component gives it. */
 export interface Format {
@@ -418,7 +521,7 @@ export function isFormat(v: unknown): v is Format {
  * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa/text-type's (0245).
  */
 export type {
-  DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
+  Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
   MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType, SourceMap,
 } from '@kuraa/kernel';
 

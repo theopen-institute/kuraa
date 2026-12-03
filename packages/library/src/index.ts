@@ -7,8 +7,9 @@
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { REFERENCES_SERVICE } from '@kuraa/run-kit';
-import { libraryAccess, referenceRoutes } from './references.js';
+import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
 import { noteLinks } from './links.js';
+import { libraryPart } from './person-part.js';
 
 /** Which reference each PDF of the workspace is (0215), by path: the workspace's, kept with it, read by anyone. */
 export const SOURCES = '.kuraa/sources.json';
@@ -87,6 +88,8 @@ export const libraryFeature = defineFeature({
   onByDefault: true,
   // The person's libraries (0196, step 10: the core's service), and the bibliographies citing changes.
   uses: [REFERENCES_SERVICE, LINKED_DOCUMENTS_SERVICE, 'workspace.edit'],
+  // The person's libraries as their settings have them (0298): theirs, not a workspace's.
+  person: libraryPart,
   files: () => [SOURCES],
   open(ctx) {
     // Changes to the links, one at a time: each reads what the last wrote.
@@ -121,6 +124,9 @@ export const libraryFeature = defineFeature({
         // Searching, citing, browsing and notes, and documents linked to notes (0196, step 10: the core's until now).
         ...referenceRoutes(ctx, access),
         ...links.routes,
+        // The person's libraries as their settings have them are its person part's (person-part.ts), served before
+        // these where the host manages its person: anywhere else, asked for here, refused, saying why.
+        { method: 'GET', path: 'sources', handle: async () => ({ status: 404, body: { error: NOT_HERE } }) },
         {
           // A PDF's reference (0215): as linked, else by its name where the workspace's bibliography has that key; null where neither.
           method: 'POST',

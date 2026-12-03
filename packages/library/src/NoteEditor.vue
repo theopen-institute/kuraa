@@ -9,20 +9,16 @@
 // Keep in the workspace too… links a document to it (both ways).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { EditorReferences } from '@kuraa/editor-kit';
-import type { FeaturePanelContext, ReferenceNoteEditing, ReferenceService, TextEditorHandle } from '@kuraa/feature-kit/client';
+import type { FeaturePanelContext, TextEditorHandle } from '@kuraa/feature-kit/client';
 import { editing } from './store.js';
 import { S } from './strings.js';
+import type { ReferenceNoteEditing, ReferenceService } from './contract.js';
+import { REFERENCE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 const SAVE_AFTER_MS = 3000;
 
-const refs: ReferenceService | undefined = (() => {
-  try {
-    return props.ctx.host.references;
-  } catch {
-    return undefined;
-  }
-})();
+const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
 const id = editing.value;
 const info = shallowRef<ReferenceNoteEditing | null>(null);

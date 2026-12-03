@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@kuraa/annotations": "workspace:*",
+    "@kuraa/devices": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/search": "workspace:*",
     "prosemirror-model": "^1.25.13",

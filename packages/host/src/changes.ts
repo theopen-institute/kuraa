@@ -17,11 +17,10 @@
 //                { type: 'alive' }              every half minute, so a page can tell a host gone quiet
 //                { type: 'you' }                your settings changed (0205: here, or on another computer
 //                                              of yours), for the page to ask for them again
-//                { type: 'device-marks' }       a paired device says it changed (0181: a tablet synced): what
-//                                              shows something of it asks again, a document open or not
 //                { type: 'feature', feature, message }
-//                                              what a component's host half tells its client halves about no
-//                                              document in particular (FeatureContext.tell, 0305): every page
+//                                              what a component tells its client halves about no document in
+//                                              particular (FeatureContext.tell, 0305; PersonContext.tell, 0298: a
+//                                              device synced): every page, a document open or not
 // A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
@@ -139,19 +138,8 @@ export class ChangeFeed {
   }
 
   /**
-   * A paired device says it changed (0181, 0233): said to every page at once, for what shows its marks or a document
-   * of its library to ask again. Told in the open rooms too (Host.tellOpen), where pages of an older version listen;
-   * a page showing a notebook alone has no room.
-   */
-  deviceChanged(): void {
-    if (this.closed || !this.pages.size) return;
-    const text = JSON.stringify({ type: 'device-marks' });
-    for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
-  }
-
-  /**
    * A component's host half tells its client halves something about no document in particular (0305: a folder made a
-   * document set, a folder's set moved): said to every page at once, as it may be showing that component's folder view
+   * document set, a folder's set moved; 0298: its part for the person, a device synced): said to every page at once, as it may be showing that component's folder view
    * or page with no document open, and a room reaches only pages with one.
    */
   feature(feature: string, message: Json): void {

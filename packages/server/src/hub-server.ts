@@ -1,0 +1,235 @@
+// A server's part of the hub it runs in (0311; the hub's until then): its own routes (the workspaces it holds and
+// how each stands, its status and metrics, its key given up) and, once a minute, letting go of the copies of
+// workspaces it is out of. The hub keeps what any hub does (opening its workspaces, joining one by a link, letting
+// one go, putting right what a stop left) and gives this what it needs of it (ServerHub).
+import { execFile } from 'node:child_process';
+import { rm, statfs } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { gitInUse, type ServerHub, type ServerRole } from '@kuraa/host';
+
+export interface ServerPartOptions {
+  /**
+   * How long it keeps its copy of a workspace whose owner took it out, in ms (0121; a week by default): a taking
+   * out can still stop counting (a clash settled otherwise once more is known), and work that reached only the
+   * server is not lost at once. A server whose key the owner blocked keeps nothing.
+   */
+  keepRemovedMs?: number;
+}
+
+type Listed = { id: string; name: string; path: string; in: boolean; out?: 'removed' | 'blocked' | 'retired'; opening?: boolean; error?: string };
+
+/** As the host's own routes answer (http.ts's send). */
+const send = (res: ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+};
+
+/** A server's part, for the hub it runs in (HubOptions.server). */
+export class ServerPart implements ServerRole {
+  /** When this server started (ms since 1970). */
+  readonly started = Date.now();
+
+  private hub!: ServerHub;
+
+  constructor(private readonly o: ServerPartOptions = {}) {}
+
+  attach(hub: ServerHub): void {
+    this.hub = hub;
+  }
+
+  async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    const route = `${req.method} ${url.pathname}`;
+    if (route === 'GET /hub/api/server') {
+      send(res, 200, { workspaces: await this.listing() });
+      return true;
+    }
+    // Its key given up (kuraa-host server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
+    if (route === 'POST /hub/api/server/retire-key') {
+      send(res, 200, { workspaces: await this.retireKey() });
+      return true;
+    }
+    // How it stands (kuraa-host server status, 0112): since when it runs, and each workspace's members, latest work and size.
+    if (route === 'GET /hub/api/server/status') {
+      send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.status() });
+      return true;
+    }
+    // The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token.
+    if (route === 'GET /hub/api/server/metrics') {
+      res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(await this.metrics());
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * The workspaces a server holds, and how each stands: taken in (its own policy
+   * names this computer's key as a server), or out (0112): taken out by its
+   * owner, or blocked; its copy goes within the minute (sweep).
+   */
+  private async listing(): Promise<Listed[]> {
+    return Promise.all(this.hub.list().map(async (w) => {
+      const out = await this.outOf(w.id);
+      return { id: w.id, name: w.name, path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
+    }));
+  }
+
+  /**
+   * A server giving up its key (0112): in each workspace it is in, a drop of its
+   * own key, told to the members' devices connected. Said for each: whether it
+   * was, and how many members' devices were connected to hear it at once (the
+   * others hear it from them).
+   */
+  private async retireKey(): Promise<{ id: string; name: string; dropped: boolean; heardBy: number; error?: string }[]> {
+    const out: { id: string; name: string; dropped: boolean; heardBy: number; error?: string }[] = [];
+    for (const e of this.hub.entries()) {
+      const peers = this.hub.peersOf(e.id);
+      if (!peers) {
+        out.push({ id: e.id, name: e.name, dropped: false, heardBy: 0, error: 'not open' });
+        continue;
+      }
+      try {
+        const key = await peers.node.signingKeyNow();
+        const { policy } = await peers.node.policy();
+        const mine = key.publicKey.toString('hex');
+        if (!policy.dropped.has(mine)) await peers.node.identity.dropKey(mine, await peers.node.branchTips(), key);
+        await peers.node.membersChanged();
+        const status = await peers.status();
+        out.push({ id: e.id, name: e.name, dropped: true, heardBy: status.devices.filter((d) => d.online && !d.server).length });
+      } catch (err) {
+        out.push({ id: e.id, name: e.name, dropped: false, heardBy: 0, error: (err as Error).message });
+      }
+    }
+    return out;
+  }
+
+  /** Its members' devices (not servers, not the server's own others), connected and known, and when work last came in. */
+  private async members(id: string): Promise<{ online: number; devices: number; brought: number | null }> {
+    const peers = this.hub.peersOf(id);
+    const status = peers ? await peers.status().catch(() => null) : null;
+    const members = (status?.devices ?? []).filter((d) => !d.server && !d.related);
+    return { online: members.filter((d) => d.online).length, devices: members.length, brought: peers?.lastBrought ?? null };
+  }
+
+  /**
+   * Each workspace a server holds, with how it stands (0112): its listing, and
+   * the members' devices connected of those it knows, when work last came in
+   * from one, and how much room its folder takes.
+   */
+  private async status(): Promise<{ id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[]> {
+    return Promise.all((await this.listing()).map(async (w) => {
+      const m = await this.members(w.id);
+      return { id: w.id, name: w.name, in: w.in, ...(w.out ? { out: w.out } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
+    }));
+  }
+
+  /**
+   * How the server stands, as metrics (0121): since when it runs, the room on
+   * its disk, and for each workspace (by its ID, never its name) whether it is
+   * in, its members' devices connected and known, and when work last came in.
+   * No folder sizes: a monitor asks often, and those are worked out on disk.
+   */
+  private async metrics(): Promise<string> {
+    const listed = await this.listing();
+    const free = await statfs(this.hub.root()).then((f) => f.bavail * f.bsize, () => null);
+    const lines: string[] = [];
+    const metric = (name: string, help: string, type: 'gauge' | 'counter', rows: [string, number][]) => {
+      lines.push(`# HELP ${name} ${help}`, `# TYPE ${name} ${type}`);
+      for (const [labels, v] of rows) lines.push(`${name}${labels} ${v}`);
+    };
+    const label = (id: string) => `{workspace="${id.replace(/[\\"\n]/g, '')}"}`;
+    const rows = await Promise.all(listed.map(async (w) => ({ w, ...(await this.members(w.id)) })));
+    metric('kuraa_server_start_time_seconds', 'When the server started.', 'gauge', [['', Math.floor(this.started / 1000)]]);
+    if (free !== null) metric('kuraa_server_disk_free_bytes', 'Bytes free on the disk its workspaces are on.', 'gauge', [['', free]]);
+    metric('kuraa_server_workspace_in', 'Whether the server is in the workspace (1), or out of it (0).', 'gauge', rows.map((r) => [label(r.w.id), r.w.in ? 1 : 0]));
+    metric('kuraa_server_members_online', 'Members\' devices connected to the server.', 'gauge', rows.map((r) => [label(r.w.id), r.online]));
+    metric('kuraa_server_member_devices', 'Members\' devices the server knows.', 'gauge', rows.map((r) => [label(r.w.id), r.devices]));
+    metric('kuraa_server_last_brought_time_seconds', 'When work last came in from a member.', 'gauge', rows.filter((r) => r.brought).map((r) => [label(r.w.id), Math.floor(r.brought! / 1000)]));
+    return lines.join('\n') + '\n';
+  }
+
+  /** Folders' sizes, worked out two at a time (0121: a status asked of a server with many workspaces is no burst on its disk). */
+  private sizing: Promise<unknown> = Promise.resolve();
+  private sizingNow = 0;
+  private async sizeOf(dir: string): Promise<number | null> {
+    while (this.sizingNow >= 2) await this.sizing;
+    this.sizingNow++;
+    const run = folderBytes(dir).finally(() => void this.sizingNow--);
+    this.sizing = run;
+    return run;
+  }
+
+  /** Whether a workspace's policy names this server as one of its servers. */
+  private async isIn(id: string): Promise<boolean> {
+    const peers = this.hub.peersOf(id);
+    if (!peers) return false;
+    const { policy, me } = await peers.node.policy();
+    return policy.isServer(me);
+  }
+
+  /**
+   * How a server is out of a workspace, if it is (0112): its key blocked by the
+   * owner, its key given up by itself (0121: server new-key; kept until the
+   * operator finishes, so its drop is not lost before a member has it), or
+   * taken out by its owner.
+   */
+  private async outOf(id: string): Promise<'removed' | 'blocked' | 'retired' | null> {
+    const peers = this.hub.peersOf(id);
+    if (!peers) return null;
+    const { policy } = await peers.node.policy();
+    if (!policy.founded) return null;
+    // By its own key: out, the policy no longer says it is the server's (node.policy's `me`).
+    const me = (await peers.node.signingKeyNow()).publicKey.toString('hex');
+    if (policy.dropped.has(me)) {
+      const own = (await peers.node.identity.records()).some((r) => r.kind === 'policy' && r.op?.t === 'drop' && r.op.key === me && r.signer === me);
+      return own ? 'retired' : 'blocked';
+    }
+    return !policy.isServer(me) && policy.cutoffs.has(me) ? 'removed' : null;
+  }
+
+  /**
+   * A server's copies of workspaces it is out of (0112), let go of: taken out by
+   * its owner, or its key blocked. It holds every space; invited back, it copies
+   * the workspace afresh (join), so keeping a copy would gain nothing.
+   */
+  async sweep(now = Date.now()): Promise<void> {
+    const keep = this.o.keepRemovedMs ?? 7 * 24 * 3600_000;
+    let changed = false;
+    for (const e of [...this.hub.entries()]) {
+      if (this.hub.opening(e.id)) continue;
+      const out = await this.outOf(e.id);
+      // In again (a taking out that stopped counting), or never out: kept, its mark let go of.
+      if (!out || out === 'retired') {
+        if (e.removedAt && !out) {
+          delete e.removedAt;
+          changed = true;
+        }
+        continue;
+      }
+      if (out === 'removed' && !e.removedAt) {
+        e.removedAt = new Date(now).toISOString();
+        changed = true;
+        this.hub.log(`[${e.id}] taken out of ${e.name} by its owner: its copy here goes on ${new Date(now + keep).toISOString().slice(0, 10)}, unless it is in again by then`);
+        continue;
+      }
+      // Blocked: at once. Taken out: once kept long enough, and still out (looked at again just now).
+      if (out === 'blocked' || (e.removedAt && now - Date.parse(e.removedAt) >= keep)) {
+        await this.hub.remove(e.id);
+        await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
+        this.hub.log(`[${e.id}] ${out === 'blocked' ? 'its key blocked in' : 'taken out of'} ${e.name} by its owner: its copy here deleted`);
+        changed = false;
+      }
+    }
+    if (changed) await this.hub.save();
+  }
+}
+
+/** How much room a folder takes on the disk, in bytes (du); null if it cannot be said. */
+async function folderBytes(dir: string): Promise<number | null> {
+  return new Promise((resolveBytes) => {
+    execFile('du', ['-sk', dir], { timeout: 30_000 }, (err, out) => {
+      const kb = err ? NaN : Number(String(out).split(/\s/)[0]);
+      resolveBytes(Number.isFinite(kb) ? kb * 1024 : null);
+    });
+  });
+}

@@ -6,7 +6,10 @@
 //
 // `createPandocEditor` is the extension point, as `createPandocType` is for the
 // format: R Markdown adds its chunks through it.
-import type { EditorContext, FormatEditor, HeaderField, HelpItem } from '@kuraa/editor-kit';
+import type { EditorContext, FormatEditor, HeaderField, HeaderSpec, HelpItem } from '@kuraa/editor-kit';
+import { markdownSource } from './source.js';
+import { smartPunctuation } from './smartPunctuation.js';
+import { documentFields, mountHeaderForm } from './header-form/index.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
 import { TextSelection, type Command, type EditorState, type Plugin } from 'prosemirror-state';
 import { chainCommands, createParagraphNear, exitCode, lift, liftEmptyBlock, newlineInCode, setBlockType, splitBlock, toggleMark, wrapIn } from 'prosemirror-commands';
@@ -325,7 +328,11 @@ export const PANDOC_HELP: HelpItem[] = [
 
 /** A Pandoc markdown editor, optionally extended (R Markdown adds its chunks). */
 export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEditor {
+  const spec: HeaderSpec = headerSpec(ext.headerFields);
+  spec.fieldsOf = (view) => documentFields(view, spec);
   return {
+    // The Source view: Markdown, its header YAML, its markup dimmed and line markers hung (0274, step 6).
+    source: markdownSource,
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
@@ -343,6 +350,8 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         ...notes.plugins,
         ...header.plugins,
         taskPlugin(false),
+        // Quotation marks by the document's language, dashes and the ellipsis as typed (0274, step 4), where the person wants them.
+        ...smartPunctuation({ language: () => ctx.language?.() ?? null, on: () => ctx.typing?.().smartPunctuation ?? true }),
       ];
     },
     nodeViews: (ctx) => ({
@@ -352,7 +361,9 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
       ...citationViews(ctx),
       ...imageViews(ctx),
     }),
-    header: headerSpec(ext.headerFields),
+    header: spec,
+    // The header in Document settings (0064): as fields, or as YAML.
+    headerForm: (element, ctx) => mountHeaderForm(spec, element, ctx),
     commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path) }),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],
   };

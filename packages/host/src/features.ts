@@ -29,6 +29,7 @@ import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
+import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
 
@@ -151,6 +152,7 @@ export const FeatureShape = z.looseObject({
   requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
   workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
   uses: z.array(z.string(usesIs).regex(SERVICE_NAME, usesIs), usesIs).optional(),
+  person: fn(': its part for the person (person) is a function of their context.').optional(),
   services: z.record(z.string(servicesAre).regex(SERVICE_NAME, servicesAre), z.custom<object>((v) => !!v && typeof v === 'object', servicesAre), servicesAre).optional(),
 }, notFeature).superRefine((f, ctx) => {
   // A service it provides is named under its own id (0196 §5), as its extension points are.
@@ -364,6 +366,8 @@ export class HostFeatures {
         sync: () => l.sync().catch(failed('kept in step')),
         // Refused (not allowed, not there) as the feature says: the banner says why.
         unlink: (path, by) => l.unlink(path, by),
+        // Likewise taken over (0298), where the feature takes its links over.
+        ...(l.takeOver ? { takeOver: (path: string, by: Person | null) => l.takeOver!(path, by) } : {}),
       });
     }
     return out;
@@ -1003,6 +1007,7 @@ export class HostFeatures {
       }),
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
+      cacheDir: () => featureCacheDir(f.id),
       // Its own points' contributions, from the features on (0146), each guarded.
       // One made from its component's own context (contributeOpened): once for as long as that is open here.
       contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {

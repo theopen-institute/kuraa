@@ -95,4 +95,11 @@ export const S = {
     copyTo: (source: string) => `Copy marks to ${source}`,
     linkTo: (source: string) => `Link to ${source}`,
   },
+  // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
+  settingsYou: 'Your devices',
+  writes: 'Edit its pages from Kuraa',
+  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
+  removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
+  pairFirst: (label: string) => `Pair your ${label} first, in Settings › Components › Devices.`,
+  noDevices: 'This host has no devices.',
 };

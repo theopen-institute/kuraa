@@ -213,17 +213,6 @@ export interface PeopleInfo {
   removals?: { kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
 }
 
-/** One library a reference key reaches (0177), and what it may do there. */
-export interface ReferenceLibraryInfo { id: string; name: string; read: boolean; notes: boolean; write: boolean }
-/** A library your key reaches, whether @ searches it, and this computer's copy of it (while it is on). */
-export interface YourReferenceLibrary extends ReferenceLibraryInfo {
-  on: boolean;
-  /** Its notes may be edited in place from Kuraa (0191): only where the person said so. */
-  edits?: boolean;
-  /** What is marked on its PDFs on the person's devices may be written to it (0251): only where they said so. */
-  marks?: boolean;
-  copy: { updated: string | null; size: number; problem: string | null } | null;
-}
 /** A document linked to something outside the workspace (0191), and how it stands: as the host's outside-links.ts. */
 export interface OutsideLinkView {
   path: string;
@@ -244,11 +233,6 @@ export interface OutsideLinkView {
   /** Where it is, as a page of the feature that keeps it (the Library's item a note is on): the banner's link to it. */
   shownAt?: { feature: string; page: string; arg: Json; label: string };
 }
-/** Whose a reference key is, and what it reaches: never the key itself. */
-export interface ReferenceAccountInfo { name: string; libraries: ReferenceLibraryInfo[] }
-export interface ReferenceMatchInfo { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }
-/** The reference sources the host's components bring (Zotero), whose key each has here, and its libraries. */
-/** Devices (0181): each the host has, whose account it reaches here (never the pairing), and what it can be sent once paired. */
 /** How a credential stands for being on all your computers (0206). */
 export interface CredentialSharing {
   travels: boolean | 'if-allowed';
@@ -257,29 +241,32 @@ export interface CredentialSharing {
   why: string | null;
 }
 
-export interface PairedDevicesInfo {
-  canPair: boolean;
-  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null; sharing: CredentialSharing | null; /** Its pages may be written from Kuraa (0252); null where they cannot be. */ writes: boolean | null }[];
-}
-
-export interface ReferencesInfo {
-  /** Keys are added here: the host manages its person (0047). */
-  canConnect: boolean;
-  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null; sharing: CredentialSharing | null }[];
-}
-
-/** Cloud voices (0254, step 4): the services that read aloud with your own key, and whose key each has. */
-/** Your token for an online copy's site (0285): `user` the name it is given with, null where none is kept. */
-export interface OnlineLogin {
-  site: string;
-  user: string | null;
+/**
+ * A credential a component asks for (0298), as Settings shows it: what it is for, what is entered, whose account it
+ * reaches (never the credential), and how it stands for sharing (0206).
+ */
+export interface CredentialView {
+  /** What it is kept and named by: `references/zotero`, `online/github.com`. */
+  name: string;
+  kind: 'references' | 'devices' | 'voices' | 'syncs';
+  /** Its component's id and name, and what it is called here (for one by site, with the site). */
+  component: string;
+  componentLabel: string;
+  label: string;
+  description: string;
+  /** For one by site (an online copy's token): the site, as people read it. */
+  site?: string;
+  credential: { label: string; placeholder: string | null; help: string | null; reach: string | null; user: { label: string; placeholder?: string } | null };
+  account: { name: string; limits?: string } | null;
   sharing: CredentialSharing | null;
 }
 
-export interface VoiceKeysInfo {
-  /** Keys are added here: the host manages its person (0047). */
+export interface CredentialsInfo {
+  /** Credentials are added here: the host manages its person (0047). */
   canConnect: boolean;
-  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; privacy: string | null; sendsTo: string | null; account: { name: string } | null; sharing: CredentialSharing | null }[];
+  credentials: CredentialView[];
+  /** Asked with an address: the names kept for that address's site (one for each component that keeps one by site). */
+  forUrl?: string[];
 }
 
 /** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */

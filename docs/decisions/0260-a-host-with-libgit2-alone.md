@@ -52,5 +52,5 @@ step 8).
 
 - ~~**Each libgit2 call holds the host's thread**~~: every call is made on a worker now
   ([0266](0266-libgit2-on-threads-of-its-own.md)).
-- **`KURAA_GIT=libgit2-alone` in CI**: the tests hold there now; a job of its own costs CI's time, the owner's to
-  choose.
+- ~~**`KURAA_GIT=libgit2-alone` in CI**~~: the owner chose it (2026-12-03); check.yml's `libgit2` job runs the whole
+  suite with libgit2 alone too ([0281](0281-libgit2-carried-by-the-app-and-the-server.md)).

@@ -1,6 +1,6 @@
 # What the Tauri app is built and tested with on Linux, on any computer with
 # Podman (scripts/test-linux.mjs): Rust, WebKitGTK and GTK (what Tauri builds
-# against, as the Tauri workflow installs them), Node 24.20.0 (nodejs.org's,
+# against, as the Tauri workflow installs them), Node 24.23.0 (nodejs.org's,
 # checked against its checksum) with pnpm, git, and a display of its own (Xvfb)
 # with a session bus, for the app's window.
 FROM docker.io/library/rust:1-bookworm
@@ -11,11 +11,11 @@ RUN apt-get update \
     xvfb xauth dbus dbus-x11 rsync git ca-certificates curl xz-utils file \
   && rm -rf /var/lib/apt/lists/*
 
-ARG NODE=24.20.0
+ARG NODE=24.23.0
 RUN set -e; \
   case "$(dpkg --print-architecture)" in \
-    arm64) arch=arm64; sum=5f4ddab610c1ab2016b3c227cebdbf6d9495161487e4739c7b90090595f465f7 ;; \
-    amd64) arch=x64; sum=2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2 ;; \
+    arm64) arch=arm64; sum=2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b ;; \
+    amd64) arch=x64; sum=2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369 ;; \
     *) echo "no Node for $(dpkg --print-architecture)"; exit 1 ;; \
   esac; \
   curl -fsSLo /tmp/node.tar.xz "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-$arch.tar.xz"; \

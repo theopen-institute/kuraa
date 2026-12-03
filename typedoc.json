@@ -7,6 +7,7 @@
     "packages/feature-kit/src/client.ts",
     "packages/feature-kit/src/storage.ts",
     "packages/feature-kit/src/theme.ts",
+    "packages/feature-kit/src/language.ts",
     "packages/run-kit/src/index.ts",
     "packages/editor-kit/src/index.ts"
   ],

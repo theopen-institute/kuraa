@@ -862,6 +862,19 @@ example: [Compact](packages/host/test/fixtures/acme-compact).
 "kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css", "contracts": { "style": "1.0" } }
 ```
 
+A language is a component with no code too ([decision 0269](docs/decisions/0269-languages-as-components.md)): a
+package whose manifest names `languages`, JSON files each giving the app's words in one language, by component (`core`
+for the app's own) and key, in ICU MessageFormat. A pack may give only some: the rest are shown in English. Each
+translation is checked against the English (the same values, none dropped) and the English shown where it fails.
+Everyone using the host chooses their language in Settings › You › Language, where anyone can also add a pack of their
+own from a file. Kuraa's own English is such a component, built in: start a translation from a copy of
+[its pack](packages/language-en/en.json) (written from the code by `pnpm english`). An example:
+[some French](packages/host/test/fixtures/acme-french/fr.json).
+
+```json
+"kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "contracts": { "language": "1.0" } }
+```
+
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as
 the password (the host prints the command):
 

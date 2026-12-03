@@ -1,7 +1,8 @@
-// The theme editor's words (0212).
+// The theme editor's words (0212), in English: the language chosen in Settings › You where a pack gives them (0269).
+import { message, messages, type Template } from '@kuraa/feature-kit/language';
 import type { ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
 
-export const S = {
+export const S = messages('theme-editor', {
   label: 'Theme editor',
   description: 'Make a theme of your own, or change one, in Settings › You › Theme: its colours, light and dark, its fonts, and a document’s text size, line spacing and width, the app shown in it as you go. Saved for you alone, or as a file to give to others.',
   name: 'Name',
@@ -51,37 +52,37 @@ export const S = {
   sample: { font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,
   addFont: 'Add a font file…',
   addFontAbout: 'A WOFF2 font for a document’s text or its code, brought with the theme. The app’s own words stay in its own font.',
-  fontBrought: (family: string, weight: string, italic: boolean) => `${family} · ${weight}${italic ? ' italic' : ''}`,
+  fontBrought: message('{family} · {weight}{italic, select, true { italic} other {}}', 'family', 'weight', 'italic'),
   removeFont: 'Remove',
-  removeFontAbout: (family: string) => `Remove ${family} from the theme`,
-  fontNotTaken: (name: string, why: string) => `${name} was not added: ${why}.`,
+  removeFontAbout: message('Remove {family} from the theme', 'family'),
+  fontNotTaken: message('{name} was not added: {why}.', 'name', 'why'),
   notWoff2: 'it is not a WOFF2 font',
-  tooLarge: (mb: number) => `it is larger than a theme’s font may be (${mb} MB)`,
-  tooMuch: (mb: number) => `the theme’s fonts would be larger together than they may be (${mb} MB)`,
-  tooMany: (n: number) => `a theme brings at most ${n} font files`,
+  tooLarge: message('it is larger than a theme’s font may be ({mb, number} MB)', 'mb'),
+  tooMuch: message('the theme’s fonts would be larger together than they may be ({mb, number} MB)', 'mb'),
+  tooMany: message('a theme brings at most {n, number} font files', 'n'),
   fontsMissing: 'The fonts this theme brings could not be had here: it is shown, and kept, without them.',
   sizesLegend: 'Sizes',
   sizesAbout: 'A document’s text and headings, and the interface’s text, corners and spacing: the same in light and dark.',
   sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-width': 'Width', 'doc-headings': 'Headings', 'ui-text': 'Interface text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
   sizeShown: {
-    'doc-text': (n: number) => `${n} px`, 'doc-leading': (n: number) => `${n.toFixed(2)}`, 'doc-width': (n: number) => `${n} rem`,
+    'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-width': message('{n, number} rem', 'n'),
     // Factors, as a share of the app's own.
-    'doc-headings': (n: number) => `${Math.round(n * 100)}%`, 'ui-text': (n: number) => `${Math.round(n * 100)}%`,
-    radius: (n: number) => (n === 0 ? 'square' : `${Math.round(n * 100)}%`), density: (n: number) => `${Math.round(n * 100)}%`,
-  } as Record<ThemeSize, (n: number) => string>,
-  kuraas: (value: string) => `Kuraa’s: ${value}`,
+    'doc-headings': message('{n, number, ::percent}', 'n'), 'ui-text': message('{n, number, ::percent}', 'n'),
+    radius: message('{n, plural, =0 {square} other {{n, number, ::percent}}}', 'n'), density: message('{n, number, ::percent}', 'n'),
+  } as Record<ThemeSize, Template<readonly ['n']>>,
+  kuraas: message('Kuraa’s: {value}', 'value'),
   reset: 'Kuraa’s',
-  resetAbout: (colour: string) => `${colour}: back to Kuraa’s own`,
+  resetAbout: message('{colour}: back to Kuraa’s own', 'colour'),
   notColour: 'A colour is written #rgb or #rrggbb',
   readable: 'Readable',
-  readableAll: (n: number) => `All ${n} pairs are easy enough to read.`,
-  readableNot: (n: number) => (n === 1 ? 'One pair is too hard to read:' : `${n} pairs are too hard to read:`),
-  pair: (fore: string, back: string) => `${fore} on ${back}`,
-  ratio: (ratio: number, least: number) => `${ratio.toFixed(1)}:1, at least ${least}:1`,
+  readableAll: message('All {n, number} pairs are easy enough to read.', 'n'),
+  readableNot: message('{n, plural, one {One pair is too hard to read:} other {# pairs are too hard to read:}}', 'n'),
+  pair: message('{fore} on {back}', 'fore', 'back'),
+  ratio: message('{ratio, number, ::.0}:1, at least {least, number}:1', 'ratio', 'least'),
   save: 'Save',
   saveAbout: 'Keep it as one of your themes, in this browser, and use it',
   saveFile: 'Save as file…',
   saveFileAbout: 'A theme file, to add in another browser, or to give to others',
   cancel: 'Cancel',
-  notSaved: (problem: string) => `It cannot be kept yet: ${problem}.`,
-};
+  notSaved: message('It cannot be kept yet: {problem}.', 'problem'),
+});

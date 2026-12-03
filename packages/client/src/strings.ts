@@ -9,6 +9,12 @@
 // *devices*; the app talks to a *host* with an *access code*. Commit ids,
 // branch names and command-line flags stay behind a "Details" disclosure.
 // Spelling is British, as in the docs.
+//
+// Translated (0269): a section made with `messages('core', {…}, '<section>')` is in the language chosen in Settings ›
+// You, where a pack gives its words, else in this English; a message that takes values is ICU MessageFormat
+// (`message('{count, plural, one {# file} other {# files}}', 'count')`). The rest is English alone until it is
+// converted, a section at a time.
+import { message, messages } from '@kuraa/feature-kit/language';
 import { keyLabel } from './keys.js';
 
 const rules = new Intl.PluralRules('en');
@@ -35,7 +41,7 @@ const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyl
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 export const S = {
-  common: {
+  common: messages('core', {
     cancel: 'Cancel',
     close: 'Close',
     ok: 'OK',
@@ -61,9 +67,9 @@ export const S = {
     open: 'Open',
     compare: 'Compare',
     /** A (?) beside a setting (0152): its name. */
-    aboutThis: (what: string) => `About ${what}`,
+    aboutThis: message('About {what}', 'what'),
     moreAbout: 'More about this',
-  },
+  }, 'common'),
 
   /** The connection to the host: the light beside the workspace's name, and the document's menu. */
   connection: {
@@ -963,7 +969,7 @@ export const S = {
     by: (who: string) => `by ${who}`,
     homepage: 'Its page',
     funding: 'Support it',
-    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', run: 'running code', client: 'its part in the page' } as Record<string, string>,
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', language: 'languages', run: 'running code', client: 'its part in the page' } as Record<string, string>,
     bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
     flag: 'Named when the host started.',
     notInUse: (why: string) => `Not in use: ${why}`,
@@ -1324,23 +1330,38 @@ export const S = {
   },
 
   /** The Settings window (decision 0060): you, then this computer's host. */
-  theme: {
+  theme: messages('core', {
     legend: 'Theme',
     about: 'The colours and fonts of the app, in this browser, for you alone. A theme is colours and font names only, so any theme is safe to add: it cannot run anything, and one that would make text or warnings hard to read is refused.',
     label: 'Theme',
     own: 'Kuraa’s own',
-    yours: (label: string) => `${label} (yours)`,
+    yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',
     add: 'Add a theme from a file…',
     remove: 'Remove this theme',
-    notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+    notAdded: message('That theme was not added: {problem}.', 'problem'),
     newTheme: 'New theme…',
     newLabel: 'My theme',
     edit: 'Edit…',
     editCopy: 'Edit a copy…',
-    copyOf: (label: string) => `${label} (copy)`,
-  },
+    copyOf: message('{label} (copy)', 'label'),
+  }, 'theme'),
+  /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
+  language: messages('core', {
+    legend: 'Language',
+    about: 'The language of the app’s words, in this browser, for you alone. Kuraa’s own words are English; a language pack gives them in another. A pack is words only, so it cannot run anything, but it can make the app’s words say anything: add one only from someone you trust. Words a pack does not give are shown in English.',
+    label: 'Language',
+    builtIn: message('{label} (built in)', 'label'),
+    yours: message('{label} (yours)', 'label'),
+    add: 'Add a language pack from a file…',
+    remove: 'Remove your pack for this language',
+    notAdded: message('That language pack was not added: {problem}.', 'problem'),
+    reloading: 'Opening the app again in this language…',
+    coverage: message('{translated, number} of the {total, number} messages loaded here are translated; the rest are in English.', 'translated', 'total'),
+    refused: message('{n, plural, one {One translation is not used} other {# translations are not used}}: the English is shown in its place.', 'n'),
+    refusedItem: message('{component} › {key}: {problem}', 'component', 'key', 'problem'),
+  }, 'language'),
   style: {
     legend: 'Style',
     about: 'Styles are CSS the host’s owner added. Unlike a theme, a style is not checked: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere, so choose one only from someone you trust. It may also look wrong after Kuraa is updated.',

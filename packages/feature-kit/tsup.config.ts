@@ -6,13 +6,13 @@ import { defineConfig } from 'tsup';
 const unpublished = /^@kuraa\/(kernel|session)(\/|$)/;
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', host: 'src/host.ts', client: 'src/client.ts', storage: 'src/storage.ts', theme: 'src/theme.ts' },
+  entry: { index: 'src/index.ts', host: 'src/host.ts', client: 'src/client.ts', storage: 'src/storage.ts', theme: 'src/theme.ts', language: 'src/language.ts' },
   format: 'esm',
   target: 'es2023',
   platform: 'neutral',
   tsconfig: '../../tsconfig.contracts.json',
   noExternal: [unpublished],
-  external: [/^prosemirror-/, '@kuraa/editor-kit'],
+  external: [/^prosemirror-/, '@kuraa/editor-kit', 'intl-messageformat'],
   // Declarations: scripts/contract-types.mjs, after (tsup's own cannot follow the kernel's imports).
   clean: true,
 });

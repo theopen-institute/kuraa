@@ -5,11 +5,13 @@
 // With `autosave` (the menu's name, email and colour), each field is saved as
 // it is changed (on leaving it, or Enter; the colour as it is picked), and what
 // is still being typed when the form goes away (the menu closed), with no
-// button. A name left empty goes back to the saved one; an email that is not
-// one is not saved. With `deferred` (the host and access code, in Settings),
+// button. Your name alone asks first (0292: it is the name everyone in your
+// workspaces knows you by): changed, it waits for Change name (or Enter), and
+// is let go if the form goes away first. A name left empty goes back to the
+// saved one; an email that is not one is not saved. With `deferred` (the host and access code, in Settings),
 // there is no button either: the window asks what changed as it closes
 // (pending), and uses it then.
-import { onBeforeUnmount, reactive, useId, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, useId, useTemplateRef, watch } from 'vue';
 import DeviceOverride from './DeviceOverride.vue';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -65,10 +67,16 @@ function submit() {
 
 const emailInput = useTemplateRef<HTMLInputElement>('emailInput');
 
-/** Your name, email and colour as they would be saved (autosave): each field that is not valid as it was saved; null if nothing differs. */
-function edited(): Profile | null {
+/** Your name changed and not yet confirmed (autosave, 0292): Change name or Cancel shown under it. */
+const nameEdited = computed(() => !!props.autosave && !!s.name.trim() && s.name.trim() !== props.initial.name);
+
+/**
+ * Your name, email and colour as they would be saved (autosave): each field that is not valid as it was saved, and
+ * your name as saved unless it is being confirmed (`withName`); null if nothing differs.
+ */
+function edited(withName = false): Profile | null {
   const was = props.initial;
-  const next = { name: s.name.trim() || was.name, email: emailInput.value?.validity.valid === false ? was.email : s.email.trim(), color: s.color };
+  const next = { name: (withName && s.name.trim()) || was.name, email: emailInput.value?.validity.valid === false ? was.email : s.email.trim(), color: s.color };
   return next.name === was.name && next.email === was.email && next.color === was.color ? null : next;
 }
 
@@ -81,11 +89,23 @@ function saveField(event: Event) {
     s.name = props.initial.name;
     return;
   }
+  // Your name: only by Change name, or Enter in it (0292); leaving the field keeps what is typed, unsaved.
+  if (input.name === 'name') {
+    if (event.type === 'keydown') confirmName();
+    return;
+  }
   if (!input.checkValidity()) {
     input.reportValidity();
     return;
   }
   const next = edited();
+  if (next) emit('change', next);
+}
+
+/** Your new name, confirmed (0292): saved, and with it the name your workspaces know you by. */
+function confirmName() {
+  if (!nameEdited.value) return;
+  const next = edited(true);
   if (next) emit('change', next);
 }
 
@@ -108,7 +128,8 @@ function pending(): Pick<Settings, 'hostUrl' | 'token'> | null | 'invalid' {
 }
 defineExpose({ pending });
 
-// The menu closed (Escape, a click outside) with a field still being typed in: it changes no more, so it is kept.
+// The menu closed (Escape, a click outside) with a field still being typed in: it changes no more, so it is kept; but
+// a name not confirmed, which is let go (0292).
 onBeforeUnmount(() => {
   if (!props.autosave) return;
   const next = edited();
@@ -124,6 +145,14 @@ onBeforeUnmount(() => {
           <label :for="`${id}-name`">{{ S.settings.name }}</label>
         </div>
         <input :id="`${id}-name`" v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
+        <!-- Your name changed (0292): saved only when you say so, as everyone in your workspaces will see it. -->
+        <div v-if="nameEdited" class="name-confirm" data-testid="name-confirm">
+          <p class="menu-facts">{{ S.settings.nameChangeAbout }}</p>
+          <div class="name-confirm-buttons">
+            <button type="button" class="primary" data-testid="confirm-name" @click="confirmName">{{ S.settings.changeName }}</button>
+            <button type="button" data-testid="cancel-name" @click="s.name = initial.name">{{ S.common.cancel }}</button>
+          </div>
+        </div>
         <DeviceOverride v-if="here" setting="name" :overrides="here" part="note" />
       </div>
       <div class="field you-setting">

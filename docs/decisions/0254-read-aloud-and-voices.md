@@ -318,7 +318,7 @@ optional download for what it lacks), the owner: *"go with both, start step 2"*.
   are shared out among its words by espeak's words where they come out even, else by how long each word is alone
   (espeak runs some together). The player offers a source only where its voices speak the language read: Kokoro in
   English for English, its other languages for those.
-- **ONNX Runtime ships in the app**, not downloaded: the WASM build in Node ran at 0.52–0.65 of real time against
+- **ONNX Runtime ships in the app**, not downloaded (*changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md): fetched with the model, from a release of Kuraa's own whose Mac library Kuraa signs*): the WASM build in Node ran at 0.52–0.65 of real time against
   native's 0.20–0.28 (the first sentence about 2.5 s against 1 s), so native; and the desktop app's Node runs under
   the hardened runtime, which loads no library of another team's, so the library cannot come later as the model
   does. Its binding and library go beside the app's other native addons (`native/<platform>`, signed with it): 45 MB

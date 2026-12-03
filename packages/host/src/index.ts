@@ -10,7 +10,7 @@ export { lastResort, type LastResortOptions } from './lastresort.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
-export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
+export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
 export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 export { PROTOCOL } from './peers/link.js';
@@ -19,6 +19,7 @@ export { keptKey, writePrivate, type KeyPair } from './keys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { serveStaticFrom } from './http.js';
+export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub } from './hub.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';

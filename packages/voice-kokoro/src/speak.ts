@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SaidPassage } from '@kuraa/run-kit';
 import { createBart, createG2P, createTagger, createTokenizer, Lexicon, normalize } from 'misaki-js';
+import { runtimeDir, runtimeFetched } from './download.js';
 import { Espeak, espeakAsk, LANGUAGES } from './espeak.js';
 import { MAX_IDS, phonemeIds, placeTokens, SAMPLE_RATE, toPcm, wordMarks, wordStarts, type G2PToken, type Placed } from './marks.js';
 import vocab from './vocab.json' with { type: 'json' };
@@ -13,9 +14,20 @@ import vocab from './vocab.json' with { type: 'json' };
 type Ort = typeof import('onnxruntime-node');
 type Session = Awaited<ReturnType<Ort['InferenceSession']['create']>>;
 
+/** Where the desktop app's bundle of onnxruntime-node looks for its binding (stage.mjs's patch of its binding.js, 0271). */
+const RUNTIME_DIR = Symbol.for('kuraa.onnxruntime.dir');
+
 let ortLoading: Promise<Ort> | null = null;
-/** ONNX Runtime, loaded when first wanted: its native library is large, and not every host speaks. */
+/**
+ * ONNX Runtime, loaded when first wanted: its native library is large, and not every host speaks. Where the host
+ * fetches it (the desktop app, 0271), from where it was fetched, and not before it has been.
+ */
 export function onnxRuntime(): Promise<Ort> {
+  if (!ortLoading && runtimeFetched()) {
+    const dir = runtimeDir();
+    if (!dir) return Promise.reject(new Error('ONNX Runtime is not on this computer yet: download Kokoro first.'));
+    (globalThis as Record<symbol, unknown>)[RUNTIME_DIR] = dir;
+  }
   ortLoading ??= import('onnxruntime-node').then((m) => ((m as { default?: Ort }).default?.InferenceSession ? (m as { default: Ort }).default : m));
   ortLoading.catch(() => (ortLoading = null));
   return ortLoading;

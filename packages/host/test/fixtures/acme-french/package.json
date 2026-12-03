@@ -1,0 +1,6 @@
+{
+  "name": "@acme/kuraa-french",
+  "version": "1.0.0",
+  "description": "Some of Kuraa’s words in French, for the tests.",
+  "kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "contracts": { "language": "1.0" } }
+}

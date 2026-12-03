@@ -20,6 +20,8 @@
 //   voyna-i-mir, 東京 → dongjing; 0158), so a title in any script names its file.
 // - A title with no letters or digits at all (or only emoji) gets "untitled".
 import anyAscii from 'any-ascii';
+import { formatRelative, type Locale } from 'date-fns';
+import { enUS } from 'date-fns/locale/en-US';
 
 const MAX = 60;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
@@ -83,3 +85,62 @@ export function folderName(title: string, taken: Iterable<string> = []): string 
   for (let n = 2; used.has(name.toLowerCase()); n++) name = `${s} ${n}`;
   return name;
 }
+
+/**
+ * When a new document was made, in the name New file gives it until it has a title (0270):
+ * `untitled-20261203t1623z-ab12c.md`, the moment in UTC, to the minute (ISO 8601's basic form, lowercase, as
+ * filenames are). Read back on every device the file reaches, and gone with the name once the title names the file.
+ */
+export function createdStamp(at: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${at.getUTCFullYear()}${two(at.getUTCMonth() + 1)}${two(at.getUTCDate())}t${two(at.getUTCHours())}${two(at.getUTCMinutes())}z`;
+}
+
+const STAMPED = /^untitled-(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})z-[a-z0-9]{5}(?:-\d+)?\.[^./]+$/;
+
+/** When a document was made, if its name is one New file gave it with the moment in it (0270); else null. */
+export function createdAt(path: string): Date | null {
+  const m = STAMPED.exec(path.slice(path.lastIndexOf('/') + 1));
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const at = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  return at.getUTCMonth() === mo - 1 && at.getUTCDate() === d && h < 24 && mi < 60 ? at : null;
+}
+
+// The words for a moment, by how far it is from now (0273): date-fns' formatRelative picks which kind of day it is,
+// and these say it. Literal words are quoted, as date-fns' patterns want them; an hour on the hour has no ':00'.
+const timeOf = (at: Date) => (at.getMinutes() ? 'h:mmaaa' : 'haaa');
+const SAYS: Locale = {
+  ...enUS,
+  formatRelative: (token, at, now) => {
+    const time = timeOf(at);
+    switch (token) {
+      case 'today':
+        return `'Today', ${time}`;
+      case 'yesterday':
+        return `'Yesterday', ${time}`;
+      case 'tomorrow':
+        return `'Tomorrow', ${time}`;
+      // Two to six days ago: in this week, its day alone ('Tuesday'); in the week before, 'Last Friday'.
+      case 'lastWeek':
+        return at.getDay() < now.getDay() ? `EEEE, ${time}` : `'Last' EEEE, ${time}`;
+      // Another device's clock a little ahead.
+      case 'nextWeek':
+        return `EEEE, ${time}`;
+      default:
+        return at.getFullYear() === now.getFullYear() ? `MMMM do, ${time}` : `MMMM do, yyyy, ${time}`;
+    }
+  },
+};
+
+/**
+ * A moment as it is said, in local time, by how far it is from `now` (0273): 'Today, 4:23pm', 'Yesterday, 2:30pm',
+ * 'Tuesday, 11am' (this week), 'Last Friday, 9am', 'June 23rd, 4:23pm', 'June 23rd, 2025, 4:23pm'.
+ */
+export const spokenDate = (at: Date, now: Date = new Date()): string => formatRelative(at, now, { locale: SAYS });
+
+/** What a document without a title is called until it has one (0270): when it was made, where its name says so. */
+export const untitledName = (path: string, now: Date = new Date()): string | null => {
+  const at = createdAt(path);
+  return at ? spokenDate(at, now) : null;
+};

@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./style.css": "./src/style.css",
     "./commands": "./src/commands.ts",
-    "./release-notes": "./src/releaseNotes.ts"
+    "./release-notes": "./src/releaseNotes.ts",
+    "./language-start": "./src/languageStart.ts"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",

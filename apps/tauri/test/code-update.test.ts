@@ -93,6 +93,31 @@ describe("the shell's fingerprint", () => {
     }
   });
 
+  it('is not changed by the shell’s tests, their fixtures, or the container Linux is tested in (0271)', () => {
+    const root = checkout();
+    const fp = () => shellFingerprint('mac-arm64', root) as string;
+    const first = fp();
+    write(root, {
+      'apps/tauri/src-tauri/tests/speech.rs': '#[test] fn speaks() {}\n',
+      'apps/tauri/src-tauri/test-keys/update.key.pub': 'a key for the tests\n',
+      'apps/tauri/linux/Containerfile': 'FROM rust\n',
+    });
+    expect(fp()).toBe(first);
+  });
+
+  it('takes in how a Mac’s app is made only for a Mac', () => {
+    const root = checkout();
+    write(root, {
+      'apps/tauri/src-tauri/binaries/node-x86_64-unknown-linux-gnu': 'node 24.20.0',
+      'apps/tauri/src-tauri/staged/host/native/linux-x64/sodium-native.node': 'sodium',
+    });
+    const mac = shellFingerprint('mac-arm64', root) as string;
+    const linux = shellFingerprint('linux-x64', root) as string;
+    write(root, { 'apps/tauri/scripts/package-mac.mjs': '// signs a Mac’s app\n' });
+    expect(shellFingerprint('mac-arm64', root)).not.toBe(mac);
+    expect(shellFingerprint('linux-x64', root)).toBe(linux);
+  });
+
   it('is for one platform: another has its own Node, git and native addons', () => {
     const root = checkout();
     expect(() => shellFingerprint('win-x64', root)).toThrow(/No Node for win-x64/);

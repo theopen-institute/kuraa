@@ -38,6 +38,7 @@ import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
+import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -52,6 +53,7 @@ import HistoryPanel from './HistoryPanel.vue';
 import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
+import PublishDialog from './PublishDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
@@ -73,6 +75,7 @@ import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
+import { refreshLanguage } from './language.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 // The shell's block renderers (0242), taken as a component's are, before any component's.
@@ -131,6 +134,12 @@ function openPermissions(p: string) {
   const f = files.value.find((x) => x.path === p);
   const name = p === '' ? S.permissions.everything : p.endsWith('/') ? p.slice(0, -1).split('/').pop()! : (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1);
   permissionsFor.value = { path: p, name };
+}
+/** A document's pages published, open (0268): its path, and what it is called. */
+const publishFor = shallowRef<{ path: string; name: string } | null>(null);
+function openPublish(p: string) {
+  const f = files.value.find((x) => x.path === p);
+  publishFor.value = { path: p, name: (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1) };
 }
 
 const historyOpen = ref(false);
@@ -659,12 +668,15 @@ const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, 
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
 // A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.
 watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
+// The chosen language's packs brought up to date from the host (0269), for the next time the page opens.
+watch(api, (a) => void refreshLanguage(a), { immediate: true });
 // A host's style (0212, step 4), where this person chose one.
 watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
 // Another workspace (however it came to be shown): a dialog about the one before, its permissions or an invitation
 // to it, goes, rather than act on this one.
 watch(() => api.value.baseUrl, () => {
   permissionsFor.value = null;
+  publishFor.value = null;
   inviting.value = null;
 });
 
@@ -784,7 +796,7 @@ function shownTabs(group: string): ShownTab[] {
   return (layout.value.groups[group]?.tabs ?? []).map((t) => {
     if (t.kind === 'file') {
       const draft = drafts.value.has(t.path);
-      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path) };
+      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path) };
     }
     if (t.kind === 'page') {
       // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
@@ -1094,10 +1106,12 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"
+      @publish="openPublish(path!)"
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
     <ReleaseNotesDialog v-if="releaseNotes" v-bind="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
+    <PublishDialog v-if="publishFor" :api="api" :path="publishFor.path" :name="publishFor.name" @close="publishFor = null" @done="(what) => (notice = { kind: 'info', text: what })" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog

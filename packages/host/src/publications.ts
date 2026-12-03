@@ -1,0 +1,131 @@
+// Pages published (docs/decisions/0268-pages-published-from-a-server.md): what a server serves for a publication in
+// a workspace's policy, made here from its own copy of the workspace, never through any of the host's routes.
+//
+// A page is the document as it was at the commit the publication names (its snapshot), rendered to HTML by the
+// renderer that needs no environment (0107), once per version, and kept. It reads only what is in that commit of the
+// document's own history, and, for a document in a space, the workspace's own files as they are now (everyone who
+// reads the space reads those): never another space. A publication whose file is no longer in the space it names, or
+// not a document this renders, is not served.
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa/kernel';
+import type { Host } from './host.js';
+import { hashedPath, type Publication } from './peers/policy.js';
+import { readOutput } from './renders.js';
+
+/** What a page published may do: show itself, nothing more (no scripts, no requests, an origin of its own). */
+export const PUBLISHED_CSP = "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'";
+
+/** The most a file a page reads may be. */
+const MOST_READ = 256 * 1024 * 1024;
+
+/** A page, or why there is none to show yet. */
+export type PublishedPage =
+  | { html: Buffer; version: string; path: string }
+  /** Its version has not reached this server yet, or could not be rendered: said to whoever opens it. */
+  | { waiting: string };
+
+/** The file a publication names, as this device knows it: its path in the clear; null if not found. */
+export async function publishedPath(host: Host, workspace: string, pub: Publication): Promise<string | null> {
+  if (!pub.path.startsWith('h:')) return pub.path;
+  // By its hash (a file in a space): the file of that name in the commit it shows.
+  const entries = await host.git.list(pub.version, { recursive: true, mayFail: true }).catch(() => []);
+  return entries.map((e) => e.path).find((p) => hashedPath(workspace, p) === pub.path) ?? null;
+}
+
+/**
+ * The page of a publication, made here if not already: null where it is not to be served (its file not where it
+ * says, in another space now, or not a document this host renders to HTML).
+ */
+export async function publishedPage(host: Host, workspace: string, pub: Publication): Promise<PublishedPage | null> {
+  if (!(await host.git.has(pub.version))) return { waiting: 'This page is on its way to this server. Try again in a minute.' };
+  const path = await publishedPath(host, workspace, pub);
+  if (!path) return null;
+  // In the space it was published from, still: a file moved where fewer read it is not shown through an old link.
+  if ((host.spaceOf(path) ?? null) !== pub.space) return null;
+  const renderer = host.runner.standaloneFor(path);
+  if (!renderer?.formats.includes('html') || (await renderer.unavailable('html'))) return null;
+  const text = await host.git.fileAt(pub.version, path);
+  if (!text) return null;
+  const dir = join(await host.git.gitDir(), 'kuraa', 'publications', pub.id);
+  const kept = join(dir, `${pub.version}.html`);
+  const had = await readFile(kept).catch(() => null);
+  if (had) return { html: had, version: pub.version, path };
+  const made = await render(host, pub, path, text, dir);
+  if (!made) return { waiting: 'This page could not be shown. Whoever published it can publish it again.' };
+  await writeFile(kept, made);
+  return { html: made, version: pub.version, path };
+}
+
+/** Pages being made: one render of each version at a time, however many ask. */
+const making = new Map<string, Promise<Buffer | null>>();
+
+function render(host: Host, pub: Publication, path: string, text: Buffer, dir: string): Promise<Buffer | null> {
+  const key = `${dir}\0${pub.version}`;
+  let p = making.get(key);
+  if (!p) {
+    p = renderOnce(host, pub, path, text, dir).finally(() => making.delete(key));
+    making.set(key, p);
+  }
+  return p;
+}
+
+async function renderOnce(host: Host, pub: Publication, path: string, text: Buffer, dir: string): Promise<Buffer | null> {
+  const renderer = host.runner.standaloneFor(path)!;
+  const work = join(dir, `render-${createHash('sha1').update(pub.version).digest('hex').slice(0, 12)}`);
+  await rm(work, { recursive: true, force: true });
+  // The document alone in a folder standing for the workspace; what it refers to is read as the snapshot has it.
+  const root = join(work, 'workspace');
+  const scratch = join(work, 'scratch');
+  const input = join(root, ...path.split('/'));
+  await mkdir(dirname(input), { recursive: true });
+  await mkdir(scratch, { recursive: true });
+  await writeFile(input, text);
+  const read = snapshotReader(host, pub);
+  // The workspace's own bibliography (0195), as the snapshot has it.
+  const refs = await read(WORKSPACE_BIBLIOGRAPHY);
+  const bibliography: { bibliography?: string[] } = {};
+  if (refs && !isFormerLibraryChoice(refs.toString('utf8'))) {
+    const at = join(root, ...WORKSPACE_BIBLIOGRAPHY.split('/'));
+    await mkdir(dirname(at), { recursive: true });
+    await writeFile(at, refs);
+    bibliography.bibliography = [at];
+  }
+  const controller = new AbortController();
+  const limit = host.runner.renderTimeLimitMs;
+  const timer = setTimeout(() => controller.abort(), limit + 30_000);
+  try {
+    const result = await renderer.render({
+      scratch, workspace: root, read, timeLimitMs: limit, signal: controller.signal,
+      log: (m) => host.log(`publication ${pub.id}: ${m}`), status: () => undefined,
+    }, { input, format: 'html', ...bibliography });
+    if (!result.ok || !result.output) {
+      host.log(`publication ${pub.id} could not be rendered: ${result.message}`);
+      return null;
+    }
+    return await readOutput(scratch, result.output);
+  } catch (e) {
+    host.log(`publication ${pub.id} could not be rendered: ${(e as Error).message}`);
+    return null;
+  } finally {
+    clearTimeout(timer);
+    await rm(work, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/**
+ * What a page reads: a file of the commit it shows; for a document in a space, else a file of the workspace's own as
+ * this device has it now, never one of a space.
+ */
+function snapshotReader(host: Host, pub: Publication): (file: string) => Promise<Buffer | null> {
+  return async (file) => {
+    if (!file || file.split('/').some((p) => !p || p === '.' || p === '..' || p === '.git')) return null;
+    const mine = await host.git.fileAt(pub.version, file).catch(() => null);
+    if (mine) return mine.length > MOST_READ ? null : mine;
+    if (!pub.space || host.spaceOf(file) !== null) return null;
+    const head = await host.git.commitAt('HEAD').catch(() => null);
+    const theirs = head ? await host.git.fileAt(head, file).catch(() => null) : null;
+    return theirs && theirs.length <= MOST_READ ? theirs : null;
+  };
+}

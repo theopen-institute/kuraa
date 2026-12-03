@@ -1,18 +1,17 @@
-// Word counts' words.
+// Word counts' words, in English: the language chosen in Settings › You where a pack gives them (0269). Messages
+// that take values are ICU MessageFormat (`{net, number, ::sign-except-zero}`: +12, 0, −3).
+import { message, messages } from '@kuraa/feature-kit/language';
 
-const n = (x: number) => x.toLocaleString();
-const signed = (x: number) => `${x > 0 ? '+' : ''}${n(x)}`;
-
-export const S = {
+export const S = messages('words', {
   panel: 'Words',
   /** The ⋯ menu's foot: the document's words, and your total today in every document (net). */
   footerTitle: 'Targets, and the days before',
-  footer: (words: number, today: number) => `Word count: ${n(words)} (Total today: ${today > 0 ? '+' : ''}${n(today)})`,
+  footer: message('Word count: {words, number} (Total today: {today, number, ::sign-except-zero})', 'words', 'today'),
   thisDocument: 'This document',
   words: 'words',
   section: 'Words',
-  ofTarget: (target: number, percent: number) => `of ${n(target)} (${percent}%)`,
-  todayLine: (net: number) => `Your total today: ${signed(net)}`,
+  ofTarget: message('of {target, number} ({percent, number}%)', 'target', 'percent'),
+  todayLine: message('Your total today: {net, number, ::sign-except-zero}', 'net'),
   more: 'More…',
   documentTarget: 'Target for this document',
   documentTargetAbout: 'Kept in the document’s header (target-words), for everyone who opens it.',
@@ -28,6 +27,7 @@ export const S = {
   you: ' (you)',
   noDays: 'Nothing written yet.',
   none: 'None',
-  signed,
+  /** A day's net words, signed: +12, 0, −3. */
+  signed: message('{net, number, ::sign-except-zero}', 'net'),
   folders: 'A folder’s words, and a target for a book, are in Compile (right-click a folder, Compile…).',
-};
+});

@@ -81,8 +81,9 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   while `main` is red on GitHub. A failure there is fixed by the chat making a release (`pnpm
   release` refuses a commit that failed) or by one the user asks to look at CI, on a branch of its
   own, merged like any other (`gh run list --branch main` shows how the last pushes went). A release
-  candidate that failed is fixed without what `main` has had since: `pnpm release --fix <version>
-  --at <commit>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)).
+  goes out from its candidate branch, tested there and fixed there without what `main` has had since:
+  `pnpm release --candidate <version>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md),
+  [0272](docs/decisions/0272-every-release-from-its-candidate.md)).
 
 ## Where things are said
 

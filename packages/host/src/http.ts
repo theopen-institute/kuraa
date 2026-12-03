@@ -1054,6 +1054,25 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.setAudience(path, audience));
     send(res, 200, await peers.access(path));
   }),
+  // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
+  route('GET', '/api/publications', async ({ host, res, q }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+    send(res, 200, await peers.publications(host.relPath(query(PathIn, q).path)));
+  }),
+  route('POST', '/api/publications', async ({ host, req, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+    const b = await readChecked(req, body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
+    const path = host.relPath(b.path);
+    send(res, 200, await allowed(() => peers.publish(path, b.update)));
+  }),
+  route('DELETE', '/api/publications', async ({ host, res, q }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+    const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }), q);
+    send(res, 200, await allowed(() => peers.unpublish(host.relPath(path), id)));
+  }),
   route('GET', '/api/rules', async ({ host, res }) => {
     send(res, 200, host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] });
   }),
@@ -1111,6 +1130,16 @@ const featureRoutes: Route[] = [
     if (!bytes) throw new HttpError(404, 'No such font');
     res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
     res.end(bytes);
+  }),
+  // The language packs (0269): Kuraa's own English and those the host's owner added, for each person to choose among.
+  // Listed by language; each pack had by itself, as only the chosen language's are needed.
+  route('GET', '/api/languages', async ({ host, res }) => send(res, 200, {
+    languages: (host.options.languages ?? []).map(({ id, pack }) => ({ id, locale: pack.locale, label: pack.label, ...(pack.description ? { description: pack.description } : {}) })),
+  })),
+  route('GET', /^\/api\/languages\/([a-z0-9.-]{1,90})\/([A-Za-z0-9-]{1,35})$/, async ({ host, res, params }) => {
+    const found = host.options.languages?.find((l) => l.id === params[0] && l.pack.locale === params[1]);
+    if (!found) throw new HttpError(404, 'No such language pack');
+    send(res, 200, found.pack);
   }),
   // Components' client halves (0196, step 6): where the page loads each from (this origin, under /components/).
   route('GET', '/api/component-clients', async ({ host, res }) => send(res, 200, { clients: (host.options.clients ?? []).map((c) => ({ id: c.id, url: clientUrl(c) })) })),

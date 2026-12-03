@@ -3,7 +3,8 @@
 Follows [0228](0228-against-a-main-that-moves.md) (a release is of a commit tested, and nothing
 merged after it).
 
-**Status: built.** When a commit pushed to be released fails CI, its fix can be made on a branch that
+**Status: built; a candidate made for every release since
+[0272](0272-every-release-from-its-candidate.md)** (`--candidate`, which replaces `--fix`). When a commit pushed to be released fails CI, its fix can be made on a branch that
 starts at that commit, tested there, and released, without what has been pushed to `main` since.
 
 The owner: *"Will it also be possible to do this for fixes that address CI failures? Can the 'cut the

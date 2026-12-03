@@ -27,7 +27,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await openApp(page);
 
   // ＋, no menu: an untitled Markdown document, open, with the cursor in its title; no file yet (0097).
-  // Counted once the sidebar has its files: before then it has none, and untitled files other tests left would come after.
+  // Counted once the sidebar has its files: before then it has none, and untitled files other tests left would be counted late.
   const untitledRows = page.locator('[role="treeitem"][data-path^="untitled-"]');
   await expect(page.getByTestId(`file:${other}`)).toBeVisible();
   const before = await untitledRows.count();
@@ -40,7 +40,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
 
   // The title, typed in the page: now the file is made, the header has it, and the sidebar shows it.
   await page.keyboard.type(`Tidal notes: Café ${stamp}`);
-  await expect(current).toHaveAttribute('data-path', /^untitled-[a-z0-9]{5}(-\d+)?\.md$/);
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const untitled = (await current.getAttribute('data-path'))!;
   await expect(page.getByTestId(`file:${untitled}`)).toContainText(`Tidal notes: Café ${stamp}`);
   await expect.poll(() => readFileSync(join(E2E.dir, untitled), 'utf8')).toContain(`title: "Tidal notes: Café ${stamp}"`);
@@ -60,7 +60,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await page.keyboard.press('ControlOrMeta+Alt+n');
   await expect(title).toBeFocused();
   await page.keyboard.type(`Ebb tables ${stamp}`);
-  await expect(current).toHaveAttribute('data-path', /^untitled-[a-z0-9]{5}(-\d+)?\.md$/);
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const second = (await current.getAttribute('data-path'))!;
   await expect.poll(() => readFileSync(join(E2E.dir, second), 'utf8')).toContain(`title: Ebb tables ${stamp}`);
   await page.reload();
@@ -104,6 +104,34 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await rename.getByRole('button', { name: 'Rename' }).click();
   await expect(page.getByTestId(`file:tides-${stamp}.md`)).toContainText(`Tides again ${stamp}`);
   expect(withoutId(readFileSync(join(E2E.dir, `tides-${stamp}.md`), 'utf8'))).toBe(`---\ntitle: "Tides again ${stamp}"\n---\n\nBody.\n`);
+});
+
+test('a new document without a title is called by when it was made, in the page and the sidebar, above the folders and the titled ones (0270, 0273)', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  const title = page.getByTestId('editor').locator('h1.doc-title');
+  await expect(title).toBeFocused();
+  // 'Today, 4:23pm' (0273): the placeholder, while the title is empty.
+  const spoken = /^Today, \d{1,2}(:\d{2})?(am|pm)$/;
+  await expect(title).toHaveAttribute('data-placeholder', spoken);
+  await expect(title).toHaveAccessibleName('Title');
+  const when = (await title.getAttribute('data-placeholder'))!;
+
+  // Written in, with no title: the sidebar calls it so too, among the untitled at the top, above every folder and titled one.
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Words before a title.');
+  const current = page.locator('[role="treeitem"][aria-current="page"]');
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
+  await expect(current).toHaveText(when);
+  const path = (await current.getAttribute('data-path'))!;
+  const rows = await page.locator('[role="treeitem"][aria-level="1"]').evaluateAll((els) => els.map((e) => ({ path: e.getAttribute('data-path'), untitled: e.classList.contains('tree-file') && e.classList.contains('untitled') })));
+  const ours = rows.findIndex((r) => r.path === path);
+  const other = rows.findIndex((r) => !r.untitled);
+  expect(ours).toBeGreaterThanOrEqual(0);
+  if (other !== -1) {
+    expect(ours).toBeLessThan(other);
+    expect(rows.slice(other).every((r) => !r.untitled)).toBe(true);
+  }
 });
 
 test('renaming a document changes its title, and its filename with it or apart', async ({ page }) => {
@@ -354,7 +382,7 @@ test('nothing open is a blank document: untouched, never written; written in, a 
 
   // Written in: its file made, in the tree, open.
   await page.keyboard.type(`Blank page ${stamp}`);
-  await expect(current).toHaveAttribute('data-path', /^untitled-[a-z0-9]{5}(-\d+)?\.md$/);
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const made = (await current.getAttribute('data-path'))!;
   await expect.poll(() => (existsSync(join(E2E.dir, made)) ? readFileSync(join(E2E.dir, made), 'utf8') : '')).toContain(`Blank page ${stamp}`);
   await expect(untitledRows).toHaveCount(before + 1);
@@ -434,7 +462,7 @@ test('a new document still shown beside the one worked in is not left: named aft
   await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
   await page.keyboard.type(`Beside notes ${stamp}`);
   const current = page.locator('[role="treeitem"][aria-current="page"]');
-  await expect(current).toHaveAttribute('data-path', /^untitled-[a-z0-9]{5}(-\d+)?\.md$/);
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const untitled = (await current.getAttribute('data-path'))!;
   await expect.poll(() => readFileSync(join(E2E.dir, untitled), 'utf8')).toContain(`title: Beside notes ${stamp}`);
 

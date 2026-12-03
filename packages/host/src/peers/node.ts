@@ -106,6 +106,8 @@ export interface NodeOptions {
   dhtPort?: number;
   /** false: never serve the public DHT (a node with a public address does after a while, by default). */
   serveDht?: boolean;
+  /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
+  webOrigin?: string;
   /** Tests: whether this device can reach a device directly (DHT, local network, TCP); default: every one. Tunnels are not direct. */
   direct?: (key: string) => boolean;
   /** Tests: which computer this device is on (devices of one computer reach each other's workspaces over one link). Default: this one. */
@@ -137,6 +139,23 @@ export function saidByPeer(x: unknown, max = 200): string {
   const s = String(x ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
   return s.length > max ? `${s.slice(0, max)}…` : s;
 }
+/**
+ * A server's word for where its web side is (0268): an origin alone, `https://<domain>[:port]` (or plain HTTP on this
+ * computer, for tests), nothing else; null if not one.
+ */
+export function webOriginOf(x: unknown): string | null {
+  if (typeof x !== 'string' || x.length > 300) return null;
+  let u: URL;
+  try {
+    u = new URL(x);
+  } catch {
+    return null;
+  }
+  const local = u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+  if ((u.protocol !== 'https:' && !local) || u.username || u.password || u.origin !== x) return null;
+  return u.origin;
+}
+
 /** On a server, whose port anyone reaches (0112): a stranger's time to be let in, and how many may wait at once. */
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;
@@ -414,6 +433,7 @@ export class PeerNode {
       can: (device, cap) => this.can(device, cap),
       hintsFrom: (device) => this.access.hintsFrom(device),
       hiddenRefs: (device) => this.access.hiddenRefs(device),
+      webOrigin: () => this.o.webOrigin ?? null,
       linkTo: async (remote) => {
         const member = (await this.identity.remotes()).find((m) => m.name === remote);
         return member ? this.links.get(member.key) : undefined;
@@ -661,6 +681,21 @@ export class PeerNode {
   /** Where others reach this device over TCP, as said (with peerPort for a host given alone); null if nowhere. */
   get publicAddress(): string | null {
     return this.net.publicAddress;
+  }
+
+  /** Each server's web side as it last said (0268), by its device: what is kept in the repository's settings, up to date. */
+  private readonly serverWeb = new Map<string, string | null>();
+
+  /** The web sides of the workspace's servers (0268), as each last said: where its pages published are. */
+  async serverWebOrigins(): Promise<{ device: string; web: string }[]> {
+    const said = await this.o.git.settingsMatching('^kuraa-server\\..*\\.web$');
+    const out: { device: string; web: string }[] = [];
+    for (const [name, value] of said) {
+      const device = /^kuraa-server\.([0-9a-f]{64})\.web$/.exec(name)?.[1];
+      const web = webOriginOf(value);
+      if (device && web && this.isServerDevice(device)) out.push({ device, web });
+    }
+    return out.sort((a, b) => (a.web < b.web ? -1 : a.web > b.web ? 1 : 0));
   }
 
   /**
@@ -974,9 +1009,18 @@ export class PeerNode {
       if (Array.isArray(m.entries)) this.tunnels.heardAlso(link, m.entries);
     }
     else if (m.type === 'health') {
-      // Only a server's word (0121), and only numbers: shown in its view, nothing done by it.
+      // Only a server's word (0121): numbers shown in its view, nothing done by them; and where its web side is (0268).
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
-      if (this.can(link.key, 'exposed')) link.health = { freeBytes: num(m.freeBytes), lastFetch: num(m.lastFetch), lowOnSpace: m.lowOnSpace === true };
+      if (this.can(link.key, 'exposed')) {
+        const web = webOriginOf(m.web);
+        link.health = { freeBytes: num(m.freeBytes), lastFetch: num(m.lastFetch), lowOnSpace: m.lowOnSpace === true, web };
+        // Where its pages published are (0268), kept for when it is not connected.
+        if (web !== this.serverWeb.get(link.key)) {
+          this.serverWeb.set(link.key, web);
+          const name = `kuraa-server.${link.key}.web`;
+          await (web ? this.o.git.setSetting(name, web) : this.o.git.unsetSetting(name)).catch(() => undefined);
+        }
+      }
     }
     else if (m.type === 'present') {
       link.present = new Set((Array.isArray(m.keys) ? m.keys : []).filter((k): k is string => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k)));

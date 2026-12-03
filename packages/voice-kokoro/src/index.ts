@@ -5,8 +5,10 @@
 //   better; its model fetched when first wanted (download.ts).
 // - Its other languages (French, Spanish, Italian, Brazilian Portuguese, Hindi), pronounced by espeak-ng (GPL-3.0),
 //   fetched on its own besides the model, and run in a process of its own (espeak.ts).
+//
+// In the desktop app ONNX Runtime itself is fetched too, with the model (0271): not carried by every copy of the app.
 import { defineRunComponent, type VoiceInfo, type VoiceSource } from '@kuraa/run-kit';
-import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION } from './download.js';
+import { kokoroDir, kokoroDownload, KOKORO_VERSION, languagesDir, languagesDownload, LANGUAGES_VERSION, runtimeDir, runtimeDownloads, runtimeFetched } from './download.js';
 import { LANGUAGES } from './espeak.js';
 import { onnxRuntime, speak } from './speak.js';
 
@@ -47,12 +49,18 @@ const OTHERS: VoiceInfo[] = [
   ['hm_psi', 'Psi'],
 ].map(([id, name]) => voice([id!, name!, LANGUAGES[id![0]!]!.language, id === 'ff_siwis' ? 'enhanced' : 'default']));
 
+const cannotRun = (why: string) => `Kokoro cannot run on this computer: ONNX Runtime, which runs it, is not here for ${process.platform} on ${process.arch} (${why}).`;
+
 async function unusable(): Promise<string | null> {
+  if (runtimeFetched() && !runtimeDir()) {
+    // Fetched with the model where there is one for this platform: usable once downloaded.
+    return runtimeDownloads().length ? null : cannotRun('there is no build of it for this platform');
+  }
   try {
     await onnxRuntime();
     return null;
   } catch (e) {
-    return `Kokoro cannot run on this computer: ONNX Runtime, which runs it, is not here for ${process.platform} on ${process.arch} (${(e as Error).message.split('\n')[0]}).`;
+    return cannotRun((e as Error).message.split('\n')[0]!);
   }
 }
 
@@ -61,7 +69,8 @@ export const kokoroVoices: VoiceSource = {
   label: 'Kokoro',
   description: 'Natural voices that read aloud on this computer: nothing is sent away.',
   version: KOKORO_VERSION,
-  downloads: [kokoroDownload],
+  // ONNX Runtime first where it is fetched, then the model.
+  downloads: [...runtimeDownloads(), kokoroDownload],
   unusable,
   voices: () => ENGLISH,
   say(voice, text, o) {
@@ -77,8 +86,8 @@ export const kokoroLanguages: VoiceSource = {
   label: 'Kokoro',
   description: 'Kokoro’s voices in French, Spanish, Italian, Brazilian Portuguese and Hindi, on this computer, pronounced by espeak-ng (GPL-3.0, fetched on its own).',
   version: LANGUAGES_VERSION,
-  // Its model, then its other languages.
-  downloads: [kokoroDownload, languagesDownload],
+  // ONNX Runtime where it is fetched, its model, then its other languages.
+  downloads: [...runtimeDownloads(), kokoroDownload, languagesDownload],
   unusable,
   voices: () => OTHERS,
   say(voice, text, o) {

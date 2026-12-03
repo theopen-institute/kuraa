@@ -4,7 +4,7 @@
 > and how [0252](0252-a-tablets-pages-written-from-kuraa.md) writes a page (its own CRDT writer, `edit.ts`). Keeps what
 > both decided of what Kuraa reads and writes, and where: only the library's layer under the component changes.
 
-**Status: going ahead; steps 1–3 built (on `worktree-rmapi-15`, unmerged); step 4, the owner's tablet, next.** The owner, told that the rmapi-js Kuraa pins has moved to a new
+**Status: built; tried on the owner's tablet (2026-12-03) and merged.** The owner, told that the rmapi-js Kuraa pins has moved to a new
 repository and a new core: *"Wait, seriously? There's a new version?"*, then: *"yes, draft the decision record, and
 start working on the upgrade"*.
 
@@ -137,10 +137,18 @@ One branch, built in steps, merged once the owner has tried it on the tablet (it
    library as a `TransportError` whose cause is a `TimeoutError`: said as the cloud not answering, not as unreachable.
 3. *Built.* **Writing on 15.** `edit.ts` on 15's blocks, the page written as the library's `Page` of them, Kuraa named in the
    `.content` through the library's page list. Its tests kept.
-4. **Tried on the owner's tablet**, with their pairing: the pairing made with 14 still accepted; the library listed
+4. *Tried* (2026-12-03). **Tried on the owner's tablet**, with their pairing: the pairing made with 14 still accepted; the library listed
    from nothing (against 0181's 20 s) and again; a PDF sent, its highlights and ink read; a notebook brought in; a stroke,
    a highlight and typed text written to a test page, and seen on the tablet.
-5. **Merged.** `spikes/remarkable/mwe` kept as the record of 14.4.3's limits; its drafts of issues not filed, since 15
+   What it found, with the spike's pairing (made with 14, accepted as it was), on a library of 406 entries: listed from
+   nothing in 29 s, slower than 14's own listing (about 20 s), once a computer; again in 0.9 s, and after a restart in
+   1.6 s from the copy kept. A PDF sent and read back the same; the marks of two of the owner's PDFs and a notebook read
+   as before. A stroke and words typed into Kuraa/Spike's write-test notebook ("One item (0277)"), a highlight and a
+   stroke on its write-test PDF, each read back and seen on the tablet (*"all show"*), its other marks as they were.
+   The highlight sat a little to the right of its words: the trial's rectangle was a test's, not measured; placed as the
+   Devices view places one (the PDF's own text, dpi ÷ 72 from the page's top middle), the owner's own highlight on the
+   page is matched within the tablet's margin (284, 520 against its 280, 511).
+5. *Merged* (2026-12-03). **Merged.** `spikes/remarkable/mwe` kept as the record of 14.4.3's limits; its drafts of issues not filed, since 15
    answers them.
 
 ## Not decided

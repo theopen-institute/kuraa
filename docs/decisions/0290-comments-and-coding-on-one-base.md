@@ -3,7 +3,7 @@
 Changes [0082](0082-annotations.md)'s *coding and comments together, as one component*; builds on
 [0146](0146-components-own-extension-points.md) (components' own extension points, `requires`).
 
-**Status: proposed; step 1 under way.**
+**Status: proposed; step 1 built** (the package split inside: `src/` the base, `src/comments/`, `src/coding/`, behind `ClientKind` in `src/base.ts` and `HostKind` in `src/host-kind.ts`; nothing else changed). Step 2 waits for the owner.
 
 The owner, asking whether to split the annotations component into comments and codes with a common
 backend: *"I plan to add significant type-specific complexity to each of comments and codes, and

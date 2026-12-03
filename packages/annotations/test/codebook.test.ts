@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { codeAndBelow, codeTree, mergeCodebooks, parseCodebook, randomColour, readCodebook, resolveCode, writeCodebook, type Code, type Codebook } from '../src/codebook.js';
-import { findCodes } from '../src/codebox.js';
+import { codeAndBelow, codeTree, mergeCodebooks, parseCodebook, randomColour, readCodebook, resolveCode, writeCodebook, type Code, type Codebook } from '../src/coding/codebook.js';
+import { findCodes } from '../src/coding/codebox.js';
 import { codeOf, describePages, kindOf, writePage, type Item } from '../src/format.js';
 
 const book = (codes: Code[]): Codebook => ({ scheme: 'urn:uuid:scheme', label: 'Codebook', codes });

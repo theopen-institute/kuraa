@@ -578,6 +578,17 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   const bar = nb.getByTestId('ink-bar');
   await expect(bar).toBeVisible();
 
+  // Scrolled, the pages pass under the header and the pen's bar, which stay put, one against the other.
+  await nb.evaluate((el) => { el.scrollTop = 200; });
+  const onTop = await nb.evaluate((el) => {
+    const head = el.querySelector('.device-notebook-head')!.getBoundingClientRect();
+    const ink = el.querySelector('[data-testid="ink-bar"]')!.getBoundingClientRect();
+    const at = (r: DOMRect) => document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)?.closest('.device-notebook-head, [data-testid="ink-bar"]') ?? null;
+    return { head: at(head)?.className, ink: at(ink)?.getAttribute('data-testid'), gap: Math.round(ink.top - head.bottom), top: Math.round(head.top - el.getBoundingClientRect().top) };
+  });
+  expect(onTop).toEqual({ head: 'device-notebook-head', ink: 'ink-bar', gap: 0, top: 0 });
+  await nb.evaluate((el) => { el.scrollTop = 0; });
+
   // A stroke drawn with the pen, under the text: shown at once, and written to the tablet as Kuraa's.
   const sheet = nb.getByTestId('device-page');
   const paths = sheet.locator('svg path');

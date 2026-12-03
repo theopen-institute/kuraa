@@ -14,7 +14,7 @@ import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureRe
 import { pathForTitle } from '@kuraa/kernel';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
-import type { SetItem } from './values.js';
+import { fieldsFor, type SetItem } from './values.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
 export type { SetItem } from './values.js';
@@ -212,8 +212,9 @@ export const setsFeature = defineFeature({
           })),
         },
         {
-          // A new document in a set, by its title: its header the title alone (nothing a property would only
-          // take by default is written), its file named from it, as a new document's is.
+          // A new document in a set, by its title: its header the title and what the list's conditions set (0278),
+          // so it is shown where it was added (nothing a property would only take by default is written), its file
+          // named from it, as a new document's is.
           method: 'POST',
           path: 'item',
           handle: (req: FeatureRequest) => answer(async () => {
@@ -227,7 +228,9 @@ export const setsFeature = defineFeature({
             const path = pathForTitle(title, extensionFor(await itemsOf(ctx, folder)), folder ? `${folder}/` : '', files);
             const type = ctx.typeOf(path);
             if (!type?.header) throw new Refused(400, `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
-            const made = await ctx.create([{ path, text: type.header.write('', { title }) }], { message: `Add ${title} to ${folder || 'the top level'}`, by: req.person });
+            const set = readSet(folder, text);
+            const fields = fieldsFor(set.list.filters, set.properties, title);
+            const made = await ctx.create([{ path, text: type.header.write('', { title, ...fields }) }],{ message: `Add ${title} to ${folder || 'the top level'}`, by: req.person });
             if (!made.created.length) throw new Refused(409, made.skipped[0]?.why ?? `${path} was not made`);
             ctx.tell({ changed: true });
             return { path };

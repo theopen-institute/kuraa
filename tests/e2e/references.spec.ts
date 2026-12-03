@@ -16,6 +16,7 @@ import { defineRunComponent, type ReferenceItem, type ReferenceSource } from '..
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from '../../packages/references-zotero/src/note.js';
+import { KEYS } from './env.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
 import { tinyPdf } from './pdfs.js';
@@ -470,9 +471,12 @@ test('a new note started from an item’s page (0239): empty in Zotero, opened i
     await expect(win.locator('.doc-title-block')).toBeHidden();
     await page.keyboard.type('Fleeting thoughts');
     await expect(win.getByRole('heading', { level: 2 })).toHaveText('Fleeting thoughts');
-    // ↑ from the first line goes nowhere hidden: what is typed next is in the note.
-    await page.keyboard.press('Home');
+    // ↑ from the first line goes nowhere hidden: what is typed next is in the note, at its start. Where on the line ↑
+    // leaves the caret is the engine's: Chromium, in a paragraph made empty with dir=auto (0274) and typed into, takes
+    // the line's start for its end (Linux's ↑ there, a Mac's ⌘← again), so to the document's start, which is the note's.
+    await page.keyboard.press(KEYS.lineStart);
     await page.keyboard.press('ArrowUp');
+    await page.keyboard.press(KEYS.docStart);
     await page.keyboard.type('Two ');
     await expect(win.getByRole('heading', { level: 2 })).toHaveText('Two Fleeting thoughts');
     await expect.poll(() => BLANK_NOTE.html, { timeout: 15_000 }).toContain('<p>Two Fleeting thoughts</p>');

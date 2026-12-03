@@ -79,6 +79,13 @@ offering no download: an iPhone app may not fetch code to run (0291).
    (`render-page.spec.ts`).
 3. **The app carries the programs** (built): `apps/ios/build.mjs` gathers them, the app names them to the host and
    opens the render page; the phone's host loads render-pandoc with `renderPage`. Tried under Bare on a Mac, the page
-   in WebKit: HTML, Word and a PDF.
+   in WebKit: HTML, Word and a PDF. **On the owner's iPhone** (2026-12-03): a long review rendered to PDF there, and
+   what the page saves (an export) is offered in the share sheet, as a web view keeps no downloads of its own.
+
+**Tables across pages** (found on the phone, as on any device): pandoc writes each table into a Typst figure, which
+Typst keeps whole, so a table longer than what was left of a page went to the next, leaving its heading alone, and one
+longer than a page ran off its bottom over the page number. Every PDF made with Typst now lets a table's figure break
+(`#show figure.where(kind: table): set block(breakable: true)` before what pandoc wrote), its header row repeated on
+each page.
 
 LibreOffice (Word documents with tracked changes, presentations) is not in these steps.

@@ -161,6 +161,16 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     if (jobs) expect(Object.keys(typst!.files).sort()).toEqual(['out/document.typ', 'work/ws/novel/a.md', 'work/ws/novel/art/pixel.png'].sort());
   });
 
+  it.skipIf(!typstParts())('breaks a table longer than a page across pages in a PDF', async () => {
+    // 80 rows, about three pages: kept whole (as pandoc's figure is by default), it went to a page of its own after its
+    // heading's, and ran off that page's bottom: two pages in all.
+    const rows = Array.from({ length: 80 }, (_, i) => `| Row ${i} | Words in row ${i}. |`).join('\n');
+    const pdf = await render(doc(`# Long\n\n| Name | Words |\n|---|---|\n${rows}\n`), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const pages = Math.max(...[...readFileSync(pdf.file!, 'latin1').matchAll(/\/Count (\d+)/g)].map((m) => Number(m[1])));
+    expect(pages).toBeGreaterThanOrEqual(3);
+  });
+
   // 0130: images placed (fig-align) and columns, in each format.
   const LAID_OUT = '![Right](art/pixel.png){width=40% fig-align=right}\n\n![](art/pixel.png){width=20%}\n\n'
     + ':::: columns\n::: {.column width=30%}\nLeft words.\n:::\n\n::: {.column width=70%}\nRight words.\n:::\n::::\n';

@@ -27,6 +27,7 @@ import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { defineClientFeature, contribute, type DeviceMark, type DeviceView, type SentComment, type FeatureClientContext, type FeatureEditor, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
+import { COMMENT_ICON } from './icons.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
 import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
@@ -48,7 +49,7 @@ interface Doc {
   /** The comment a reply is being written to, or being edited. */
   replyTo: string | null;
   editing: string | null;
-  /** The thread to show (its 💬 was clicked). */
+  /** The thread to show (its bubble was clicked). */
   focus: string | null;
   /** Inline comments' threads, drawn in the text (one element each, kept while the thread is), by comment id ('new': one begun). */
   threads: Map<string, ThreadView>;
@@ -258,10 +259,10 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
   return true;
 }
 
-/** A comment's thread, in a card just below its passage (its 💬 in the margin): read it, reply, edit or delete your own. */
+/** A comment's thread, in a card just below its passage (its bubble in the margin): read it, reply, edit or delete your own. */
 function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElement) {
   const { ctx } = store.base;
-  // Its 💬 again: closed.
+  // Its bubble again: closed.
   if (store.cardFor === id) {
     store.card?.close('done');
     return;
@@ -662,9 +663,6 @@ function beginDocumentComment(store: Doc, view: EditorView): boolean {
   return true;
 }
 
-/** The comment action's icon under the title: a line drawing in the text's colour (paths in a 16×16 box), not an emoji. */
-const COMMENT_ICON = 'M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5V11.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z';
-
 function editor(base: Store): KindEditor {
   const { ctx } = base;
   const store: Doc = { base, pending: null, card: null, cardFor: null, onDocument: false, replyTo: null, editing: null, focus: null, threads: new Map(), kept: new Set(), inlineNew: null, inlineHover: null, marks: [], marksNote: null, marksPlaced: null, loadMarks: () => undefined };
@@ -757,7 +755,7 @@ function editor(base: Store): KindEditor {
     margin: (view) => base.collect(view.state.doc).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
       key: s.id,
       pos: s.from!,
-      label: '💬',
+      label: 'Comment',
       icon: BUBBLE,
       color: (s.mine ? ctx.person().color : null) || creatorColourOf(s.item) || undefined,
       title: `${whoMade(ctx, s).name}: ${shownText(s.item)}`,

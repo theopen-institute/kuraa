@@ -4,8 +4,9 @@ Changes how the desktop app gets git: since [0127](0127-a-tauri-shell.md) (and t
 its own git program, GitHub Desktop's builds of it (dugite-native, 9.8 MB), so that every device ran the same git.
 Follows [0285](0285-a-host-without-the-git-program.md), which left this open.
 
-**Status: built; merged only once a release of libgit2 is pinned (0281).** Until then no build carries libgit2, and
-the bundled program is the app's only git: an app without either would have none.
+**Status: built**, and merged (on the owner's word) before a release of libgit2 is pinned (0281). Until one is, no
+desktop app can be staged: staging refuses a platform it has no libgit2 for, as an app without it would have no git
+(the CI's Tauri builds too). A computer's own build stages it meanwhile (`KURAA_GIT_NATIVE_LOCAL=1`).
 
 The owner (2026-12-03): *"Yes, stop bundling git. I'm positive on using standard git for advanced purposes, but we
 can't depend on it. If people need the server features, for example, it's BYO."*

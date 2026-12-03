@@ -22,6 +22,11 @@ import { readBody, textEdit, type Base, type Style } from './notebookText.js';
 export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
 /** How often linked notebooks are looked at while the host runs (and a moment after the device says it changed). */
 export const NOTEBOOK_SYNC_MS = 120_000;
+/**
+ * After a round where a notebook failed, how long the rounds of the clock rest (0287): doubled by each such round in
+ * a row, to the longest; a round with no failure ends it. A device's news of a change, and a commit, still start one.
+ */
+export const NOTEBOOK_REST = { first: 4 * 60_000, most: 15 * 60_000 };
 
 /** A name a device can hold, and a document can be titled by: no folder separators or control characters, not too long. */
 export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
@@ -218,6 +223,9 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
   };
 
   let running: Promise<void> | null = null;
+  /** Rounds in a row where a notebook failed, and until when the clock's rounds rest (0287). */
+  let failedRounds = 0;
+  let restUntil = 0;
   /** Every notebook linked in the workspace that this person keeps, kept in step once (a round going is waited for). */
   const sync = (): Promise<void> => {
     if (running) return running;
@@ -228,6 +236,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       if (!docs.length) return;
       const links = await readStore();
       const me = ctx.me();
+      let failed = false;
       // Each device's notebooks listed once a round; one not among them looked for anywhere on it (0233).
       const listed = new Map<string, Promise<{ c: DeviceCaptures; found: Capture[] } | null>>();
       const list = (device: string) => {
@@ -255,10 +264,18 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
           }
           await syncOne(d, capture, there.c, links);
         } catch (e) {
-          said(d.path, { state: 'problem', why: [(e as Error).message] });
-          ctx.log(`could not keep ${d.path} in step with its notebook: ${(e as Error).message}`);
+          const why = (e as Error).message;
+          failed = true;
+          // Said once, not again each round while it is so.
+          const was = statuses.get(d.path);
+          const again = was?.state === 'problem' && was.why?.length === 1 && was.why[0] === why;
+          said(d.path, { state: 'problem', why: [why] });
+          if (!again) ctx.log(`could not keep ${d.path} in step with its notebook: ${why}`);
         }
       }
+      // The device failing (reMarkable asking Kuraa to slow down, 0287): the clock's rounds rest a while.
+      failedRounds = failed ? failedRounds + 1 : 0;
+      restUntil = failed ? Date.now() + Math.min(NOTEBOOK_REST.first * 2 ** (failedRounds - 1), NOTEBOOK_REST.most) : 0;
       await writeStore(links);
     })().finally(() => {
       running = null;
@@ -322,7 +339,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
   };
 
   // Kept in step while the host runs: a moment after a device says it changed (`nudge`, by whoever listens to the
-  // devices), and every two minutes. Only on a host that is the person's own: on any other, their pairing is not
+  // devices), and every two minutes (less often after rounds that failed: NOTEBOOK_REST). Only on a host that is the person's own: on any other, their pairing is not
   // reached. Each round first tells whoever asked (`onRound`): the devices are listened to as they are first seen.
   const rounds = new Set<() => void>();
   const keep = () => {
@@ -347,7 +364,8 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
         if (docs.some((d) => paths.includes(d.path))) nudge();
       })
     : null;
-  const timer = here ? setInterval(keep, NOTEBOOK_SYNC_MS) : null;
+  // The clock's rounds: none while they rest (0287).
+  const timer = here ? setInterval(() => Date.now() >= restUntil && keep(), NOTEBOOK_SYNC_MS) : null;
   timer?.unref?.();
   const first = here ? setTimeout(keep, 5000) : null;
   first?.unref?.();

@@ -33,6 +33,45 @@ const NATIVE = join(PKG, 'native');
 const IOS_MIN = '15.0';
 
 const say = (m) => stdout.write(`build-es-git: ${m}\n`);
+
+/**
+ * A CMake toolchain file for MSVC's static C runtime. The cmake crate says /MT itself, in CMAKE_C_FLAGS_RELEASE and
+ * the like, only where it names the generator (not here: visualStudioGenerator); zlib-ng asks for CMake 3.5.1, so
+ * those flags, not CMAKE_MSVC_RUNTIME_LIBRARY (CMP0091), choose it. Set in the cache first, CMake's defaults (/MD)
+ * do not replace them; the variable too, for a project that reads it.
+ */
+function staticRuntimeToolchain() {
+  const file = join(WORK, 'msvc-static-runtime.cmake');
+  mkdirSync(WORK, { recursive: true });
+  const configs = { RELEASE: '/MT /O2 /Ob2 /DNDEBUG', RELWITHDEBINFO: '/MT /Zi /O2 /Ob1 /DNDEBUG', MINSIZEREL: '/MT /O1 /Ob1 /DNDEBUG', DEBUG: '/MTd /Zi /Ob0 /Od /RTC1' };
+  const lines = ['set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")'];
+  for (const lang of ['C', 'CXX']) for (const [config, flags] of Object.entries(configs)) lines.push(`set(CMAKE_${lang}_FLAGS_${config} "${flags}" CACHE STRING "")`);
+  writeFileSync(file, `${lines.join('\n')}\n`);
+  say(`cmake's C runtime: static (${file})`);
+  return { CMAKE_TOOLCHAIN_FILE: file.replace(/\\/g, '/') };
+}
+
+/**
+ * CMake's name for the newest Visual Studio here (`Visual Studio 18 2026`): its version from vswhere, its name as
+ * `cmake --help` lists it. None where either says none (said why), and the cmake crate tries its own.
+ */
+function visualStudioGenerator() {
+  const none = (why) => (say(`cmake's generator left to the cmake crate: ${why}`), {});
+  const vswhere = join(env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (!existsSync(vswhere)) return none(`no ${vswhere}`);
+  let version, generators;
+  try {
+    version = execFileSync(vswhere, ['-latest', '-products', '*', '-property', 'installationVersion'], { encoding: 'utf8' }).trim();
+    generators = execFileSync('cmake', ['--help'], { encoding: 'utf8' });
+  } catch (e) {
+    return none(e.message);
+  }
+  const major = version.split('.')[0];
+  const name = [...generators.matchAll(/Visual Studio (\d+) (\d{4})/g)].find((m) => m[1] === major)?.[0];
+  if (!name) return none(`cmake --help names no generator for Visual Studio ${version || '(none found)'}`);
+  say(`cmake's generator: ${name}`);
+  return { CMAKE_GENERATOR: name };
+}
 // corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).
 const viaShell = (cmd) => (platform === 'win32' && cmd === 'corepack' ? { shell: true } : {});
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...viaShell(cmd), ...o });
@@ -94,6 +133,14 @@ const buildEnv = {
   // A Mac's build stripped as Rust does by default is refused by dyld ("mis-aligned LINKEDIT string pool",
   // Xcode 27's tools): left unstripped.
   ...(platform === 'darwin' ? { CARGO_PROFILE_RELEASE_STRIP: 'false' } : {}),
+  // zlib-ng is built by cmake, through the cmake crate, which names the Visual Studio generator from the version it
+  // finds and knows none after 2022: on a newer one (GitHub's windows-latest has Visual Studio 2026) it panics
+  // ("couldn't determine visual studio generator"). Named here from vswhere, as cmake names it, unless set already.
+  ...(platform === 'win32' && !env.CMAKE_GENERATOR ? visualStudioGenerator() : {}),
+  // es-git links the C runtime statically on x86_64-pc-windows-msvc (its .cargo/config.toml: +crt-static), and zlib-ng,
+  // built by cmake, takes CMake's default, the runtime's DLL: the link then fails (__imp__aligned_malloc unresolved).
+  // A toolchain file has cmake build it with the static runtime too, as Rust's own C (the cc crate) is.
+  ...(platform === 'win32' && !env.CMAKE_TOOLCHAIN_FILE && (option('--target') ?? (arch === 'x64' ? 'x86_64-pc-windows-msvc' : '')) === 'x86_64-pc-windows-msvc' ? staticRuntimeToolchain() : {}),
 };
 // One PATH: on Windows the environment's own is Path, and a child given both takes either.
 for (const k of Object.keys(buildEnv)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete buildEnv[k];

@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { E2E } from './env.js';
+import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
 
 const api = (path: string, init: RequestInit = {}) =>
@@ -116,7 +116,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
 
   // The document still typed in, beside a thread: it stays after its paragraph.
   await council.click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Never.');
   await expect(council).toHaveText('After the flood, I never trusted the council. Never.');
   await expect(council.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-testid', 'inline-thread');

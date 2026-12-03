@@ -12,6 +12,9 @@ import WebSocket from 'ws';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
 
+/** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
+const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
+
 const FAST = { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
@@ -138,7 +141,7 @@ describe('the change feed', () => {
     await until(() => page.said.some((m) => m.type === 'device-marks'), 10_000, 'the device’s change told');
   });
 
-  it('tells a page that anything may have changed after a push', async () => {
+  it.skipIf(!SERVES_GIT)('tells a page that anything may have changed after a push', async () => {
     await start();
     const page = follow(host.url, host.token);
     await ready(page);

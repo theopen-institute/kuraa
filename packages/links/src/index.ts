@@ -182,8 +182,15 @@ export const linksFeature = defineFeature({
         for (const path of paths) {
           const id = ids.idOf(path);
           const of = id ? before[id] : undefined;
-          if (!id || !of || of === path || (await carriedBy(ctx, of))?.id !== id) continue;
-          copies.push({ path, of });
+          if (!id || !of || of === path) continue;
+          const there = await readDoc(ctx, of);
+          if (there.carried?.id === id) {
+            copies.push({ path, of });
+            continue;
+          }
+          // Moved, not copied: where it was, as it is now. The watcher may never say that path went: one the app made
+          // and another program moved away a moment later (chokidar tells of a file gone only once it has seen it come).
+          note(of, there);
         }
       }).then(async () => {
         for (const { path, of } of copies) {

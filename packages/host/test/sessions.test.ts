@@ -32,6 +32,8 @@ let testnet: Testnet;
 const dirs: string[] = [];
 const hosts: RunningHost[] = [];
 const clients: HeadlessClient[] = [];
+/** Every device started, by key: whom a device opening a document has told (Someone.open). */
+const started = new Map<string, Device>();
 
 beforeAll(async () => {
   testnet = await createTestnet(3);
@@ -146,6 +148,7 @@ async function start(net: Net, dir: string, timings: Partial<HostTimings> = {}):
   me = h.host.peers!.node.myKey;
   const d = device(h, dir);
   net.devices.push(d);
+  started.set(d.key, d);
   return d;
 }
 
@@ -188,6 +191,18 @@ class Someone {
     this.c = connectHeadless({ url: this.d.host.url.replace(/^http/, 'ws') + '/collab', room, token: this.d.host.token, user: this.user, schema: pandocMarkdown.schema });
     clients.push(this.c);
     await this.c.ready;
+    // Its session heard of by every device linked to this one before the test goes on, as someone opening the document
+    // a moment later elsewhere would find it: else a document opened on two devices within the moment that takes starts
+    // a session on each, and which is kept (the lower id) is chance, not the order the test opened them in.
+    await until(() => {
+      const r = this.d.host.host.liveRooms().find((x) => x.name === room);
+      if (!r?.session) return true;
+      return [...this.d.node.links.values()].filter((l) => l.accepted && !l.closed).every((l) => {
+        const other = started.get(l.key);
+        const rooms = other?.host.host.peers?.rooms as unknown as { remote: Map<string, Map<string, { session: string }>> } | undefined;
+        return !rooms || rooms.remote.get(this.d.key)?.get(r.key)?.session === r.session;
+      });
+    }, 5_000, 'the session heard of by the devices linked to this one').catch(() => undefined);
     return this;
   }
   /** Follow a room replaced (as the app does: carried edits are not tested here; nothing is left unsent when it moves). */

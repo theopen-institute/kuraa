@@ -239,11 +239,12 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
   return {
     status,
     person: () => app.person(),
-    // The policy's people, by the names their identities give (0136): what a person's own files are shown as.
+    // The policy's people, by the names their identities give (0136): what a person's own files are shown as. Two of
+    // one name, each with the start of their identity's ID (0292), so a comment says which.
     people: async () => {
       const p = await forThisWorkspace(app.api, (api) => api.peers());
       const out: { [id: string]: string } = {};
-      if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.name.trim();
+      if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.tag ? `${x.name.trim()} (${x.tag})` : x.name.trim();
       return out;
     },
     request: (method, path, body) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person())),

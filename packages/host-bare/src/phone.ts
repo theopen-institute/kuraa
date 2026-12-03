@@ -14,13 +14,51 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
-import { gitProgramFlag, lastResort, personFile, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
 import { followMoved } from './folders.js';
 
 const env = process.env;
 
+/** Bare, as an app's worklet has it: its channel to the app, and the app going to the background and back. */
+const bare = (globalThis as {
+  Bare?: { IPC?: { write(data: Uint8Array): void }; on?(event: 'suspend' | 'resume', fn: (linger?: number) => void): void };
+}).Bare;
 /** The app's side of Bare's channel, in an app (bare-kit's worklet); none in a process of Bare's own. */
-const ipc = (globalThis as { Bare?: { IPC?: { write(data: Uint8Array): void } } }).Bare?.IPC;
+const ipc = bare?.IPC;
+
+/** A line to the app: a JSON object (where the page is, why it failed, a line of its log, that it is suspended). */
+function tell(o: Record<string, unknown>): void {
+  ipc?.write(Buffer.from(`${JSON.stringify(o)}\n`));
+}
+
+/** Whatever it is given, as a line of text (console's arguments). */
+function line(args: unknown[]): string {
+  return args.map((a) => {
+    if (typeof a === 'string') return a;
+    if (a instanceof Error) return a.stack ?? a.message;
+    try {
+      return JSON.stringify(a) ?? String(a);
+    } catch {
+      return String(a);
+    }
+  }).join(' ');
+}
+
+// What the host and everything in it say on the console, to the app too, which logs it where Console.app and Xcode see
+// it (an app's worklet has no console anyone sees): its own log lines (say, below) and every library's.
+if (ipc) {
+  for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+    const was = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      was(...args);
+      try {
+        tell({ log: line(args), level });
+      } catch {
+        // The channel closed: the app is ending.
+      }
+    };
+  }
+}
 
 async function main(): Promise<void> {
   const app = env.KURAA_APP_DIR;
@@ -41,6 +79,8 @@ async function main(): Promise<void> {
       // Its log is no reason to stop.
     }
   };
+  // No renderer or voice fetched (pandoc, Typst, LibreOffice, ONNX Runtime): code, which an app may not fetch to run.
+  if (ipc) refuseDownloads('Not on this device: an iPhone app may not download the code this needs.');
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
   say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
   const registry = join(app, 'host-workspaces.json');
@@ -72,10 +112,26 @@ async function main(): Promise<void> {
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
   lastResort({ log: (m) => say(m), save: () => hub.hub.saveAll(), stop: () => void hub.close() });
-  const ready = { url: hub.url, token: hub.token };
-  ipc?.write(Buffer.from(`${JSON.stringify(ready)}\n`));
+  // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
+  // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
+  // reached again.
+  bare?.on?.('suspend', () => {
+    const started = Date.now();
+    say('to the background: saving');
+    void hub.hub.suspend().then(
+      () => say(`suspended in ${Date.now() - started} ms`),
+      (e: Error) => say(`could not suspend: ${e.message}`),
+    ).finally(() => tell({ suspended: true }));
+  });
+  bare?.on?.('resume', () => {
+    say('back from the background');
+    void hub.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+  });
+  tell({ url: hub.url, token: hub.token });
   say(`serving ${hub.url}`);
-  console.log(`KURAA_READY ${hub.url} ${hub.token}`);
+  // For a run outside an app (the tests): its access code on a line of its own. Never in an app, whose console goes to
+  // the system log.
+  if (!ipc) console.log(`KURAA_READY ${hub.url} ${hub.token}`);
 }
 
 main().catch((e: Error) => {
@@ -85,5 +141,5 @@ main().catch((e: Error) => {
   } catch {
     // As above.
   }
-  ipc?.write(Buffer.from(`${JSON.stringify({ failed: e.message })}\n`));
+  tell({ failed: e.message });
 });

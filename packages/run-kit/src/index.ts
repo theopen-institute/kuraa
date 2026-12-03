@@ -36,6 +36,9 @@
 import { basename, delimiter, join, posix, win32 } from 'node:path';
 import which from 'which';
 import type { Readable, Writable } from 'node:stream';
+import type { Acknowledgment } from '@kuraa/kernel';
+
+export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa/kernel';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 export type ChunkOutput =
@@ -64,7 +67,7 @@ export const RUN_API_VERSION = 3;
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
  * marked `@since 3.n`. A component written for 3.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older. What was 2.1 to 2.3 is in 3.0: a device's pages and its marks where they lie (0251, 0252), voices
- * (0254), WebAssembly run elsewhere and a renderer's `webAssembly` (0300).
+ * (0254), WebAssembly run elsewhere and a renderer's `webAssembly` (0300). 3.0 has `acknowledges` too.
  */
 export const RUN_API_MINOR = 0;
 
@@ -2100,6 +2103,11 @@ export interface RunComponent {
   formats?: FormatService[];
   /** Voices that read aloud (decision 0254). @since 2.2 */
   voices?: VoiceSource[];
+  /**
+   * The open-source projects it rests on, for Settings › Acknowledgments (0267): a library it brings, or a program it
+   * runs where it is installed (`group: 'programs'`). Shown while it is loaded. @since 3.0
+   */
+  acknowledges?: Acknowledgment[];
 }
 
 export function defineRunComponent(component: Omit<RunComponent, 'apiVersion' | 'apiMinor'>): RunComponent {

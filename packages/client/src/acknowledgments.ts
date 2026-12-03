@@ -1,11 +1,14 @@
-// Settings › Acknowledgments (decision 0267): the larger open-source projects Kuraa is built on, by what they do in
-// it; each with its licence and a link to it. What each does here is said in strings.ts (S.acknowledgments.about).
-// Kept to the projects a part of the app rests on, not every library: a project added or dropped by a change is
-// added or dropped here by it too. The programs last are not part of the app: each runs where it is installed.
-import type { S } from './strings.js';
+// Settings › Acknowledgments (decision 0267): the larger open-source projects the core is built on, by what they do
+// in Kuraa; each with its licence and a link to it. What each does here is said in strings.ts
+// (S.acknowledgments.about). Kept to the projects a part of the app rests on, not every library: a project added or
+// dropped by a change is added or dropped here by it too. A component's are its own (`acknowledges`: Pandoc and
+// Typst the renderer's, R its engine's, Mermaid its block renderer's …), shown beside these while it is loaded. The
+// programs last are not part of the app: each runs where it is installed.
+import { ACKNOWLEDGMENT_GROUPS, type Acknowledgment, type AcknowledgmentGroup } from '@kuraa/kernel';
+import { S } from './strings.js';
 
 export type AcknowledgedId = keyof typeof S.acknowledgments.about;
-export type AcknowledgedGroup = keyof typeof S.acknowledgments.groups;
+export type AcknowledgedGroup = AcknowledgmentGroup;
 
 export interface Acknowledged {
   id: AcknowledgedId;
@@ -24,7 +27,6 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: Acknowledged[] }[]
       { id: 'prosemirror', name: 'ProseMirror', licence: 'MIT', url: 'https://prosemirror.net' },
       { id: 'codemirror', name: 'CodeMirror', licence: 'MIT', url: 'https://codemirror.net' },
       { id: 'dragAndDrop', name: 'Pragmatic drag and drop', licence: 'Apache-2.0', url: 'https://atlassian.design/components/pragmatic-drag-and-drop/' },
-      { id: 'mermaid', name: 'Mermaid', licence: 'MIT', url: 'https://mermaid.js.org' },
       { id: 'pdfjs', name: 'PDF.js', licence: 'Apache-2.0', url: 'https://mozilla.github.io/pdf.js/' },
       { id: 'pdfLib', name: 'pdf-lib', licence: 'MIT', url: 'https://pdf-lib.js.org' },
       { id: 'plex', name: 'IBM Plex', licence: 'OFL-1.1', url: 'https://github.com/IBM/plex' },
@@ -53,12 +55,8 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: Acknowledged[] }[]
   {
     group: 'documents',
     items: [
-      { id: 'pandoc', name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org' },
-      { id: 'typst', name: 'Typst', licence: 'Apache-2.0', url: 'https://github.com/typst/typst' },
       { id: 'unified', name: 'micromark and mdast', licence: 'MIT', url: 'https://unifiedjs.com' },
-      { id: 'minisearch', name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/' },
       { id: 'franc', name: 'franc', licence: 'MIT', url: 'https://github.com/wooorm/franc' },
-      { id: 'kokoro', name: 'Kokoro', licence: 'Apache-2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M' },
     ],
   },
   {
@@ -73,10 +71,34 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: Acknowledged[] }[]
     group: 'programs',
     items: [
       { id: 'git', name: 'Git', licence: 'GPL-2.0', url: 'https://git-scm.com' },
-      { id: 'r', name: 'R', licence: 'GPL-2.0 or GPL-3.0', url: 'https://www.r-project.org' },
-      { id: 'tinytex', name: 'TinyTeX', licence: 'MIT, with TeX Live’s free licences', url: 'https://yihui.org/tinytex/' },
-      { id: 'libreoffice', name: 'LibreOffice', licence: 'MPL-2.0', url: 'https://www.libreoffice.org' },
-      { id: 'podman', name: 'Podman', licence: 'Apache-2.0', url: 'https://podman.io' },
     ],
   },
 ];
+
+/** A project as Settings shows it: the core's, or a component's in its own words. */
+export interface ShownAcknowledgment {
+  /** The core's id, or `component-` and its name, lower case, for a component's (its test id). */
+  key: string;
+  name: string;
+  licence: string;
+  url: string;
+  about: string;
+}
+
+/**
+ * The core's projects and the components' (the hub's run components and features, the page's block renderers), in
+ * groups: a component's after the core's in its group, and a project already shown (by its name) not again.
+ */
+export function acknowledgmentGroups(components: readonly Acknowledgment[]): { group: AcknowledgedGroup; items: ShownAcknowledgment[] }[] {
+  const shown = new Set(ACKNOWLEDGED.flatMap((g) => g.items.map((a) => a.name.toLowerCase())));
+  return ACKNOWLEDGMENT_GROUPS.map((group) => {
+    const core = ACKNOWLEDGED.find((g) => g.group === group)?.items ?? [];
+    const items: ShownAcknowledgment[] = core.map((a) => ({ key: a.id, name: a.name, licence: a.licence, url: a.url, about: S.acknowledgments.about[a.id] }));
+    for (const a of components) {
+      if (a.group !== group || shown.has(a.name.toLowerCase())) continue;
+      shown.add(a.name.toLowerCase());
+      items.push({ key: `component-${a.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name: a.name, licence: a.licence, url: a.url, about: a.about });
+    }
+    return { group, items };
+  }).filter((g) => g.items.length);
+}

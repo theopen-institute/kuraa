@@ -266,7 +266,7 @@ function onEscape() {
             @available="(a) => (available = a)"
             @tier="(t) => (componentsTier = t)"
           />
-          <SettingsAcknowledgments v-if="section === 'acknowledgments'" />
+          <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; in the Host tab (0201, step 1b). -->
           <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsTier === 'host'" :hub="hub" :shell="shell" :form="hostForm" />
         </div>

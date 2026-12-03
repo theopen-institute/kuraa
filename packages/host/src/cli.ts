@@ -51,7 +51,7 @@ import { standardLanguages } from '@kuraa/language-en';
 import { dirname, join, resolve } from 'node:path';
 import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
-import { runsAsService } from './selfupdate.js';
+import { releasedHost } from './cli-released.js';
 import { personFile } from './peers/person.js';
 import { youDir } from './youStore.js';
 
@@ -234,7 +234,8 @@ console.log(`[kuraa] git:       ${gitInUse()}`);
 const gitSays = gitWarning();
 if (gitSays) console.log(`[kuraa] warning:   ${gitSays}`);
 // As a service its output is a log file, so its access code is not written there: it is in the service's own settings.
-const service = runsAsService();
+const released = releasedHost();
+const service = released?.service ?? false;
 const token = service ? '<token>' : hub.token;
 console.log(`[kuraa] token:     ${service ? 'KURAA_TOKEN in the service (not shown in its log)' : token}`);
 if (values.static) console.log(`[kuraa] open:      ${hub.url}/?token=${token}`);
@@ -265,16 +266,15 @@ const stop = (signal: string) => {
     },
   );
 };
-// A released server updating itself (selfupdate.ts): it stops, saving everything, for its service to start the new version.
-const released = (globalThis as { kuraaServer?: { here: string; build: import('./selfupdate.js').ServerBuild } }).kuraaServer;
+// A release updating itself (the server package's selfupdate.ts): it stops, saving everything, for its service to
+// start the new version.
 if (values['auto-update'] || values['auto-update-all']) {
   if (!released) console.log('[kuraa] --auto-update: this host runs from the repository; update it with git pull');
   else {
-    const { autoUpdate } = await import('./selfupdate.js');
-    const { onNewerVersion, onNewerRelease, setUpdatesItself } = await import('./index.js');
+    const { setUpdatesItself } = await import('./index.js');
     // Said in hellos: a device about to update does not warn of this server, which follows (0293).
     await setUpdatesItself(true);
-    autoUpdate({ ...released, log: (m) => console.log(`[kuraa] ${m}`), restart: () => stop('update'), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) });
+    released.updateItself({ log: (m) => console.log(`[kuraa] ${m}`), restart: () => stop('update') });
   }
 }
 

@@ -3,7 +3,7 @@
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
-import type { DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
+import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -19,6 +19,8 @@ export interface HostFeature {
   label: string;
   /** A sentence on what it does (Settings). */
   description?: string;
+  /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since 4.0 */
+  acknowledges?: Acknowledgment[];
   /**
    * On in a workspace whose .kuraa/features.json says nothing of it (0087):
    * what the app is not the same without (its navigation, Preview, Search).

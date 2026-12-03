@@ -13,13 +13,14 @@
 //                       release as it comes out, whatever protocol it speaks (0284)
 //   kuraa-host update   put the latest release in place, for the next start
 //   kuraa-host --version
-//   kuraa-host [server] --auto-update [...]   updating itself (selfupdate.ts)
+//   kuraa-host [server] --auto-update [...]   updating itself (selfupdate.ts, here)
 //
 // Its names (the archive kuraa-server-<version>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROTOCOL, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, setKuraaVersion, updateFrom, type ServerBuild } from '@kuraa/host';
+import { PROTOCOL, onNewerRelease, onNewerVersion, setKuraaVersion, type ReleasedHost } from '@kuraa/host';
+import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
 
@@ -67,7 +68,11 @@ if (role.role === 'server') {
 } else {
   // A host, with the web client it came with unless told otherwise (not for a command: invite, devices…).
   if ((command === undefined || command.startsWith('-')) && !process.argv.includes('--static')) process.argv.push('--static', join(here, 'web'));
-  // Read by cli.ts: what this build is, for --auto-update.
-  (globalThis as { kuraaServer?: { here: string; build: ServerBuild } }).kuraaServer = { here, build };
+  // Read by the host's cli.ts (its cli-released.ts): whether it runs as a service, and how it updates itself.
+  const released: ReleasedHost = {
+    service: runsAsService(),
+    updateItself: ({ log, restart }) => autoUpdate({ here, build, log, restart, newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) }),
+  };
+  (globalThis as { kuraaServer?: ReleasedHost }).kuraaServer = released;
   await import('@kuraa/host/cli');
 }

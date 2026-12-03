@@ -19,7 +19,6 @@ import { writeAtomic } from './files.js';
 import { followOrders, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
-import { moveBibliography } from './bibliography.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
@@ -265,7 +264,6 @@ export class Host {
     checkOutside: (rec) => this.outside.checkOutside(rec),
     makeWayForOwn: (head, next) => this.spaceMoves.makeWayForOwn(head, next),
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
-    moveBibliography: () => moveBibliography(this),
   });
   private readonly spaceMoves: SpaceMoves = new SpaceMoves(this, {
     roomAt: (branch, path) => this.records.at(branch, path),
@@ -614,8 +612,6 @@ export class Host {
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
-    // The workspace's bibliography, where it is still at the top, moved into .kuraa (0195): after the peers start, so the commit is signed.
-    void moveBibliography(this);
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
   }

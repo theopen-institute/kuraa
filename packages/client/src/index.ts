@@ -1,6 +1,7 @@
 // The kuraa client: one web application, wrapped per platform by a shell.
 import { createApp } from 'vue';
 import App from './App.vue';
+import { longPress } from './longPress.js';
 import type { AppProps } from './types.js';
 
 export { App };
@@ -15,5 +16,10 @@ export { loadSettings, saveSettings, isComplete, type Settings } from './setting
 export function mountApp(element: HTMLElement, props: AppProps): () => void {
   const app = createApp(App, { ...props });
   app.mount(element);
-  return () => app.unmount();
+  // A long press on a touch screen does what a right-click does (0309).
+  const stopLongPress = longPress(element.ownerDocument);
+  return () => {
+    stopLongPress();
+    app.unmount();
+  };
 }

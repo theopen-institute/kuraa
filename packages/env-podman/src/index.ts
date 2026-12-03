@@ -427,7 +427,11 @@ export const podmanEnvironment: Environment = {
   },
 };
 
-export default defineRunComponent({ name: '@kuraa/env-podman', environments: [podmanEnvironment] });
+export default defineRunComponent({
+  name: '@kuraa/env-podman',
+  environments: [podmanEnvironment],
+  acknowledges: [{ name: 'Podman', licence: 'Apache-2.0', url: 'https://podman.io', about: 'Running code in a container, apart from the rest of the computer.', group: 'programs' }],
+});
 
 /** Whether a path is a file (not a folder, and there): hidden by a file put over it, not a folder. */
 function isFile(path: string): boolean {

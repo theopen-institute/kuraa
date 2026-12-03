@@ -1,0 +1,73 @@
+// Kuraa on a phone's touch screen (0221's step 6, 0309), in WebKit as an iPhone has it (the `phone` project: its
+// size, touch, no hover). A long press does what a right-click does; what it opened, the finger lifted neither
+// clicks nor chooses. A press is a pointer's events as WebKit sends them for a touch (Playwright's touchscreen only
+// taps); a tap is a real one.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { E2E } from './env.js';
+
+const api = (path: string, init: RequestInit = {}) =>
+  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
+
+/** A finger on `at`, held `ms`, moved `by` pixels on the way, then let go: and the click a platform makes of a press that did not move. */
+async function press(page: Page, at: Locator, ms: number, by = 0) {
+  const box = (await at.boundingBox())!;
+  const x = box.x + Math.min(box.width / 2, 60);
+  const y = box.y + box.height / 2;
+  const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: y };
+  await at.dispatchEvent('pointerdown', touch);
+  if (by) {
+    await page.waitForTimeout(100);
+    await at.dispatchEvent('pointermove', { ...touch, clientX: x + by });
+  }
+  await page.waitForTimeout(ms);
+  await at.dispatchEvent('pointerup', { ...touch, clientX: x + by });
+  if (!by) await at.dispatchEvent('click', { clientX: x, clientY: y });
+}
+
+test('a long press opens the menu a right-click does; the finger lifted neither opens the file nor chooses; a tap still opens; a press that moves, or one in the text, is not a menu\'s', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `touch-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Palm ${id}\n---\n\nHeld down.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+
+  // As a phone: no hover, a coarse pointer, a phone's width (the sidebar a drawer, 0294).
+  expect(await page.evaluate(() => matchMedia('(hover: none) and (pointer: coarse)').matches)).toBe(true);
+  await page.getByTestId('show-navigation').tap();
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible();
+  const menu = page.getByTestId('context-menu');
+
+  // Held: the file's menu, as a right-click opens it; the file not opened, no item chosen, the drawer still there.
+  await press(page, row, 700);
+  await expect(menu).toBeVisible();
+  await expect(menu.getByTestId('context:rename')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('editor')).not.toContainText('Held down.');
+  await expect(row).toBeVisible();
+  // Its items a finger's height.
+  for (const item of await menu.locator('button').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Escape: gone, the drawer still there.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // Moved before it was held long enough (a scroll, a drag): no menu.
+  await press(page, row, 700, 30);
+  await page.waitForTimeout(200);
+  await expect(menu).toHaveCount(0);
+
+  // A tap: the file opened, as a click opens it.
+  await row.tap();
+  await expect(page.getByTestId('editor')).toContainText('Held down.');
+  await expect(menu).toHaveCount(0);
+
+  // In the text: the system's (iOS selects a word there), no `contextmenu` sent.
+  const paragraph = page.getByTestId('editor').locator('p', { hasText: 'Held down.' });
+  await page.evaluate(() => {
+    (window as unknown as { menus: number }).menus = 0;
+    document.addEventListener('contextmenu', () => (window as unknown as { menus: number }).menus++, true);
+  });
+  await press(page, paragraph, 700);
+  expect(await page.evaluate(() => (window as unknown as { menus: number }).menus)).toBe(0);
+  await expect(menu).toHaveCount(0);
+});

@@ -40,13 +40,6 @@ pub async fn open_folder(app: AppHandle, webview: Webview) -> Result<(), String>
     Ok(())
 }
 
-/// Join a shared host: an error to show, or None once its page is loading.
-#[tauri::command]
-pub async fn join(app: AppHandle, webview: Webview, url: String, token: String) -> Result<Option<String>, String> {
-    only(&app, &webview, OWN)?;
-    let shell = app.state::<Shared>().inner().clone();
-    shell.join(&app, url, token).await
-}
 
 /// Back to the launcher, this app's hub stopped.
 #[tauri::command]

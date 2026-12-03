@@ -6,7 +6,6 @@
   "remote": { "urls": ["http://127.0.0.1:*"] },
   "permissions": [
     "allow-open-folder",
-    "allow-join",
     "allow-leave",
     "allow-home",
     "allow-choose-folder",

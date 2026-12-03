@@ -76,6 +76,7 @@ export const mermaidRenderer = defineBlockRenderer({
   label: 'Mermaid',
   version: MERMAID_VERSION,
   languages: ['mermaid'],
+  acknowledges: [{ name: 'Mermaid', licence: 'MIT', url: 'https://mermaid.js.org', about: 'Diagrams drawn from text in a document.', group: 'editing' }],
   render(text, o) {
     const run = queue.then(() => draw(text, o));
     queue = run.catch(() => undefined);

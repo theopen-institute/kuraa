@@ -2,7 +2,19 @@
 // 0155): for the whole process, shared by every workspace's node (node.ts), which says its own in hellos and tells
 // what it hears here.
 import { EventEmitter } from 'node:events';
-import { compareVersions, isVersion } from '../selfupdate.js';
+import semver from 'semver';
+
+/**
+ * Whether a string is a version (semver, as releases are named, without build metadata): what a device says it
+ * runs is taken only so. Exactly as written: not `v1.2.3`, which semver would read.
+ */
+export const isVersion = (v: string) => v.length <= 64 && semver.valid(v) === v;
+
+/** Compare two versions as semver does (a pre-release comes before its release). */
+export function compareVersions(a: string, b: string): number {
+  for (const v of [a, b]) if (!isVersion(v)) throw new Error(`Not a version: ${v}`);
+  return semver.compare(a, b);
+}
 
 /**
  * News for whoever runs this process (the desktop app updates itself on it):

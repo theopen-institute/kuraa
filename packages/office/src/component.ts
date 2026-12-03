@@ -6,4 +6,5 @@ import { officeService } from './service.js';
 export default defineRunComponent({
   name: '@kuraa/office',
   formats: [officeService],
+  acknowledges: [{ name: 'LibreOffice', licence: 'MPL-2.0', url: 'https://www.libreoffice.org', about: 'Opening and saving Office documents: Word, Excel and PowerPoint files, and their open formats.', group: 'programs' }],
 });

@@ -57,6 +57,24 @@ export function inOrder<T extends { name: string }>(byName: readonly T[], order:
 }
 
 /**
+ * A folder's children in the order shown (0093, 0270, 0273): drafts first (`drafts`: New file's, not yet titled), the
+ * newest made first, above the folders too, so a new draft is at the top; then folders by name and the other files
+ * (`files` sorted by `byShownName`); then as the folder's order arranges them. A draft its order names stays put.
+ */
+export function arranged<T extends { name: string }>(folders: readonly T[], files: readonly T[], drafts: ReadonlySet<string>, order: readonly string[] | null | undefined): T[] {
+  const named = new Set(order ?? []);
+  const first = files.filter((f) => drafts.has(f.name) && !named.has(f.name));
+  return [...first, ...inOrder([...folders, ...files.filter((f) => !first.includes(f))], order)];
+}
+
+/**
+ * The names of drafts among `files` (0273): documents without a title whose name says when New file made them. Not
+ * any untitled document: one a book runs on, untitled, between its chapters keeps its place.
+ */
+export const draftNames = (files: readonly { path: string; title?: string | null }[]): Set<string> =>
+  new Set(files.filter((f) => untitled(f) && createdAt(f.path) !== null).map((f) => nameOf(f.path)));
+
+/**
  * What the tree does with a row dropped onto a document's row (0146, 0147):
  * the tree itself moves what is dropped onto a folder, and places what is
  * dropped between rows; onto a document, it does nothing of its own. A
@@ -135,11 +153,12 @@ export function buildTree(files: TreeFile[], orders: Orders = () => null, texts:
       }
     }
     dir.files.sort(byShownName);
-    const byName: Child[] = [
-      ...[...dir.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).map((folder) => ({ name: folder.name, folder })),
-      ...dir.files.map((file) => ({ name: nameOf(file.path), file })),
-    ];
-    dir.children = inOrder(byName, orders(dir.path));
+    dir.children = arranged<Child>(
+      [...dir.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).map((folder) => ({ name: folder.name, folder })),
+      dir.files.map((file) => ({ name: nameOf(file.path), file })),
+      draftNames(dir.files),
+      orders(dir.path),
+    );
     for (const d of dir.folders.values()) sort(d);
   };
   sort(root);

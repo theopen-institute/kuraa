@@ -7,8 +7,13 @@
 // - Its other languages (French, Spanish, Italian, Brazilian Portuguese, Hindi): their voices, and espeak-ng, which
 //   pronounces them (GPL-3.0: fetched on its own, at the person's asking, and run in a process of its own).
 //
+// And in the desktop app, ONNX Runtime, which runs the model (0271): its binding and library for this platform, signed
+// by Kuraa (a Mac's Node loads no library of another team's) and published as a release of Kuraa's own
+// (build/onnxruntime-release.mjs), each file Brotli-compressed. Elsewhere onnxruntime-node has its own beside it.
+//
 //   KURAA_KOKORO             a folder laid out as Kokoro's (model_fp16.onnx, voices/, misaki/), used instead
 //   KURAA_KOKORO_LANGUAGES   a folder laid out as its other languages' (voices/, espeak/), used instead
+//   KURAA_ONNXRUNTIME        a folder of ONNX Runtime's binding and library for this platform, used instead
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -16,9 +21,11 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { createBrotliDecompress } from 'node:zlib';
 import type { RendererDownload } from '@kuraa/run-kit';
 import sources from './sources.json' with { type: 'json' };
 
+/** Each file: where it is, its sha256 and size as fetched; Brotli-compressed where its address ends in .br, unpacked as it comes. */
 type Pinned = { [file: string]: { url: string; sha256: string; bytes: number } };
 const DONE = '.kuraa-fetched';
 
@@ -78,7 +85,9 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
         });
         const file = join(tmp, name);
         await mkdir(dirname(file), { recursive: true });
-        await pipeline(Readable.fromWeb(res.body as never), count, createWriteStream(file), { signal });
+        const body = Readable.fromWeb(res.body as never);
+        if (want.url.endsWith('.br')) await pipeline(body, count, createBrotliDecompress(), createWriteStream(file), { signal });
+        else await pipeline(body, count, createWriteStream(file), { signal });
         const sum = hash.digest('hex');
         if (sum !== want.sha256) throw new Error(`${o.label} was not what it should be (${name}'s checksum is ${sum}): nothing was kept.`);
       }
@@ -120,6 +129,25 @@ function pinnedFolder(o: { id: string; label: string; description: string; versi
 
 const K = sources.kokoro;
 const L = sources.languages;
+const R = sources.onnxruntime;
+
+/** This platform, as onnxruntime-node names its builds: darwin-arm64, win32-x64, … */
+export const RUNTIME_PLATFORM = `${process.platform}-${process.arch}`;
+
+/**
+ * Whether this host fetches ONNX Runtime with Kokoro rather than finding onnxruntime-node's own beside it: the desktop
+ * app's host, whose bundle (stage.mjs) sets it where the release of Kuraa's own has this platform's (0271).
+ */
+export const runtimeFetched = (): boolean => process.env.KURAA_ONNXRUNTIME_FETCHED === '1';
+
+/** This platform's runtime files as the release of Kuraa's own has them, or null: none for this platform, or not yet pinned. */
+export function runtimeFiles(platform = RUNTIME_PLATFORM): Pinned | null {
+  const files = (R.platforms as Record<string, Record<string, { sha256: string; bytes: number; size: number }>>)[platform];
+  if (!files || !Object.keys(files).length) return null;
+  return Object.fromEntries(
+    Object.entries(files).map(([name, f]) => [name, { url: `https://github.com/theopen-institute/kuraa/releases/download/${R.release}/onnxruntime-${R.version}-${platform}-${name}.br`, sha256: f.sha256, bytes: f.bytes }]),
+  );
+}
 
 /** What it says with: the model's revision and misaki's version. */
 export const KOKORO_VERSION = `${K.revision.slice(0, 8)}+misaki-${K.misaki}`;
@@ -145,6 +173,24 @@ const languages = pinnedFolder({
   files: L.files as Pinned,
   own: 'KURAA_KOKORO_LANGUAGES',
 });
+
+const runtimePinned = runtimeFiles();
+const runtime = runtimePinned
+  ? pinnedFolder({
+      id: 'onnxruntime',
+      label: 'ONNX Runtime',
+      description: 'What runs Kokoro’s model on this computer’s processor (Microsoft’s, MIT-licensed), for this platform.',
+      version: R.version,
+      folder: `onnxruntime-${R.version}-${RUNTIME_PLATFORM}`,
+      files: runtimePinned,
+      own: 'KURAA_ONNXRUNTIME',
+    })
+  : null;
+
+/** Where ONNX Runtime fetched for Kokoro is on this computer (or KURAA_ONNXRUNTIME's), or null. */
+export const runtimeDir = (): string | null => runtime?.dir() ?? (process.env.KURAA_ONNXRUNTIME ? resolve(process.env.KURAA_ONNXRUNTIME) : null);
+/** ONNX Runtime as a download, where this host fetches it and there is one for this platform; else none. */
+export const runtimeDownloads = (): RendererDownload[] => (runtimeFetched() && runtime ? [runtime.download] : []);
 
 /** Where what Kokoro needs is on this computer, or null. */
 export const kokoroDir = kokoro.dir;

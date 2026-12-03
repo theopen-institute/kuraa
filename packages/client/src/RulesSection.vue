@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Settings › Workspace's groups and permissions (0066, 0069): its groups first
-// (who is in each, as admin or member), then its permissions (a file or folder,
+// Settings › Workspace's groups and permissions (0066, 0069), a tile each: its
+// groups first (who is in each, as admin or member), then its permissions (a file or folder,
 // and who may read and change it: people, groups, or its admins), which name
 // the groups. Everyone sees them; admins change them. Where there is no policy
 // yet (a workspace on this computer only), nothing is shown.
 //
 // Changes made at the same time that could not both count (0078): each said in
-// words, the one giving less having counted. Everyone in the workspace sees
+// words, the one giving less having counted, in a tile of their own. Everyone in the workspace sees
 // them (every device holds the changes anyway, and a member whose place one
 // decided should see why); admins, or whoever the change needs, have **Make it
 // again**, which makes the losing change after both. A workspace from before
@@ -24,6 +24,8 @@ const rules = shallowRef<RulesInfo | null>(null);
 const people = shallowRef<PeopleInfo | null>(null);
 // Busy while something is done, what went wrong said, the rules read again after (actions.ts).
 const { busy, error, act } = useAction(load);
+/** The tile whose button went wrong, where the error is said. */
+const errorIn = ref<'groups' | 'clashes'>('groups');
 
 async function load() {
   try {
@@ -55,9 +57,13 @@ const everythingWords = computed(() => {
 
 const newGroup = ref('');
 const groupPerson = ref<Record<string, string>>({ '': '' });
+function inGroups(f: () => Promise<unknown>) {
+  errorIn.value = 'groups';
+  return act(f);
+}
 function addToGroup(group: string, who: string, role: 'admin' | 'member') {
   if (!who) return;
-  void act(async () => {
+  void inGroups(async () => {
     await props.api.setGroupRole(group, who, role);
     if (group === newGroup.value) newGroup.value = '';
   });
@@ -65,7 +71,8 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 </script>
 
 <template>
-  <section v-if="rules && people?.founded" class="menu-section" data-testid="rules">
+  <template v-if="rules && people?.founded">
+  <section class="menu-section" data-testid="groups">
     <h3>{{ S.rules.groups }}<HelpTip :text="S.rules.groupsAbout" :about="S.rules.groups" /></h3>
     <p v-if="!rules.groups.length" class="menu-facts">{{ S.rules.noGroups }}</p>
     <div v-for="g in rules.groups" :key="g.name" class="rule-group" :data-testid="`group:${g.name}`">
@@ -74,7 +81,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
         <li v-for="e in g.entries" :key="e.who">
           <span class="device-who">{{ e.name ?? nameOf(e.who) }}</span>
           <span class="device-tag">{{ e.role === 'admin' ? S.rules.admin : S.rules.member }}</span>
-          <button v-if="rules.admin" type="button" :disabled="busy" @click="act(() => api.setGroupRole(g.name, e.who, null))">{{ S.rules.takeOut }}</button>
+          <button v-if="rules.admin" type="button" :disabled="busy" @click="inGroups(() => api.setGroupRole(g.name, e.who, null))">{{ S.rules.takeOut }}</button>
         </li>
       </ul>
       <div v-if="rules.admin" class="person-row">
@@ -92,9 +99,11 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
       </select>
       <button type="submit" :disabled="busy || !newGroup.trim()" data-testid="new-group-add">{{ S.rules.addTo }}</button>
     </form>
+    <ErrorBanner v-if="error && errorIn === 'groups'" :error="error" inline />
+  </section>
 
-
-    <h3 class="rules-permissions">{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
+  <section class="menu-section" data-testid="rules">
+    <h3>{{ S.rules.title }}<HelpTip :text="S.rules.about" :about="S.rules.title" /></h3>
     <!-- Every permission (0069): the whole workspace's first, then by path; each changed in its Permissions… -->
     <ul class="menu-devices permissions-list" data-testid="permission-list">
       <li data-testid="permission:*">
@@ -114,22 +123,18 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
       <input v-model="newPath" :placeholder="S.rules.pathHint" spellcheck="false" data-testid="rule-path">
       <button type="submit" :disabled="!newPath.trim()" data-testid="rule-open">{{ S.rules.setFor }}</button>
     </form>
-
-    <!-- Clashes (0078): shown, never settled silently; the one that lost made again on purpose. -->
-    <template v-if="rules.clashes?.length">
-      <h3>{{ S.rules.clashes }}<HelpTip :text="rules.clashes.some((c) => c.redo) ? S.rules.clashesAboutAdmin : S.rules.clashesAbout" :about="S.rules.clashes" /></h3>
-      <ul class="menu-devices" data-testid="clashes">
-        <li v-for="c in rules.clashes" :key="c.lost" :data-testid="`clash:${c.lost}`">
-          <span class="device-who">{{ c.words }}</span>
-          <button v-if="c.redo" type="button" :disabled="busy" :title="S.rules.redoTitle" :data-testid="`redo:${c.lost}`" @click="act(() => api.redoClash(c.lost))">{{ S.rules.redo }}</button>
-        </li>
-      </ul>
-    </template>
-    <ErrorBanner v-if="error" :error="error" inline />
   </section>
-</template>
 
-<style scoped>
-/* Groups and Permissions, one section, divided as the settings' parts are (0230). */
-.rules-permissions { border-top: 1px solid var(--border); padding-top: var(--sp-12); margin-top: var(--sp-4); }
-</style>
+  <!-- Clashes (0078): shown, never settled silently; the one that lost made again on purpose. -->
+  <section v-if="rules.clashes?.length" class="menu-section">
+    <h3>{{ S.rules.clashes }}<HelpTip :text="rules.clashes.some((c) => c.redo) ? S.rules.clashesAboutAdmin : S.rules.clashesAbout" :about="S.rules.clashes" /></h3>
+    <ul class="menu-devices" data-testid="clashes">
+      <li v-for="c in rules.clashes" :key="c.lost" :data-testid="`clash:${c.lost}`">
+        <span class="device-who">{{ c.words }}</span>
+        <button v-if="c.redo" type="button" :disabled="busy" :title="S.rules.redoTitle" :data-testid="`redo:${c.lost}`" @click="errorIn = 'clashes'; act(() => api.redoClash(c.lost))">{{ S.rules.redo }}</button>
+      </li>
+    </ul>
+    <ErrorBanner v-if="error && errorIn === 'clashes'" :error="error" inline />
+  </section>
+  </template>
+</template>

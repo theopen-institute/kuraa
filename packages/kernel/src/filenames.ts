@@ -20,6 +20,8 @@
 //   voyna-i-mir, 東京 → dongjing; 0158), so a title in any script names its file.
 // - A title with no letters or digits at all (or only emoji) gets "untitled".
 import anyAscii from 'any-ascii';
+import { formatRelative, type Locale } from 'date-fns';
+import { enUS } from 'date-fns/locale/en-US';
 
 const MAX = 60;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
@@ -105,21 +107,40 @@ export function createdAt(path: string): Date | null {
   return at.getUTCMonth() === mo - 1 && at.getUTCDate() === d && h < 24 && mi < 60 ? at : null;
 }
 
-const ORDINAL = new Intl.PluralRules('en-US', { type: 'ordinal' });
-const SUFFIX: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
-const NAMES = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long' });
+// The words for a moment, by how far it is from now (0273): date-fns' formatRelative picks which kind of day it is,
+// and these say it. Literal words are quoted, as date-fns' patterns want them; an hour on the hour has no ':00'.
+const timeOf = (at: Date) => (at.getMinutes() ? 'h:mmaaa' : 'haaa');
+const SAYS: Locale = {
+  ...enUS,
+  formatRelative: (token, at, now) => {
+    const time = timeOf(at);
+    switch (token) {
+      case 'today':
+        return `'Today', ${time}`;
+      case 'yesterday':
+        return `'Yesterday', ${time}`;
+      case 'tomorrow':
+        return `'Tomorrow', ${time}`;
+      // Two to six days ago: in this week, its day alone ('Tuesday'); in the week before, 'Last Friday'.
+      case 'lastWeek':
+        return at.getDay() < now.getDay() ? `EEEE, ${time}` : `'Last' EEEE, ${time}`;
+      // Another device's clock a little ahead.
+      case 'nextWeek':
+        return `EEEE, ${time}`;
+      default:
+        return at.getFullYear() === now.getFullYear() ? `MMMM do, ${time}` : `MMMM do, yyyy, ${time}`;
+    }
+  },
+};
 
-/** A moment as it is read out, in local time: 'Saturday, June 23rd, 2026, 4:23pm'. */
-export function spokenDate(at: Date): string {
-  const parts = Object.fromEntries(NAMES.formatToParts(at).map((p) => [p.type, p.value]));
-  const day = at.getDate();
-  const h = at.getHours();
-  const time = `${h % 12 || 12}:${String(at.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
-  return `${parts.weekday}, ${parts.month} ${day}${SUFFIX[ORDINAL.select(day)] ?? 'th'}, ${at.getFullYear()}, ${time}`;
-}
+/**
+ * A moment as it is said, in local time, by how far it is from `now` (0273): 'Today, 4:23pm', 'Yesterday, 2:30pm',
+ * 'Tuesday, 11am' (this week), 'Last Friday, 9am', 'June 23rd, 4:23pm', 'June 23rd, 2025, 4:23pm'.
+ */
+export const spokenDate = (at: Date, now: Date = new Date()): string => formatRelative(at, now, { locale: SAYS });
 
 /** What a document without a title is called until it has one (0270): when it was made, where its name says so. */
-export const untitledName = (path: string): string | null => {
+export const untitledName = (path: string, now: Date = new Date()): string | null => {
   const at = createdAt(path);
-  return at ? spokenDate(at) : null;
+  return at ? spokenDate(at, now) : null;
 };

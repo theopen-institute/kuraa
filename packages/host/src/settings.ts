@@ -54,6 +54,11 @@ export interface Settings {
   versionSeconds: number | null;
   /** Where new workspaces go (--workspaces); null for Kuraa Workspaces, in the home folder (0103). */
   workspaces: string | null;
+  /**
+   * Have the git program beside libgit2, for what it does better (0248, 0282): serving git, tidying, online copies with
+   * the person's credentials, signing. Off: libgit2 alone, as on a phone. KURAA_GIT wins over it.
+   */
+  gitProgram: boolean;
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -81,6 +86,8 @@ export interface SettingsView {
   componentsFolder: string | null;
   /** Started without components from elsewhere (0196, §7): those named and those in the folder left out. */
   withoutComponents: boolean;
+  /** The host's git: whether libgit2 loads here (where not, the git program is its git whatever `gitProgram` says), and the git in use, in words. */
+  git: { libgit2: boolean; inUse: string };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -88,7 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   relays: [],
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, dataDir: null,
-  saveSeconds: null, versionSeconds: null, workspaces: null,
+  saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true,
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
@@ -152,6 +159,7 @@ function settingsSchema(strict: boolean) {
     saveSeconds: seconds('Writing edits to the file', 0.2),
     versionSeconds: seconds('Saving a version', 1),
     workspaces: field(text.pipe(whole('The folder for new workspaces').nullable()), null),
+    gitProgram: flag(DEFAULT_SETTINGS.gitProgram),
   }));
 }
 const STRICT = settingsSchema(true);

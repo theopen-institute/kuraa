@@ -77,6 +77,8 @@ export interface HubSettings {
   saveSeconds: number | null;
   versionSeconds: number | null;
   workspaces: string | null;
+  /** The git program beside libgit2, for what it does better (0282); off, libgit2 alone. */
+  gitProgram: boolean;
 }
 
 /** What the Preferences dialog shows. */
@@ -99,6 +101,8 @@ export interface SettingsView {
   componentsFolder: string | null;
   /** Started without components from elsewhere (0196, §7). */
   withoutComponents: boolean;
+  /** The host's git: whether libgit2 loads (where not, the git program is its git), and the git in use, in words. */
+  git: { libgit2: boolean; inUse: string };
 }
 
 /** A component from a package, as Settings shows it (the host's component-packages.ts). */

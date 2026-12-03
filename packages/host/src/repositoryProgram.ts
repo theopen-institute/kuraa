@@ -865,9 +865,32 @@ export class ProgramRepository implements Repository {
  * Which git the host's repositories are had through (KURAA_GIT): libgit2 by default, with the git program beside it
  * for what only the program does (0248, 0282), or the program alone where libgit2 is not here (a build that carries
  * none, or one that does not load); `libgit2` asks for libgit2 and fails without it, `libgit2-alone` has no program
- * beside it (a phone's, 0260), `program` asks for the program alone.
+ * beside it (a phone's, 0260), `program` asks for the program alone. Not set, the owner's setting decides whether the
+ * program is beside libgit2 (useGitProgram).
  */
 type GitMode = { git: 'libgit2' | 'libgit2-alone' | 'program'; why?: string };
+
+/** The owner's setting (Settings › Host, `gitProgram`, 0282): off, the host has libgit2 alone where it loads. */
+let programWanted = true;
+
+/**
+ * Have the git program beside libgit2 or not (the owner's setting, given by the hub as it starts and as the settings
+ * change; repositories made after take it). KURAA_GIT wins over it, as a flag does (gitProgramFlag).
+ */
+export function useGitProgram(use: boolean): void {
+  programWanted = use;
+}
+
+/** The setting KURAA_GIT gives, as a flag gives one: it wins, and Settings says so. None where it is not set. */
+export function gitProgramFlag(): { gitProgram?: boolean } {
+  const asked = process.env.KURAA_GIT;
+  return asked ? { gitProgram: asked !== 'libgit2-alone' } : {};
+}
+
+/** Whether libgit2 loads here: where it does not, the git program is the host's git, whatever the setting says. */
+export function libgitHere(): boolean {
+  return !!libgit();
+}
 
 function gitMode(): GitMode {
   const asked = process.env.KURAA_GIT ?? '';
@@ -877,7 +900,8 @@ function gitMode(): GitMode {
     return { git: asked };
   }
   if (asked !== '') throw new Error(`KURAA_GIT=${asked}: it is libgit2, libgit2-alone or program (or not set: libgit2 where it is here)`);
-  return libgit() ? { git: 'libgit2' } : { git: 'program', why: `libgit2 is not here: ${libgitError()}` };
+  if (!libgit()) return { git: 'program', why: `libgit2 is not here: ${libgitError()}` };
+  return { git: programWanted ? 'libgit2' : 'libgit2-alone' };
 }
 
 /**

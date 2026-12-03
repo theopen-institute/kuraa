@@ -18,6 +18,20 @@ still in extremely rapid prototyping with no public use. Backwards compatibility
 - `program`: the git program alone, as before.
 - Anything else: refused, saying the four.
 
+### The owner's setting: the git program too, or not
+
+The owner (2026-12-03): *"I like the model of using local git where it's available for features it does better
+(especially server stuff). But, it should be a setting in the host panel, allowing people to turn off local commandline
+git use if they want. (this will also be useful for testing)."*
+
+Settings › Host › Saving › Advanced: **Use the git program too** (`gitProgram`, on by default). Off, with `KURAA_GIT`
+not set and libgit2 loading, the host takes libgit2 alone, as on a phone: what only the program does waits (0248's
+gaps), and devices fetch from it by packs only. Applied as every setting is, by opening each workspace again: its
+repository is made anew (`useGitProgram`, given by the hub as it starts and as the settings change). Where libgit2 does
+not load the setting cannot be turned off (the program is then the host's only git), and the panel says so; it shows
+the git in use (`gitInUse`). `KURAA_GIT` wins over it as a flag does, and the panel says it is set there; on a phone it
+is (`libgit2-alone`).
+
 ## Packs (`KURAA_PEER_PACKS`)
 
 A device fetches by packs (0227) from every device that says it serves them, as every device since 0.20 does;

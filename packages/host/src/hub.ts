@@ -43,7 +43,7 @@ import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitVersion } from './git.js';
-import { repositoryAt } from './repositoryProgram.js';
+import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryProgram.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
@@ -308,6 +308,8 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
+    // The owner's git (0282): the program beside libgit2 or not, for every repository the host makes.
+    if (o.settings) useGitProgram(o.settings.current.gitProgram);
   }
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
@@ -1008,6 +1010,7 @@ export class Hub {
       components: this.o.hosts?.components ?? [],
       componentsFolder: this.o.componentsDir ?? null,
       withoutComponents: !!this.o.withoutComponents,
+      git: { libgit2: libgitHere(), inUse: gitInUse() },
     };
   }
 
@@ -1085,7 +1088,11 @@ export class Hub {
       this.mayOwn();
       const store = this.o.settings;
       if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
-      if (await store.save(v)) await this.reconfigure();
+      if (await store.save(v)) {
+        // Before the workspaces open again: each one's repository is made anew, with the program or without.
+        useGitProgram(store.current.gitProgram);
+        await this.reconfigure();
+      }
       return this.settingsView();
     });
   }

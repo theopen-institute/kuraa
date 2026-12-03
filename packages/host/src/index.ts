@@ -6,7 +6,7 @@ import { localUrl } from './http.js';
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './errors.js';
 export { gitProblem, gitVersion, useGit, useGitFolder } from './git.js';
-export { gitInUse } from './repositoryProgram.js';
+export { gitInUse, gitProgramFlag, useGitProgram } from './repositoryProgram.js';
 export { lastResort, type LastResortOptions } from './lastresort.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';

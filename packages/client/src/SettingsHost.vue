@@ -187,6 +187,12 @@ defineExpose({ picking });
                 <input id="pref-version-seconds" v-model="f.versionSeconds" type="number" :disabled="flagged('versionSeconds')" min="1" max="3600" step="1" :placeholder="String(view.defaults.versionSeconds)" data-testid="pref-version-seconds">
               </div>
               <span v-if="flagged('saveSeconds') || flagged('versionSeconds')" class="pref-hint flag">{{ S.preferences.fromFlag(`${FLAGS.saveSeconds} / ${FLAGS.versionSeconds}`) }}</span>
+              <!-- The git program beside Kuraa's own (0282): off, libgit2 alone, as on a phone. -->
+              <label class="pref-check"><input v-model="f.gitProgram" type="checkbox" :disabled="flagged('gitProgram') || !view.git.libgit2" data-testid="pref-git-program"> <span>{{ S.preferences.gitProgram }}<HelpTip :text="S.preferences.gitProgramHint" :about="S.preferences.gitProgram" /></span>
+                <span v-if="!view.git.libgit2" class="pref-hint">{{ S.preferences.gitNoLibgit }}</span>
+                <span v-if="flagged('gitProgram')" class="pref-hint flag">{{ S.preferences.fromEnv(FLAGS.gitProgram!) }}</span>
+                <span class="pref-hint" data-testid="pref-git-in-use">{{ S.preferences.gitInUse(view.git.inUse) }}</span>
+              </label>
             </details>
           </fieldset>
         </template>

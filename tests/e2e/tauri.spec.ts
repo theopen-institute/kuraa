@@ -756,19 +756,27 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
     await openNotes(app);
     const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraa.systemVoices()`);
     expect(voices.length).toBeGreaterThan(0);
-    const voice = voices.find((v) => v.language.startsWith('en')) ?? voices[0]!;
-    // Rendered: its audio, and a mark at each word, as ranges of the passage, in order.
+    // Rendered: its audio, and a mark at each word, as ranges of the passage, in order. Not every voice says where its
+    // words are (the spike: Eloquence's Japanese gives no ranges), and a CI runner's Mac had only voices that gave none:
+    // the first few English voices tried until one does; with none, the audio alone is checked, and that is said.
     const text = 'The tide came in. Then it went out again.';
-    const said = await app.evaluate<{ sampleRate: number; audio: string; marks: { from: number; to: number; at: number; kind: string }[] }>(
-      `window.kuraa.systemSpeak(${JSON.stringify(voice.id)}, ${JSON.stringify(text)})`,
-    );
-    expect(said.sampleRate).toBeGreaterThanOrEqual(8000);
-    const seconds = (said.audio.length * 0.75) / 2 / said.sampleRate;
-    expect(seconds).toBeGreaterThan(1);
-    const words = said.marks.filter((m) => m.kind === 'word');
-    expect(words.map((m) => text.slice(m.from, m.to).replace(/[.,]$/, ''))).toEqual(expect.arrayContaining(['tide', 'came', 'Then', 'again']));
-    expect(words.every((m, i) => i === 0 || m.at >= words[i - 1]!.at)).toBe(true);
-    expect(words.at(-1)!.at).toBeLessThan(seconds);
+    type Said = { sampleRate: number; audio: string; marks: { from: number; to: number; at: number; kind: string }[] };
+    const english = voices.filter((v) => v.language.startsWith('en'));
+    let said: Said | null = null;
+    for (const voice of (english.length ? english : voices).slice(0, 6)) {
+      said = await app.evaluate<Said>(`window.kuraa.systemSpeak(${JSON.stringify(voice.id)}, ${JSON.stringify(text)})`);
+      expect(said.sampleRate).toBeGreaterThanOrEqual(8000);
+      expect((said.audio.length * 0.75) / 2 / said.sampleRate).toBeGreaterThan(1);
+      if (said.marks.some((m) => m.kind === 'word')) break;
+    }
+    const seconds = (said!.audio.length * 0.75) / 2 / said!.sampleRate;
+    const words = said!.marks.filter((m) => m.kind === 'word');
+    if (!words.length) test.info().annotations.push({ type: 'voices', description: 'none of this Mac’s voices tried said where its words are: the audio alone checked' });
+    else {
+      expect(words.map((m) => text.slice(m.from, m.to).replace(/[.,]$/, ''))).toEqual(expect.arrayContaining(['tide', 'came', 'Then', 'again']));
+      expect(words.every((m, i) => i === 0 || m.at >= words[i - 1]!.at)).toBe(true);
+      expect(words.at(-1)!.at).toBeLessThan(seconds);
+    }
     // Read in the page, from the ⋯ menu: the audio played in the app's webview, each word marked as it is reached.
     // Only where the page is seen (the window shown, KURAA_SHOW_WINDOWS, and the screen not locked): a page not seen
     // neither plays audio on nor draws frames.

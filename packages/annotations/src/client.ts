@@ -962,10 +962,28 @@ function documentGroups(store: Store, codes: Codes, doc: Node): Group[] {
   return [...groups.values()].sort((a, b) => (a.code?.label ?? '￿').localeCompare(b.code?.label ?? '￿'));
 }
 
+/** The top actions' icons: line drawings in the text's colour (paths in a 16×16 box), not emoji. */
+const TOP_ICONS = {
+  comment: 'M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5V11.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z',
+  code: 'M6.5 2.5 5 13.5M11 2.5 9.5 13.5M2.5 6h11M2 10.5h11',
+};
+
+function topIcon(path: string): SVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('kuraa-top-icon');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', path);
+  svg.append(p);
+  return svg;
+}
+
 /** An action under the title: its icon, and its label, said in full to a screen reader and as its tooltip. */
 function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement {
   const b = button('', run, testid, 'kuraa-top-action');
-  b.append(el('span', { cls: 'kuraa-top-icon', text: icon }), el('span', { text: label }));
+  b.append(topIcon(icon), el('span', { text: label }));
   b.title = full;
   b.setAttribute('aria-label', full);
   return b;
@@ -978,8 +996,8 @@ function topBand(store: Store): TopBand {
     const view = store.view;
     if (view && !view.isDestroyed) fn(view);
   };
-  const comment = topAction('💬', 'Comment', 'Comment on the document', 'document-comment-add', live((view) => void beginDocumentComment(store, view)));
-  const code = topAction('#', 'Code', 'Code the document as a whole', 'document-code-add', live((view) => void openDocumentCoding(store, view)));
+  const comment = topAction(TOP_ICONS.comment, 'Comment', 'Comment on the document', 'document-comment-add', live((view) => void beginDocumentComment(store, view)));
+  const code = topAction(TOP_ICONS.code, 'Code', 'Code the document as a whole', 'document-code-add', live((view) => void openDocumentCoding(store, view)));
   const actions = el('div', { cls: 'kuraa-top-actions', testid: 'document-actions' }, comment, code);
   const codes = el('div', { cls: 'kuraa-top-codes', testid: 'document-codes' });
   const threads = el('div', { cls: 'kuraa-top-threads' });
@@ -2571,13 +2589,15 @@ const TOP_CSS = `
 .kuraa-top.kuraa-top-empty { display: block; margin: 0; }
 .kuraa-top-actions { position: absolute; left: -6px; bottom: 100%; display: flex; gap: 2px; visibility: hidden; opacity: 0; transition: opacity 0.15s, visibility 0s 0.15s; }
 .kuraa-top-actions[hidden] { display: none; }
+.kuraa-top:has(> .kuraa-top-actions:not([hidden])) { padding-top: 10px; }
+.kuraa-top:has(> .kuraa-top-actions:not([hidden])) > .kuraa-top-actions { transform: translateY(5px); }
 .ProseMirror:has(.doc-title-block:hover) .kuraa-top-actions, .ProseMirror:has(.doc-title-block:focus-within) .kuraa-top-actions, .kuraa-top-actions:hover, .kuraa-top-actions:focus-within { visibility: visible; opacity: 1; transition: opacity 0.15s; }
 @media (hover: none) { .kuraa-top-actions { visibility: visible; opacity: 0.7; } }
 .kuraa-top-action { all: unset; display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 6px; color: var(--muted, #666); font: 12px/18px var(--font, system-ui); cursor: pointer; white-space: nowrap; }
 .kuraa-top-action[hidden] { display: none; }
 .kuraa-top-action:hover, .kuraa-top-action:focus-visible { background: color-mix(in srgb, var(--text, #000) 8%, transparent); color: var(--text, inherit); }
 .kuraa-top-action:focus-visible { outline: 2px solid var(--accent, #4a7); outline-offset: -2px; }
-.kuraa-top-icon { font-size: 11px; opacity: 0.85; }
+.kuraa-top-icon { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
 .kuraa-top-codes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .kuraa-top-codes[hidden] { display: none; }
 .kuraa-top-label { color: var(--muted, #666); font-size: 12px; font-weight: 600; margin-right: 2px; }

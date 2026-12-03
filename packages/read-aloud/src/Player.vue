@@ -100,9 +100,9 @@ function chooseSpeed(e: Event) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
-  padding: 6px 8px 0;
-  font-size: 12px;
+  gap: var(--sp-4) var(--sp-8);
+  padding: var(--sp-6) var(--sp-8) 0;
+  font-size: var(--fs-12);
   color: var(--text, inherit);
 }
 .read-aloud-ask p {
@@ -115,9 +115,9 @@ function chooseSpeed(e: Event) {
 .read-aloud-player {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  font-size: 12px;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-8);
+  font-size: var(--fs-12);
   color: var(--muted, #666);
 }
 .ra-button {
@@ -128,7 +128,7 @@ function chooseSpeed(e: Event) {
   height: 26px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--r-6);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -160,7 +160,7 @@ function chooseSpeed(e: Event) {
   font: inherit;
 }
 .ra-note {
-  padding: 0 4px;
+  padding: 0 var(--sp-4);
 }
 .ra-gap {
   flex: 1;
@@ -168,7 +168,7 @@ function chooseSpeed(e: Event) {
 .ra-field {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-4);
   margin-left: 8px;
 }
 .ra-field select {
@@ -176,8 +176,8 @@ function chooseSpeed(e: Event) {
   color: inherit;
   background: transparent;
   border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
-  border-radius: 5px;
-  padding: 1px 4px;
+  border-radius: var(--r-5);
+  padding: var(--sp-1) var(--sp-4);
 }
 .ra-voice {
   max-width: 220px;

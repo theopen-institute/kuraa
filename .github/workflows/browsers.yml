@@ -46,6 +46,15 @@ jobs:
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
       # The browser this job runs, with what it needs from the system.
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      # Somewhere for Firefox to play sound: the runner has no sound device, and without one Firefox cannot play audio at
+      # all (OnMediaSinkAudioError: reading aloud with the system's voices, and Kokoro's, plays what is rendered, 0254).
+      # Chromium and WebKit have stand-in devices of their own. A sound server with a sink that plays to nowhere.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silence
+          pactl set-default-sink silence
       - run: pnpm test:e2e --project ${{ matrix.project }}
       # A failure's trace, to open with `pnpm exec playwright show-trace`: a test that failed, and a flaky
       # one's failed attempt (0188), so kept when the job passed too.

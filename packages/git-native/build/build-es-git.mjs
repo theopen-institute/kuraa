@@ -15,7 +15,7 @@
 // The patch is made again from a working clone of es-git whose branch has Kuraa's additions on the pinned commit:
 //   node packages/git-native/build/build-es-git.mjs --make-patch <clone>
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { argv, arch, env, exit, platform, stdout } from 'node:process';
 
@@ -49,7 +49,14 @@ if (makePatch) {
 // The source, at the pinned commit, with the patch.
 if (!existsSync(join(SRC, '.git'))) {
   mkdirSync(WORK, { recursive: true });
-  run('git', ['clone', '--filter=blob:none', '--no-checkout', esGit.repository, SRC]);
+  // Cloned beside it and its .git moved in: CI keeps a build's target/ between runs (check.yml), so the folder may be
+  // there, holding that alone, and git clones only into a folder that is empty or not there.
+  const beside = `${SRC}.clone`;
+  rmSync(beside, { recursive: true, force: true });
+  run('git', ['clone', '--filter=blob:none', '--no-checkout', esGit.repository, beside]);
+  mkdirSync(SRC, { recursive: true });
+  renameSync(join(beside, '.git'), join(SRC, '.git'));
+  rmSync(beside, { recursive: true, force: true });
 }
 const pinned = (() => {
   try {

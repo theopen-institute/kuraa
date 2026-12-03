@@ -330,7 +330,8 @@ export class Web {
       // Found by the browser itself when signing in: no name to type.
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
       // Its PRF secret on (0174, step 2), which seals the person's keys in their browser: a security key gives one only
-      // to a passkey made asking for it.
+      // to a passkey made asking for it. Asked as `prf: {}`, which the page gives its input (auth.ts `createPasskey`):
+      // Windows refuses a passkey asked for PRF with none.
       extensions: { prf: {} } as AuthenticationExtensionsClientInputs,
       // On a shared computer (0173), a passkey kept on a phone or a security key, not on the computer.
       ...(shared ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),

@@ -3,10 +3,10 @@
 // folder's order (or a sort's), those every filter holds for: its title, its
 // properties in the set's order, the title among them where the set puts it
 // (0144), all in one grid, each column lined up; its text below. Each value is
-// the document's own field, else the set's default, drawn faint (taken, not
-// written); a value set here is written into the document's header, open or
-// not, and only then. A row's title opens the document; a new one is added at
-// the foot by its title. Rows are dragged to arrange them, or moved by Alt+↑/↓
+// the document's own field, else the set's default, its placeholder (taken, not
+// written; 0278); a value set here is written into the document's header, open
+// or not, and only then. A row's title opens the document; a new one is added at
+// the foot by its title, given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
 // (the folder's order, the file tree's too), while no sort is chosen.
 import { computed, onBeforeUnmount, ref, shallowRef, type Directive } from 'vue';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
@@ -133,9 +133,10 @@ const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties
 const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0, titleAt.value), null, ...properties.value.slice(titleAt.value)]);
 /**
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
- * a checkbox's as wide as its heading, a number's a little wider, the title widest, then ↗.
+ * each property's as wide as its heading or its widest value (0278; a long text's no wider than 20em), the title
+ * taking what is left, then ↗.
  */
-const width = (p: Property | null) => (!p ? 'minmax(12em, 3fr)' : isInnate(p.key) ? 'minmax(7em, max-content)' : p.type === 'checkbox' ? 'max-content' : p.type === 'number' ? 'minmax(5em, 1fr)' : 'minmax(7em, 1.4fr)');
+const width = (p: Property | null) => (!p ? 'minmax(12em, 1fr)' : p.type === 'checkbox' || isInnate(p.key) ? 'max-content' : 'fit-content(20em)');
 const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width), '26px'].join(' ') }));
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => titleAt.value + 1);
@@ -234,9 +235,14 @@ function forgetDraft(i: SetItem, key: string) {
   drafts.value = next;
 }
 const cell = (i: SetItem, p: Property) => valueOf(i, p);
+/**
+ * A default stands in its field as a placeholder (0278), not as its text: the field is empty to type in. A date's
+ * field shows no placeholder, so a date's default is its text, faint.
+ */
+const asPlaceholder = (i: SetItem, p: Property) => cell(i, p).imputed && p.type !== 'date';
 function fieldText(i: SetItem, p: Property): string {
   const k = draftKey(i, p.key);
-  return k in drafts.value ? drafts.value[k]! : shown(cell(i, p).value);
+  return k in drafts.value ? drafts.value[k]! : asPlaceholder(i, p) ? '' : shown(cell(i, p).value);
 }
 /** An innate column's value as it reads (0166): a moment here, as this place writes one, or who; '' for none. */
 function innateText(i: SetItem, p: Property): string {
@@ -248,8 +254,8 @@ function saveField(i: SetItem, p: Property, text: string) {
   forgetDraft(i, p.key);
   const was = cell(i, p);
   const next = parseInput(text, p.type);
-  // Unchanged, or the default left as it was: nothing written.
-  if (JSON.stringify(next) === JSON.stringify(was.value)) return;
+  // Unchanged, or the default left as it was (its field left empty): nothing written.
+  if (JSON.stringify(next) === JSON.stringify(was.value) || (was.imputed && next === null)) return;
   void setField(i, p.key, next);
 }
 function titleText(i: SetItem): string {
@@ -261,6 +267,19 @@ function saveTitle(i: SetItem, text: string) {
   const next = text.trim().replace(/\s+/g, ' ');
   if (!next || next === titleOf(i)) return;
   void setField(i, 'title', next);
+}
+/**
+ * Enter: what is typed kept (the field left). In a field with choices offered (a choice's, tags'), Enter first takes
+ * the one the arrows went to, as the browser does: left a moment after, with it (0278).
+ */
+function enter(e: KeyboardEvent) {
+  const el = e.target as HTMLInputElement;
+  if (el.list) {
+    setTimeout(() => el.blur());
+    return;
+  }
+  e.preventDefault();
+  el.blur();
 }
 function revert(e: Event, i: SetItem, key: string) {
   forgetDraft(i, key);
@@ -276,6 +295,10 @@ async function addItem() {
   if (!t || adding.value) return;
   adding.value = true;
   try {
+    // The conditions as shown, a value typed into one a moment ago too: the host gives the new one what they set (0278).
+    clearTimeout(saveTimer);
+    flush();
+    await chain;
     await ctx.request('POST', 'item', { folder, title: t });
     newTitle.value = '';
     ctx.filesChanged();
@@ -478,13 +501,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
                 v-else
                 :type="p.type === 'date' ? 'date' : 'text'"
                 :value="fieldText(i, p)"
+                :placeholder="asPlaceholder(i, p) ? shown(cell(i, p).value) : undefined"
                 :inputmode="p.type === 'number' ? 'decimal' : undefined"
                 :list="optionsOf(p).length ? `set-options-${p.key}` : undefined"
                 :aria-label="`${p.name}: ${titleOf(i)}`"
                 :data-testid="`set-field:${i.path}:${p.key}`"
                 @input="typed(i, p.key, ($event.target as HTMLInputElement).value)"
                 @change="saveField(i, p, ($event.target as HTMLInputElement).value)"
-                @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+                @keydown.enter="enter"
                 @keydown.esc="revert($event, i, p.key)"
               />
               <button
@@ -588,12 +612,13 @@ button.set-chip { cursor: pointer; padding-right: var(--sp-8); }
 .set-cell { position: relative; min-width: 0; display: flex; align-items: center; }
 .set-check { justify-content: center; }
 .set-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
-.set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); color: var(--text); }
+/* As wide as what it holds (its placeholder too), its column as wide as its widest; filling the column. */
+.set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; field-sizing: content; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); color: var(--text); }
 .set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus { border-color: var(--border); background: var(--surface, var(--panel)); }
 .set-innate { padding: var(--sp-2) var(--sp-5); color: var(--muted); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
 /* A default, taken and not written: faint, until set. */
-.set-imputed input:not([type='checkbox']) { color: var(--muted); font-style: italic; }
+.set-imputed input[type='date'], .set-cell input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
 .set-imputed input[type='checkbox'] { opacity: 0.55; }
 .set-clear { position: absolute; right: 2px; visibility: hidden; background: var(--panel); }
 .set-cell:hover .set-clear, .set-cell:focus-within .set-clear { visibility: visible; }

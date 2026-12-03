@@ -1,8 +1,8 @@
 // A document set's values (0142): a field read as its property's type, the
 // default where a document has none, filters and sorts.
 import { describe, expect, it } from 'vitest';
-import { innateProperty, type Property } from '../src/set.js';
-import { coerce, filtered, guessType, holds, isFinished, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
+import { innateProperty, type Filter, type Property } from '../src/set.js';
+import { coerce, fieldsFor, filtered, guessType, holds, isFinished, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
 
 const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [], finishes: false });
 const DONE = prop('done', 'checkbox', false);
@@ -105,5 +105,23 @@ describe('a set’s values', () => {
     expect(holds(C, { key: 'file.created', op: 'empty', value: null }, [CREATED], titleOf)).toBe(true);
     // Newest first; without a history, last.
     expect(sorted([C, b, a], { key: 'file.modified', descending: true }, [MOD], titleOf).map((i) => i.path)).toEqual(['a.md', 'b.md', 'c.md']);
+  });
+
+  it('gives a new document what the conditions set, nothing a default already holds to (0278)', () => {
+    const STATUS = prop('status', 'select');
+    const NOTE = prop('note', 'text');
+    const props = [...PROPS, STATUS, NOTE, innateProperty('file.modified')];
+    const f = (key: string, op: Filter['op'], value: Filter['value'] = null): Filter => ({ key, op, value });
+    expect(fieldsFor([f('done', 'checked'), f('status', 'is', 'doing'), f('tags', 'contains', 'work'), f('points', 'ge', '4'), f('due', 'is', '2026-12-24')], props, 'New')).toEqual({ done: true, status: 'doing', tags: ['work'], points: 4, due: '2026-12-24' });
+    // Held by default already (unchecked, at least 1): nothing written.
+    expect(fieldsFor([f('done', 'unchecked'), f('points', 'ge', 1)], props)).toEqual({});
+    // A default checked: unchecked written.
+    expect(fieldsFor([f('done', 'unchecked')], [prop('done', 'checkbox', true)])).toEqual({ done: false });
+    // Tags: each contained, the default's kept.
+    expect(fieldsFor([f('tags', 'contains', 'a'), f('tags', 'contains', 'b')], [prop('tags', 'tags', ['x'])])).toEqual({ tags: ['x', 'a', 'b'] });
+    // No one value named, the title or text, a column from history, a half-made condition: nothing.
+    expect(fieldsFor([f('status', 'is-not', 'done'), f('points', 'lt', 3), f('note', 'not-empty'), f('title', 'contains', 'x'), f('body', 'contains', 'x'), f('file.modified', 'is', '2026-12-01'), f('status', 'is', '')], props)).toEqual({});
+    // Two at odds: the first holds, the second is not written over it.
+    expect(fieldsFor([f('status', 'is', 'a'), f('status', 'is', 'b')], props)).toEqual({ status: 'a' });
   });
 });

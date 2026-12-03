@@ -182,7 +182,6 @@ export const S = {
     navigationWidth: 'Width of the sidebar',
     navigationWidthTip: 'Drag to make the sidebar wider or narrower; double-click for its first width',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
-    noType: (path: string) => `Kuraa cannot open ${path}: no kind of document it knows uses this name.`,
     versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
@@ -450,8 +449,22 @@ export const S = {
     exists: (p: string) => `${p} already exists.`,
   },
 
+  /** A file of a kind Kuraa does not open, in its pane (0301): one button. */
+  openElsewhere: {
+    open: 'Open',
+    openTip: (name: string) => `Open ${name} in the app your computer uses for its kind`,
+    showIn: (where: string | null) => (where ? `Show in ${where}` : 'Show in its folder'),
+    runsTip: (name: string) => `${name} would run as a program if opened, so Kuraa only shows where it is: it came into the workspace from someone’s device.`,
+    download: 'Download',
+    downloadTip: (name: string) => `Download ${name}: Kuraa does not show this kind of file`,
+  },
+
   addFiles: {
     tooLarge: 'it is larger than 50 MB, the most a file added to a folder may be.',
+    tooMany: (most: number) => `Nothing was added: that is more than ${most.toLocaleString()} files, the most added at once. Copy a folder that large into the workspace’s folder on your computer instead.`,
+    title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),
+    add: (n: number) => (n === 1 ? 'Add file' : `Add ${n.toLocaleString()} files`),
+    more: (n: number) => `and ${n.toLocaleString()} more`,
     unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
   },

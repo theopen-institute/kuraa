@@ -181,6 +181,11 @@ export interface HostOptions {
    */
   managePerson?: boolean;
   /**
+   * A workspace file may be opened in this computer's own app for its kind, from the app (0301: open-files.ts). A hub
+   * turns it on while it listens only on this computer (0047), and is not a server: whoever uses it is at this computer.
+   */
+  opensFiles?: boolean;
+  /**
    * People using the app may add and remove online copies (syncs, from
    * components such as @kuraa/sync-git): git servers synced with this computer's credentials. A hub turns it on while it
    * listens only on this computer (0047). Everyone sees them, and Sync syncs with them.

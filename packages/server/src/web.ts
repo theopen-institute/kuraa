@@ -23,7 +23,7 @@ import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
+import { PUBLISHED_CSP, SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
 import crypto from 'hypercore-crypto';
 import type { Seats, SeatEntry, Session } from './seats.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -252,6 +252,14 @@ export class Web {
       return this.approveFromApp(req, res, approve[1]!, method);
     }
 
+    // Pages published (0268), for anyone with the link: made from the server's own copy, never passed to a seat.
+    const published = /^\/p\/([0-9a-f]{32})\/?$/.exec(path);
+    if (published && (method === 'GET' || method === 'HEAD')) return this.published(res, published[1]!, method);
+    if (path === '/robots.txt' && method === 'GET') {
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+      return void res.end('User-agent: *\nDisallow: /p/\n');
+    }
+
     // Anything that changes something, from this server's own pages alone.
     if (changes && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
 
@@ -283,6 +291,27 @@ export class Web {
       return send(res, 401, { error: 'Sign in first' });
     }
     return this.pass(req, res, signedIn.seat, url, signedIn.session.shared === true);
+  }
+
+  /**
+   * A page published (0268): the document as its snapshot has it, under a policy that lets it run nothing and gives it
+   * an origin of its own (so nothing in it reaches this server as whoever opens it), kept from search engines. One
+   * that never was, or is unpublished, is not found, alike.
+   */
+  private async published(res: ServerResponse, id: string, method: string): Promise<void> {
+    const page = await this.o.server.publishedPage(id).catch((e: Error) => {
+      this.o.log?.(`publication ${id}: ${e.message}`);
+      return null;
+    });
+    res.setHeader('x-robots-tag', 'noindex, nofollow');
+    res.setHeader('cache-control', 'no-cache');
+    if (!page) return notice(res, 404, 'This page is not published', 'There is no page at this link: it may have been unpublished.', method);
+    if ('waiting' in page) {
+      res.setHeader('retry-after', '60');
+      return notice(res, 503, 'This page is not here yet', page.waiting, method);
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PUBLISHED_CSP, 'content-length': page.html.length, etag: `"${page.version}"` });
+    res.end(method === 'HEAD' ? undefined : page.html);
   }
 
   /** A page of the sign-in app, from the built client, with a policy of its own. */
@@ -800,6 +829,14 @@ export class Web {
     const live = new Set((await this.o.seats.sessions(seat)).map((s) => s.hash));
     for (const [socket, k] of this.sockets) if (k.seat === seat && !live.has(k.session)) socket.destroy();
   }
+}
+
+/** A short page saying why there is nothing to show (a page published, 0268): plain, its own, running nothing. */
+function notice(res: ServerResponse, status: number, title: string, text: string, method: string): void {
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:36em;margin:15vh auto;padding:0 16px;color:#222;background:#fff}@media (prefers-color-scheme:dark){body{color:#ddd;background:#1b1b1b}}h1{font-size:1.3em;font-weight:600}</style></head><body><h1>${esc(title)}</h1><p>${esc(text)}</p></body></html>`;
+  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PUBLISHED_CSP });
+  res.end(method === 'HEAD' ? undefined : html);
 }
 
 class Refused extends Error {

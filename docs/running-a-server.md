@@ -33,6 +33,16 @@ To keep it that way:
 The workspaces' owners hold everything too, on their own computers (0110): their laptops want an
 encrypted disk as much as the server does.
 
+## Pages it publishes
+
+With a web side (`--web-domain`), a server serves the pages its workspaces' members publish
+([0268](decisions/0268-pages-published-from-a-server.md)) at `https://<domain>/p/<id>`, to anyone with
+the link, no account needed. It makes each from its own copy, as the document was at the version
+published, and keeps it in the workspace's folder (`.git/kuraa/publications/`). A page runs nothing
+and can reach nothing of the server's (it is sent with a policy that sandboxes it), and asks search
+engines to pass it by. Who publishes what is in each workspace's policy: whoever runs the server
+neither publishes nor unpublishes, and a page unpublished is gone from every server at once.
+
 ## What to back up
 
 - **Its key**, `~/.kuraa/server-data/signing.json`, and the device keys, `devices/`. The key **is**

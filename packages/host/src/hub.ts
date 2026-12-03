@@ -28,6 +28,7 @@
 // on its own (0103): one slow to open (its folder kept by a cloud service, say)
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
+import { publishedPage, type PublishedPage } from './publications.js';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
@@ -731,11 +732,11 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, person, vouched, heldByServer, present, computer, revokedFile, lan } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, heldByServer, present, computer, revokedFile, lan } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
           const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
-          joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
+          joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -798,6 +799,24 @@ export class Hub {
       out.push({ id: e.id, workspace: node.ws.id, name: e.name });
     }
     return out;
+  }
+
+  /**
+   * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
+   * from this device's own copy; null where no workspace here has it published, or it is not to be served.
+   */
+  async publishedPage(id: string): Promise<PublishedPage | null> {
+    if (!/^[0-9a-f]{32}$/.test(id)) return null;
+    await this.opened();
+    for (const e of this.entries) {
+      const host = this.hosts.get(e.id)?.host;
+      const node = host?.peers?.node;
+      if (!host || !node || e.removedAt) continue;
+      const { policy } = await node.policy();
+      const pub = policy.publications.get(id);
+      if (pub) return publishedPage(host, policy.workspace, pub);
+    }
+    return null;
   }
 
   /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a seat's, cut off (0170). */

@@ -7,7 +7,7 @@ import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { PdfLinkMatch, PdfLinkTarget, PdfLinkView } from '@kuraa/feature-kit/client';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, VoiceKeysInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, VoiceKeysInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
 /**
@@ -89,6 +89,12 @@ export class HostApi {
   permissions(path: string) { return this.json<PermissionsInfo>(`/api/permissions?path=${encodeURIComponent(path)}`); }
   /** Say a file's or folder's permissions: who may change it, who reads it (null: as its folder says; omitted: as it is). */
   setPermissions(path: string, change: { write?: string[] | null; read?: string[] | null }) { return this.json<PermissionsInfo>('/api/permissions', { method: 'POST', body: JSON.stringify({ path, ...change }) }); }
+  /** A file's pages published (0268). */
+  publications(path: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}`); }
+  /** Publish a file as it is now; `update`: a page of it, shown as the file is now instead, at the same link. */
+  publish(path: string, update?: string) { return this.json<PublicationsInfo>('/api/publications', { method: 'POST', body: JSON.stringify({ path, ...(update ? { update } : {}) }) }); }
+  /** Take a page away, for good. */
+  unpublish(path: string, id: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}&id=${id}`, { method: 'DELETE' }); }
   /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
   room(path: string, draft = false) { return this.json<RoomInfo>(`/api/rooms?path=${encodeURIComponent(path)}${draft ? '&draft=1' : ''}`); }
   async fileText(path: string) { return (await this.req(`/api/files?path=${encodeURIComponent(path)}`)).text(); }

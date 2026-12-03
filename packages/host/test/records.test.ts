@@ -11,7 +11,7 @@ import { decodeLink } from '../src/peers/invite.js';
 import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
-import { makeOp } from '../src/peers/policy.js';
+import { KNOWN_RULES, makeOp } from '../src/peers/policy.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
 
@@ -505,7 +505,7 @@ describe('a device and its records', () => {
     const before = identity();
     await id.makePolicy({ t: 'grant', group: 'workspace', who: before.id, role: 'member' }, oldSeat);
     expect(await id.adoptRules(myKey)).toBe(true);
-    expect((await id.policy()).rulesVersion).toBe(14);
+    expect((await id.policy()).rulesVersion).toBe(KNOWN_RULES);
     // It marks itself (0174, as a seat does when it next runs): what it did before still counts, nothing after.
     await id.markHeld(oldSeat);
     expect(await id.isHeld(hex(oldSeat))).toBe(true);

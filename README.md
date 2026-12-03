@@ -602,6 +602,16 @@ people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it o
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
+### Pages published
+
+A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link
+([0268](docs/decisions/0268-pages-published-from-a-server.md)). **Publish…** in a document's ⋯ menu makes a
+page of it as it is now, at `https://<domain>/p/<id>`, read with no account; it stays as it was until
+**Update the published page**, and **Unpublish** takes it away for good. Whoever may say who reads a file
+may publish it: an admin for the workspace's own files, whoever chose a space's readers (or the owner) for
+a file in one. Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
+engines to pass it by.
+
 ## On several devices
 
 A workspace can be on several devices at once, each running its own host, with no server in

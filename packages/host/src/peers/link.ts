@@ -86,9 +86,12 @@ const CONTROL = 'kuraa/control/1';
  * device judged it by the order of the merge's parents, and took it); 15: 0174
  * (keys a server holds, marked in a vouch or in their own `held`, change nothing
  * about the workspace under rules 14: an older device reads a marked vouch as
- * signed wrongly and `held` as no known kind, and would count what they sign).
+ * signed wrongly and `held` as no known kind, and would count what they sign);
+ * 16: 0268 (pages published, `publish` and `unpublish` in the policy, under rules
+ * 16: an older device reads neither, and every operation after one would wait for
+ * it for ever).
  */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -211,6 +214,8 @@ export interface ServerHealth {
   freeBytes: number | null;
   lastFetch: number | null;
   lowOnSpace: boolean;
+  /** Its web side (0170), where its pages published are (0268): an origin, `https://<domain>`; null, none. */
+  web?: string | null;
 }
 
 /** Messages on the control channel. */
@@ -316,7 +321,7 @@ export type ControlMessage =
   /** The devices of the workspace this one is connected to now: sent whenever that changes (node.ts, reach). */
   | { type: 'present'; keys: string[] }
   /** How a server stands (0121), to the members it is connected to, now and then: the room left on its disk, when it last took in work. */
-  | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean }
+  | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string }
   | { type: 'bye'; reason: string }
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }

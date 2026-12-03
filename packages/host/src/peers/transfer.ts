@@ -48,6 +48,8 @@ export interface TransferContext {
   can(device: string, cap: Capability): boolean;
   hintsFrom(device: string): boolean;
   hiddenRefs(device: string): string[];
+  /** A server's web side (0170), where its pages published are (0268): said to the members with how it stands. */
+  webOrigin(): string | null;
   /** The link to a paired device, by its remote's name. */
   linkTo(remote: string): Promise<PeerLink | undefined>;
 }
@@ -118,7 +120,8 @@ export class GitTransfer {
       this.healthTimer.unref();
     }
     const free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => null);
-    const m: ControlMessage = { type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace };
+    const web = this.ctx.webOrigin();
+    const m: ControlMessage = { type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace, ...(web ? { web } : {}) };
     for (const l of to ? [to] : this.ctx.links().values()) if (l.accepted && !l.closed && this.ctx.hintsFrom(l.key)) l.send(m);
   }
   /** Room on the disk, as last looked at before a fetch (0121). */

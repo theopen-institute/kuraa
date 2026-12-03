@@ -1,6 +1,6 @@
 # 0268 · Pages published from a server, for anyone with the link
 
-**Status: proposed.** Nothing built. Adds to the policy ([0066](0066-permissions-without-a-centre.md),
+**Status: step 1 built** (*Built: step 1*, at the end); the rest proposed. Adds to the policy ([0066](0066-permissions-without-a-centre.md),
 [0110](0110-the-owner-reads-everything.md)), to what a server does ([0099](0099-servers.md)) and to its web
 side ([0170](0170-signing-in-to-a-server-from-a-browser.md)), and lets people who are not in a workspace read,
 and comment on, what its members choose to show them ([0082](0082-annotations.md),
@@ -51,10 +51,12 @@ from outside, and a headless server serves no page. A workspace with no such ser
 
 Two new operations, signed by a person as every other is:
 
-- **`publish`**: `{id, path, kind: document | folder, version, password, comments, shown}`.
+- **`publish`**: `{id, path, space, version, kind}`, and, from their steps, `password`, `comments` and `shown`
+  (each a field added to what is signed, as `join`'s were: an operation without one is as before).
   - `id` is random (128 bits) and is the link's. Publishing again with the same `id` is an update: the same
     link, a new version or new settings.
-  - `path` is hashed where the path is private, as the policy already keeps private paths (`h:<sha>`).
+  - `path` is in the clear for the workspace's own files, and hashed for a file in a space, as the policy already
+    keeps private paths (`h:<sha>`), with `space` naming the space; only so (a shape the policy checks).
   - `version` is the commit the page is rendered from: of the workspace's branch, or of the space's history
     for a file in a space. That is the snapshot (below).
   - `password`: whether there is one, and the password's check value sealed to each of the workspace's servers
@@ -64,9 +66,13 @@ Two new operations, signed by a person as every other is:
   - `shown`: whether the workspace's own comments are shown on the page (below).
 - **`unpublish`**: `{id}`.
 
-**Who may make them**: whoever may change who reads the page's path when they sign it (`Policy.can`, a new
-`publish` capability, reached the way `mayChangeSpace` is). The owner's `rules` (0121) gain one: publishing
-off, admins only, or (the default) whoever may change readers.
+**Who may make them**: whoever may change who reads the page's file when they sign it (`Policy.mayPublish`):
+an admin for the workspace's own files (admins say who reads a folder), the space's maker or the owner for a
+file in a space (`mayChangeSpace`). Every device judges that by the `space` the operation names, as it cannot
+know a private path; the server, which knows it, serves a page only while its file is in that space still. An
+update names the same file in the same space. An ID unpublished is gone for good: a `publish` of it made at the
+same time as the `unpublish`, or after, counts for nothing. (A setting of the owner's to turn publishing off,
+or keep it to admins, would be an operation of its own: *Not yet*.)
 
 **A publication outlives its publisher's place.** It is judged when it is made, as every operation is, so its
 publisher taken out later leaves it published, as the owner asked, until someone who may unpublish it does.
@@ -78,12 +84,18 @@ anyone is for anyone, members too. The dialog says so where it publishes a file 
 link can read this page, people in the workspace who cannot read this file too. A password keeps it to those
 you tell*).
 
-A new kind of operation is a compatibility break: `PROTOCOL` rises, and the release is a minor one.
+A new kind of operation is a compatibility break: an older device refuses it, and every operation after it
+waits for it on that device for ever. So they count only under **rules 16** (0121's versions: the owner's
+device says it once it runs this release), and `PROTOCOL` is 16; two devices sync only where the workspace's
+rules are no later than the older one's protocol, so a device on protocol 15 is told to update rather than
+sent what it cannot read. (No rules 15: protocol 15 would meet it.) The release is a minor one.
 
 ## The link and the password
 
 - **One link per server**: each server of the workspace with a web address serves every publication, at its
-  own domain. The dialog shows the first, and lists the others.
+  own domain. A server says where its web side is with how it stands (`health`, 0121: `web`, an origin alone),
+  and each member's device keeps the last it heard (`kuraa-server.<device>.web` in the repository's settings),
+  so the dialog has the links when no server is connected. It lists one link per server.
 - **The password stays off the policy's readable part.** The publishing device makes a check value (scrypt,
   salted) and seals it to each server's key, which the policy already lists. A server added later gets it
   from a server that has it, over the peer protocol, sealed to its key: servers are trusted with everything
@@ -97,12 +109,13 @@ A new kind of operation is a compatibility break: `PROTOCOL` rises, and the rele
 **The page is the document at its `version`**, rendered by the server from its own copy, which holds that
 commit: never a member's edits not yet committed, and only what the workspace's write gate took.
 
-- **Rendered as its publisher read it.** What the document draws in (images, included files, the
-  bibliography, a drawing) comes only from files whoever made the `publish` could read when they made it.
-  A link to another document becomes a link to its page where it is published in the same publication (a
-  folder) or another one, and plain text otherwise.
-- **Rendered once per version**, kept in the server's data (`server-data/publications/<id>/`), and served
-  from there.
+- **Reading nothing its readers do not.** What the document draws in (images, the workspace's bibliography)
+  comes from the commit it shows, which is of its own history: the workspace's, or its space's. A document in a
+  space reads the workspace's own files too, as the server has them now (everyone who reads the space reads
+  those). Never another space. A link to another document becomes a link to its page where it is published in
+  the same publication (a folder) or another one, and plain text otherwise (*Not yet*: shown as pandoc makes it).
+- **Rendered once per version**, kept in the workspace's folder on the server
+  (`.git/kuraa/publications/<id>/<version>.html`), and served from there.
 - **A folder** is a small site: its documents in the folder's order, each a page, with the list beside them.
   It has one version, so updating it updates every page.
 
@@ -117,10 +130,11 @@ page may update it. The file list marks a published file or folder.
   /p/<id>/password`, `GET` and `POST /p/<id>/comments`. Nothing else is open without a session, as before.
 - **The document cannot run anything.** Pandoc passes raw HTML through, and the page is on the server's own
   domain, where members' sign-in cookie (`__Host-kuraa`) lives: a script in a published document could act as
-  any member who opens it while signed in. So the rendered document is shown in a sandboxed frame with the
-  render's own policy (`RENDER_CSP`, as Preview does, 0041): an origin of its own, no script. Around it, a
-  reader page of Kuraa's (a small page of the web client's build), under a policy that runs only its own
-  script, draws the comments and takes new ones.
+  any member who opens it while signed in. So the rendered document is sent with a policy that sandboxes it
+  (`PUBLISHED_CSP`, as the render's own is, 0041): an origin of its own, no script, no request, links opening
+  in a new tab. Step 1 serves it so, alone. With comments (step 4), it is shown in a frame under that policy,
+  and around it a reader page of Kuraa's (a small page of the web client's build), under a policy that runs
+  only its own script, draws the comments and takes new ones.
 - **A domain of its own, optionally** (`--publish-domain`): pages there are sent no member's cookie at all.
 - **Not for search engines**: every page says `noindex`, and `robots.txt` says the same of `/p/`.
 - **Unpublished** is a 404, the same as a link that never was.
@@ -177,8 +191,41 @@ no longer published, until whoever may publish it clears them.
 
 Each step is a merge of its own.
 
+## Built: step 1
+
+- **The policy** (`policy.ts`): `publish` and `unpublish`, their shapes (a private path by its hash, with its
+  space, and only so), who may make them (`allowed`, `Policy.mayPublish`), what they do (`effect`:
+  `Policy.publications`; an ID unpublished, gone for good). Both change the workspace (`CHANGES_WORKSPACE`): a
+  key a server holds signs neither (0174), a seat asking its person's present key instead. `KNOWN_RULES` and
+  `PUBLISHING_RULES` 16, `PROTOCOL` 16 (`MIN_PROTOCOL` 13, as before). Described for a present key to confirm
+  (`describeChange`).
+- **Where pages are**: a server's web side said in its `health` (`PeerOptions.webOrigin`, from
+  `--web-domain`), checked as an origin alone (`webOriginOf`), kept (`PeerNode.serverWebOrigins`).
+- **The host**: `GET`, `POST` and `DELETE /api/publications` (`Peers.publications`, `publish`, `unpublish`):
+  the file's pages, their links, how far behind each is (versions of the file since, and whether its text is
+  other); publishing commits what is being typed first (`Host.committedAt`), and refuses, saying why, where it
+  may not (a person who may not; rules before 16; a document that is not Markdown; no server with a web side).
+- **The server**: `Hub.publishedPage` finds the publication in a workspace it holds and makes its page
+  (`publications.ts`: from the commit, by the renderer that needs no environment, kept per version), refusing
+  one whose file has moved to another space; `GET /p/<id>` serves it, sandboxed, not cached as anything but
+  that version, kept from search engines (`x-robots-tag`, `robots.txt`); a version not here yet is a 503 that
+  says so, an unknown or unpublished ID a 404.
+- **The app**: **Publish…** in the document's ⋯ menu, where the workspace is shared; the Publish dialog
+  (`PublishDialog.vue`): Publish; each page's link on each server, **Copy link**, **Open**; when it was
+  published and by whom, and how far the document has moved on since; **Update the published page**;
+  **Unpublish**, asked again. Not yet: *What changed since*, the menu and file list saying a document is
+  published.
+- **Tested**: `policy-publish.test.ts` (who may publish, update and unpublish; an ID unpublished, and one
+  unpublished at the same time as an update; a file in a space by its hash; a publication outliving its
+  publisher's place; nothing under rules 14, all of it once 16 is said); `publish.test.ts` (an owner's
+  document served by the server from its copy, sandboxed and kept from search engines; the page staying as
+  published while the document moves on, then updated at the same link, then gone; a file in a space,
+  published by its hash and served).
+
 ## Not yet
 
+- **A setting of the owner's** turning publishing off for the workspace, or keeping it to admins: an operation
+  of its own, under later rules.
 - **R Markdown.** A server runs no code. Later: rendered with the chunks' outputs the members' devices already
   share (0058), running nothing.
 - **Review before a comment is shown** (`reviewed`): a member's `moderating` annotation approving it.

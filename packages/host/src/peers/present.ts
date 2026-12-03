@@ -49,6 +49,8 @@ export function describeChange(op: { t: string; who?: string; role?: string; gro
     case 'unlink': return 'Stop an invite link letting anyone in';
     case 'drop': return 'Block a computer in the workspace';
     case 'invite': return 'Make an invite link';
+    case 'publish': return `Publish ${path(op.path)} for anyone with its link`;
+    case 'unpublish': return 'Unpublish a page';
     default: return 'Change the workspace';
   }
 }

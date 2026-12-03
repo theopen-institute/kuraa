@@ -5,7 +5,7 @@
 // give it (the Outline, the comments, Details), each ticked while open; what
 // components add to do with it (each in a group of its own: composition mode,
 // Export…, the code session's: 0082, 0092); Save version; and the way to its
-// settings (Settings › Document), its permissions and the Markdown and shortcuts
+// settings (Settings › Document), its permissions, publishing it (0268) and the Markdown and shortcuts
 // sheet; below them, its words and when it was last saved. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
 // at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
@@ -50,6 +50,8 @@ const emit = defineEmits<{
   settings: [];
   /** The document's permissions: who can read it, and who can change it (0066, 0067). */
   permissions: [];
+  /** Publish it, or its pages published (0268). */
+  publish: [];
   help: [];
   close: [];
 }>();
@@ -126,6 +128,7 @@ const groups = computed<Item[][]>(() => {
 
 const own = computed<Item[]>(() => [
   ...(props.shared ? [{ label: S.permissions.menu, testid: 'menu-permissions', run: () => then(() => emit('permissions')) }] : []),
+  ...(props.shared ? [{ label: S.publish.menu, testid: 'menu-publish', run: () => then(() => emit('publish')) }] : []),
   { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
   { label: S.menu.help, keys: APP_KEYS.help, title: S.menu.helpTitle(keyLabel(APP_KEYS.help)), testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);

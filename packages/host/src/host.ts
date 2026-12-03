@@ -1334,6 +1334,18 @@ export class Host {
   }
 
   /**
+   * A file as it is now, written and committed (0268: a page published shows that commit): the commit of the history
+   * it is in (its space's, or the branch's) that holds it; null where none does.
+   */
+  async committedAt(path: string): Promise<string | null> {
+    await this.writeForRender(path);
+    const space = this.spaceOf(path);
+    const ref = space ? this.spaces.refOf(space) : 'HEAD';
+    const commit = ref ? await this.git.commitAt(ref) : null;
+    return commit && (await this.git.objectAt(commit, path)) ? commit : null;
+  }
+
+  /**
    * A folder compiled (0093: '' the top level), to render: joined by the
    * feature on that compiles folders (0126: @kuraa/compile), its folders and
    * files resolved here, inside the workspace and never through a link. A

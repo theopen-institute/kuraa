@@ -18,7 +18,6 @@ import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type 
 import { isHiddenPath } from '../src/host.js';
 import syncGit from '@kuraa/sync-git';
 import { ProgramRepository } from '../src/repositoryProgram.js';
-import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
@@ -29,7 +28,8 @@ const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
  * where there is none (KURAA_GIT=libgit2-alone, as on a phone: 0260), and so nothing of it to watch.
  */
 function programOf(repo: Repository): ProgramRepository | null {
-  const program = repo instanceof LibgitRepository ? repo.program : repo;
+  // libgit2's, in place or on its thread (repositoryThreaded.ts), has the program beside it, or none; the program's is it.
+  const program = 'program' in repo ? (repo as { program: unknown }).program : repo;
   return program instanceof ProgramRepository ? program : null;
 }
 

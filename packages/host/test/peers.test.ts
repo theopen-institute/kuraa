@@ -35,6 +35,7 @@ import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { ThreadedRepository } from '../src/repositoryThreaded.js';
 import { libgit } from '@kuraa/git-native';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
@@ -290,7 +291,9 @@ describe('devices of one workspace', () => {
       await until(() => { try { return readFileSync(join(dirA, 'back.md'), 'utf8') === '# Back\n'; } catch { return false; } }, 15_000, 'Bo’s file on Ada’s device, by pack');
       await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
       expect(served).not.toHaveBeenCalled();
-      expect(packed.reduce((n, p) => n + p.mock.calls.length, 0)).toBeGreaterThan(0);
+      // A pack made here, where it is seen: on libgit2's own thread (0266) it is made there, out of a spy's sight, and
+      // only that no upload-pack ran, the files having come, shows it.
+      if (!(a.host.git instanceof ThreadedRepository)) expect(packed.reduce((n, p) => n + p.mock.calls.length, 0)).toBeGreaterThan(0);
     } finally {
       served.mockRestore();
       for (const p of packed) p.mockRestore();
@@ -315,11 +318,11 @@ describe('devices of one workspace', () => {
       const dirB = join(parent, 'notes');
       process.env.KURAA_GIT = 'libgit2-alone';
       // Its own person and key from the start, as an app's (the host started with the same: start).
-      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dirB), signing: signingKeyFor(dirB) });
+      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dirB), signing: signingKeyFor(dirB), log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
       git(dirB, 'config', 'user.name', 'Bo');
       git(dirB, 'config', 'user.email', 'bo@example.org');
       const b = await start(dirB);
-      expect(b.host.git instanceof LibgitRepository && b.host.git.program).toBe(null);
+      expect((b.host.git as { program?: unknown }).program).toBe(null);
       expect(a.host.git instanceof ProgramRepository).toBe(true);
       await until(async () => (await a.host.peers!.status()).devices.some((d) => d.online) && (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'both online');
       await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-phone.md', content: '# From the phone\n' }) });

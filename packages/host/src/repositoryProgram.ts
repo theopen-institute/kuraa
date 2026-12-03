@@ -12,6 +12,7 @@ import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { devNull } from 'node:os';
 import { Git, gitEnv, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
+import { libgitThreads, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';
 import {
   parseCommit, type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
@@ -871,5 +872,8 @@ export function repositoryAt(dir: string, env: Record<string, string> = {}): Rep
   const lg = libgit();
   if (!lg) throw new Error(`KURAA_GIT=${mode}, but libgit2 is not here: ${libgitError()}`);
   // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
-  return new LibgitRepository(lg, dir, env, mode === 'libgit2-alone' ? null : ProgramRepository.at(dir, env));
+  const program = mode === 'libgit2-alone' ? null : ProgramRepository.at(dir, env);
+  // On libgit2's own threads, so it never holds the host's (0266); in place where no worker can start here.
+  if (libgitThreads()) return ThreadedRepository.at(dir, env, program);
+  return new LibgitRepository(lg, dir, env, program);
 }

@@ -135,8 +135,15 @@ if (target?.includes('-apple-ios')) {
   say(`built ${fw}`);
 } else {
   const built = readdirSync(SRC).filter((f) => f.startsWith('es-git.') && f.endsWith('.node'));
-  for (const f of built) copyFileSync(join(SRC, f), join(NATIVE, f));
-  say(`built ${built.join(', ')} → ${NATIVE}`);
+  for (const f of built) {
+    copyFileSync(join(SRC, f), join(NATIVE, f));
+    // And where Bare looks for the package's addon (prebuilds/<platform>-<arch>/kuraa__git-native, 0266): so Bare's
+    // packer knows it, and a bundle, a worker's too, may load it.
+    const host = f.slice('es-git.'.length, -'.node'.length).replace(/-(gnu|musl|msvc|eabihf)$/, '');
+    mkdirSync(join(PKG, 'prebuilds', host), { recursive: true });
+    copyFileSync(join(SRC, f), join(PKG, 'prebuilds', host, 'kuraa__git-native.node'));
+  }
+  say(`built ${built.join(', ')} → ${NATIVE}, and prebuilds/ for Bare`);
 }
 if (argv.includes('--xcframework')) {
   const frameworks = existsSync(join(NATIVE, 'ios')) ? readdirSync(join(NATIVE, 'ios')).map((t) => join(NATIVE, 'ios', t, 'es-git.framework')).filter((f) => existsSync(f)) : [];

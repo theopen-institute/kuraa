@@ -39,33 +39,74 @@ function frame(value: unknown): Buffer {
   return Buffer.concat([head, json]);
 }
 
-/** A stream read a frame, then the rest, as they come. */
+/** How much a Reader takes ahead of what is read of it before it pauses its stream. */
+const READ_AHEAD = 1 << 20;
+
+/**
+ * A stream read a frame, then the rest, as they come: taken as its pieces come ('data') into a queue of its own, its
+ * end as it says it ('end'). Not by its async iterator: under Bare a duplex's goes on until its writable side is done
+ * too, and the asking end never ends that (0263); and an iterator raced against 'end' lost the last piece where the
+ * stream ended before it was taken (a pack come whole, read slowly: libgit2 on its thread, 0266). Paused while much is
+ * waiting, so a fast sender never fills memory.
+ */
 class Reader {
-  private buffered = Buffer.alloc(0);
-  private readonly it: AsyncIterator<Buffer>;
-  /**
-   * The stream's readable side ended, as its 'end' says: under Bare (0263) a duplex's iterator goes on until its
-   * writable side is done too, and the asking end never ends that (a pack taken whole, then waited past for ever).
-   */
-  private readonly ended: Promise<IteratorResult<Buffer>>;
-  private done = false;
+  private buffered: Buffer = Buffer.alloc(0);
+  private readonly queue: Buffer[] = [];
+  private queued = 0;
+  private ended = false;
+  private paused = false;
+  private failed: Error | null = null;
+  private wake: (() => void) | null = null;
 
   /** `heard`: called as each piece comes (to know the stream is not idle). */
-  constructor(stream: Duplex, private readonly heard: () => void = () => undefined) {
-    this.it = stream[Symbol.asyncIterator]();
-    this.ended = new Promise((r) => stream.once('end', () => r({ done: true, value: undefined })));
+  constructor(private readonly stream: Duplex, private readonly heard: () => void = () => undefined) {
+    // Ended or destroyed before this was made to read it: so, not waited on.
+    if (stream.destroyed || stream.readableEnded) this.ended = true;
+    const woken = () => {
+      const w = this.wake;
+      this.wake = null;
+      w?.();
+    };
+    stream.on('data', (c: Buffer) => {
+      this.queue.push(c);
+      this.queued += c.length;
+      if (this.queued > READ_AHEAD && !this.paused) {
+        this.paused = true;
+        stream.pause();
+      }
+      heard();
+      woken();
+    });
+    stream.once('end', () => {
+      this.ended = true;
+      woken();
+    });
+    stream.once('error', (e: Error) => {
+      this.failed = e;
+      woken();
+    });
+    // Destroyed with no error and no end said: as ended (what came, came).
+    stream.once('close', () => {
+      this.ended = true;
+      woken();
+    });
   }
 
   private async more(): Promise<boolean> {
-    if (this.done) return false;
-    const r = await Promise.race([this.it.next(), this.ended]);
-    if (r.done) {
-      this.done = true;
-      return false;
+    while (!this.queue.length && !this.ended && !this.failed) await new Promise<void>((r) => (this.wake = r));
+    const c = this.queue.shift();
+    if (c) {
+      this.queued -= c.length;
+      // Its own record of pausing it: Bare's streams have no isPaused.
+      if (this.queued < READ_AHEAD / 4 && this.paused) {
+        this.paused = false;
+        this.stream.resume();
+      }
+      this.buffered = this.buffered.length ? Buffer.concat([this.buffered, c]) : c;
+      return true;
     }
-    this.heard();
-    this.buffered = Buffer.concat([this.buffered, r.value as Buffer]);
-    return true;
+    if (this.failed) throw this.failed;
+    return false;
   }
 
   async frame(): Promise<unknown> {
@@ -213,12 +254,14 @@ export async function fetchPack(repo: Repository, stream: Duplex, o: PackFetch):
     idle = setTimeout(() => stop(`nothing came for ${Math.round(o.idleMs! / 1000)} s`), o.idleMs);
   };
   quiet();
+  // Heard from the first: a device that refuses closes the stream at once, before this one has asked (its refs read
+  // first, on libgit2's thread a moment longer, 0266), and a close not listened for was waited past for ever.
+  const reader = new Reader(stream, quiet);
   try {
     // What this device has of theirs already, then its own branches: the commits it says it has.
     const mine = await repo.refs(...specs.map((s) => s.to), 'refs/heads/');
     const have = [...new Set(mine.map((r) => r.oid))].slice(0, MAX_HAVES);
     stream.write(frame({ want: specs.map((s) => s.from), have }));
-    const reader = new Reader(stream, quiet);
     const said = (await reader.frame()) as { refs?: unknown; size?: unknown; error?: unknown };
     if (typeof said.error === 'string') return { ok: false, said: `the other device said: ${said.error}` };
     const size = typeof said.size === 'number' && Number.isSafeInteger(said.size) && said.size >= 0 ? said.size : -1;

@@ -45,6 +45,7 @@ export interface NavigationApp {
   newFolder(parent?: string): void;
   addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
   rename(path: string): void;
+  renameInPlace(path: string, name: string): Promise<string | null>;
   remove(path: string): void;
   move(path: string, folder: string): void;
   order(folder: string): string[] | null;
@@ -133,6 +134,7 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
     newFolder: (parent) => app.newFolder(parent),
     addFiles: (folder, files, paths) => app.addFiles(folder, files, paths),
     rename: (path) => app.rename(path),
+    renameInPlace: (path, name) => app.renameInPlace(path, name),
     remove: (path) => app.remove(path),
     move: (path, folder) => app.move(path, folder),
     order: (folder) => app.order(folder),

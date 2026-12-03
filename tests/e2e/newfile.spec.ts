@@ -183,6 +183,59 @@ test('renaming a document changes its title, and its filename with it or apart',
   await expect(page.getByTestId(`file:runs/kept-${stamp}.md`)).toContainText(`Final ${stamp}`);
 });
 
+test('a double-click names a file in its row: a document its title, its filename following where it followed; another file its name (0310)', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const make = async (path: string, content: string) => expect((await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content }),
+  })).status).toBe(201);
+  const follows = `runs/quick-${stamp}.md`;
+  const apart = `runs/apart-${stamp}.md`;
+  const plain = `runs/plain-${stamp}.txt`;
+  await make(follows, `---\ntitle: Quick ${stamp}\n---\n\nBody.\n`);
+  await make(apart, `---\ntitle: Elsewhere ${stamp}\n---\n\nBody.\n`);
+  await make(plain, 'plain\n');
+  await openApp(page);
+  const field = page.getByTestId('tree-naming');
+
+  // Its title, all of it selected; Escape lets it go.
+  await page.getByTestId(`file:${follows}`).dblclick();
+  await expect(field).toHaveValue(`Quick ${stamp}`);
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Nothing');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  await expect(page.getByTestId(`file:${follows}`)).toContainText(`Quick ${stamp}`);
+
+  // No title: said, and the field stays open. A title: the filename made from the old one follows it.
+  await page.getByTestId(`file:${follows}`).dblclick();
+  await field.fill('');
+  await field.press('Enter');
+  await expect(page.getByText('A document needs a title.')).toBeVisible();
+  await expect(field).toBeFocused();
+  await field.fill(`Quicker ${stamp}`);
+  await field.press('Enter');
+  const to = `runs/quicker-${stamp}.md`;
+  await expect(page.getByTestId(`file:${to}`)).toContainText(`Quicker ${stamp}`);
+  await expect(page.locator(`[role="treeitem"][data-path="${to}"]`)).toBeFocused();
+  expect(withoutId(readFileSync(join(E2E.dir, to), 'utf8'))).toBe(`---\ntitle: Quicker ${stamp}\n---\n\nBody.\n`);
+
+  // A filename apart from its title stays; leaving the field keeps what was typed.
+  await page.getByTestId(`file:${apart}`).dblclick();
+  await field.fill(`Here ${stamp}`);
+  await page.getByTestId(`file:${to}`).click();
+  await expect(page.getByTestId(`file:${apart}`)).toContainText(`Here ${stamp}`);
+
+  // Another file: its name, in its folder.
+  await page.getByTestId(`file:${plain}`).dblclick();
+  await expect(field).toHaveValue(`plain-${stamp}.txt`);
+  await field.fill(`kept-${stamp}.txt`);
+  await field.press('Enter');
+  await expect(page.getByTestId(`file:runs/kept-${stamp}.txt`)).toBeVisible();
+  expect(existsSync(join(E2E.dir, plain))).toBe(false);
+});
+
 test('the sidebar shows the workspace name, makes folders, and opens the menu', async ({ page }) => {
   await openApp(page);
   await expect(page.getByTestId('workspace-name')).toHaveText('kuraa-e2e-workspace');

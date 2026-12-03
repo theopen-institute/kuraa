@@ -401,6 +401,12 @@ export interface NavigationContext extends FeatureClientContext {
   addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
+  /**
+   * Name a file as typed in its row (0310: a double-click): a document's title, its filename following it where it
+   * followed it before; any other file's name, its folder kept. Its path then (the same if only its title changed, or
+   * nothing did); null where it cannot be (no title, a name taken), the core having said why. @since 4.1
+   */
+  renameInPlace(path: string, name: string): Promise<string | null>;
   /** Delete a file, once the person says so. */
   remove(path: string): void;
   /** Move a file or folder into a folder ('' for the top). */
@@ -1079,10 +1085,10 @@ export interface FeatureEditorContext extends FeatureClientContext {
   redraw(): void;
   /**
    * Follow a link from this document, by its address as written, as ⌘-click on it does: a feature's (`openLink`), else
-   * the core's (a web address, a file). Absent where nothing is followed from (a past version). @since 4.0
+   * the core's (a web address, a file). Absent where nothing is followed from (a past version). @since 4.2
    */
   openLink?(href: string): void;
-  /** What the document's format offers by name (⌘K's `editLink`, …), to be done in its editor: none for a past version. @since 4.0 */
+  /** What the document's format offers by name (⌘K's `editLink`, …), to be done in its editor: none for a past version. @since 4.2 */
   format: FormatCommands;
 }
 
@@ -1135,19 +1141,19 @@ export interface FeatureEditor {
   /**
    * Drawn over this document's editor, at its top right, each editor its own (find's bar: 0313): an element of its
    * own there, all of it the feature's, empty until it has something to show; hidden while the Source view is shown.
-   * Given once the editor is ready; returns how to stop, called as the editor goes. @since 4.0
+   * Given once the editor is ready; returns how to stop, called as the editor goes. @since 4.2
    */
   over?(element: HTMLElement, view: EditorView): () => void;
   /**
    * What it shows beside the cursor (0250: the link the cursor is in, where it goes, Open and Edit), drawn by the core
    * under the line, or over it where the selection's actions are under it; one at a time, the first feature's to offer
-   * one. Asked as the selection moves, only while the editor has the focus and the document may be changed. @since 4.0
+   * one. Asked as the selection moves, only while the editor has the focus and the document may be changed. @since 4.2
    */
   atCursor?(view: EditorView): FeatureAtCursor | null;
   destroy?(): void;
 }
 
-/** What a feature shows beside the cursor (`FeatureEditor.atCursor`): a few words, then what can be done. @since 4.0 */
+/** What a feature shows beside the cursor (`FeatureEditor.atCursor`): a few words, then what can be done. @since 4.2 */
 export interface FeatureAtCursor {
   /** The place in the document it is beside. */
   pos: number;

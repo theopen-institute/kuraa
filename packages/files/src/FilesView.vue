@@ -558,6 +558,51 @@ function onTreeKey(e: KeyboardEvent) {
   }
 }
 
+// Named in its row (0310): a file's row double-clicked takes what is typed as its name (a document's title), Enter or
+// leaving the field to keep it, Escape to let it go. Enter on a name that cannot be (none, one taken) keeps the field
+// open, the core having said why; leaving it lets it go.
+const naming = ref<string | null>(null);
+function startNaming(path: string) {
+  if (!files.value.some((f) => f.path === path)) return;
+  chosen.value = new Set();
+  focusWhenShown = null;
+  naming.value = path;
+}
+/** A row to give the focus to once the tree draws it (a file just named, under its new path). */
+let focusWhenShown: string | null = null;
+/** A name being kept: the field left meanwhile (its row gone under its old path) keeps it once, not twice. */
+let ending = false;
+async function endNaming(path: string, typed: string | null, done: 'enter' | 'leave'): Promise<boolean> {
+  if (naming.value !== path || ending) return true;
+  ending = true;
+  let now: string | null;
+  try {
+    now = typed === null ? path : await ctx.renameInPlace(path, typed);
+  } finally {
+    ending = false;
+  }
+  if (now === null && done === 'enter') return false;
+  if (naming.value !== path) return true;
+  naming.value = null;
+  // From the keyboard, the keys go on in the tree, on the row as it is named now.
+  if (done === 'enter' || typed === null) {
+    const to = now ?? path;
+    if (lastFocused.value === path) lastFocused.value = to;
+    if (rowEl(to)) void focusRow(to);
+    else focusWhenShown = to;
+  }
+  return true;
+}
+watch(changes, async () => {
+  const path = focusWhenShown;
+  if (!path) return;
+  await nextTick();
+  if (rowEl(path)) {
+    focusWhenShown = null;
+    void focusRow(path);
+  }
+});
+
 /** The space below the files: right-click (or, with no files, Shift+F10) for a new file or folder at the top level. */
 function onSpaceKey(e: KeyboardEvent) {
   if ((e.key === 'F10' && e.shiftKey) || e.key === 'Enter' || e.key === ' ') {
@@ -596,6 +641,9 @@ provide(TREE, {
   folderMarks: computed(() => new Map(folders.value.map((m) => [m.path.replace(/\/$/, ''), m]))),
   contextMenu,
   attachRow,
+  naming,
+  startNaming,
+  endNaming,
 });
 
 revealFolderOf(selected.value);
@@ -664,6 +712,11 @@ revealFolderOf(selected.value);
 .tree-fold:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
 .tree-file.untyped > .tree-row { color: var(--muted); }
 .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A name typed in its row (0310): where the name was, as tall as the row. */
+.tree-naming {
+  flex: 1; min-width: 0; margin: -2px 0; padding: 1px 4px; font: inherit; font-weight: normal; color: var(--text);
+  background: var(--bg); border: 1px solid var(--accent); border-radius: var(--r-2); outline: none; cursor: text;
+}
 .tree-file.untitled .tree-name { color: var(--muted); font-style: italic; }
 .tree-dir-row { position: relative; }
 .tree-dir.drop-target > .tree-dir-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }

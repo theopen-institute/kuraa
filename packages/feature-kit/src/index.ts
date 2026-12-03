@@ -55,9 +55,11 @@ export const FEATURE_API_VERSION = 4;
  * The feature contract's minor version (FEATURE_API_VERSION is its major). 4.0 (0298): `CoreHost.pdfLinks`,
  * `references` and `devices` out, into the features' own contracts; what was 3.1 to 3.3 is in it (`devices.pages`
  * and `edit`, 0252; `systemSpeech()`, 0254; a dropped folder's files at their paths, `NavigationContext.addFiles`'s
- * `paths`, 0301); a feature's `acknowledges`; `FeatureEditor.over`.
+ * `paths`, 0301); a feature's `acknowledges`. 4.1: a file named in its row (`NavigationContext.renameInPlace`, 0310).
+ * 4.2: find's and the link bubble's (0313, 0314): `FeatureEditor.over` and `atCursor`, `FeatureEditorContext.openLink` and
+ * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor.
  */
-export const FEATURE_API_MINOR = 0;
+export const FEATURE_API_MINOR = 2;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

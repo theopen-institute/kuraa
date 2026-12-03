@@ -597,6 +597,15 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 }
 @media (pointer: coarse) {
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, select { font-size: 16px !important; }
+  /* A menu's items a finger's height (0309), as Apple and Google ask: 44px. */
+  .context-menu button { min-height: 44px; font-size: var(--fs-15); }
+  .context-menu .context-divider { margin: 6px; }
+}
+/* What opens a menu on a long press (0309): the system shows no callout of its own (a link's preview) there, and the
+   press selects none of its words. A set's row holds fields, which must stay editable: the callout alone. */
+@media (hover: none) {
+  .tree-file, .tree-dir-row, .tree-space, .tab, .new-main { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .set-row { -webkit-touch-callout: none; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */

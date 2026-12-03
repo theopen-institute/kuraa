@@ -17,7 +17,7 @@ What it lacked was a place to draw. A feature's panel is the page's, beside the 
 bar is per editor, over its top right: a document beside another, or one of a folder's written in as one text (0148),
 finds in itself.
 
-## What the feature contract gains (feature 4.0, unreleased)
+## What the feature contract gains (feature 4.2, unreleased)
 
 - **`FeatureEditor.over(element, view)`**: an element of the feature's own over this document's editor, at its top
   right, each editor its own; empty until the feature puts something there. Given once the editor is ready; the

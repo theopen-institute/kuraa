@@ -3,7 +3,7 @@
 // host's own tests ask of it under Node, these ask of it under Bare, where a difference of the runtime's would show.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,13 +11,15 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { Transform } from 'prosemirror-transform';
-import { libgit, libgitPath } from '@kuraa/git-native';
+import { libgit } from '@kuraa/git-native';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa/host';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BUNDLE = join(HERE, '..', 'dist', 'host.bundle');
+/** The phone app's host: the hub (src/phone.ts). */
+const PHONE = join(HERE, '..', 'dist', 'phone.bundle');
 /** Bare's runtime for this computer (bare-runtime), started as it is, not through its launcher. */
 const BARE = (createRequire(import.meta.url)('bare-runtime') as () => string)();
 /** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long). */
@@ -53,14 +55,32 @@ interface BareHost {
   token: string;
   dir: string;
   output: () => string;
+  /** Ended, as an app's worklet is when iOS ends the app. */
+  stop: () => Promise<void>;
 }
 
-/** The host under Bare, its settings as an app passes them (NAME=value); once it says where it serves. */
-function startBare(settings: Record<string, string>, ms = 30_000): Promise<BareHost> {
+/** A process ended: asked, then made to if it does not within 3 s. */
+async function end(p: ChildProcess): Promise<void> {
+  if (p.exitCode !== null || p.signalCode !== null) return;
+  p.kill('SIGTERM');
+  await new Promise<void>((r) => {
+    const t = setTimeout(() => {
+      p.kill('SIGKILL');
+      r();
+    }, 3000);
+    p.once('exit', () => {
+      clearTimeout(t);
+      r();
+    });
+  });
+}
+
+/** The host under Bare (or another of its bundles), its settings as an app passes them (NAME=value); once it says where it serves. */
+function startBare(settings: Record<string, string>, ms = 30_000, bundle = BUNDLE): Promise<BareHost> {
   const home = temp('kuraa-bare-');
   const dir = settings.KURAA_HOST_DIR ?? join(home, 'workspace');
-  const all = { KURAA_HOST_DIR: dir, KURAA_PERSON: join(home, 'person.json'), KURAA_GIT: 'libgit2-alone', KURAA_GIT_NATIVE: libgitPath()!, KURAA_HOST_TIMINGS: JSON.stringify(FAST), ...settings };
-  const child = spawn(BARE, [BUNDLE, ...Object.entries(all).map(([k, v]) => `${k}=${v}`)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home } });
+  const all = { ...(bundle === BUNDLE ? { KURAA_HOST_DIR: dir } : {}), KURAA_PERSON: join(home, 'person.json'), KURAA_GIT: 'libgit2-alone', KURAA_HOST_TIMINGS: JSON.stringify(FAST), ...settings };
+  const child = spawn(BARE, [bundle, ...Object.entries(all).map(([k, v]) => `${k}=${v}`)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home } });
   running.push(child);
   let out = '';
   child.stdout!.on('data', (b: Buffer) => (out += b.toString()));
@@ -71,7 +91,7 @@ function startBare(settings: Record<string, string>, ms = 30_000): Promise<BareH
       const ready = /^KURAA_READY (\S+) (\S+)$/m.exec(out);
       if (ready) {
         clearTimeout(timer);
-        return resolve({ url: ready[1]!, token: ready[2]!, dir, output: () => out });
+        return resolve({ url: ready[1]!, token: ready[2]!, dir, output: () => out, stop: () => end(child) });
       }
       if (/KURAA_FAILED/.test(out)) {
         clearTimeout(timer);
@@ -98,19 +118,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
   }, 120_000);
   afterEach(async () => {
     for (const c of clients.splice(0)) c.destroy();
-    for (const p of running.splice(0)) {
-      p.kill('SIGTERM');
-      await new Promise<void>((r) => {
-        const t = setTimeout(() => {
-          p.kill('SIGKILL');
-          r();
-        }, 3000);
-        p.once('exit', () => {
-          clearTimeout(t);
-          r();
-        });
-      });
-    }
+    for (const p of running.splice(0)) await end(p);
     for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
   });
   afterAll(() => {
@@ -144,6 +152,45 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     c.write(new Transform(c.read()).insert(at, pandocMarkdown.schema.text('Typed live. ')).doc);
     await until(() => readFileSync(join(h.dir, 'notes.md'), 'utf8'), (t) => t.includes('Typed live. Written'), 15_000, 'the edit in the file');
     await until(() => git(h.dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Edit notes.md'), 15_000, 'the edit committed');
+  });
+
+  it('serves as the phone app’s hub: a workspace made, edited live through the hub, found again once the app’s folders move (0275)', async () => {
+    // An app's container, as iOS gives it: its own folder (Application Support) and its Documents.
+    const container = (at: string) => ({ KURAA_APP_DIR: join(at, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(at, 'Documents') });
+    const home = temp('kuraa-phone-');
+    const first = join(home, 'container-1');
+    const h = await startBare({ ...container(first), KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);
+    expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
+    const listed = async (x: BareHost) => ((await (await api(x, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string; error?: string }[] }).workspaces;
+    const [ws] = await listed(h);
+    expect(ws!.path.startsWith(join(first, 'Documents'))).toBe(true);
+
+    // Through the hub, as the app's page asks: its API, and its WebSocket tunnelled to the workspace's host.
+    const w = { url: `${h.url}/w/${ws!.id}`, token: h.token };
+    expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);
+    const { room } = (await (await api(w, '/api/rooms?path=notes.md')).json()) as { room: string };
+    const c = connectHeadless({ url: `${w.url.replace(/^http/, 'ws')}/collab`, room, token: h.token, user: { name: 'Ada', email: 'ada@example.org', color: '#d33' }, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    let at = -1;
+    c.read().descendants((n, p) => {
+      if (at < 0 && n.isTextblock && n.textContent.startsWith('Written')) at = p + 1;
+      return at < 0;
+    });
+    c.write(new Transform(c.read()).insert(at, pandocMarkdown.schema.text('Typed live. ')).doc);
+    await until(() => git(ws!.path, 'log', '-1', '--format=%s'), (s) => s.startsWith('Edit notes.md'), 15_000, 'the edit committed');
+    c.destroy();
+    await h.stop();
+
+    // The app updated: a new container, its files carried over.
+    const second = join(home, 'container-2');
+    renameSync(first, second);
+    const again = await startBare({ ...container(second), KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);
+    const [found] = await listed(again);
+    expect(found).toMatchObject({ id: ws!.id, path: join(second, 'Documents', ws!.path.slice(join(first, 'Documents').length + 1)) });
+    expect(found!.error).toBeUndefined();
+    // Asked while the workspace is still opening, as the app's page does as it starts: held, then passed on.
+    expect(await (await api({ url: `${again.url}/w/${ws!.id}`, token: again.token }, '/api/files?path=notes.md')).text()).toContain('Typed live. Written on the phone.');
   });
 
   describe('with a host under Node', () => {

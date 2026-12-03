@@ -177,6 +177,41 @@ test('each place as it was left: shown again by its tab, by Back, and after a re
   await expect.poll(scrolled).toBe(1200);
 });
 
+test('a tab clicked shows its document with the focus in it and the text selected as it was left; arrowed to, the focus stays on the tabs', async ({ page }) => {
+  const folder = `panes-selection-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const pane = page.getByTestId('pane').first();
+  const selected = () => page.evaluate(() => window.getSelection()?.toString() ?? '');
+  const tabFocused = () => page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab');
+
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  const para = pane.getByTestId('editor').getByText('We came by sea.');
+  await para.click();
+  // The paragraph selected whole (the editor follows the page's selection), the same in every engine.
+  await para.evaluate((p) => window.getSelection()?.selectAllChildren(p));
+  await expect.poll(selected).toBe('We came by sea.');
+  await page.getByTestId(`file:${folder}/b.md`).click({ modifiers: ['ControlOrMeta'] });
+  await expect(pane.locator('h1.doc-title')).toHaveText('Boats');
+  await page.getByTestId(`tab:${folder}/a.md`).click();
+  await expect(pane.locator('h1.doc-title')).toHaveText('Arrival');
+  await expect.poll(selected).toBe('We came by sea.');
+  // Still selected for what is typed next: it takes the selection's place.
+  await page.keyboard.type('We flew.');
+  await expect(pane.getByTestId('editor')).toContainText('We flew.');
+  await expect(pane.getByTestId('editor')).not.toContainText('We came by sea.');
+
+  // Gone through by the keyboard (the tabs' arrows), the focus stays on the tabs.
+  await page.getByTestId(`tab:${folder}/a.md`).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(pane.locator('h1.doc-title')).toHaveText('Boats');
+  await page.keyboard.press('ArrowLeft');
+  await expect(pane.locator('h1.doc-title')).toHaveText('Arrival');
+  await page.waitForTimeout(500);
+  expect(await tabFocused()).toBe(true);
+});
+
 test('tabs and files dragged into a pane or to a new pane beside; dividers dragged; all as it was after a reload; a deleted file gone back from', async ({ page }) => {
   const folder = `panes-drag-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);

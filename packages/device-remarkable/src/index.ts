@@ -22,18 +22,26 @@ import { readFileSync } from 'node:fs';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { platform } from 'node:os';
 import { join } from 'node:path';
-import { auth, AuthError, register, RegisterError, remarkable, ResponseError, type RemarkableOptions } from 'rmapi-js';
+import {
+  Client, ConnectCodeError, DeviceToken, OtherDeviceError, ResponseError, SessionToken, SignedOutError, TimedOutError, TokenError, TransportError,
+  UnansweredError, UnauthorizedError, type ClientOptions, type FetchFunction, type Platform,
+} from 'rmapi-js/lazy';
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa/run-kit';
+import { clientCloud, clientWriter } from './cloud.js';
 import { withComments } from './comments.js';
-import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
+import { loadCore } from './core.js';
+import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
 
 export { DPI, hexOf, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { blankPage, drawnPage, typedText } from './pages.js';
-export { blankScene, editedPage, KURAA_AUTHOR, pageForm } from './edit.js';
-export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
+export { authorsOf, blankScene, editedPage, KURAA_AUTHOR, orderedRuns, pageForm } from './edit.js';
+export { KuraaFolder, TOP, LIMITS, joined, pagesOf, type Limits } from './folder.js';
+export { clientCloud, clientWriter, type Cloud, type PageWriter } from './cloud.js';
+export { Scene, key, textUnits } from './scene.js';
+export { corePath, loadCore } from './core.js';
 export { drawable, withComments } from './comments.js';
 export { ORIGIN_KEY, originOf, withOrigin } from './origin.js';
 export { lineText, placeInk } from './place.js';
@@ -50,8 +58,10 @@ export interface DeviceOptions extends RemarkableHosts {
   limits?: Limits;
   /** A stroke's units to the inch (ink.ts): a Paper Pro's, unless said. */
   dpi?: number;
-  /** How long a session is used before another is asked for (they expire; a day, as reMarkable's are now). */
-  sessionMs?: number;
+  /** What requests go through (the global `fetch`, unless a test's cloud). */
+  fetch?: FetchFunction;
+  /** What opens the socket that tells of syncs (the library's own, unless a test's cloud). */
+  connect?: Platform['connect'];
 }
 
 /** A one-time code as my.remarkable.com shows it: eight letters. */
@@ -88,17 +98,35 @@ function accountOf(session: string): DeviceAccount {
   };
 }
 
-/** A failure said in words: rmapi-js's own errors name status codes. */
+/** How many of the PDFs sent are read at once to learn where each came from (a first listing; each a whole file). */
+const ORIGIN_READS = 8;
+
+/** A request the library gave up on, its time limit passed with no answer: a TransportError, a TimeoutError its cause. */
+function gaveUp(e: unknown): boolean {
+  for (let c: unknown = e, i = 0; c instanceof Error && i < 5; c = c.cause, i++) if (c.name === 'TimeoutError') return true;
+  return false;
+}
+
+/** A failure said in words: rmapi-js's own errors are classes, and name status codes. */
 function inWords(e: unknown, what: string): Error {
   const m = e instanceof Error ? e.message : String(e);
-  if (e instanceof AuthError || (e instanceof ResponseError && (e.status === 401 || e.status === 403)) || /\b(401|403)\b/.test(m)) return new Error(`reMarkable no longer accepts this pairing (${what}). Remove it, and pair again with a new code.`, { cause: e });
-  if (/fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(m)) return new Error(`reMarkable’s cloud could not be reached (${what}). Check the connection to the internet.`, { cause: e });
+  if (e instanceof UnauthorizedError || e instanceof TokenError || e instanceof OtherDeviceError || e instanceof SignedOutError || (e instanceof ResponseError && e.status === 403)) {
+    return new Error(`reMarkable no longer accepts this pairing (${what}). Remove it, and pair again with a new code.`, { cause: e });
+  }
+  if (e instanceof TimedOutError || e instanceof UnansweredError || gaveUp(e)) return new Error(`reMarkable’s cloud did not answer (${what}). Try again in a while.`, { cause: e });
+  if (e instanceof TransportError || /fetch failed|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT/i.test(m)) return new Error(`reMarkable’s cloud could not be reached (${what}). Check the connection to the internet.`, { cause: e });
   return e instanceof Error ? e : new Error(m);
 }
 
 export function remarkableDevice(o: DeviceOptions = {}): Device {
   const { authHost, rawHost, uploadHost } = o;
-  const sessionMs = o.sessionMs ?? 60 * 60_000;
+  const limits = o.limits ?? LIMITS;
+  /** What every client and request of the component is made with. */
+  const options = (): ClientOptions => ({
+    ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}),
+    ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.connect ? { connect: o.connect } : {}),
+    requestTimeoutMs: limits.requestMs, maxTransientRetries: limits.retries, concurrency: limits.concurrency,
+  });
   return {
     id: 'remarkable',
     label: 'reMarkable',
@@ -116,63 +144,70 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
     async pair(secret: string, _ctx: DeviceContext) {
       const code = secret.trim().toLowerCase();
       if (!CODE.test(code)) throw new Error(`A one-time code is eight letters, as ${CONNECT_AT} shows it.`);
-      let token: string;
+      await loadCore();
+      let device: DeviceToken;
       try {
-        token = await register(code, { deviceDesc: deviceDesc(), ...(authHost ? { authHost } : {}) });
+        device = await DeviceToken.register(code, { ...options(), description: deviceDesc() });
       } catch (e) {
-        if (e instanceof RegisterError) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
+        if (e instanceof ConnectCodeError || (e instanceof ResponseError && e.status === 400)) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
         throw inWords(e, 'when pairing');
       }
-      let session: string;
+      let session: SessionToken;
       try {
-        session = await auth(token, authHost ? { authHost } : {});
+        session = await SessionToken.fetch(device, options());
       } catch (e) {
         throw inWords(e, 'when pairing');
       }
-      return { credential: token, account: accountOf(session) };
+      return { credential: device.toString(), account: accountOf(session.toString()) };
     },
 
     open(credential: string, ctx: DeviceContext): DeviceConnection {
-      let made: { at: number; api: Promise<Remarkable> } | null = null;
-      /** A session, asked for again once it is old (they expire). */
-      // rmapi-js's copy of the library's small files (each by its hash), kept in the component's own folder on this
+      // One client for the connection: it asks for a session when a call first needs one, and again as each expires.
+      let made: Client | null = null;
+      // The library's copy of the library's small files (each by its hash), kept in the component's own folder on this
       // computer: listing a library of hundreds of items reads every one the first time (most of a minute on the
-      // spike's), and after that only what changed, across restarts too. Documents' own files are not kept.
+      // spike's), and after that only what changed, across restarts too. Documents' own files are not kept. A copy an
+      // earlier version of the library wrote is not read (`loadCache` says so), and written again.
       const cacheFile = join(ctx.cacheDir, 'cloud.json');
       let kept: string | undefined;
       try {
         kept = readFileSync(cacheFile, 'utf8');
       } catch { /* none yet */ }
+      const client = async (): Promise<Client> => {
+        if (made) return made;
+        await loadCore();
+        let c: Client;
+        try {
+          c = new Client(DeviceToken.parse(credential), options());
+        } catch (e) {
+          throw inWords(e, 'when signing in');
+        }
+        if (kept) {
+          try {
+            c.raw().loadCache(kept);
+          } catch { /* read nothing of it: listed from nothing */ }
+          kept = undefined;
+        }
+        return (made = c);
+      };
       const keep = async () => {
         try {
-          const a = await made?.api;
-          if (!a) return;
+          const c = made;
+          if (!c) return;
           // Only what the library still holds: given a while (it may read what it lacks), not waited on past it.
           let timer: ReturnType<typeof setTimeout> | undefined;
-          await Promise.race([a.pruneCache().catch(() => undefined), new Promise((r) => (timer = setTimeout(r, 20_000)))]);
+          await Promise.race([c.pruneCache().catch(() => undefined), new Promise((r) => (timer = setTimeout(r, 20_000)))]);
           clearTimeout(timer);
           // It names the person's documents: readable only by them, as their pairing is.
-          await writeFile(cacheFile, a.dumpCache(), { mode: 0o600 });
+          await writeFile(cacheFile, c.raw().dumpCache(), { mode: 0o600 });
           await chmod(cacheFile, 0o600);
         } catch (e) {
           ctx.log(`reMarkable: could not keep the copy of the library's list: ${(e as Error).message}`);
         }
       };
-      const api = (): Promise<Remarkable> => {
-        if (!made || Date.now() - made.at > sessionMs) {
-          const opts: RemarkableOptions = { ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}), maxCachedBytes: 256 * 1024, ...(kept ? { cache: kept } : {}) };
-          kept = undefined;
-          const p = remarkable(credential, opts).catch((e: unknown) => {
-            made = null;
-            throw inWords(e, 'when signing in');
-          });
-          made = { at: Date.now(), api: p };
-        }
-        return made.api;
-      };
       // Documents found anywhere (0251: a PDF linked, wherever the person keeps it), whose file and marks may be read.
       const found = new Set<string>();
-      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi, found);
+      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log), ctx.cacheDir, limits, o.dpi, found);
       const stops = new Set<() => void>();
       // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
       // in the component's own folder on this computer across restarts.
@@ -230,9 +265,12 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               const known = await knownOrigins();
               let read = false;
               const out = [];
+              // The files of those not known yet, read several at once (a first listing: each a round trip; a whole PDF
+              // each, so not all at once). A file that could not be read now is read again next time.
+              const unknown = docs.filter((d) => !known.has(d.id) && d.format === 'pdf');
+              const fresh = new Map(await pool(unknown, ORIGIN_READS, async (d) => [d.id, await f.fileOf(d).then(originOf, () => undefined)] as const));
               for (const d of docs) {
-                // A file that could not be read now is read again next time.
-                const origin = known.has(d.id) ? known.get(d.id)! : d.format === 'pdf' ? await f.fileOf(d).then(originOf, () => undefined) : null;
+                const origin = known.has(d.id) ? known.get(d.id)! : d.format === 'pdf' ? fresh.get(d.id) : null;
                 if (origin !== undefined && !known.has(d.id)) {
                   known.set(d.id, origin);
                   read = true;
@@ -347,7 +385,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
           },
           async edit(id, edits) {
             try {
-              return await (await folder()).edit(id, edits, await api());
+              return await (await folder()).edit(id, edits, clientWriter(await client()));
             } catch (e) {
               throw inWords(e, 'when writing to the document');
             } finally {
@@ -357,20 +395,22 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         },
         changes(onChange) {
           // reMarkable tells, over a websocket, of each device that finished syncing; this computer's own syncs are not
-          // news. Made again when it drops, waiting longer each time (at most five minutes).
+          // news. The library opens the socket again when it drops, and says so (`reconnected`: a sync may have been
+          // missed, so taken as one). Where it gives up (a pairing refused), tried again later, waiting longer each time
+          // (at most five minutes).
           let stopped = false;
           let wait = 5_000;
-          let it: AsyncGenerator<unknown> | null = null;
+          let notes: AsyncDisposable | null = null;
           const run = async () => {
             while (!stopped) {
               try {
-                const a = await api();
-                it = a.listen() as AsyncGenerator<unknown>;
-                wait = 5_000;
-                for await (const ev of it) {
+                const c = await client();
+                const n = c.notifications();
+                notes = n;
+                for await (const note of n) {
                   if (stopped) break;
-                  const source = (ev as { attributes?: { sourceDeviceID?: string } }).attributes?.sourceDeviceID;
-                  if (source !== a.deviceId) onChange();
+                  wait = 5_000;
+                  if (note.kind === 'reconnected' || !note.event.isFrom(c.deviceId)) onChange();
                 }
               } catch (e) {
                 if (!stopped) ctx.log(`reMarkable: the news of syncs dropped: ${(e as Error).message}`);
@@ -383,7 +423,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
           void run();
           const stop = () => {
             stopped = true;
-            void it?.return?.(undefined);
+            if (notes) void Promise.resolve(notes[Symbol.asyncDispose]()).catch(() => undefined);
           };
           stops.add(stop);
           return () => {

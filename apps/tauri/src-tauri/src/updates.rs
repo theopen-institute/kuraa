@@ -530,9 +530,9 @@ mod tests {
 
     #[test]
     fn code_is_taken_only_for_this_shell_on_this_platform() {
-        let entry = json!({ "shell": "this-shell", "manifest": "https://x/m.json", "signature": "sig", "archive": "https://x/a.tar.gz" });
+        let entry = json!({ "shell": "this-shell", "manifest": "https://x/m.json", "signature": "sig", "archive": "https://x/a.tar.br" });
         let release = json!({ "version": "1.0.1", "code": { platform_key(): entry } });
-        assert_eq!(code_for(&release, "this-shell"), Some(("https://x/m.json".into(), "sig".into(), "https://x/a.tar.gz".into())));
+        assert_eq!(code_for(&release, "this-shell"), Some(("https://x/m.json".into(), "sig".into(), "https://x/a.tar.br".into())));
         assert_eq!(code_for(&release, "another-shell"), None);
         assert_eq!(code_for(&json!({ "version": "1.0.1", "code": { "plan9-mips": entry } }), "this-shell"), None);
         assert_eq!(code_for(&json!({ "version": "1.0.1" }), "this-shell"), None);

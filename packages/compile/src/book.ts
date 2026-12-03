@@ -11,7 +11,7 @@
 // folder may give its documents no titles: they run on, a separator between.
 // A folder with text of its own (0147) is headed by its text's title, its text
 // first under it, its own headings one level down.
-import { byShownName, inOrder, type FolderTexts } from '@kuraa/files/contract';
+import { arranged, byShownName, draftNames, type FolderTexts } from '@kuraa/files/contract';
 
 /** A file in the workspace as the tree knows it. */
 export interface CompileEntry {
@@ -67,10 +67,14 @@ export function bookItems(folder: string, entries: readonly CompileEntry[], orde
       if (titleOf.get(text.path)) textTitles.set(dir, titleOf.get(text.path)!);
     }
     const own: BookItem[] = text && text.book && !left(text.path) ? [{ kind: 'document', path: text.path, level, text: true }] : [];
-    // In the order the tree shows them (its contract, 0146): folders by name, then files by title; then as arranged.
+    // In the order the tree shows them (its contract, 0146): drafts, folders by name, then files by title; then as arranged.
     files.sort(byShownName);
-    const byName = [...[...folders].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, folder: true, book: false })), ...files.map((f) => ({ name: nameOf(f.path), folder: false, book: !!f.book }))];
-    const shown = inOrder(byName, orders.get(dir));
+    const shown = arranged(
+      [...folders].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, folder: true, book: false })),
+      files.map((f) => ({ name: nameOf(f.path), folder: false, book: !!f.book })),
+      draftNames(files),
+      orders.get(dir),
+    );
     return [...own, ...shown.flatMap((c): BookItem[] => {
       const path = prefix + c.name;
       if (left(path) || (c.folder && (c.name === '.kuraa' || c.name === '.git'))) return [];

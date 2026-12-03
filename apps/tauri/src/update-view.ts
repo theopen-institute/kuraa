@@ -1,7 +1,7 @@
 // What the updates window shows (update-window.ts), from how updating stands
 // (updates.ts): a pure function, so the words and the bar are worked out in one
 // place, tested without Electron, and the window's page only draws them.
-import { releaseNotesHtml } from '@kuraa/client/release-notes';
+import { releaseNotesHtml } from './release-notes.js';
 import { D } from './strings.js';
 
 /** How far a download has come (electron-updater's ProgressInfo). */

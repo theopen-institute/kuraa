@@ -71,7 +71,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
     rename the typechecker covers.
   - **No test run before a merge as a matter of course**, nor on merge-to-main's exit 2 or 3 unless
     a real question is left; not `pnpm test`, nor the branch's whole reach again.
-- **The whole suite is CI's, and it is obligatory there**: Check, Tauri and Browsers run every test
+- **The whole suite is CI's, and it is obligatory there**: the `CI:` workflows (Check, Tauri, Browsers) run every test
   on each push to `main` (and each pull request), and `pnpm release` releases only a commit on which
   all three passed. A change whose reach can't be told (the lockfile, a `package.json`'s
   dependencies, a tsconfig, the test configs, the specs' shared setup) is left to it too, unless
@@ -81,8 +81,9 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   while `main` is red on GitHub. A failure there is fixed by the chat making a release (`pnpm
   release` refuses a commit that failed) or by one the user asks to look at CI, on a branch of its
   own, merged like any other (`gh run list --branch main` shows how the last pushes went). A release
-  candidate that failed is fixed without what `main` has had since: `pnpm release --fix <version>
-  --at <commit>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)).
+  goes out from its candidate branch, tested there and fixed there without what `main` has had since:
+  `pnpm release --candidate <version>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md),
+  [0272](docs/decisions/0272-every-release-from-its-candidate.md)).
 
 ## Where things are said
 

@@ -297,8 +297,9 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
 .chunk-output, .code-node-header { cursor: default; }
-/* The column (0274): so many characters of the document's face, its margins growing with the pane; a theme's width in rem (1.1) where it gives one. */
-.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh; }
+/* The column (0274): so many characters of the document's face, its margins growing with the pane; a theme's width in rem (1.1) where it gives one.
+   Its top clear of what floats over it (the tab's ‹ › and the ⋯, 8px down and 26px tall): the title well below them. */
+.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-48) var(--sp-32) 30vh; }
 .past-version .toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.

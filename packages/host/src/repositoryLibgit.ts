@@ -117,7 +117,9 @@ function under(name: string, prefixes: string[]): boolean {
  * by git's protocol and serves it. libgit2 alone, as on a phone (0260), does neither: only packs of Kuraa's own.
  */
 export function hasGitProgram(repo: Repository): boolean {
-  return !(repo instanceof LibgitRepository) || repo.program !== null;
+  // libgit2's, here or on its thread (repositoryThreaded.ts), says whether it has one beside it; the program's is it.
+  const program = (repo as { program?: unknown }).program;
+  return program === undefined || program !== null;
 }
 
 export class LibgitRepository implements Repository {
@@ -1219,8 +1221,12 @@ export class LibgitRepository implements Repository {
   }
 
   async commitAll(message: string): Promise<void> {
+    // What changed, as status says (its index of times and sizes spares reading each file), staged by name: the whole
+    // workspace staged as `.` read every file of it and asked JavaScript of each (230 ms for 3,000, where git's add -A
+    // took 36: 0266).
+    const changed = [...new Set((await this.status()).map((s) => s.path))];
     const { index } = await this.index();
-    this.stageInto(index, ['.']);
+    if (changed.length) this.stageInto(index, changed);
     this.locked(() => index.write());
     const head = await this.head();
     const tree = index.writeTree();

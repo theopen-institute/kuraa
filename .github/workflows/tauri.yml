@@ -1,5 +1,6 @@
 # The desktop app (apps/tauri, decisions 0127 and 0140), on every push to main, to
-# a release candidate's fix (candidate/**, 0237) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
+# a release candidate (candidate/**, 0237, 0272; not its release commit, the version
+# alone: the changes job) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
 # system's webview each, WKWebView, WebView2, WebKitGTK; and Linux on Arm): built
 # for its desktop tests (tauri.spec.ts) and tested; then built as the Release
 # workflow builds it, but unsigned and with an updater key made for the run,
@@ -7,7 +8,7 @@
 # made from every platform's part (updater-manifest.mjs): a rehearsal of
 # release.yml's build and manifests jobs. A workflow of its own: pnpm release
 # releases only a commit it passed on (0228). The packages are kept a week, to try.
-name: Tauri
+name: "CI: Tauri"
 
 on:
   push:
@@ -22,7 +23,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A release commit on a candidate branch (pnpm release, 0272) changes the app's version alone, on a commit these
+  # tests passed on: nothing for them to test (scripts/version-only.mjs). Anything else, anywhere, is tested.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.what.outputs.test }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: what
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/candidate/* ]] && node scripts/version-only.mjs; then
+            echo "test=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "test=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     strategy:
       fail-fast: false
       matrix:

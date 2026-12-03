@@ -1,7 +1,7 @@
 # A release, of a commit with a version tag (decision 0051): pnpm release
 # <version> makes it on top of a commit of main GitHub has tested, changing the
-# version alone, and pushes it and its tag together to release/v<version>,
-# leaving out whatever main has had since (0228). It starts once the Check
+# version alone, and pushes it and its tag together to candidate/v<version>,
+# leaving out whatever main has had since (0228, 0272). It starts once the Check
 # workflow has passed on that commit, so lint, typecheck and the tests run once,
 # there, and nothing is built from a commit that failed them. Check failed (a
 # flaky test, say)? Re-run it: once it passes, this starts.
@@ -24,8 +24,8 @@
 #           key, added to the draft
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
-#           at the latest published release), and deletes release/<tag>, done
-#           with. If a build fails, the draft stays a draft.
+#           at the latest published release), and deletes candidate/<tag>, done
+#           with (main gets it from the candidate's branch here). If a build fails, the draft stays a draft.
 #   failed  says the release was not published, if a job failed or the run was
 #           cancelled
 #
@@ -35,13 +35,13 @@
 # that take the environment's signing secrets make none of their own
 # (deployment: false): that environment is where those secrets are, not a
 # deployment each.
-name: Release
+name: "Release: Kuraa"
 
 on:
   workflow_run:
-    workflows: [Check]
+    workflows: ["CI: Check"]
     types: [completed]
-    branches: [main, 'release/**']
+    branches: ['candidate/**']
 
 permissions:
   contents: read
@@ -52,7 +52,7 @@ concurrency:
 
 jobs:
   tag:
-    # Check passed, on a push (to main, or a release commit's to release/v<version>; not a pull request).
+    # Check passed, on a push of a candidate (its release commit has the tag; not a pull request).
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     outputs:
@@ -484,13 +484,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-      # Its branch (release/<tag>) only started this run, which builds from the tag; published, it is done with, and
-      # the tag keeps the commit. One left (a release never published) goes at the next pnpm release, once in main.
+      # Its branch (candidate/<tag>) only started this run, which builds from the tag; published, it is done with on
+      # origin (main gets it by merge-to-main from the branch where it was released), and the tag keeps the commit. One
+      # left (a release never published) goes at the next pnpm release, once in main.
       - name: The release's branch, deleted
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release/$TAG"
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/candidate/$TAG"
       - name: The release's deployment, a success, linking to the release
         env:
           GH_TOKEN: ${{ github.token }}

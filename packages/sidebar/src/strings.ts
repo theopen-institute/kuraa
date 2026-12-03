@@ -14,7 +14,7 @@ export const S = {
   hide: 'Hide the sidebar',
   /** The view's name in the bar, a menu of the views (0232). */
   views: 'Show another view',
-  /** ‹ in the bar above a view (0190): back to the first, the files. */
+  /** ‹ in the bar above Search (0190, 0276): back to the view it was opened over. */
   back: (first: string) => `Back to ${first}`,
   /** × in the search field: what is typed cleared (0156). */
   clearSearch: 'Clear the search',

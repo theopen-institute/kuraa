@@ -9,6 +9,7 @@
   "types": "./src/index.ts",
   "dependencies": {
     "any-ascii": "0.3.3",
+    "date-fns": "^4.4.0",
     "prosemirror-model": "^1.25.13"
   }
 }

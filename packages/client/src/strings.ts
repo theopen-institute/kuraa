@@ -858,6 +858,7 @@ export const S = {
     connectedAs: (name: string) => `Added: the key of ${name}.`,
     libraries: 'Searched when you type @',
     librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
+    writes: (source: string) => `Written back to ${source}`,
     edits: (source: string) => `Edit its notes from the Library (each change goes to ${source})`,
     marks: (source: string) => `Write what you mark on its PDFs on your devices to ${source}, as their annotations`,
     access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),

@@ -22,9 +22,13 @@ packages/office/build/out/
 # libgit2's build (packages/git-native/build/build-es-git.mjs): its work folder and the modules it builds
 packages/git-native/build/work/
 packages/git-native/native/
+packages/git-native/prebuilds/
 # The test kit carries the host's files: its build copies them (packages/component-test/build.mjs).
 packages/component-test/assets/
 # What pnpm release drafts (0261): the notes, written here before releasing, then done with
 release-notes/
 # ONNX Runtime packed for its release of its own (packages/voice-kokoro/build/onnxruntime-release.mjs)
 packages/voice-kokoro/build/out/
+
+# The iOS app's build (apps/ios/build.mjs): the Xcode project, its resources and XcodeGen
+apps/ios/build/

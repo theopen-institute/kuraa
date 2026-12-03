@@ -109,6 +109,13 @@ notebook's document is that link's own choice (0191), and needs the switch too, 
   write the tablet turns out to take badly can be undone. The cloud keeps no history Kuraa can reach.
 - **A write refused** because the cloud changed since the page was read: read it again, apply the same edits to it
   (they are additions and deletions by id, so they apply to a newer page as they did), write again.
+- **A document in the older layout** (*added on 2026-12-03, after the owner's first Zotero PDF came back with no
+  marks*). A PDF Kuraa sends (rmapi-js's upload) has a `.content` in the older layout, `formatVersion` 1: its page ids
+  in order (`pages`) and the PDF page each shows (`redirectionPageMap`, −1 for a page added on the tablet), no
+  `cPages`. The owner's tablet kept that layout after marking the PDF, with its own authors named in each page alone.
+  Kuraa reads a document's pages from either layout, and writes to one in the older layout as the tablet does there:
+  Kuraa named in each page it writes, by its number in any page that names it, else one above every page's; the
+  `.content` left as it is.
 
 ### The contract: two abilities a device may have
 

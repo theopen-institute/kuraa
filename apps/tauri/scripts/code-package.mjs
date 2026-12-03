@@ -1,9 +1,11 @@
 // A release's code on its own (decision 0145): the host as the app carries it
-// (src-tauri/staged/host: kuraa-desktop.mjs and web/, not its native addons,
-// which are the shell's), for copies whose shell is this one to take without
-// downloading the whole app. In target/release/bundle/code/:
+// (src-tauri/staged/host: kuraa-desktop.mjs, web/, and its native addons, native/,
+// since 0280: on a Mac those the app was signed with, from its bundle), for copies
+// whose shell is this one to take without downloading the whole app. In
+// target/release/bundle/code/:
 //
-//   Kuraa-<version>-code-<target>.tar.gz      the files
+//   Kuraa-<version>-code-<target>.tar.br      the files: a tar, Brotli-compressed (0280: a quarter
+//                                              smaller than gzip's)
 //   Kuraa-<version>-code-<target>.json        what they are: version, the shell's fingerprint
 //                                              (shell-fingerprint.mjs), each file's path, size, sha256
 //   Kuraa-<version>-code-<target>.json.sig    its signature (`tauri signer sign`, TAURI_SIGNING_PRIVATE_KEY:
@@ -19,7 +21,8 @@
 // The addresses are where KURAA_UPDATES says, as for the full updates.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { brotliCompressSync, constants } from 'node:zlib';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, platform, stdout } from 'node:process';
@@ -49,14 +52,13 @@ function addressOf(file) {
   throw new Error('KURAA_UPDATES should name where the updates are');
 }
 
-/** The code's files: everything in the host folder but its native addons, as [path with /, absolute]. */
+/** The code's files: everything in the host folder, its native addons too (0280), as [path with /, absolute]. */
 export function codeFiles(dir = HOST) {
   const out = [];
   (function walk(at) {
     for (const name of readdirSync(at).sort()) {
       const p = join(at, name);
       const rel = relative(dir, p).split(sep).join('/');
-      if (rel === 'native') continue;
       const st = lstatSync(p);
       if (st.isDirectory()) walk(p);
       else if (st.isFile()) out.push([rel, p]);
@@ -79,6 +81,31 @@ export function codeManifest(files, shell, v = version) {
   };
 }
 
+/**
+ * The host folder the code is packed from: on a Mac, the signed app's (package-mac.mjs signs its native addons with the
+ * Developer ID, and the hardened Node loads no library of another team's), else what was staged.
+ */
+function packedFrom(target) {
+  if (!target.startsWith('mac-')) return HOST;
+  const signed = join(APP, 'src-tauri/target/release/bundle/macos/Kuraa.app/Contents/Resources/host');
+  if (!existsSync(join(signed, 'kuraa-desktop.mjs'))) throw new Error(`No signed app at ${signed}: a Mac's code is packed after package-mac.mjs`);
+  return signed;
+}
+
+/** A folder's files, as listed, in a tar compressed with Brotli at its most (as ONNX Runtime's are: 0271). */
+export function packBrotli(dir, files, archive) {
+  const tar = `${archive}.tar`;
+  const list = `${archive}.files`;
+  // The files, as listed: no folders' own entries, nothing else (on a Mac, no ._ files for extended attributes).
+  writeFileSync(list, `${files.map(([rel]) => rel).join('\n')}\n`);
+  execFileSync('tar', ['-cf', tar, '-C', dir, '-T', list], { env: { ...env, COPYFILE_DISABLE: '1' } });
+  const data = readFileSync(tar);
+  const params = { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: data.length };
+  writeFileSync(archive, brotliCompressSync(data, { params }));
+  rmSync(tar);
+  rmSync(list);
+}
+
 export function codePackage(target = hereTarget(), out = join(APP, 'src-tauri/target/release/bundle/code')) {
   const key = UPDATER_KEY[target];
   if (!key) throw new Error(`No updater platform for ${target}`);
@@ -86,20 +113,17 @@ export function codePackage(target = hereTarget(), out = join(APP, 'src-tauri/ta
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const base = `Kuraa-${version}-code-${target}`;
-  const files = codeFiles();
+  const from = packedFrom(target);
+  const files = codeFiles(from);
   const shell = shellFingerprint(target);
   writeFileSync(join(out, `${base}.shell.json`), `${JSON.stringify({ version, shell, files: shellFiles(target) })}\n`);
-  // The files, as listed: no folders' own entries, nothing else (on a Mac, no ._ files for extended attributes).
-  const archive = join(out, `${base}.tar.gz`);
-  const list = join(out, 'files.txt');
-  writeFileSync(list, `${files.map(([rel]) => rel).join('\n')}\n`);
-  execFileSync('tar', ['-czf', archive, '-C', HOST, '-T', list], { env: { ...env, COPYFILE_DISABLE: '1' } });
-  rmSync(list);
+  const archive = join(out, `${base}.tar.br`);
+  packBrotli(from, files, archive);
   const manifest = join(out, `${base}.json`);
   writeFileSync(manifest, `${JSON.stringify(codeManifest(files, shell), null, 2)}\n`);
   execFileSync('pnpm', ['exec', 'tauri', 'signer', 'sign', manifest], { cwd: APP, stdio: ['ignore', 'ignore', 'inherit'], shell: platform === 'win32' });
   const signature = readFileSync(`${manifest}.sig`, 'utf8').trim();
-  const part = { version, code: { [key]: { shell, manifest: addressOf(`${base}.json`), signature, archive: addressOf(`${base}.tar.gz`) } } };
+  const part = { version, code: { [key]: { shell, manifest: addressOf(`${base}.json`), signature, archive: addressOf(`${base}.tar.br`) } } };
   writeFileSync(join(out, `code-${target}.json`), `${JSON.stringify(part, null, 2)}\n`);
   const kb = (p) => `${Math.round(lstatSync(p).size / 1024)} KB`;
   stdout.write(`code: ${archive} (${kb(archive)}, ${files.length} files), for the shell ${shell.slice(0, 12)}…\n`);

@@ -1,11 +1,12 @@
 # The browser tests (decision 0122), in each engine people browse with: Chromium
 # (Chrome, Edge, Windows' WebView2), WebKit (Safari, and the webview of a Tauri app
-# on macOS and Linux) and Firefox, on every push to main, to a release candidate's
-# fix (candidate/**, 0237) and every pull request. A workflow of its own, not part
+# on macOS and Linux) and Firefox, on every push to main, to a release candidate
+# (candidate/**, 0237, 0272; not its release commit, the version alone: the changes
+# job) and every pull request. A workflow of its own, not part
 # of Check: pnpm release releases only a commit it passed on (0228), while the
 # Release workflow itself waits for Check alone. The desktop app's tests run in
 # the Tauri workflow; the dev tests are not run here.
-name: Browsers
+name: "CI: Browsers"
 
 on:
   push:
@@ -20,7 +21,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A release commit on a candidate branch (pnpm release, 0272) changes the app's version alone, on a commit these
+  # tests passed on: nothing for them to test (scripts/version-only.mjs). Anything else, anywhere, is tested.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      test: ${{ steps.what.outputs.test }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: what
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/candidate/* ]] && node scripts/version-only.mjs; then
+            echo "test=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "test=true" >> "$GITHUB_OUTPUT"
+          fi
+
   browser:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

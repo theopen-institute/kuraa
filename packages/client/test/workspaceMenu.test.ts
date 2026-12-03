@@ -1,5 +1,6 @@
-// The workspaces' menu (0087, 0101): every workspace that syncs has its own
-// sync icon, saying how it stands, the open one's with ⚙ beside it.
+// The workspaces' menu (0087, 0101): every workspace whose sync has something to
+// say (0279: saves not in its backup, a failed sync, a sync going on) has its own
+// sync icon, saying how it stands; one in step has none.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
 import { syncLines } from '../src/navigation.js';
@@ -9,6 +10,7 @@ const workspaces = [
   { id: 'b', name: 'Fieldwork', path: '/b', peers: true },
   { id: 'c', name: 'Notes', path: '/c', peers: false },
   { id: 'd', name: 'Broken', path: '/d', peers: true, error: 'its folder is gone' },
+  { id: 'e', name: 'Letters', path: '/e', peers: true },
 ];
 
 function menu(synced: string[] = []) {
@@ -19,21 +21,25 @@ function menu(synced: string[] = []) {
     name: 'Thesis',
     canAdd: true,
     syncs: {
-      a: { pending: 0, busy: false, failed: false, lines: ['Syncing with your other device'] },
+      a: { pending: 0, busy: true, failed: false, lines: ['Syncing with your other device'] },
       b: { pending: 3, busy: false, failed: true, lines: ['Not shared with other devices', 'Personal backup: the last sync did not go through'] },
-      d: { pending: 0, busy: false, failed: false, lines: [] },
+      d: { pending: 1, busy: false, failed: false, lines: [] },
+      e: { pending: 0, busy: false, failed: false, lines: ['Syncing with 1 of 1 device', 'Personal backup: up to date'] },
     },
   }, act);
 }
 
 describe('the workspaces menu', () => {
-  it('gives each workspace that syncs a sync icon of its own, and no ⚙ (Settings are in ＋\'s menu, 0156)', () => {
+  it('gives each workspace whose sync has something to say a sync icon of its own, and no ⚙ (Settings are in ＋\'s menu, 0156)', () => {
     const items = menu();
+    // Syncing now; saves not in its backup and a failed sync.
     expect(items[0]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync']);
+    expect(items[0]!.icons![0]!.label).toBe('Syncing…\nSyncing with your other device');
     expect(items[1]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync:b']);
-    // Syncing with nothing: no icon; one that cannot open: none either.
+    // Syncing with nothing: no icon; one that cannot open: none either; one in step: none (0279).
     expect(items[2]!.icons).toBeUndefined();
     expect(items[3]!.icons).toBeUndefined();
+    expect(items[4]!.icons).toBeUndefined();
   });
 
   it('says how one stands when pointed at, counts the saves its online copy lacks, and marks a failed sync', () => {

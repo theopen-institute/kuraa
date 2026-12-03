@@ -3,8 +3,10 @@
 Changes [0254](0254-read-aloud-and-voices.md) (where the desktop app's ONNX Runtime comes from) and interprets
 [0223](0223-the-shell-is-what-it-is-made-from.md) (what the shell's fingerprint takes in).
 
-**Status: built; the release of ONNX Runtime to be published, then pinned.** Until a platform's files are pinned,
-the app carries that platform's runtime as before, so nothing changes for anyone in between.
+**Status: built, published and pinned.** `onnxruntime-v1.31.1-kuraa` was published by the workflow's second run
+(the first failed at ONNX Runtime's licence, below), every platform's files tried on its own runner (Windows' without
+DirectML among them), and pinned for all four platforms; this computer fetched its own from the release as the app
+does and ran a model with it. The next release is a whole-app update (the shell no longer carries the runtime).
 
 ## Why
 
@@ -37,7 +39,8 @@ binding and the library it links, as the app carried them:
   own, under the hardened runtime;
 - **published** by the ONNX Runtime workflow (`.github/workflows/onnxruntime.yml`, run by hand) as
   `onnxruntime-v<version>-kuraa`, a pre-release, never the latest, once (0136), as LibreOffice is (0219), with ONNX
-  Runtime's licence and third-party notices;
+  Runtime's licence and third-party notices: from PyPI's Python package of the same version, as the npm package
+  carries neither and GitHub had nothing at microsoft/onnxruntime's `v<version>`;
 - **pinned** in `packages/voice-kokoro/src/sources.json` (`onnxruntime.platforms`: each file's sha256 and size as
   fetched, and unpacked) by `onnxruntime-release.mjs --pin`.
 
@@ -98,9 +101,7 @@ bundle loads them, running a model. `apps/tauri/test/code-update.test.ts`: the f
 their fixtures and `linux/`, and by `package-mac.mjs` but for a Mac. The workflow's own trial on each platform before
 it publishes.
 
-## To do, in order
+## To do
 
-1. Push, and run the ONNX Runtime workflow (it needs the `release` environment's secrets).
-2. `node packages/voice-kokoro/build/onnxruntime-release.mjs --pin`, commit `sources.json`. The next release is then
-   a whole-app update (the shell loses the runtime), and the app is that much smaller from then on.
-3. In that release's app, on a Mac: Kokoro downloaded from the Components panel, and a passage read.
+In the next release's app, on a Mac: Kokoro downloaded from the Components panel (ONNX Runtime with it), and a
+passage read.

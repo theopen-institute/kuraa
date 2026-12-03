@@ -1,11 +1,16 @@
-// node packages/host-bare/build.mjs: the host packed for Bare, as a phone runs it (0221, 0265), into dist/:
+// node packages/host-bare/build.mjs [--ios]: the host packed for Bare, as a phone runs it (0221, 0265), into dist/:
 //
-//   host.cjs     the host and what it uses, bundled by esbuild as CommonJS (src/main.ts its entry), so the packer sees
-//                every require; Node's modules, and the native addons, left to be found where it runs.
-//   entry.cjs    Bare's entry: Node's globals (bare-node-runtime), settings given as NAME=value arguments put in the
-//                environment (an app passes no environment), then the host.
-//   host.bundle  all of it in one file (bare-pack), Node's module names mapped to Bare's (bare-node-runtime's map), the
-//                native addons beside it (on a computer; an iOS app links them as frameworks: bare-link).
+//   <name>.cjs     each entry and what it uses, bundled by esbuild as CommonJS, so the packer sees every require; Node's
+//                  modules, and the native addons, left to be found where it runs
+//   <name>-entry.cjs   Bare's entry: Node's globals (bare-node-runtime), settings given as NAME=value arguments put in
+//                  the environment (an app passes no environment), then it
+//   <name>.bundle  all of it in one file (bare-pack), Node's module names mapped to Bare's (bare-node-runtime's map),
+//                  the native addons beside it (on a computer)
+//
+// The entries: host (src/main.ts, a host of one workspace: the tests'), phone (src/phone.ts, the hub as the iOS app
+// runs it), git-worker (libgit2's thread, 0266). With --ios, dist/ios/ has the phone's and the worker's bundles for iOS
+// (their addons named as frameworks the app links) and addons/, every native addon made a framework (bare-link): what
+// the iOS app (apps/ios, 0275) carries.
 //
 // What Bare's modules lack of Node's is put in for Node's names, from src/fills.ts, where Bare's has none.
 import { build } from 'esbuild';
@@ -13,12 +18,16 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { dirname, join } from 'node:path';
-import { execPath, stdout } from 'node:process';
+import { argv, execPath, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '../..');
 const OUT = join(HERE, 'dist');
 const FILLS = join(HERE, 'src/fills.ts');
+// The iOS hosts the app is built for: a device, and the simulator on Apple silicon (bare-pack's and bare-link's ios
+// preset has the simulator on Intel too, for which libgit2 is not built: an addon a host lacks is left out of all).
+const IOS_HOSTS = ['ios-arm64', 'ios-arm64-simulator'];
 const say = (m) => stdout.write(`build (host under Bare): ${m}\n`);
 
 // Node's modules, by either name, for which fills.ts has something Bare's lack, and what (null: not here at all).
@@ -60,47 +69,115 @@ const fills = {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-say('bundling the host');
-await build({
-  entryPoints: [join(HERE, 'src/main.ts')],
-  outfile: join(OUT, 'host.cjs'),
-  bundle: true,
-  platform: 'node',
-  target: 'es2023',
-  format: 'cjs',
-  external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'bare-*'],
-  // import.meta, as CommonJS has it.
-  define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
-  banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
-  plugins: [fills],
-  logLevel: 'warning',
-});
-writeFileSync(join(OUT, 'entry.cjs'), [
-  '// Bare\'s entry (build.mjs): Node\'s globals, the settings an app gives as NAME=value arguments, then the host.',
-  "require('bare-node-runtime/global')",
-  'for (const a of Bare.argv) {',
-  '  const m = /^([A-Z][A-Z0-9_]*)=([\\s\\S]*)$/.exec(a)',
-  '  if (m) process.env[m[1]] = m[2]',
-  '}',
-  "require('./host.cjs')",
-  '',
-].join('\n'));
-say('packing it for Bare');
 // bare-node-runtime's map, Bare's choice taken in each (`bare`, else the name as it is): the packer is given names alone.
 const map = JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8'));
 const imports = Object.fromEntries(Object.entries(map).map(([name, to]) => [name, typeof to === 'string' ? to : (to.bare ?? to.default)]));
 writeFileSync(join(OUT, 'imports.json'), `${JSON.stringify(imports, null, 2)}\n`);
 // Optional dependencies of ws, tried and done without where they are not there.
 const deferred = ['bufferutil', 'utf-8-validate'];
-execFileSync(execPath, [
-  join(HERE, 'node_modules/bare-pack/bin.js'),
-  '--imports', join(OUT, 'imports.json'),
-  // Every file it packs under one base, the repository's (pnpm keeps what it installs at its root), so that each is
-  // found inside the bundle.
-  '--base', join(HERE, '../..'),
-  '--offload-addons',
-  ...deferred.flatMap((d) => ['--defer', d]),
-  '--out', join(OUT, 'host.bundle'),
-  join(OUT, 'entry.cjs'),
-], { cwd: OUT, stdio: 'inherit' });
-say(`done: ${join(OUT, 'host.bundle')}`);
+
+/** One of the entries: `source` bundled as `name`.cjs, with its entry (`start`: what runs before it). */
+async function bundle(name, source, start) {
+  say(`bundling ${name}`);
+  await build({
+    entryPoints: [source],
+    outfile: join(OUT, `${name}.cjs`),
+    bundle: true,
+    platform: 'node',
+    target: 'es2023',
+    format: 'cjs',
+    external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'bare-*'],
+    // import.meta, as CommonJS has it.
+    define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
+    banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
+    plugins: [fills],
+    logLevel: 'warning',
+  });
+  writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));
+}
+
+/**
+ * An entry packed for Bare, `name`.bundle in `dir`: on a computer its native addons beside it (offloaded); for iOS,
+ * named as frameworks the app links (bare-link makes them), the bundle carrying none.
+ */
+function pack(name, dir, ios = false) {
+  say(`packing ${name} for Bare${ios ? ' on iOS' : ''}`);
+  mkdirSync(dir, { recursive: true });
+  for (;;) {
+    try {
+      execFileSync(execPath, [
+        join(HERE, 'node_modules/bare-pack/bin.js'),
+        '--imports', join(OUT, 'imports.json'),
+        // Every file it packs under one base, the repository's (pnpm keeps what it installs at its root), so that each
+        // is found inside the bundle.
+        '--base', ROOT,
+        ...(ios ? [...IOS_HOSTS.flatMap((h) => ['--host', h]), '--linked'] : ['--offload-addons']),
+        ...deferred.flatMap((d) => ['--defer', d]),
+        '--out', join(dir, `${name}.bundle`),
+        join(OUT, `${name}-entry.cjs`),
+      ], { cwd: OUT, stdio: ['ignore', 'pipe', 'pipe'] });
+      return;
+    } catch (e) {
+      // A module a dependency tries and does without where it is not there (optional: canvas for PDFs, say): left out,
+      // and said. Anything else stops the build.
+      const missing = /Cannot find module '([^']+)'/.exec(String(e.stderr ?? ''))?.[1];
+      if (!missing || deferred.includes(missing) || missing.startsWith('.') || missing.startsWith('/') || missing.startsWith('file:')) throw new Error(`bare-pack failed for ${name}: ${String(e.stderr ?? e.message).split('\n').find((l) => /Error|Bail/.test(l)) ?? e.message}`, { cause: e });
+      say(`  ${missing} is not there: left out (an optional dependency's)`);
+      deferred.push(missing);
+    }
+  }
+}
+
+/** The packages with native addons a packed bundle carries or names (its header's files), by name. */
+function addonsOf(file) {
+  const b = readFileSync(file);
+  const nl = b.indexOf(10);
+  const header = JSON.parse(b.subarray(nl + 1, b.indexOf(10, nl + 1)).toString());
+  const names = [];
+  for (const path of Object.keys(header.files)) {
+    if (!path.endsWith('/package.json')) continue;
+    const pkg = JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+    if (pkg.addon === true) names.push(pkg.name);
+  }
+  // And a package whose addon is asked for by its name (require.addon('@kuraa/git-native')): its package.json is not
+  // among the files.
+  for (const resolved of Object.values(header.resolutions)) {
+    for (const [specifier, to] of Object.entries(resolved)) {
+      if (to && typeof to === 'object' && typeof to.addon === 'string' && !specifier.startsWith('.') && !specifier.startsWith('/')) names.push(specifier);
+    }
+  }
+  return names;
+}
+
+// Each entry: Node's globals, the settings an app gives as NAME=value arguments, libgit2's thread beside it (where none
+// is named), then the host.
+const start = [
+  "// Bare's entry (build.mjs): Node's globals, the settings an app gives as NAME=value arguments, then the host.",
+  "require('bare-node-runtime/global')",
+  'for (const a of Bare.argv) {',
+  '  const m = /^([A-Z][A-Z0-9_]*)=([\\s\\S]*)$/.exec(a)',
+  '  if (m) process.env[m[1]] = m[2]',
+  '}',
+  "if (!process.env.KURAA_GIT_WORKER && Bare.argv[1]) process.env.KURAA_GIT_WORKER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'git-worker.bundle')",
+];
+await bundle('host', join(HERE, 'src/main.ts'), start);
+await bundle('phone', join(HERE, 'src/phone.ts'), start);
+// libgit2's thread (repositoryThreaded.ts, 0266): Node's globals, then the worker.
+await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
+  "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
+  "require('bare-node-runtime/global')",
+]);
+for (const name of ['host', 'phone', 'git-worker']) pack(name, OUT);
+
+if (argv.includes('--ios')) {
+  // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
+  // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry
+  // that asks for each addon by name: those the packed bundles carry.
+  const IOS = join(OUT, 'ios');
+  for (const name of ['phone', 'git-worker']) pack(name, IOS, true);
+  const addons = [...new Set(['phone', 'git-worker'].flatMap((name) => addonsOf(join(IOS, `${name}.bundle`))))].sort();
+  writeFileSync(join(OUT, 'addons-entry.cjs'), [...addons.map((a) => `require.addon(${JSON.stringify(a)})`), ''].join('\n'));
+  say(`linking ${addons.length} addons for iOS`);
+  execFileSync(execPath, [join(HERE, 'node_modules/bare-link/bin.js'), ...IOS_HOSTS.flatMap((h) => ['--host', h]), '--out', join(IOS, 'addons'), join(OUT, 'addons-entry.cjs')], { cwd: OUT, stdio: 'inherit' });
+}
+say(`done: ${OUT}`);

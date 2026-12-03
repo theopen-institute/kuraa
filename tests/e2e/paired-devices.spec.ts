@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type Device, type DeviceConnection, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { lineText, originOf, remarkableDevice, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
-import { FakeCloud } from '../../packages/device-remarkable/test/fake-cloud.js';
+import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
@@ -37,7 +37,7 @@ const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z
 const FIXTURES = new URL('../../packages/device-remarkable/test/fixtures/', import.meta.url);
 const NOTE_PDF = readFileSync(new URL('field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf', FIXTURES));
 const DRAWN = new Map<string, string>();
-let remarkableCloud: FakeCloud;
+let remarkableCloud: TestCloud;
 let remarkableOpened: DeviceConnection;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -194,8 +194,8 @@ test.beforeAll(async () => {
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   // The reMarkable component, against a cloud of the tests' own holding the owner's recorded documents.
-  remarkableCloud = await new FakeCloud().start();
-  const real = remarkableDevice({ authHost: remarkableCloud.url, rawHost: remarkableCloud.url, uploadHost: remarkableCloud.url });
+  remarkableCloud = new TestCloud();
+  const real = remarkableDevice(remarkableCloud.options());
   const ctx: DeviceContext = { cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-remarkable-')), log: () => {}, pdfText: async () => [] };
   remarkableOpened = real.open((await real.pair(CODE, ctx)).credential, ctx);
   remarkableCloud.seed(fileURLToPath(new URL('notebook', FIXTURES)), '');
@@ -218,7 +218,6 @@ test.afterAll(async () => {
   await fetch(`${host.url}/api/devices/pair?device=tablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
   remarkableOpened?.close();
-  await remarkableCloud?.stop();
 });
 
 test('a device paired under Components, and a document sent to it from Export', async ({ page }) => {
@@ -578,12 +577,27 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   const bar = nb.getByTestId('ink-bar');
   await expect(bar).toBeVisible();
 
+  // Scrolled, the pages pass under the header and the pen's bar, which stay put, one against the other.
+  await nb.evaluate((el) => { el.scrollTop = 200; });
+  const onTop = await nb.evaluate((el) => {
+    const head = el.querySelector('.device-notebook-head')!.getBoundingClientRect();
+    const ink = el.querySelector('[data-testid="ink-bar"]')!.getBoundingClientRect();
+    const at = (r: DOMRect) => document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)?.closest('.device-notebook-head, [data-testid="ink-bar"]') ?? null;
+    return { head: at(head)?.className, ink: at(ink)?.getAttribute('data-testid'), gap: Math.round(ink.top - head.bottom), top: Math.round(head.top - el.getBoundingClientRect().top) };
+  });
+  expect(onTop).toEqual({ head: 'device-notebook-head', ink: 'ink-bar', gap: 0, top: 0 });
+  await nb.evaluate((el) => { el.scrollTop = 0; });
+
   // A stroke drawn with the pen, under the text: shown at once, and written to the tablet as Kuraa's.
   const sheet = nb.getByTestId('device-page');
   const paths = sheet.locator('svg path');
   await expect(paths).toHaveCount(23);
   await bar.getByTestId('ink-pen').click();
+  // The colour a dropdown: chosen there, it closes and shows the colour chosen.
+  await bar.getByTestId('ink-colour-menu').getByTestId('bar-menu-button').click();
   await bar.getByTestId('ink-colour:#d63a2f').click();
+  await expect(bar.getByTestId('bar-menu-pop')).toHaveCount(0);
+  await expect(bar.getByTestId('ink-colour-now')).toHaveCSS('background-color', 'rgb(214, 58, 47)');
   const box = (await sheet.boundingBox())!;
   const stroke = async (from: number, to: number, y: number) => {
     await page.mouse.move(box.x + box.width * from, box.y + box.height * y);
@@ -660,7 +674,14 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
 
     // The highlighter in green, the words of a line selected: highlighted here, and on the tablet as a highlight of its own.
     await bar.getByTestId('ink-highlighter').click();
+    const markers = bar.getByTestId('ink-marker-menu').getByTestId('bar-menu-button');
+    await markers.click();
     await bar.getByTestId('ink-marker:#3faa4f').click();
+    // Chosen, the dropdown shows its colour, and checks it when opened again.
+    await expect(bar.getByTestId('ink-marker-now')).toHaveCSS('background-color', 'rgb(63, 170, 79)');
+    await markers.click();
+    await expect(bar.getByTestId('ink-marker:#3faa4f')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
     const line = first.locator('.textLayer span').filter({ hasText: 'Three themes run through every interview' }).first();
     const b = (await line.boundingBox())!;
     await page.mouse.move(b.x + 1, b.y + b.height / 2);

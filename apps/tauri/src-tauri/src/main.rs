@@ -64,8 +64,8 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     let running = code::running(app);
     let script = running.host(app).join("kuraa-desktop.mjs");
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // The version it says is the code's; its native addons are always the shell's.
-    let mut env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_NATIVE_DIR", code::native_dir(app).to_string_lossy().to_string())];
+    // The version it says is the code's; its native addons are the code's own, beside it (0280).
+    let mut env = vec![("KURAA_APP_VERSION", running.version.clone())];
     let git = resources.join("git");
     if git.exists() {
         env.push(("KURAA_GIT_DIR", git.to_string_lossy().to_string()));

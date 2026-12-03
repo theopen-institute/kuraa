@@ -63,7 +63,10 @@ its open file: that file is the first tab, once.
 person's place in it (the selection, and how far it is scrolled: the editor's own place, as it keeps it for a document
 opened again under them, 0136), told as it is scrolled and as its editor goes; a folder view's tab, how far it is
 scrolled. Shown again, in its pane or after a reload, it is put back: a folder's view once what it shows is tall
-enough. The focus goes back only in the active pane. Kept beside the panes (`kuraa:tab-places:<workspace>`), only for
+enough. The focus goes back only in the active pane; a tab clicked there gives its document the focus, where it was,
+as other editors with tabs do (the click took the focus to the tab, and a selection without the focus is not drawn, so
+it looked lost), while tabs gone through by the keyboard keep it. A document's place is told with the tab it was shown
+in: as its editor goes, its pane already shows the next tab. Kept beside the panes (`kuraa:tab-places:<workspace>`), only for
 tabs there are.
 
 **Files moved, renamed, deleted.** A file's tabs follow it, in every pane. A tab shown follows its editor, which is

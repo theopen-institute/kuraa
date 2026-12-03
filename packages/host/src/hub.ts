@@ -42,7 +42,6 @@ import { standardTypes } from '@kuraa/formats';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { gitVersion } from './git.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryProgram.js';
 import { renameOver, reservedName } from './files.js';
 import { serialQueue } from './serial.js';
@@ -1259,7 +1258,7 @@ export class Hub {
     // Its key given up (kuraa-host server new-key, 0112): blocked by itself in every workspace it is in, so no owner need.
     if (route === 'POST /hub/api/server/retire-key') return send(res, 200, { workspaces: await this.retireKey() });
     // How it stands (kuraa-host server status, 0112): since when it runs, and each workspace's members, latest work and size.
-    if (route === 'GET /hub/api/server/status') return send(res, 200, { started: this.started, git: gitVersion(), workspaces: await this.serverStatus() });
+    if (route === 'GET /hub/api/server/status') return send(res, 200, { started: this.started, git: gitInUse(), workspaces: await this.serverStatus() });
     // The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token.
     if (route === 'GET /hub/api/server/metrics') {
       res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' });

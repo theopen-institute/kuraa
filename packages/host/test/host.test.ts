@@ -320,6 +320,20 @@ describe('host', () => {
     expect(a.read().textContent).toContain('LIVE Light rain');
   });
 
+  // With libgit2 alone (as a phone, 0260), git is not served to git, and the host says why (0285).
+  it.skipIf(SERVES_GIT)('serves no git to git where it has no git program, saying so', async () => {
+    const res = await fetch(`${running.url}/git/info/refs?service=git-upload-pack`, { headers: { authorization: `Basic ${Buffer.from(`kuraa:${running.token}`).toString('base64')}` } });
+    expect(res.status).toBe(501);
+    expect(await res.text()).toContain('no git program');
+    const clone = mkdtempSync(join(tmpdir(), 'kuraa-clone-'));
+    try {
+      const remote = running.url.replace('://', `://kuraa:${running.token}@`) + '/git';
+      await expect(gitAsync(tmpdir(), 'clone', '-q', remote, clone)).rejects.toThrow(/501/);
+    } finally {
+      rmSync(clone, { recursive: true, force: true });
+    }
+  });
+
   it.skipIf(!SERVES_GIT)('M5 + M9: clone over git HTTP with the token; a push reaches the open room; sync merges back', async () => {
     const a = await connect('notes.md');
     const clone = mkdtempSync(join(tmpdir(), 'kuraa-clone-'));

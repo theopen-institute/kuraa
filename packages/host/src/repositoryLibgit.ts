@@ -124,6 +124,8 @@ export function hasGitProgram(repo: Repository): boolean {
 
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
+  /** Whether git's commit.gpgsign was looked at, where no program signs (writeCommit). */
+  private gpgAsked = false;
   /** Whether its settings were seen to say files are as they are stored (worktreeRepo). */
   private asStored = false;
   /** Who commits are by where not said: the environment's (GIT_AUTHOR_NAME and the like), or setAuthor's. */
@@ -661,6 +663,13 @@ export class LibgitRepository implements Repository {
     // Signed by git's own settings (commit.gpgSign): only the git program does that.
     if (!o.sign && o.gitSigns !== false && this.program && (await this.program.setting('commit.gpgsign'))?.toLowerCase() === 'true') {
       return this.program.writeCommit(o);
+    }
+    // Where there is none, said once (0285): the person asked git to sign, and nothing here can.
+    if (!o.sign && o.gitSigns !== false && !this.program && !this.gpgAsked) {
+      this.gpgAsked = true;
+      if ((await this.setting('commit.gpgsign'))?.toLowerCase() === 'true') {
+        console.warn(`[kuraa] ${this.dir}: commit.gpgsign is set, but GPG signing needs the git program, which this host does not use: its commits are not GPG-signed`);
+      }
     }
     const author = o.author ?? (await this.identity('AUTHOR'));
     const committer = o.committer ?? (await this.identity('COMMITTER'));

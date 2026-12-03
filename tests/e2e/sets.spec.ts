@@ -248,3 +248,62 @@ test('a box checked while a list asked for before it is on its way: the list, an
   await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('\ndone: true\n');
   await expect(box).toBeChecked();
 });
+
+test('a document added under filters takes what they set; a default stands as a placeholder; the title takes the room left (0278)', async ({ page, browserName }) => {
+  const folder = `filtered-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\nstatus: doing\ndone: true\ntags: [home]\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\nstatus: todo\n---\n\nThe quarterly one.\n')).status).toBe(201);
+  const made = await api('/api/features/sets/set', {
+    method: 'POST',
+    body: JSON.stringify({ body: {
+      folder,
+      properties: [
+        { key: 'status', name: 'Status', type: 'select', options: ['todo', 'doing'] },
+        { key: 'done', name: 'Done', type: 'checkbox', default: false },
+        { key: 'tags', name: 'Tags', type: 'tags' },
+        { key: 'note', name: 'Note', type: 'text', default: 'none' },
+      ],
+      list: { filters: [{ key: 'status', op: 'is', value: 'doing' }, { key: 'done', op: 'checked' }, { key: 'tags', op: 'contains', value: 'home' }, { key: 'note', op: 'not-empty' }] },
+    } }),
+  });
+  expect(made.status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('milk.md');
+
+  // Added under the filters: given what they set, so shown where it was added; the note, held by its default, not written.
+  await page.getByTestId('set-new').fill('Water the plants');
+  await page.getByTestId('set-new').press('Enter');
+  await expect.poll(rowsIn(page)).toBe('milk.md water-the-plants.md');
+  const added = withoutId(readIn(`${folder}/water-the-plants.md`));
+  expect(added).toContain('status: doing\n');
+  expect(added).toContain('done: true\n');
+  expect(added).toMatch(/tags:\s*(\[\s*home\s*\]|\n\s+- home)/);
+  expect(added).not.toContain('note');
+
+  // The note's default a placeholder: the field empty, to type in at once; left empty, nothing written.
+  const note = page.getByTestId(`set-field:${folder}/milk.md:note`);
+  await expect(note).toHaveValue('');
+  await expect(note).toHaveAttribute('placeholder', 'none');
+  await note.click();
+  await page.keyboard.press('Tab');
+  await note.fill('two litres');
+  await note.press('Enter');
+  await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('note: two litres\n');
+  expect(readIn(`${folder}/water-the-plants.md`)).not.toContain('note');
+
+  // The title takes the room the other columns leave, each of them only as wide as it needs.
+  const width = (id: string) => page.getByTestId(id).evaluate((e) => e.closest('[role="columnheader"]')!.getBoundingClientRect().width);
+  const title = await width('set-head:title');
+  for (const key of ['status', 'done', 'tags', 'note']) expect(await width(`set-head:${key}`), key).toBeLessThan(Math.min(160, title / 3));
+
+  // A choice's options offered as it is typed: the one the arrows go to taken by Enter, and kept (no longer doing, so
+  // no longer shown). WebKit's alone: Chromium's options are a popup of its own, which Playwright's keys never reach.
+  if (browserName !== 'webkit') return;
+  const status = page.getByTestId(`set-field:${folder}/milk.md:status`);
+  await status.fill('t');
+  await status.press('ArrowDown');
+  await status.press('Enter');
+  await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('status: todo\n');
+  await expect.poll(rowsIn(page)).toBe('water-the-plants.md');
+});

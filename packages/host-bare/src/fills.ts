@@ -65,7 +65,8 @@ export function execFile(file: string, ...rest: unknown[]): EventEmitter {
   queueMicrotask(() => {
     const e = noProgram(file);
     done?.(e, '', '');
-    child.emit('error', e);
+    // Node's execFile listens for its child's error itself: never an uncaught one, only to whoever else listens.
+    if (child.listenerCount('error')) child.emit('error', e);
   });
   return child;
 }

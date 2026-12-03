@@ -117,6 +117,13 @@ if (target?.includes('-apple-ios')) {
   rmSync(fw, { recursive: true, force: true });
   mkdirSync(fw, { recursive: true });
   copyFileSync(join(SRC, 'target', target, 'release', 'libes_git.dylib'), join(fw, 'es-git'));
+  // And as Bare's linker takes an addon package's build (prebuilds/<host>/<name>.bare): it makes the framework an iOS app
+  // links, as every other addon's (0275).
+  const host = { 'aarch64-apple-ios': 'ios-arm64', 'aarch64-apple-ios-sim': 'ios-arm64-simulator', 'x86_64-apple-ios': 'ios-x64-simulator' }[target];
+  if (host) {
+    mkdirSync(join(PKG, 'prebuilds', host), { recursive: true });
+    copyFileSync(join(SRC, 'target', target, 'release', 'libes_git.dylib'), join(PKG, 'prebuilds', host, 'kuraa__git-native.bare'));
+  }
   run('install_name_tool', ['-id', '@rpath/es-git.framework/es-git', join(fw, 'es-git')]);
   writeFileSync(join(fw, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

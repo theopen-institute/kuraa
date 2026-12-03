@@ -54,9 +54,10 @@ and found what else made the shell change, or the updates large, more than they 
 - **AVFAudio's exceptions are caught** where the shell calls it (objc2's `exception::catch`), and said as errors: no
   voices listed, or a passage not said. The voices are listed on the main thread, as spelling's AppKit is.
 - **Node 24.23.0**, the newest of 24, nodejs.org's build of it. Kuraa's slimmer build (0135: on a Mac 58 MB where
-  nodejs.org's is 116 MB) is on hold: the owner means to run the desktop and mobile hosts on Bare and Node on servers
-  alone, which need no slimmer Node; to be looked at again once Bare is tested there. The Node workflow and
-  build-node.mjs stay as they are, unrun; fetch-node.mjs takes nodejs.org's for any Node it has no build of ours for.
+  nodejs.org's is 116 MB) is set aside: the owner means to run the desktop and mobile hosts on Bare and Node on
+  servers alone, which need no slimmer Node. `build-node.mjs`, the Node workflow and its one release
+  (`node-v24.20.0-kuraa`) are removed, and `fetch-node.mjs` fetches nodejs.org's alone; git's history keeps them, to be
+  looked at again once Bare is tested on the desktop.
 
 ## Not done
 

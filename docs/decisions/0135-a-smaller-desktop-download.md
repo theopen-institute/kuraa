@@ -2,6 +2,10 @@
 
 > Changes [0107](0107-rendering-without-podman.md) and [0113](0113-typst-sealed-in-webassembly.md) (pandoc and
 > Typst came with the app) for the Tauri app ([0127](0127-a-tauri-shell.md)).
+>
+> *A Node of our own set aside by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md): `build-node.mjs`, the
+> Node workflow and its release `node-v24.20.0-kuraa` removed; the app carries nodejs.org's Node while the desktop and
+> mobile hosts move to Bare, to be looked at again once Bare is tested there.*
 
 The owner, shown what the Tauri app's 88 MB download is made of (Node 37 MB, pandoc 16, git 14, Typst 10,
 its fonts 6, the shell 1): *"slim down node, and make pandoc/typst/fonts install on demand"*. Not every

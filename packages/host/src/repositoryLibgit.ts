@@ -112,6 +112,14 @@ function under(name: string, prefixes: string[]): boolean {
   return prefixes.some((p) => name === p || name.startsWith(p.endsWith('/') ? p : `${p}/`));
 }
 
+/**
+ * Whether a repository has the git program to hand (it is the program's, or libgit2 has it beside it): so it fetches
+ * by git's protocol and serves it. libgit2 alone, as on a phone (0260), does neither: only packs of Kuraa's own.
+ */
+export function hasGitProgram(repo: Repository): boolean {
+  return !(repo instanceof LibgitRepository) || repo.program !== null;
+}
+
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
   /** Whether its settings were seen to say files are as they are stored (worktreeRepo). */

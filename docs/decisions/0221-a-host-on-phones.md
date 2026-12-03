@@ -182,7 +182,9 @@ app would start it (`initWorkspace`, then `startHost`), with libgit2 alone (`KUR
   and the simulator, made frameworks by `bare-link`. libgit2 (0260's `es-git.xcframework`) loads in the worklet as a
   linked framework (`require.addon('linked:es-git.framework/es-git')`), its Node-API taken from BareKit as it loads:
   `@kuraa/git-native` needs that way of loading it under Bare.
-- **Not tried:** devices syncing (Hyperswarm: the spike started no peers), pandoc and Typst (step 5), a real phone
+- **Devices syncing**, tried after: the Simulator's host joined a computer's workspace by an invite link over the
+  public DHT, and the two synced both ways, once three things were fixed ([0263](0263-devices-sync-with-a-phone.md)).
+- **Not tried:** pandoc and Typst (step 5), a real phone
   (V8 without a JIT, how fast; embedded frameworks signed; data protection), going to the background, and
   JavaScriptCore in place of V8 (bare-kit-swift offers it). The JavaScript's own output reached neither the console
   nor the system log: a worklet's logging is to be set up.

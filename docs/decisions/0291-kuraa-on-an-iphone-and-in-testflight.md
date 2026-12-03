@@ -93,9 +93,15 @@ come back to a phone in the page (0221's step 5), carried by the app.
   started, in V8's setup (`js_create_platform`). V8 reserves more virtual memory than iOS allows an app by default, as
   bare-kit-swift's README says; the Simulator does not hold an app to it. The app now asks for **extended virtual
   addressing** (`Kuraa.entitlements`, written by the build; automatic signing adds the capability to the App ID), and
-  the host starts and serves on the phone.
-- **Not tried:** on the iPhone, beyond starting (how fast V8 is there without a JIT, memory against its limit, data protection on a
-  locked phone), the host started again after iOS took its socket, an upload to App Store Connect.
+  the host starts and serves on the phone (in 4 ms from its first line to serving, with no workspace).
+- **Joining from the phone:** the owner signed in, pasted an invite link and joined a workspace of theirs; the phone
+  found a device in 17 s (the DHT), copied the workspace (0.2 MiB) in half a second, took edits made on a computer
+  (merged and committed by libgit2 on the phone), and the workspace's other people saw it online. It named itself
+  *localhost* (the host's name on iOS): the app now gives `KURAA_DEVICE_NAME` as iOS names the device to it (*iPhone*,
+  *iPad*; the name its person gave it needs an entitlement Apple grants on request); a device already joined keeps its
+  name until renamed under Devices.
+- **Not tried:** how fast V8 is on the iPhone without a JIT, measured; memory against its limit; data protection on a
+  locked phone; the host started again after iOS took its socket; an upload to App Store Connect.
 
 ## Not decided here
 

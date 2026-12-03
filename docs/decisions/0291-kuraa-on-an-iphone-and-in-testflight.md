@@ -2,7 +2,8 @@
 
 [0275](0275-kuraa-on-ios-a-first-app.md)'s app, taken from the Simulator to an iPhone and to App Store Connect: what
 [0221](0221-a-host-on-phones.md)'s step 8 still lacked for the owner to try it on their own phone, and step 10's
-build for TestFlight, made by `apps/ios/build.mjs` on this Mac (not yet a job in `release.yml`).
+build for TestFlight, made by `apps/ios/build.mjs` on this Mac (a job in `release.yml` since
+[0308](0308-testflight-from-the-release.md)).
 
 **Status: built; on the owner's iPhone, and uploaded to TestFlight (0.21.0, build 1907).** The owner (2026-12-03), shown what remained
 for a working iOS app in TestFlight, asked for the first group: what it takes to have the app on their phone through

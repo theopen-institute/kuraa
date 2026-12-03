@@ -22,10 +22,15 @@
 //   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER  an App Store Connect API key (the .p8's path, its ID, its
 //                      issuer), as notarizing the desktop app takes them: how xcodebuild signs in to make profiles and
 //                      to upload. Without them, the account signed in to Xcode (not enough to upload).
-//   KURAA_IOS_PROFILE  the name of an App Store provisioning profile on this Mac, for --archive: signed with it and
-//                      the Apple Distribution certificate in the keychain, in place of Xcode's own (which makes profiles
-//                      and uses Apple's cloud-managed certificate, as an API key of the Developer role may not)
+//   KURAA_IOS_PROFILE  the name of an App Store provisioning profile on this Mac, for --archive: built and exported
+//                      with it and the Apple Distribution certificate in the keychain, signed by hand, in place of
+//                      Xcode's own (which makes profiles and certificates, and uses Apple's cloud-managed certificate, as
+//                      an API key of the Developer role may not; on a runner, a new certificate each time). How the
+//                      Release workflow signs it (release.yml's ios job, 0308).
 //   KURAA_IOS_BUILD    the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
+//                      (a shallow clone's is refused: it counts the commits it has)
+//   KURAA_IOS_EXPORT_COMPLIANCE_CODE  the code Apple gives for the app's encryption once its documentation is
+//                      approved: in the Info.plist, App Store Connect asks no more of each build (0291, 0308)
 //
 // Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
 // --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then --xcframework).
@@ -62,7 +67,14 @@ if (upload && !apiKey.length) throw new Error('--upload needs an App Store Conne
 /** The app's version: the desktop app's (apps/tauri/package.json), one Kuraa, one version. */
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 /** Its build number, one App Store Connect has not had for this version: the commits to HEAD, which grow with main. */
-const build = env.KURAA_IOS_BUILD ?? execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+const build = env.KURAA_IOS_BUILD ?? (() => {
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('this clone is shallow: its count of commits is no build number. Fetch the whole history (actions/checkout\'s fetch-depth: 0), or give KURAA_IOS_BUILD');
+  return git('rev-list', '--count', 'HEAD');
+})();
+/** For the App Store, signed by hand with this profile and the Apple Distribution certificate (KURAA_IOS_PROFILE). */
+const profile = mode === 'archive' ? env.KURAA_IOS_PROFILE : undefined;
+const compliance = env.KURAA_IOS_EXPORT_COMPLIANCE_CODE;
 
 // XcodeGen, pinned: its release and the checksum of its download.
 const XCODEGEN = { version: '2.47.0', sha256: '6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd' };
@@ -143,7 +155,9 @@ const project = [
   '        # iPhone and iPad: one page, laid out by the screen.',
   '        TARGETED_DEVICE_FAMILY: "1,2"',
   '        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon',
-  '        CODE_SIGN_STYLE: Automatic',
+  ...(profile
+    ? ['        CODE_SIGN_STYLE: Manual', '        CODE_SIGN_IDENTITY: Apple Distribution', `        PROVISIONING_PROFILE_SPECIFIER: ${JSON.stringify(profile)}`]
+    : ['        CODE_SIGN_STYLE: Automatic']),
   ...(team ? [`        DEVELOPMENT_TEAM: ${team}`] : []),
   '    entitlements:',
   '      path: Kuraa.entitlements',
@@ -165,6 +179,8 @@ const project = [
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
+  // Its encryption, as declared (0291): with Apple's code, App Store Connect asks of no build; without, of each.
+  ...(compliance ? ['        ITSAppUsesNonExemptEncryption: true', `        ITSEncryptionExportComplianceCode: ${JSON.stringify(compliance)}`] : []),
   '        # The page is served on loopback, over plain HTTP.',
   '        NSAppTransportSecurity:',
   '          NSAllowsLocalNetworking: true',
@@ -197,8 +213,9 @@ const xcodebuild = (args) => run('xcodebuild', [
   '-project', join(PROJECT, 'Kuraa.xcodeproj'),
   '-scheme', 'Kuraa',
   '-derivedDataPath', DERIVED,
-  // Signed: Xcode makes or fetches the certificates and profiles it needs (with the API key, if given).
-  ...(signed ? ['-allowProvisioningUpdates', ...apiKey] : []),
+  // Signed automatically: Xcode makes or fetches the certificates and profiles it needs (with the API key, if given).
+  // By hand (a profile named), it asks for none.
+  ...(signed && !profile ? ['-allowProvisioningUpdates', ...apiKey] : []),
   '-quiet',
   ...args,
 ]);
@@ -214,8 +231,8 @@ if (mode === 'archive') {
     method: 'app-store-connect',
     destination: upload ? 'upload' : 'export',
     teamID: team,
-    ...(env.KURAA_IOS_PROFILE
-      ? { signingStyle: 'manual', signingCertificate: 'Apple Distribution', provisioningProfiles: { 'org.kuraa.ios': env.KURAA_IOS_PROFILE } }
+    ...(profile
+      ? { signingStyle: 'manual', signingCertificate: 'Apple Distribution', provisioningProfiles: { 'org.kuraa.ios': profile } }
       : { signingStyle: 'automatic' }),
     uploadSymbols: true,
     manageAppVersionAndBuildNumber: false,

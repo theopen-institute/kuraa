@@ -10,7 +10,8 @@
 // The entries: host (src/main.ts, a host of one workspace: the tests'), phone (src/phone.ts, the hub as the iOS app
 // runs it), git-worker (libgit2's thread, 0266). With --ios, dist/ios/ has the phone's and the worker's bundles for iOS
 // (their addons named as frameworks the app links) and addons/, every native addon made a framework (bare-link): what
-// the iOS app (apps/ios, 0275) carries.
+// the iOS app (apps/ios, 0275) carries; and nothing packed for this computer, whose addons (libgit2 built for it) the
+// iOS app does not need (a runner that builds it has libgit2 for iOS alone, 0308).
 //
 // What Bare's modules lack of Node's is put in for Node's names, from src/fills.ts, where Bare's has none.
 import { build } from 'esbuild';
@@ -167,9 +168,8 @@ await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
   "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
   "require('bare-node-runtime/global')",
 ]);
-for (const name of ['host', 'phone', 'git-worker']) pack(name, OUT);
-
-if (argv.includes('--ios')) {
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker']) pack(name, OUT);
+else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry
   // that asks for each addon by name: those the packed bundles carry.

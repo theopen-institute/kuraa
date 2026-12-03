@@ -1,0 +1,70 @@
+# The iOS app (apps/ios, 0275, 0291), on every push to main, to a release candidate (candidate/**, 0272; not its
+# release commit, the version alone: the changes job) and every pull request: built for an iPhone with signing off
+# (node apps/ios/build.mjs --check), as the Release workflow's ios job builds it for the App Store (0308), so a change
+# that breaks the phone's host, its bundles or the app is seen when it is made, not at a release. libgit2 for iOS
+# built as the release builds it, its build kept between runs.
+#
+# Not one pnpm release waits for (Check, Tauri, Browsers): the app's upload holds back no release either.
+name: "CI: iOS"
+
+on:
+  push:
+    branches: [main, 'candidate/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A release commit on a candidate branch (pnpm release, 0272) changes the app's version alone, on a commit this
+  # built: nothing to build again (scripts/version-only.mjs). Anything else, anywhere, is built.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.what.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: what
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/candidate/* ]] && node scripts/version-only.mjs; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: xcodebuild -version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/git-native/build/work/es-git/target
+            ~/.cargo/registry
+          key: es-git-ios-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-ios-
+      - name: libgit2 for iOS
+        run: |
+          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
+          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
+      # A shallow clone: the build number is no question here.
+      - name: Built for an iPhone, unsigned
+        env:
+          KURAA_IOS_BUILD: '1'
+        run: node apps/ios/build.mjs --check

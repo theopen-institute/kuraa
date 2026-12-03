@@ -279,7 +279,8 @@ const navApp: NavigationApp = {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: items.map((m): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}) })) };
   },
-  settings: () => openSettings(ready.value ? 'workspace' : 'you'),
+  // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
+  settings: () => openSettings('you'),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
@@ -1002,7 +1003,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :open="ready"
         @new-file="fileActions?.create()"
         @files="listingFiles = true"
-        @settings="openSettings(ready ? 'workspace' : 'you')"
+        @settings="openSettings('you')"
       />
 
       <main class="pane pane-centre">

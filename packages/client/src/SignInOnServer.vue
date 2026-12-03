@@ -47,6 +47,8 @@ function cancel(): void {
     <template v-else-if="asked">
       <p data-testid="server-confirm">{{ S.person.serverConfirm(asked.name, asked.domain, asked.you) }}</p>
       <p class="menu-facts">{{ S.person.serverKey }}<code>{{ asked.server.slice(0, 16) }}…</code></p>
+      <p v-if="asked.release && asked.older && asked.yours" class="warning" role="status" data-testid="server-older">{{ S.person.serverOlder(asked.release, asked.yours) }}</p>
+      <p v-else-if="asked.release" class="menu-facts" data-testid="server-release">{{ S.person.serverRelease(asked.release, asked.yours ?? null) }}</p>
       <p v-if="asked.browser" class="menu-facts" data-testid="server-browser">{{ S.person.serverBrowser(asked.browser, Math.max(0, Math.round((Date.now() - (asked.asked ?? Date.now())) / 60_000))) }}</p>
       <p class="menu-facts">{{ S.person.serverTrust }}</p>
       <div class="menu-actions">
@@ -75,4 +77,5 @@ function cancel(): void {
 <style scoped>
 .server-sign-in .field { display: flex; flex-direction: column; gap: var(--sp-4); margin: 8px 0; }
 .server-sign-in .error { color: var(--danger, #c4302b); }
+.server-sign-in .warning { color: var(--warn); }
 </style>

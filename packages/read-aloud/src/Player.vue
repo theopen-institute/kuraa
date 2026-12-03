@@ -18,7 +18,7 @@ const voices = computed(() => {
   const same = (l: string) => l.toLowerCase().split('-')[0] === base;
   return [...shown.value.voices].sort((a, b) => Number(same(b.language)) - Number(same(a.language)) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name));
 });
-const voiceLabel = (v: Shown['voices'][number]) => [v.name, v.from, S.quality[v.quality], v.language].filter(Boolean).join(' · ');
+const voiceLabel = (v: Shown['voices'][number]) => [v.name, v.from, S.quality[v.quality], v.language, v.sends && !v.sends.consented ? S.sendsTo(v.sends.to) : ''].filter(Boolean).join(' · ');
 /** The host's voices that could be fetched (Kokoro, not yet on this computer) and speak what is read, each offered. */
 const offers = computed(() => {
   const base = (l: string) => l.toLowerCase().split('-')[0]!;
@@ -43,6 +43,15 @@ function chooseSpeed(e: Event) {
 </script>
 
 <template>
+  <div v-if="shown.asking?.sends" class="read-aloud-ask" role="alertdialog" :aria-label="S.askTitle(shown.asking.sends.to)" data-testid="read-aloud-ask">
+    <p>
+      <strong>{{ S.askTitle(shown.asking.sends.to) }}</strong>
+      {{ S.ask(shown.asking.name, shown.asking.sends.to) }}
+      <span v-if="shown.asking.sends.privacy" class="ra-privacy" data-testid="read-aloud-ask-privacy">{{ shown.asking.sends.privacy }}</span>
+    </p>
+    <button type="button" class="ra-text" data-testid="read-aloud-ask-yes" @click="reader.answer(true)">{{ S.askYes }}</button>
+    <button type="button" class="ra-text" data-testid="read-aloud-ask-no" @click="reader.answer(false)">{{ S.askNo }}</button>
+  </div>
   <div class="read-aloud-player" data-testid="read-aloud-player" :data-state="shown.state">
     <button type="button" class="ra-button" :title="S.back" :aria-label="S.back" data-testid="read-aloud-back" @click="reader.sentence(-1)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v10M13 3 6 8l7 5z" /></svg>
@@ -87,6 +96,22 @@ function chooseSpeed(e: Event) {
 </template>
 
 <style scoped>
+.read-aloud-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 8px 0;
+  font-size: 12px;
+  color: var(--text, inherit);
+}
+.read-aloud-ask p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.ra-privacy {
+  color: var(--muted, #666);
+}
 .read-aloud-player {
   display: flex;
   align-items: center;

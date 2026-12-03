@@ -12,6 +12,42 @@ import type { SwarmConnection } from 'hyperswarm';
 import { z } from 'zod';
 import { commit, hexKey, parsed } from './shapes.js';
 
+/** What a channel's stream does, as its methods do it (ChannelStream). */
+interface ChannelParts {
+  write(chunk: Buffer, cb: (err?: Error | null) => void): void;
+  final(cb: (err?: Error | null) => void): void;
+  read(): void;
+  destroy(err: Error | null, cb: (err?: Error | null) => void): void;
+}
+
+/**
+ * A channel's stream, its parts as methods, not as options: Bare's streams (bare-stream, on streamx) take Node's way
+ * of reading, writing and destroying only from methods, and give options to streamx, which calls them otherwise
+ * (`read(cb)`, `write(data, cb)`, `destroy(cb)`): there, a read never ended and the stream never came to its end
+ * (0263: a phone's first copy, waiting for ever). Node takes either.
+ */
+class ChannelStream extends Duplex {
+  constructor(private readonly parts: ChannelParts) {
+    super();
+  }
+
+  override _write(chunk: Buffer, _encoding: BufferEncoding, cb: (err?: Error | null) => void): void {
+    this.parts.write(chunk, cb);
+  }
+
+  override _final(cb: (err?: Error | null) => void): void {
+    this.parts.final(cb);
+  }
+
+  override _read(): void {
+    this.parts.read();
+  }
+
+  override _destroy(err: Error | null, cb: (err?: Error | null) => void): void {
+    this.parts.destroy(err, cb);
+  }
+}
+
 const CONTROL = 'kuraa/control/1';
 
 /**
@@ -221,6 +257,11 @@ export type ControlMessage =
        * that fetches by packs may fetch from it so. Only to a device it is paired with.
        */
       packs?: number;
+      /**
+       * False: it serves no git protocol (no git program beside libgit2: a phone, 0260, 0263), so a device fetches from it by
+       * packs alone, whatever it fetches by otherwise. Only to a device it is paired with; none: it serves git.
+       */
+      servesGit?: boolean;
       /** The tips of the spaces the receiving device's person may read (`<id>/<branch>` → commit), 0066. */
       spaces?: Record<string, string>;
       /** The run outputs it has, its own and other members' (peers/outputs.ts): device key → commit. Only to a device it is paired with. */
@@ -539,8 +580,8 @@ export class PeerLink {
       msg.ack.send(unacked);
       unacked = 0;
     };
-    const stream = new Duplex({
-      write: (chunk: Buffer, _enc, cb) => {
+    const stream = new ChannelStream({
+      write: (chunk, cb) => {
         // In pieces, each waiting for the window as a write does: the other end never has more than a piece past it.
         let at = 0;
         const next = () => {

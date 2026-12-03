@@ -49,7 +49,7 @@ const settled = () => new Promise((r) => setTimeout(r, 30));
 describe('the voices service', () => {
   it('says a source is not ready, fetches what it needs, then lists its voices', async () => {
     const f = fakeSource();
-    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), log: () => undefined, kept: new KeptPassages(() => mkdtempSync(join(tmpdir(), 'kuraa-voices-'))) });
+    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined, kept: new KeptPassages(() => mkdtempSync(join(tmpdir(), 'kuraa-voices-'))) });
     const [before] = await svc.sources();
     expect(before).toMatchObject({ id: 'fake', ready: false, unusable: null, download: { bytes: 5_000_000, state: 'absent' } });
     expect(await svc.voices()).toEqual([]);
@@ -68,7 +68,7 @@ describe('the voices service', () => {
   it('keeps what was said, says a passage asked for twice at once once, and refuses a voice it has not', async () => {
     const f = fakeSource();
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-voices-'));
-    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), log: () => undefined, kept: new KeptPassages(() => dir) });
+    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined, kept: new KeptPassages(() => dir) });
     const [a, b] = await Promise.all([svc.say('fake', 'one', 'Hello there.'), svc.say('fake', 'one', 'Hello there.')]);
     expect(f.said).toEqual(['Hello there.']);
     expect(Array.from(a.pcm)).toEqual([1, -2, 3, -4]);
@@ -76,7 +76,7 @@ describe('the voices service', () => {
     expect(readdirSync(dir).filter((x) => x.endsWith('.said'))).toHaveLength(1);
 
     // Again, later: from what was kept (a service made anew, as after a restart), the voice not asked.
-    const again = voicesService({ sources: () => new Map([['fake', f.source]]), log: () => undefined, kept: new KeptPassages(() => dir) });
+    const again = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined, kept: new KeptPassages(() => dir) });
     const c = await again.say('fake', 'one', 'Hello there.');
     expect(f.said).toEqual(['Hello there.']);
     expect(Array.from(c.pcm)).toEqual([1, -2, 3, -4]);

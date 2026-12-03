@@ -52,6 +52,8 @@ export interface WebOptions {
    */
   secret?: Buffer;
   name: string;
+  /** The release it runs (none: from the repository), told to a person's app as it approves a code: compared there with its own. */
+  release?: string | null;
   log?: (m: string) => void;
 }
 
@@ -328,7 +330,8 @@ export class Web {
       // Found by the browser itself when signing in: no name to type.
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
       // Its PRF secret on (0174, step 2), which seals the person's keys in their browser: a security key gives one only
-      // to a passkey made asking for it.
+      // to a passkey made asking for it. Asked as `prf: {}`, which the page gives its input (auth.ts `createPasskey`):
+      // Windows refuses a passkey asked for PRF with none.
       extensions: { prf: {} } as AuthenticationExtensionsClientInputs,
       // On a shared computer (0173), a passkey kept on a phone or a security key, not on the computer.
       ...(shared ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
@@ -682,13 +685,14 @@ export class Web {
       const person = new URL(req.url ?? '/', this.o.origin).searchParams.get('person') ?? '';
       if (!/^[0-9a-f]{64}$/.test(person)) return send(res, 400, { error: 'Whose seat?' });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), browser: p.browser, asked: p.created, present: p.present ?? null });
+      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
     const { vouched, present } = await readJson(req);
     const keys = await personKeys();
-    const v = keys.readVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
-    if (!v) return send(res, 400, { error: 'This approval is not signed for this seat' });
+    const checked = keys.checkVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
+    if ('why' in checked) return send(res, 400, { error: checked.why });
+    const v = checked.vouched;
     // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
     if (p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)

@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, compareVersions, currentVersion, isVersion, download, installServer, installedRoot, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, compareVersions, currentVersion, isVersion, download, installServer, installedRoot, leavesDevicesBehind, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { PROTOCOL } from '../src/peers/link.js';
 
 const temps: string[] = [];
@@ -27,18 +27,19 @@ const PUBLIC = publicKey.export({ type: 'spki', format: 'pem' }).toString();
 const other = generateKeyPairSync('ed25519').privateKey;
 
 /** A release's folder, as build-server.mjs makes it (the little of it that matters here). */
-function releaseDir(version: string, protocol?: number): string {
+function releaseDir(version: string, protocol?: number, min?: number): string {
   const dir = join(temp(), `kuraa-server-${version}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'kuraa-host.mjs'), `console.log(${JSON.stringify(version)});\n`);
   writeFileSync(join(dir, 'VERSION'), `${version}\n`);
   if (protocol !== undefined) writeFileSync(join(dir, 'PROTOCOL'), `${protocol}\n`);
+  if (min !== undefined) writeFileSync(join(dir, 'MIN_PROTOCOL'), `${min}\n`);
   return dir;
 }
 
 /** A release as published: its archive, signed (with the release key unless said), and the checksum GitHub lists. */
-function published(version: string, key = privateKey, protocol?: number): { release: Release; files: Map<string, Buffer> } {
-  const dir = releaseDir(version, protocol);
+function published(version: string, key = privateKey, protocol?: number, min?: number): { release: Release; files: Map<string, Buffer> } {
+  const dir = releaseDir(version, protocol, min);
   const archive = join(dir, '..', `kuraa-server-${version}.tar.gz`);
   execFileSync('tar', ['-czf', archive, '-C', join(dir, '..'), `kuraa-server-${version}`]);
   const bytes = readFileSync(archive);
@@ -240,6 +241,25 @@ describe('a released server', () => {
     // Asked for (kuraa-host update, no hold): put in place whatever it speaks.
     expect(await updateFrom({ root, build: build(), latest: async () => next.release, fetch: fetchNext })).toBe('0.3.0');
     expect(currentVersion(root)).toBe('0.3.0');
+  });
+
+  it('takes at once a newer protocol that still speaks this one, as devices on this one sync with it (0264)', async () => {
+    const root = installed();
+    const holds: string[] = [];
+    const hold = (v: string) => void holds.push(v);
+    // Newer, its oldest at or below this one's: placed, not held (as a 0.15 server stayed on 0.15, every later release held).
+    const compatible = published('0.2.0', privateKey, PROTOCOL + 1, PROTOCOL);
+    expect(await updateFrom({ root, build: build(), latest: async () => compatible.release, fetch: async (url) => compatible.files.get(url)!, hold })).toBe('0.2.0');
+    expect(currentVersion(root)).toBe('0.2.0');
+    // Its oldest above this one's: devices here would not sync with it, so held as before.
+    const ahead = published('0.3.0', privateKey, PROTOCOL + 2, PROTOCOL + 1);
+    expect(await updateFrom({ root, build: build(), latest: async () => ahead.release, fetch: async (url) => ahead.files.get(url)!, hold })).toBeNull();
+    // Older than this one, or not saying its oldest (a release from before 0264): held, as before.
+    expect(leavesDevicesBehind(releaseDir('0.4.0', PROTOCOL - 1, 1))).toBe(true);
+    expect(leavesDevicesBehind(releaseDir('0.4.1', PROTOCOL + 1))).toBe(true);
+    expect(leavesDevicesBehind(releaseDir('0.4.2', PROTOCOL, PROTOCOL))).toBe(false);
+    expect(holds).toEqual(['0.3.0']);
+    expect(currentVersion(root)).toBe('0.2.0');
   });
 
   it('puts a held release in place, and restarts at once, when a device runs the newer protocol (0112)', async () => {

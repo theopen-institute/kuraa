@@ -62,7 +62,11 @@ button:disabled { opacity: 0.6; cursor: default; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 label { display: block; font-size: 14px; margin: 12px 0 4px; }
-label.check { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
+label.check { display: flex; gap: 8px; align-items: center; margin-top: 16px; font-size: 15px; cursor: pointer; }
+/* A checkbox is not a text field: its own size, beside its words. */
+input[type='checkbox'] { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+/* What the box means, under its words. */
+label.check + p { margin: 2px 0 0 24px; }
 input, textarea {
   font: inherit;
   width: 100%;

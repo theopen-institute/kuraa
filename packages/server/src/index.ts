@@ -224,7 +224,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
       }
-      site = new Web({ domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, log: o.log });
+      site = new Web({ domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };

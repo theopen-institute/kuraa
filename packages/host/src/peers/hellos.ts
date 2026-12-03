@@ -11,6 +11,7 @@ import type { Identity } from './identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
 import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import { outputRefs } from './outputs.js';
+import { hasGitProgram } from '../repositoryLibgit.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
 import { kuraaVersion } from './versions.js';
@@ -77,6 +78,8 @@ export class Hellos {
       ...(paired ? { heads: same?.heads ?? (await this.ctx.heads()) } : {}),
       // That it serves packs of its own (packs.ts, 0227).
       ...(paired ? { packs: 1 } : {}),
+      // That it serves no git protocol, where it has no git program (a phone): fetched from by packs alone (0263).
+      ...(paired && !hasGitProgram(this.ctx.git()) ? { servesGit: false } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
       ...(paired ? { outputs: same?.outputs ?? (await outputRefs(this.ctx.git())) } : {}),

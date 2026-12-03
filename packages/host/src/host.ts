@@ -461,7 +461,13 @@ export class Host {
     // And the voices that read aloud (0254), for the reader: only where it is theirs, as a server reads aloud for nobody
     // it serves. Its sources come with the run components, below: asked for lazily.
     let voices: VoicesService | null = null;
-    this.coreServices.set(VOICES_SERVICE, () => (this.options.managePerson ? (voices ??= voicesService({ sources: () => this.voiceSources, log: (m) => this.log(m) })) : null));
+    this.coreServices.set(VOICES_SERVICE, () => (this.options.managePerson ? (voices ??= voicesService({
+      sources: () => this.voiceSources,
+      log: (m) => this.log(m),
+      // What the person said yes to (a voice sending text away) holds for the workspace in every copy of it.
+      workspace: async () => (await (await import('./devices.js')).workspaceOrigin(this)) ?? this.dir,
+      keysChanged: (id) => void import('./shared-credentials.js').then((m) => m.keptChanged(this, 'voices', id)).catch((e: Error) => this.log(`voices: ${id}'s key could not be kept in step: ${e.message}`)),
+    })) : null));
     // The workspace's documents linked outside it (0191), for the features that keep links.
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.

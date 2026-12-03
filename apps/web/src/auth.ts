@@ -4,9 +4,9 @@
 // a lost passkey replaced with that recovery key. And, signed in (/auth/account), their passkeys,
 // approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
-import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
 import { parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
-import { identityId, incept, keyFromSecret, newBox, newKey, openBox, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
+import { identityId, incept, keyFromSecret, newBox, newKey, openBox, PRF_SALT, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
 import { makeBrowserStorage } from '@kuraa/feature-kit/storage';
 import { TAB_KEYS, openKeys } from './present.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
@@ -46,12 +46,36 @@ async function call<T>(path: string, body?: unknown, method = body === undefined
   return answer;
 }
 
-/** Why a passkey was not made or used, in plain words. */
+/**
+ * Why a passkey was not made or used, in plain words, with the browser's own (SimpleWebAuthn's summary keeps it as
+ * its cause): what the authenticator said is what tells one failure from another.
+ */
 function passkeyProblem(e: unknown): string {
   const name = (e as { name?: string }).name;
   if (name === 'NotAllowedError' || name === 'AbortError') return 'The passkey was cancelled, or took too long. Try again.';
   if (name === 'InvalidStateError') return 'This device already has a passkey for you here.';
-  return (e as Error).message || 'Something went wrong with the passkey.';
+  const said = (e as Error).message || 'Something went wrong with the passkey.';
+  const cause = (e as { cause?: { name?: string; message?: string } }).cause;
+  const browser = cause && typeof cause === 'object' ? [cause.name, cause.message].filter((s) => s && s !== said).join(': ') : '';
+  return browser ? `${said}. The browser said: ${browser}` : said;
+}
+
+/**
+ * Make a passkey, by the server's options. Their PRF request (`prf: {}`, 0174) is given its input here, as
+ * `unlock` asks with it: Windows refuses a passkey asked for PRF with no input (UnknownError, as Firefox there
+ * asks Windows Hello). A secret the authenticator gives back for it is dropped from what goes to the server, which
+ * must never have it: only whether the passkey has PRF is kept.
+ */
+async function createPasskey(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
+  const ext = options.extensions as Record<string, unknown> | undefined;
+  const optionsJSON = ext && 'prf' in ext ? { ...options, extensions: { ...ext, prf: { eval: { first: PRF_SALT } } } as typeof options.extensions } : options;
+  const response = await startRegistration({ optionsJSON });
+  const results = response.clientExtensionResults as Record<string, unknown>;
+  if (results.prf) {
+    const enabled = (results.prf as { enabled?: unknown }).enabled;
+    response.clientExtensionResults = { ...results, prf: typeof enabled === 'boolean' ? { enabled } : {} } as typeof response.clientExtensionResults;
+  }
+  return response;
 }
 
 /** Run `fn` from a button, showing what goes wrong in `err`, the button off meanwhile. */
@@ -91,7 +115,7 @@ function start(): void {
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
     el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
-    el('label', { className: 'check' }, sharedBox, ' This is a shared or public computer'),
+    el('label', { className: 'check' }, sharedBox, 'This is a shared or public computer'),
     el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key, or approve this browser from the Kuraa app.' }),
     el('div', { className: 'stack' }, signIn, err),
     el('h2', { textContent: 'First time here?' }),
@@ -199,7 +223,7 @@ function makePasskey(pairing: string, name: string, options: PublicKeyCredential
   const err = errorLine();
   const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
   make.onclick = busy(make, err, async () => {
-    const response = await startRegistration({ optionsJSON: options });
+    const response = await createPasskey(options);
     const { credential } = await call<{ credential: string }>(`/pair/${pairing}/passkey`, { response });
     await adopt(given);
     if (given) return lockKeys(credential, given.keys, intoApp);
@@ -227,7 +251,7 @@ function join(): void {
     const who = name.value.trim();
     if (!link.value.trim() || !who) throw new Error('Your invite link and your name, please.');
     const { ask, options, seatKey } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; seatKey: string }>('/join', { invitation: link.value.trim(), name: who, shared });
-    const response = await startRegistration({ optionsJSON: options });
+    const response = await createPasskey(options);
     // Made here, kept by you: only their public halves, and what they sign, go to the server.
     const identity = await newKey();
     const recovery = await newKey();
@@ -305,7 +329,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
     el('p', { className: 'key', textContent: line, dataset: { testid: 'auth-recovery-key' } }),
     el('div', { className: 'row' }, copy, download),
     el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity.' }),
-    el('label', {}, saved, ' I’ve saved it somewhere safe'),
+    el('label', { className: 'check' }, saved, 'I’ve saved it somewhere safe'),
     el('div', { className: 'stack' }, open),
   );
 }
@@ -335,7 +359,7 @@ function recover(o: { heading?: string; about?: string } = {}): void {
     const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
     const err2 = errorLine();
     make.onclick = busy(make, err2, async () => {
-      const response = await startRegistration({ optionsJSON: r.options });
+      const response = await createPasskey(r.options);
       const done = await call<{ credential: string }>('/recover/finish', { ask: r.ask, response });
       lockKeys(done.credential, { v: 1, id, identity: key.secretKey, present: present.secretKey }, () => saveRecoveryKey(r.name, next, events, 'Recovered'));
     });
@@ -394,7 +418,7 @@ async function account(note = ''): Promise<void> {
   add.onclick = busy(add, err, async () => {
     const asked = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {}).catch(unconfirmed);
     if (!asked) return;
-    const response = await startRegistration({ optionsJSON: asked.options });
+    const response = await createPasskey(asked.options);
     const { credential } = await call<{ credential: string }>('/passkeys/finish', { ask: asked.ask, response });
     // Your keys in this browser (0174): the new passkey given them too, opened first with one that has them.
     if (me.kind !== 'held') await keysFor(credential, me.seat, err);

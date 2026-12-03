@@ -30,7 +30,10 @@ export function libgit(): Libgit | null {
     if (!path) loaded = { module: null, error: 'not built for this computer (node packages/git-native/build/build-es-git.mjs)' };
     else {
       try {
-        loaded = { module: createRequire(import.meta.url)(path) as Libgit, error: null };
+        // Under Bare in an app (iOS: 0263), a framework embedded in it, named as Bare names linked addons
+        // (KURAA_GIT_NATIVE=linked:es-git.framework/es-git), loaded as an addon; elsewhere, a file.
+        const r = createRequire(import.meta.url) as NodeJS.Require & { addon?: (s: string) => unknown };
+        loaded = { module: (path.startsWith('linked:') && r.addon ? r.addon(path) : r(path)) as Libgit, error: null };
       } catch (e) {
         loaded = { module: null, error: `${path} did not load: ${(e as Error).message}` };
       }

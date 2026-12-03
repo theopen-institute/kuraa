@@ -35,6 +35,7 @@ import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { libgit } from '@kuraa/git-native';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
 import syncGit from '@kuraa/sync-git';
@@ -295,6 +296,45 @@ describe('devices of one workspace', () => {
       for (const p of packed) p.mockRestore();
       if (before === undefined) delete process.env.KURAA_PEER_PACKS;
       else process.env.KURAA_PEER_PACKS = before;
+    }
+  });
+
+  it.skipIf(!libgit())('take the work of a device with no git program (a phone), by packs, though this one fetches by git (0263)', async () => {
+    // Bo's device has libgit2 alone, as a phone (0260): it serves no git, and says so; Ada's has the git program, and
+    // packs are not asked for (no KURAA_PEER_PACKS). Joined, each takes the other's file.
+    const before = { git: process.env.KURAA_GIT, packs: process.env.KURAA_PEER_PACKS };
+    delete process.env.KURAA_PEER_PACKS;
+    const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
+    try {
+      const dirA = repo();
+      delete process.env.KURAA_GIT;
+      const a = await start(dirA);
+      const invitation = await inviteFrom(a);
+      const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-phone-'));
+      dirs.push(parent);
+      const dirB = join(parent, 'notes');
+      process.env.KURAA_GIT = 'libgit2-alone';
+      // Its own person and key from the start, as an app's (the host started with the same: start).
+      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dirB), signing: signingKeyFor(dirB) });
+      git(dirB, 'config', 'user.name', 'Bo');
+      git(dirB, 'config', 'user.email', 'bo@example.org');
+      const b = await start(dirB);
+      expect(b.host.git instanceof LibgitRepository && b.host.git.program).toBe(null);
+      expect(a.host.git instanceof ProgramRepository).toBe(true);
+      await until(async () => (await a.host.peers!.status()).devices.some((d) => d.online) && (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'both online');
+      await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-phone.md', content: '# From the phone\n' }) });
+      await until(() => { try { return readFileSync(join(dirA, 'from-phone.md'), 'utf8') === '# From the phone\n'; } catch { return false; } }, 15_000, 'the phone’s file on Ada’s computer');
+      await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# From Ada\n' }) });
+      await until(() => { try { return readFileSync(join(dirB, 'from-ada.md'), 'utf8') === '# From Ada\n'; } catch { return false; } }, 15_000, 'Ada’s file on the phone');
+      await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
+      // The phone never served git's protocol: it has none to serve.
+      expect(served.mock.contexts.some((r) => (r as ProgramRepository).dir === dirB)).toBe(false);
+    } finally {
+      served.mockRestore();
+      if (before.git === undefined) delete process.env.KURAA_GIT;
+      else process.env.KURAA_GIT = before.git;
+      if (before.packs === undefined) delete process.env.KURAA_PEER_PACKS;
+      else process.env.KURAA_PEER_PACKS = before.packs;
     }
   });
 

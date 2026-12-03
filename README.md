@@ -224,7 +224,9 @@ Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural 
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
 with the tools in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
-fetched on its own). A PDF is read from a passage you select in it (**Read
+fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added under Settings › Components › Voices;
+what is read is sent to the service, so the player asks first, for each workspace, saying what the service says it does with it.
+A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](docs/decisions/0254-read-aloud-and-voices.md)).
 
@@ -1198,6 +1200,7 @@ apps say as they say it.
 | `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](docs/decisions/0181-devices.md)) |
 | `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](docs/decisions/0177-reference-libraries.md)) |
 | `packages/voice-kokoro` | Voice component: Kokoro, natural voices that read aloud on this computer, run by ONNX Runtime in the host, pronounced by misaki-js (no espeak), each word timed by the model's own durations; its model fetched on request ([0254](docs/decisions/0254-read-aloud-and-voices.md)) |
+| `packages/voice-cloud` | Voice component: cloud voices with the person's own key (ElevenLabs, Speechify), one generic voice source over any service a provider module describes (its key, voices and one request); chunks, retries, audio and the timing of every shape services give turned into word marks done once ([0254](docs/decisions/0254-read-aloud-and-voices.md)) |
 | `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](docs/decisions/0181-devices.md)) |
 | `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](docs/decisions/0194-importing-from-notion.md)) |
 | `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0197](docs/decisions/0197-importing-from-obsidian.md)) |

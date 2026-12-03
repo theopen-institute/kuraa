@@ -8,7 +8,7 @@ import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { FilePlaces, SystemSpeech } from '@kuraa/feature-kit/client';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText } from './text.js';
-import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
+import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
 
 export type ReaderState = 'stopped' | 'starting' | 'playing' | 'paused';
@@ -22,6 +22,8 @@ export interface Shown {
   following: boolean;
   /** The host's voice sources, as they stand (0254: Kokoro, which may be fetched first). */
   host: HostVoiceSource[];
+  /** A voice the person chose that would send the text away: asked about before it is used. */
+  asking: Voice | null;
 }
 
 /** A stretch of what is read, in its own places (a document's positions, a file's text offsets). */
@@ -49,18 +51,28 @@ export interface Surface {
 const key = new PluginKey<DecorationSet>('read-aloud');
 
 const QUALITY = { premium: 3, enhanced: 2, default: 1 } as const;
+/** How much of the text around a passage a voice is told. */
+const AROUND = 400;
 
-/** The voice for a language: the one chosen for it before, else the best that speaks it, else the best there is. */
+/** Whether a voice may be used here without asking: one that sends the text away, only once the person said yes. */
+export const mayUse = (v: Voice): boolean => !v.sends || v.sends.consented;
+
+/**
+ * The voice for a language: the one chosen for it before, else the best that speaks it (as its own language, else
+ * as one of the others it speaks), else the best there is. Never one that would send the text away unasked.
+ */
 export function pickVoice(voices: Voice[], language: string, chosen: Record<string, string>): Voice | null {
   const lang = language.toLowerCase();
   const base = lang.split('-')[0]!;
-  const kept = chosen[base] ? voices.find((v) => v.id === chosen[base]) : undefined;
+  const usable = voices.filter(mayUse);
+  const kept = chosen[base] ? usable.find((v) => v.id === chosen[base]) : undefined;
   if (kept) return kept;
   const score = (v: Voice) => {
     const l = v.language.toLowerCase();
-    return (l === lang ? 20 : l.split('-')[0] === base ? 10 : 0) + QUALITY[v.quality];
+    const also = v.languages?.some((x) => x.toLowerCase().split('-')[0] === base);
+    return (l === lang ? 20 : l.split('-')[0] === base ? 10 : also ? 8 : 0) + QUALITY[v.quality];
   };
-  return [...voices].sort((a, b) => score(b) - score(a))[0] ?? null;
+  return [...usable].sort((a, b) => score(b) - score(a))[0] ?? null;
 }
 
 /**
@@ -187,7 +199,7 @@ export class Reader {
   private word: Span | null = null;
   /** Each start a number: a start that waited (for voices, for a file's text) and was overtaken goes no further. */
   private starts = 0;
-  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, host: [] };
+  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, host: [], asking: null };
   /** How the host's voices are asked for (the reader's host half), where there is a host. */
   private host: HostRequest | null = null;
   /** A source's fetch being followed, by its id. */
@@ -405,12 +417,45 @@ export class Reader {
     this.saying?.setRate(speed);
   }
 
+  /** The text around a passage: a voice that keeps its tone across passages is told it. */
+  private around(p: Span): Around {
+    return { before: this.st.text.slice(Math.max(0, p.from - AROUND), p.from), after: this.st.text.slice(p.to, p.to + AROUND) };
+  }
+
+  /**
+   * A voice chosen. One that would send the text away, where the person has not said yes to that for this workspace:
+   * asked first (the player asks), and chosen only once they say yes.
+   */
   setVoice(voice: Voice): void {
+    if (!mayUse(voice)) {
+      this.set({ asking: voice });
+      return;
+    }
+    this.set({ asking: null });
     const base = this.lang().toLowerCase().split('-')[0]!;
     setPrefs({ voices: { ...prefs().voices, [base]: voice.id } });
     this.set({ voice });
     if (this.shown.state === 'stopped') return;
     void this.here().then((at) => this.begin(at));
+  }
+
+  /** The person's answer to sending this workspace's text to the service of the voice asked about. */
+  async answer(yes: boolean): Promise<void> {
+    const asked = this.shown.asking;
+    this.set({ asking: null });
+    if (!asked?.sends || !this.host) return;
+    try {
+      await this.host('POST', 'consent', { source: asked.sends.source, yes });
+    } catch (e) {
+      this.onError(e);
+      return;
+    }
+    if (!yes) return;
+    this.voiceList = null;
+    const voices = await this.voices();
+    this.set({ voices });
+    const now = voices.find((v) => v.id === asked.id);
+    if (now && mayUse(now)) this.setVoice(now);
   }
 
   /** The sentence before the one being said (or this one's start, once past its first word), or the one after. */
@@ -532,11 +577,11 @@ export class Reader {
         this.onError(e);
         this.stop();
       },
-    });
+    }, this.around(p));
     this.saying = saying;
     // The next passage made while this one is said: asked for after it, so that this one comes first.
     const next = this.parts[i + 1];
-    if (next) this.source.prepare(voice, this.st.text.slice(next.from, next.to));
+    if (next) this.source.prepare(voice, this.st.text.slice(next.from, next.to), this.around(next));
   }
 
   /** A passage said: the next, or, where the document changed, the passages found again from where it ended. */

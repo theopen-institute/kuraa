@@ -18,6 +18,8 @@
 //                       own WebAssembly build, run in the host (decision 0219)
 //   @kuraa/voice-kokoro Kokoro, natural voices that read aloud on this computer,
 //                       its model downloaded on request (decision 0254)
+//   @kuraa/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
+//                       key, the text sent only once they say yes (decision 0254)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa/run-kit and loaded with --component (and, being
@@ -32,5 +34,6 @@ import zoteroComponent from '@kuraa/references-zotero';
 import remarkableComponent from '@kuraa/device-remarkable';
 import officeComponent from '@kuraa/office/component';
 import kokoroComponent from '@kuraa/voice-kokoro';
+import cloudVoicesComponent from '@kuraa/voice-cloud';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent, cloudVoicesComponent];

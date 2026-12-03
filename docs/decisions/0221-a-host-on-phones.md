@@ -267,6 +267,8 @@ as jobs to a sealed render page of the app's; computers and servers keep `node:w
 
 ### Step 6 · A page for touch and small screens
 
+Done (the owner, 2026-12-03, after 0318: *"the core stuff is there"*; a redesign for touch to follow, of its own).
+
 0201's open *layout by screen size*, and touch as a first way in, not an afterthought (begun by
 [0294](0294-the-page-at-a-phones-width.md): the sidebar a drawer, panels as sheets, hover controls and 16px fields on
 touch screens; [0309](0309-a-long-press-for-a-right-click.md): a long press for a right-click, menus for a finger;

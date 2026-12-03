@@ -76,6 +76,9 @@ test('the Preview panel renders the document as it is now, and saves Word', asyn
   await panel.getByText('Details').click();
   await expect(panel.getByTestId('render-log')).toBeVisible();
 
-  // Nothing was written beside the document.
-  expect(execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'runs'], { cwd: E2E.dir, encoding: 'utf8' })).not.toMatch(/\.(html|docx|pdf)/);
+  // Nothing was written beside the document: nothing named after it (what other specs left in runs/ is theirs, a PDF of
+  // read-aloud.spec's not yet committed, say).
+  const stem = path.replace(/\.Rmd$/, '');
+  const beside = execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'runs'], { cwd: E2E.dir, encoding: 'utf8' }).split('\n').filter((l) => l.includes(stem));
+  expect(beside.filter((l) => /\.(html|docx|pdf)$/.test(l))).toEqual([]);
 });

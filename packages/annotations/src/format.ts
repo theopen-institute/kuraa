@@ -287,7 +287,7 @@ export function shownText(item: Item): string {
 
 /**
  * The class an inline comment's target carries (docs/decisions/0133-inline-comments.md): a comment whose
- * thread is shown in the text, after its passage's block, rather than from a 💬 in the margin. A comment
+ * thread is shown in the text, after its passage's block, rather than from a bubble in the margin. A comment
  * still (`commenting`): the W3C model's `styleClass`, which says how its target is to be shown, marks it,
  * so other tools, and versions that do not know it, read it as the comment it is, replies and all.
  */

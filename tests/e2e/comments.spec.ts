@@ -1,7 +1,7 @@
 // Comments (docs/decisions/0082-annotations.md, step 2 and "Comments where the text is"), in the app:
 // turned on for the workspace, a passage selected and commented on in a box beside it, the comment kept
 // in the commenter's own file beside the document (a W3C AnnotationPage), never in the document; its
-// thread opened from its 💬, replied to and edited there; the panel; a comment on the whole document;
+// thread opened from its bubble, replied to and edited there; the panel; a comment on the whole document;
 // the workspace's newest; comments turned off and on again on their own; taken away again.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,7 +65,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
   await expect(page.locator(`[data-testid^="file:${path}.annotations/"]`)).toHaveCount(0);
 
-  // Its 💬: the thread, below the passage, to reply to at once; then the comment edited there.
+  // Its bubble: the thread, below the passage, to reply to at once; then the comment edited there.
   await page.getByTestId('feature-mark').click();
   const card = page.getByTestId('comment-thread');
   await expect(card.getByTestId('thread-comment')).toContainText('Which council: the old one or the new?');

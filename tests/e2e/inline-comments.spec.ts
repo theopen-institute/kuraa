@@ -63,7 +63,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(council.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-testid', 'inline-thread');
   await expect(first.getByTestId('inline-comment')).toContainText('Which council: the old one or the new?');
   await expect(first.getByTestId('inline-comment')).toContainText('You');
-  // The paragraph as a whole: not quoted (it is just above), and no 💬 in the margin (the thread is in the text).
+  // The paragraph as a whole: not quoted (it is just above), and no bubble in the margin (the thread is in the text).
   await expect(first.locator('.kuraa-inline-quote')).toHaveCount(0);
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   // Set apart from the text: another face than the document's.

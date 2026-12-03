@@ -60,8 +60,17 @@ export class ZoteroApi {
    * PATCH an object (0177, step 3: a note changed), only if it is still at `version` (If-Unmodified-Since-Version):
    * 412 is an answer, not an error (it changed meanwhile), as 204 is (done, the new version in `version`).
    */
-  patch(path: string, body: unknown, version: number): Promise<Answer<null>> {
-    return this.send<null>('PATCH', new URL(this.base + path), { 'Content-Type': 'application/json', 'If-Unmodified-Since-Version': String(version) }, JSON.stringify(body));
+  patch(path: string, body: unknown, version: number, o: { gone?: boolean } = {}): Promise<Answer<null>> {
+    // `gone`: 404 an answer too (0251: an annotation deleted in Zotero), not a library or key that is wrong.
+    return this.send<null>('PATCH', new URL(this.base + path), { 'Content-Type': 'application/json', 'If-Unmodified-Since-Version': String(version) }, JSON.stringify(body), o.gone ? [412, 404] : [412]);
+  }
+
+  /**
+   * DELETE an object (0251: an annotation whose mark was erased), only if it is still at `version`: 204 done, 412
+   * changed meanwhile, 404 gone already, each an answer; any other failure throws in words.
+   */
+  delete(path: string, version: number): Promise<Answer<null>> {
+    return this.send<null>('DELETE', new URL(this.base + path), { 'If-Unmodified-Since-Version': String(version) }, undefined, [412, 404]);
   }
 
   /**
@@ -144,7 +153,8 @@ export class ZoteroApi {
     return r;
   }
 
-  private async send<T>(method: 'GET' | 'POST' | 'PATCH', url: URL, headers: Record<string, string>, body?: string): Promise<Answer<T>> {
+  /** `answers`: statuses given back as answers (with no body) rather than thrown. */
+  private async send<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: URL, headers: Record<string, string>, body?: string, answers: number[] = []): Promise<Answer<T>> {
     for (let attempt = 0; ; attempt++) {
       const wait = this.backoffUntil - Date.now();
       if (wait > 0) await this.sleep(wait);
@@ -161,7 +171,10 @@ export class ZoteroApi {
       }
       const backoff = Number(r.headers.get('backoff'));
       if (backoff > 0) this.backoffUntil = Date.now() + backoff * 1000;
-      if ((r.status === 429 || r.status === 503) && attempt < RETRIES) {
+      // A write with Zotero's write token, answered by a gateway that did not reach it (0251's spike: a 502 that had
+      // done nothing), is sent again as it was: the token makes Zotero do it once whatever happened the first time.
+      const gateway = (r.status === 502 || r.status === 504) && method === 'POST' && 'Zotero-Write-Token' in headers;
+      if ((r.status === 429 || r.status === 503 || gateway) && attempt < RETRIES) {
         const after = Number(r.headers.get('retry-after'));
         await this.sleep((after > 0 ? after : 2 ** attempt * 5) * 1000);
         continue;
@@ -169,7 +182,7 @@ export class ZoteroApi {
       const version = r.headers.get('last-modified-version');
       const total = r.headers.get('total-results');
       const meta = { status: r.status, version: version === null ? null : Number(version), total: total === null ? null : Number(total) };
-      if (r.status === 304 || r.status === 204 || (r.status === 412 && method === 'PATCH')) return { ...meta, body: null as T };
+      if (r.status === 304 || r.status === 204 || answers.includes(r.status)) return { ...meta, body: null as T };
       if (!r.ok) throw new Error(await problem(r, method));
       return { ...meta, body: (await r.json()) as T };
     }

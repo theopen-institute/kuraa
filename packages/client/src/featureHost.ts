@@ -23,7 +23,7 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, PDF_LINKS_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -225,6 +225,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const toolsChanged = () => tell(toolListeners, 'a tool changing');
   const codeChanged = () => tell(codeListeners, 'the code session changing');
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
+  /** A PDF link made, kept or ended here (0251): said, so the views of links look again. */
+  const changed = <T>(v: T): T => {
+    window.dispatchEvent(new Event(PDF_LINKS_CHANGED));
+    return v;
+  };
   const coreHost: CoreHost = {
     renders: {
       // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
@@ -326,6 +331,23 @@ export function useFeatureHost(o: FeatureHostOptions) {
       onChange: (fn) => {
         window.addEventListener(DEVICES_CHANGED, fn);
         return () => window.removeEventListener(DEVICES_CHANGED, fn);
+      },
+    },
+    // The person's PDF links (0251), through the host: what is done here said, so their views look again.
+    pdfLinks: {
+      list: async () => (await api.value.pdfLinks()).links,
+      send: async (t) => changed((await api.value.sendPdfLink(t)).link),
+      link: async (t) => changed((await api.value.linkPdf(t)).link),
+      copy: (t) => api.value.copyPdfMarks(t),
+      match: async (device, document) => (await api.value.matchPdf(device, document)).match,
+      keep: async (id) => changed((await api.value.keepPdfLink(id)).link),
+      unlink: async (id) => {
+        await api.value.unlinkPdf(id);
+        changed(null);
+      },
+      onChange: (fn) => {
+        window.addEventListener(PDF_LINKS_CHANGED, fn);
+        return () => window.removeEventListener(PDF_LINKS_CHANGED, fn);
       },
     },
     tools: {

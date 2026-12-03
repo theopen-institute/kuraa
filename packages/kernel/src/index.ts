@@ -215,6 +215,53 @@ export interface ShownType {
    * The host runs it; the client never does. @since 1.4 (the format contract)
    */
   layout?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownPage[]>;
+  /**
+   * Every glyph each page of one of its files draws, where it is exactly, with its font's measures there (0251: a
+   * tablet's highlight drawn on the PDF as a reader draws one made in it). `layout` places characters closely enough
+   * to say what a mark is near; this places them as they are drawn, read from the page's own drawing. Given the file's
+   * bytes; reads nothing else and evaluates nothing in them. Rejects where the file cannot be read, or once `signal`
+   * is aborted. The host runs it; the client never does. @since 2.1 (the format contract)
+   */
+  glyphs?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownGlyphPage[]>;
+}
+
+/**
+ * A page of a shown file as its glyphs are drawn (ShownType.glyphs), in points from the page's top left, as
+ * ShownPage's are. Horizontal text is placed as it is; a glyph drawn otherwise is given by the box it falls in.
+ */
+export interface ShownGlyphPage {
+  width: number;
+  height: number;
+  /**
+   * The page's box in the file's own space ([left, bottom, right, top], y upwards; a PDF's view, its crop box): a
+   * point `x`, `y` here is `box[0] + x`, `box[3] - y` there, as a mark written into the file names its place.
+   */
+  box: [number, number, number, number];
+  /** Its label, where the file gives pages labels of their own ('xii', 'A-3'); null where it does not. */
+  label: string | null;
+  /** Every glyph, in the order the page draws them. */
+  glyphs: ShownGlyph[];
+}
+
+/** A glyph drawn (ShownGlyphPage), in points. */
+export interface ShownGlyph {
+  /** What it reads as: one character, or several for a ligature ('fi'); a space where the page draws one. */
+  text: string;
+  /** Its advance across, left and right. */
+  x0: number;
+  x1: number;
+  /** Its baseline, from the page's top. */
+  base: number;
+  /** Its font's size here, in points (its size as set, scaled as the page draws it). */
+  size: number;
+  /**
+   * Its font's ascent above the baseline and descent below it (0 where the font does not say), and its cap height
+   * (null where it does not say), each in points, positive, as the font gives them: how a reader draws a highlight on
+   * it is the reader's (0251: Zotero's, in the host's pdf-marks.ts).
+   */
+  ascent: number;
+  descent: number;
+  cap: number | null;
 }
 
 /** A page of a shown file, as its text lies on it (ShownType.layout), in points. */

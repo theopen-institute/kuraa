@@ -21,6 +21,10 @@ export interface FakeItem {
   filename?: string;
   linkMode?: string;
   url?: string;
+  /** An attachment's file's MD5, as Zotero gives it. */
+  md5?: string;
+  /** An annotation's fields (annotationType, annotationPosition, …), as Zotero keeps them (0251). */
+  annotation?: Record<string, unknown>;
 }
 
 export interface FakeCollection {
@@ -52,7 +56,9 @@ export class FakeZotero {
   readonly files = new Map<string, { bytes: Uint8Array; type: string }>();
   readonly fileAsks: { path: string; key: string | null }[] = [];
   /** What was changed, in order. */
-  readonly patched: { library: string; key: string; since: number; note: string }[] = [];
+  readonly patched: { library: string; key: string; since: number; note: string; fields?: Record<string, unknown> }[] = [];
+  /** What was deleted by request, in order (0251). */
+  readonly deletedBy: { library: string; key: string; since: number }[] = [];
   private made = 0;
 
   /** Add or change an item, as an edit in Zotero does: the library's version goes up. */
@@ -116,9 +122,23 @@ export class FakeZotero {
       if (!may) return new Response('Write access denied', { status: 403 });
       const since = Number(headers.get('if-unmodified-since-version'));
       if (item.version > since) return new Response(null, { status: 412, headers: { 'last-modified-version': String(this.version) } });
-      const change = JSON.parse(String(init?.body)) as { note?: string };
-      this.patched.push({ library: pm[1]!, key: pm[2]!, since, note: change.note ?? '' });
-      this.put(pm[1]!, { ...item, ...(change.note !== undefined ? { note: change.note } : {}) });
+      const change = JSON.parse(String(init?.body)) as { note?: string } & Record<string, unknown>;
+      const fields = Object.fromEntries(Object.entries(change).filter(([k]) => k.startsWith('annotation')));
+      this.patched.push({ library: pm[1]!, key: pm[2]!, since, note: change.note ?? '', ...(Object.keys(fields).length ? { fields } : {}) });
+      this.put(pm[1]!, { ...item, ...(change.note !== undefined ? { note: change.note } : {}), ...(item.annotation ? { annotation: { ...item.annotation, ...fields } } : {}) });
+      return new Response(null, { status: 204, headers: { 'last-modified-version': String(this.version) } });
+    }
+    // Deleting an item, only if it is still at the version said (else 412); 404 where it is not there (0251).
+    if ((init?.method ?? 'GET') === 'DELETE') {
+      const dm = /^\/((?:users|groups)\/\d+)\/items\/(\w+)$/.exec(path);
+      const item = dm ? this.libraries.get(dm[1]!)?.get(dm[2]!) : undefined;
+      if (!dm || !item) return new Response('Not found', { status: 404 });
+      const may = dm[1]!.startsWith('users/') ? this.access.write : this.groups.some((g) => `groups/${g.id}` === dm[1] && g.write);
+      if (!may) return new Response('Write access denied', { status: 403 });
+      const since = Number(headers.get('if-unmodified-since-version'));
+      if (item.version > since) return new Response(null, { status: 412, headers: { 'last-modified-version': String(this.version) } });
+      this.deletedBy.push({ library: dm[1]!, key: dm[2]!, since });
+      this.remove(dm[1]!, dm[2]!);
       return new Response(null, { status: 204, headers: { 'last-modified-version': String(this.version) } });
     }
     // Writing: new items, where the key may write in that library.
@@ -131,12 +151,42 @@ export class FakeZotero {
       const objects = JSON.parse(String(init?.body)) as Record<string, unknown>[];
       this.posted.push({ library, token: headers.get('zotero-write-token'), objects });
       const successful: Record<string, { key: string; version: number }> = {};
+      const failed: Record<string, { key: string; code: number; message: string }> = {};
       objects.forEach((o, i) => {
-        const key = `NEW${String(++this.made).padStart(5, '0')}`;
-        this.put(library, { key, itemType: String(o.itemType), ...(typeof o.parentItem === 'string' ? { parentItem: o.parentItem } : {}), ...(typeof o.note === 'string' ? { note: o.note } : {}) });
+        // A key the client gives, with version 0: made only where there is none (as Zotero does, 0251's spike).
+        const given = typeof o.key === 'string' ? o.key : null;
+        const there = given ? this.libraries.get(library)?.get(given) : undefined;
+        if (given && there) {
+          failed[String(i)] = { key: given, code: 412, message: `Item has been modified since specified version (expected 0, found ${there.version})` };
+          return;
+        }
+        const key = given ?? `NEW${String(++this.made).padStart(5, '0')}`;
+        const annotation = o.itemType === 'annotation' ? Object.fromEntries(Object.entries(o).filter(([k]) => k.startsWith('annotation'))) : undefined;
+        this.put(library, { key, itemType: String(o.itemType), ...(typeof o.parentItem === 'string' ? { parentItem: o.parentItem } : {}), ...(typeof o.note === 'string' ? { note: o.note } : {}), ...(annotation ? { annotation } : {}) });
         successful[String(i)] = { key, version: this.version };
       });
-      return json({ successful, unchanged: {}, failed: {} });
+      return json({ successful, unchanged: {}, failed });
+    }
+    const dataOf = (it: FakeItem) => ({
+      key: it.key, itemType: it.itemType, collections: it.collections ?? [], dateAdded: it.dateAdded ?? '2020-01-01T00:00:00Z',
+      ...(it.parentItem ? { parentItem: it.parentItem } : {}), ...(it.note !== undefined ? { note: it.note } : {}),
+      ...Object.fromEntries((['title', 'contentType', 'filename', 'linkMode', 'url', 'md5'] as const).filter((k) => it[k] !== undefined).map((k) => [k, it[k]])),
+      ...(it.citationKey !== undefined ? { citationKey: it.citationKey } : {}), ...(it.extra ? { extra: it.extra } : {}),
+      ...(it.annotation ?? {}),
+    });
+    // One item, and an item's children (0251: an attachment's annotations).
+    const one = /^\/((?:users|groups)\/\d+)\/items\/(\w+)(\/children)?$/.exec(path);
+    if (one) {
+      const items = this.libraries.get(one[1]!);
+      if (!items) return new Response('Not found', { status: 404 });
+      if (!one[3]) {
+        const it = items.get(one[2]!);
+        return it ? json({ key: it.key, version: it.version, data: dataOf(it) }, { 'last-modified-version': String(it.version) }) : new Response('Not found', { status: 404 });
+      }
+      const type = q.get('itemType');
+      const all = [...items.values()].filter((it) => it.parentItem === one[2] && (!type || it.itemType === type));
+      const start = Number(q.get('start') ?? 0), limit = Number(q.get('limit') ?? 25);
+      return json(all.slice(start, start + limit).map((it) => ({ key: it.key, version: it.version, data: dataOf(it) })), { 'total-results': String(all.length) });
     }
     const m = /^\/((?:users|groups)\/\d+)\/(items|deleted|collections)$/.exec(path);
     const lib = m ? this.libraries.get(m[1]!) : undefined;
@@ -173,12 +223,7 @@ export class FakeZotero {
       return [{
         key: it.key,
         version: it.version,
-        data: {
-          key: it.key, itemType: it.itemType, collections: it.collections ?? [], dateAdded: it.dateAdded ?? '2020-01-01T00:00:00Z',
-          ...(it.parentItem ? { parentItem: it.parentItem } : {}), ...(it.note !== undefined ? { note: it.note } : {}),
-          ...Object.fromEntries((['title', 'contentType', 'filename', 'linkMode', 'url'] as const).filter((k) => it[k] !== undefined).map((k) => [k, it[k]])),
-          ...(it.citationKey !== undefined ? { citationKey: it.citationKey } : {}), ...(it.extra ? { extra: it.extra } : {}),
-        },
+        data: dataOf(it),
         ...(it.csl ? { csljson: { id: `${this.userID}/${it.key}`, ...it.csl } } : {}),
       }];
     }));

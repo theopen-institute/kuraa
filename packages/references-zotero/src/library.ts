@@ -11,7 +11,8 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CslItem, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
+import type { CslItem, PdfAnnotation, PdfAnnotationWrite, PdfAnnotationWritten, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
+import { annotationOf, keyFor, made, written } from './annotations.js';
 import { ZoteroApi, type ApiOptions } from './api.js';
 import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js';
 
@@ -19,8 +20,8 @@ import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js'
 const BATCH = 50;
 /** Items that are not cited: they are kept by version, type and parent only. */
 const NOT_CITED = new Set(['note', 'attachment', 'annotation']);
-/** The copy's own format: a copy of another is made again. 2: collections, and items' collections, type, date added, parent. 3: notes' text. 4: attachments' title, type, file name, kind and address. */
-const FORMAT = 4;
+/** The copy's own format: a copy of another is made again. 2: collections, and items' collections, type, date added, parent. 3: notes' text. 4: attachments' title, type, file name, kind and address. 5: attachments' MD5 (0251). */
+const FORMAT = 5;
 
 interface Kept {
   /** The item's version. */
@@ -38,7 +39,7 @@ interface Kept {
   /** A note's text, as Zotero saves it (its HTML). */
   n?: string;
   /** An attachment's title, type, file name, link mode and address, as Zotero says them. */
-  f?: { title?: string; type?: string; name?: string; mode?: string; url?: string };
+  f?: { title?: string; type?: string; name?: string; mode?: string; url?: string; md5?: string };
   /** The item it belongs to (a note's, an attachment's). */
   p?: string;
 }
@@ -61,7 +62,7 @@ interface Copy {
 interface ZoteroItem {
   key: string;
   version: number;
-  data?: { itemType?: string; citationKey?: unknown; extra?: unknown; collections?: unknown; dateAdded?: unknown; parentItem?: unknown; note?: unknown; title?: unknown; contentType?: unknown; filename?: unknown; linkMode?: unknown; url?: unknown };
+  data?: { itemType?: string; citationKey?: unknown; extra?: unknown; collections?: unknown; dateAdded?: unknown; parentItem?: unknown; note?: unknown; title?: unknown; contentType?: unknown; filename?: unknown; linkMode?: unknown; url?: unknown; md5?: unknown };
   csljson?: CslItem;
 }
 
@@ -113,13 +114,13 @@ interface Children {
 /** An attachment as one of an item's files: kept at Zotero (imported), on someone's disk (linked), or a web link. */
 function fileOf(key: string, f: NonNullable<Kept['f']>): ReferenceFile {
   const kind = f.mode === 'linked_url' ? 'link' : f.mode === 'linked_file' ? 'linked' : 'stored';
-  return { key, title: f.title ?? f.name ?? key, type: f.type ?? '', name: f.name ?? null, kind, ...(f.url ? { url: f.url } : {}) };
+  return { key, title: f.title ?? f.name ?? key, type: f.type ?? '', name: f.name ?? null, kind, ...(f.url ? { url: f.url } : {}), ...(f.md5 ? { md5: f.md5 } : {}) };
 }
 
 /** An attachment's details, as the copy keeps them. */
 function attachmentOf(data: ZoteroItem['data']): Kept['f'] {
   const s = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-  const out = { title: s(data?.title), type: s(data?.contentType), name: s(data?.filename), mode: s(data?.linkMode), url: s(data?.url) };
+  const out = { title: s(data?.title), type: s(data?.contentType), name: s(data?.filename), mode: s(data?.linkMode), url: s(data?.url), md5: s(data?.md5) };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as Kept['f'];
 }
 
@@ -171,9 +172,9 @@ export class ZoteroLibrary implements ReferenceLibrary {
       const c = JSON.parse(text) as Copy;
       if (typeof c.version !== 'number' || !c.items || typeof c.items !== 'object') throw new Error('not a copy');
       if (c.format === FORMAT) return c;
-      // A copy kept before notes' text (2) or attachments' details (3) were: those fetched again (every item's version
-      // asked anew, theirs changed so they differ), the rest as it is.
-      if (c.format === 2 || c.format === 3) {
+      // A copy kept before notes' text (2), attachments' details (3) or their MD5 (4) were: those fetched again (every
+      // item's version asked anew, theirs changed so they differ), the rest as it is.
+      if (c.format === 2 || c.format === 3 || c.format === 4) {
         const again = (k: Kept) => (k.t === 'note' && c.format === 2) || k.t === 'attachment';
         const items: Record<string, Kept> = {};
         for (const [key, k] of Object.entries(c.items)) items[key] = again(k) ? { ...k, v: -1 } : k;
@@ -504,6 +505,77 @@ export class ZoteroLibrary implements ReferenceLibrary {
     // The copy brought up to date, so it holds the note as Zotero has it.
     await this.update().catch(() => undefined);
     return { note: { id: this.address(made.key), parent, title: noteTitle(written.html), version: made.version } };
+  }
+
+  // -------------------------------------------------------------------------------------------------------------
+  // Annotations on its PDFs (0251): a tablet's marks written as Zotero's own.
+
+  async fileByHash(md5: string): Promise<{ item: string; key: string } | null> {
+    const want = md5.toLowerCase();
+    for (const [key, k] of Object.entries((await this.load()).items)) {
+      if (k.t !== 'attachment' || k.f?.md5?.toLowerCase() !== want || k.f.mode === 'linked_url' || k.f.mode === 'linked_file') continue;
+      return { item: this.address(k.p ?? key), key };
+    }
+    return null;
+  }
+
+  async annotations(file: string): Promise<PdfAnnotation[]> {
+    const out: PdfAnnotation[] = [];
+    for (let start = 0; ; start += BATCH) {
+      const page = await this.api.get<{ key?: unknown; version?: unknown; data?: Record<string, unknown> }[]>(`/${this.library}/items/${file}/children`, { itemType: 'annotation', limit: BATCH, start });
+      for (const it of page.body ?? []) {
+        const a = annotationOf(it);
+        if (a) out.push(a);
+      }
+      if ((page.body ?? []).length < BATCH || start + BATCH >= (page.total ?? 0)) return out;
+    }
+  }
+
+  async writeAnnotations(file: string, writes: { annotation: PdfAnnotationWrite; version?: number }[]): Promise<PdfAnnotationWritten[]> {
+    const out: PdfAnnotationWritten[] = new Array(writes.length);
+    const base = `/${this.library}/items`;
+    // New ones, as many at once as Zotero takes, each with the key its mark gives it.
+    const fresh = writes.map((w, i) => ({ w, i })).filter(({ w }) => w.version === undefined);
+    for (let n = 0; n < fresh.length; n += BATCH) {
+      const batch = fresh.slice(n, n + BATCH);
+      const r = await this.api.post<{ successful?: Record<string, { key?: string; version?: number }>; failed?: Record<string, { code?: number; message?: string }> }>(
+        base,
+        batch.map(({ w }) => made(file, w.annotation)),
+        // Sent again as it was if a gateway lost it (api.ts): the token makes Zotero do it once.
+        { 'Zotero-Write-Token': randomBytes(16).toString('hex') },
+      );
+      for (const [j, { w, i }] of batch.entries()) {
+        const won = r.body?.successful?.[String(j)];
+        const lost = r.body?.failed?.[String(j)];
+        if (won?.key && typeof won.version === 'number') out[i] = { id: won.key, version: won.version, colour: String(made(file, w.annotation).annotationColor) };
+        else if (lost?.code === 412) {
+          // Made from the same mark before: there already, at its version now.
+          const key = keyFor(w.annotation.from);
+          const there = await this.api.get<{ version?: number }>(`${base}/${key}`).catch(() => null);
+          out[i] = typeof there?.body?.version === 'number' ? { exists: { id: key, version: there.body.version } } : { failed: lost.message ?? 'Zotero refused it.' };
+        } else out[i] = { failed: lost?.message ?? 'Zotero did not say it took it.' };
+      }
+    }
+    // Changes, one at a time, each only if still at the version it was sent at.
+    for (const [i, w] of writes.entries()) {
+      if (w.version === undefined) continue;
+      const key = keyFor(w.annotation.from);
+      const fields = written(w.annotation);
+      const r = await this.api.patch(`${base}/${key}`, fields, w.version, { gone: true });
+      const colour = typeof fields.annotationColor === 'string' ? { colour: fields.annotationColor } : {};
+      out[i] = r.status === 412 ? { changed: true } : r.status === 404 ? { gone: true } : { id: key, version: r.version ?? w.version, ...colour };
+    }
+    return out;
+  }
+
+  async deleteAnnotation(id: string, version: number): Promise<'deleted' | 'changed' | 'gone'> {
+    const r = await this.api.delete(`/${this.library}/items/${id}`, version);
+    return r.status === 412 ? 'changed' : r.status === 404 ? 'gone' : 'deleted';
+  }
+
+  async deleted(since: number): Promise<{ ids: string[]; version: number }> {
+    const r = await this.api.get<{ items?: string[] }>(`/${this.library}/deleted`, { since });
+    return { ids: (r.body?.items ?? []).filter((k): k is string => typeof k === 'string'), version: r.version ?? since };
   }
 
   close(): void {

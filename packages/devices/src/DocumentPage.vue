@@ -6,7 +6,8 @@
 // (a copy) and Link (kept in step, 0191) above them: the device is the source,
 // the workspace gets a copy or a link from here (0233); an EPUB, which Kuraa
 // does not show, saved as a copy where asked. Its tab closed while it comes, the
-// reading is stopped.
+// reading is stopped. A PDF linked to a library's says so above it (0251), how it
+// stands; one that is the same file as a library's offers Link and Copy marks.
 //
 // Since 0252 (step 2), where the device can say how its pages are drawn: a
 // notebook's pages drawn as the device draws them (PageInk.vue: its template, its
@@ -14,7 +15,7 @@
 // highlighted on them drawn over each. Else as before: a notebook as blocks, a PDF
 // without its marks.
 import { computed, createApp, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { DeviceDocument, DevicePages, DeviceService, FeaturePageContext } from '@kuraa/feature-kit/client';
+import type { DeviceDocument, DevicePages, DeviceService, FeaturePageContext, PdfLinkMatch, PdfLinkService, PdfLinkView } from '@kuraa/feature-kit/client';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
 import PageInk from './PageInk.vue';
 import { S } from './strings.js';
@@ -29,6 +30,14 @@ const label = arg.label ?? 'device';
 const devices: DeviceService | undefined = (() => {
   try {
     return props.ctx.host.devices;
+  } catch {
+    return undefined;
+  }
+})();
+
+const pdfLinks: PdfLinkService | undefined = (() => {
+  try {
+    return props.ctx.host.pdfLinks;
   } catch {
     return undefined;
   }
@@ -115,6 +124,62 @@ const stops = [devices?.onMarks(() => void lookAgain()), devices?.onChange(() =>
 document.addEventListener('visibilitychange', onVisible);
 
 onMounted(read);
+
+// ── A PDF linked to a library's (0251), or the same file as one
+
+const pdfLink = shallowRef<PdfLinkView | null>(null);
+const match = shallowRef<PdfLinkMatch | null>(null);
+const linkAct = ref<'link' | 'copy' | 'unlink' | null>(null);
+const linkSaid = ref<string | null>(null);
+const linkFailed = ref<string | null>(null);
+async function loadLink() {
+  if (!pdfLinks || !arg.device || !arg.id) return;
+  try {
+    pdfLink.value = (await pdfLinks.list()).find((l) => l.device.id === arg.device && l.document === arg.id) ?? null;
+    // Not linked: whether it is a library's file (read once: the PDF on a device does not change).
+    if (!pdfLink.value && !match.value) match.value = await pdfLinks.match(arg.device, arg.id);
+  } catch {
+    // Said nothing: the PDF is shown as it was.
+  }
+}
+async function act(what: 'link' | 'copy' | 'unlink') {
+  if (!pdfLinks || !arg.device || !arg.id || linkAct.value) return;
+  linkAct.value = what;
+  linkSaid.value = null;
+  linkFailed.value = null;
+  try {
+    if (what === 'unlink' && pdfLink.value) {
+      await pdfLinks.unlink(pdfLink.value.id);
+      pdfLink.value = null;
+    } else if (match.value) {
+      const m = match.value;
+      const target = { device: arg.device, document: arg.id, source: m.source, library: m.library, item: m.item, file: m.file };
+      if (what === 'link') pdfLink.value = await pdfLinks.link(target);
+      else linkSaid.value = S.pdfLink.copied((await pdfLinks.copy(target)).written, sourceLabel());
+    }
+    await loadLink();
+  } catch (e) {
+    linkFailed.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    linkAct.value = null;
+  }
+}
+const sourceLabel = () => pdfLink.value?.source.label ?? match.value?.sourceLabel ?? '';
+const when = (at: string | null) => {
+  if (!at) return '';
+  const d = new Date(at);
+  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString();
+};
+const stopLink = [pdfLinks?.onChange(() => void loadLink()), devices?.onMarks(() => void setTimeout(() => void loadLink(), 5_000))];
+const linkTimer = setInterval(() => {
+  if (inView() && pdfLink.value) void loadLink();
+}, 30_000);
+onMounted(loadLink);
+onBeforeUnmount(() => {
+  clearInterval(linkTimer);
+  for (const s of stopLink) s?.();
+});
+
 let saved: string | null = null;
 onBeforeUnmount(() => {
   stop?.abort();
@@ -183,6 +248,28 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 
 <template>
   <div class="device-doc" data-testid="device-document">
+    <!-- Linked to a library's PDF, or the same file as one (0251). -->
+    <header v-if="pdf && (pdfLink || match)" class="device-pdf-link" data-testid="device-pdf-link">
+      <template v-if="pdfLink">
+        <span :class="{ 'device-doc-warn': pdfLink.state === 'stopped' }">
+          {{ S.pdfLink.from(pdfLink.source.label) }} ·
+          <template v-if="pdfLink.state === 'stopped'">{{ S.pdfLink.stopped }}: {{ pdfLink.why.join(' ') }}</template>
+          <template v-else>{{ S.pdfLink.marks(pdfLink.marks.written, pdfLink.source.label) }} · <span :title="pdfLink.at ? new Date(pdfLink.at).toLocaleString() : ''">{{ pdfLink.at ? S.pdfLink.inStep(when(pdfLink.at)) : S.pdfLink.notYet }}</span></template>
+          <span v-if="pdfLink.notWritten.length" class="muted" :title="pdfLink.notWritten.join(' ')"> · {{ S.pdfLink.notWritten(pdfLink.notWritten.length) }}</span>
+        </span>
+        <span class="device-pdf-link-do">
+          <button type="button" :disabled="!!linkAct" :title="S.pdfLink.unlinkTitle(pdfLink.source.label)" data-testid="device-pdf-unlink" @click="act('unlink')">{{ S.pdfLink.unlink }}</button>
+        </span>
+      </template>
+      <template v-else-if="match">
+        <span>{{ S.pdfLink.same(match.title, sourceLabel(), match.libraryName) }}<span v-if="match.mayWrite" class="muted"> · {{ match.mayWrite }}</span></span>
+        <span v-if="!match.mayWrite" class="device-pdf-link-do">
+          <button type="button" :disabled="!!linkAct" :title="S.pdfLink.copyTitle(sourceLabel())" data-testid="device-pdf-copy" @click="act('copy')">{{ linkAct === 'copy' ? S.pdfLink.copying : S.pdfLink.copy }}</button>
+          <button type="button" :disabled="!!linkAct" :title="S.pdfLink.linkTitle(label, sourceLabel())" data-testid="device-pdf-link-it" @click="act('link')">{{ linkAct === 'link' ? S.pdfLink.linking : S.pdfLink.link }}</button>
+        </span>
+      </template>
+    </header>
+    <p v-if="pdf && (linkSaid || linkFailed)" class="device-pdf-link-said" :class="{ 'device-doc-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
     <p v-if="pdf && added" class="device-doc-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
     <PdfView v-if="pdf" :blob="pdf" :title="doc!.name" :overlay="overlay" />
     <div v-else-if="doc?.format === 'epub'" class="device-doc-coming">
@@ -237,6 +324,10 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
 
 <style>
 .device-doc { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.device-pdf-link { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); align-items: baseline; justify-content: space-between; padding: var(--sp-6) var(--sp-16); border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
+.device-pdf-link-do { display: flex; gap: var(--sp-6); flex: none; }
+.device-pdf-link-do button { font-size: var(--fs-12); }
+.device-pdf-link-said { margin: 0; padding: var(--sp-4) var(--sp-16); font-size: var(--fs-12); }
 .device-doc > .pdf-view { flex: 1; }
 .device-doc-coming { margin: auto; width: min(420px, 100% - 32px); text-align: center; }
 .device-doc-coming p { margin: 0 0 8px; overflow-wrap: anywhere; }

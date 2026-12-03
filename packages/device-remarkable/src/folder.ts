@@ -20,7 +20,10 @@ import { join } from 'node:path';
 import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
 import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PdfPage, SentItem } from '@kuraa/run-kit';
 import { placeInk } from './place.js';
-import { DPI, inkMarks, strokesOf } from './ink.js';
+import { DPI, hexOf, inkMarks, strokesOf } from './ink.js';
+
+/** A box on a page, in points: `x` from its middle, `y` from its top. */
+type Rect = { x: number; y: number; w: number; h: number };
 import { notebookBlocks } from './notebook.js';
 import { blankPage, drawnPage } from './pages.js';
 
@@ -52,15 +55,17 @@ export class TimedOut extends Error {}
 
 /**
  * Highlight fragments joined into passages: a fragment that starts where the one before it ends (give or take the
- * space between lines), in the same colour, goes on it. In the page's order where they say where they start.
+ * space between lines), in the same colour, goes on it. In the page's order where they say where they start. A
+ * passage keeps every fragment's boxes (`rects`), where they have them.
  */
-export function joined<T extends { id: string; text: string; colour: string; start?: number; length: number }>(fragments: T[]): T[] {
+export function joined<T extends { id: string; text: string; colour: string; start?: number; length: number; rects?: unknown[] }>(fragments: T[]): T[] {
   const placed = fragments.every((f) => f.start !== undefined) ? [...fragments].sort((a, b) => a.start! - b.start!) : fragments;
   const out: T[] = [];
   for (const f of placed) {
     const last = out[out.length - 1];
     if (last && last.colour === f.colour && last.start !== undefined && f.start !== undefined && f.start >= last.start + last.length - 1 && f.start <= last.start + last.length + 3) {
-      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${f.text.trimStart()}`, length: f.start + f.length - last.start };
+      const rects = last.rects && f.rects ? { rects: [...last.rects, ...f.rects] } : {};
+      out[out.length - 1] = { ...last, text: `${last.text.trimEnd()} ${f.text.trimStart()}`, length: f.start + f.length - last.start, ...rects };
     } else out.push({ ...f });
   }
   return out;
@@ -123,7 +128,11 @@ function alive(items: Item[]): (e: Item) => boolean {
 interface Remembered { top?: string }
 
 export class KuraaFolder {
-  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly dpi = DPI) {}
+  /**
+   * Documents found anywhere in the library by `findDocument` (0251: a PDF linked to a reference library's, wherever
+   * the person keeps it): their file and marks may be read, as those under the top folder may. Nothing else outside it.
+   */
+  constructor(private readonly cloud: Cloud, private readonly cacheDir: string, private readonly limits: Limits = LIMITS, private readonly dpi = DPI, private readonly found = new Set<string>()) {}
 
   private async remembered(): Promise<Remembered> {
     try {
@@ -234,8 +243,7 @@ export class KuraaFolder {
    * one.
    */
   async marks(item: SentItem, textOf?: (read: () => Promise<Uint8Array>) => Promise<PdfPage[] | null>): Promise<MarkedPage[]> {
-    const doc = (await this.documents()).find((d) => d.id === item.id);
-    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+    const doc = await this.reachable(item);
     const ref = { id: doc.id, hash: doc.version };
     const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; redir?: { value: number }; deleted?: { value: number } }[] } };
     const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
@@ -244,14 +252,21 @@ export class KuraaFolder {
       if (p.deleted?.value) continue;
       const page = pages.get(p.id);
       if (!page || page.version !== 6) continue;
-      const fragments: { id: string; text: string; colour: string; start?: number; length: number }[] = [];
+      const fragments: { id: string; text: string; colour: string; start?: number; length: number; rects: Rect[] }[] = [];
+      // A fragment's boxes are in the page's units, as ink's points are: in points, `x` from the page's middle (0251).
+      const k = this.dpi / 72;
+      const r3 = (n: number) => Math.round(n * 1000) / 1000;
       for (const b of page.blocks) {
         if (b.type !== 'sceneGlyphItem' || !b.item.value || b.item.deletedLength) continue;
         const g = b.item.value;
         if (!g.text.trim()) continue;
-        fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length });
+        const rects = (g.rectangles ?? []).map((r) => ({ x: r3(r.x / k), y: r3(r.y / k), w: r3(r.w / k), h: r3(r.h / k) }));
+        fragments.push({ id: crdtKey(b.item.itemId), text: g.text, colour: rmColors[g.color as keyof typeof rmColors] ?? 'yellow', ...(g.start !== undefined ? { start: g.start } : {}), length: g.length, rects });
       }
-      const highlights = joined(fragments).map((f): DeviceHighlight => ({ kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, ...(f.start !== undefined ? { start: f.start } : {}) }));
+      const highlights = joined(fragments).map((f): DeviceHighlight => ({
+        kind: 'highlight', id: `${p.id}:${f.id}`, text: f.text, colour: f.colour, hex: hexOf(f.colour),
+        ...(f.start !== undefined ? { start: f.start } : {}), ...(f.rects.length ? { rects: f.rects } : {}),
+      }));
       const marks: (DeviceHighlight | DeviceInk)[] = [...highlights, ...inkMarks(p.id, strokesOf(page.blocks), this.dpi)];
       if (marks.length) out.push({ id: p.id, page: typeof p.redir?.value === 'number' ? p.redir.value : null, marks });
     }
@@ -360,11 +375,43 @@ export class KuraaFolder {
     return { name: item.name, format, version: item.hash, dpi: this.dpi, pages };
   }
 
-  /** A document's file, as sent; only one under the top folder. */
+  /** A document's file, as sent; only one under the top folder, or found (`findDocument`). */
   async file(item: SentItem): Promise<Uint8Array> {
+    return this.fileOf(await this.reachable(item));
+  }
+
+  /** A document under the top folder, or one found anywhere (`findDocument`), as it is now; throws, in words, where it is neither. */
+  private async reachable(item: SentItem): Promise<SentItem & { format: 'pdf' | 'epub' | 'notebook' }> {
     const doc = (await this.documents()).find((d) => d.id === item.id);
-    if (!doc) throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
-    return this.fileOf(doc);
+    if (doc) return doc;
+    if (this.found.has(item.id)) {
+      const there = await this.findDocument(item.id);
+      if (there) return there;
+      throw new Error(`${item.name} is no longer in your reMarkable’s library.`);
+    }
+    throw new Error(`${item.name} is no longer in the Kuraa folder on your reMarkable.`);
+  }
+
+  /**
+   * A PDF or EPUB anywhere in the library, by its id (0251: one linked, which the person may keep in any folder): its
+   * version, name, format and the folders it is in from the library's top; null where it is gone, in the trash, or a
+   * notebook. Reads what it is (its content's type), nothing more; its file and marks may be read from then on.
+   */
+  async findDocument(id: string): Promise<(SentItem & { format: 'pdf' | 'epub' }) | null> {
+    const items = await this.list(true);
+    const e = items.find((x) => x.id === id && !x.folder);
+    if (!e || !alive(items)(e)) return null;
+    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent({ id: e.id, hash: e.hash })) as { fileType?: unknown };
+    if (content.fileType !== 'pdf' && content.fileType !== 'epub') return null;
+    const folder: string[] = [];
+    for (let at = e.parent, n = 0; at && n < 64; n++) {
+      const f = items.find((x) => x.id === at && x.folder);
+      if (!f) break;
+      folder.unshift(f.name);
+      at = f.parent;
+    }
+    this.found.add(e.id);
+    return { id: e.id, version: e.hash, name: e.name, folder, format: content.fileType };
   }
 
   /** The file of a document `documents` listed. */

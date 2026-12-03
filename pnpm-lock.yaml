@@ -847,6 +847,9 @@ importers:
       '@kuraa/find':
         specifier: workspace:*
         version: link:../find
+      '@kuraa/history':
+        specifier: workspace:*
+        version: link:../history
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
@@ -1152,6 +1155,15 @@ importers:
         version: link:../office
 
   packages/git-native: {}
+
+  packages/history:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
 
   packages/host:
     dependencies:

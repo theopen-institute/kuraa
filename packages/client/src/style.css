@@ -177,14 +177,10 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .files-list li button { display: flex; gap: var(--sp-8); align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); }
 .files-list li button.active { background: var(--selected); }
 .files-list-folder { font-size: var(--fs-12); margin-left: auto; }
-.panes.history-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
-.panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px minmax(320px, 34%); }
 /* The inspector (0210): a narrow column of its own, last, beside whatever else is open. */
 .panes.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) var(--inspector); }
-.panes.history-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px var(--inspector); }
 .panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(300px, 32%) var(--inspector); }
-.panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 260px minmax(300px, 28%) var(--inspector); }
 .panes { --inspector: 272px; }
 .pane { min-height: 0; overflow: auto; }
 .pane-left, .pane-right { background: var(--panel); }
@@ -490,11 +486,6 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 }
 .ProseMirror-yjs-selection { opacity: 0.25; }
 
-.history { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-12); }
-.history li button { display: grid; gap: var(--sp-1); width: 100%; text-align: left; border: 0; border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
-.history li.selected button { background: var(--accent-soft); }
-.history-subject { font-weight: 600; }
-.history-meta, .history-people { font-size: var(--fs-12); color: var(--muted); }
 
 /* The bottom of the sidebar: connection, who is here, and the menu. */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -557,7 +548,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 @media (max-width: 900px) {
   .panes { --nav: 236px; }
-  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open, .panes.inspector-open, .panes.history-open.inspector-open, .panes.side-open.inspector-open, .panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
+  .panes, .panes.side-open, .panes.inspector-open, .panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   /* History, side panels and the inspector (0294): no room for a column of their own, so a sheet over the page's lower
      part (the page's, not the sidebar's), never hidden; the page's top, its ⋯ among it, stays in view. Several open:
      the last opened on top. */
@@ -860,13 +851,6 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .conflict-version-body > :last-child { margin-bottom: 6px; }
 .conflict-original { background: none; border-style: dashed; }
 .conflict-original .conflict-version-body { color: var(--muted); }
-/* History: editing sessions fold their saves; saves inside are quieter; versions stand out. */
-.history-session > button .history-subject { font-weight: 500; }
-.history-caret { display: inline-block; width: 1em; color: var(--muted); }
-.history-saves { list-style: none; margin: 0 0 4px 14px; padding: 0; border-left: 1px solid var(--border); }
-.history-saves .history-subject { font-weight: 400; font-size: var(--fs-13); }
-.history-merge .history-subject { font-weight: 500; color: var(--muted); }
-.history-not-kept .history-subject { font-style: italic; color: var(--muted); }
 /* Devices: who is in the workspace, and whether each is connected. */
 .menu-devices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
 .menu-devices li { display: flex; align-items: center; gap: var(--sp-6); }

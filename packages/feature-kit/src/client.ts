@@ -920,6 +920,16 @@ export interface DocumentService {
    * and last changed, and by whom), as its history has them. @since 2.5
    */
   history(path: string): Promise<DocumentVersion[]>;
+  /**
+   * Keep the document as it is now as a version of its own, by name (its commit's message), as you: what is not yet
+   * written is written first. @since 4.2
+   */
+  saveVersion(path: string, name: string): Promise<void>;
+  /**
+   * Be told when the workspace's history may have a version more (a save, a version saved by name, a merge, a restore),
+   * to ask `history` again. Returns how to stop. @since 4.2
+   */
+  onHistory(fn: () => void): () => void;
 }
 
 /** A version of a document, in its history (DocumentService.history). @since 2.5 */
@@ -935,6 +945,11 @@ export interface DocumentVersion {
   path: string;
   /** A save the host made on its own, a merge, any other commit (a named version), or changes not kept. */
   kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
+  /**
+   * Its message's first line: a named version's name; a save's says what parts it changed and whose they were ("Edit
+   * Notes: Methods, Results (Ada)"). @since 4.2
+   */
+  subject: string;
 }
 
 
@@ -1257,7 +1272,8 @@ export interface FeatureCommand {
    *   elsewhere on the page, done in the open document's editor (0313).
    */
   about?: 'workspace' | 'document' | 'editor';
-  run?(ctx: FeatureClientContext): void;
+  /** Done: given, for a `document` one, the open document (@since 4.2). */
+  run?(ctx: FeatureClientContext, document?: { path: string }): void;
   /** What the shortcuts sheet says it does, where it has keys: its label, if not said; false: not listed. */
   help?: string | false;
   /** A word more on the sheet, shown quietly after it. */
@@ -1290,6 +1306,12 @@ export interface FeaturePanel {
    * @since 2.7
    */
   shown?: boolean;
+  /**
+   * About the open document while a version of it is shown in its place too (0317: History, which lists them): open
+   * then, `path()` the document's, `view()` null; `shownVersion()` says which. Without it, a document's panel is closed
+   * while a version is shown. @since 4.2
+   */
+  versions?: boolean;
   /** Keys that open it, as key bindings write them; the client binds them while the feature is on. */
   keys?: string;
   /**
@@ -1359,6 +1381,14 @@ export interface FeaturePanelContext extends FeatureClientContext {
   close(): void;
   /** A dialog's (0092): while held, Escape and a click outside do not close it (something it started is under way). */
   holdOpen(hold: boolean): void;
+  /**
+   * Show a version of the open document in its place (0317), from its history (`DocumentService.history`): read only,
+   * to compare with the document now and to restore, as the core shows any version; null, the document again.
+   * @since 4.2
+   */
+  showVersion(version: DocumentVersion | null): void;
+  /** The version of the open document shown in its place (its id), if one is: `onDocument` says when it changes. @since 4.2 */
+  shownVersion(): string | null;
 }
 
 /**

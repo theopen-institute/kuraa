@@ -20,6 +20,7 @@
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/files": "workspace:*",
     "@kuraa/find": "workspace:*",
+    "@kuraa/history": "workspace:*",
     "@kuraa/import": "workspace:*",
     "@kuraa/import-notion": "workspace:*",
     "@kuraa/import-obsidian": "workspace:*",

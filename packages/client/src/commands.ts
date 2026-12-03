@@ -32,13 +32,17 @@ export interface BoundCommand {
 /**
  * A feature's commands: its own, one for each of its panels (`panel:<id>`,
  * opening it), one for each of its navigation views (`view:<id>`, 0176: showing it), and its search's (`search`,
- * 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own commands are done with it.
+ * 0156: to its field). `group`: the sheet's heading for them. With `ctx`, its own commands are done with it; a
+ * `document` one with the open document too (`documentPath`, 0317).
  */
-export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext): BoundCommand[] {
+export function commandsOf(feature: ClientFeature, group: string, ctx?: FeatureClientContext, documentPath?: () => string | null): BoundCommand[] {
   const id = feature.id;
   const own: BoundCommand[] = (feature.commands ?? []).filter((c) => !c.id.startsWith('panel:') && !c.id.startsWith('view:')).map((c) => ({
     feature: id, id: c.id, label: c.label, keys: c.keys, about: c.about ?? 'workspace', group, help: c.help ?? c.label, note: c.note,
-    run: c.run && ctx ? () => c.run!(ctx) : undefined,
+    run: c.run && ctx ? () => {
+      const path = c.about === 'document' ? documentPath?.() : null;
+      c.run!(ctx, path ? { path } : undefined);
+    } : undefined,
   }));
   const panels: BoundCommand[] = (feature.panels ?? []).map((p) => ({
     feature: id, id: `panel:${p.id}`, label: p.label, keys: p.keys, about: p.about === 'document' ? 'document' : 'workspace', group, help: p.help ?? p.label, panel: p.id,

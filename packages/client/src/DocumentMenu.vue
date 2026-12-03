@@ -30,7 +30,6 @@ const props = defineProps<{
   type: DocumentType;
   status: EditorStatus | null;
   showSource: boolean;
-  historyOpen: boolean;
   /** What it opens under (the ⋯ button), its right edge with the button's. */
   anchor: HTMLElement;
   /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
@@ -44,8 +43,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   toggleSource: [];
-  toggleHistory: [];
-  saveVersion: [];
   /** Settings, at the document's section. */
   settings: [];
   /** The document's permissions: who can read it, and who can change it (0066, 0067). */
@@ -107,21 +104,19 @@ interface Item {
 const layout = computed(() => !!props.type.editor?.layout);
 
 /**
- * The items, in groups with a line between them (0192): how it is seen (Source, History); its panels, under Show;
- * what each feature adds to do with it; Save version; then the document's own (below).
+ * The items, in groups with a line between them (0192): how it is seen (Source); its panels, under Show (History's,
+ * 0317); what each feature adds to do with it (Save version); then the document's own (below).
  */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
   if (!layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
-  view.push({ label: S.menu.history, checked: props.historyOpen, testid: 'menu-history', run: () => then(() => emit('toggleHistory')) });
   const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));
   const features: Item[][] = (props.featureMenu?.groups ?? []).map((g) => g.map((i) => ('note' in i
     ? { label: i.note, note: i.note, title: i.title, testid: i.testid, className: i.className, run: () => undefined }
     : { label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, run: () => then(() => i.run()) })));
-  const versions: Item[] = [{ label: S.menu.saveVersion, testid: 'menu-save-version', run: () => then(() => emit('saveVersion')) }];
-  // What is only things to do, together, with Save version; a group that says how something stands (the code
-  // session's: its state, then what to do with it) a group of its own.
-  const actions = [...features.filter((g) => !g.some((i) => i.note !== undefined)).flat(), ...versions];
+  // What is only things to do, together (History's Save version among them, 0317); a group that says how something
+  // stands (the code session's: its state, then what to do with it) a group of its own.
+  const actions = features.filter((g) => !g.some((i) => i.note !== undefined)).flat();
   const told = features.filter((g) => g.some((i) => i.note !== undefined));
   return [view, panels, actions, ...told].filter((g) => g.length);
 });

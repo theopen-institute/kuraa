@@ -3,7 +3,7 @@
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { otherVersion, type OpenIn } from '@kuraa/feature-kit/client';
+import { otherVersion, type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -48,7 +48,6 @@ import FeatureMount from './FeatureMount.vue';
 import ContextMenu from './ContextMenu.vue';
 import HelpSheet from './HelpSheet.vue';
 import ReleaseNotesDialog from './ReleaseNotesDialog.vue';
-import HistoryPanel from './HistoryPanel.vue';
 import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
@@ -141,7 +140,6 @@ function openPublish(p: string) {
   publishFor.value = { path: p, name: (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1) };
 }
 
-const historyOpen = ref(false);
 /** The document's ⋯ menu, if open: where it opens (under its button). */
 /** The ⋯ menu, open under its button. */
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
@@ -206,6 +204,10 @@ const fh = useFeatureHost({
   // The system's voices, for reading aloud (0254): the desktop app's.
   systemSpeech: () => props.shell.speech ?? null,
   documentShown: () => !!(path.value && type.value && !viewing.value),
+  documentPath: () => (path.value && type.value && !viewing.value ? path.value : null),
+  // A version of the open document shown in its place, where History's panel stays (0317).
+  versionShown: () => !!(path.value && type.value && viewing.value),
+  committed: () => void historyKey.value++,
   // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
   panelAsked: () => (docMenu.value = null),
@@ -737,7 +739,7 @@ function reconnect() {
 
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
-const { view, showNotKept, outsideConflict, restoreVersion, saveVersion } = useVersions({
+const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
   api: () => api.value,
   activeGroup: () => layout.value.active,
   paneOf,
@@ -745,14 +747,28 @@ const { view, showNotKept, outsideConflict, restoreVersion, saveVersion } = useV
   pathOf,
   path: () => path.value,
   type: () => type.value,
-  fileName: () => fileName.value,
   editor: () => editor.value,
   viewing: () => viewing.value,
   notice,
   fail,
   restoreKeeps: () => fh.restoreKeeps(),
-  historyKey,
 });
+
+/**
+ * The file a panel is about: the open document; a file shown as it is, for a panel that says `shown` (0214); the
+ * document while a version of it is shown in its place, for one that says `versions` (0317: History).
+ */
+function panelPath(panel: FeaturePanelSpec): string | null {
+  if (!path.value) return null;
+  if (type.value) return !viewing.value || panel.versions ? path.value : null;
+  return panel.shown && shownAt(path.value) ? path.value : null;
+}
+/** A version of the open document shown in its place, as a panel asks (0317: History's), or the document again. */
+function showVersion(v: DocumentVersion | null) {
+  void view(v ? { hash: v.id, author: v.author.name, email: v.author.email, date: v.date, subject: v.subject, coAuthors: v.coAuthors, path: v.path, kind: v.kind } : null);
+}
+// The history has a version more (a save, a version saved, a merge): components listening are told (0317).
+watch(historyKey, () => fh.historyChanged());
 
 function useSettings(s: Settings) {
   saveSettings(s);
@@ -797,10 +813,8 @@ const { commandList } = useAppCommands({
   viewing: () => viewing.value,
   editor: () => editor.value,
   showSource,
-  historyOpen,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
-  saveVersion: () => saveVersion(),
   openSettings: (section) => openSettings(section),
   toggleHelp,
   featureCommands: () => fh.featureCommandList(),
@@ -969,7 +983,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer }]"
+      :class="['panes', { 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
@@ -1036,23 +1050,16 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         </div>
       </main>
 
-      <HistoryPanel
-        v-if="historyOpen"
-        :api="api"
-        :path="type ? path : null"
-        :refresh-key="historyKey"
-        :viewing="viewing?.commit?.hash ?? null"
-        @view="view"
-        @close="historyOpen = false"
-      />
       <FeaturePanel
         v-if="sidePanel"
         :key="`${sidePanel.active.feature.id}:${sidePanel.panel.id}`"
         :active="sidePanel.active"
         :panel="sidePanel.panel"
-        :path="path && type && !viewing ? path : path && sidePanel.panel.shown && shownAt(path) ? path : null"
+        :path="panelPath(sidePanel.panel)"
         :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-        :view="() => editor?.view ?? null"
+        :view="() => (viewing ? null : editor?.view ?? null)"
+        :shown-version="viewing?.commit?.hash ?? null"
+        :show-version="showVersion"
         :state="() => editor?.featureState(sidePanel!.active.feature.id) ?? null"
         :document="openDocument"
         :asks="sidePanel.asks"
@@ -1065,9 +1072,11 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :key="`inspector:${inspectorPanel.active.feature.id}:${inspectorPanel.panel.id}`"
         :active="inspectorPanel.active"
         :panel="inspectorPanel.panel"
-        :path="path && type && !viewing ? path : null"
+        :path="panelPath(inspectorPanel.panel)"
         :document-tick="(editor?.tick ?? 0) + (editor?.featureTick ?? 0)"
-        :view="() => editor?.view ?? null"
+        :view="() => (viewing ? null : editor?.view ?? null)"
+        :shown-version="viewing?.commit?.hash ?? null"
+        :show-version="showVersion"
         :state="() => editor?.featureState(inspectorPanel!.active.feature.id) ?? null"
         :document="openDocument"
         :asks="inspectorPanel.asks"
@@ -1114,12 +1123,9 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :type="type"
       :status="status"
       :show-source="showSource"
-      :history-open="historyOpen"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
       @toggle-source="showSource = !showSource"
-      @toggle-history="historyOpen = !historyOpen"
-      @save-version="saveVersion"
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"

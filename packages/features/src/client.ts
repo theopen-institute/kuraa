@@ -14,6 +14,7 @@ import { obsidianImportClient } from '@kuraa/import-obsidian/client';
 import { sidebarClient } from '@kuraa/sidebar/client';
 import { outlineClient } from '@kuraa/outline/client';
 import { findClient } from '@kuraa/find/client';
+import { historyClient } from '@kuraa/history/client';
 import { previewClient } from '@kuraa/preview/client';
 import { searchClient } from '@kuraa/search/client';
 import { quickOpenClient } from '@kuraa/quickopen/client';
@@ -44,6 +45,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   quickopen: quickOpenClient,
   outline: outlineClient,
   find: findClient,
+  history: historyClient,
   words: wordsClient,
   details: detailsClient,
   inspector: inspectorClient,

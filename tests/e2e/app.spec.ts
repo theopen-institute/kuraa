@@ -2,7 +2,7 @@
 // the menu, saving a named version, and reading a past version as rendered or source.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { E2E, NOTES } from './env.js';
+import { E2E, KEYS, NOTES } from './env.js';
 
 const MAC = process.platform === 'darwin';
 
@@ -183,7 +183,7 @@ test('Backspace never takes the window back a page where no text is typed, and s
   await page.getByTestId('settings-tab-you').click();
   const name = page.getByTestId('settings-window').getByTestId('settings-you').getByLabel('Your name');
   await name.click();
-  await name.press('End');
+  await name.press(KEYS.lineEnd);
   await name.press('Backspace');
   await expect.poll(seen).toEqual([true, true, false]);
   await expect(name).toHaveValue('Key');

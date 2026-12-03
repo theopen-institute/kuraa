@@ -4,7 +4,7 @@
 // still opens files, makes them, and reaches Settings; turned on again, the
 // sidebar is back.
 import { expect, test } from '@playwright/test';
-import { E2E } from './env.js';
+import { E2E, KEYS } from './env.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -135,7 +135,7 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await page.getByTestId('editor').locator('p', { hasText: 'The light' }).click();
   await page.keyboard.press(`${MOD}+Backslash`);
   await expect.poll(width).toBeLessThan(2);
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Still here.');
   await expect(page.getByTestId('editor')).toContainText('The light on the water. Still here.');
 

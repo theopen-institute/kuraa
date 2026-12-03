@@ -6,11 +6,12 @@
     <!--
       Only the app's own scripts run: nothing from a document or a chunk's output.
       Hosts may be anywhere (connect-src); images in documents may be on the web,
-      shown only when the person asks (format-pandoc's editor/images.ts).
+      shown only when the person asks (format-pandoc's editor/images.ts). Audio only
+      as the page makes it (blob:): a passage read aloud by a system voice (0254).
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; connect-src 'self' http: https: ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' http: https: ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'"
     />
     <title>Kuraa</title>
   </head>

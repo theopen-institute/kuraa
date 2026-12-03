@@ -15,6 +15,7 @@
     "@kuraa/corkboard": "workspace:*",
     "@kuraa/details": "workspace:*",
     "@kuraa/devices": "workspace:*",
+    "@kuraa/read-aloud": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/files": "workspace:*",
     "@kuraa/import": "workspace:*",

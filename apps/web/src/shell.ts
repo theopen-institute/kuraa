@@ -48,6 +48,10 @@ export function resolveShell(): ResolvedShell {
         ...(bridge.spellingSuggestions && bridge.addToDictionary
           ? { spelling: { suggest: (word: string) => bridge.spellingSuggestions!(word), learn: (word: string) => bridge.addToDictionary!(word) } }
           : {}),
+        // Its system voices, for reading aloud (0254).
+        ...(bridge.systemVoices && bridge.systemSpeak
+          ? { speech: { voices: () => bridge.systemVoices!(), speak: (voice: string, text: string) => bridge.systemSpeak!(voice, text) } }
+          : {}),
       },
       overrides: config ? { hostUrl: config.hostUrl, token: config.token } : {},
       defaults: config ? { name: config.name, email: config.email } : {},

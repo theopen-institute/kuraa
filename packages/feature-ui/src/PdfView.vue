@@ -21,6 +21,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from './pdfText.js';
+import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
 
 /** What it says. */
 const S = {
@@ -54,6 +55,8 @@ const emit = defineEmits<{
   mark: [id: string, rect: DOMRect];
   /** Where it is being read (0214): as it is scrolled or zoomed, a moment after. */
   place: [place: PdfPlace];
+  /** A click on its text that selected nothing: where in the text (with `places`; 0254, a click moving the reading). */
+  point: [offset: number];
 }>();
 
 type TextContent = Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['getTextContent']>>;
@@ -314,12 +317,59 @@ function selected(e: Event) {
     }
     say(null);
     if (!point || !box.value) return;
+    const o = offsetAt(point.x, point.y);
+    if (o !== null) emit('point', o);
     const hit = [...box.value.querySelectorAll<HTMLElement>('.pdf-mark')].find((el) => {
       const b = el.getBoundingClientRect();
       return point.x >= b.left && point.x <= b.right && point.y >= b.top && point.y <= b.bottom;
     });
     if (hit?.dataset.mark) emit('mark', hit.dataset.mark, hit.getBoundingClientRect());
   });
+}
+
+/** Where in the text a point on the screen is: the character of the text drawn over a page there, or null. */
+function offsetAt(x: number, y: number): number | null {
+  const d = document as Document & { caretPositionFromPoint?(x: number, y: number): { offsetNode: Node; offset: number } | null };
+  let node: Node | null = null;
+  let at = 0;
+  const p = d.caretPositionFromPoint?.(x, y);
+  if (p) {
+    node = p.offsetNode;
+    at = p.offset;
+  } else {
+    const r = document.caretRangeFromPoint?.(x, y);
+    if (r) {
+      node = r.startContainer;
+      at = r.startOffset;
+    }
+  }
+  const span = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('.textLayer span[data-o]');
+  if (!span || !box.value?.contains(span)) return null;
+  return Number(span.dataset.o) + (node?.nodeType === Node.TEXT_NODE ? at : 0);
+}
+
+/** What of it is read aloud (0254), worked out once from its pages' text as it is drawn; null before it is read. */
+let speaking: Promise<PdfSpeech> | null = null;
+function speech(): Promise<PdfSpeech> | null {
+  if (!model || !pdf) return null;
+  const doc = pdf;
+  const text = model;
+  speaking ??= (async () => {
+    const pages: SpeechPage[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const [x0, y0, x1, y1] = (await doc.getPage(n)).view as number[];
+      const at = text.pages[n - 1]?.items ?? [];
+      const items = (contents[n - 1]?.items ?? []).flatMap((raw, k) => {
+        const it = raw as { str?: string; hasEOL?: boolean; transform?: number[]; width?: number; height?: number };
+        if (it.str === undefined || !it.transform || at[k] === undefined) return [];
+        const [, b, c, dd, e, f] = it.transform as [number, number, number, number, number, number];
+        return [{ str: it.str, hasEOL: !!it.hasEOL, x: e, y: f, w: it.width ?? 0, h: Math.hypot(c, dd) || (it.height ?? 0), rot: Math.abs(b) > 1e-3 || Math.abs(c) > 1e-3, offset: at[k]! }];
+      });
+      pages.push({ x0: x0!, y0: y0!, width: x1! - x0!, height: y1! - y0!, items });
+    }
+    return pdfSpeechOf(pages);
+  })();
+  return speaking;
 }
 
 /** The selection gone (clicked away, or emptied): said. */
@@ -360,7 +410,7 @@ function pageLabel(offset: number): string | null {
   return labels[pageAt(model, offset) - 1]?.trim() || null;
 }
 
-defineExpose({ reveal, clearSelection, markRect, pageLabel });
+defineExpose({ reveal, clearSelection, markRect, pageLabel, speech });
 
 onMounted(async () => {
   document.addEventListener('selectionchange', selectionChanged);

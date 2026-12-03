@@ -39,6 +39,11 @@ export const COLOURS: Record<string, string> = {
   blue: '#2f6fd6', red: '#d63a2f', grayOverlap: '#7f7f7f', highlight: '#f2d300', cyan: '#3ab7c6', magenta: '#c43ab8',
 };
 
+/** A colour of the tablet's, as rmapi-js names it ('yellow', 'highlight'), as it is shown (hex); black where it is not known. */
+export const hexOf = (name: string): string => COLOURS[name] ?? '#000000';
+/** A stroke's colour as it is shown (hex). */
+const strokeHex = (s: Stroke) => hexOf(rmColors[s.color as keyof typeof rmColors] ?? 'black');
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -69,7 +74,7 @@ export function svgOf(strokes: Stroke[], across?: { x0: number; x1: number }): s
   const paths = strokes.map((s) => {
     const brush = rmBrushes[s.tool as keyof typeof rmBrushes];
     const highlighter = brush === 'highlighter' || brush === 'shader';
-    const colour = COLOURS[rmColors[s.color as keyof typeof rmColors] ?? 'black'] ?? '#000000';
+    const colour = strokeHex(s);
     const width = strokeWidth(s);
     const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${r1(p.x - b.x0 + pad)} ${r1(p.y - b.y0 + pad)}`).join('');
     return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${highlighter ? Math.max(width, 24) : width}" stroke-linecap="round" stroke-linejoin="round"${highlighter ? ' stroke-opacity="0.4"' : ''}/>`;
@@ -98,7 +103,12 @@ export function inkMarks(pageId: string, strokes: Stroke[], dpi = DPI): DeviceIn
     const set = ids.map((i) => drawn[i]!);
     const b = ids.map((i) => boxes[i]!).reduce((a, x) => ({ x0: Math.min(a.x0, x.x0), y0: Math.min(a.y0, x.y0), x1: Math.max(a.x1, x.x1), y1: Math.max(a.y1, x.y1) }));
     const box = set[0]!.anchored ? null : { x: b.x0 / k, y: b.y0 / k, w: (b.x1 - b.x0) / k, h: (b.y1 - b.y0) / k };
-    return { kind: 'ink' as const, id: `${pageId}:${set[0]!.id}`, svg: svgOf(set), box };
+    // Where each stroke lies, in points as `box` is (0251: written into a PDF reader's ink), where it is placed at all.
+    const r3 = (n: number) => Math.round(n * 1000) / 1000;
+    const strokes = box
+      ? set.map((s) => ({ points: s.points.map((p): [number, number] => [r3(p.x / k), r3(p.y / k)]), width: r3(strokeWidth(s) / k), colour: strokeHex(s) }))
+      : undefined;
+    return { kind: 'ink' as const, id: `${pageId}:${set[0]!.id}`, svg: svgOf(set), box, ...(strokes ? { strokes } : {}) };
   });
 }
 

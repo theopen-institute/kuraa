@@ -28,6 +28,7 @@ mod code;
 mod host;
 mod menu;
 mod shell;
+mod speech;
 mod spelling;
 mod strings;
 mod testing;
@@ -318,6 +319,8 @@ fn main() {
             bridge::restart_to_update,
             bridge::spelling,
             bridge::learn_word,
+            bridge::system_voices,
+            bridge::system_speak,
             bridge::updates_ready,
             bridge::updates_choose,
             bridge::updates_size,

@@ -244,4 +244,10 @@ export default tseslint.config(
       'no-restricted-properties': ['error', ...['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa/feature-kit/client: decision 0173).' })))],
     },
   },
+  {
+    // Spikes: scripts run by hand to answer a question (in Node, a page, a probe), kept as its evidence, not code
+    // the app runs; last, so that the rules above for everything give way here.
+    files: ['spikes/**'],
+    rules: { 'no-undef': 'off', '@typescript-eslint/no-explicit-any': 'off', '@typescript-eslint/no-unused-expressions': 'off', '@typescript-eslint/no-unused-vars': 'off', '@typescript-eslint/no-non-null-asserted-optional-chain': 'off' },
+  },
 );

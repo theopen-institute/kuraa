@@ -26,6 +26,8 @@ const WORK = resolve(env.KURAA_ES_GIT_WORK ?? join(HERE, 'work'));
 const SRC = join(WORK, 'es-git');
 const PATCH = join(HERE, 'es-git.patch');
 const NATIVE = join(PKG, 'native');
+/** The oldest iOS the framework runs on (Info.plist's MinimumOSVersion, and what it is built for). */
+const IOS_MIN = '15.0';
 
 const say = (m) => stdout.write(`build-es-git: ${m}\n`);
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...o });
@@ -79,16 +81,31 @@ const buildEnv = {
   ...(platform === 'darwin' ? { CARGO_PROFILE_RELEASE_STRIP: 'false' } : {}),
 };
 
-run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv });
 const target = option('--target');
-run('corepack', ['yarn', 'build', ...(target ? ['--target', target] : [])], { cwd: SRC, env: buildEnv });
+if (target?.includes('-apple-ios')) {
+  // One iOS version for the C (libgit2, OpenSSL, libssh2: the cc crate takes the SDK's own, else) and the Rust alike,
+  // the one the framework says (Info.plist below): a C object built for a newer one than the link asks for wants
+  // helpers the older one has not (___chkstk_darwin).
+  buildEnv.IPHONEOS_DEPLOYMENT_TARGET = IOS_MIN;
+  // Node-API's names left for the app to provide, as napi-build leaves them on a Mac (`-undefined dynamic_lookup`):
+  // bare-kit provides them in the app the framework is linked into.
+  buildEnv[`CARGO_TARGET_${target.toUpperCase().replace(/-/g, '_')}_RUSTFLAGS`] = ['-C', 'link-arg=-Wl,-undefined,dynamic_lookup'].join(' ');
+  // OpenSSL's build takes a `makedepend` it finds (XQuartz puts one in /opt/X11/bin), which fails on the iOS
+  // compiler's flags: without one, it has the compiler say what each file depends on.
+  buildEnv.PATH = buildEnv.PATH.split(':').filter((d) => !/\/X11\b/.test(d)).join(':');
+}
+run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv });
+// For iOS, only the library (made a framework below): napi's own build knows no iOS names to copy it by, and the
+// loader and types it writes are a Node module's.
+if (target?.includes('-apple-ios')) run('cargo', ['build', '--release', '--target', target], { cwd: SRC, env: buildEnv });
+else run('corepack', ['yarn', 'build', ...(target ? ['--target', target] : [])], { cwd: SRC, env: buildEnv });
 
 mkdirSync(NATIVE, { recursive: true });
 if (target?.includes('-apple-ios')) {
   // On iOS, Bare loads no native module from disk: native code is linked into the app ahead of time and named
   // by `linked:` specifiers, `<name>.framework/<name>` on Apple's systems (bare-kit). So each iOS target's library
   // is made a framework of its own (native/ios/<target>/es-git.framework), and --xcframework makes the device's and
-  // the simulator's one es-git.xcframework for the app to link. Not yet built here: it needs Xcode's iOS SDK.
+  // the simulator's one es-git.xcframework for the app to link (needs Xcode's iOS SDK).
   const fw = join(NATIVE, 'ios', target, 'es-git.framework');
   rmSync(fw, { recursive: true, force: true });
   mkdirSync(fw, { recursive: true });
@@ -104,7 +121,7 @@ if (target?.includes('-apple-ios')) {
   <key>CFBundlePackageType</key><string>FMWK</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>MinimumOSVersion</key><string>15.0</string>
+  <key>MinimumOSVersion</key><string>${IOS_MIN}</string>
 </dict>
 </plist>
 `);
@@ -123,9 +140,10 @@ if (argv.includes('--xcframework')) {
 }
 
 // The types as es-git generates them, for the host to type-check against without a build of its own.
+// Only from napi's own build (not an iOS one: cargo alone writes none, and the checkout's are es-git's own).
 const types = join(PKG, 'src', 'es-git.d.ts');
 const before = existsSync(types) ? readFileSync(types, 'utf8') : '';
-const now = readFileSync(join(SRC, 'index.d.ts'), 'utf8');
+const now = !target?.includes('-apple-ios') && existsSync(join(SRC, 'index.d.ts')) ? readFileSync(join(SRC, 'index.d.ts'), 'utf8') : before;
 if (before !== now) {
   writeFileSync(types, now);
   say('src/es-git.d.ts changed: commit it with the patch');

@@ -14,7 +14,8 @@ const ICON = { paths: ['M4 1.75h8a1.25 1.25 0 0 1 1.25 1.25v10a1.25 1.25 0 0 1-1
 
 export const devicesClient = defineClientFeature({
   id: 'devices',
-  uses: ['devices'],
+  // And the person's PDF links (0251): a PDF here linked to a library's, its marks written there.
+  uses: ['devices', 'pdfLinks'],
   views: [{
     id: 'devices',
     label: S.title,

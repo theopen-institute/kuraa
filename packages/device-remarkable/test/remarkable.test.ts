@@ -210,8 +210,7 @@ describe('reMarkable, as a device (0181)', () => {
     const pages = await c.marks!.marks(item);
     // The first page of the PDF, and the page added on the tablet (between it and the PDF's second, which has none).
     expect(pages.map((p) => p.page)).toEqual([0, null]);
-    const [first, added] = pages as [MarkedPage, MarkedPage];
-    // Highlights: five fragments, two of them one passage over two lines.
+    const [first, added] = pages as [MarkedPage, MarkedPage];    // Highlights: five fragments, two of them one passage over two lines.
     const highlights = first.marks.filter((m): m is DeviceHighlight => m.kind === 'highlight');
     expect(highlights.map((m) => [m.text, m.colour])).toEqual([
       ['I never trusted the council', 'yellow'],
@@ -219,10 +218,35 @@ describe('reMarkable, as a device (0181)', () => {
       ['Her neighbour put it differently: the officials were not cruel, only overwhelmed, and the difference mattered to him. He', 'yellow'],
       ['described the same sequence:', 'green'],
     ]);
+    // Each where the tablet drew it (0251): a box a line, in the PDF's points from the page's top middle, and its
+    // colour as shown. The last: 307.0 to 442.2 across and 371.5 to 383.1 up in the page's own space, as 0251's spike
+    // found (the tablet's box, which a PDF reader's highlight then follows the glyphs within).
+    expect(highlights.map((m) => m.rects?.length)).toEqual([1, 1, 2, 1]);
+    expect(highlights.map((m) => m.hex)).toEqual(['#f2d300', '#3faa4f', '#f2d300', '#3faa4f']);
+    const sequence = highlights[3]!.rects![0]!;
+    expect(306 + sequence.x).toBeCloseTo(307.0, 0);
+    expect(306 + sequence.x + sequence.w).toBeCloseTo(442.2, 0);
+    expect(792 - sequence.y).toBeCloseTo(383.1, 0);
+    expect(792 - sequence.y - sequence.h).toBeCloseTo(371.5, 0);
     // Ink: the underline, the circle, the note in the margin (ten strokes, past the text), the arrow; where each is, in
     // the PDF's points from the page's top middle (its left half negative).
     const ink = first.marks.filter((m): m is DeviceInk => m.kind === 'ink');
     expect(ink.map((m) => [m.box && Math.round(m.box.x), m.box && Math.round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[-178, 514, 1], [97, 450, 1], [219, 238, 10], [226, 407, 2]]);
+    // Its strokes where they lie (0251), as many as its paths, each point within its box, a ballpoint's width.
+    expect(ink.map((m) => m.strokes?.length)).toEqual([1, 1, 10, 2]);
+    for (const m of ink) {
+      for (const s of m.strokes!) {
+        expect(s.colour).toMatch(/^#[0-9a-f]{6}$/);
+        expect(s.width).toBeGreaterThan(0.5);
+        expect(s.width).toBeLessThan(3);
+        for (const [x, y] of s.points) {
+          expect(x).toBeGreaterThanOrEqual(m.box!.x - 0.01);
+          expect(x).toBeLessThanOrEqual(m.box!.x + m.box!.w + 0.01);
+          expect(y).toBeGreaterThanOrEqual(m.box!.y - 0.01);
+          expect(y).toBeLessThanOrEqual(m.box!.y + m.box!.h + 0.01);
+        }
+      }
+    }
     for (const m of ink) expect(m.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+" width="[\d.]+" height="[\d.]+">(<path d="[ML\d. -]+" fill="none" stroke="#[0-9a-f]{6}" stroke-width="[\d.]+" stroke-linecap="round" stroke-linejoin="round"( stroke-opacity="0.4")?\/>)+<\/svg>$/);
     // Each placed by the words of the page it is on (0242: the component's, the PDF's text read by the host's PDF
     // format): what the owner said they marked, an underline and a circle, and the note and arrow beside their lines.
@@ -230,7 +254,7 @@ describe('reMarkable, as a device (0181)', () => {
     expect(ink.slice(0, 2).map((m) => m.about?.text)).toEqual(['who had been helped before spoke', 'and some']);
     expect(ink[3]!.about?.text).toBe('Café owners, fishermen and retired teachers all described the same sequence: the warning that');
     // On the added page, all of it written after the page had typed text: anchored to the text, so drawn, not placed.
-    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null && m.about === undefined)).toBe(true);
+    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null && m.about === undefined && m.strokes === undefined)).toBe(true);
     expect(added.marks.length).toBeGreaterThan(0);
     // Each by the page's id and the first fragment's or stroke's own, which never change.
     const marks = [...first.marks, ...added.marks];

@@ -277,7 +277,7 @@ describe('devices of one workspace', () => {
     const before = process.env.KURAA_PEER_PACKS;
     process.env.KURAA_PEER_PACKS = '1';
     const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
-    const packed = [vi.spyOn(ProgramRepository.prototype, 'packFor'), vi.spyOn(LibgitRepository.prototype, 'packFor')];
+    const packed = [vi.spyOn(ProgramRepository.prototype, 'writePack'), vi.spyOn(LibgitRepository.prototype, 'writePack')];
     try {
       const { a, b, dirA, dirB } = await pair();
       // Paired now: each has said it serves packs. (Joining, the first fetch may have been git's.)

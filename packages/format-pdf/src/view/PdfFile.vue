@@ -44,6 +44,7 @@ const drawnId = (layer: string, id: string) => `${layer}:${id}`;
 const marks = computed<PdfMark[]>(() => [...layers.value].flatMap(([layer, ms]) => ms.map((m) => ({ ...m, id: drawnId(layer, m.id) }))));
 const selectionListeners = new Set<(s: FileSelection | null) => void>();
 const clickListeners = new Set<(layer: string, id: string, rect: DOMRect) => void>();
+const pointListeners = new Set<(offset: number) => void>();
 let selection: FileSelection | null = null;
 let offered = false;
 
@@ -71,6 +72,12 @@ function ready(text: PdfText) {
     reveal: (offset) => view.value?.reveal(offset),
     markRect: (layer, id) => view.value?.markRect(drawnId(layer, id)) ?? null,
     pageLabel: (offset) => view.value?.pageLabel(offset) ?? null,
+    // What of it is read aloud (0254), and a click on its text.
+    speech: () => view.value?.speech() ?? Promise.reject(new Error('The PDF is not read yet.')),
+    onPoint(fn) {
+      pointListeners.add(fn);
+      return () => pointListeners.delete(fn);
+    },
   };
   props.ctx.offer(places);
 }
@@ -91,12 +98,13 @@ onBeforeUnmount(() => {
   stop?.abort();
   selectionListeners.clear();
   clickListeners.clear();
+  pointListeners.clear();
 });
 </script>
 
 <template>
   <div class="pdf-file" data-testid="pdf-file">
-    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" @ready="ready" @selection="selected" @mark="clicked" @place="(p) => ctx.keep?.(p)" />
+    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @place="(p) => ctx.keep?.(p)" />
     <div v-else-if="failed" class="pdf-file-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="pdf-file-again" @click="load">{{ S.again }}</button>

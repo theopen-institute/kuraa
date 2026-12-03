@@ -13,6 +13,8 @@
     "allow-update-ready",
     "allow-restart-to-update",
     "allow-spelling",
-    "allow-learn-word"
+    "allow-learn-word",
+    "allow-system-voices",
+    "allow-system-speak"
   ]
 }

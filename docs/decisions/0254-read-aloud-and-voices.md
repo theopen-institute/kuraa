@@ -1,0 +1,268 @@
+# 0254 · Read aloud, and voices as a kind of component
+
+**Status: going ahead; steps 1 and 3 built** (the reader in the editor, with the system's voices: *Step 1, as
+built*; PDFs: *Step 3, as built*); step 2 waits on how Kokoro's pronunciation is had (*Not decided*); the
+spike run (*The spike, as run*; its scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
+
+The owner:
+
+> "I'd like Kuraa to have first-class text to speech, with multiple backends providing TTS services.
+> There are many TTS services, but I'm especially interested in putting together a really
+> high-quality experience. Right now, speechify is very high achieving in this space. Automatic
+> highlights as the speach goes, touching/clicking a location moves the speaking cursor, etc."
+
+Offered a kind of component for the voices and one reading feature over them, begun with a spike,
+the owner: *"go ahead with the spike, PDFs too"*. Having read this record: *"merge it, then start step 1"*.
+
+## Why a kind, and one reader
+
+What makes reading aloud good is mostly not the voice. It is the reading itself:
+- the word and the sentence lit as they are said;
+- a click or a touch moving the reading there;
+- speed changed without a pause;
+- sentence by sentence, the next one ready before it is needed.
+
+That is one piece of work, done once: the **reader**, a feature (`@kuraa/read-aloud`). What a
+voice adds is how it sounds. So the voices are a **kind of component**, **voices**, as reference
+libraries ([0177](0177-reference-libraries.md)) and devices ([0181](0181-devices.md)) are. Several
+parts of Kuraa would use a voice without knowing each other: the editor, composition mode
+([0120](0120-composition-mode.md)), a PDF, a library item's PDF. And voices come from places
+that have nothing in common:
+- the system's own;
+- a model run on this computer;
+- a service reached with the person's own key.
+
+The spike asked one question of every kind of voice: **can it say when each word is spoken, as
+places in the text it was given?** Without that, there is no highlight to follow and no word to
+move to.
+
+## What the spike found
+
+| Voice | Word times | Shape | Where it runs best |
+| --- | --- | --- | --- |
+| The system's (macOS `AVSpeechSynthesizer`) | yes, per word, as places in the text; within ±60 ms of the audio's own pauses for the better voices | rendered as audio with its marks, 5–90× faster than it plays | the desktop app's shell (Rust, as spell check is: [0127](0127-a-tauri-shell.md)) |
+| The system's, through the page (Web Speech) | words only, no sentences, no audio to keep | spoken live | only a browser with nothing better: in the app's WebKit it sees 72 lesser voices of 192 |
+| Kokoro 82M, on this computer | yes, exact: the model's own durations (the *timestamped* ONNX export) | audio with marks, about 4× faster than it plays (fp16) | the host (onnxruntime-node); in the page it was slower and costs 0.5–1 GB a window |
+| ElevenLabs | per character, as places in the text | audio with marks, streamed | the host, with the person's key |
+| Speechify's API | per word inside each sentence, as places in the text | audio with marks, streamed | the host, with the person's key |
+| Azure | per word and sentence, as places in the text | audio with marks (its SDK) | the host, with key and region |
+| OpenAI, Google's best voices, Deepgram | none | | not offered |
+
+So **every voice worth having can give the same thing**: a passage's audio, with marks saying
+which part of the passage is heard at which moment. One player and one highlighter then serve
+them all. A click jumps within audio already made, at once, and only what lies past it needs
+making.
+
+For PDFs (most of the papers people listen to), the order pdf.js already gives the text in is the
+reading order for papers born digital, two columns included: re-sorting by position made it
+worse. A short pass decides what is said:
+- it leaves out running heads, page numbers, footnotes, captions, tables, equations, references
+  and numeric citations;
+- it joins words broken at a line's end.
+
+Every character said maps back to the places the PDF view already counts
+([0202](0202-highlights-and-comments-on-pdfs.md)), and back again, with no loss. 61,862 of 61,862 were checked.
+
+## What is proposed
+
+### The reader (`@kuraa/read-aloud`, a feature)
+
+- **Read aloud** in a document's ⋯ menu and by a key: it starts from the cursor (or the click),
+  and a small player shows pause, back and forward a sentence, speed and the voice.
+- **The sentence being said is shaded, and the word being said is marked in it.** In the editor
+  these are decorations; in a PDF they are the view's own marks (`PdfMark`). The view follows the
+  reading, unless the person has scrolled away, when a button brings it back.
+- **A click on a word while reading moves the reading there.** In the editor the cursor goes
+  there too, so writing is never in the way (see *Not decided*).
+- **Speed** is the player's (`playbackRate`, pitch kept), not the voice's: the marks keep their
+  times, and nothing is made again.
+- **What is said** is a **speech text**: the document's prose as words to say, with a map from
+  every place in it back to the document. The reader asks a voice for one sentence group at a
+  time, and keeps the next one made ahead.
+  - In the editor it is the same walk as the word count's ([0094](0094-word-counts-and-document-details.md)):
+    prose blocks only, code left out. Citations, links to documents, maths, footnote marks and
+    images each have a rule: a citation said as its text, a link as its words, maths and
+    footnote marks left out, an image by its description.
+  - In a PDF it is the spike's pass, beside `pdfFileText` in `@kuraa/format-pdf`, shared with
+    the page so that a click and a mark meet in the same places. A tagged PDF's tags are used
+    for what is left out, where it has them.
+  - What a PDF leaves out by default can be turned back on, one kind at a time: footnotes,
+    captions, references, citations.
+  - Sentences are found with `Intl.Segmenter` and a small pass after it, for "Mr.", "e.g.",
+    "et al." and initials. On 1,900 sentences it took the false breaks from 29 to 1.
+
+### Voices (a kind of component)
+
+A voice component offers voices, each with its languages, whether it runs on this computer or
+sends the text away, and how fine its marks are: word, sentence or none. Asked to say a passage,
+it gives back the audio and the marks as they come. **Every mark is a range of the passage it
+was given**, so the reader never has to match a voice's own words back to the text. A voice that
+gives only words (Cartesia, Inworld) matches them in its own component.
+
+- **The system's voices** come from the desktop app's shell, as spell check does: on a Mac,
+  `AVSpeechSynthesizer`'s `write(_:toBufferCallback:toMarkerCallback:)`, rendered ahead. In a
+  browser, Web Speech, spoken live with its word marks, is the fallback.
+- **Kokoro** is a component in the host (onnxruntime-node, the timestamped export, fp16), its
+  model downloaded on request and kept once per computer, as tools are ([0045](0045-tools.md)).
+  The model is 163 MB.
+- **Cloud voices** are components in the host, each with the person's own key, kept as their
+  settings ([0177](0177-reference-libraries.md)'s way): ElevenLabs first, Speechify after it.
+- **A voice that sends the text away says so** where it is chosen. It is used for a workspace
+  only once the person has said yes there.
+- **What a voice made is kept on this computer**, by passage, voice and settings, so reading a
+  passage again costs nothing, and never in the workspace.
+
+## The build order
+
+1. **The reader in the editor, with the system's voices**: the speech text and its map, the
+   shell's voice on a Mac, Web Speech in a browser, the player, both marks, a click to move,
+   speed and skipping. It needs no key and no download, and reads every language the system has
+   voices for (as search does every script: [0154](0154-search-by-words.md)). This is where the
+   reading is got right.
+2. **The kind, in the host**: the `voices` contract in run-kit, the host's route that streams
+   audio and marks to the page, the clips kept, and **Kokoro** as its first component.
+3. **PDFs**: the spike's pass into `@kuraa/format-pdf`, the marks drawn in the PDF view, a click
+   on its text moving the reading.
+4. **Cloud voices**: ElevenLabs, then Speechify once what it does with the text is known, and
+   Azure if a voice that keeps nothing is wanted.
+5. **Phones**: the same `AVSpeechSynthesizer` on iOS; Android's `TextToSpeech`, whose
+   `onRangeStart` gives ranges at audio frames; Kokoro as an optional download.
+
+## Not decided
+
+- **A click while reading, in a document that can be written in.** Proposed: a click moves the
+  reading *and* the cursor, so it is also an ordinary click. Alternatives: the reading moves only
+  on a click in its shaded sentence, or only in a reading mode where the document can't be
+  changed.
+- **Kokoro's pronunciation.** kokoro-js reaches it through an espeak-ng build, the `phonemizer`
+  package. That package is labelled Apache-2.0, but espeak-ng is GPL-3.0. Shipping it needs one
+  of:
+  - an English pronunciation dictionary in the way of Kokoro's own (misaki, MIT), with espeak
+    only for words it lacks;
+  - espeak as a separate, optional download.
+
+  Kokoro has no German; Piper (GPL, word times by a patch) or the system's voices would cover the
+  languages it lacks.
+- **Speechify's API** says nothing found about keeping or learning from the text it is sent. It
+  is not offered for private work until it does.
+- **Scanned PDFs** (no text, or OCR that reads badly): later, by the system's OCR (Vision on a
+  Mac) giving text in pdf.js's shape, so the map is unchanged.
+- **Reading in the background** (the screen locked on a phone, the window hidden), and **saving a
+  reading as an audio file**: later.
+
+## The spike, as run
+
+Four strands, on 2026-12-02, each with its scripts and findings in
+[spikes/read-aloud/](../../spikes/read-aloud/). Its WAVs and downloads were kept outside the
+repository.
+
+- **platform/**: `AVSpeechSynthesizer` spoken live and rendered, on 192 voices in 41 languages.
+  - Its live word events are the rendered marks released as the audio plays, within 13–21 ms of
+    each other, so rendering loses nothing.
+  - Rendered audio comes in chunks whose sample offsets restart at 0; the end is `didFinish`,
+    not an empty buffer.
+  - Ranges differ by family: punctuation included or not, Japanese in pieces. Eloquence voices
+    give no ranges for Japanese, and the Siri voice's ranges break on an em dash and on numbers.
+    So a mark is "the part being said now", not "a word".
+  - Web Speech in Playwright's WebKit and in a real `WKWebView` behaved the same: words only.
+- **kokoro/**: kokoro-js 1.2.1 in Node.
+  - fp16 and q4f16 are the best trade, at about 0.24 of real time and 450–870 MB. q8 is smallest
+    and half as fast.
+  - The timestamped export's durations, times 600 samples, add up to the audio's length exactly.
+    Word starts come about 45 ms after a pause ends; word ends run into a pause unless the last
+    sound is capped.
+  - kokoro-js drops the last sentence of `stream(string)` and cuts input silently at 510 tokens,
+    so the reader makes its own passages.
+- **cloud/**: the vendors' current documentation and pricing, and checks of which accept a
+  page's requests. No key was used. ElevenLabs gives the most exact marks. Speechify's are closest
+  to what the reader needs, word inside sentence, and it is the cheapest with a free allowance.
+  Azure keeps no text.
+- **pdf/**: 8 PDFs (arXiv two-column and mathematical, PLOS, two French humanities articles with
+  footnotes, two tagged PDFs, an OCR'd newspaper).
+  - In a hand check of 150 lines read and 150 left out, 6% were read that should have been left
+    out (mostly bits of formulas) and 3% left out that should have been read (an abstract in small
+    type).
+  - Words broken at a line's end were joined rightly 336 times in 338, with the document as its
+    own dictionary, so in any language.
+  - Only 2 of 8 were tagged; tags help where present, and are not depended on.
+  - The OCR'd newspaper's order is broken beyond what a pass can mend.
+
+## Step 1, as built
+
+The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a feature on by default.
+
+- **Starting.** **Read Aloud** in a document's ⋯ menu, or ⌥⌘R in the editor, reads from the cursor (from the start
+  where the cursor is at the end). Again pauses, and again goes on. The cursor is read as the page shows it, so a key
+  pressed at once after a click starts where the click put it.
+- **What is said** (`text.ts`): the walk of the word count, as proposed. Inline code is said: it is part of its
+  sentence. Maths, citations, footnote marks, notes, raw text and links to documents are left out for now, since
+  saying their source would be worse than nothing. Each block ends a sentence, and a passage.
+- **Passages**: the first from where the reading starts is one sentence, so the voice starts soon. After it, sentences
+  are grouped up to about 400 characters, never across a block. The next passage is made while one is said.
+- **Marks**: the sentence being said is shaded and the word in it marked (`.read-aloud-sentence`,
+  `.read-aloud-word`, in the accent's colour), as editor decorations. They are moved with every edit. A passage that
+  ends after the document changed is followed by the passages found again from where it ended, in the document as it
+  is then.
+- **A click** on a word while reading moves the reading there and puts the cursor there too, as the record
+  proposed; it was not asked again. Within the passage being said, a system voice's audio jumps there at once;
+  elsewhere the reading begins anew from the word.
+- **The player**, at the page's foot while reading: a sentence back (to this one's start, once past its first word)
+  and forward, pause and go on, speed (0.75× to 3×), the voice, and stop. **Back to the reading** shows once the page
+  is scrolled away from it (by the wheel, a touch, or Page Up and Down); until then the page keeps the word being said
+  in sight.
+- **The voice and speed** are kept in this browser, the voice by a language's first part. The document's language is
+  its header's `lang`, else the browser's. Without one chosen, the best voice of that language is taken: premium, then
+  enhanced.
+- **The system's voices, through the desktop app's shell** (`apps/tauri/src-tauri/src/speech.rs`): `system_voices`
+  and `system_speak`, offered to the page as `window.kuraa`'s `systemVoices` and `systemSpeak`, and to components as
+  the context's `systemSpeech()` (the feature contract's 3.2). `system_speak` renders a passage with
+  `AVSpeechSynthesizer`'s `writeUtterance:toBufferCallback:toMarkerCallback:` to 16-bit PCM with its word and
+  sentence marks. Novelty voices and Personal Voice are left out (171 voices on the Mac it was built on), as is any
+  Mac before macOS 14, whose synthesizer cannot render with marks.
+  - The synthesizer calls back on the main thread only, and only while the main thread's run loop runs, whichever
+    thread asked. A render therefore waits on a thread of its own, and the main thread only takes its buffers (about
+    300 small ones for 3.6 s of audio). The window stays responsive while a cold voice loads.
+  - A render of "Dr. Smith paid 3.5 dollars. Then he left." took 0.1–0.7 s warm and 0.3–3.4 s cold, by voice. Its test
+    (`tests/speech.rs`) runs the main run loop itself, so it runs only when asked: `cargo test --test speech --
+    --ignored`.
+  - The page plays each passage as a WAV file it makes, its speed the audio's own (`playbackRate`, pitch kept), each
+    word marked as the audio's clock reaches it. The page's policy now lets in audio it makes itself
+    (`media-src 'self' blob:`); without it, no passage could be played.
+- **In a browser**, Web Speech, spoken live: a word marked as the browser says it, its speed set as an utterance
+  starts. A move within a passage is said anew from the word.
+- **A page not seen** (its window hidden or covered, the screen locked) plays no audio on and draws no frames, in
+  the desktop app's WebKit: the reading waits there until it is seen again. Reading on in the background is left for
+  later, as proposed. The marks follow the audio's own clock as well as the frames, so a covered window whose audio
+  plays on still marks its words.
+- **Tests**: the speech text and its map through edits, sentences, passages and the choice of voice (`text.test.ts`).
+  `read-aloud.spec.ts` (web, webkit) has the browser's speech and the shell's system voices both stood in for: words
+  marked in turn, the code block never said, a click moving the reading, pause, stop, ⌥⌘R; and, with the system's,
+  the next passage made ahead and a click within the passage jumping in its audio without making it again. In the
+  desktop app (`tauri.spec.ts`, a Mac): its voices listed, and a passage rendered with a mark at each word, in order,
+  within its audio; and, where its window is seen (`KURAA_SHOW_WINDOWS=1`, the screen not locked), a document read
+  from the ⋯ menu with its words marked in turn.
+
+## Step 3, as built
+
+PDFs, before step 2 (which waits on how Kokoro's words are pronounced, *Not decided*); with the voices step 1 built.
+
+- **What is said**: the spike's pass, as `pdfSpeechOf` in `@kuraa/feature-ui` (`pdfSpeech.ts`), beside the text
+  places are counted in (`pdfTextOf`, 0202). It is worked out in the page, by the PDF's view, from the text it has
+  read already, with each item's place and size; no route of the host's. Running heads and page numbers, footnotes,
+  figure and table text, captions, display equations, the references and numeric citations are left out; words
+  broken at a line's end are joined; the lines of a paragraph are one. A PDF's tags are not used yet, nor the
+  toggles to read what is left out: both later.
+- **The format contract's 2.2**: a view's places (`FilePlaces`) may say what of the file is read aloud (`speech()`,
+  its text with each stretch's place in the file's text) and tell of a click on its text that selected nothing
+  (`onPoint`). The PDF view does both: a click's place is the character of the text drawn over the page under it.
+- **Reading a PDF**: **Read Aloud** beside a passage selected in it reads from there. The sentence and the word
+  being said are marked over the page (the layer `read-aloud`, in the editor's colours), and the page is brought to
+  the word where it is out of sight. A click on its text while it is read moves the reading there.
+- **The player** is shown at the foot of a PDF too: panels that say they are shown beside a file (`shown`) now have
+  the page's foot there as well as beside it.
+- **The reader** reads a *surface*: a document in the editor (its positions, its edits) or a file shown as it is (its
+  view's places). Passages, voices, the player and following are the same for both.
+- **Tests**: the pass on pages made for it (a running head, a page number, a footnote, a citation, a word broken at a
+  line's end, each character said where it is in the PDF's text: `pdfSpeech.test.ts`); `read-aloud.spec.ts` (web,
+  webkit): a PDF read from a passage selected, its citation left out, the word and the sentence marked over it, a
+  click on its last line moving the reading there.

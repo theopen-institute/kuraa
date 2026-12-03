@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Kokoro in WKWebView</title>
+<body>
+<script>
+  const _post = (o) => window.webkit?.messageHandlers?.log?.postMessage(JSON.stringify(o));
+  addEventListener("error", (e) => _post({ error: String(e.message), at: e.filename + ":" + e.lineno }));
+  addEventListener("unhandledrejection", (e) => _post({ error: String(e.reason?.message ?? e.reason) }));
+  // Hugging Face downloads into WKWebView ran at ~100 KB/s here: serve the model files from the
+  // local cache instead (web-serve/hf -> the scratchpad's hf-cache).
+  const _fetch = window.fetch;
+  window.fetch = (u, ...a) => _fetch(typeof u === "string" ? u.replace(/^https:\/\/huggingface\.co\/(.+?)\/resolve\/main\//, "/hf/$1/") : u, ...a);
+  for (const k of ["log", "warn", "error"]) {
+    const orig = console[k];
+    console[k] = (...a) => (_post({ console: k, msg: a.map(String).join(" ").slice(0, 300) }), orig(...a));
+  }
+</script>
+<script type="module">
+  // Runs kokoro-js's web build in the page: each ?config=device:dtype in turn, reporting to the host
+  // through window.webkit.messageHandlers.log (or console when opened in a browser).
+  import { KokoroTTS, TextSplitterStream } from "./kokoro.web.js";
+  const post = (o) => (window.webkit?.messageHandlers?.log ? window.webkit.messageHandlers.log.postMessage(JSON.stringify(o)) : console.log(o));
+  const PARAGRAPH = await (await fetch("./paragraph.txt")).text();
+  const configs = (new URLSearchParams(location.search).get("configs") ?? "webgpu:fp32,wasm:q8").split(",");
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error(`no result in ${ms / 1000} s`)), ms))]);
+  for (const c of configs) {
+    const [device, dtype] = c.split(":");
+    try { await withTimeout(run(device, dtype), 240000); } catch (e) { post({ device, dtype, error: String(e?.message ?? e).slice(0, 300) }); }
+  }
+  post({ done: true });
+  async function run(device, dtype) {
+    {
+      let t = performance.now();
+      let lastPct = -10;
+      const progress_callback = (p) => {
+        if (p.status !== "progress") post({ status: p.status, file: p.file });
+        else if (p.file.endsWith(".onnx") && p.progress - lastPct >= 25) post({ loading: p.file, pct: Math.round((lastPct = p.progress)) });
+      };
+      post({ start: `${device}:${dtype}` });
+      const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX-timestamped", { dtype, device, progress_callback });
+      const loadMs = performance.now() - t;
+      post({ loaded: Math.round(loadMs) });
+      let last;
+      const orig = tts.model._call.bind(tts.model);
+      tts.model._call = async (i) => (last = await orig(i));
+      t = performance.now();
+      await tts.generate("The archive had been closed for nearly forty years,", { voice: "af_heart" });
+      const coldClauseMs = performance.now() - t;
+      post({ coldClauseMs: Math.round(coldClauseMs) });
+      t = performance.now();
+      await tts.generate("The archive had been closed for nearly forty years,", { voice: "af_heart" });
+      const warmClauseMs = performance.now() - t;
+      const splitter = new TextSplitterStream();
+      splitter.push(PARAGRAPH);
+      splitter.close();
+      let samples = 0;
+      t = performance.now();
+      for await (const { audio } of tts.stream(splitter, { voice: "af_heart" })) samples += audio.audio.length;
+      const ms = performance.now() - t;
+      post({ device, dtype, loadMs: Math.round(loadMs), coldClauseMs: Math.round(coldClauseMs), warmClauseMs: Math.round(warmClauseMs), rtf: +(ms / 1000 / (samples / 24000)).toFixed(3), audioSec: +(samples / 24000).toFixed(1), durations: !!last?.durations });
+    }
+  }
+</script>
+</body>

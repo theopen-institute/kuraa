@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplexPair } from 'node:stream';
@@ -60,9 +60,14 @@ function open(kind: (d: string) => Repository, dir: string): Repository {
 /** One fetch: `from` serves (these hidden), `to` asks. */
 async function exchange(from: Repository, to: Repository, o: { hidden?: string[]; refspecs?: string[]; maxBytes?: number } = {}) {
   const [asking, serving] = duplexPair();
+  // As a link does: one end closed, the other is too.
+  asking.once('close', () => serving.destroy());
   const served = servePack(from, serving, { hidden: o.hidden ?? [] });
   const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000 });
   await served;
+  // Sent from a file it was written to as it was made, and that file gone once sent.
+  const outgoing = join(await from.gitDir(), 'kuraa', 'outgoing');
+  expect(existsSync(outgoing) ? readdirSync(outgoing) : []).toEqual([]);
   return got;
 }
 

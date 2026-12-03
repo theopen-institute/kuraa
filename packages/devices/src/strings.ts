@@ -69,4 +69,23 @@ export const S = {
   },
   addedPages: (n: number, label: string) => `${n === 1 ? 'A page' : `${n} pages`} added on your ${label}, not shown here yet.`,
   notInWorkspace: (label: string) => `Read from your ${label}: not in the workspace.`,
+  /** A PDF here linked to a library's (0251). */
+  pdfLink: {
+    from: (source: string) => `From ${source}`,
+    marks: (n: number, source: string) => `${n} ${n === 1 ? 'mark' : 'marks'} written to ${source}`,
+    inStep: (at: string) => `in step ${at}`,
+    notYet: 'not yet in step',
+    stopped: 'Not kept in step',
+    notWritten: (n: number) => `${n} not written`,
+    unlink: 'Unlink',
+    unlinkTitle: (source: string) => `Stop writing its marks; what was written stays in ${source}`,
+    same: (title: string, source: string, library: string) => `The same PDF as ${title} in ${source} (${library})`,
+    link: 'Link',
+    linkTitle: (label: string, source: string) => `Write what you mark on it on your ${label} to ${source} as its annotations, from now on`,
+    linking: 'Linking…',
+    copy: 'Copy marks',
+    copyTitle: (source: string) => `Write what is marked on it now to ${source}, once`,
+    copying: 'Copying…',
+    copied: (n: number, source: string) => `${n} ${n === 1 ? 'mark' : 'marks'} written to ${source}.`,
+  },
 };

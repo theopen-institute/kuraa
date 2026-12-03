@@ -1,0 +1,262 @@
+// The system's voices, for reading aloud (decision 0254). On a Mac,
+// AVSpeechSynthesizer renders a passage to audio with its marks (which part of
+// the passage is heard when), rather than speaking it live: the page plays the
+// audio, seeks in it and changes its speed itself. Elsewhere none yet: the page
+// then speaks with the webview's Web Speech.
+//
+// The synthesizer calls back on the main thread, whichever thread asked, and
+// only while the main thread's run loop runs (the app's always does). So a
+// render waits on another thread, and the main thread only takes its buffers
+// as they come: the window stays responsive while a cold voice loads.
+
+use serde_json::Value;
+
+#[cfg(not(target_os = "macos"))]
+pub fn voices() -> Vec<Value> {
+    Vec::new()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn speak(_voice: &str, _text: &str) -> Result<Value, String> {
+    Err("There are no system voices here.".into())
+}
+
+#[cfg(target_os = "macos")]
+pub use mac::{speak, voices};
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::Value;
+    use base64::Engine;
+    use block2::RcBlock;
+    use objc2::rc::{autoreleasepool, Retained};
+    use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::{available, define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker};
+    use objc2_avf_audio::{
+        AVAudioBuffer, AVAudioCommonFormat, AVAudioPCMBuffer, AVSpeechBoundary, AVSpeechSynthesisMarker, AVSpeechSynthesisMarkerMark, AVSpeechSynthesisVoice,
+        AVSpeechSynthesisVoiceQuality, AVSpeechSynthesisVoiceTraits, AVSpeechSynthesizer, AVSpeechSynthesizerDelegate, AVSpeechUtterance,
+        AVSpeechUtteranceDefaultSpeechRate,
+    };
+    use objc2_foundation::{NSArray, NSString};
+    use serde_json::json;
+    use std::ptr::NonNull;
+    use std::sync::{mpsc, Arc, Mutex};
+    use std::time::Duration;
+
+    /// The most of a passage said at once, in UTF-16 units: the page asks for a sentence group at a time.
+    const MOST: usize = 20_000;
+
+    /// Rendering with marks is macOS 14's (`writeUtterance:toBufferCallback:toMarkerCallback:`): before it, no voices are offered.
+    fn can_render() -> bool {
+        available!(macos = 14.0)
+    }
+
+    /// The installed voices, without the novelty voices (Bells, Bubbles…) and Personal Voice (which needs the person's leave).
+    pub fn voices() -> Vec<Value> {
+        if !can_render() {
+            return Vec::new();
+        }
+        autoreleasepool(|_| {
+            let all = unsafe { AVSpeechSynthesisVoice::speechVoices() };
+            let left_out = AVSpeechSynthesisVoiceTraits::IsNoveltyVoice | AVSpeechSynthesisVoiceTraits::IsPersonalVoice;
+            all.iter()
+                .filter(|v| !unsafe { v.voiceTraits() }.intersects(left_out))
+                .map(|v| {
+                    let quality = match unsafe { v.quality() } {
+                        AVSpeechSynthesisVoiceQuality::Premium => "premium",
+                        AVSpeechSynthesisVoiceQuality::Enhanced => "enhanced",
+                        _ => "default",
+                    };
+                    json!({
+                        "id": unsafe { v.identifier() }.to_string(),
+                        "name": unsafe { v.name() }.to_string(),
+                        "language": unsafe { v.language() }.to_string(),
+                        "quality": quality,
+                    })
+                })
+                .collect()
+        })
+    }
+
+    /// A mark as it came: its kind, its range (UTF-16 units), the first frame of its chunk and its offset in bytes within the chunk.
+    struct Mark {
+        kind: &'static str,
+        from: usize,
+        to: usize,
+        chunk: usize,
+        offset: usize,
+    }
+
+    /// What a render has had so far, from the callbacks on the main thread.
+    #[derive(Default)]
+    struct Heard {
+        samples: Vec<i16>,
+        sample_rate: f64,
+        bytes_per_frame: usize,
+        /// Frames rendered before the current chunk: a passage comes in chunks, each ended by an empty buffer,
+        /// and the marks' offsets start again at 0 in each (the spike's finding).
+        chunk: usize,
+        marks: Vec<Mark>,
+        error: Option<String>,
+    }
+
+    impl Heard {
+        fn buffer(&mut self, buffer: &AVAudioBuffer) {
+            let Some(pcm) = buffer.downcast_ref::<AVAudioPCMBuffer>() else {
+                return;
+            };
+            let frames = unsafe { pcm.frameLength() } as usize;
+            if frames == 0 {
+                self.chunk = self.samples.len();
+                return;
+            }
+            let format = unsafe { pcm.format() };
+            let rate = unsafe { format.sampleRate() };
+            let bytes = unsafe { format.streamDescription().as_ref() }.mBytesPerFrame as usize;
+            if self.sample_rate == 0.0 {
+                self.sample_rate = rate;
+                self.bytes_per_frame = bytes;
+            } else if rate != self.sample_rate || bytes != self.bytes_per_frame {
+                self.error.get_or_insert_with(|| "The voice changed its audio's format while speaking.".into());
+                return;
+            }
+            // The first channel (the voices are mono), every stride'th sample if interleaved.
+            let stride = unsafe { pcm.stride() }.max(1);
+            match unsafe { format.commonFormat() } {
+                AVAudioCommonFormat::PCMFormatFloat32 => {
+                    let data = unsafe { pcm.floatChannelData().as_ref() }.map(|c| c.as_ptr());
+                    if let Some(data) = data {
+                        let samples = unsafe { std::slice::from_raw_parts(data, frames * stride) };
+                        self.samples.extend(samples.iter().step_by(stride).map(|s| (s.clamp(-1.0, 1.0) * 32767.0).round() as i16));
+                    }
+                }
+                AVAudioCommonFormat::PCMFormatInt16 => {
+                    let data = unsafe { pcm.int16ChannelData().as_ref() }.map(|c| c.as_ptr());
+                    if let Some(data) = data {
+                        let samples = unsafe { std::slice::from_raw_parts(data, frames * stride) };
+                        self.samples.extend(samples.iter().step_by(stride));
+                    }
+                }
+                other => {
+                    self.error.get_or_insert_with(|| format!("The voice gave its audio in a format not read here ({}).", other.0));
+                }
+            }
+        }
+
+        /// A chunk's marks come before its audio, so the chunk they belong to is the one being rendered.
+        fn markers(&mut self, markers: &NSArray<AVSpeechSynthesisMarker>) {
+            for m in markers.iter() {
+                let kind = match unsafe { m.mark() } {
+                    AVSpeechSynthesisMarkerMark::Word => "word",
+                    AVSpeechSynthesisMarkerMark::Sentence => "sentence",
+                    _ => continue,
+                };
+                let range = unsafe { m.textRange() };
+                let offset = unsafe { m.byteSampleOffset() };
+                self.marks.push(Mark { kind, from: range.location, to: range.location + range.length, chunk: self.chunk, offset });
+            }
+        }
+    }
+
+    define_class!(
+        // Told when the synthesizer has finished the utterance: the end of the render (an empty buffer only ends a chunk).
+        #[unsafe(super(NSObject))]
+        #[name = "KuraaSpeechFinished"]
+        #[ivars = Mutex<Option<mpsc::Sender<()>>>]
+        struct Finished;
+
+        unsafe impl NSObjectProtocol for Finished {}
+
+        unsafe impl AVSpeechSynthesizerDelegate for Finished {
+            #[unsafe(method(speechSynthesizer:didFinishSpeechUtterance:))]
+            fn did_finish(&self, _synthesizer: &AVSpeechSynthesizer, _utterance: &AVSpeechUtterance) {
+                if let Some(tx) = self.ivars().lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(());
+                }
+            }
+        }
+    );
+
+    impl Finished {
+        fn new(tx: mpsc::Sender<()>) -> Retained<Self> {
+            let this = Self::alloc().set_ivars(Mutex::new(Some(tx)));
+            unsafe { msg_send![super(this), init] }
+        }
+    }
+
+    /// A passage said by a voice, rendered: its audio (16-bit PCM, mono, base64) at the voice's own sample rate, and its
+    /// word and sentence marks as ranges of the passage in UTF-16 units (as the page's strings count), at seconds from
+    /// the start. Not on the main thread: it waits for the main thread's callbacks.
+    pub fn speak(voice: &str, text: &str) -> Result<Value, String> {
+        if !can_render() {
+            return Err("The system's voices need macOS 14 or later.".into());
+        }
+        if MainThreadMarker::new().is_some() {
+            return Err("A passage is not said on the main thread.".into());
+        }
+        let units = text.encode_utf16().count();
+        if units == 0 || units > MOST {
+            return Err("Nothing to say, or too much at once.".into());
+        }
+        let heard = Arc::new(Mutex::new(Heard::default()));
+        let (tx, rx) = mpsc::channel();
+        // Kept until the render ends: the synthesizer stops when it goes, and its delegate is weak.
+        let (synthesizer, _finished) = autoreleasepool(|_| -> Result<_, String> {
+            let found = unsafe { AVSpeechSynthesisVoice::voiceWithIdentifier(&NSString::from_str(voice)) };
+            let found = found.ok_or("There is no such voice.")?;
+            let utterance = unsafe { AVSpeechUtterance::speechUtteranceWithString(&NSString::from_str(text)) };
+            unsafe {
+                utterance.setVoice(Some(&found));
+                // The voice's own pace: the page changes the speed as it plays (0254).
+                utterance.setRate(AVSpeechUtteranceDefaultSpeechRate);
+            }
+            let synthesizer = unsafe { AVSpeechSynthesizer::new() };
+            let finished = Finished::new(tx);
+            unsafe { synthesizer.setDelegate(Some(ProtocolObject::from_ref(&*finished))) };
+            let on_buffer = {
+                let heard = heard.clone();
+                RcBlock::new(move |buffer: NonNull<AVAudioBuffer>| heard.lock().unwrap_or_else(|e| e.into_inner()).buffer(unsafe { buffer.as_ref() }))
+            };
+            let on_markers = {
+                let heard = heard.clone();
+                RcBlock::new(move |markers: NonNull<NSArray<AVSpeechSynthesisMarker>>| {
+                    heard.lock().unwrap_or_else(|e| e.into_inner()).markers(unsafe { markers.as_ref() })
+                })
+            };
+            // The synthesizer copies the blocks: ours can go.
+            unsafe { synthesizer.writeUtterance_toBufferCallback_toMarkerCallback(&utterance, RcBlock::as_ptr(&on_buffer), RcBlock::as_ptr(&on_markers)) };
+            Ok((synthesizer, finished))
+        })?;
+        // Generous: a cold premium voice takes seconds to load before it renders anything.
+        let ended = rx.recv_timeout(Duration::from_secs_f64(60.0 + 0.2 * units as f64));
+        autoreleasepool(|_| {
+            if ended.is_err() {
+                unsafe { synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary::Immediate) };
+            }
+            drop(synthesizer);
+        });
+        if ended.is_err() {
+            return Err("The voice took too long.".into());
+        }
+        let heard = std::mem::take(&mut *heard.lock().unwrap_or_else(|e| e.into_inner()));
+        if let Some(error) = heard.error {
+            return Err(error);
+        }
+        if heard.samples.is_empty() {
+            return Err("The voice said nothing.".into());
+        }
+        let per_frame = heard.bytes_per_frame.max(1);
+        let marks: Vec<Value> = heard
+            .marks
+            .iter()
+            .filter(|m| m.from <= m.to && m.to <= units)
+            .map(|m| json!({ "from": m.from, "to": m.to, "at": (m.chunk + m.offset / per_frame) as f64 / heard.sample_rate, "kind": m.kind }))
+            .collect();
+        let bytes: Vec<u8> = heard.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+        Ok(json!({
+            "sampleRate": heard.sample_rate,
+            "audio": base64::engine::general_purpose::STANDARD.encode(bytes),
+            "marks": marks,
+        }))
+    }
+}

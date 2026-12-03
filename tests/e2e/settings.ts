@@ -1,5 +1,5 @@
 // Opening Settings in the browser tests: ⚙ at the foot of the sidebar, at its right
-// (0186, 0190), at the workspace.
+// (0186, 0190), which opens at You (0304); then at the workspace, which these tests are mostly about.
 // Components (0095): Settings, at Components, where every component is switched, at the tab of
 // the tier that decides about a kind (0201, step 1b): Features, the workspace's, unless said.
 import type { Page } from '@playwright/test';
@@ -10,6 +10,7 @@ const TIER_OF: Record<string, Tier> = { features: 'workspace', syncs: 'workspace
 
 export async function openSettings(page: Page): Promise<void> {
   await page.getByTestId('sidebar-settings').click();
+  await page.getByTestId('settings-tab-workspace').click();
 }
 
 export async function openComponents(page: Page, kind = 'features', tier: Tier = TIER_OF[kind] ?? 'host'): Promise<void> {

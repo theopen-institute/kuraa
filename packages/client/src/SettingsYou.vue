@@ -24,7 +24,6 @@ import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
 import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
-import FaceChooser from './FaceChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { EditStart } from './theme.js';
@@ -102,16 +101,12 @@ defineExpose({ pending });
     <section v-show="!sub" class="settings-part">
       <LanguageChooser :api="api" />
     </section>
-    <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
+    <!-- The app's colours and fonts, and light or dark, chosen here for this person alone (0196, step 4; 0302). A document's
+         fonts are its theme's: changed in the theme editor, not here (0302). -->
     <section v-show="!sub" class="settings-part">
       <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
       <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
-    </section>
-    <!-- A document's font (0274): one Kuraa bundles, or the theme's. -->
-    <section v-show="!sub" class="settings-part">
-      <FaceChooser />
-      <FaceChooser role="title" />
     </section>
     <!-- Smart punctuation (0274, step 4): on unless turned off, for this person in this browser. -->
     <section v-show="!sub" class="settings-part">

@@ -308,3 +308,25 @@ test('a document added under filters takes what they set; a default stands as a 
   await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('status: todo\n');
   await expect.poll(rowsIn(page)).toBe('water-the-plants.md');
 });
+
+test('a set moved into another folder is still a set', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `todo-${id}`;
+  const home = `home-${id}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  expect((await doc(`${home}/note.md`, '---\ntitle: A note\n---\n')).status).toBe(201);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties: [{ key: 'done', type: 'checkbox', default: false }] } }) })).status).toBe(200);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId('set-title')).toHaveText(folder);
+
+  // Dragged onto the other folder in the tree.
+  await page.getByTestId(`folder:${folder}`).dragTo(page.getByTestId(`folder:${home}`));
+  await expect(page.getByTestId(`folder:${folder}`)).toHaveCount(0);
+  await expect(page.getByTestId(`folder:${home}/${folder}`)).toBeVisible();
+  await expect(page.getByTestId(`mark:set:${home}/${folder}`)).toBeVisible();
+  await page.getByTestId(`folder:${home}/${folder}`).click();
+  await expect(page.getByTestId('set-title')).toHaveText(folder);
+  await expect(page.getByTestId(`set-row:${home}/${folder}/milk.md`)).toBeVisible();
+});

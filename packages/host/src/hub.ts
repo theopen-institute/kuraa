@@ -58,7 +58,7 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
-import { RenderPage, serveRenderTool } from './render-page.js';
+import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
 import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa/render-pandoc/wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
@@ -319,7 +319,7 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
-    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m) }) : null;
+    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: renderPagePrograms }) : null;
     // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
   }
@@ -624,6 +624,7 @@ export class Hub {
         // The owner's own features: only while the hub listens on this computer alone (0047).
         // A server has no identity to manage (0099).
         managePerson: this.owner && !this.o.server,
+        opensFiles: this.owner && !this.o.server,
         manageOnline: this.owner,
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),

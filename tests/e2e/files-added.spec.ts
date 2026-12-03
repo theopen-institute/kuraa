@@ -1,0 +1,184 @@
+// Files of any kind added to a folder (0297, 0301): a folder dropped on the file list is added with its files where
+// they were in it (hidden ones left out), in one commit; large files are asked about first; and a file of a kind
+// Kuraa does not show opens in a pane that is one button, to open it in the computer's own app (never clicked here:
+// it would open an app).
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startHost } from '../../packages/host/src/index.js';
+import { standardFeatures } from '../../packages/features/src/index.js';
+import { E2E } from './env.js';
+
+const write = (path: string, bytes: Buffer | string) => {
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(join(E2E.dir, path), bytes);
+};
+
+async function open(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Viewer&email=viewer%40example.org`);
+  return errors;
+}
+
+/** A file dropped: its name and text, or `size` bytes of zeros. */
+type Dropped = { name: string; text?: string; size?: number };
+/** A folder dropped: its name and what is in it. */
+type DroppedFolder = { folder: string; in: (Dropped | DroppedFolder)[] };
+
+/**
+ * Files and folders from the computer dropped on a row of the file list, as the browser sends them. A folder is a
+ * file to the DataTransfer, its entry a folder's (as `webkitGetAsEntry` says while the drop goes on); a drop made
+ * by a test cannot carry a real one, so the entry is given here.
+ */
+async function drop(row: Locator, items: (Dropped | DroppedFolder)[]) {
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await row.page().evaluate(({ items, at }) => {
+    type D = { name: string; text?: string; size?: number };
+    type F = { folder: string; in: (D | F)[] };
+    const fileOf = (d: D) => new File([d.text ?? new Uint8Array(d.size ?? 0)], d.name);
+    const entryOf = (x: D | F): unknown => ('folder' in x
+      ? { isDirectory: true, isFile: false, name: x.folder, createReader: () => { let done = false; return { readEntries: (ok: (e: unknown[]) => void) => { ok(done ? [] : x.in.map(entryOf)); done = true; } }; } }
+      : { isDirectory: false, isFile: true, name: x.name, file: (ok: (f: File) => void) => ok(fileOf(x)) });
+    const data = new DataTransfer();
+    const folders = new Map<string, unknown>();
+    for (const x of items) {
+      if ('folder' in x) folders.set(x.folder, entryOf(x));
+      data.items.add('folder' in x ? new File([], x.folder) : fileOf(x));
+    }
+    const own = DataTransferItem.prototype.webkitGetAsEntry;
+    DataTransferItem.prototype.webkitGetAsEntry = function () {
+      const f = this.getAsFile();
+      return (f && folders.get(f.name)) as FileSystemEntry ?? own.call(this);
+    };
+    const target = document.elementFromPoint(at.x, at.y)!;
+    const fire = (type: string, on: EventTarget) =>
+      on.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, dataTransfer: data }));
+    fire('dragenter', target);
+    fire('dragover', target);
+    fire('dragover', target);
+    fire('drop', target);
+    DataTransferItem.prototype.webkitGetAsEntry = own;
+  }, { items, at });
+}
+
+const git = (...args: string[]) => execFileSync('git', args, { cwd: E2E.dir, encoding: 'utf8' }).trim();
+
+test('a folder dropped on the file list is added with its files where they were, hidden ones left out, in one commit', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `trip-${tag}`;
+  write(`${folder}/index.txt`, 'Things from the trip\n');
+  // A folder of the name there already: the one dropped is numbered.
+  write(`${folder}/Field notes/old.txt`, 'from before\n');
+  const errors = await open(page);
+  const row = page.getByTestId(`folder:${folder}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  await drop(row, [
+    { folder: 'Field notes', in: [
+      { name: 'day one.md', text: '# Day one\n\nRain.\n' },
+      { name: '.DS_Store', text: 'hidden' },
+      { folder: 'tables', in: [{ name: 'counts.csv', text: 'bird,n\ntern,4\n' }] },
+      { folder: '.git', in: [{ name: 'HEAD', text: 'ref' }] },
+    ] },
+    { name: 'list.txt', text: 'one\n' },
+  ]);
+
+  const into = `${folder}/Field notes 2`;
+  await expect(page.getByTestId(`file:${into}/day one.md`)).toBeVisible();
+  expect(readFileSync(join(E2E.dir, into, 'tables/counts.csv'), 'utf8')).toBe('bird,n\ntern,4\n');
+  expect(readFileSync(join(E2E.dir, folder, 'list.txt'), 'utf8')).toBe('one\n');
+  expect(existsSync(join(E2E.dir, into, '.DS_Store'))).toBe(false);
+  expect(existsSync(join(E2E.dir, into, '.git'))).toBe(false);
+  // One commit for the lot (found by its message: other tests commit to the workspace meanwhile), made just after the
+  // files are written, which the file list may show first.
+  const committed = () => git('log', '--format=%H', '--fixed-strings', `--grep=Add 3 files to ${folder}`);
+  await expect.poll(committed).toMatch(/^[0-9a-f]{40}$/);
+  const commit = committed();
+  expect(git('show', '--name-only', '--format=', commit).split('\n').filter(Boolean).sort()).toEqual([`${folder}/list.txt`, `${into}/day one.md`, `${into}/tables/counts.csv`].sort());
+  // The first of them that the app opens is opened.
+  await expect(page.getByTestId('editor')).toContainText('Rain.');
+  expect(errors).toEqual([]);
+});
+
+test('large files are asked about first: cancelled, nothing is added', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `large-${tag}`;
+  write(`${folder}/index.txt`, 'Large things\n');
+  const errors = await open(page);
+  const row = page.getByTestId(`folder:${folder}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  const big = { name: 'Recording.wav', size: 11 * 1024 * 1024 };
+  await drop(row, [big, { name: 'notes.txt', text: 'small\n' }]);
+  const dialog = page.getByTestId('add-files');
+  await expect(dialog.getByTestId('add-file')).toHaveCount(2);
+  await expect(dialog.getByTestId('add-file').first()).toContainText('Recording.wav');
+  await expect(dialog.getByTestId('add-files-total')).toContainText('Adds 11 MB');
+  await expect(dialog.getByTestId('add-files-total')).toContainText('even if it is deleted later');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(existsSync(join(E2E.dir, folder, 'Recording.wav'))).toBe(false);
+  expect(existsSync(join(E2E.dir, folder, 'notes.txt'))).toBe(false);
+
+  await drop(row, [big]);
+  await expect(dialog.getByTestId('add-file')).toHaveCount(1);
+  await dialog.getByTestId('add-files-ok').click();
+  await expect(page.getByTestId(`file:${folder}/Recording.wav`)).toBeVisible();
+  expect(readFileSync(join(E2E.dir, folder, 'Recording.wav')).length).toBe(big.size);
+  expect(errors).toEqual([]);
+});
+
+test('a file of a kind Kuraa does not show opens in a pane with one button: a download, from a host elsewhere', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  write(`other-${tag}/Archive.zip`, 'PK\x05\x06');
+  const errors = await open(page);
+  const zip = page.getByTestId(`file:other-${tag}/Archive.zip`);
+  await expect(zip).toBeVisible({ timeout: 15_000 });
+
+  await zip.click();
+  const pane = page.getByTestId('open-elsewhere');
+  const button = pane.getByTestId('open-elsewhere-button');
+  // The shared test host opens no files on its computer (it is not a hub there): the file is downloaded.
+  await expect(button).toHaveAttribute('data-how', 'download');
+  await expect(pane.getByRole('button')).toHaveCount(1);
+  const download = page.waitForEvent('download');
+  await button.click();
+  expect((await download).suggestedFilename()).toBe('Archive.zip');
+  expect(errors).toEqual([]);
+});
+
+test('on a host on this computer, the button opens it in its own app; one that would run is shown where it is', async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-open-files-'));
+  const git = (...a: string[]) => execFileSync('git', a, { cwd: dir });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Test Host');
+  git('config', 'user.email', 'host@example.org');
+  writeFileSync(join(dir, 'Archive.zip'), 'PK\x05\x06');
+  writeFileSync(join(dir, 'setup.command'), 'echo hi\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'Initial');
+  const host = await startHost({ dir, opensFiles: true, features: standardFeatures, staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)) });
+  try {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${host.url}/?token=${host.token}&name=Viewer&email=viewer%40example.org`);
+    await page.getByTestId('file:Archive.zip').click({ timeout: 15_000 });
+    const button = page.getByTestId('open-elsewhere').getByTestId('open-elsewhere-button');
+    // Never clicked here: it would open an app.
+    await expect(button).toHaveAttribute('data-how', 'app');
+    await expect(button).toHaveText('Open');
+    await page.getByTestId('file:setup.command').click();
+    await expect(button).toHaveAttribute('data-how', 'folder');
+    await expect(button).toHaveText(/^Show in /);
+    expect(errors).toEqual([]);
+  } finally {
+    await host.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

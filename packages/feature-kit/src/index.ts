@@ -48,8 +48,8 @@ export type {
  * is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` were added in 2.x and are all there.
  */
 export const FEATURE_API_VERSION = 3;
-/** The feature contract's minor version (FEATURE_API_VERSION is its major). 1: the core's `pdfLinks` (0251), a device's pages (`devices.pages`, 0252); 2: `systemSpeech()` (0254), a device's pages edited (`devices.edit`, 0252). */
-export const FEATURE_API_MINOR = 2;
+/** The feature contract's minor version (FEATURE_API_VERSION is its major). 1: the core's `pdfLinks` (0251), a device's pages (`devices.pages`, 0252); 2: `systemSpeech()` (0254), a device's pages edited (`devices.edit`, 0252); 3: a dropped folder's files at their paths (`NavigationContext.addFiles`'s `paths`, 0301). */
+export const FEATURE_API_MINOR = 3;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

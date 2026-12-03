@@ -51,7 +51,7 @@ export type FaceKind = 'mono' | 'serif' | 'sans';
 
 /** A face Kuraa bundles (0274): its name for people, the family the page loads it as, and its list of fonts. */
 export interface BundledFace {
-  /** Kept in a browser as a person's choice (Settings › You › Document font). */
+  /** Its id among the theme editor's choices. */
   id: string;
   /** Its own name: `IBM Plex Mono`. */
   label: string;

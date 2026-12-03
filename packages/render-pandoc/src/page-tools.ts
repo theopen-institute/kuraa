@@ -22,14 +22,17 @@ export interface RenderPageTool {
 const FONT = /^[\w.-]+\.(otf|ttf|ttc)$/i;
 const fontType = (name: string) => (/\.otf$/i.test(name) ? 'font/otf' : /\.ttc$/i.test(name) ? 'font/collection' : 'font/ttf');
 
+/** The programs this host has for the page: what it will say it has, once it has connected. */
+export function renderPagePrograms(): string[] {
+  return [...(pandocWasm() ? ['pandoc'] : []), ...(typstParts() ? ['typst'] : [])];
+}
+
 /** What the page may have, by name; null for anything else. */
 export async function renderPageTool(name: string): Promise<RenderPageTool | null> {
   const pandoc = pandocWasm();
   const typst = typstParts();
   const fonts = typst ? (await readdir(typst.fonts).catch(() => [] as string[])).filter((n) => FONT.test(n)).sort() : [];
-  if (name === 'tools.json') {
-    return { text: JSON.stringify({ programs: [...(pandoc ? ['pandoc'] : []), ...(typst ? ['typst'] : [])], fonts }), type: 'application/json' };
-  }
+  if (name === 'tools.json') return { text: JSON.stringify({ programs: renderPagePrograms(), fonts }), type: 'application/json' };
   if (name === 'pandoc.wasm') return pandoc ? { file: pandoc, type: 'application/wasm' } : null;
   if (!typst) return null;
   if (name === 'typst.wasm') return { file: typst.module, type: 'application/wasm' };

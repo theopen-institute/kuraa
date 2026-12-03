@@ -1,9 +1,9 @@
 // New files from the page (App.vue's): a new document at once, with no file until something is written in it (0097),
-// a blank one where nothing is open, the cursor in its title; and files dropped on the file list or chosen by a
+// a blank one where nothing is open, the cursor in its text (0303); and files dropped on the file list or chosen by a
 // folder's Add files…, added as files of their own (0209, 0297).
 import { ref, useTemplateRef, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
-import { chooseImages } from './chooseImages.js';
+import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
 import { APP_KEYS, DESKTOP_NEW_DOCUMENT } from './keys.js';
 import type { Shell } from './shell.js';
@@ -12,6 +12,14 @@ import type { Notice } from './types.js';
 
 /** The most a file added to a folder may be (0297), as the host has it: said here before it is sent. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** Files added as they are come to this much, or this many: asked about first (0301, FilesDialog). */
+const ASK_BYTES = 10 * 1024 * 1024;
+const ASK_FILES = 100;
+/** The most files one drop adds (a folder's of thousands is more likely a mistake, or one for Import…). */
+const MAX_FILES = 2000;
+/** What one request to the host carries at most: a commit's worth (the host takes a little more than a largest file). */
+const LOT_BYTES = 40 * 1024 * 1024;
+const LOT_FILES = 200;
 
 export interface NewFilesContext {
   api: Readonly<Ref<HostApi>>;
@@ -37,13 +45,13 @@ export interface NewFilesContext {
 export function useNewFiles(ctx: NewFilesContext) {
   const { api, path, notice } = ctx;
 
-  /** A new document, to open with the cursor in its title. */
-  const titleFocus = ref<string | null>(null);
+  /** A new document, to open with the cursor at the start of its text (0303). */
+  const textFocus = ref<string | null>(null);
   /** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
   const madeHere = ref(new Set<string>());
   function created(p: string) {
     madeHere.value = new Set([...madeHere.value, p]);
-    titleFocus.value = p;
+    textFocus.value = p;
   }
 
   /**
@@ -66,7 +74,7 @@ export function useNewFiles(ctx: NewFilesContext) {
   });
   /** The keys for a new document (0156), the first the one to show: the desktop app's ⌘N (its File menu's), and ⌥⌘N, a browser's. */
   const newDocumentKeys = ctx.shell.onNewDocument ? [DESKTOP_NEW_DOCUMENT, APP_KEYS.newDocument] : [APP_KEYS.newDocument];
-  /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its title. */
+  /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its text (0303). */
   function newDocument() {
     void ctx.fileActions()?.create(ctx.shownFolder() ?? '');
   }
@@ -84,50 +92,107 @@ export function useNewFiles(ctx: NewFilesContext) {
   /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
   const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
   /**
-   * Files dropped on the file list from the computer, or chosen by a folder's Add files… (0209, 0297), added to the
-   * folder as files of their own, one after another, and the first of them (as they came) that the app opens opened. Images are asked about as
-   * images pasted into a document are (0108: their size, what is removed from them, what they add to the workspace;
-   * no description, which only a document keeps); any other file is added as it is, whether the app opens its kind or
-   * not (Import… is for making documents of other things). A folder dropped is said, and left.
+   * Files dropped on the file list from the computer (a dropped folder's too, each at its path in it: `paths`), or
+   * chosen by a folder's Add files… (0209, 0297, 0301), added to the folder as files of their own, and the first of
+   * them (as they came) that the app opens opened.
+   *
+   * - **Images on their own** are asked about as images pasted into a document are (0108: their size, what is removed
+   *   from them, what they add to the workspace; no description, which only a document keeps).
+   * - **Any other file, and a dropped folder's images**, are added as they are (images cleaned by the host), whether
+   *   the app opens their kind or not (Import… is for making documents of other things); asked about first where they
+   *   are large or many (FilesDialog), and sent a good many at once, each lot one commit.
+   * - **A dropped folder** keeps its name where the folder has none like it, else is numbered (`Notes 2`), its files
+   *   under it as they were in it.
    */
-  async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
+  async function addFiles(folder: string, dropped: File[], paths?: string[]): Promise<string[]> {
     const asked = api.value;
-    const added: { name: string; path: string }[] = [];
+    const items = dropped.map((file, i) => ({ file, path: paths?.[i] || file.name, i }));
+    // A dropped folder's name taken where it goes: the next number free, as the host numbers a file's.
+    const under = folder ? `${folder}/` : '';
+    const there = new Set(ctx.files.value.filter((f) => f.path.startsWith(under)).map((f) => f.path.slice(under.length).split('/')[0]!.toLowerCase()));
+    const tops = new Map<string, string>();
+    for (const x of items) {
+      const cut = x.path.indexOf('/');
+      if (cut < 0) continue;
+      const top = x.path.slice(0, cut);
+      if (!tops.has(top)) {
+        const join = !top.includes(' ') && top.includes('-') ? '-' : ' ';
+        let name = top;
+        for (let n = 2; there.has(name.toLowerCase()); n++) name = `${top}${join}${n}`;
+        there.add(name.toLowerCase());
+        tops.set(top, name);
+      }
+      x.path = `${tops.get(top)}${x.path.slice(cut)}`;
+    }
+
+    const added: { i: number; path: string }[] = [];
     const failed: string[] = [];
-    const add = async (name: string, file: Blob, how: (folder: string, name: string, file: Blob, by: { name: string; email: string }) => Promise<{ path: string }>) => {
-      try {
-        added.push({ name, path: (await how.call(asked, folder, name, file, ctx.person())).path });
-      } catch (e) {
-        failed.push(S.addFiles.failed(name, e instanceof Error ? e.message : String(e)));
-      }
+    const said = (path: string, why: string) => failed.push(S.addFiles.failed(path, why));
+    const tell = () => {
+      if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
     };
-    // Other files first, as they are: nothing to ask about them.
-    for (const f of dropped.filter((f) => !isImageFile(f))) {
-      if (f.size > MAX_FILE_BYTES) {
-        failed.push(S.addFiles.failed(f.name, S.addFiles.tooLarge));
-        continue;
+    const images = items.filter((x) => !x.path.includes('/') && isImageFile(x.file));
+    const asIs: typeof items = [];
+    for (const x of items) {
+      if (images.includes(x)) continue;
+      // Too large, said before it is sent (an image's limit is the host's to say).
+      if (x.file.size > MAX_FILE_BYTES && !isImageFile(x.file)) said(x.path, S.addFiles.tooLarge);
+      else asIs.push(x);
+    }
+    if (asIs.length > MAX_FILES) {
+      notice.value = { kind: 'warn', text: S.addFiles.tooMany(MAX_FILES) };
+      return [];
+    }
+    const storage = () => asked.storage().then((r) => r.history, () => null);
+    // Large, or many: asked about first; not added, nothing of the drop is.
+    const total = asIs.reduce((n, x) => n + x.file.size, 0);
+    if ((total >= ASK_BYTES || asIs.length >= ASK_FILES) && !(await confirmFiles(asIs.map((x) => ({ path: x.path, size: x.file.size })), storage))) {
+      tell();
+      return [];
+    }
+    // Sent a lot at a time: one commit each.
+    for (let at = 0; at < asIs.length;) {
+      const lot: { i: number; path: string; file: Blob }[] = [];
+      let size = 0;
+      for (; at < asIs.length && lot.length < LOT_FILES && (!lot.length || size + asIs[at]!.file.size <= LOT_BYTES); at++) {
+        const x = asIs[at]!;
+        // A folder dropped where it could not be walked comes as a file that cannot be read.
+        const bytes = await x.file.arrayBuffer().catch(() => null);
+        if (!bytes) {
+          said(x.path, S.addFiles.unreadable);
+          continue;
+        }
+        lot.push({ i: x.i, path: x.path, file: new Blob([bytes]) });
+        size += bytes.byteLength;
       }
-      // A folder dropped comes as a file that cannot be read.
-      const bytes = await f.arrayBuffer().catch(() => null);
-      if (!bytes) failed.push(S.addFiles.failed(f.name, S.addFiles.unreadable));
-      else await add(f.name, new Blob([bytes]), asked.addFolderFile);
+      if (!lot.length) continue;
+      try {
+        const done = await asked.addFolderFiles(folder, lot, ctx.person());
+        // Each added (or there already) by the path it was sent with; the rest left out, said.
+        for (const f of done.added) added.push({ i: lot.find((x) => x.path === f.from)?.i ?? items.length, path: f.path });
+        for (const f of done.skipped) said(f.path, f.why);
+      } catch (e) {
+        for (const f of lot) said(f.path, e instanceof Error ? e.message : String(e));
+      }
       if (asked !== api.value) return added.map((a) => a.path);
     }
-    const images = dropped.filter(isImageFile);
-    const chosen = images.length
-      ? await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false })
-      : null;
+    const chosen = images.length ? await chooseImages(images.map((x) => ({ file: x.file, name: x.file.name, alt: '' })), storage, { described: false }) : null;
     if (asked !== api.value) return added.map((a) => a.path);
-    for (const im of chosen ?? []) await add(im.name, im.file, asked.addFolderImage);
+    for (const im of chosen ?? []) {
+      try {
+        added.push({ i: images.find((x) => x.file.name === im.name)?.i ?? items.length, path: (await asked.addFolderImage(folder, im.name, im.file, ctx.person())).path });
+      } catch (e) {
+        said(im.name, e instanceof Error ? e.message : String(e));
+      }
+    }
     // In the order they came (images were added last).
-    const order = (a: { name: string }) => dropped.findIndex((f) => f.name === a.name);
-    const paths = added.sort((a, b) => order(a) - order(b)).map((a) => a.path);
-    if (asked !== api.value) return paths;
-    if (paths.length) await ctx.refreshTree();
-    const opened = paths.find((p) => ctx.files.value.find((f) => f.path === p)?.type);
+    const added1 = added.sort((a, b) => a.i - b.i).map((a) => a.path);
+    if (asked !== api.value) return added1;
+    if (added1.length) await ctx.refreshTree();
+    const opened = added1.find((p) => ctx.files.value.find((f) => f.path === p)?.type);
     if (opened) ctx.select(opened);
-    if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
-    return paths;
+    tell();
+    return added1;
   }
 
   /** Files chosen in the system's dialog, from a folder's menu (Add files…): added to it as dropped ones are. */
@@ -145,5 +210,5 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (files.length) void addFiles(pickedFolder, files);
   }
 
-  return { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked };
+  return { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked };
 }

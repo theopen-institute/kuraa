@@ -249,6 +249,10 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   if (ext === 'pdf') {
     if (!programs.typst) return { ok: false, message: 'Making a PDF needs Typst, which is not on this computer. Render to HTML, Word or EPUB instead.', log: await log() };
     if (o.latex) notes.push(`The header asks for ${o.latex}; PDFs are made with LaTeX only where code runs (Podman), which is not here, so this one was made with Typst: settings only LaTeX understands were left out.`);
+    // Tables across pages: pandoc puts each table in a figure, which Typst keeps whole, so a table longer than what is
+    // left of a page went to the next, leaving its heading alone, and one longer than a page ran off its bottom.
+    const typ = join(out, 'document.typ');
+    await writeFile(typ, `#show figure.where(kind: table): set block(breakable: true)\n\n${await readFile(typ, 'utf8')}`);
     ctx.status('Making the PDF…');
     const typst = await programs.typst({ scratch: ctx.scratch, timeLimitMs: left(), signal: ctx.signal });
     await writeFile(logFile, `${await readFile(logFile, 'utf8')}\n${typst.said}`);

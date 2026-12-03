@@ -1,8 +1,10 @@
 // Document sets (docs/decisions/0142-document-sets.md) on a host: a folder
 // made a set (its file, committed), its documents with their header fields and
 // the start of their text, a document added by its title (the title alone in
-// its header), a field set through the core only when asked, and a set made
-// an ordinary folder again, every document's fields as they were.
+// its header), a field set through the core only when asked, a set moved into
+// another folder still a set, every page told so with no document open (0305),
+// and a set made an ordinary folder again, every document's fields as they were.
+import WebSocket from 'ws';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -103,6 +105,27 @@ describe('document sets', () => {
     // Cleared: the field gone, the set's default taken again.
     expect((await set('todo/milk.md', { done: null })).status).toBe(200);
     expect(read('todo/milk.md')).toBe('---\ntitle: Buy milk\n# kept\npriority: high\n---\n\nSemi-skimmed, **two** litres.\n');
+  });
+
+  it('stays a set when its folder moves into another, every page told so with no document open (0305)', async () => {
+    await post('set', { folder: 'todo', properties: [DONE] });
+    mkdirSync(join(dir, 'home'));
+    // A page following the change feed, with no room: a set's list shown, nothing else.
+    const page = new WebSocket(`${running.url.replace(/^http/, 'ws')}/changes`);
+    const said: { type: string; feature?: string; message?: unknown }[] = [];
+    page.on('open', () => page.send(JSON.stringify({ token: running.token })));
+    page.on('message', (data) => said.push(JSON.parse(String(data)) as (typeof said)[number]));
+    await expect.poll(() => said.some((m) => m.type === 'ready')).toBe(true);
+    const moved = await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'todo', to: 'home/todo' }) });
+    expect(moved.status).toBe(200);
+    expect(existsSync(join(dir, 'home/todo/.kuraa-set.yml'))).toBe(true);
+    expect(await (await api('/api/features/sets/sets')).json()).toEqual({ sets: ['home/todo'] });
+    const r = (await (await api('/api/features/sets/set?folder=home%2Ftodo')).json()) as { set: { properties: { key: string }[] } | null; items: { path: string }[] };
+    expect(r.set?.properties.map((p) => p.key)).toEqual(['done']);
+    expect(r.items.map((i) => i.path)).toEqual(['home/todo/milk.md', 'home/todo/report.md']);
+    // Told, so its client half asks which folders are sets again and marks the moved one.
+    await expect.poll(() => said.some((m) => m.type === 'feature' && m.feature === 'sets')).toBe(true);
+    page.terminate();
   });
 
   it('makes a set an ordinary folder again, its documents’ fields as they were', async () => {

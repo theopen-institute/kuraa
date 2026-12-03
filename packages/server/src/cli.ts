@@ -40,7 +40,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { EMPTY_TOKEN, gitInUse, gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
+import { EMPTY_TOKEN, gitInUse, gitProblem, lastResort, onNewerProtocol, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -268,7 +268,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         if (!running.hub.hub.joinsUnderWay || Date.now() - since > 3600_000) return fn();
         setTimeout(() => whenIdle(fn, since), 5000).unref();
       };
-      autoUpdate({ ...o.released, all: !!(o.autoUpdateAll || values['auto-update-all']), log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn), workspaces: () => running.hub.hub.openWorkspaces });
+      autoUpdate({ ...o.released, all: !!(o.autoUpdateAll || values['auto-update-all']), log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn), newerProtocol: (fn) => void onNewerProtocol(fn), workspaces: () => running.hub.hub.openWorkspaces });
     }
   }
 }

@@ -7,7 +7,8 @@ import { compareVersions, isVersion } from '../selfupdate.js';
 /**
  * News for whoever runs this process (the desktop app updates itself on it):
  * 'newer', when a device of a workspace speaks a newer protocol than this one
- * (PROTOCOL), so this kuraa is out of date.
+ * (PROTOCOL), so this kuraa is out of date; 'protocol', when one speaks a newer
+ * protocol at all, synced in this one's or not (heardProtocol).
  */
 export const versionNews = new EventEmitter();
 
@@ -45,4 +46,22 @@ export function heardNewerProtocol(protocol: number, workspace: string): void {
     // With the protocol it speaks and the workspace it is in (0121: a server switches only where its devices do).
     versionNews.emit('newer', protocol, workspace);
   }
+}
+
+/** Each workspace's newer protocols told of (heardProtocol), the latest this many: any member can say any number. */
+const protocolsTold = new Set<string>();
+const MAX_PROTOCOLS_TOLD = 64;
+
+/**
+ * A device known to be in workspace `workspace` speaks a newer protocol than this one, whether or not the two sync
+ * (node.ts, heard): told once for each workspace and protocol, as 'protocol' (0282), for a server holding a release
+ * that speaks it to follow its devices.
+ */
+export function heardProtocol(protocol: number, workspace: string): void {
+  const key = `${protocol} ${workspace}`;
+  if (protocolsTold.has(key)) return;
+  protocolsTold.add(key);
+  // The oldest forgotten (told again, if said again: counted once all the same).
+  if (protocolsTold.size > MAX_PROTOCOLS_TOLD) protocolsTold.delete(protocolsTold.values().next().value!);
+  versionNews.emit('protocol', protocol, workspace);
 }

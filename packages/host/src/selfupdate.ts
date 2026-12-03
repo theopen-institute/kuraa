@@ -537,7 +537,7 @@ export function untilNight(now = new Date()): number {
  *
  * A release that changes how devices speak to each other (its PROTOCOL, 0112)
  * no longer syncs with devices still on an older one: held, not placed, until a
- * device of its workspaces runs it (`newer`), so a server does not leave all its
+ * device of its workspaces runs it (`newer`, `newerProtocol`), so a server does not leave all its
  * members behind overnight; then placed, and restarted at once. `all`: placed
  * as any other (--auto-update-all).
  */
@@ -554,6 +554,12 @@ export function autoUpdate(o: {
    * place once devices of enough of its workspaces do, and restarted to at once.
    */
   newer(fn: (protocol?: number, workspace?: string) => void): void;
+  /**
+   * A device of a workspace speaks a newer protocol, whether or not it syncs in this one's (0282): counted as `newer`
+   * is, so a held release is put in place once devices of enough of its workspaces run it, though none was turned
+   * away (as with a release that does not say the oldest it syncs with).
+   */
+  newerProtocol?(fn: (protocol: number, workspace: string) => void): void;
   /** How many workspaces it holds (0121): of two, a newer protocol in two of them switches it. */
   workspaces?: () => number;
   /** A device runs a newer release, speaking the same protocol (0099): looked for now, restarting at night. */
@@ -635,6 +641,13 @@ export function autoUpdate(o: {
       o.log(`could not put kuraa ${h.version} in place: ${(e as Error).message}`);
     }
   };
+  /** Devices of `workspace` speak `protocol`: a held release that speaks it, or older, placed where enough do. */
+  const ranBy = (protocol: number, workspace: string): void => {
+    const set = seen.get(protocol) ?? new Set<string>();
+    set.add(workspace);
+    seen.set(protocol, set);
+    if (held && enough(held.protocol)) placeHeld('devices of its workspaces run a newer kuraa');
+  };
   o.newer((protocol, workspace) => {
     // Told without a protocol (an older caller): as before, at once.
     if (protocol === undefined || !workspace) {
@@ -644,12 +657,10 @@ export function autoUpdate(o: {
       void look();
       return;
     }
-    const set = seen.get(protocol) ?? new Set<string>();
-    set.add(workspace);
-    seen.set(protocol, set);
-    if (held && enough(held.protocol)) placeHeld('devices of its workspaces run a newer kuraa');
+    ranBy(protocol, workspace);
     void look();
   });
+  o.newerProtocol?.((protocol, workspace) => ranBy(protocol, workspace));
   let looking = false;
   let lookedAt = 0;
   o.newerRelease?.((version) => {

@@ -173,7 +173,9 @@ from for an hour**, until it is.
   row (0239): *On your reMarkable · 14 marks in Zotero · in step 9:14*, **Copy marks now**, **Unlink**, and what
   was not written, and why.
 - **The PDF opened from the tablet** (the Devices view): 0236's short banner, *From Zotero · ‹item› · in step 9:14 ·
-  Unlink…*.
+  Unlink…*. *As built, then moved (2026-12-03, the owner: "this should instead be part of the Read/Pen/Highlighter
+  menu"):* at the end of the tools' bar, a few words (*In step with Zotero · 9:14*, *In Zotero*) and a ⋯ menu with the
+  whole line and **Unlink**, or **Copy marks to Zotero** and **Link to Zotero**.
 - **When it stops** (a key taken back, the PDF gone, a mark that could not be placed): said on the row and the
   banner, and a mark on the Library's and the Devices view's names until seen.
 

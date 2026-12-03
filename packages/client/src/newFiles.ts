@@ -1,6 +1,6 @@
 // New files from the page (App.vue's): a new document at once, with no file until something is written in it (0097),
-// a blank one where nothing is open, the cursor in its title; and images dropped on the file list or chosen by a
-// folder's Add images…, added as files of their own (0209).
+// a blank one where nothing is open, the cursor in its title; and files dropped on the file list or chosen by a
+// folder's Add files…, added as files of their own (0209, 0297).
 import { ref, useTemplateRef, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
 import { chooseImages } from './chooseImages.js';
@@ -9,6 +9,9 @@ import { APP_KEYS, DESKTOP_NEW_DOCUMENT } from './keys.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
+
+/** The most a file added to a folder may be (0297), as the host has it: said here before it is sent. */
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export interface NewFilesContext {
   api: Readonly<Ref<HostApi>>;
@@ -81,49 +84,66 @@ export function useNewFiles(ctx: NewFilesContext) {
   /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
   const isImageFile = (f: File) => f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|avif|heic|heif|tiff?|bmp)$/i.test(f.name);
   /**
-   * Files dropped on the file list from the computer, or chosen by a folder's Add images… (0209): the images asked about as images pasted into a document
-   * are (0108: their size, what is removed from them, what they add to the workspace; no description, which only a
-   * document keeps), then added to the folder as files of their own, one after another, and the first opened. What is
-   * not an image is said, and left: Import brings in documents.
+   * Files dropped on the file list from the computer, or chosen by a folder's Add files… (0209, 0297), added to the
+   * folder as files of their own, one after another, and the first of them (as they came) that the app opens opened. Images are asked about as
+   * images pasted into a document are (0108: their size, what is removed from them, what they add to the workspace;
+   * no description, which only a document keeps); any other file is added as it is, whether the app opens its kind or
+   * not (Import… is for making documents of other things). A folder dropped is said, and left.
    */
   async function addFiles(folder: string, dropped: File[]): Promise<string[]> {
-    const images = dropped.filter(isImageFile);
-    const others = dropped.filter((f) => !isImageFile(f)).map((f) => f.name);
-    if (others.length) notice.value = { kind: 'warn', text: S.addFiles.notImages(others) };
-    if (!images.length) return [];
     const asked = api.value;
-    const chosen = await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false });
-    if (!chosen?.length || asked !== api.value) return [];
-    const added: string[] = [];
+    const added: { name: string; path: string }[] = [];
     const failed: string[] = [];
-    for (const im of chosen) {
+    const add = async (name: string, file: Blob, how: (folder: string, name: string, file: Blob, by: { name: string; email: string }) => Promise<{ path: string }>) => {
       try {
-        added.push((await asked.addFolderImage(folder, im.name, im.file, ctx.person())).path);
+        added.push({ name, path: (await how.call(asked, folder, name, file, ctx.person())).path });
       } catch (e) {
-        failed.push(S.addFiles.failed(im.name, e instanceof Error ? e.message : String(e)));
+        failed.push(S.addFiles.failed(name, e instanceof Error ? e.message : String(e)));
       }
+    };
+    // Other files first, as they are: nothing to ask about them.
+    for (const f of dropped.filter((f) => !isImageFile(f))) {
+      if (f.size > MAX_FILE_BYTES) {
+        failed.push(S.addFiles.failed(f.name, S.addFiles.tooLarge));
+        continue;
+      }
+      // A folder dropped comes as a file that cannot be read.
+      const bytes = await f.arrayBuffer().catch(() => null);
+      if (!bytes) failed.push(S.addFiles.failed(f.name, S.addFiles.unreadable));
+      else await add(f.name, new Blob([bytes]), asked.addFolderFile);
+      if (asked !== api.value) return added.map((a) => a.path);
     }
-    if (asked !== api.value) return added;
-    if (added.length) await ctx.refreshTree();
-    if (added[0]) ctx.select(added[0]);
+    const images = dropped.filter(isImageFile);
+    const chosen = images.length
+      ? await chooseImages(images.map((f) => ({ file: f, name: f.name, alt: '' })), () => asked.storage().then((r) => r.history, () => null), { described: false })
+      : null;
+    if (asked !== api.value) return added.map((a) => a.path);
+    for (const im of chosen ?? []) await add(im.name, im.file, asked.addFolderImage);
+    // In the order they came (images were added last).
+    const order = (a: { name: string }) => dropped.findIndex((f) => f.name === a.name);
+    const paths = added.sort((a, b) => order(a) - order(b)).map((a) => a.path);
+    if (asked !== api.value) return paths;
+    if (paths.length) await ctx.refreshTree();
+    const opened = paths.find((p) => ctx.files.value.find((f) => f.path === p)?.type);
+    if (opened) ctx.select(opened);
     if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
-    return added;
+    return paths;
   }
 
-  /** Images chosen in the system's dialog, from a folder's menu (Add images…): added to it as dropped ones are. */
-  const imagesPicker = useTemplateRef<HTMLInputElement>('imagesPicker');
-  let imagesFolder = '';
-  function pickImages(folder: string) {
-    const input = imagesPicker.value;
+  /** Files chosen in the system's dialog, from a folder's menu (Add files…): added to it as dropped ones are. */
+  const filesPicker = useTemplateRef<HTMLInputElement>('filesPicker');
+  let pickedFolder = '';
+  function pickFiles(folder: string) {
+    const input = filesPicker.value;
     if (!input) return;
-    imagesFolder = folder;
+    pickedFolder = folder;
     input.value = '';
     input.click();
   }
-  function imagesPicked() {
-    const files = [...(imagesPicker.value?.files ?? [])];
-    if (files.length) void addFiles(imagesFolder, files);
+  function filesPicked() {
+    const files = [...(filesPicker.value?.files ?? [])];
+    if (files.length) void addFiles(pickedFolder, files);
   }
 
-  return { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickImages, imagesPicked };
+  return { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked };
 }

@@ -138,6 +138,44 @@ describe('writing: images and files', () => {
     expect((await add('.git', 'x.png', PNG)).status).toBe(400);
   });
 
+  it('keeps a file of any kind in a folder as it is (0297): named as it came, numbered where taken, images cleaned', async () => {
+    const add = (folder: string, name: string, body: Buffer) => call(`/api/folder-files?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}&by=Ada&email=ada@example.org`, { method: 'POST', body: new Uint8Array(body) });
+    const sheet = Buffer.from([80, 75, 3, 4, 0, 1, 2, 255, 254]);
+    const first = await add('chapters', 'Budget 2026.xlsx', sheet);
+    expect(first.status).toBe(201);
+    expect(await first.json()).toEqual({ path: 'chapters/Budget 2026.xlsx', size: sheet.length, removed: [], existed: false });
+    expect(readFileSync(join(dir, 'chapters/Budget 2026.xlsx')).equals(sheet)).toBe(true);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add file chapters/Budget 2026.xlsx');
+    expect(git(dir, 'log', '-1', '--format=%b')).toContain('Co-authored-by: Ada <ada@example.org>');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+
+    // The same file again is kept once; another under the name numbered as it is named.
+    expect(await (await add('chapters', 'Budget 2026.xlsx', sheet)).json()).toMatchObject({ path: 'chapters/Budget 2026.xlsx', existed: true });
+    expect(await (await add('chapters', 'Budget 2026.xlsx', Buffer.from('other'))).json()).toMatchObject({ path: 'chapters/Budget 2026 2.xlsx', existed: false });
+    // A Markdown file kept as it came (no header fields added), and listed as the document it is.
+    const notes = '# Notes\n\nAs they came.\n';
+    expect(await (await add('', 'notes.md', Buffer.from(notes))).json()).toMatchObject({ path: 'notes.md' });
+    expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe(notes);
+    // Names no computer can keep made safe, the extension kept; one with none named as it is.
+    expect(await (await add('', 'con.txt', Buffer.from('x'))).json()).toMatchObject({ path: 'file-con.txt' });
+    expect(await (await add('', '.env', Buffer.from('x'))).json()).toMatchObject({ path: 'file.env' });
+    expect(await (await add('', 'README', Buffer.from('x'))).json()).toMatchObject({ path: 'README' });
+    expect(await (await add('', 'Archive.zip', Buffer.from([80, 75, 5, 6]))).json()).toMatchObject({ path: 'Archive.zip' });
+    // An image sent here is taken as one: cleaned, or refused if it is not one.
+    expect(await (await add('chapters', 'Signed.png', withChunk('tEXt', 'Author\0Ada'))).json()).toMatchObject({ path: 'chapters/Signed.png', removed: ['author'] });
+    expect((await add('chapters', 'x.png', Buffer.from('<html><script>alert(1)</script>'))).status).toBe(415);
+
+    const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null }[] };
+    expect(tree.files.find((f) => f.path === 'chapters/Budget 2026.xlsx')).toBeDefined();
+    expect(tree.files.find((f) => f.path === 'Archive.zip')).toMatchObject({ type: null });
+    expect(tree.files.find((f) => f.path === 'notes.md')?.type).toBeTruthy();
+
+    // Too large, or outside the workspace: refused, nothing made.
+    expect((await add('', 'big.bin', Buffer.alloc(50 * 1024 * 1024 + 1))).status).toBe(413);
+    expect((await add('../elsewhere', 'x.txt', Buffer.from('x'))).status).toBe(400);
+    expect((await add('.git', 'x.txt', Buffer.from('x'))).status).toBe(400);
+  });
+
   it('lists a document\'s own image as an image of that document (0109, 0209)', async () => {
     await call('/api/images?doc=chapters/one.md&name=plot.png', { method: 'POST', body: new Uint8Array(PNG) });
     const tree = (await (await call('/api/tree')).json()) as { files: { path: string; type: string | null; of?: string }[] };

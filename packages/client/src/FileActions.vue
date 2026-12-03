@@ -51,7 +51,7 @@ const emit = defineEmits<{
   /** This file's permissions: who can read it, and who can change it (0066, 0067). */
   permissions: [path: string];
   /** Images from the computer to add to this folder ('' the top), chosen in the system's dialog (0209). */
-  addImages: [folder: string];
+  addFiles: [folder: string];
   /** A place to show: made or moved there (its folder opened), or a folder renamed from `from`. */
   reveal: [path: string, from?: string];
 }>();
@@ -359,8 +359,8 @@ function menuItems(path: string, plus = false): ContextItem[] {
     // From a menu, its kind chosen first (the dialog: a title, or a file's name); ＋ itself and a folder's ＋ make a document at once (0097).
     { label: S.tree.newFileMenu(where), run: () => (creating.value = folder ? `${folder}/` : ''), testid: 'context:new-file' },
     { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
-    // Images as files of their own (0209), as a drop on the folder adds them.
-    { label: S.tree.addImagesMenu(where), run: () => emit('addImages', folder), testid: 'context:add-images' },
+    // Files of their own (0209, 0297), as a drop on the folder adds them.
+    { label: S.tree.addFilesMenu(where), run: () => emit('addFiles', folder), testid: 'context:add-files' },
     // Arranged by hand (0093): back to by name. Not in ＋, which is for making.
     ...(!plus && props.orders?.[folder] ? [{ label: S.tree.sortByName, run: () => void sortByName(folder), testid: 'context:sort-by-name' }] : []),
     ...(kind === 'folder' ? [

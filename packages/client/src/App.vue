@@ -542,8 +542,8 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 });
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
-// open; images dropped or chosen, added as files of their own (0209) (newFiles.ts).
-const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickImages, imagesPicked } = useNewFiles({
+// open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
+const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -1093,13 +1093,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
-      @add-images="pickImages"
+      @add-files="pickFiles"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
-    <input ref="imagesPicker" type="file" accept="image/*" multiple hidden data-testid="add-images-file" @change="imagesPicked" />
+    <input ref="filesPicker" type="file" multiple hidden data-testid="add-files-file" @change="filesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
 

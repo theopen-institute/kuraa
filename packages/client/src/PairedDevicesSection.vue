@@ -65,6 +65,11 @@ async function share(id: string, change: { on?: boolean; allow?: boolean }) {
   await act(id, 'share', () => props.api.shareDevice(id, change));
 }
 
+/** Its pages written from Kuraa, or not (0252). */
+async function writes(id: string, on: boolean) {
+  await act(id, 'writes', () => props.api.setDeviceWrites(id, on));
+}
+
 async function unpair(id: string, label: string) {
   if (!(await askConfirm(S.pairedDevices.removeAsk(label), S.pairedDevices.remove, true))) return;
   await act(id, 'unpair', () => props.api.unpairDevice(id));
@@ -81,6 +86,14 @@ async function unpair(id: string, label: string) {
       <template v-if="d.account">
         <p data-testid="devices-account">{{ S.pairedDevices.pairedAs(d.account.name) }}</p>
         <p v-if="d.account.limits" class="pref-note" data-testid="devices-limits">{{ d.account.limits }}</p>
+        <!-- Writing to its pages from Kuraa (0252): off until switched on, here. -->
+        <template v-if="d.writes !== null">
+          <label class="pref-check">
+            <input type="checkbox" :checked="d.writes" :disabled="!!busy" data-testid="devices-writes" @change="writes(d.id, ($event.target as HTMLInputElement).checked)">
+            <span>{{ S.pairedDevices.writes }}</span>
+          </label>
+          <p class="muted components-note" data-testid="devices-writes-about">{{ S.pairedDevices.writesAbout(d.label) }}</p>
+        </template>
         <button type="button" :disabled="!!busy" data-testid="devices-remove" @click="unpair(d.id, d.label)">{{ S.pairedDevices.remove }}</button>
         <p class="muted components-note">{{ S.pairedDevices.removeElsewhere(d.label) }}</p>
         <!-- On all your computers (0206): where its device asks first, allowed or not (reMarkable: to be tried). -->

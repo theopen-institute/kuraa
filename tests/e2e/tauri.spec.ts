@@ -403,6 +403,11 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(`!document.getElementById('notes').hidden && document.getElementById('notes').textContent === 'Release Notes'`, { window: 'updates' });
     // The window fits its page, not scrolled: its buttons all in view (on macOS 27 it was a title bar short).
     await app.waitFor(`innerHeight >= Math.ceil(document.getElementById('main').getBoundingClientRect().height) && scrollY === 0`, { window: 'updates' });
+    // A release with its notes (0262): shown in the window, made safe; the link beside the buttons is to their page.
+    await app.evaluate(`window.__kuraaUpdates({ kind: 'ready', version: '9.9.9', notes: 'https://example.com/notes', text: '## New\\n\\n- Kept in the menu bar\\n\\n<img src=x onerror=alert(1)>' }), true`, 'updates');
+    await app.waitFor(`!document.getElementById('whatsnew').hidden && document.getElementById('whatsnew').querySelector('h2')?.textContent === 'New'`, { window: 'updates' });
+    expect(await app.evaluate(`document.getElementById('whatsnew').querySelector('img') === null && document.getElementById('notes').textContent`, 'updates')).toBe('View on GitHub');
+    await app.waitFor(`innerHeight >= Math.ceil(document.getElementById('main').getBoundingClientRect().height) && scrollY === 0`, { window: 'updates' });
     await app.evaluate(`window.__kuraaUpdates({ kind: 'off', why: '' }), true`, 'updates');
     // OK closes it.
     // Pressed a moment later: the window it closes would not answer.
@@ -413,6 +418,14 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.9 is ready');`));
     expect((await textOf(app, 'update-restart')).trim()).toBe('Restart now');
     expect((await textOf(app, 'update-notes')).trim()).toBe('Release notes');
+    // With its notes (0262): Release notes shows them in the app, with the release's page and Restart now beside them.
+    await app.emit('update-ready', { version: '9.9.10', notes: 'https://example.com/notes', text: '## Update every device\n\n- Kept in the menu bar' });
+    await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.10 is ready');`));
+    await click(app, 'update-notes');
+    await app.waitFor(inPage(`return ($t('release-notes')?.querySelector('h2')?.textContent ?? '') === 'What’s new in Kuraa 9.9.10';`));
+    expect(await app.evaluate<string>(inPage(`return $t('release-notes').querySelector('.release-notes-body h2')?.textContent ?? '';`))).toBe('Update every device');
+    expect((await textOf(app, 'release-notes-page')).trim()).toBe('View on GitHub');
+    expect((await textOf(app, 'release-notes-restart')).trim()).toBe('Restart now');
   } finally {
     await app.quit();
   }
@@ -730,6 +743,43 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
     // Help › Markdown and Shortcuts: the page's own sheet.
     await app.menu('help');
     await app.waitFor(inPage(`return shown($t('help'));`));
+  } finally {
+    await app.quit();
+  }
+});
+
+test('the system’s voices (a Mac’s), for reading aloud: a passage rendered with its marks, and a document read with each word marked (0254)', async () => {
+  test.skip(process.platform !== 'darwin', 'Only a Mac’s voices are offered yet (0254).');
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  try {
+    await openNotes(app);
+    const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraa.systemVoices()`);
+    expect(voices.length).toBeGreaterThan(0);
+    const voice = voices.find((v) => v.language.startsWith('en')) ?? voices[0]!;
+    // Rendered: its audio, and a mark at each word, as ranges of the passage, in order.
+    const text = 'The tide came in. Then it went out again.';
+    const said = await app.evaluate<{ sampleRate: number; audio: string; marks: { from: number; to: number; at: number; kind: string }[] }>(
+      `window.kuraa.systemSpeak(${JSON.stringify(voice.id)}, ${JSON.stringify(text)})`,
+    );
+    expect(said.sampleRate).toBeGreaterThanOrEqual(8000);
+    const seconds = (said.audio.length * 0.75) / 2 / said.sampleRate;
+    expect(seconds).toBeGreaterThan(1);
+    const words = said.marks.filter((m) => m.kind === 'word');
+    expect(words.map((m) => text.slice(m.from, m.to).replace(/[.,]$/, ''))).toEqual(expect.arrayContaining(['tide', 'came', 'Then', 'again']));
+    expect(words.every((m, i) => i === 0 || m.at >= words[i - 1]!.at)).toBe(true);
+    expect(words.at(-1)!.at).toBeLessThan(seconds);
+    // Read in the page, from the ⋯ menu: the audio played in the app's webview, each word marked as it is reached.
+    // Only where the page is seen (the window shown, KURAA_SHOW_WINDOWS, and the screen not locked): a page not seen
+    // neither plays audio on nor draws frames.
+    if (!(await app.visible()) || (await app.evaluate<string>('document.visibilityState')) !== 'visible') return;
+    await click(app, 'document-menu-button');
+    await click(app, 'menu-read-aloud');
+    await app.waitFor(inPage(`return $t('read-aloud-player')?.dataset.state === 'playing' && !!document.querySelector('.read-aloud-word')?.textContent;`), { timeout: 30_000 });
+    const first = await app.evaluate<string>(`document.querySelector('.read-aloud-word').textContent`);
+    await app.waitFor(`(() => { const w = document.querySelector('.read-aloud-word'); return !!w && w.textContent !== ${JSON.stringify(first)}; })()`, { timeout: 15_000 });
+    await click(app, 'read-aloud-stop');
+    await app.waitFor(`!document.querySelector('.read-aloud-word')`);
   } finally {
     await app.quit();
   }

@@ -8,7 +8,8 @@
 #
 #   tag     the commit's version tag, if it has one (none: nothing to do), and
 #           that it is the app's version
-#   draft   a draft GitHub release for the tag, with notes from the commits
+#   draft   a draft GitHub release for the tag, with the notes pnpm release put
+#           in the tag's message (0261; none there: GitHub's, from pull requests)
 #           (a pre-release for a tag like v1.2.0-beta.1, which installed apps
 #           never update to)
 #   build   the desktop app (apps/tauri, decision 0140) for macOS (Apple silicon,
@@ -16,7 +17,8 @@
 #           environment, which holds the signing secrets; started once (the job
 #           fails if its hub does not come up), then added to the draft
 #   manifests  what the release tells installed copies: latest.json (the app's
-#           updater, with where the release's notes are: its page here) and the .yml files copies of the Electron app read, which
+#           updater, with where the release's notes are, its page here, and the
+#           notes themselves from the tag, which the app shows: 0262) and the .yml files copies of the Electron app read, which
 #           name the same builds, so they update to this app
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
@@ -98,7 +100,15 @@ jobs:
         run: |
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "Kuraa ${TAG#v}" $pre
+          # The notes written before releasing (0261): the tag's message below its first line ("Kuraa <version>").
+          # A tag without them (made by hand, or lightweight): GitHub's, from the pull requests merged.
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          : > notes.md
+          if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > notes.md
+          fi
+          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${notes[@]}" --title "Kuraa ${TAG#v}" $pre
       # The release's deployment, in progress until publish (or failed) says otherwise: what the repository's
       # Deployments show while the builds go on.
       - name: The release's deployment, in progress
@@ -308,7 +318,20 @@ jobs:
           pattern: manifest-*
           path: manifests
           merge-multiple: true
+      # The notes in the tag's message (0261), as the draft job takes them: for latest.json, which the app shows (0262).
+      - name: The release's notes, from its tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          : > "$RUNNER_TEMP/notes.md"
+          if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/notes.md"
+          fi
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
+        env:
+          KURAA_RELEASE_NOTES_FILE: ${{ runner.temp }}/notes.md
       - name: Add them to the draft
         env:
           GH_TOKEN: ${{ github.token }}

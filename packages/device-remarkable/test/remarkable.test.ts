@@ -2,7 +2,7 @@
 // (fake-cloud.ts), through rmapi-js's own code: pairing in words, a document
 // sent into Kuraa's own folder, nothing else in the person's library written to,
 // what was sent listed and read back, and a listing that never finishes tried again.
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -210,8 +210,7 @@ describe('reMarkable, as a device (0181)', () => {
     const pages = await c.marks!.marks(item);
     // The first page of the PDF, and the page added on the tablet (between it and the PDF's second, which has none).
     expect(pages.map((p) => p.page)).toEqual([0, null]);
-    const [first, added] = pages as [MarkedPage, MarkedPage];
-    // Highlights: five fragments, two of them one passage over two lines.
+    const [first, added] = pages as [MarkedPage, MarkedPage];    // Highlights: five fragments, two of them one passage over two lines.
     const highlights = first.marks.filter((m): m is DeviceHighlight => m.kind === 'highlight');
     expect(highlights.map((m) => [m.text, m.colour])).toEqual([
       ['I never trusted the council', 'yellow'],
@@ -219,10 +218,35 @@ describe('reMarkable, as a device (0181)', () => {
       ['Her neighbour put it differently: the officials were not cruel, only overwhelmed, and the difference mattered to him. He', 'yellow'],
       ['described the same sequence:', 'green'],
     ]);
+    // Each where the tablet drew it (0251): a box a line, in the PDF's points from the page's top middle, and its
+    // colour as shown. The last: 307.0 to 442.2 across and 371.5 to 383.1 up in the page's own space, as 0251's spike
+    // found (the tablet's box, which a PDF reader's highlight then follows the glyphs within).
+    expect(highlights.map((m) => m.rects?.length)).toEqual([1, 1, 2, 1]);
+    expect(highlights.map((m) => m.hex)).toEqual(['#f2d300', '#3faa4f', '#f2d300', '#3faa4f']);
+    const sequence = highlights[3]!.rects![0]!;
+    expect(306 + sequence.x).toBeCloseTo(307.0, 0);
+    expect(306 + sequence.x + sequence.w).toBeCloseTo(442.2, 0);
+    expect(792 - sequence.y).toBeCloseTo(383.1, 0);
+    expect(792 - sequence.y - sequence.h).toBeCloseTo(371.5, 0);
     // Ink: the underline, the circle, the note in the margin (ten strokes, past the text), the arrow; where each is, in
     // the PDF's points from the page's top middle (its left half negative).
     const ink = first.marks.filter((m): m is DeviceInk => m.kind === 'ink');
     expect(ink.map((m) => [m.box && Math.round(m.box.x), m.box && Math.round(m.box.y), (m.svg.match(/<path /g) ?? []).length])).toEqual([[-178, 514, 1], [97, 450, 1], [219, 238, 10], [226, 407, 2]]);
+    // Its strokes where they lie (0251), as many as its paths, each point within its box, a ballpoint's width.
+    expect(ink.map((m) => m.strokes?.length)).toEqual([1, 1, 10, 2]);
+    for (const m of ink) {
+      for (const s of m.strokes!) {
+        expect(s.colour).toMatch(/^#[0-9a-f]{6}$/);
+        expect(s.width).toBeGreaterThan(0.5);
+        expect(s.width).toBeLessThan(3);
+        for (const [x, y] of s.points) {
+          expect(x).toBeGreaterThanOrEqual(m.box!.x - 0.01);
+          expect(x).toBeLessThanOrEqual(m.box!.x + m.box!.w + 0.01);
+          expect(y).toBeGreaterThanOrEqual(m.box!.y - 0.01);
+          expect(y).toBeLessThanOrEqual(m.box!.y + m.box!.h + 0.01);
+        }
+      }
+    }
     for (const m of ink) expect(m.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+" width="[\d.]+" height="[\d.]+">(<path d="[ML\d. -]+" fill="none" stroke="#[0-9a-f]{6}" stroke-width="[\d.]+" stroke-linecap="round" stroke-linejoin="round"( stroke-opacity="0.4")?\/>)+<\/svg>$/);
     // Each placed by the words of the page it is on (0242: the component's, the PDF's text read by the host's PDF
     // format): what the owner said they marked, an underline and a circle, and the note and arrow beside their lines.
@@ -230,7 +254,7 @@ describe('reMarkable, as a device (0181)', () => {
     expect(ink.slice(0, 2).map((m) => m.about?.text)).toEqual(['who had been helped before spoke', 'and some']);
     expect(ink[3]!.about?.text).toBe('Café owners, fishermen and retired teachers all described the same sequence: the warning that');
     // On the added page, all of it written after the page had typed text: anchored to the text, so drawn, not placed.
-    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null && m.about === undefined)).toBe(true);
+    expect(added.marks.every((m) => m.kind === 'ink' && m.box === null && m.about === undefined && m.strokes === undefined)).toBe(true);
     expect(added.marks.length).toBeGreaterThan(0);
     // Each by the page's id and the first fragment's or stroke's own, which never change.
     const marks = [...first.marks, ...added.marks];
@@ -377,6 +401,117 @@ describe('reMarkable, as a device (0181)', () => {
 
     await expect(c.pages!.read('nothing')).rejects.toThrow(/no longer in your reMarkable’s library/);
     expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
+  });
+
+  it('writes edits made in Kuraa to a document’s pages (0252, step 3): as an author of its own, ids above every id on the page, a deletion as the tablet makes one', async () => {
+    const me = await person();
+    const books = await me.putFolder('Books');
+    const c = await open();
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books.id);
+    cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), books.id);
+    const { entries } = await c.library!.list();
+    const idOf = (name: string) => entries.find((e) => e.name === name)!.id;
+
+    // The notebook: a stroke drawn under the text, and the last stroke of the second line written by hand deleted.
+    const nb = idOf('Notebook 3');
+    const before = await c.pages!.read(nb);
+    const page = before.pages[0]!;
+    const gone = page.groups[1]!.strokes.at(-1)!.id;
+    const done = await c.pages!.edit!(nb, [
+      { kind: 'stroke', page: page.id, pen: 'ballpoint', colour: '#000000', width: 2, points: [-450, 1350, -150, 1350, -150, 1500] },
+      { kind: 'delete', page: page.id, id: gone },
+    ]);
+    expect(done.version).not.toBe(before.version);
+    // Numbered above every id on the page (the tablet's largest is 1:81), as Kuraa (2): the tablet drops a stroke
+    // numbered below its neighbour.
+    expect(done.added).toHaveLength(1);
+    const [author, counter] = done.added[0]!.split(':').map(Number);
+    expect(author).toBe(2);
+    expect(counter).toBeGreaterThan(81);
+    const after = await c.pages!.read(nb);
+    expect(after.version).toBe(done.version);
+    const p = after.pages[0]!;
+    expect(p.strokes.map((s) => [s.id, s.pen, s.colour, s.points.slice(0, 4)])).toEqual([[done.added[0], 'ballpoint', '#000000', [-450, 1350, -150, 1350]]]);
+    expect(p.groups[1]!.strokes.map((s) => s.id)).not.toContain(gone);
+    expect(p.groups[1]!.strokes).toHaveLength(page.groups[1]!.strokes.length - 1);
+    // The rest as it was: its text, its other line.
+    expect(p.text).toEqual(page.text);
+    expect(p.groups[0]).toEqual(page.groups[0]);
+    // Kuraa named among the document's authors, by the number it wrote as.
+    const content = await me.getContent({ id: nb, hash: (await me.listRefs(true)).find((r) => r.id === nb)!.hash }) as { cPages: { uuids: { first: string; second: number }[] } };
+    expect(content.cPages.uuids).toContainEqual({ first: '4b757261-6100-4a5e-9c0d-3a7f1e2b5c61', second: 2 });
+    // The page as it was, kept on this computer first.
+    expect(readdirSync(join(dir, 'before', nb)).filter((f) => f.startsWith(`${page.id}.`))).toHaveLength(1);
+
+    // Again: Kuraa's number kept, its ids above its own last; a mark already gone let be.
+    const again = await c.pages!.edit!(nb, [
+      { kind: 'stroke', page: page.id, pen: 'fineliner', colour: '#d63a2f', width: 4, points: [100, 1400, 300, 1400] },
+      { kind: 'delete', page: page.id, id: gone },
+    ]);
+    expect(Number(again.added[0]!.split(':')[1])).toBeGreaterThan(counter!);
+    const twice = (await c.pages!.read(nb)).pages[0]!;
+    expect(twice.strokes.map((s) => [s.pen, s.colour])).toEqual([['ballpoint', '#000000'], ['fineliner', '#d63a2f']]);
+    expect(twice.strokes[1]!.width).toBeCloseTo(4, 0);
+
+    // The field note's second page, which has no file yet: given one, with the stroke on it.
+    const note = idOf('A Field Note · 30 Nov, 13:43');
+    const second = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === 1)!;
+    const drawn = await c.pages!.edit!(note, [{ kind: 'stroke', page: second.id, pen: 'ballpoint', colour: '#000000', width: 2, points: [-900, 300, -900, 600] }]);
+    expect((await c.pages!.read(note)).pages.find((x) => x.pdfPage === 1)!.strokes.map((s) => s.id)).toEqual(drawn.added);
+
+    // A highlight on the field note's first page (step 4): its words, colour and a rectangle a line, as the tablet keeps
+    // one; then deleted, as the tablet deletes one.
+    const firstPage = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === 0)!;
+    const rect = { x: 243, y: 559, w: 386, h: 35 };
+    const lit = await c.pages!.edit!(note, [{ kind: 'highlight', page: firstPage.id, colour: '#3faa4f', text: 'Nobody came for three days.', rects: [rect] }]);
+    expect(lit.added).toHaveLength(1);
+    const shown = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === 0)!.highlights;
+    expect(shown).toHaveLength(firstPage.highlights.length + 1);
+    expect(shown.at(-1)).toEqual({ id: lit.added[0], text: 'Nobody came for three days.', colour: '#3faa4f', rects: [rect] });
+    await c.pages!.edit!(note, [{ kind: 'delete', page: firstPage.id, id: lit.added[0]! }]);
+    expect((await c.pages!.read(note)).pages.find((x) => x.pdfPage === 0)!.highlights.map((h) => h.id)).toEqual(firstPage.highlights.map((h) => h.id));
+
+    // A page the document has not got: refused, in words, nothing written.
+    await expect(c.pages!.edit!(note, [{ kind: 'delete', page: 'no-such-page', id: '1:1' }])).rejects.toThrow(/no longer in the document/);
+  });
+
+  it('writes typed text edited in Kuraa (0252, step 5): by its characters’ ids, beside what the tablet keeps, its handwriting left hung where it was', async () => {
+    const me = await person();
+    const books = await me.putFolder('Books');
+    const c = await open();
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books.id);
+    const nb = (await c.library!.list()).entries.find((e) => e.name === 'Notebook 3')!.id;
+    const page = (await c.pages!.read(nb)).pages[0]!;
+    const t = page.text!;
+    // Its characters as the tablet keeps them, each with its id.
+    expect(t.chars).toBe('One item\nItem\nAnother\nThird\n');
+    expect(t.ids).toHaveLength(t.chars!.length);
+    const idAt = (s: string, at = 0) => t.ids![t.chars!.indexOf(s) + at]!;
+
+    // " now" after "Item"; the A of "Another" deleted; a numbered paragraph "Fourth" after "Third" (its words and the
+    // newline before them inserted after Third's last letter, so Third keeps its own); the heading made plain.
+    await c.pages!.edit!(nb, [{
+      kind: 'text', page: page.id,
+      inserts: [{ after: idAt('Item\n', 3), text: ' now' }, { after: idAt('Third', 4), text: '\nFourth' }],
+      deletes: [idAt('Another')],
+      styles: [{ paragraph: 'new:1:0', style: 'numbered' }, { paragraph: '0:0', style: 'plain' }],
+    }]);
+    const after = (await c.pages!.read(nb)).pages[0]!;
+    expect(after.text!.paragraphs).toEqual([
+      { style: 'plain', text: 'One item' }, { style: 'numbered', text: 'Item now', number: 1 },
+      { style: 'numbered', text: 'nother', number: 2 }, { style: 'numbered', text: 'Third', number: 3 },
+      { style: 'numbered', text: 'Fourth', number: 4 },
+    ]);
+    // Every character Kuraa wrote numbered above every id that was on the page, as Kuraa (2).
+    const mine = after.text!.ids!.filter((id) => id.startsWith('2:'));
+    expect(mine).toHaveLength(' now\nFourth'.length);
+    expect(Math.min(...mine.map((id) => Number(id.split(':')[1])))).toBeGreaterThan(81);
+    // The handwriting, hung from the text's end, as it was.
+    expect(after.groups.map((g) => [g.anchor, g.strokes.length])).toEqual(page.groups.map((g) => [g.anchor, g.strokes.length]));
+
+    // A character gone meanwhile is let be; a place gone is said, in words.
+    await c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [], deletes: [idAt('Another')], styles: [] }]);
+    await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
   });
 
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {

@@ -12,6 +12,7 @@
     "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@pdf-lib/standard-fonts": "1.0.0",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "vue": "^3.5.45"
   }

@@ -28,8 +28,9 @@ Run so, the host's and the server's tests (1,183) first failed 110. Their causes
   the first to lead. Its word that it has the document open takes some 20 ms to arrive; libgit2 opens a room faster
   than the program does, so the second device often looked before it came, found no session, and started its own.
   The two sessions met, and the one kept (the lower id, 0077) was chance: so, half the time, was which device led.
-  The host does as designed; the tests now wait, once a document is opened, until the devices linked to that one have
-  heard of its session (sessions.test.ts, `Someone.open`), as someone opening it a moment later elsewhere would.
+  The host does as designed; the tests now wait, before a device opens the document, until it has heard of the
+  sessions of the devices linked to it (sessions.test.ts, `heard`), as someone opening it a moment later would. (CI
+  showed the same on a busy runner, and that fix came to `main` from there.)
 - **One of the links' tests** (an id followed as its document is moved outside the app, links-feature.test.ts) failed
   now and then with libgit2. The watcher (chokidar) tells of a file gone only once it has seen it come: a file the
   app had just made (renamed in the app), moved away by another program a moment later, was never said to be gone,

@@ -1,0 +1,111 @@
+// A linked notebook's typed text written back from its document (0252, step 5): the body read as the notebook's
+// paragraphs, what a notebook cannot hold said, and the edit that makes the text last in step say what the document
+// says, every character not changed keeping its id.
+import { describe, expect, it } from 'vitest';
+import { readBody, textEdit, type Base, type Paragraph } from '../src/notebookText.js';
+
+/** The owner's Notebook 3 as its tablet keeps it, ids as there. */
+const BASE: Base = (() => {
+  const chars = 'One item\nItem\nAnother\nThird\n';
+  return { chars, ids: [...chars].map((_, i) => `1:${16 + i}`), styles: ['heading', 'numbered', 'numbered', 'numbered'] };
+})();
+
+/** An edit made to the characters, as a device would, without its CRDT: each character with its id, in order; and the styles set. */
+function apply(base: Base, e: NonNullable<ReturnType<typeof textEdit>>) {
+  let seq = [...base.chars].map((ch, i) => ({ ch, id: base.ids[i]! }));
+  seq = seq.filter((c) => !e.deletes.includes(c.id));
+  const made: string[][] = [];
+  e.inserts.forEach((ins, n) => {
+    const resolve = (s: string) => (s.startsWith('new:') ? made[Number(s.split(':')[1])]![Number(s.split(':')[2])]! : s);
+    const at = ins.after === null ? 0 : seq.findIndex((c) => c.id === resolve(ins.after!)) + 1;
+    const ids = [...ins.text].map((_, k) => `2:${100 + n * 100 + k}`);
+    made.push(ids);
+    seq.splice(at, 0, ...[...ins.text].map((ch, k) => ({ ch, id: ids[k]! })));
+  });
+  const styles = new Map(e.styles.map((s) => [s.paragraph.startsWith('new:') ? made[Number(s.paragraph.split(':')[1])]![Number(s.paragraph.split(':')[2])]! : s.paragraph, s.style]));
+  return { text: seq.map((c) => c.ch).join(''), ids: seq.map((c) => c.id), styles };
+}
+
+/** The paragraphs a text says, each in its style (by the newline before it), as the device reads them back. */
+function paragraphsOf(r: ReturnType<typeof apply>, before: Base): Paragraph[] {
+  const out: Paragraph[] = [];
+  let start = 0;
+  // Styles as they were, by the newline before each paragraph; then as set.
+  const was = new Map<string, string>();
+  let k = 0;
+  for (let i = 0; i <= before.chars.length; i++) {
+    if (i === before.chars.length || before.chars[i] === '\n') {
+      was.set(k === 0 ? '0:0' : before.ids[start - 1]!, before.styles[k] ?? 'plain');
+      k++;
+      start = i + 1;
+    }
+  }
+  start = 0;
+  for (let i = 0; i <= r.text.length; i++) {
+    if (i < r.text.length && r.text[i] !== '\n') continue;
+    if (i === r.text.length && start === i) break;
+    const key = start === 0 ? '0:0' : r.ids[start - 1]!;
+    out.push({ style: (r.styles.get(key) ?? was.get(key) ?? 'plain') as Paragraph['style'], text: r.text.slice(start, i) });
+    start = i + 1;
+  }
+  return out;
+}
+
+const roundTrip = (want: Paragraph[], base = BASE) => {
+  const e = textEdit(base, want);
+  return { e, now: e ? paragraphsOf(apply(base, e), base).filter((p) => p.text.trim()) : null };
+};
+
+describe('a linked notebook’s document read back as its paragraphs (0252, step 5)', () => {
+  it('reads each style as bringing it in writes it, its drawings skipped, Markdown’s escapes undone', () => {
+    const body = '# One item\n\n1. Item\n2. Another\n3. Third\n\n![](<Notebook 3.md.files/page-1-1.svg> "Handwriting"){width=100%}\n\n**Bold one**\n\n- a\n    - b\n- [ ] c\n- [x] d\n\nPlain 1\\. not a list\n\n---\n\nPage two\n';
+    expect(readBody(body, 'Notebook 3.md.files')).toEqual({ pages: [[
+      { style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item' }, { style: 'numbered', text: 'Another' },
+      { style: 'numbered', text: 'Third' }, { style: 'bold', text: 'Bold one' }, { style: 'bullet', text: 'a' },
+      { style: 'bullet2', text: 'b' }, { style: 'check', text: 'c' }, { style: 'checked', text: 'd' },
+      { style: 'plain', text: 'Plain 1. not a list' },
+    ], [{ style: 'plain', text: 'Page two' }]] });
+  });
+
+  it('says what a notebook cannot hold, and so sends nothing', () => {
+    expect(readBody('Some *words* here\n\n| a | b |\n\n[a link](https://example.org)\n\n![](elsewhere.png)\n', 'n.md.files')).toEqual({
+      cannot: ['words in italics, bold or code within a line', 'a table', 'a link or a footnote', 'an image of its own'],
+    });
+  });
+});
+
+describe('the edit that makes a notebook’s text say what its document says (0252, step 5)', () => {
+  it('sends nothing where nothing changed', () => {
+    expect(textEdit(BASE, [
+      { style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item' }, { style: 'numbered', text: 'Another' }, { style: 'numbered', text: 'Third' },
+    ])).toBeNull();
+  });
+
+  it('changes a paragraph character by character, every other character keeping its id', () => {
+    const want: Paragraph[] = [{ style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item now' }, { style: 'numbered', text: 'nother' }, { style: 'numbered', text: 'Third' }];
+    const { e, now } = roundTrip(want);
+    expect(now).toEqual(want);
+    expect(e!.deletes).toEqual([BASE.ids[BASE.chars.indexOf('Another')]]);
+    expect(e!.inserts).toEqual([{ after: BASE.ids[BASE.chars.indexOf('Item\n') + 3], text: ' now' }]);
+  });
+
+  it('adds paragraphs after the one before them, takes one away with its newline, and sets a style changed', () => {
+    for (const want of [
+      [{ style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item' }, { style: 'numbered', text: 'Another' }, { style: 'numbered', text: 'Third' }, { style: 'plain', text: 'Fourth' }, { style: 'bullet', text: 'Fifth' }],
+      [{ style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item' }, { style: 'plain', text: 'Between' }, { style: 'numbered', text: 'Another' }, { style: 'numbered', text: 'Third' }],
+      [{ style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Another' }, { style: 'numbered', text: 'Third' }],
+      [{ style: 'plain', text: 'One item' }, { style: 'numbered', text: 'Item' }, { style: 'numbered', text: 'Another' }, { style: 'numbered', text: 'Third' }],
+      [{ style: 'plain', text: 'Before all' }, { style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item' }, { style: 'numbered', text: 'Another' }, { style: 'numbered', text: 'Third' }],
+      [{ style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item' }],
+    ] as Paragraph[][]) expect(roundTrip(want).now).toEqual(want);
+  });
+
+  it('leaves the empty paragraphs the document does not show where they are', () => {
+    const chars = 'Top\n\n\n\nBottom\n';
+    const base: Base = { chars, ids: [...chars].map((_, i) => `1:${i + 1}`), styles: ['plain', 'plain', 'plain', 'plain', 'plain'] };
+    const want: Paragraph[] = [{ style: 'plain', text: 'Top' }, { style: 'plain', text: 'Bottom line' }];
+    const e = textEdit(base, want)!;
+    const r = apply(base, e);
+    expect(r.text).toBe('Top\n\n\n\nBottom line\n');
+  });
+});

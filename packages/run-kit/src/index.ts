@@ -61,7 +61,8 @@ export const RUN_API_VERSION = 2;
 /**
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
- * minor is older.
+ * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
+ * document found anywhere on it, and annotations on a reference library's PDFs (0251).
  */
 export const RUN_API_MINOR = 1;
 
@@ -1034,7 +1035,70 @@ export interface ReferenceFile {
    */
   kind: 'stored' | 'linked' | 'link';
   url?: string;
+  /** Its file's MD5 (hex), where the source says (a file kept there): the same bytes elsewhere are the same file (0251). @since 2.1 */
+  md5?: string;
 }
+
+/**
+ * An annotation on a PDF kept at a reference library's source (0251), as the source has it: its kind, page, colour
+ * and comment. Only what Kuraa needs to keep its own in step: not where it lies. @since 2.1
+ */
+export interface PdfAnnotation {
+  /** Its id at the source (Zotero's: its key). */
+  id: string;
+  /** Its version there: a change or deletion is sent at it. */
+  version: number;
+  kind: 'highlight' | 'underline' | 'ink' | 'note' | 'text' | 'image' | 'other';
+  /** Its page, from 0. */
+  page: number;
+  /** Its colour (hex), its comment, and, for one on text, the text. */
+  colour: string;
+  comment: string;
+  text?: string;
+}
+
+/**
+ * An annotation to write on a PDF kept at the source (0251): a mark made elsewhere (a tablet's), drawn as a PDF reader
+ * draws one made in it. Places are in the file's own space: points, y upwards, as the page's box names them
+ * (`ShownGlyphPage.box`). @since 2.1
+ */
+export interface PdfAnnotationWrite {
+  /**
+   * The mark it is made from, by an id that never changes (`urn:kuraa:remarkable:<document>:<mark>`): the source
+   * makes its own id from it, the same each time, so writing it twice from anywhere makes it once.
+   */
+  from: string;
+  kind: 'highlight' | 'ink';
+  /** Its page, from 0, and the page's label as the file gives it (its number from 1 where it gives none). */
+  page: number;
+  pageLabel: string;
+  /** Its colour (hex); left out of a change, the colour at the source is left as it is (changed there, it is theirs). */
+  colour?: string;
+  /** A highlight's: the PDF's text of it, and each line's box ([left, bottom, right, top]). */
+  text?: string;
+  rects?: [number, number, number, number][];
+  /** Ink's: each stroke's points ([x, y, x, y, …]), and its pen's width in points. */
+  paths?: number[][];
+  width?: number;
+  /**
+   * Where it is in its page's reading order: the glyphs before it on the page that are not spaces (a ligature one),
+   * and its top in points from the page's top.
+   */
+  order: { offset: number; top: number };
+}
+
+/** What became of an annotation written (ReferenceLibrary.writeAnnotations). @since 2.1 */
+export type PdfAnnotationWritten =
+  /** Written: its id and new version, and its colour as the source keeps it, where one was written. */
+  | { id: string; version: number; colour?: string }
+  /** Not written: one made from the same mark is there already (made before, from here or another computer), at this version. */
+  | { exists: { id: string; version: number } }
+  /** Not written: it changed at the source since the version it was sent at. */
+  | { changed: true }
+  /** Not written: it was deleted at the source. */
+  | { gone: true }
+  /** Not written: refused, in words. */
+  | { failed: string };
 
 /** A collection of a library (0177, step 2): a folder of items, in a tree. */
 export interface ReferenceCollection {
@@ -1146,6 +1210,28 @@ export interface ReferenceLibrary {
    * Throws, in words, where the source refuses it. Absent in a source written before it.
    */
   updateNote?(id: string, markdown: string, version: number, w: ReferenceNoteWriting): Promise<{ version: number } | { changed: true } | { cannot: string[] }>;
+  /**
+   * The file kept at the source whose bytes have this MD5 (hex), from the copy: the item it belongs to (its address)
+   * and its key; null where none has (0251: a PDF put on a tablet by hand, found to be one of the library's). @since 2.1
+   */
+  fileByHash?(md5: string): Promise<{ item: string; key: string } | null>;
+  /** The annotations on one of the source's files (its key), from the source (0251). Throws, in words. @since 2.1 */
+  annotations?(file: string): Promise<PdfAnnotation[]>;
+  /**
+   * Annotations written on one of the source's files (its key), in order, each made from a mark (0251). With no
+   * `version`, made, where none made from the same mark is there (else `exists`); with one, changed only if still at
+   * it (else `changed`, or `gone` where deleted there). A change writes where it lies, its kind and text, and its
+   * colour where given; never its comment or tags, which are the source's. Throws, in words, where the source cannot
+   * be reached or refuses them all (a credential that may not write). @since 2.1
+   */
+  writeAnnotations?(file: string, writes: { annotation: PdfAnnotationWrite; version?: number }[]): Promise<PdfAnnotationWritten[]>;
+  /** An annotation deleted at the source (its id), only if still at `version`: else `changed`, or `gone` where deleted already. @since 2.1 */
+  deleteAnnotation?(id: string, version: number): Promise<'deleted' | 'changed' | 'gone'>;
+  /**
+   * What was deleted at the source since one of its versions (the library's, as `deleted` gave it last; 0 for all it
+   * keeps): the ids, and its version now, to ask from next time (0251: a mark deleted there not written again). @since 2.1
+   */
+  deleted?(since: number): Promise<{ ids: string[]; version: number }>;
   close(): void;
 }
 
@@ -1306,6 +1392,13 @@ export interface DeviceSend {
   sent(): Promise<SentItem[]>;
   /** An item's file, as it is there. */
   file(item: SentItem): Promise<Uint8Array>;
+  /**
+   * A document of the formats it takes anywhere on the device, by its id (0251: a PDF linked to a reference library's,
+   * wherever the person keeps it, sent by Kuraa or put there by hand): its version, name and folders from the
+   * library's top; null where it is gone or not such a document. Once found, its `file` and `marks` may be read as an
+   * item sent's are. @since 2.1
+   */
+  find?(id: string): Promise<SentItem | null>;
 }
 
 /** A highlight made on a device, on a page of what was sent: its text, as the device read it from the page. */
@@ -1319,6 +1412,14 @@ export interface DeviceHighlight {
   colour: string;
   /** Where in the page's text the device says it starts, if it says. */
   start?: number;
+  /** Its colour as it is shown (hex). @since 2.1 */
+  hex?: string;
+  /**
+   * Where the device drew it: a box for each of its fragments (a line, on a reMarkable), in the file's points, `x`
+   * from the page's middle and `y` from its top, as `DeviceInk.box`. Where to find its text on the page, not its
+   * shape: a PDF reader's highlight follows the glyphs (0251). @since 2.1
+   */
+  rects?: { x: number; y: number; w: number; h: number }[];
 }
 
 /**
@@ -1337,6 +1438,12 @@ export interface DeviceInk {
    * typed text, anchored to the text).
    */
   box: { x: number; y: number; w: number; h: number } | null;
+  /**
+   * Its strokes where they lie, as `box` is (absent where it is null): each one's points ([x, y] in the file's points,
+   * `x` from the page's middle, `y` from its top), its pen's width in points, and its colour (hex), in the order drawn
+   * (0251: written into a PDF reader's ink). @since 2.1
+   */
+  strokes?: { points: [number, number][]; width: number; colour: string }[];
   /**
    * What text it is about (0242: placed by the component, by the text of the page it was made on, `DeviceContext.pdfText`):
    * the words it lies over, the line beside it, or what it was near. Absent where it is about the page alone: on a
@@ -1495,8 +1602,12 @@ export interface DrawnPage {
   /** Strokes kept relative to its typed text. */
   groups: PageGroup[];
   highlights: PageHighlight[];
-  /** Its typed text, where it has some: where its block is, how wide, and its paragraphs. */
-  text: { x: number; y: number; width: number; paragraphs: PageParagraph[] } | null;
+  /**
+   * Its typed text, where it has some: where its block is, how wide, and its paragraphs; and (to edit it: 0252, step 5)
+   * its characters as the device keeps them, the paragraphs' text with the newlines between and after them, each with
+   * its id there (`ids[i]` is `chars[i]`'s).
+   */
+  text: { x: number; y: number; width: number; paragraphs: PageParagraph[]; chars?: string; ids?: string[] } | null;
 }
 
 /** A document of a device's library, its pages as they are drawn (0252). @since 2.1 */
@@ -1511,12 +1622,46 @@ export interface DrawnDocument {
 }
 
 /**
- * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; step 3 adds writing them.
+ * An edit of a device's page, made in Kuraa (0252, steps 3 and 4): a stroke drawn (in the page's units, on the page
+ * itself: `x` from its middle, `y` from its top; a pen and colour the device has, as `DrawnPage` names them, and how
+ * wide); a highlight made on a PDF's page (its words, its colour, a rectangle for each line of them, in the same
+ * units); or a mark (a stroke, a highlight) deleted by its id. @since 2.1
+ */
+export type PageEdit =
+  | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
+  | { kind: 'delete'; page: string; id: string }
+  | PageTextEdit;
+
+/**
+ * Typed text edited (0252, step 5), by the ids its characters had when read (`DrawnPage.text.ids`), so that it is
+ * written beside whatever the device's person typed meanwhile: words inserted after a character (`after`, or the
+ * text's start: null), characters deleted (one gone meanwhile let be), and paragraphs' styles set (a paragraph named by
+ * the newline before it: `0:0` for the first; a newline this edit inserts, as `new:<insert>:<character>`, counted from
+ * 0). Inserts are written in the order given, and one after another at one place stay in that order. @since 2.1
+ */
+export interface PageTextEdit {
+  kind: 'text';
+  page: string;
+  inserts: { after: string | null; text: string }[];
+  deletes: string[];
+  styles: { paragraph: string; style: PageParagraph['style'] }[];
+}
+
+/**
+ * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; and written (step 3).
  * @since 2.1
  */
 export interface DevicePages {
   /** One document of the library, by its id. Throws, in words, where it is gone or cannot be read. */
   read(id: string): Promise<DrawnDocument>;
+  /**
+   * Edits made to a document's pages, written to the device as edits of their own (never a page replaced): to the
+   * document as the device has it now, whatever changed there meanwhile, so a mark gone meanwhile is not deleted again.
+   * Its new version, and the id each stroke or highlight added has there (in the order given). Throws, in words, where it cannot.
+   * Absent where the device cannot be written; the core gives it only while the person allows it (0252).
+   */
+  edit?(id: string, edits: PageEdit[]): Promise<{ version: string; added: string[] }>;
 }
 
 /** A device opened with a credential: the abilities it has. */

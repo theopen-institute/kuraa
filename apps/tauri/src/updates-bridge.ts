@@ -73,6 +73,8 @@ Object.defineProperty(window, 'updates', {
       void invoke('updates_ready');
     },
     choose: (choice: UpdateChoice) => void invoke('updates_choose', { choice }),
+    /** A link in the notes shown (0262): in the browser. */
+    open: (url: string) => void invoke('updates_open', { url }),
     size: (height: number) => {
       page = height;
       want();

@@ -11,7 +11,7 @@ import { FORMAT_API_MINOR, FORMAT_API_VERSION, isBlockRenderer, isFormat, type F
 import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
+import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type SystemSpeech, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorUi, FilePlaces, FileSelection } from '@kuraa/editor-kit';
@@ -23,7 +23,7 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, PDF_LINKS_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -95,6 +95,8 @@ export interface FeatureHostOptions {
   mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177: a note in place). */
   mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+  /** The system's voices, where the shell offers them (0254). */
+  systemSpeech?(): SystemSpeech | null;
 }
 
 /** A panel open, and how many times it has been asked for (0089). */
@@ -225,6 +227,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const toolsChanged = () => tell(toolListeners, 'a tool changing');
   const codeChanged = () => tell(codeListeners, 'the code session changing');
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
+  /** A PDF link made, kept or ended here (0251): said, so the views of links look again. */
+  const changed = <T>(v: T): T => {
+    window.dispatchEvent(new Event(PDF_LINKS_CHANGED));
+    return v;
+  };
   const coreHost: CoreHost = {
     renders: {
       // Each format described (0196, step 9): as the host says, or, from a host of an earlier release, Kuraa's own as named here.
@@ -319,6 +326,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       library: (device) => api.value.deviceLibrary(device),
       open: (device, id, opts) => api.value.deviceDocument(device, id, opts),
       pages: (device, id, opts) => api.value.devicePages(device, id, opts),
+      edit: (device, id, edits) => api.value.editDevicePages(device, id, edits),
       onMarks: (fn) => {
         window.addEventListener(DEVICE_MARKS_CHANGED, fn);
         return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);
@@ -326,6 +334,23 @@ export function useFeatureHost(o: FeatureHostOptions) {
       onChange: (fn) => {
         window.addEventListener(DEVICES_CHANGED, fn);
         return () => window.removeEventListener(DEVICES_CHANGED, fn);
+      },
+    },
+    // The person's PDF links (0251), through the host: what is done here said, so their views look again.
+    pdfLinks: {
+      list: async () => (await api.value.pdfLinks()).links,
+      send: async (t) => changed((await api.value.sendPdfLink(t)).link),
+      link: async (t) => changed((await api.value.linkPdf(t)).link),
+      copy: (t) => api.value.copyPdfMarks(t),
+      match: async (device, document) => (await api.value.matchPdf(device, document)).match,
+      keep: async (id) => changed((await api.value.keepPdfLink(id)).link),
+      unlink: async (id) => {
+        await api.value.unlinkPdf(id);
+        changed(null);
+      },
+      onChange: (fn) => {
+        window.addEventListener(PDF_LINKS_CHANGED, fn);
+        return () => window.removeEventListener(PDF_LINKS_CHANGED, fn);
       },
     },
     tools: {
@@ -410,6 +435,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       if (!o.mountTextEditor) throw new Error('Text cannot be edited from here.');
       return o.mountTextEditor(element, opts);
     },
+    systemSpeech: () => o.systemSpeech?.() ?? null,
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();

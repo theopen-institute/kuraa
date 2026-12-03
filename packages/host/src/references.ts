@@ -41,6 +41,8 @@ interface Kept {
   off?: string[];
   /** The libraries whose notes may be edited in place from Kuraa (0191): none until the person says. */
   edits?: string[];
+  /** The libraries a device's marks may be written to, as annotations on their PDFs (0251): none until the person says. */
+  marks?: string[];
   /** Taken from your settings' store (0206): forgotten here when it is taken out there. */
   fromStore?: boolean;
 }
@@ -70,8 +72,9 @@ export class PersonReferences {
     const was = await this.credential(source.id);
     const off = (was?.off ?? []).filter((id) => account.libraries.some((l) => l.id === id));
     const edits = (was?.edits ?? []).filter((id) => account.libraries.some((l) => l.id === id));
+    const marks = (was?.marks ?? []).filter((id) => account.libraries.some((l) => l.id === id));
     await this.forget(source.id);
-    await this.keep(source.id, { credential: credential.trim(), account, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}) });
+    await this.keep(source.id, { credential: credential.trim(), account, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}), ...(marks.length ? { marks } : {}) });
     return account;
   }
 
@@ -92,7 +95,7 @@ export class PersonReferences {
     const off = new Set(k.off ?? []);
     if (on) off.delete(library);
     else off.add(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(off.size ? { off: [...off] } : {}), ...(k.edits?.length ? { edits: k.edits } : {}), ...(k.marks?.length ? { marks: k.marks } : {}) });
     if (!on) {
       this.open.get(`${source}:${library}`)?.close();
       this.open.delete(`${source}:${library}`);
@@ -112,7 +115,22 @@ export class PersonReferences {
     const edits = new Set(k.edits ?? []);
     if (on) edits.add(library);
     else edits.delete(library);
-    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}) });
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(k.off?.length ? { off: k.off } : {}), ...(edits.size ? { edits: [...edits] } : {}), ...(k.marks?.length ? { marks: k.marks } : {}) });
+  }
+
+  /** Whether a device's marks may be written to a library, as annotations on its PDFs (0251): only where the person said so. */
+  async marksOn(source: string, library: string): Promise<boolean> {
+    return !!(await this.credential(source))?.marks?.includes(library);
+  }
+
+  /** Writing a device's marks to a library's PDFs allowed, or not (0251). */
+  async setMarks(source: string, library: string, on: boolean): Promise<void> {
+    const k = await this.credential(source);
+    if (!k || !k.account.libraries.some((l) => l.id === library)) throw new Error('Your key does not reach that library.');
+    const marks = new Set(k.marks ?? []);
+    if (on) marks.add(library);
+    else marks.delete(library);
+    await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(k.off?.length ? { off: k.off } : {}), ...(k.edits?.length ? { edits: k.edits } : {}), ...(marks.size ? { marks: [...marks] } : {}) });
   }
 
   /**
@@ -125,8 +143,9 @@ export class PersonReferences {
     const was = await this.credential(source);
     const off = (was?.off ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
     const edits = (was?.edits ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
+    const marks = (was?.marks ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
     await this.forget(source);
-    await this.keep(source, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}) });
+    await this.keep(source, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}), ...(marks.length ? { marks } : {}) });
   }
 
   /** The credential removed from this computer, with the copies kept with it. */

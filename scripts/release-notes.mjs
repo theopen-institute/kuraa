@@ -1,0 +1,103 @@
+// A release's notes, drafted from what changed since the last release (decision 0261). pnpm release uses this
+// to write the draft that you read and edit before releasing. It can also be run alone, to see the draft for a range:
+//
+//   node scripts/release-notes.mjs v0.19.3 v0.20.0     the notes v0.20.0 would have been drafted with
+//
+// The draft has these parts:
+// - "Update every device", when what devices say to each other changed: the peers' protocol (PROTOCOL) or
+//   how a room's session is led (ROOM_PROTOCOL).
+// - "New", from the decision records added in the range.
+// - "Changes", from what was merged: the subjects of first-parent commits, without "Merge <branch>: ".
+//   Merges that say they change nothing Kuraa does (a module moved "as it was") are counted on one line.
+// - The compare link.
+import { execFileSync } from 'node:child_process';
+import console from 'node:console';
+import { resolve } from 'node:path';
+import process from 'node:process';
+
+export const DRAFT_MARK = '<!-- Drafted by pnpm release';
+const LINK = 'packages/host/src/peers/link.ts';
+const DECISIONS = 'docs/decisions/';
+
+// What a merge says when it moves code and changes nothing it does.
+const UNCHANGED = /no change in what| in parts, step \d+|nothing it does changed|nothing [\w ]+ changes?\b|moved from [\w./]+ as (it|they) w(as|ere)|each body as it was/i;
+
+/**
+ * The draft notes for a release of `commit`, the last release being the tag `last` (none: the first release, drafted
+ * from everything before it).
+ * git(...args) runs git and returns its output, trimmed; repo is "owner/name" on GitHub, for the compare link.
+ */
+export function draftNotes({ git, last, commit, tag, repo }) {
+  const at = (ref, path) => {
+    try {
+      return git('show', `${ref}:${path}`);
+    } catch {
+      return ''; // not there then
+    }
+  };
+  const constant = (src, name) => new RegExp(`export const ${name} = (\\d+);`).exec(src)?.[1] ?? null;
+  const since = last ? `since ${last}` : 'in it';
+  const range = last ? `${last}..${commit}` : commit;
+  const out = [`${DRAFT_MARK} from what changed ${since}. Write it for the people who will install it, delete this line, and run pnpm release again. -->`, ''];
+
+  // What devices say to each other.
+  const [before, now] = [last ? at(last, LINK) : '', at(commit, LINK)];
+  const peers = constant(before, 'PROTOCOL') !== constant(now, 'PROTOCOL');
+  const rooms = (constant(before, 'ROOM_PROTOCOL') ?? '1') !== (constant(now, 'ROOM_PROTOCOL') ?? '1');
+  if (last && (peers || rooms)) {
+    out.push('## Update every device', '');
+    const was = last.replace(/^v(\d+\.\d+).*/, '$1');
+    if (peers) out.push(`**Devices on ${was} and devices on this version can't sync with each other.** Update every device to keep syncing.`, '');
+    else out.push(`**Devices on ${was} and devices on this version don't see each other's typing.** Their edits still meet, through git, once each side has saved. Update every device to keep working together live.`, '');
+  }
+
+  // Decided since the last release.
+  const added = (last ? git('diff', '--name-only', '--diff-filter=A', last, commit, '--', DECISIONS) : git('ls-tree', '-r', '--name-only', commit, '--', DECISIONS))
+    .split('\n')
+    .filter((p) => /\/\d{4}-[^/]+\.md$/.test(p));
+  if (added.length) {
+    out.push('## New', '');
+    for (const path of added) {
+      const text = at(commit, path);
+      const number = /(\d{4})-/.exec(path)[1];
+      const title = /^# \d{4} · (.+)$/m.exec(text)?.[1] ?? path.slice(DECISIONS.length, -3);
+      const status = /\*\*Status: (proposed|open)\b/i.exec(text)?.[1].toLowerCase();
+      out.push(`- ${title} (${number}${status ? `, ${status}` : ''})`);
+    }
+    out.push('');
+  }
+
+  // What was merged.
+  const subjects = git('log', '--first-parent', '--format=%s', range)
+    .split('\n')
+    .filter(Boolean)
+    .filter((s) => !/^(Release v|Merge release v|Merge branch '|Merge remote-tracking branch )/.test(s))
+    // "Merge <branch>: what it brings", or "Merge what it brings" where merge-to-main was given no branch name.
+    .map((s) => s.replace(/^Merge ([^:\s]+: )?/, ''))
+    .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  const unchanged = subjects.filter((s) => UNCHANGED.test(s));
+  const changed = subjects.filter((s) => !UNCHANGED.test(s));
+  if (changed.length || unchanged.length) {
+    out.push('## Changes', '');
+    // Subjects run long: cut at a word, for the editor to finish.
+    for (const s of changed) out.push(`- ${s.length > 220 ? `${s.slice(0, 220).replace(/\s+\S*$/, '')}…` : s}`);
+    if (unchanged.length) out.push(`- ${unchanged.length} ${unchanged.length === 1 ? 'change' : 'changes'} to how the code is laid out, with no change in what Kuraa does`);
+    out.push('');
+  }
+
+  if (repo && last) out.push(`**Full Changelog**: https://github.com/${repo}/compare/${last}...${tag}`);
+  return `${out.join('\n').trimEnd()}\n`;
+}
+
+// Run alone: the draft for a range.
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+  const [last, to] = process.argv.slice(2);
+  if (!last || !to) {
+    console.error('release-notes: node scripts/release-notes.mjs <last release tag> <commit or tag>');
+    process.exit(1);
+  }
+  const root = resolve(import.meta.dirname, '..');
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const repo = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(git('remote', 'get-url', 'origin'))?.[1];
+  process.stdout.write(draftNotes({ git, last, commit: git('rev-parse', `${to}^{commit}`), tag: /^v\d/.test(to) ? to : 'v<version>', repo }));
+}

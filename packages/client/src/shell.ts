@@ -9,6 +9,7 @@
 // client falls back to its own where the shell has none.
 
 import type { Spelling } from '@kuraa/editor-kit';
+import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
 
 /** What the client needs to know about its shell. A plain web page has none of the optional parts. */
 export interface Shell {
@@ -36,12 +37,14 @@ export interface Shell {
   onHelp?(show: () => void): void;
   /** Be told when the shell's own menu asks for a new document (the desktop app's File › New Document, ⌘N: 0156). */
   onNewDocument?(make: () => void): void;
-  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051) and where its release notes are (an https address), if it says (0143). */
-  onUpdateReady?(show: (version: string, notes: string | null) => void): void;
+  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051), where its release notes are (an https address), if it says (0143), and the notes themselves, Markdown, if the release has them (0262). */
+  onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
   spelling?: Spelling;
+  /** The system's voices, for reading aloud (0254): the desktop app's, on a Mac. */
+  speech?: SystemSpeech;
   /**
    * Be told how many edits to the open document are not yet sent to the host, as that changes: the
    * page in a browser asks before its tab is closed with any (0136). The desktop apps take none
@@ -154,12 +157,16 @@ export interface ShellBridge {
   onHelp?(show: () => void): void;
   /** Called when the app's File menu asks for a new document (⌘N). */
   onNewDocument?(make: () => void): void;
-  /** Called when the desktop app has downloaded an update (decision 0051), with its version and where its release notes are, or null (0143). */
-  onUpdateReady?(show: (version: string, notes: string | null) => void): void;
+  /** Called when the desktop app has downloaded an update (decision 0051), with its version, where its release notes are, or null (0143), and the notes, Markdown, or null (0262). */
+  onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** A misspelled word's suggestions (perhaps none), or null if it is spelled right: of the app's spell checker, at once (Electron's) or once it answers (the system's, in the Tauri app). */
   spellingSuggestions?(word: string): string[] | null | Promise<string[] | null>;
   /** Add a word to the spell checker's dictionary. */
   addToDictionary?(word: string): void;
+  /** The system's voices (0254): each by its id, name, language (BCP 47) and quality. */
+  systemVoices?(): Promise<SystemVoice[]>;
+  /** A passage said by a system voice (0254), rendered: its audio (16-bit PCM, mono, base64) and its marks, as ranges of the passage in UTF-16 units, at seconds from the start. */
+  systemSpeak?(voice: string, text: string): Promise<SpokenPassage>;
 }

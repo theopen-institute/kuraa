@@ -3,7 +3,7 @@
 // main window shows, before the page's own scripts (the shell's initialization
 // script, bundled into build/bridge.js). The launcher page uses home, openFolder
 // and join; the client reads config at start-up, uses leave from Settings, picks
-// folders with the system's dialog, asks the system's spell checker, and is told
+// folders with the system's dialog, asks the system's spell checker and its voices, and is told
 // when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
 // an update is ready. Everything else goes through the hub's API, as in a browser
 // (decision 0047). The shell (src-tauri/src/bridge.rs) answers each call only from
@@ -73,7 +73,7 @@ const isAppPage = location.protocol === 'tauri:' || location.hostname === 'tauri
 const config = isAppPage ? null : readConfig();
 
 if (isAppPage || config) {
-  // A joined host's page (managesHost false) is not this app's code: it may only go back to the app and ask the spell checker.
+  // A joined host's page (managesHost false) is not this app's code: it may only go back to the app and ask the spell checker and the system's voices.
   const own = isAppPage || config?.managesHost === true;
   const bridge: ShellBridge = {
     config: () => config,
@@ -84,11 +84,11 @@ if (isAppPage || config) {
     ...(own
       ? {
           chooseFolder: (purpose: FolderPurpose) => invoke<string | null>('choose_folder', { purpose }),
-          // An update downloaded: its version, and where its release notes are (0143), or null.
-          onUpdateReady: (show: (version: string, notes: string | null) => void) => {
+          // An update downloaded: its version, where its release notes are (0143), and the notes (0262), or null.
+          onUpdateReady: (show: (version: string, notes: string | null, text?: string | null) => void) => {
             const said = (u: unknown) => {
-              const { version, notes } = (u ?? {}) as { version?: unknown; notes?: unknown };
-              if (typeof version === 'string') show(version, typeof notes === 'string' ? notes : null);
+              const { version, notes, text } = (u ?? {}) as { version?: unknown; notes?: unknown; text?: unknown };
+              if (typeof version === 'string') show(version, typeof notes === 'string' ? notes : null, typeof text === 'string' ? text : null);
             };
             listen('update-ready', said);
             void invoke<unknown>('update_ready').then(said, () => undefined);
@@ -104,6 +104,9 @@ if (isAppPage || config) {
     // The system's spell checker, for the editor's own menus (a table's), which take the place of the webview's.
     spellingSuggestions: (word) => invoke<string[] | null>('spelling', { word: String(word) }).catch(() => null),
     addToDictionary: (word) => void invoke('learn_word', { word: String(word) }).catch(() => undefined),
+    // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays.
+    systemVoices: () => invoke('system_voices'),
+    systemSpeak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }

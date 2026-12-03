@@ -29,9 +29,10 @@ import { KuraaFolder, LIMITS, type Limits, type Remarkable } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
 
-export { DPI, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
+export { DPI, hexOf, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { blankPage, drawnPage, typedText } from './pages.js';
+export { blankScene, editedPage, KURAA_AUTHOR, pageForm } from './edit.js';
 export { KuraaFolder, TOP, LIMITS, TimedOut, joined, type Cloud, type Limits, type Remarkable } from './folder.js';
 export { drawable, withComments } from './comments.js';
 export { ORIGIN_KEY, originOf, withOrigin } from './origin.js';
@@ -110,7 +111,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       placeholder: 'abcdefgh',
       help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
     },
-    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
+    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on editing pages from Kuraa, and then only the pages you edit there. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
 
     async pair(secret: string, _ctx: DeviceContext) {
       const code = secret.trim().toLowerCase();
@@ -169,7 +170,9 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         }
         return made.api;
       };
-      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi);
+      // Documents found anywhere (0251: a PDF linked, wherever the person keeps it), whose file and marks may be read.
+      const found = new Set<string>();
+      const folder = async () => new KuraaFolder(await api(), ctx.cacheDir, o.limits ?? LIMITS, o.dpi, found);
       const stops = new Set<() => void>();
       // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
       // in the component's own folder on this computer across restarts.
@@ -260,6 +263,18 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               throw inWords(e, `when reading ${item.name}`);
             }
           },
+          async find(id) {
+            try {
+              const d = await (await folder()).findDocument(id);
+              if (!d) return null;
+              const { format: _f, ...item } = d;
+              return item;
+            } catch (e) {
+              throw inWords(e, 'when looking for a document in your library');
+            } finally {
+              void keep();
+            }
+          },
         },
         marks: {
           async marks(item) {
@@ -320,13 +335,23 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             }
           },
         },
-        // A document's pages as the tablet draws them (0252, step 2), to show each mark where it is.
+        // A document's pages as the tablet draws them (0252, step 2), to show each mark where it is; and edits made in
+        // Kuraa written to them (step 3), which the core lets happen only while the person allows it.
         pages: {
           async read(id) {
             try {
               return await (await folder()).pages(id);
             } catch (e) {
               throw inWords(e, 'when reading the document’s pages');
+            }
+          },
+          async edit(id, edits) {
+            try {
+              return await (await folder()).edit(id, edits, await api());
+            } catch (e) {
+              throw inWords(e, 'when writing to the document');
+            } finally {
+              void keep();
             }
           },
         },

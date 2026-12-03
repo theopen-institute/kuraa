@@ -29,7 +29,7 @@ export interface OutsidePort {
 
 /** Changes made outside the app, taken in. */
 export class OutsideChanges {
-  constructor(private readonly host: Pick<Host, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths'>, private readonly port: OutsidePort) {}
+  constructor(private readonly host: Pick<Host, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
 
   /** The folder's watcher, while it watches (watch.ts). */
   watcher: TreeWatcher | null = null;
@@ -179,6 +179,12 @@ export class OutsideChanges {
       this.host.log(`outside change applied to ${rec.path}`);
       // The room is the file again.
       rec.flushedSv = this.port.relay().stateVector(rec.room);
+      // The file, changed outside the app, committed as a flush's would be, where this device leads the room (0077):
+      // nothing else may come to commit it while no one types (the edit made outside reached the other devices live).
+      if (leads(rec)) {
+        rec.uncommitted = true;
+        this.host.commitSoon(rec.room);
+      }
       return;
     }
     const base = rec.previous.text;

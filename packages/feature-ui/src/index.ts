@@ -59,3 +59,5 @@ export function fileIconElement(icon?: FileIcon, doc: Document = document): SVGS
 
 // A PDF's text, as places in it are counted (0202), and what PdfView.vue marks and says of a selection.
 export { PAGE_BREAK, pageAt, pdfPlaceOf, pdfTextOf, trimmed, type PdfMark, type PdfPageText, type PdfPlace, type PdfSelection, type PdfText, type PdfTextItem } from './pdfText.js';
+// A PDF's text as it is read aloud, mapped to those places (0254).
+export { pdfLines, pdfSpeechOf, type LineKind, type PdfSpeech, type PdfSpeechOptions, type SpeechItem, type SpeechPage, type SpeechRun } from './pdfSpeech.js';

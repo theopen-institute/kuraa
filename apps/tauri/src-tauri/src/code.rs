@@ -131,7 +131,8 @@ fn data_folder_for(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -
     Some(match os {
         "macos" => home.join("Library").join("Application Support").join("kuraa"),
         "windows" => set("APPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData").join("Roaming")).join("kuraa"),
-        _ => set("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home.join(".config")).join("kuraa"),
+        // A root, not is_absolute: the same rule on every system the tests run on (a Unix path has no drive letter).
+        _ => set("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.has_root()).unwrap_or_else(|| home.join(".config")).join("kuraa"),
     })
 }
 

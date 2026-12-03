@@ -3,7 +3,9 @@
 //
 //   latest.json      read by the Tauri app's updater: each platform's update, its address
 //                    and its signature; and notesUrl, where the release's notes are, which
-//                    the app's update notice and updates window open (decision 0143); and code,
+//                    the app's update notice and updates window open (decision 0143); notes, the
+//                    notes themselves (Markdown, from KURAA_RELEASE_NOTES_FILE: the tag's, 0261), which
+//                    they show in the app (0262); and code,
 //                    each platform's code on its own (code-package.mjs's code-<target>.json),
 //                    for copies whose shell it runs on (0145)
 //   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
@@ -108,9 +110,13 @@ if (command === 'part') {
   const versions = new Set([...parts, ...handover, ...code].map((p) => p.version));
   if (versions.size !== 1 || !versions.has(version)) throw new Error(`The parts are of versions ${[...versions].join(', ')}, not ${version} alone`);
   const notes = notesUrl();
+  // The notes themselves (0262), as Tauri's updater names the field: a file of them, if given and not empty.
+  const file = (env.KURAA_RELEASE_NOTES_FILE || '').trim();
+  const text = file && existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
   const merged = {
     version,
     ...(notes ? { notesUrl: notes } : {}),
+    ...(text ? { notes: text } : {}),
     pub_date: parts.map((p) => p.pub_date).sort().at(-1),
     platforms: Object.assign({}, ...parts.map((p) => p.platforms)),
     ...(code.length ? { code: Object.assign({}, ...code.map((p) => p.code)) } : {}),

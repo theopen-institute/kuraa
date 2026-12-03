@@ -2,9 +2,10 @@
 // bridge.ts offers the page as window.kuraa: the commands it calls. Each answers
 // only the pages it is for (as the Electron app's answered only its own pages):
 // the app's own and this app's hub's; a joined host's page (not this app's code)
-// may only go back (leave, home), set the window's title and ask the spell
-// checker. The capabilities (capabilities/) say the same to Tauri.
+// may only go back (leave, home), set the window's title, ask the spell
+// checker and the system's voices. The capabilities (capabilities/) say the same to Tauri.
 use crate::shell::{self, Page, Shared};
+use crate::speech;
 use crate::spelling;
 use crate::strings as S;
 use serde_json::{json, Value};
@@ -75,12 +76,12 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// An update downloaded, if one is, as { version, notes } (where its release notes are, or null): the page asks when it starts.
+/// An update downloaded, if one is, as { version, notes, text } (where its release notes are, and the notes, or null): the page asks when it starts.
 #[tauri::command]
 pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
     let updates = &app.state::<Shared>().updates;
-    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes() })))
+    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes(), "text": updates.text() })))
 }
 
 /// Save everything, quit, put the update in place and start again.
@@ -117,6 +118,21 @@ pub fn learn_word(app: AppHandle, webview: Webview, word: String) -> Result<(), 
     app.run_on_main_thread(move || spelling::learn(&word)).map_err(|e| e.to_string())
 }
 
+/// The system's voices, for reading aloud (0254): each as { id, name, language, quality }; none where there are none.
+#[tauri::command]
+pub async fn system_voices(app: AppHandle, webview: Webview) -> Result<Vec<Value>, String> {
+    only(&app, &webview, ANY)?;
+    tauri::async_runtime::spawn_blocking(speech::voices).await.map_err(|e| e.to_string())
+}
+
+/// A passage said by a system voice (0254), rendered: { sampleRate, audio, marks }. On a thread of its own, as it waits
+/// for the main thread's callbacks (speech.rs), which go on taking the window's events meanwhile.
+#[tauri::command]
+pub async fn system_speak(app: AppHandle, webview: Webview, voice: String, text: String) -> Result<Value, String> {
+    only(&app, &webview, ANY)?;
+    tauri::async_runtime::spawn_blocking(move || speech::speak(&voice, &text)).await.map_err(|e| e.to_string())?
+}
+
 /// The updates window's page has loaded: what to show.
 #[tauri::command]
 pub fn updates_ready(app: AppHandle, webview: Webview) -> Result<(), String> {
@@ -143,6 +159,18 @@ pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Resul
         app.state::<Shared>().updates.open_notes(&app);
     } else if let Some(w) = app.get_webview_window("updates") {
         let _ = w.close();
+    }
+    Ok(())
+}
+
+/// A link in the release's notes the updates window shows (0262): in the browser, an https address alone.
+#[tauri::command]
+pub fn updates_open(app: AppHandle, webview: Webview, url: String) -> Result<(), String> {
+    if webview.label() != "updates" {
+        return Err(S::errors::NOT_ALLOWED.into());
+    }
+    if let Some(url) = url::Url::parse(&url).ok().filter(|u| u.scheme() == "https") {
+        shell::open_outside(&app, &url);
     }
     Ok(())
 }

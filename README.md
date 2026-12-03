@@ -216,6 +216,14 @@ with typewriter scrolling, the document's words and target at the foot of the pa
 paragraphs faded, as you choose in Settings › Components › Composition mode
 ([0120](docs/decisions/0120-composition-mode.md)).
 
+**Read Aloud** (⌥⌘R, or the document's ⋯ menu) reads the document from the cursor, the sentence being said
+shaded and each word marked as it is said; again pauses. A click on a word while reading goes there, and the
+player at the foot of the page steps a sentence back or forward and sets the speed and the voice. The desktop app
+reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
+Accessibility › Spoken Content), a browser with its own. A PDF is read from a passage you select in it (**Read
+Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
+numeric citations ([0254](docs/decisions/0254-read-aloud-and-voices.md)).
+
 The open document's **words** are at the foot of its ⋯ menu, below when it was saved: `Word count: 1,234 (Total today: +312)`, the total your net words today in every document; clicking it
 opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and
@@ -1047,9 +1055,16 @@ as it is, a flaky browser test, say). It makes a commit on top of it that sets t
 `release/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
 next. Then it merges the release commit into `main` here, for the version (`pnpm release --into-main`
 does it later, if the main checkout had uncommitted changes then). Nothing is made in a working tree,
-so it can be run from any checkout while other work is merged. It says so when the protocol devices
-speak changed since the last release: then the release notes should say that every device must be
-updated to go on syncing. The push runs the **Check** workflow (lint, typecheck and the unit tests)
+so it can be run from any checkout while other work is merged.
+
+Its notes are written first ([0261](docs/decisions/0261-release-notes-written-before-releasing.md)). The
+first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
+when devices on the last version and this one no longer work together, the decision records added, and
+every merge (`node scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft for any range). Write them for
+the people who will install it, delete the draft's first line, and run the same command again: the notes go
+in the tag's message, and the Release workflow publishes them, on the release's page and in `latest.json`, so
+installed copies show them with the update ([0262](docs/decisions/0262-release-notes-shown-in-the-app.md)).
+`--notes <file>` takes notes written already, with no draft. The push runs the **Check** workflow (lint, typecheck and the unit tests)
 once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
 (`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts
 the release once it passes.
@@ -1062,7 +1077,7 @@ releases that commit and its fix alone, and `merge-to-main` in the worktree brin
 version into `main`.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
-2. **draft**: a draft GitHub release, with notes from the commits since the last (a pre-release for
+2. **draft**: a draft GitHub release, with the notes from the tag's message (a pre-release for
    a tag with a `-`: installed apps never update to one).
 3. **build**: the desktop app for macOS (Apple silicon and Intel, signed and notarized), Windows and
    Linux (x64 and Arm), each started once, then added to the draft; **manifests**: what the release

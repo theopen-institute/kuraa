@@ -571,7 +571,7 @@ pub fn update_status(app: &AppHandle, status: &Value) {
     if kind == "ready" {
         crate::tray::update_ready(app);
         if let Some(shell) = app.try_state::<Shared>() {
-            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"] }));
+            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"], "text": status["text"] }));
         }
     }
 }

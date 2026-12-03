@@ -2,9 +2,10 @@
 // made for the test, whose origin is a folder beside it. It releases a commit
 // of origin's main and nothing merged after it: the release commit and its tag
 // pushed alone, then merged into main here (0228); it makes nothing when origin
-// has the tag, and says how to take back what a refused push leaves (0136).
+// has the tag, and says how to take back what a refused push leaves (0136). Its notes are drafted on a first run
+// and released with, in the tag, once written (0261).
 import { execFile, execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -13,6 +14,7 @@ import { execPath } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve(import.meta.dirname, '../../../scripts/release.mjs');
+const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-notes.mjs');
 // Never the settings or hooks of whoever runs the tests, nor a repository it was started in.
 const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'Re Lease', GIT_AUTHOR_EMAIL: 're@example.org', GIT_COMMITTER_NAME: 'Re Lease', GIT_COMMITTER_EMAIL: 're@example.org' };
 for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete ENV[k];
@@ -28,6 +30,7 @@ function repository(): { dir: string; origin: string; other: string } {
   mkdirSync(join(dir, 'apps/tauri'), { recursive: true });
   mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
+  cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
   // What it imports (semver), from this repository's packages, not committed.
   symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(dir, 'node_modules'), 'junction');
   writeFileSync(join(dir, '.gitignore'), 'node_modules\n');
@@ -49,11 +52,17 @@ function commit(dir: string, name: string, push = false): string {
   return git(dir, 'rev-parse', 'HEAD');
 }
 // Run as a child, not blocking this process: the GitHub the last test makes up answers from here.
-const release = (dir: string, ...args: string[]) =>
+const run = (dir: string, args: string[]) =>
   new Promise<{ status: number; said: string }>((done) => {
     const child = execFile(execPath, [join(dir, 'scripts/release.mjs'), ...args], { cwd: dir, env: ENV, encoding: 'utf8' }, (_e, stdout, stderr) =>
       done({ status: child.exitCode ?? 1, said: stdout + stderr }));
   });
+// Notes written already (--notes), for a release of a version: what these tests are of is not the notes.
+const NOTES = join(mkdtempSync(join(tmpdir(), 'kuraa-release-notes-')), 'notes.md');
+writeFileSync(NOTES, '## New\n\n- Things.\n');
+const release = (dir: string, ...args: string[]) => run(dir, /^\d/.test(args[0] ?? '') ? [...args, '--notes', NOTES] : args);
+/** A release with no notes given: drafted, or taken from release-notes/ (0261). */
+const releaseDrafting = (dir: string, ...args: string[]) => run(dir, args);
 const version = (dir: string, at = 'HEAD') => (JSON.parse(git(dir, 'show', `${at}:apps/tauri/package.json`)) as { version: string }).version;
 
 describe('pnpm release', () => {
@@ -276,5 +285,70 @@ describe('pnpm release', () => {
     } finally {
       github.close();
     }
+  });
+});
+
+describe('pnpm release, its notes (0261)', () => {
+  it('drafts them on a first run, releasing nothing; refuses the draft; releases with them once written, in the tag', async () => {
+    const { dir, origin } = repository();
+    expect((await release(dir, '0.2.0')).status).toBe(0);
+    writeFileSync(join(dir, 'packages/host/src/peers/link.ts'), 'export const PROTOCOL = 2;\n');
+    mkdirSync(join(dir, 'docs/decisions'), { recursive: true });
+    writeFileSync(join(dir, 'docs/decisions/0001-a-thing.md'), '# 0001 · A thing\n\n**Status: built.** Done.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Merge feature: a thing done');
+    git(dir, 'push', '-q', 'origin', 'HEAD:main');
+
+    const drafted = await releaseDrafting(dir, '0.3.0');
+    expect(drafted.status).toBe(0);
+    expect(drafted.said).toContain('nothing released yet');
+    expect(git(origin, 'tag', '--list')).toBe('v0.2.0');
+    const file = join(dir, 'release-notes/v0.3.0.md');
+    const draft = readFileSync(file, 'utf8');
+    expect(draft).toContain('<!-- Drafted by pnpm release from what changed since v0.2.0.');
+    expect(draft).toContain('## Update every device');
+    expect(draft).toContain('- A thing (0001)');
+    expect(draft).toContain('- A thing done');
+    expect(draft).not.toContain('Merge release v0.2.0');
+
+    const refused = await releaseDrafting(dir, '0.3.0');
+    expect(refused.status).toBe(1);
+    expect(refused.said).toContain('are still the draft');
+    expect(git(origin, 'tag', '--list')).toBe('v0.2.0');
+
+    writeFileSync(file, '## Update every device\n\n# Not a comment\n\n- A thing.\n');
+    const r = await releaseDrafting(dir, '0.3.0');
+    expect(r.status).toBe(0);
+    // Verbatim: a line that starts with # is kept, not taken for a comment.
+    expect(git(origin, 'tag', '--list', '--format=%(contents)', 'v0.3.0')).toBe('Kuraa 0.3.0\n\n## Update every device\n\n# Not a comment\n\n- A thing.');
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(join(dir, 'release-notes/v0.3.0.commit'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('stops once when it would release a commit other than the one they were drafted for, saying what it adds', async () => {
+    const { dir, origin } = repository();
+    expect((await release(dir, '0.2.0')).status).toBe(0);
+    commit(dir, 'First', true);
+    expect((await releaseDrafting(dir, '0.3.0')).status).toBe(0);
+    writeFileSync(join(dir, 'release-notes/v0.3.0.md'), '- First.\n');
+    const later = commit(dir, 'Later', true);
+    const stopped = await releaseDrafting(dir, '0.3.0');
+    expect(stopped.status).toBe(1);
+    expect(stopped.said).toContain('the notes were drafted for');
+    expect(stopped.said).toMatch(/What it has besides \(1\):\n\s+\w+ Later/);
+    const r = await releaseDrafting(dir, '0.3.0');
+    expect(r.status).toBe(0);
+    expect(git(origin, 'rev-parse', 'v0.3.0^{commit}^')).toBe(later);
+  });
+
+  it('takes notes written already with --notes, drafting nothing, and leaves the file', async () => {
+    const { dir, origin } = repository();
+    const r = await release(dir, '0.2.0');
+    expect(r.status).toBe(0);
+    expect(git(origin, 'tag', '--list', '--format=%(contents)', 'v0.2.0')).toBe('Kuraa 0.2.0\n\n## New\n\n- Things.');
+    expect(existsSync(NOTES)).toBe(true);
+    expect(existsSync(join(dir, 'release-notes'))).toBe(false);
+    expect((await run(dir, ['0.3.0', '--notes', join(dir, 'none.md')])).said).toContain('there is no such file');
   });
 });

@@ -15,11 +15,13 @@
 // With `overlay` (0252), something of the caller's is put over each page as it is
 // drawn (a device's ink and highlights): given an element over the page, and the
 // page's size in points; what it returns is called when the page is drawn again or
-// the PDF closed.
+// the PDF closed. With `overlayActive`, that layer is above the page's text and takes
+// the pointer (drawing on it), else under the text, clear of the pointer.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from './pdfText.js';
+import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
 
 /** What it says. */
 const S = {
@@ -41,6 +43,8 @@ const props = defineProps<{
   place?: unknown;
   /** Put over each page as it is drawn: its number (from 1), an element over it, its size in points; returns how to take it away. */
   overlay?: (page: number, el: HTMLElement, size: { width: number; height: number }) => (() => void) | void;
+  /** The layer put over each page above its text, taking the pointer (something is drawn on it). */
+  overlayActive?: boolean;
 }>();
 const emit = defineEmits<{
   /** Its text, read (with `places`): what places in it are counted in. */
@@ -51,6 +55,8 @@ const emit = defineEmits<{
   mark: [id: string, rect: DOMRect];
   /** Where it is being read (0214): as it is scrolled or zoomed, a moment after. */
   place: [place: PdfPlace];
+  /** A click on its text that selected nothing: where in the text (with `places`; 0254, a click moving the reading). */
+  point: [offset: number];
 }>();
 
 type TextContent = Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['getTextContent']>>;
@@ -311,12 +317,59 @@ function selected(e: Event) {
     }
     say(null);
     if (!point || !box.value) return;
+    const o = offsetAt(point.x, point.y);
+    if (o !== null) emit('point', o);
     const hit = [...box.value.querySelectorAll<HTMLElement>('.pdf-mark')].find((el) => {
       const b = el.getBoundingClientRect();
       return point.x >= b.left && point.x <= b.right && point.y >= b.top && point.y <= b.bottom;
     });
     if (hit?.dataset.mark) emit('mark', hit.dataset.mark, hit.getBoundingClientRect());
   });
+}
+
+/** Where in the text a point on the screen is: the character of the text drawn over a page there, or null. */
+function offsetAt(x: number, y: number): number | null {
+  const d = document as Document & { caretPositionFromPoint?(x: number, y: number): { offsetNode: Node; offset: number } | null };
+  let node: Node | null = null;
+  let at = 0;
+  const p = d.caretPositionFromPoint?.(x, y);
+  if (p) {
+    node = p.offsetNode;
+    at = p.offset;
+  } else {
+    const r = document.caretRangeFromPoint?.(x, y);
+    if (r) {
+      node = r.startContainer;
+      at = r.startOffset;
+    }
+  }
+  const span = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('.textLayer span[data-o]');
+  if (!span || !box.value?.contains(span)) return null;
+  return Number(span.dataset.o) + (node?.nodeType === Node.TEXT_NODE ? at : 0);
+}
+
+/** What of it is read aloud (0254), worked out once from its pages' text as it is drawn; null before it is read. */
+let speaking: Promise<PdfSpeech> | null = null;
+function speech(): Promise<PdfSpeech> | null {
+  if (!model || !pdf) return null;
+  const doc = pdf;
+  const text = model;
+  speaking ??= (async () => {
+    const pages: SpeechPage[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const [x0, y0, x1, y1] = (await doc.getPage(n)).view as number[];
+      const at = text.pages[n - 1]?.items ?? [];
+      const items = (contents[n - 1]?.items ?? []).flatMap((raw, k) => {
+        const it = raw as { str?: string; hasEOL?: boolean; transform?: number[]; width?: number; height?: number };
+        if (it.str === undefined || !it.transform || at[k] === undefined) return [];
+        const [, b, c, dd, e, f] = it.transform as [number, number, number, number, number, number];
+        return [{ str: it.str, hasEOL: !!it.hasEOL, x: e, y: f, w: it.width ?? 0, h: Math.hypot(c, dd) || (it.height ?? 0), rot: Math.abs(b) > 1e-3 || Math.abs(c) > 1e-3, offset: at[k]! }];
+      });
+      pages.push({ x0: x0!, y0: y0!, width: x1! - x0!, height: y1! - y0!, items });
+    }
+    return pdfSpeechOf(pages);
+  })();
+  return speaking;
 }
 
 /** The selection gone (clicked away, or emptied): said. */
@@ -357,7 +410,7 @@ function pageLabel(offset: number): string | null {
   return labels[pageAt(model, offset) - 1]?.trim() || null;
 }
 
-defineExpose({ reveal, clearSelection, markRect, pageLabel });
+defineExpose({ reveal, clearSelection, markRect, pageLabel, speech });
 
 onMounted(async () => {
   document.addEventListener('selectionchange', selectionChanged);
@@ -419,7 +472,7 @@ const step = (by: number) => {
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
     </div>
     <p v-if="failed" class="pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
-    <div ref="box" class="pdf-pages" @pointerup="selected" @keyup="selected" @scroll.passive="scrolled" />
+    <div ref="box" class="pdf-pages" :class="{ 'pdf-overlay-active': overlayActive }" @pointerup="selected" @keyup="selected" @scroll.passive="scrolled" />
   </div>
 </template>
 
@@ -438,6 +491,7 @@ const step = (by: number) => {
 .pdf-page .pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
 /* The caller's layer over each page (0252: a device's ink): over its marks, under its text, so the text is still selected. */
 .pdf-page .pdf-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.pdf-overlay-active .pdf-page .pdf-overlay { z-index: 2; }
 /* pdf.js's text layer, as its own viewer has it: the text over each page, clear, to select and copy. */
 .pdf-page .textLayer { color-scheme: only light; position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
 .pdf-page .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }

@@ -29,6 +29,7 @@
 //   @kuraa/links         links between documents by a permanent id, shown as the document's title (0182; on by default)
 //   @kuraa/devices       your paired devices (a reMarkable) in the sidebar: what was sent, notebooks, its library (0181; on by default)
 //   @kuraa/theme-editor  a theme of your own made or changed in Settings › You › Theme, the app shown in it as you go (0212; on by default)
+//   @kuraa/read-aloud    a document read aloud, each word marked as it is said, a click moving the reading (0254; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';
 import { codeFeature } from '@kuraa/code';
@@ -55,5 +56,6 @@ import { oneTextFeature } from '@kuraa/onetext';
 import { libraryFeature } from '@kuraa/library';
 import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
+import { readAloudFeature } from '@kuraa/read-aloud';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature];

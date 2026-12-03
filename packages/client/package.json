@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./style.css": "./src/style.css",
-    "./commands": "./src/commands.ts"
+    "./commands": "./src/commands.ts",
+    "./release-notes": "./src/releaseNotes.ts"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
@@ -29,6 +30,7 @@
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.2.5",
     "fflate": "^0.8.3",
+    "markdown-it": "^14.3.3",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.1",
     "prosemirror-inputrules": "^1.6.0",
@@ -44,6 +46,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@kuraa/format-pandoc": "workspace:*"
+    "@kuraa/format-pandoc": "workspace:*",
+    "@types/markdown-it": "^14.2.0"
   }
 }

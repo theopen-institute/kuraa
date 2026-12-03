@@ -10,6 +10,7 @@
     "allow-leave",
     "allow-updates-ready",
     "allow-updates-choose",
+    "allow-updates-open",
     "allow-updates-size",
     "allow-closing-saved",
     "allow-quit-now"

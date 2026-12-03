@@ -148,8 +148,11 @@ export const S = {
     documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
-    /** Opens the update's release notes in the browser (0143). */
+    /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
+    releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
+    /** The release's page, in the browser. */
+    releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',
     noWorkspaces: 'No workspaces yet',
     workspaceIs: 'A workspace is a folder of documents, with every version kept. Make a new one, or join one someone shared with you with their invite link.',
@@ -826,6 +829,7 @@ export const S = {
     libraries: 'Searched when you type @',
     librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
     edits: (source: string) => `Edit its notes from the Library (each change goes to ${source})`,
+    marks: (source: string) => `Write what you mark on its PDFs on your devices to ${source}, as their annotations`,
     access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
     cannotRead: 'your key cannot read it',
     removeKey: 'Remove key',
@@ -853,6 +857,8 @@ export const S = {
     pair: 'Pair',
     pairingNow: 'Pairing…',
     remove: 'Remove pairing',
+    writes: 'Edit its pages from Kuraa',
+    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
     removeAsk: (label: string) => `Remove the pairing with your ${label} from this computer? What was sent stays on the ${label}.`,
     removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
     notHere: 'Devices are paired on the computer running this host, while it is not open to the network.',

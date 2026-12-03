@@ -152,7 +152,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       { path, text: header + content.markdown },
       ...content.files.map((f) => ({ path: `${path}.files/${f.name}`, bytes: f.bytes })),
     ], { message: `${link ? 'Link' : 'Copy'} ${title} from ${device.label}`, by });
-    return { path, files: content.files.length, capture };
+    return { path, files: content.files.length, capture, body: content.markdown };
   };
 
   /**
@@ -272,8 +272,13 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
     const already = (await linkedNotebooks()).find((d) => d.device.id === device && d.id === id);
     if (already) return { path: already.path, already: true };
     const made = await bringIn(device, id, folder, by, { [notebookField(device)]: id, ...linkerFields(ctx.me(), by) });
+    // What is in step from the start (0252, step 5): the body brought in, and the notebook's text with its characters'
+    // ids, so what is typed here first is sent from it, whether or not a round has come between.
+    const pages = (await devices()?.connection(device))?.pages;
+    // Where they cannot be read now, the first round reads them.
+    const base = pages ? await pages.read(id).then(baseOf, () => undefined) : undefined;
     const links = await readStore();
-    links[`${device}:${id}`] = { version: made.capture.version, ...(by?.email ? { by: { name: by.name, email: by.email } } : {}) };
+    links[`${device}:${id}`] = { version: made.capture.version, ...(by?.email ? { by: { name: by.name, email: by.email } } : {}), doc: made.body, ...(base ? { base } : {}) };
     await writeStore(links);
     said(made.path, { state: 'in-step', name: made.capture.name });
     return { path: made.path };

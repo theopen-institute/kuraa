@@ -1,0 +1,138 @@
+# 0274 · Typography for writing
+
+Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
+(composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
+
+**Status: going ahead; step 1 next.**
+
+The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
+brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
+characters, dimmed Markdown with its marks hung in the margin, smart punctuation, softened ink and paper, focus and
+typewriter modes, right-to-left text, tested on a real document of 2,000 words or more.
+
+Asked three questions, the owner answered:
+
+1. The default face: *"options, but with iA Writer Duo as the default (for now). This is a writing app first and
+   foremost."*
+2. Markup shown while writing: *"Can we make visible markup be an option?"*
+3. Curly quotes in the file: *"show curly characters as typed."*
+
+Then, told what iA asks (below): *"Go with Iosevka Etoile."*
+
+## Why not iA Writer's fonts
+
+The fonts are under the SIL Open Font License, which would let Kuraa ship them. But the README of iA's font
+repository asks that no other text editor bundle them or make them its default, minimalist editors named, and
+suggests IBM Plex instead. Kuraa is a text editor, and Duo as its bundled default is what iA asks others not to do; the
+brief itself says to honour iA's requests. So Kuraa does not ship them. Anyone who has installed them themselves, as
+iA allows for personal use, can still write in them: a theme names a font the computer has (0212).
+
+## What Kuraa already had
+
+- **Themes (0212)**: colours, light and dark, checked for contrast; a document's text size, line spacing and width
+  as tokens (`--doc-text`, `--doc-leading`, `--doc-width`); fonts a theme brings as WOFF2 files, for a document's
+  text and code.
+- **Composition mode (0120)**: the page alone, typewriter scrolling, other paragraphs faded, words and target at its
+  foot. The brief's focus mode, typewriter scrolling and quiet interface.
+- **The brief's library, history, export styles, goals and plain Markdown files** are Kuraa's design already, and
+  outside this record.
+
+## What is decided
+
+### 1. Faces: Iosevka's quasi-proportional families, bundled
+
+- **Iosevka Etoile is a document's default face.** A slab serif that is mostly one width, its wide letters wider
+  (*i* and *l* 0.4 em, *n* 0.6, *m* 0.9): the steady rhythm of a typewriter without its clumsiness, which is what
+  the owner wanted of Duo. The same on every platform, where the stack it replaces (`'Iowan Old Style', 'Palatino
+  Linotype', Georgia`) was Iowan on Apple's and something else elsewhere.
+- **A short list, beside it**, one superfamily and one licence, each in the role the brief gave iA's:
+  - **Iosevka Aile**, the sans of the same build, a choice for those who write in a sans;
+  - **Iosevka**, strictly monospaced: code, the Source view, and a typewriter choice for the text;
+  - **the system's serif**, the old stack, for those who want the page as it was.
+
+  Chosen in Settings › You as **Document face**, whose first value is *As the theme has it*. A person's choice wins
+  over their theme's `serif`; a theme still names any font, as 0212 has it. No longer list: a few chosen faces
+  beat a menu of them.
+- **Four styles of each**: regular, italic, bold, bold italic. Etoile's italic is a true italic, not its oblique.
+- **From one pinned release** (Iosevka 34.9.2, its unhinted WOFF2s: hinting is for low-resolution screens, which
+  neither WebKit on macOS nor Chromium's DirectWrite at text sizes needs), **cut by script** into WOFF2 files by
+  `unicode-range`: Latin, Latin extended, Greek, Cyrillic, punctuation and symbols, and the rest of what each
+  face covers. A browser fetches only the parts the text uses: a Latin document loads about 185 KB a style, not the
+  whole face's 1.2 MB. Glyphs and OpenType features kept as they are; nothing drawn differently.
+- **Made by a script, kept in the repository**: `scripts/fonts.mjs` fetches the release, checks it against its
+  pinned checksum, and writes the files with fonttools; its output is committed beside the OFL, so a build needs
+  neither the network nor Python. A new release of Iosevka is a run of the script and a commit.
+- **Under names of Kuraa's own** (`Kuraa Etoile`, `Kuraa Aile`, `Kuraa Mono`), as 0212 names a theme's fonts, so an
+  installed Iosevka of another build or version is never mixed with ours. Iosevka's licence reserves no font name,
+  so the cut files may keep its name inside them.
+- **Credited** in Settings › Acknowledgments (0267), with its licence; the OFL's text shipped beside the files.
+- **Scripts the faces lack** (Hebrew, Arabic, the Indic scripts, CJK) **fall back to the system's fonts**, by the
+  stack after each face: every script written, the best face where
+  there is one.
+
+### 2. The column, sizes and headings
+
+- **A measure in characters**: the column is about 64 characters of the face in use (`ch`), not 46 rem, centred,
+  its margins growing with the window. A theme's `doc-width` (rem, 0212) gives way to a **`doc-measure`** in
+  characters (50 to 80, Kuraa's 64), theme 1.3; a theme 1.1 or 1.2 that gives only `doc-width` is still read as it was.
+- **A text size by kind of device**, as a phone is held closer than a laptop and a laptop than a screen across a
+  desk; always following the system's text size where the platform gives one.
+- **Headings in the face of the text**, a few modest steps, not the interface's sans.
+- **Ink and paper softened**, never pure black on pure white, checked by 0212's contrast check (4.5:1 for text,
+  light and dark).
+
+### 3. A document's language
+
+- **The document's `lang`** (its Pandoc header's, else the one Kuraa detects) on the editor, so the engine hyphenates
+  (`hyphens: auto`), spell-checks in it, and chooses its quotation marks.
+- **`dir="auto"` on each block**, so a paragraph in Hebrew or Arabic runs right to left beside one in English.
+- **`text-wrap: pretty`** for paragraphs, **`balance`** for headings, where the engine has them.
+
+### 4. Smart punctuation, as typed
+
+- **Typed, then stored as typed**: “curly” quotes by the document's language („…“, « … », 「…」), apostrophes, en
+  and em dashes, the ellipsis, written into the file as those characters (the owner's answer 3). The Source view
+  shows them as they are. Undo just after one gives back what was typed.
+- **A person's setting, on by default**, in Settings › You.
+
+### 5. Fine detail
+
+- **Hanging punctuation** (`hanging-punctuation`), where the engine has it: WebKit, which is the desktop app on macOS;
+  elsewhere the text as it is.
+- **Old-style figures** in running text (`onum`), lining in headings and tables. Etoile's digits are one width
+  already, so tables line up without `tnum`.
+- **No small caps**: Iosevka has none, and none are faked.
+- **Ligatures and contextual alternates stay off while writing** (0080). The cursor is drawn wrongly inside them.
+
+### 6. Markup, shown when wanted
+
+- **The Source view**: Markdown's syntax dimmed, never hidden or uneditable; `#` and list markers hung in the left
+  margin, so the text's edge stays straight; the face and column of the rich view.
+- **The rich view, an option to show its marks** (the owner's answer 2): emphasis, links and headings with their
+  Markdown around them, dimmed and editable, while the text stays laid out as text. Its design is its own step, as
+  it is the largest of these.
+
+### 7. Checks
+
+- **A real document of 2,000 words or more** as a fixture, with headings, lists, links, quotes and code.
+- **A test that the column holds 60 to 70 characters** at the smallest and largest text sizes, in each face.
+- **A page in the development build** showing every face in every style, so a missing file shows at once.
+- **WebKit for questions of layout** (the desktop app on macOS).
+
+## Steps, one merge each
+
+1. **Faces**: the script, the cut files with their licence, Etoile the default, Document face in Settings › You,
+   Acknowledgments, the page of faces.
+2. **The column, sizes and headings** (theme 1.3's `doc-measure`).
+3. **A document's language**: `lang`, `dir`, hyphenation, wrapping.
+4. **Smart punctuation.**
+5. **Fine detail.**
+6. **The Source view's markup.**
+7. **The rich view's marks, shown**, designed first.
+
+The 2,000-word fixture comes with step 2 and is used by every step after.
+
+## Not decided here
+
+A PDF's or a Word file's faces. Exports keep their own styles (Typst's fonts, 0113), and whether Etoile becomes one
+of them is a question of export styles, not of the editor.

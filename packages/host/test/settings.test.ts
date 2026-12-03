@@ -254,8 +254,8 @@ describe('a hub’s settings', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...DEFAULT_SETTINGS, saveSeconds: 5 });
   });
 
-  // The git program beside libgit2 or not (0282): turned off, every workspace reopens on libgit2 alone, as a phone has it.
-  it.skipIf(!libgitHere() || !!process.env.KURAA_GIT)('can do without the git program, where libgit2 loads (0282)', async () => {
+  // The git program beside libgit2 or not (0283): turned off, every workspace reopens on libgit2 alone, as a phone has it.
+  it.skipIf(!libgitHere() || !!process.env.KURAA_GIT)('can do without the git program, where libgit2 loads (0283)', async () => {
     try {
       const { h } = await ownHub();
       const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { path: string } };
@@ -394,7 +394,7 @@ describe('pnpm host', () => {
       expect(existsSync(join(base, 'app', 'host-workspaces.json'))).toBe(true);
       const view = (await (await fetch(`${url}/hub/api/settings`, { headers: { authorization: 'Bearer cli-token' } })).json()) as { settings: { runCode: boolean }; fromFlags: string[] };
       expect(view.settings.runCode).toBe(false);
-      // KURAA_GIT, where the tests run with it (CI), gives gitProgram as a flag does (0282).
+      // KURAA_GIT, where the tests run with it (CI), gives gitProgram as a flag does (0283).
       expect(view.fromFlags.filter((k) => k !== 'gitProgram')).toEqual([]);
     } finally {
       child.kill('SIGTERM');

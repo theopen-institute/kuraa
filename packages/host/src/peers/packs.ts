@@ -1,6 +1,6 @@
 // Devices fetching from each other with packs Kuraa makes and takes itself (0227), over the git streams their
 // link already has (`kuraa-pack`, beside `git-upload-pack`): no git started on either side, no helper, no local
-// socket. A phone's only way (iOS starts no programs); every device's way since 0282, from a device that serves
+// socket. A phone's only way (iOS starts no programs); every device's way since 0283, from a device that serves
 // them (since 0.20), git's fetch kept for an older one and where a computer says so (KURAA_PEER_PACKS=0).
 //
 //   asking:   a frame { want: ref prefixes, have: commits it has }; it keeps its end open until it has read all,

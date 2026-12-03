@@ -45,6 +45,13 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
   return () => versionNews.off('newer', fn);
 }
 
+/** Call `fn` when a device of a workspace speaks a newer protocol than this one, synced or not (0282): once for each. */
+export async function onNewerProtocol(fn: (protocol: number, workspace: string) => void): Promise<() => void> {
+  const { versionNews } = await import('./peers/versions.js');
+  versionNews.on('protocol', fn);
+  return () => versionNews.off('protocol', fn);
+}
+
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
 export function personKeys() {
   return import('./peers/person.js');

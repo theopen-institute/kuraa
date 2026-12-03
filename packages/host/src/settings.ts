@@ -55,7 +55,7 @@ export interface Settings {
   /** Where new workspaces go (--workspaces); null for Kuraa Workspaces, in the home folder (0103). */
   workspaces: string | null;
   /**
-   * Have the git program beside libgit2, for what it does better (0248, 0282): serving git, tidying, online copies with
+   * Have the git program beside libgit2, for what it does better (0248, 0283): serving git, tidying, online copies with
    * the person's credentials, signing. Off: libgit2 alone, as on a phone. KURAA_GIT wins over it.
    */
   gitProgram: boolean;

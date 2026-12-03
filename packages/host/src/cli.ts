@@ -166,7 +166,7 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   saveSeconds: flushMs !== undefined ? flushMs / 1000 : undefined,
   versionSeconds: commitMs !== undefined ? commitMs / 1000 : undefined,
   workspaces: values.workspaces ? resolve(values.workspaces) : undefined,
-  // KURAA_GIT wins over the setting to have the git program beside libgit2 (0282).
+  // KURAA_GIT wins over the setting to have the git program beside libgit2 (0283).
   ...gitProgramFlag(),
 }).filter(([, v]) => v !== undefined));
 
@@ -273,8 +273,8 @@ if (values['auto-update'] || values['auto-update-all']) {
   if (!released) console.log('[kuraa] --auto-update: this host runs from the repository; update it with git pull');
   else {
     const { autoUpdate } = await import('./selfupdate.js');
-    const { onNewerVersion, onNewerRelease } = await import('./index.js');
-    autoUpdate({ ...released, all: values['auto-update-all'], log: (m) => console.log(`[kuraa] ${m}`), restart: () => stop('update'), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) });
+    const { onNewerVersion, onNewerRelease, onNewerProtocol } = await import('./index.js');
+    autoUpdate({ ...released, all: values['auto-update-all'], log: (m) => console.log(`[kuraa] ${m}`), restart: () => stop('update'), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn), newerProtocol: (fn) => void onNewerProtocol(fn) });
   }
 }
 

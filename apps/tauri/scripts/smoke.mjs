@@ -12,7 +12,7 @@
 // stopped once its hub has answered. Where the app carries libgit2 (0248:
 // native/<platform>/es-git.node in its host folder), it is started asking for
 // it (KURAA_GIT=libgit2: by default a host that cannot load it falls back to
-// the git program, 0282) and must say it loaded it: on a Mac, the hardened
+// the git program, 0283) and must say it loaded it: on a Mac, the hardened
 // runtime loads only a library signed as the app is. On Linux it needs a display (xvfb-run) and
 // a session bus (dbus-run-session).
 import { execFileSync, spawn } from 'node:child_process';

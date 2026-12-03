@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   followMoved(registry, join(app, 'folders.json'), { app, root }, say);
   const settings = new SettingsStore(join(app, 'settings.json'), {
     ...(env.KURAA_BOOTSTRAP ? { bootstrap: env.KURAA_BOOTSTRAP.split(',') } : {}),
-    // No git program on a phone (KURAA_GIT=libgit2-alone): Settings shows the setting as given (0282).
+    // No git program on a phone (KURAA_GIT=libgit2-alone): Settings shows the setting as given (0283).
     ...gitProgramFlag(),
   });
   const hub = await startHub({

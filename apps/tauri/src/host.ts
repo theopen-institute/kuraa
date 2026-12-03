@@ -113,7 +113,7 @@ function flagSettings(): Partial<Settings> {
     ...(list(flags['r-image']) ? { rImages: list(flags['r-image']) } : {}),
     ...(text(flags.env) ? { environment: text(flags.env) } : {}),
     ...(text(flags.workspaces) ? { workspaces: resolve(text(flags.workspaces)!) } : {}),
-    // KURAA_GIT wins over the setting to have the git program beside libgit2 (0282).
+    // KURAA_GIT wins over the setting to have the git program beside libgit2 (0283).
     ...gitProgramFlag(),
   };
 }

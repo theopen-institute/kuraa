@@ -1,4 +1,4 @@
-# 0282 · libgit2 and packs the default; devices from 0.20 on
+# 0283 · libgit2 and packs the default; devices from 0.20 on
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s item 5: libgit2 the host's git, and packs of Kuraa's own
 the way devices fetch from each other, by default; and, by the owner's choice, the oldest devices a release syncs with
@@ -43,9 +43,10 @@ line. A device with no git program fetches by packs whatever it is told, as befo
 A release syncs with devices whose protocol is 15 or later (0.20 on), not 13. A device before 0.20 fetches and serves
 only by git's protocol, which a device with no git program (a phone) cannot; with packs every device's way, it is the
 only device left needing git's. From 0.21, a device before 0.20 is refused as any device too old is (node.ts), until
-it is updated. A server on 0.20 takes 0.21 by itself (0264: 0.21's oldest, 15, is its own protocol); one on 0.15 to
-0.19 waits, under 0264, until a device of its workspaces runs 0.21. A workspace's rules are untouched: rules 13 and
-14 still hold between devices of 15 or later.
+it is updated. Servers are as [0282](0282-a-server-follows-its-devices-to-a-newer-protocol.md) says: one running 0.20
+or before keeps the rule it was built with, and is updated to 0.21 once by hand; from 0.21 a server takes a release
+that still speaks its protocol at once (0264), and follows its devices to one that does not (0282). A workspace's
+rules are untouched: rules 13 and 14 still hold between devices of 15 or later.
 
 ## CI
 

@@ -308,7 +308,7 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
-    // The owner's git (0282): the program beside libgit2 or not, for every repository the host makes.
+    // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
   }
 

@@ -324,6 +324,35 @@ describe('a released server', () => {
     expect(second.restarted()).toBe(1);
   });
 
+  it('puts a held release in place once devices run its protocol, though they still sync and none is turned away (0282)', async () => {
+    const root = installed();
+    // Not saying the oldest it syncs with (as releases before 0264): held, though devices on this one may sync with it.
+    const next = published('0.2.0', privateKey, PROTOCOL + 1);
+    let protocol: ((p: number, w: string) => void) | null = null;
+    let release: ((v: string) => void) | null = null;
+    let restarted = 0;
+    const said: string[] = [];
+    autoUpdate({
+      here: join(root, 'versions', '0.1.0'), build: build(), log: (m) => void said.push(m), restart: () => void restarted++,
+      newer: () => undefined, newerRelease: (fn) => void (release = fn), newerProtocol: (fn) => void (protocol = fn), workspaces: () => 2,
+      latest: async () => next.release, fetch: async (url) => next.files.get(url)!,
+    });
+    // A device of one workspace already speaks it when the release is found: held all the same, of two.
+    protocol!(PROTOCOL + 1, 'ws-a');
+    release!('0.2.0');
+    for (let i = 0; i < 50 && !said.some((m) => m.includes('held until')); i++) await new Promise((r) => setTimeout(r, 20));
+    expect(currentVersion(root)).toBe('0.1.0');
+    // An older protocol than the release's: not it.
+    protocol!(PROTOCOL, 'ws-b');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(currentVersion(root)).toBe('0.1.0');
+    // The other workspace's devices speak it too: in place, and restarted at once.
+    protocol!(PROTOCOL + 1, 'ws-b');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(currentVersion(root)).toBe('0.2.0');
+    expect(restarted).toBe(1);
+  });
+
   it('downloads no more than it may, and from GitHub or where it was asked (0112)', async () => {
     const body = Buffer.alloc(MAX_SIGNATURE_BYTES + 1, 'x');
     const server = createServer((req, res) => {

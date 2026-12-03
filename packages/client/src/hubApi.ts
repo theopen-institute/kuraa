@@ -77,7 +77,7 @@ export interface HubSettings {
   saveSeconds: number | null;
   versionSeconds: number | null;
   workspaces: string | null;
-  /** The git program beside libgit2, for what it does better (0282); off, libgit2 alone. */
+  /** The git program beside libgit2, for what it does better (0283); off, libgit2 alone. */
   gitProgram: boolean;
 }
 

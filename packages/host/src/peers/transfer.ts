@@ -217,7 +217,7 @@ export class GitTransfer {
   /**
    * The link to fetch from a device over by packs of Kuraa's own (packs.ts), or null for git's fetch: where the device
    * serves them (every device since 0.20 says so in its hello), unless this one is told to fetch by git's
-   * (KURAA_PEER_PACKS=0: packs the default since 0282); or must (its git cannot fetch: a phone's).
+   * (KURAA_PEER_PACKS=0: packs the default since 0283); or must (its git cannot fetch: a phone's).
    */
   private async packLink(remote: string): Promise<PeerLink | null> {
     const link = await this.ctx.linkTo(remote);

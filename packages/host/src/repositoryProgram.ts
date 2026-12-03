@@ -863,14 +863,14 @@ export class ProgramRepository implements Repository {
 
 /**
  * Which git the host's repositories are had through (KURAA_GIT): libgit2 by default, with the git program beside it
- * for what only the program does (0248, 0282), or the program alone where libgit2 is not here (a build that carries
+ * for what only the program does (0248, 0283), or the program alone where libgit2 is not here (a build that carries
  * none, or one that does not load); `libgit2` asks for libgit2 and fails without it, `libgit2-alone` has no program
  * beside it (a phone's, 0260), `program` asks for the program alone. Not set, the owner's setting decides whether the
  * program is beside libgit2 (useGitProgram).
  */
 type GitMode = { git: 'libgit2' | 'libgit2-alone' | 'program'; why?: string };
 
-/** The owner's setting (Settings › Host, `gitProgram`, 0282): off, the host has libgit2 alone where it loads. */
+/** The owner's setting (Settings › Host, `gitProgram`, 0283): off, the host has libgit2 alone where it loads. */
 let programWanted = true;
 
 /**
@@ -922,7 +922,7 @@ export function gitInUse(): string {
 
 /**
  * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
- * libgit2 in this process (0221's step 3, the default since 0282), the git program beside it asked for what libgit2
+ * libgit2 in this process (0221's step 3, the default since 0283), the git program beside it asked for what libgit2
  * is not; or through the git program alone (gitMode).
  */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {

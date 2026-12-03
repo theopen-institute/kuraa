@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type SystemSpeech } from '@kuraa/feature-kit/client';
 import type { FeatureSettings } from '@kuraa/feature-kit';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
@@ -84,6 +84,8 @@ export interface FeatureApp {
   mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177). */
   mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
+  /** The system's voices, where the shell offers them (0254). */
+  systemSpeech(): SystemSpeech | null;
 }
 
 /** What hosts tell features' client halves, passed on to whoever listens (Editor.vue hears it from rooms). */
@@ -289,6 +291,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     deleteFile: (path) => app.deleteFile(path),
     mountEditor: (element, path, o) => app.mountEditor(element, path, o),
     mountTextEditor: (element, o) => app.mountTextEditor(element, o),
+    systemSpeech: () => app.systemSpeech(),
   };
 }
 

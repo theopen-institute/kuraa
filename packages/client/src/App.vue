@@ -192,6 +192,8 @@ const fh = useFeatureHost({
     if (!t) throw new Error(S.editor.cannotEmbed(o.type));
     return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.spelling });
   },
+  // The system's voices, for reading aloud (0254): the desktop app's.
+  systemSpeech: () => props.shell.speech ?? null,
   documentShown: () => !!(path.value && type.value && !viewing.value),
   // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),

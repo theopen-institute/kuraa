@@ -441,8 +441,36 @@ export type SettingsPlace =
   | { section: 'you' | 'document' | 'workspace' | 'host' }
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
+/** One of the system's voices (0254), as the shell gives it. @since 3.2 */
+export interface SystemVoice {
+  id: string;
+  name: string;
+  /** BCP 47: `en-US`. */
+  language: string;
+  quality: 'default' | 'enhanced' | 'premium';
+}
+
+/**
+ * A passage said by a voice (0254), rendered: its audio, and its marks as ranges of the passage it was given
+ * (UTF-16 units, as a string is indexed here), each at seconds from the audio's start. @since 3.2
+ */
+export interface SpokenPassage {
+  sampleRate: number;
+  /** 16-bit PCM, little-endian, one channel, as base64. */
+  audio: string;
+  marks: { from: number; to: number; at: number; kind: 'word' | 'sentence' }[];
+}
+
+/** The system's voices, where the app's shell offers them (0254: the desktop app's, on a Mac). @since 3.2 */
+export interface SystemSpeech {
+  voices(): Promise<SystemVoice[]>;
+  speak(voice: string, text: string): Promise<SpokenPassage>;
+}
+
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
+  /** The system's voices, where the shell offers them (0254); null in a browser. @since 3.2 */
+  systemSpeech(): SystemSpeech | null;
   /**
    * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
    *

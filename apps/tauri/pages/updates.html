@@ -98,10 +98,10 @@
       e.preventDefault();
       window.updates.open(a.getAttribute('href'));
     });
-    // Escape: the button that does nothing (Hide, Later, OK), never Restart.
+    // Escape: the button that does nothing (Hide, Later, OK), never Restart nor Update Anyway (0293).
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      const quiet = [...document.querySelectorAll('#buttons button')].find((b) => b.dataset.choice !== 'restart');
+      const quiet = [...document.querySelectorAll('#buttons button')].find((b) => b.dataset.choice !== 'restart' && b.dataset.choice !== 'anyway');
       if (quiet) window.updates.choose(quiet.dataset.choice);
     });
     // The window fits what is drawn.

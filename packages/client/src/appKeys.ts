@@ -119,6 +119,15 @@ export function useAppKeys(ctx: AppKeysContext) {
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
       ctx.notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
     });
+    // An update held, not downloaded, as it would no longer sync with servers that do not update themselves (0293): a
+    // warning, with Update Anyway last, and its notes.
+    shell.onUpdateHeld?.(({ version, servers, notes, text }) => {
+      const actions: NonNullable<Notice['actions']> = [{ label: S.app.updateAnyway, run: () => ctx.shell().updateAnyway?.(), testid: 'update-anyway' }];
+      const url = notes && /^https:\/\//i.test(notes) ? notes : null;
+      if (text) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes({ version, text, url }), testid: 'update-notes' });
+      else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
+      ctx.notice.value = { kind: 'warn', text: S.app.updateHeld(version, servers), actions };
+    });
   });
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onBackspace);

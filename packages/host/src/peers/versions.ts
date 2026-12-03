@@ -25,6 +25,16 @@ export function setKuraaVersion(version: string | null): void {
   ownVersion = version && isVersion(version) ? version : null;
 }
 
+/** Whether this process puts each release in place itself (a server run with --auto-update, 0284). */
+let selfUpdating = false;
+/** Whether this process updates itself to each release (setUpdatesItself): said in hellos, so devices do not warn of it (0293). */
+export const updatesItself = (): boolean => selfUpdating;
+
+/** Say that this process updates itself to each release (a server with --auto-update: cli.ts), or not. */
+export function setUpdatesItself(on: boolean): void {
+  selfUpdating = on;
+}
+
 /** When a newer release, or protocol, was last told of (versionNews): once an hour at most, whatever devices say. */
 let releaseToldAt = 0;
 let protocolToldAt = 0;

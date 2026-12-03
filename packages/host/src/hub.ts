@@ -820,6 +820,22 @@ export class Hub {
     return null;
   }
 
+  /**
+   * The servers of this hub's workspaces that a release speaking `release` would no longer sync with, and that will not
+   * follow it on their own (0293: the desktop app asks before it updates itself): by the workspace's name, the
+   * server's, and the release it last said it runs.
+   */
+  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ workspace: string; server: string; release: string | null }[]> {
+    await this.opened();
+    const out: { workspace: string; server: string; release: string | null }[] = [];
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      for (const s of await node.serversLeftBehind(release).catch(() => [])) out.push({ workspace: e.name, server: s.name, release: s.release });
+    }
+    return out;
+  }
+
   /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a seat's, cut off (0170). */
   async keyDropped(key: string): Promise<boolean> {
     for (const e of this.entries) {

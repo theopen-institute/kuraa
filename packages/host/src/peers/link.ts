@@ -240,6 +240,11 @@ export type ControlMessage =
       /** The version of kuraa it runs, as released (`0.10.0`); none from a build that is not one (pnpm dev). */
       version?: string;
       /**
+       * That it puts each release in place itself (a server run with --auto-update, 0284): a device about to update
+       * does not warn of it, as it follows (0293). Only where `version` is said.
+       */
+      updatesItself?: boolean;
+      /**
        * That it knows the workspace's secret, as only a device in it does (0136): a code from the secret for this
        * device to the one it says it to (topics.ts, belongsFor). Not from a device joining, which has none yet.
        */

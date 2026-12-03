@@ -1041,6 +1041,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :refresh-key="historyKey"
         :viewing="viewing?.commit?.hash ?? null"
         @view="view"
+        @close="historyOpen = false"
       />
       <FeaturePanel
         v-if="sidePanel"

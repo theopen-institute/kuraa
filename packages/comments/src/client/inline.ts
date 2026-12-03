@@ -11,7 +11,8 @@
 // kept, so a reply arriving does not take a reply being written away.
 import { browserStorage } from '@kuraa/feature-kit/client';
 import { composer } from './commentbox.js';
-import { COMMENT_ICON, LINE_ICON_CSS, lineIcon } from './icons.js';
+import { LINE_ICON_CSS, lineIcon } from '@kuraa/annotations/contract';
+import { COMMENT_ICON } from './icons.js';
 
 export interface Message {
   id: string;

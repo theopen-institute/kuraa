@@ -12,7 +12,7 @@
 // The connection reaches the page in its address (`#kuraa-config=…`, put there
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
-import type { FolderPurpose, ShellBridge, ShellConfig } from '@kuraa/client';
+import type { FolderPurpose, HeldUpdate, ShellBridge, ShellConfig } from '@kuraa/client';
 
 declare global {
   interface Window {
@@ -62,6 +62,18 @@ window.__kuraaShell = {
     else waiting.set(event, [...(waiting.get(event) ?? []), value]);
   },
 };
+/** An update held, as the shell says it (0293), or null: not one. */
+function heldUpdate(u: unknown): HeldUpdate | null {
+  const { version, servers, notes, text } = (u ?? {}) as Record<string, unknown>;
+  if (typeof version !== 'string' || !Array.isArray(servers)) return null;
+  const said = (v: unknown) => (typeof v === 'string' ? v : null);
+  const list = servers
+    .map((s) => (s ?? {}) as Record<string, unknown>)
+    .filter((s) => typeof s.server === 'string' && typeof s.workspace === 'string')
+    .map((s) => ({ server: s.server as string, workspace: s.workspace as string, release: said(s.release) }));
+  return list.length ? { version, servers: list, notes: said(notes), text: said(text) } : null;
+}
+
 function listen(event: string, fn: (value: unknown) => void): void {
   handlers.set(event, fn);
   for (const v of waiting.get(event) ?? []) fn(v);
@@ -94,6 +106,16 @@ if (isAppPage || config) {
             void invoke<unknown>('update_ready').then(said, () => undefined);
           },
           restartToUpdate: () => void invoke('restart_to_update'),
+          // An update held for servers it would leave behind (0293): its version, the servers, its notes; and Update Anyway.
+          onUpdateHeld: (show: (held: HeldUpdate) => void) => {
+            const said = (u: unknown) => {
+              const held = heldUpdate(u);
+              if (held) show(held);
+            };
+            listen('update-held', said);
+            void invoke<unknown>('update_held').then(said, () => undefined);
+          },
+          updateAnyway: () => void invoke('update_anyway'),
         }
       : {}),
     // The app's menu: Settings (⌥⌘,), New Document (⌘N, 0156), Open Folder (⌘O), and Help's Markdown and Shortcuts: the page does them.

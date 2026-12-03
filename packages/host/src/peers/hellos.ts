@@ -14,7 +14,7 @@ import { outputRefs } from './outputs.js';
 import { hasGitProgram } from '../repositoryLibgit.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
-import { kuraaVersion } from './versions.js';
+import { kuraaVersion, updatesItself } from './versions.js';
 
 /** What saying hello reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface HellosContext {
@@ -65,6 +65,8 @@ export class Hellos {
       protocol: PROTOCOL,
       minProtocol: MIN_PROTOCOL,
       ...(version && told ? { version } : {}),
+      // That it updates itself to each release (0284): a device about to update need not warn of it (0293).
+      ...(version && told && updatesItself() ? { updatesItself: true } : {}),
       workspace: this.ctx.ws().id,
       forkedFrom: this.ctx.ws().forkedFrom,
       ...(told ? { name: this.ctx.name() } : {}),

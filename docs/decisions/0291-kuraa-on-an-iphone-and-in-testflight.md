@@ -4,7 +4,7 @@
 [0221](0221-a-host-on-phones.md)'s step 8 still lacked for the owner to try it on their own phone, and step 10's
 build for TestFlight, made by `apps/ios/build.mjs` on this Mac (not yet a job in `release.yml`).
 
-**Status: built; starts on the owner's iPhone, not yet uploaded.** The owner (2026-12-03), shown what remained
+**Status: built; on the owner's iPhone, and uploaded to TestFlight (0.21.0, build 1907).** The owner (2026-12-03), shown what remained
 for a working iOS app in TestFlight, asked for the first group: what it takes to have the app on their phone through
 TestFlight. The rest (invite links opening the app, renders in the page, the page for touch, a phone's credentials, CI
 for the app's build, Beta App Review for testers outside the team) follows in decisions of its own.
@@ -24,6 +24,14 @@ for the app's build, Beta App Review for testers outside the team) follows in de
 Signing is automatic: Xcode makes the certificates and profiles it needs (`-allowProvisioningUpdates`), signed in with
 the App Store Connect API key the desktop app is notarized with (`APPLE_API_KEY`, `APPLE_API_KEY_ID`,
 `APPLE_API_ISSUER`), or else the account signed in to Xcode. Uploading needs the key.
+
+**For the App Store, a profile of the owner's making.** The team's API key has the Developer role: it makes development
+profiles (an iPhone build), but neither App Store profiles nor signing with Apple's cloud-managed distribution
+certificate, which Xcode's automatic export asks for. Rather than widen a key that also sits in GitHub's secrets, the
+owner made the App Store profile once, by hand (*Kuraa iOS App Store*, with the team's Apple Distribution certificate,
+for a year); `KURAA_IOS_PROFILE` names it, and the export signs with it and the certificate in the keychain. The app's
+record in App Store Connect (*Kuraa Writer*) is the owner's too: Apple's API
+makes none.
 
 - **Its version is the desktop app's** (`apps/tauri/package.json`): one Kuraa, one version. **Its build number** is the
   number of commits to HEAD, which only grows on `main`; `KURAA_IOS_BUILD` gives another (the same commit sent twice).
@@ -101,13 +109,16 @@ come back to a phone in the page (0221's step 5), carried by the app.
   *iPad*; the name its person gave it needs an entitlement Apple grants on request); a device already joined keeps its
   name until renamed under Devices.
 - **Not tried:** how fast V8 is on the iPhone without a JIT, measured; memory against its limit; data protection on a
-  locked phone; the host started again after iOS took its socket; an upload to App Store Connect.
+  locked phone; the host started again after iOS took its socket.
+- **Uploaded** (`--archive --upload`, 2026-12-03): 0.21.0 (1907) taken by App Store Connect. Its symbols for the
+  addons' frameworks were not (they are built without dSYMs): crash reports from TestFlight name no function in them.
 
-## Not decided here
+## Decided, and not
 
-- **The encryption answer** App Store Connect asks of each build (`ITSAppUsesNonExemptEncryption`): Kuraa encrypts
-  between devices (Noise, libsodium), which is not only Apple's own, and the answer, an exemption or not, is the
-  owner's. Until it is given in the app's Info.plist, App Store Connect asks it of each build, and TestFlight holds
-  the build until it is answered.
+- **The encryption answer**, the owner's (2026-12-03): Kuraa uses standard encryption of its own (Noise, XChaCha20,
+  Ed25519 through libsodium; OpenSSL in libgit2), not only Apple's, to protect its people's data: a mass-market item
+  (5D992.c, EAR §740.17(b)(1)), declared as such, not as exempt. Answered in App Store Connect for each build until
+  Apple gives a compliance code to put in the Info.plist (`ITSEncryptionExportComplianceCode`); France asks a
+  declaration of its own before the App Store offers the app there, to be settled before a release, not for TestFlight.
 - **JavaScriptCore in place of V8:** if the host is too slow on an iPhone without a JIT, bare-kit-swift's other engine
   is tried then.

@@ -87,18 +87,26 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>): Wh
     const place = (v: MemberRecord) => ids.get(v.person!)!.events.findIndex((e) => e.key === v.personKey);
     return vs.reduce((a, b) => (place(b) > place(a) || (place(b) === place(a) && (b.at > a.at || (b.at === a.at && b.sig > a.sig))) ? b : a));
   };
+  // A person's name is the latest their identity said for any of their keys (0292): renamed on one computer, every
+  // key of theirs goes by it, not each by the name it was last vouched for with.
+  const said = new Map<string, MemberRecord[]>();
+  for (const vs of vouches.values()) if (new Set(vs.map((v) => v.person)).size === 1) for (const v of vs) add(said, v.person!, v);
+  const nameOf = (v: MemberRecord) => {
+    const all = said.get(v.person!);
+    return (all ? latestOf(all) : v).name ?? '';
+  };
   const personOf = new Map<string, { key: string; name: string }>();
   for (const [key, vs] of vouches) {
     if (new Set(vs.map((v) => v.person)).size !== 1) continue;
     const v = latestOf(vs);
-    if (!revoked.has(`${v.person}\0${key}`)) personOf.set(key, { key: v.person!, name: v.name ?? '' });
+    if (!revoked.has(`${v.person}\0${key}`)) personOf.set(key, { key: v.person!, name: nameOf(v) });
   }
   const formerly = new Map<string, { key: string; name: string }>();
   const cut = new Map<string, string[] | null>();
   for (const [key, vs] of once) {
     if (personOf.has(key) || new Set(vs.map((v) => v.person)).size !== 1) continue;
     const v = latestOf(vs);
-    formerly.set(key, { key: v.person!, name: v.name ?? '' });
+    formerly.set(key, { key: v.person!, name: nameOf(v) });
     // What its revokers had seen of the policy, together; none said: null.
     let heads: string[] | null = null;
     for (const r of revocations) if (r.subject === key && r.person === v.person && r.policyHeads) heads = [...new Set([...(heads ?? []), ...r.policyHeads])].sort();

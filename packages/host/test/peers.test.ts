@@ -675,6 +675,25 @@ describe('joining, and staying connected', () => {
     await until(() => lookups() === 4, 5000, 'a fourth lookup');
     await until(() => lookups() === 5, 5000, 'and a fifth, as long after');
   });
+
+  it('let go of each other while one is in the background (a phone), and sync again once it is back (0291)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const online = async (h: RunningHost) => (await h.host.peers!.status()).devices.some((d) => d.online);
+    // Bee goes to the background: its links closed, its swarm and DHT node suspended; Ada's device sees it go.
+    await b.host.peers!.node.suspend();
+    await until(async () => !(await online(a)), 15_000, 'bee offline on Ada’s device');
+    // Work done meanwhile on each stays where it was done.
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-here.md', content: '# Here\n' }) });
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(existsSync(join(dirA, 'while-away.md'))).toBe(false);
+    expect(existsSync(join(dirB, 'while-here.md'))).toBe(false);
+    // Back: both online again, and each has the other's work.
+    await b.host.peers!.node.resume();
+    await until(async () => (await online(a)) && (await online(b)), 20_000, 'both online again');
+    await until(() => existsSync(join(dirA, 'while-away.md')) && existsSync(join(dirB, 'while-here.md')), 15_000, 'each one’s work on the other');
+    await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
+  });
 });
 
 describe('equal members, and forks', () => {

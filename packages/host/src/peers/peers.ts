@@ -14,6 +14,7 @@
 import { randomBytes } from 'node:crypto';
 import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
+import { NamesSeen } from './namesSeen.js';
 import { commitSigner } from '../signing.js';
 import { digestOf } from './gossip.js';
 import { clashWords } from './clashes.js';
@@ -326,6 +327,13 @@ export interface PermissionsInfo {
   readersLocked?: boolean;
 }
 
+/** How long after someone changed their name People says what it was (0292): a month. */
+export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
+/** A name as people would read it: two that differ only in case, spacing or how a letter is written are one. */
+export const sameName = (name: string) => name.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+/** What tells apart two people of one name (0292): the start of their identity ID. */
+export const idTag = (id: string) => id.slice(0, 6);
+
 /** The workspace's people, by its policy (0066). */
 export interface PeopleInfo {
   /** Whether the workspace has a policy yet (no: every member has the same say, 0038). */
@@ -338,7 +346,11 @@ export interface PeopleInfo {
   assignsAdmins: boolean;
   /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
   held?: boolean;
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean }[];
+  /**
+   * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED);
+   * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
+   */
+  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string }[];
   /**
    * The servers in the workspace (0099): each by its key, what its devices call
    * themselves, its devices here, and whether this is one of them.
@@ -487,6 +499,11 @@ export class Peers {
   private readonly holdingTimer: NodeJS.Timeout;
 
   private readonly stateDir: string;
+  /** The names this device has seen its people go by (0292): for "formerly …". */
+  private namesSeenStore: NamesSeen | null = null;
+  private get namesSeen(): NamesSeen {
+    return (this.namesSeenStore ??= new NamesSeen(this.stateDir));
+  }
 
   /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
   private async gate(x: string | null, y: string, space: string | null = null, ours = false): Promise<GateResult> {
@@ -1208,6 +1225,14 @@ export class Peers {
     // A person by their name; a server (0099), now or before, by what its devices call themselves.
     const names = new Map([...[...known].map(([k, p]) => [k, p.name] as const), ...(await id.serverNames())]);
     const nameOf = (k: string) => names.get(k) || `${k.slice(0, 8)}…`;
+    // What each went by before, where this device saw them change it (0292): noted as their names are read.
+    const renamed = await this.namesSeen.note(new Map(policy.people().flatMap((p) => (known.get(p.id)?.name ? [[p.id, known.get(p.id)!.name] as const] : []))));
+    // How many people here go by each name, told apart as people would not: case, spacing, how it is written (0292).
+    const alike = new Map<string, number>();
+    for (const p of policy.people()) {
+      const name = known.get(p.id)?.name;
+      if (name?.trim()) alike.set(sameName(name), (alike.get(sameName(name)) ?? 0) + 1);
+    }
     const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
     return {
       founded: policy.founded,
@@ -1216,7 +1241,13 @@ export class Peers {
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
-      people: policy.people().map((p) => ({ id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: known.get(p.id)?.name ?? null, devices: known.get(p.id)?.devices ?? [], you: p.id === me })),
+      people: policy.people().map((p) => {
+        const k = known.get(p.id);
+        const was = renamed.get(p.id);
+        const formerly = was && was.from.trim() && Date.now() - was.at < RECENTLY_RENAMED ? was.from : null;
+        const tag = k?.name && (alike.get(sameName(k.name)) ?? 0) > 1 ? idTag(p.id) : null;
+        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}) };
+      }),
       servers,
       managesServers: policy.founded && policy.isOwner(me),
       formerServers: policy.founded && policy.isOwner(me)

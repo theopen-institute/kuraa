@@ -311,7 +311,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(list.find((x) => x.id === gone.id)?.error).toContain('Its folder is gone');
     expect(list.some((x) => x.id === w.id)).toBe(true);
     // And the git it runs, in how it stands.
-    expect((await statusServer(data)).git).toMatch(/^\d+\.\d+/);
+    expect((await statusServer(data)).git).toMatch(/^(libgit2, |the git program \d+\.\d+)/);
   });
 
   it('makes no workspace of its own', async () => {

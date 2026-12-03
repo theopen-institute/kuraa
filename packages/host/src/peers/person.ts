@@ -19,6 +19,7 @@ import { revokeKeyMessage, vouchMessage } from './records.js';
 import { incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, type KeyPair } from '../keys.js';
+import { renameOver } from '../files.js';
 
 export interface Person {
   name: string;
@@ -80,6 +81,23 @@ async function write(file: string, p: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, keyJson(p, { name: p.name, id: p.id, events: p.events }), { mode: 0o600 });
   await chmod(file, 0o600);
+}
+
+/**
+ * Give the identity kept at `file` a new name (0292: the name in your settings), its keys and log as they are; null
+ * where none is kept here. Written beside it and renamed over it, so the key in it is never half written.
+ */
+export async function renamePerson(name: string, file = personFile()): Promise<Person | null> {
+  const to = name.trim();
+  if (!to) throw new Error('A person needs a name');
+  const p = await readPerson(file);
+  if (!p || p.name === to) return p;
+  const renamed: Person = { ...p, name: to };
+  const tmp = `${file}.${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`;
+  await writeFile(tmp, keyJson(renamed, { name: to, id: renamed.id, events: renamed.events }), { mode: 0o600 });
+  await chmod(tmp, 0o600);
+  await renameOver(tmp, file);
+  return renamed;
 }
 
 /** Move a file aside (`<file>.replaced-<time>`), keeping it: a key in it may be the only copy. */

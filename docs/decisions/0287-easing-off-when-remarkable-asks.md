@@ -40,6 +40,25 @@ or round asks:
   links looking for their documents one after another take one refresh between them. News from the tablet (a sync
   finished) makes it stale at once, so the round that news starts sees the change.
 
+**One pause for every Kuraa on the computer** (added after the owner's trial): the cloud's limit is the account's,
+and several hosts may hold one pairing at once, as the desktop app and a `pnpm dev` did. The app was 0.21, from before
+this record, and it kept asking every minute. So each time the dev host's pause ended, its first request met a 429
+and the pause doubled to fifteen minutes; no round ever got through. A pause kept in one process's memory did not
+help the others. Now:
+
+- **The pause is kept in a file**, `pace.json` beside the copy of the library's list in the component's own folder
+  (`~/.kuraa/devices/cache/remarkable/`, one for every host of the person on the computer): when it ends, how many
+  pauses in a row (what the next is doubled by), and until when fewer requests go at once. Each process reads it
+  before each request (a stat; the file read only when it changed) and writes it when it is asked to slow down, or
+  when an answer after a pause starts the doubling again.
+- **A pause another process was asked for is this one's too**: nothing is sent until it ends, and the log says once
+  that *reMarkable asked another Kuraa on this computer to slow down*. A 429 to a request already in flight when it
+  learned of the pause is of that pause, not one more.
+- **A file that cannot be read or written is no pause**: each process eases off on its own, as before.
+
+Only hosts with this change read the file: one from before it, still running, keeps the account throttled until it
+is updated or quit.
+
 **In the host, the rounds rest after a failure:**
 
 - **A round where a link failed puts off the clock's next rounds**: PDF links 2 minutes, then 4, 8, 15; notebooks 4,
@@ -56,5 +75,7 @@ or round asks:
 
 - **No limit of its own for downloads.** The library's limit on requests in flight is one, for listings and
   downloads alike; two clients for one pairing would cost more than it saves. The smaller limit after a 429 serves.
-- **Rounds are not shared between workspaces.** Each workspace's notebooks keep their own round. The pace is the
-  component's, and the person's devices are one per process, so all of them wait together.
+- **Rounds are not shared between workspaces, nor between processes.** Each workspace's notebooks keep their own
+  round, and each host its PDF links' keeper: two hosts on one computer keep the same links in step twice. The pause
+  is shared, so they wait together; one host doing the rounds for the person would halve the requests, and is left
+  for when it matters.

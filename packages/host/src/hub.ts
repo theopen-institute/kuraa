@@ -63,6 +63,7 @@ import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
 import { YouKeeper } from './youStore.js';
+import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
@@ -277,6 +278,8 @@ export class Hub {
   private readonly hosts = new Map<string, RunningHost>();
   /** Your settings' workspace (0205), where this hub keeps it; on no list, at no address. */
   private you: YouKeeper | null = null;
+  /** Your identity being named as your settings say (nameIdentity): one after another. */
+  private naming: Promise<void> = Promise.resolve();
   private readonly errors = new Map<string, string>();
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
@@ -397,9 +400,11 @@ export class Hub {
           for (const h of this.hosts.values()) h.host.changes?.youChanged();
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
+          // Your name, changed here or on another computer of yours: your identity's too (0292).
+          this.nameIdentity();
         },
       });
-      void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
+      void this.you.start().then(() => this.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
     }
     this.server = createServer((req, res) => void this.handle(req, res));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
@@ -449,6 +454,33 @@ export class Hub {
         await h.host.serial(() => h.host.commitAll());
       } catch (e) {
         this.log(`[${id}] could not save everything: ${(e as Error).message}`);
+      }
+    }));
+  }
+
+  /**
+   * The app going to the background (a phone's, 0221's step 8): every workspace's open edits written and committed,
+   * then each workspace's devices let go of and its DHT node suspended (PeerNode.suspend), as the system is about to
+   * stop the process. Each on its own, as saveAll.
+   */
+  async suspend(): Promise<void> {
+    await this.saveAll();
+    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      try {
+        await h.host.peers?.node.suspend();
+      } catch (e) {
+        this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
+      }
+    }));
+  }
+
+  /** Back from the background: each workspace's devices reached again (PeerNode.resume). */
+  async resume(): Promise<void> {
+    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      try {
+        await h.host.peers?.node.resume();
+      } catch (e) {
+        this.log(`[${id}] could not reach its devices again: ${(e as Error).message}`);
       }
     }));
   }
@@ -518,6 +550,23 @@ export class Hub {
   private async personChanged(): Promise<void> {
     await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
     await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
+  }
+
+  /**
+   * Your identity named as your settings name you (0292): where they differ, the identity kept here takes the
+   * settings' name, and every workspace says it again, so People, comments and history show the name you chose.
+   * One at a time; nothing where no name is set or no identity is kept here.
+   */
+  private nameIdentity(): void {
+    this.naming = this.naming.then(async () => {
+      const name = (await this.you?.read())?.name?.trim();
+      if (!name) return;
+      const before = await readPerson();
+      if (!before || before.name === name) return;
+      await renamePerson(name);
+      this.log(`your identity is now named ${name}`);
+      await this.personChanged();
+    }).catch((e: Error) => this.log(`could not name your identity as your settings do: ${e.message}`));
   }
 
   /** The signing keys any of this hub's workspaces knows to be this identity's. */
@@ -1763,8 +1812,9 @@ export class Hub {
     for (const s of this.tunnels) s.destroy();
     this.tunnels.clear();
     await closed;
-    // A workspace still opening is let finish, and closed with the others.
+    // A workspace still opening is let finish, and closed with the others; your identity being named, too.
     await this.opened();
+    await this.naming;
     const saves: Promise<void>[] = [];
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;

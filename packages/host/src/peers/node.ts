@@ -1372,6 +1372,32 @@ export class PeerNode {
     for (const link of this.links.values()) if (link.accepted) link.send(m);
   }
 
+  /** Whether the app is away (suspend): no links, its DHT node quiet, until it is back. */
+  private suspended = false;
+
+  /**
+   * The app going to the background (a phone's, 0221's step 8): every link closed, and Hyperswarm's connections, its
+   * discovery and the DHT node suspended (as it asks, before the system stops the process): nothing is left seeming
+   * open that the other end has already given up on. resume undoes it.
+   */
+  async suspend(): Promise<void> {
+    if (this.closing || this.suspended) return;
+    this.suspended = true;
+    for (const link of this.links.values()) link.close();
+    await this.swarm?.suspend();
+  }
+
+  /** Back from the background: the DHT node and discovery again, the workspace's devices dialled as at the start. */
+  async resume(): Promise<void> {
+    if (this.closing || !this.suspended) return;
+    this.suspended = false;
+    await this.swarm?.resume();
+    if (this.closing) return;
+    for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
+    await this.connections.dialKnown();
+    this.lookAgain();
+  }
+
   async close(): Promise<void> {
     if (this.closing) return;
     this.closing = true;

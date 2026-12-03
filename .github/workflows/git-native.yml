@@ -15,13 +15,23 @@
 # Run by hand when es-git's commit or es-git.patch changes, with a new release.tag in sources.json: the release is
 # published once (the repository's releases are immutable, 0136). A pre-release, never the latest: servers and the
 # apps ask GitHub for the latest release to update from.
+#
+# A try that failed for the host's code or its tests, not the builds: run it again with `builds` set to that run's
+# id, and its builds are tried (and published, if they pass) without building them again, half an hour less. Published
+# only where nothing under packages/git-native/build/ changed since that run: what is published is what it pins.
 name: "Dependency: libgit2"
 
 on:
   workflow_dispatch:
+    inputs:
+      builds:
+        description: "Try the builds of this earlier run (its id, within 7 days) instead of building again"
+        required: false
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: git-native
@@ -46,6 +56,7 @@ jobs:
             platform: linux-x64
           - os: ubuntu-22.04-arm
             platform: linux-arm64
+    if: inputs.builds == ''
     runs-on: ${{ matrix.os }}
     name: build (${{ matrix.platform }})
     timeout-minutes: 60
@@ -68,6 +79,7 @@ jobs:
 
   pack:
     needs: build
+    if: inputs.builds == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,6 +100,7 @@ jobs:
 
   try:
     needs: pack
+    if: ${{ !cancelled() && (needs.pack.result == 'success' || (inputs.builds != '' && needs.pack.result == 'skipped')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -108,6 +121,8 @@ jobs:
         with:
           name: git-native
           path: packed
+          run-id: ${{ inputs.builds || github.run_id }}
+          github-token: ${{ github.token }}
       # Unpacked, checked and loaded; KURAA_GIT_NATIVE set to it for the steps after.
       - run: node packages/git-native/build/release.mjs --try packed --into "${{ runner.temp }}/git-native"
         shell: bash
@@ -120,6 +135,7 @@ jobs:
 
   publish:
     needs: [pack, try]
+    if: ${{ !cancelled() && needs.try.result == 'success' && (needs.pack.result == 'success' || inputs.builds != '') }}
     concurrency: git-native-publish
     runs-on: ubuntu-latest
     permissions:
@@ -130,6 +146,21 @@ jobs:
         with:
           name: git-native
           path: packed
+          run-id: ${{ inputs.builds || github.run_id }}
+          github-token: ${{ github.token }}
+      # Builds of another run: published only if they are this checkout's, nothing they are built from changed since.
+      - if: inputs.builds != ''
+        name: The builds named are this checkout's
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.builds }}" --jq .head_sha)
+          git fetch --quiet --depth=1 origin "$sha"
+          if ! git diff --quiet "$sha" HEAD -- packages/git-native/build; then
+            echo "packages/git-native/build/ changed since run ${{ inputs.builds }} (${sha:0:8}): its builds are not this checkout's. Run this without builds."
+            git diff --stat "$sha" HEAD -- packages/git-native/build
+            exit 1
+          fi
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}

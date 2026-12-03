@@ -1,4 +1,4 @@
-// A document's comments put into its Word render as Word's own (0216; engine-r's since 0310): each on
+// A document's comments put into its Word render as Word's own (0216; engine-r's since 0311): each on
 // the words it quotes, in the Markdown pandoc reads; and, with the built-in
 // pandoc where it has been fetched, a Word file made so read back with its
 // comments (0199) on those words.

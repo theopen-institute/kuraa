@@ -1,4 +1,4 @@
-# 0310 · Small moves out of the core
+# 0311 · Small moves out of the core
 
 > Follows [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) and the second review of the core (3
 > December 2026, kept outside the repository): its section 2, the rounds of small, sure moves and of what only

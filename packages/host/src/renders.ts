@@ -446,7 +446,7 @@ export class Renders {
       return { found: [], undrawn: 0 };
     });
     // A document's comments (0216): given to a renderer that takes them for the format (0242), which puts them into
-    // what it makes as that format's own; the core knows no format's comments (0310: engine-r's Word fallback its own).
+    // what it makes as that format's own; the core knows no format's comments (0311: engine-r's Word fallback its own).
     const comments = joined ? undefined : asked.comments;
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {

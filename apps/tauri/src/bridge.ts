@@ -2,7 +2,7 @@
 // window.kuraa: what the Electron app's preload offers, run in every page the
 // main window shows, before the page's own scripts (the shell's initialization
 // script, bundled into build/bridge.js). The launcher page uses home and openFolder
-// (joining a shared host is the command line's, --join: 0249, 0310); the client reads config at start-up, uses leave from Settings, picks
+// (joining a shared host is the command line's, --join: 0249, 0311); the client reads config at start-up, uses leave from Settings, picks
 // folders with the system's dialog, asks the system's spell checker and its voices, and is told
 // when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
 // an update is ready. Everything else goes through the hub's API, as in a browser

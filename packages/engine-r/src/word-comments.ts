@@ -1,6 +1,6 @@
 // A document's comments put into what R renders as Word (0216), as Word's own
 // comments: each on the words it is on, in the Markdown pandoc reads, as pandoc's
-// Word writer takes them (the engine's since 0310: it takes comments for Word,
+// Word writer takes them (the engine's since 0311: it takes comments for Word,
 // `takesComments`, as render-pandoc does in pandoc's tree; the core knows no
 // format's comments):
 //

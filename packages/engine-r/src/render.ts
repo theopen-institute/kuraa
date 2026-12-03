@@ -79,7 +79,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   const filters = [req.links && Object.keys(req.links).length ? linksLuaFilter(req.links) : null, drawings].filter((f): f is string => !!f);
   const links = filters.length ? filters.join('\n') : null;
   if (links) await writeFile(join(ctx.files, 'links.lua'), links);
-  // A document's comments, for Word (0216; this engine's since 0310): as pandoc's markup for Word's comments, in a copy
+  // A document's comments, for Word (0216; this engine's since 0311): as pandoc's markup for Word's comments, in a copy
   // of its text in scratch, never in the workspace; what it refers to found beside the document still.
   let commented: Commented | null = null;
   let input = req.input;

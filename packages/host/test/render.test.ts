@@ -267,7 +267,7 @@ describe('renders at once', () => {
     expect(asked.map((r) => r.comments)).toEqual([comments]);
   });
 
-  it('to a renderer that puts comments into no format: the document as it is, and said to be without them (0310)', async () => {
+  it('to a renderer that puts comments into no format: the document as it is, and said to be without them (0311)', async () => {
     const asked: RenderRequest[] = [];
     const read: string[] = [];
     const renders = setup(async (ctx, req) => {

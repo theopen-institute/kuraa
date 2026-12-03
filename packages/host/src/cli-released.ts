@@ -1,4 +1,4 @@
-// What a release tells the host's command line (cli.ts) when it runs it as a host, not as a server (0310): the server
+// What a release tells the host's command line (cli.ts) when it runs it as a host, not as a server (0311): the server
 // package's release.ts puts it on globalThis before importing cli.ts. Installing and updating a release are the
 // server package's (selfupdate.ts there): the host knows only whether it runs as a service, and how to update itself.
 

@@ -189,7 +189,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     bootstrap: o.bootstrap,
     relays: o.relays,
   }).filter(([, v]) => v !== undefined));
-  // Its own part of the hub (0310): its routes, and letting go of what it is out of.
+  // Its own part of the hub (0311): its routes, and letting go of what it is out of.
   const part = new ServerPart(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {});
   let hub: RunningHub;
   try {

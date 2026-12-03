@@ -129,7 +129,7 @@ export interface HubOptions {
   /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
   peers?: PeerOptions;
   /**
-   * A server (0099; @kuraa/server runs one, and gives its part: 0310): every workspace's host has no person, its
+   * A server (0099; @kuraa/server runs one, and gives its part: 0311): every workspace's host has no person, its
    * devices in as the server's; workspaces come by links for a server, and none is made here. Headless: no app, no
    * workspace's API, no rooms; only its own routes (`server list`, `status`, its metrics …) and joining.
    */
@@ -169,7 +169,7 @@ export interface DeviceSource {
 }
 
 /**
- * What a server's part (@kuraa/server's hub-server.ts, 0310) is given of the hub it runs in: the workspaces it holds,
+ * What a server's part (@kuraa/server's hub-server.ts, 0311) is given of the hub it runs in: the workspaces it holds,
  * each one's peers, and letting one go.
  */
 export interface ServerHub {
@@ -188,7 +188,7 @@ export interface ServerHub {
   log(m: string): void;
 }
 
-/** A server's part (0310: @kuraa/server's): its own routes, and what it does each minute. */
+/** A server's part (0311: @kuraa/server's): its own routes, and what it does each minute. */
 export interface ServerRole {
   /** Given what it needs of the hub, as the hub starts, before anything else. */
   attach(hub: ServerHub): void;

@@ -1,4 +1,4 @@
-// A server's part of the hub it runs in (0310; the hub's until then): its own routes (the workspaces it holds and
+// A server's part of the hub it runs in (0311; the hub's until then): its own routes (the workspaces it holds and
 // how each stands, its status and metrics, its key given up) and, once a minute, letting go of the copies of
 // workspaces it is out of. The hub keeps what any hub does (opening its workspaces, joining one by a link, letting
 // one go, putting right what a stop left) and gives this what it needs of it (ServerHub).

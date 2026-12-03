@@ -1,4 +1,4 @@
-// The server as released, updating itself (decision 0052; the server's since 0310: the desktop app has Tauri's
+// The server as released, updating itself (decision 0052; the server's since 0311: the desktop app has Tauri's
 // updater, and phones never run it).
 //
 // Each release carries kuraa-server-<version>.tar.gz (scripts/build-server.mjs):

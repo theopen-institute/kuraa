@@ -66,7 +66,7 @@ onMounted(() => ok.value?.focus());
 
 <style scoped>
 .add-files-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 40vh; overflow: auto; }
-.add-file { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.add-file { display: flex; gap: var(--sp-12); justify-content: space-between; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
 .add-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .add-file-size { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .add-file-more { color: var(--muted); border-bottom: 0; }

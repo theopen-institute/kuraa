@@ -265,9 +265,10 @@ test('joins a shared host without starting one, showing its own pages', async ()
       await click(app, 'settings-tab-you');
       await app.waitFor(inPage(`return byLabel('Host address')?.value === ${JSON.stringify(host.url)};`));
       await pressEscape(app);
-      // Its page is not this app's code: it may not pick folders, join elsewhere, or restart the app.
+      // Its page is not this app's code: it may not pick folders, or restart the app. No page joins elsewhere: the
+      // bridge has no join (0311).
       expect(await app.evaluate(`typeof window.kuraa.chooseFolder`)).toBe('undefined');
-      expect(await app.evaluate(`window.kuraa.join('http://127.0.0.1:1', 'x').then(() => 'joined', (e) => 'refused: ' + e)`)).toMatch(/^refused/);
+      expect(await app.evaluate(`typeof window.kuraa.join`)).toBe('undefined');
       expect(app.output()).not.toContain('[desktop] hub http');
     } finally {
       await app.quit();

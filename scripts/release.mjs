@@ -1,46 +1,41 @@
-// pnpm release <version>: release the desktop app (decisions 0051, 0228).
+// pnpm release <version>: release the desktop app (decisions 0051, 0228, 0237, 0272).
 //
-// Releases a commit of origin's main that GitHub has tested, and nothing merged after it (0228). It
-// makes a commit on top of that one that sets the app's version (apps/tauri/package.json) and changes
-// nothing else, tags it v<version>, and pushes those two alone: the commit to the branch
-// release/v<version>, and the tag. The push runs the Check workflow on the release commit; once it
-// passes there, the Release workflow (.github/workflows/release.yml) builds, signs and publishes it,
-// and installed apps update to it within hours. Then the release commit is merged into main here, so
-// main has the version; main goes to origin when it is next pushed.
+// Releases a commit GitHub has tested, and nothing merged after it (0228), from its candidate branch,
+// candidate/v<version> (0272). It makes a commit on top of the commit tested that sets the app's version
+// (apps/tauri/package.json) and changes nothing else, tags it v<version>, and pushes those two alone: the commit to
+// candidate/v<version>, and the tag. The push runs the Check workflow on the release commit (Tauri and Browsers skip
+// a commit that changes the version alone: its parent passed them); once Check passes, the Release workflow
+// (.github/workflows/release.yml) builds, signs and publishes it, and installed apps update to it within hours. Main
+// gets the version, with any fix made on the candidate, by merge-to-main in the candidate's worktree
+// (.claude/worktrees/candidate-v<version>), as any branch does.
 //
 // Its notes are written before it is released (0261). The first run drafts them from what changed since the
 // last release (scripts/release-notes.mjs) into release-notes/v<version>.md in the main checkout, and stops.
 // Write them for the people who will install it, delete the draft's first line, and run the same command
 // again: the notes go in the tag's message, and the Release workflow publishes them as the release's.
 //
-//   pnpm release 0.2.0 --notes <file>  the notes written already, in that file: no draft
+//   pnpm release --candidate 0.2.0           candidate/v0.2.0 at main's tip here, in a worktree of its own, and
+//                                            pushed: Check, Tauri and Browsers run on it, in runs of their own that
+//                                            pushes to main do not cancel
+//   pnpm release --candidate 0.2.0 --at <c>  at that commit of main (here or origin's). One that failed CI already is
+//                                            not pushed: commit the fix there (0237), then push it; one that passed
+//                                            them all needs no candidate
+//   pnpm release 0.2.0                       once they pass: the tip of origin's candidate/v0.2.0; with no candidate,
+//                                            the newest commit of origin's main that passed Check, Tauri and Browsers
+//   pnpm release 0.2.0 --at <commit>         that commit, of origin's main or of a candidate pushed there (which must
+//                                            have passed them too)
+//   pnpm release 0.2.0 --notes <file>        the notes written already, in that file: no draft
+//   pnpm release 0.3.0-beta.1                a pre-release: installed apps do not update to it
+//   pnpm release 0.2.0 --dry-run             say what would be done, and do nothing
+//   pnpm release 0.2.0 --untested            whatever passed on the commit (a flaky browser test, say)
 //
-//   pnpm release 0.2.0                the newest commit of origin's main that passed Check, Tauri and Browsers
-//   pnpm release 0.2.0 --at <commit>  that commit, of origin's main (which must have passed them too)
-//   pnpm release 0.3.0-beta.1         a pre-release: installed apps do not update to it
-//   pnpm release 0.2.0 --dry-run      say what would be done, and do nothing
-//   pnpm release 0.2.0 --untested     origin's main as it is (or --at's commit), whatever passed on it
-//   pnpm release --into-main          the last release merged into main, when it could not be at the time
+// Each run deletes the candidate branches on origin that its main has already: done with (0228, 0237, 0272).
 //
-// A candidate that failed CI, fixed without what main has had since (0237):
-//
-//   pnpm release --fix 0.2.0 --at <commit>   the branch candidate/v0.2.0 at that commit of main, in a worktree
-//                                            of its own (.claude/worktrees/candidate-v0.2.0): commit the fix
-//                                            there and push it; Check, Tauri and Browsers run on it
-//   pnpm release 0.2.0 --at candidate/v0.2.0 once they pass: the release, of that commit and its fix alone
-//
-// A candidate's release is merged into main as any branch is, by merge-to-main in its worktree (the release
-// moves the branch to the release commit, so the version comes with the fix).
-//
-// Each run deletes the release and candidate branches on origin that its main has already: done with (0228, 0237).
-//
-// Nothing here is done in a working tree: the release commit is made from the tested commit's tree, so
-// it can run in any checkout, with anything uncommitted, while other merges go on. Only the merge into
-// main moves a checkout: main's, by a fast-forward, under the lock merge-to-main takes, and not while
-// it has uncommitted changes or a merge of its own (then --into-main, later).
+// Nothing is done in a working tree but the candidate's: the release commit is made from the tested commit's tree,
+// so it can run in any checkout, with anything uncommitted, while other merges go on.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -69,10 +64,14 @@ const fail = (m) => {
 const short = (sha) => sha.slice(0, 8);
 const subject = (sha) => git('log', '-1', '--format=%s', sha).slice(0, 100);
 const setVersion = (text, v) => text.replace(/("version":\s*")[^"]+(")/, `$1${v}$2`);
+const sha = (ref) => (ok('rev-parse', '-q', '--verify', `${ref}^{commit}`) ? git('rev-parse', `${ref}^{commit}`) : null);
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');
 const untested = args.includes('--untested');
+const candidating = args.includes('--candidate');
+if (args.includes('--fix')) fail('--fix is now --candidate (0272): pnpm release --candidate <version> --at <commit>');
+if (args.includes('--into-main')) fail('a release reaches main by merge-to-main in its candidate\'s worktree now (0272), not --into-main');
 const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1] : undefined;
 if (atIndex >= 0 && (!at || at.startsWith('--'))) fail('--at takes a commit: pnpm release <version> --at <commit>');
@@ -96,105 +95,27 @@ function treeWith(base, path, text) {
   }
 }
 
-// main moves under merge-to-main's lock (~/.claude/bin/merge-to-main), so a merge made at the same time
-// is not lost: a symbolic link to the pid that holds it, taken away when that process is gone.
-const LOCK = join(git('rev-parse', '--path-format=absolute', '--git-common-dir'), 'claude-merge.lock');
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
-function lock() {
-  const until = Date.now() + 120_000;
-  for (;;) {
-    try {
-      symlinkSync(String(process.pid), LOCK);
-      return;
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-    }
-    let pid;
-    try {
-      pid = readlinkSync(LOCK);
-    } catch {
-      continue;
-    }
-    if (!alive(Number(pid))) {
-      try {
-        if (readlinkSync(LOCK) === pid) unlinkSync(LOCK);
-      } catch { /* taken away already */ }
-      continue;
-    }
-    if (Date.now() > until) throw new Error(`another merge has held main's lock for 2 minutes (pid ${pid})`);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
-  }
-}
-function unlock() {
-  try {
-    if (readlinkSync(LOCK) === String(process.pid)) unlinkSync(LOCK);
-  } catch { /* not held */ }
-}
-
-/**
- * Moves branch from `from` to `to`, a commit after it: by a fast-forward where it is checked out, else its ref
- * alone. Returns why it could not, or null; 'moved' if the branch was no longer at `from`.
- */
-function fastForward(branch, to, from) {
-  const checkout = git('worktree', 'list', '--porcelain')
+/** Where branch is checked out, if anywhere. */
+const checkoutOf = (branch) =>
+  git('worktree', 'list', '--porcelain')
     .split('\n\n')
     .map((b) => b.split('\n'))
     .find((b) => b.includes(`branch refs/heads/${branch}`))?.[0]
     ?.slice('worktree '.length);
-  if (git('rev-parse', `refs/heads/${branch}`) !== from) return 'moved';
-  if (!checkout) return ok('update-ref', '-m', `release: ${branch}`, `refs/heads/${branch}`, to, from) ? null : 'moved';
-  if (ok('-C', checkout, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) return `${branch}'s checkout (${checkout}) has a merge under way`;
-  if (run(['-C', checkout, 'status', '--porcelain', '--untracked-files=no'])) return `${branch}'s checkout (${checkout}) has uncommitted changes`;
+
+/** Moves branch from `from` to `to`, a commit after it: by a fast-forward where it is checked out, else its ref alone. Returns why it could not, or null. */
+function fastForward(branch, to, from) {
+  const checkout = checkoutOf(branch);
+  if (git('rev-parse', `refs/heads/${branch}`) !== from) return `it is not at ${short(from)} here`;
+  if (!checkout) return ok('update-ref', '-m', `release: ${branch}`, `refs/heads/${branch}`, to, from) ? null : 'it moved meanwhile';
+  if (ok('-C', checkout, 'rev-parse', '-q', '--verify', 'MERGE_HEAD')) return `its checkout (${checkout}) has a merge under way`;
+  if (run(['-C', checkout, 'status', '--porcelain', '--untracked-files=no'])) return `its checkout (${checkout}) has uncommitted changes`;
   try {
     run(['-C', checkout, 'merge', '--ff-only', '-q', to], { stdio: 'pipe' });
   } catch (e) {
-    return `${branch}'s checkout (${checkout}) would not fast-forward: ${String(e.stderr ?? e.message).trim()}`;
+    return `its checkout (${checkout}) would not fast-forward: ${String(e.stderr ?? e.message).trim()}`;
   }
   return null;
-}
-
-/** Merges the release tagged tag into main here; returns why it could not, or null. */
-function intoMain(tag) {
-  const commit = git('rev-parse', `${tag}^{commit}`);
-  const v = tag.slice(1);
-  for (let tries = 0; tries < 10; tries++) {
-    const main = git('rev-parse', 'refs/heads/main');
-    if (ok('merge-base', '--is-ancestor', commit, main)) return null;
-    // Main's tree with the version is the merge only if main has everything the release has but the version.
-    if (!ok('merge-base', '--is-ancestor', `${commit}^`, main)) {
-      // A candidate's release carries its fix: merged as any branch is, tested as any branch is (merge-to-main).
-      if (!ok('merge-base', '--is-ancestor', `${commit}^`, 'refs/remotes/origin/main')) {
-        return `it carries a fix main does not have: merge its candidate branch (candidate/${tag}) with merge-to-main in its worktree, and the version comes with it`;
-      }
-      return `main here lacks commits of origin's main that the release has (pushed from elsewhere): bring them into main first, then pnpm release --into-main`;
-    }
-    // The release commit changes the version alone: main's tree with that version is the merge, whatever else
-    // main has since (and main's own version, if a later release's is in it already).
-    const text = git('show', `${main}:${APP}`);
-    const tree = semver.gt(v, JSON.parse(text).version) ? treeWith(main, APP, setVersion(text, v)) : git('rev-parse', `${main}^{tree}`);
-    const merge = git('commit-tree', tree, '-p', main, '-p', commit, '-m', `Merge release ${tag}: its version into main`);
-    try {
-      lock();
-    } catch (e) {
-      return e.message;
-    }
-    try {
-      // Where main is checked out (the main checkout), it moves by a fast-forward there; else its ref alone.
-      const why = fastForward('main', merge, main);
-      if (why === 'moved') continue;
-      return why;
-    } finally {
-      unlock();
-    }
-  }
-  return 'main kept moving while it was being merged into';
 }
 
 try {
@@ -202,63 +123,57 @@ try {
 } catch {
   fail('could not ask origin for its main, candidates and tags (git says why, above): a release is made from them');
 }
-// Release and candidate branches on origin already in its main: their work is done, so they go. A release branch is
-// only what started the release's workflows (0228), and the Release workflow deletes it once it has published; a
-// candidate's fix is in main once merge-to-main has brought it and main is pushed (0237). The tags keep the commits.
-// Not the newest release's branch: merged into main at once, it may still be under way (its Check, then the Release
-// workflow, which deletes it once published).
-function prune() {
+// The newest version tag: what the next must be above.
+const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(Boolean)[0];
+
+// Candidate branches on origin already in its main: their fix and version are in main, so they go (the Release
+// workflow deletes a candidate's once it has published, too). release/* are what releases were pushed to before 0272.
+// The tags keep the commits. Not the newest release's: its Release workflow may still be under way.
+(function prune() {
   const main = git('rev-parse', 'refs/remotes/origin/main');
   const done = git('ls-remote', '--heads', 'origin', 'refs/heads/release/*', 'refs/heads/candidate/*')
     .split('\n').filter(Boolean).map((l) => l.split('\t'))
-    .filter(([sha, ref]) => ref !== `refs/heads/release/${last}` && ok('merge-base', '--is-ancestor', sha, main))
+    .filter(([s, ref]) => !ref.endsWith(`/${last}`) && ok('merge-base', '--is-ancestor', s, main))
     .map(([, ref]) => ref.slice('refs/heads/'.length));
   if (!done.length) return;
   if (dry) return console.log(`release: would delete ${done.join(', ')} on origin (in its main already)`);
   if (ok('push', '--quiet', 'origin', ...done.map((b) => `:refs/heads/${b}`))) console.log(`release: deleted ${done.join(', ')} on origin (in its main already)`);
   else console.log(`release: could not delete ${done.join(', ')} on origin (in its main already); nothing else depends on it`);
-}
-
-// The newest version tag: what the next must be above, and what --into-main merges.
-const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(Boolean)[0];
-prune();
-
-if (args.includes('--into-main')) {
-  if (!last) fail('there is no release to merge into main');
-  const why = intoMain(last);
-  if (why) fail(`${last} is not merged into main: ${why}. Put that right, and run pnpm release --into-main again`);
-  console.log(`release: main has ${last}'s version (push main when you will)`);
-  process.exit(0);
-}
+})();
 
 // A version exactly as semver writes one (not v1.2.3, nor build metadata), compared as semver does.
 if (!version || semver.valid(version) !== version) fail('give the version to release, as 1.2.3 (or 1.2.3-beta.1 for a pre-release)');
 const tag = `v${version}`;
 if (git('tag', '--list', tag)) fail(`${tag} is a tag already`);
 if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`${tag} is a tag on origin already`);
-if (git('ls-remote', '--heads', 'origin', `refs/heads/release/${tag}`)) fail(`origin has a branch release/${tag} already`);
+
+// The candidate branch (0272): here, in a worktree of its own; and on origin, where CI runs on it.
+const branch = `candidate/${tag}`;
+const where = join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), '.claude/worktrees', `candidate-${tag}`);
+const pushedCandidate = sha(`refs/remotes/origin/${branch}`);
 
 // The commit to release: of origin's main, so it is main's history, pushed, and tested there; or of a candidate
-// branch pushed to origin (candidate/v<version>, 0237): a commit of main with a fix on top, tested as it is.
+// branch pushed to origin: a commit of main, perhaps with a fix on top, tested as it is.
 const tip = git('rev-parse', 'refs/remotes/origin/main');
-const fixing = args.includes('--fix');
-const onMain = (sha) => ok('merge-base', '--is-ancestor', sha, tip);
+const mainHere = sha('refs/heads/main');
+const onMain = (s) => ok('merge-base', '--is-ancestor', s, tip);
+const onMainHere = (s) => Boolean(mainHere) && ok('merge-base', '--is-ancestor', s, mainHere);
 const candidates = git('for-each-ref', '--format=%(refname)', 'refs/remotes/origin/candidate/').split('\n').filter(Boolean);
-const candidateOf = (sha) => candidates.find((ref) => ok('merge-base', '--is-ancestor', sha, ref))?.slice('refs/remotes/origin/'.length);
+const candidateOf = (s) => candidates.find((ref) => ok('merge-base', '--is-ancestor', s, ref))?.slice('refs/remotes/origin/'.length);
 let commit;
 if (at) {
-  try {
-    commit = git('rev-parse', '--verify', '-q', `${at}^{commit}`);
-  } catch {
-    fail(`--at ${at}: there is no such commit here`);
-  }
-  if (fixing && !onMain(commit)) fail(`${short(commit)} is not on origin's main: a candidate is fixed from the commit of main that was pushed (and failed)`);
-  if (!onMain(commit) && !candidateOf(commit)) {
+  commit = sha(at) ?? fail(`--at ${at}: there is no such commit here`);
+  if (candidating && !onMain(commit) && !onMainHere(commit)) fail(`${short(commit)} is not on main, here or origin's: a candidate starts at a commit of main`);
+  if (!candidating && !onMain(commit) && !candidateOf(commit)) {
     fail(`${short(commit)} is not on origin's main, nor on a candidate branch pushed to origin: release a commit that is pushed (and tested)`);
   }
+} else if (candidating) {
+  commit = mainHere ?? fail('there is no main here to make a candidate from: --at <commit>');
+} else if (pushedCandidate) {
+  commit = pushedCandidate;
 }
 // A commit the last release has already is no release: nothing in it is new.
-const inLast = (sha) => Boolean(last) && ok('merge-base', '--is-ancestor', sha, `${last}^{commit}`);
+const inLast = (s) => Boolean(last) && ok('merge-base', '--is-ancestor', s, `${last}^{commit}`);
 if (commit && inLast(commit)) fail(`${short(commit)} is in ${last} already: release a commit of main after it`);
 
 // Tested on GitHub: Check, the desktop app's tests and the browser tests passed on it. The release commit changes
@@ -266,12 +181,12 @@ if (commit && inLast(commit)) fail(`${short(commit)} is in ${last} already: rele
 // --untested releases all the same (a flaky browser test, say).
 const repo = process.env.KURAA_RELEASE_REPO ?? /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(git('remote', 'get-url', 'origin'))?.[1];
 const API = process.env.GITHUB_API_URL ?? 'https://api.github.com';
-/** What stops sha being released, by the runs of WORKFLOWS on pushes. */
-function problems(runs, sha) {
+/** What stops sha being released, by the runs of WORKFLOWS on pushes (to main or to a candidate: the same commit). */
+function problems(runs, s) {
   const out = [];
   for (const name of WORKFLOWS) {
     // The latest run of each (a re-run is a later attempt of the same run).
-    const r = runs.filter((x) => x.name === name && x.head_sha === sha).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    const r = runs.filter((x) => x.name === name && x.head_sha === s).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!r) out.push(`${name} has not run on it (push it, and wait for its workflows)`);
     else if (r.status !== 'completed') out.push(`${name} is still running on it (${r.html_url})`);
     else if (r.conclusion !== 'success') out.push(`${name} ${r.conclusion === 'failure' ? 'failed' : `ended ${r.conclusion}`} on it (${r.html_url}): fix it, or re-run it if it was flaky`);
@@ -284,42 +199,34 @@ async function runs(query) {
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     return (await res.json()).workflow_runs;
   } catch (e) {
-    return fail(`could not ask GitHub how main was tested (${e.message}): try again, or release with --untested`);
+    return fail(`could not ask GitHub how it was tested (${e.message}): try again, or release with --untested`);
   }
 }
-// The candidate branch for a fix (0237): at the commit of main that failed, in a worktree of its own.
-if (fixing) {
-  const stateOf = async (sha) => (repo ? problems(await runs(`head_sha=${sha}`), sha) : []);
-  if (!commit) {
-    const pushed = git('rev-list', '--first-parent', '-n', '10', tip).split('\n').filter((sha) => !inLast(sha));
-    const lines = [];
-    for (const sha of pushed) {
-      const p = await stateOf(sha);
-      // A commit pushed with later ones is never tested itself: CI tests the commit a push ends on.
-      const said = p.every((x) => x.includes('has not run')) && p.length === WORKFLOWS.length ? 'not tested (pushed with a later commit)' : p.map((x) => x.split(' (')[0]).join('; ') || 'passed';
-      lines.push(`  ${short(sha)} ${subject(sha).slice(0, 70)}${repo ? `: ${said}` : ''}`);
-    }
-    fail([`name the commit of main to fix: pnpm release --fix ${version} --at <commit>. Pushed since ${last ?? 'the start'}:`, ...lines].join('\n'));
+
+// A candidate (0272): the branch at a commit of main, in a worktree of its own, pushed for CI to test in runs that
+// pushes to main do not cancel. Not pushed if CI failed on the commit already: the fix is committed first (0237).
+if (candidating) {
+  if (sha(`refs/heads/${branch}`)) fail(`there is a branch ${branch} here already`);
+  if (pushedCandidate) fail(`origin has a branch ${branch} already`);
+  const p = repo ? problems(await runs(`head_sha=${commit}`), commit) : null;
+  if (p && !p.length) {
+    console.log(`release: ${short(commit)} ${subject(commit)} has passed ${WORKFLOWS.join(', ')} already: no candidate needed. pnpm release ${version} --at ${short(commit)}`);
+    process.exit(0);
   }
-  const branch = `candidate/${tag}`;
-  if (ok('rev-parse', '-q', '--verify', `refs/heads/${branch}`)) fail(`there is a branch ${branch} here already`);
-  if (git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)) fail(`origin has a branch ${branch} already`);
-  const p = await stateOf(commit);
-  const where = join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), '.claude/worktrees', `candidate-${tag}`);
+  const failed = p?.filter((x) => / failed on it/.test(x)) ?? [];
   if (dry) {
-    console.log(`release: would make the branch ${branch} at ${short(commit)} ${subject(commit)}, in a worktree at ${where}`);
+    console.log(`release: would make ${branch} at ${short(commit)} ${subject(commit)}, in a worktree at ${where}${failed.length ? '' : ', and push it'}`);
     process.exit(0);
   }
   git('worktree', 'add', '-q', '-b', branch, where, commit);
+  if (!failed.length && !ok('push', '--quiet', '-u', 'origin', branch)) fail(`${branch} is made, in ${where}, but the push was refused (git says why, above): push it from there`);
   console.log(
     [
-      `release: ${branch} is at ${short(commit)} ${subject(commit)}, in ${where}.`,
-      ...(p.length ? ['  What failed on it:', ...p.map((x) => `    - ${x}`)] : []),
-      '  Then:',
-      `    1. there: pnpm install, the fix, committed (the tests it reaches, as for any change)`,
-      `    2. git push -u origin ${branch}: Check, Tauri and Browsers run on it`,
-      `    3. once they pass: pnpm release ${version} --at ${branch}`,
-      `    4. merge-to-main in that worktree: main gets the fix and the version`,
+      `release: ${branch} is at ${short(commit)} ${subject(commit)}, in ${where}${failed.length ? '' : `, and pushed: ${WORKFLOWS.join(', ')} run on it`}.`,
+      ...(failed.length
+        ? ['  What failed on it:', ...failed.map((x) => `    - ${x}`), `  Commit the fix there (pnpm install first; the tests it reaches, as for any change), then: git push -u origin ${branch}`]
+        : [`  Something fails? Commit the fix there (pnpm install first), and push it.`]),
+      `  Once they pass: pnpm release ${version}. Then merge-to-main in that worktree brings the version (and any fix) into main.`,
     ].join('\n'),
   );
   process.exit(0);
@@ -336,14 +243,22 @@ if (repo && !untested) {
     const pushed = git('rev-list', '--first-parent', '-n', '200', tip).split('\n');
     const cut = pushed.findIndex(inLast);
     const fresh = cut < 0 ? pushed : pushed.slice(0, cut);
-    commit = fresh.find((sha) => problems(all, sha).length === 0);
+    commit = fresh.find((s) => problems(all, s).length === 0);
     if (!commit) {
       const p = problems(all, tip);
-      fail([`no commit of origin's main since ${last ?? 'the start'} has passed every workflow. Its newest, ${short(tip)}:`, ...p.map((x) => `  - ${x}`), '  (--at <commit> for another, --untested for this one all the same)'].join('\n'));
+      fail(
+        [
+          `no commit of origin's main since ${last ?? 'the start'} has passed every workflow. Its newest, ${short(tip)}:`,
+          ...p.map((x) => `  - ${x}`),
+          `  (pnpm release --candidate ${version} tests main's tip in runs of its own; --at <commit> for another; --untested for this one all the same)`,
+        ].join('\n'),
+      );
     }
   }
 }
 commit ??= tip;
+// The release commit goes on the candidate, after what was tested there: never beside it.
+if (pushedCandidate && commit !== pushedCandidate) fail(`origin's ${branch} is at ${short(pushedCandidate)}, not ${short(commit)}: release its tip (pnpm release ${version}), or delete it first`);
 
 const text = git('show', `${commit}:${APP}`);
 const current = JSON.parse(text).version;
@@ -351,12 +266,10 @@ const floor = last && semver.valid(last.slice(1)) && semver.gt(last.slice(1), cu
 if (semver.lte(version, floor)) fail(`${version} is not above the app's version now, ${floor}: installed apps update only to a higher one`);
 
 console.log(`release: releasing ${short(commit)} ${subject(commit)}`);
-// A candidate: the commit of main it was made from, and its fixes on top.
-const candidate = onMain(commit) ? null : candidateOf(commit);
-if (candidate) {
-  const base = git('merge-base', commit, tip);
-  const fixes = git('log', '--format=%h %s', `${base}..${commit}`).split('\n').filter(Boolean);
-  console.log(`release: of ${candidate}: main at ${short(base)} ${subject(base)}, with (${fixes.length}):`);
+// Fixes made on a candidate: what main, here or origin's, does not have.
+const fixes = git('log', '--format=%h %s', commit, '--not', tip, ...(mainHere ? [mainHere] : [])).split('\n').filter(Boolean);
+if (fixes.length) {
+  console.log(`release: with fixes main does not have (${fixes.length}):`);
   for (const l of fixes) console.log(`  ${l.slice(0, 110)}`);
 }
 const after = git('log', '--first-parent', '--format=%h %s', `${commit}..${tip}`).split('\n').filter(Boolean);
@@ -410,11 +323,12 @@ if (drafted !== commit) {
   );
 }
 
+const here = sha(`refs/heads/${branch}`);
 const steps = [
   `release it with the notes in ${notesFile} (${notes.split('\n').length} lines)`,
   `make a commit on ${short(commit)} that sets apps/tauri/package.json's version ${current} → ${version}, and tag it ${tag}`,
-  `push it to origin's release/${tag}, and ${tag}, alone: Check runs on it, then, once it passes, the Release workflow`,
-  candidate ? `move ${candidate} here to it, for merge-to-main to bring the fix and the version into main` : `merge it into main here, for the version`,
+  `push it to origin's ${branch}, and ${tag}, alone: Check runs on it, then, once it passes, the Release workflow`,
+  here ? `move ${branch} here to it, for merge-to-main to bring it into main` : `make ${branch} here at it, in ${where}, for merge-to-main to bring it into main`,
 ];
 if (dry) {
   console.log(['release: would', ...steps.map((s) => `  - ${s}`)].join('\n'));
@@ -427,7 +341,7 @@ const released = git('commit-tree', treeWith(commit, APP, setVersion(text, versi
 run(['tag', '-a', tag, '--cleanup=verbatim', '-F', '-', released], { input: `Kuraa ${version}\n\n${notes}\n` });
 // Both or neither: a tag without its commit on origin, or the other way round, is no release.
 try {
-  git('push', '--atomic', 'origin', `${released}:refs/heads/release/${tag}`, `refs/tags/${tag}`);
+  git('push', '--atomic', 'origin', `${released}:refs/heads/${branch}`, `refs/tags/${tag}`);
 } catch {
   // Refused (git says why, above): nothing reached origin; the tag is still here, and nothing else was changed.
   fail(
@@ -435,7 +349,7 @@ try {
       `the push was refused, so nothing is released: origin has neither the release commit nor ${tag}. The tag is still here (nothing else was changed). To take it back:`,
       `    git tag -d ${tag}`,
       `  then put right what stopped it, and release again. Or, with that put right, push it as it is:`,
-      `    git push --atomic origin ${released}:refs/heads/release/${tag} refs/tags/${tag}`,
+      `    git push --atomic origin ${released}:refs/heads/${branch} refs/tags/${tag}`,
     ].join('\n'),
   );
 }
@@ -445,20 +359,20 @@ if (!notesGiven) {
   rmSync(notesFile, { force: true });
   rmSync(draftedFor, { force: true });
 }
-if (candidate) {
-  // The branch here moves to the release commit (where it is the commit released), so merging it brings both.
-  const here = ok('rev-parse', '-q', '--verify', `refs/heads/${candidate}`) ? git('rev-parse', `refs/heads/${candidate}`) : null;
-  const why = here === commit ? fastForward(candidate, released, commit) : `it is not at ${short(commit)} here`;
-  console.log(
-    why
-      ? `release: ${tag} is out. ${candidate} was not moved to it (${why}): merge ${short(released)} into main with the fix (git merge --ff-only ${short(released)} on ${candidate}, then merge-to-main)`
-      : `release: ${tag} is out, and ${candidate} is at it here. Its fix is not in main yet: merge it with merge-to-main in its worktree, and the version comes with it`,
-  );
-  process.exit(0);
-}
-const why = intoMain(tag);
-if (why) {
-  console.log(`release: ${tag} is out, but main here does not have its version yet: ${why}. Once that is put right: pnpm release --into-main`);
+// The branch here at the release commit, so merging it brings the version (and any fix) into main.
+let why = null;
+if (!here) {
+  try {
+    run(['worktree', 'add', '-q', '-b', branch, where, released], { stdio: 'pipe' });
+  } catch (e) {
+    why = `the worktree could not be made: ${String(e.stderr ?? e.message).trim()}`;
+  }
 } else {
-  console.log(`release: main has ${tag}'s version, merged into it here (push main when you will)`);
+  why = fastForward(branch, released, commit);
 }
+const checkout = checkoutOf(branch) ?? where;
+console.log(
+  why
+    ? `release: ${tag} is out. ${branch} here was not moved to it (${why}): bring ${short(released)} onto it (git merge --ff-only ${short(released)}), then merge-to-main there`
+    : `release: ${tag} is out, and ${branch} is at it here, in ${checkout}. Main gets the version${fixes.length ? ' and the fixes' : ''} by merge-to-main there (pnpm install first)`,
+);

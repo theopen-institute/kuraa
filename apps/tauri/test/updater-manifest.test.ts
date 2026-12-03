@@ -14,7 +14,8 @@ import { describe, expect, it } from 'vitest';
 const SCRIPT = resolve(import.meta.dirname, '../scripts/updater-manifest.mjs');
 const version = (JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string }).version;
 const cpu = arch === 'arm64' ? 'aarch64' : 'x86_64';
-const run = (args: string[], more: Record<string, string> = {}) => execFileSync(execPath, [SCRIPT, ...args], { env: { ...process.env, KURAA_UPDATES: 'github:someone/kuraa', KURAA_RELEASE_NOTES: '', ...more }, stdio: 'pipe' }).toString();
+const run = (args: string[], more: Record<string, string> = {}) =>
+  execFileSync(execPath, [SCRIPT, ...args], { env: { ...process.env, KURAA_UPDATES: 'github:someone/kuraa', KURAA_RELEASE_NOTES: '', KURAA_RELEASE_NOTES_FILE: '', ...more }, stdio: 'pipe' }).toString();
 
 /** A bundle folder as `tauri build` leaves it: each file with its signature beside it (unless left out). */
 function bundle(files: Record<string, string[]>, unsigned: string[] = []): string {
@@ -28,7 +29,7 @@ function bundle(files: Record<string, string[]>, unsigned: string[] = []): strin
   }
   return dir;
 }
-const read = (dir: string, name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as { version: string; notesUrl?: string; platforms: Record<string, { signature: string; url: string }> };
+const read = (dir: string, name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as { version: string; notesUrl?: string; notes?: string; platforms: Record<string, { signature: string; url: string }> };
 const at = (file: string) => `https://github.com/someone/kuraa/releases/download/v${version}/${file}`;
 
 describe('the updater manifest', () => {
@@ -85,6 +86,20 @@ describe('the updater manifest', () => {
     run(['merge', dir], { KURAA_RELEASE_NOTES: 'https://kuraa.example/notes/' });
     expect(read(dir, 'latest.json').notesUrl).toBe('https://kuraa.example/notes/');
     expect(() => run(['merge', dir], { KURAA_RELEASE_NOTES: 'http://kuraa.example/notes/' })).toThrow(/should be an https URL/);
+  });
+
+  it('carries the notes themselves where a file of them is given, for the app to show (0262)', () => {
+    const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
+    run(['part', '--bundle', dir, '--os', 'windows']);
+    run(['merge', dir]);
+    expect(read(dir, 'latest.json').notes).toBeUndefined();
+    const file = join(mkdtempSync(join(tmpdir(), 'kuraa-notes-')), 'notes.md');
+    writeFileSync(file, '## New\n\n- Kept in the menu bar\n');
+    run(['merge', dir], { KURAA_RELEASE_NOTES_FILE: file });
+    expect(read(dir, 'latest.json')).toMatchObject({ notes: '## New\n\n- Kept in the menu bar', notesUrl: `https://github.com/someone/kuraa/releases/tag/v${version}` });
+    writeFileSync(file, '  \n');
+    run(['merge', dir], { KURAA_RELEASE_NOTES_FILE: file });
+    expect(read(dir, 'latest.json').notes).toBeUndefined();
   });
 
   it("names the same builds for the Electron app's updater, by their sha512, in the .yml files it asks for (0140)", () => {

@@ -17,7 +17,8 @@
 #           environment, which holds the signing secrets; started once (the job
 #           fails if its hub does not come up), then added to the draft
 #   manifests  what the release tells installed copies: latest.json (the app's
-#           updater, with where the release's notes are: its page here) and the .yml files copies of the Electron app read, which
+#           updater, with where the release's notes are, its page here, and the
+#           notes themselves from the tag, which the app shows: 0262) and the .yml files copies of the Electron app read, which
 #           name the same builds, so they update to this app
 #   server  the server as released (decision 0052), signed with the release
 #           key, added to the draft
@@ -317,7 +318,20 @@ jobs:
           pattern: manifest-*
           path: manifests
           merge-multiple: true
+      # The notes in the tag's message (0261), as the draft job takes them: for latest.json, which the app shows (0262).
+      - name: The release's notes, from its tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          : > "$RUNNER_TEMP/notes.md"
+          if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/notes.md"
+          fi
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
+        env:
+          KURAA_RELEASE_NOTES_FILE: ${{ runner.temp }}/notes.md
       - name: Add them to the draft
         env:
           GH_TOKEN: ${{ github.token }}

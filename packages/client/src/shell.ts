@@ -36,8 +36,8 @@ export interface Shell {
   onHelp?(show: () => void): void;
   /** Be told when the shell's own menu asks for a new document (the desktop app's File › New Document, ⌘N: 0156). */
   onNewDocument?(make: () => void): void;
-  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051) and where its release notes are (an https address), if it says (0143). */
-  onUpdateReady?(show: (version: string, notes: string | null) => void): void;
+  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051), where its release notes are (an https address), if it says (0143), and the notes themselves, Markdown, if the release has them (0262). */
+  onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
@@ -154,8 +154,8 @@ export interface ShellBridge {
   onHelp?(show: () => void): void;
   /** Called when the app's File menu asks for a new document (⌘N). */
   onNewDocument?(make: () => void): void;
-  /** Called when the desktop app has downloaded an update (decision 0051), with its version and where its release notes are, or null (0143). */
-  onUpdateReady?(show: (version: string, notes: string | null) => void): void;
+  /** Called when the desktop app has downloaded an update (decision 0051), with its version, where its release notes are, or null (0143), and the notes, Markdown, or null (0262). */
+  onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** A misspelled word's suggestions (perhaps none), or null if it is spelled right: of the app's spell checker, at once (Electron's) or once it answers (the system's, in the Tauri app). */

@@ -13,6 +13,8 @@
 // Write them for the people who will install it, delete the draft's first line, and run the same command
 // again: the notes go in the tag's message, and the Release workflow publishes them as the release's.
 //
+//   pnpm release 0.2.0 --notes <file>  the notes written already, in that file: no draft
+//
 //   pnpm release 0.2.0                the newest commit of origin's main that passed Check, Tauri and Browsers
 //   pnpm release 0.2.0 --at <commit>  that commit, of origin's main (which must have passed them too)
 //   pnpm release 0.3.0-beta.1         a pre-release: installed apps do not update to it
@@ -74,7 +76,10 @@ const untested = args.includes('--untested');
 const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1] : undefined;
 if (atIndex >= 0 && (!at || at.startsWith('--'))) fail('--at takes a commit: pnpm release <version> --at <commit>');
-const version = args.find((a, i) => !a.startsWith('--') && (atIndex < 0 || i !== atIndex + 1));
+const notesIndex = args.indexOf('--notes');
+const notesGiven = notesIndex >= 0 ? args[notesIndex + 1] : undefined;
+if (notesIndex >= 0 && (!notesGiven || notesGiven.startsWith('--'))) fail('--notes takes a file: pnpm release <version> --notes <file>');
+const version = args.find((a, i) => !a.startsWith('--') && (atIndex < 0 || i !== atIndex + 1) && (notesIndex < 0 || i !== notesIndex + 1));
 
 /** A tree: base's, with the file at path holding text. Made in an index of its own: no working tree is touched. */
 function treeWith(base, path, text) {
@@ -363,12 +368,13 @@ if (after.length) {
 
 // The notes (0261): drafted on the first run, for you to write; released with on the next, once the draft's first
 // line is gone. In the main checkout, whichever checkout this runs in, and not in git (.gitignore).
-const notesFile = join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), 'release-notes', `${tag}.md`);
+// --notes: a file of notes written already, released with as it is; nothing drafted, and the file left where it is.
+const notesFile = notesGiven ? resolve(notesGiven) : join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), 'release-notes', `${tag}.md`);
 const again = `pnpm release ${args.join(' ')}`;
 // The commit they were drafted for, beside them: a later run may release a newer one, that more passed CI on.
 const draftedFor = notesFile.replace(/\.md$/, '.commit');
+if (notesGiven && !existsSync(notesFile)) fail(`--notes ${notesGiven}: there is no such file`);
 if (!existsSync(notesFile)) {
-  if (!last) fail('there is no release before this one to draft its notes from');
   const draft = draftNotes({ git, last, commit, tag, repo });
   if (dry) {
     console.log(`release: would draft the notes in ${notesFile}, to be written before releasing:\n`);
@@ -380,7 +386,7 @@ if (!existsSync(notesFile)) {
   writeFileSync(draftedFor, `${commit}\n`);
   console.log(
     [
-      `release: nothing released yet. The notes are drafted in ${notesFile}, from what changed since ${last}:`,
+      `release: nothing released yet. The notes are drafted in ${notesFile}, from what changed since ${last ?? 'the start'}:`,
       '  write them for the people who will install it (what is new, what to do: the draft lists every merge), delete',
       `  the draft's first line, and run ${again} again.`,
     ].join('\n'),
@@ -390,7 +396,7 @@ if (!existsSync(notesFile)) {
 const notes = readFileSync(notesFile, 'utf8').trim();
 if (notes.includes(DRAFT_MARK)) fail(`the notes in ${notesFile} are still the draft: write them, delete its first line, and run ${again} again`);
 if (!notes) fail(`the notes in ${notesFile} are empty: write them (or delete the file for a new draft), and run ${again} again`);
-const drafted = existsSync(draftedFor) ? readFileSync(draftedFor, 'utf8').trim() : commit;
+const drafted = !notesGiven && existsSync(draftedFor) ? readFileSync(draftedFor, 'utf8').trim() : commit;
 if (drafted !== commit) {
   // Said once: the next run releases with the notes as they are then.
   if (!dry) writeFileSync(draftedFor, `${commit}\n`);
@@ -435,8 +441,10 @@ try {
 }
 console.log(`release: pushed ${tag} (${short(released)}: ${short(commit)} with the version). Check tests it, then the Release workflow builds and publishes it (Actions on GitHub shows how it is going).`);
 // The notes are in the tag now, and will be on the release's page: the file is done with.
-rmSync(notesFile, { force: true });
-rmSync(draftedFor, { force: true });
+if (!notesGiven) {
+  rmSync(notesFile, { force: true });
+  rmSync(draftedFor, { force: true });
+}
 if (candidate) {
   // The branch here moves to the release commit (where it is the commit released), so merging it brings both.
   const here = ok('rev-parse', '-q', '--verify', `refs/heads/${candidate}`) ? git('rev-parse', `refs/heads/${candidate}`) : null;

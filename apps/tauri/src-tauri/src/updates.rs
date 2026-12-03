@@ -13,7 +13,9 @@
 // far, ready, failed; in the shape the updates window's page draws (the Electron
 // app's update-view.ts: UpdateStatus). Downloading and ready carry where the
 // release's notes are (latest.json's notesUrl, an https address; decision 0143),
-// which the window's Release Notes and the page's notice open in the browser.
+// and the notes themselves where the release has them (latest.json's notes, the
+// Markdown pnpm release wrote, 0261), which the updates window and the page's
+// notice show in the app (0262); without them, the page opens in the browser.
 //
 // Code-only updates (0145, code.rs): the version compared is the code's running,
 // not the shell's. A release with code for this shell (latest.json's `code`, the
@@ -66,6 +68,18 @@ pub struct Updates {
     installing: Mutex<bool>,
     /// Where the notes of the release found are (0143).
     notes: Mutex<Option<String>>,
+    /// The notes themselves, Markdown (0262).
+    text: Mutex<Option<String>>,
+}
+
+/// The most of a release's notes shown, in characters: notes are a page or two, and latest.json is not signed.
+const NOTES_MAX: usize = 32_000;
+
+/// A release's notes, as its latest.json has them (notes, Markdown, as Tauri's updater names the field), or none.
+/// Shown as Markdown with no HTML of its own (the page's releaseNotes.ts), so the text is only cut to a size here.
+fn text_of(manifest: &Value) -> Option<String> {
+    let text = manifest.get("notes")?.as_str()?.trim();
+    (!text.is_empty()).then(|| text.chars().take(NOTES_MAX).collect())
 }
 
 /// Where a release's notes are, as its latest.json says (notesUrl): an https address, or none.
@@ -138,6 +152,11 @@ impl Updates {
         self.notes.lock().unwrap().clone()
     }
 
+    /// The notes of the release being downloaded, or downloaded, if it has them.
+    pub fn text(&self) -> Option<String> {
+        self.text.lock().unwrap().clone()
+    }
+
     /// Open the release's notes in the browser, if it has any.
     pub fn open_notes(&self, app: &AppHandle) {
         if let Some(url) = self.notes().and_then(|n| url::Url::parse(&n).ok()) {
@@ -182,7 +201,7 @@ impl Updates {
                     "put in place when Kuraa quits, or at once with Restart now"
                 };
                 crate::shell::log(app, format!("[updates] {version} downloaded: {when}"));
-                self.set(app, json!({ "kind": "ready", "version": version, "notes": self.notes() }));
+                self.set(app, json!({ "kind": "ready", "version": version, "notes": self.notes(), "text": self.text() }));
             }
             Err(e) => {
                 crate::shell::log(app, format!("[updates] {e}"));
@@ -213,6 +232,7 @@ impl Updates {
         let version = update.version.clone();
         let notes = notes_of(&update.raw_json);
         *self.notes.lock().unwrap() = notes.clone();
+        *self.text.lock().unwrap() = text_of(&update.raw_json);
         // Its code alone, if it has code for this shell; if that cannot be had, the whole app.
         if let (None, Some(shell)) = (crate::code::why_not(app), crate::code::SHELL) {
             if let Some((manifest, signature, archive)) = code_for(&update.raw_json, shell) {
@@ -227,7 +247,7 @@ impl Updates {
             }
         }
         crate::shell::log(app, format!("[updates] downloading {version}"));
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes }));
+        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes, "text": self.text() }));
         let started = Instant::now();
         let done = Mutex::new(0u64);
         let shown = Mutex::new(Instant::now() - Duration::from_secs(1));
@@ -265,7 +285,7 @@ impl Updates {
         } else {
             Value::Null
         };
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes }));
+        self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes, "text": self.text() }));
     }
 
     /// A release's code alone (0145): its manifest, checked against its signature and the release's version; then its
@@ -302,7 +322,7 @@ impl Updates {
         if total > CODE_MOST {
             return Err("it is too large".into());
         }
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes }));
+        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes, "text": self.text() }));
         let mut response = get(archive)?.send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
         let length = response.content_length().unwrap_or(0);
         let started = Instant::now();
@@ -435,6 +455,17 @@ mod tests {
             assert!(!is_package(Some(kind)));
         }
         assert!(!is_package(None));
+    }
+
+    #[test]
+    fn a_releases_notes_text_is_its_markdown_cut_to_a_size_or_none() {
+        let text = |v: Value| text_of(&json!({ "version": "1.0.0", "notes": v }));
+        assert_eq!(text(json!("## New\n\n- Kept in the menu bar\n")).as_deref(), Some("## New\n\n- Kept in the menu bar"));
+        assert_eq!(text(json!("é".repeat(NOTES_MAX + 10))).map(|t| t.chars().count()), Some(NOTES_MAX));
+        for not in [json!(""), json!("  \n"), json!(1), Value::Null] {
+            assert_eq!(text(not), None);
+        }
+        assert_eq!(text_of(&json!({ "version": "1.0.0" })), None);
     }
 
     #[test]

@@ -41,6 +41,8 @@ the one thing a release must say: that devices on the old version and the new on
   first line (`Kuraa <version>`). The message is kept verbatim (`--cleanup=verbatim`), so Markdown
   headings, which start with `#`, are not dropped as comments. Once the push succeeds, the files in
   `release-notes/` are removed.
+- **Notes written already** can be given with `--notes <file>`: nothing is drafted, and the file is left where
+  it is (the release tests give theirs this way).
 - **A run that releases a different commit from the one drafted for stops once.** That happens when a newer
   commit has passed CI in the meantime. It lists what that commit adds, so the notes can cover it, and the
   run after that releases.
@@ -52,4 +54,4 @@ the one thing a release must say: that devices on the old version and the new on
 
 - Writing the notes for the reader: no script can do that. The draft gives the writer the facts; whoever
   releases turns them into what people installing it need to know.
-- Notes in the updater's `latest.json`: it still points to the release's page, where the notes now are.
+- Notes in the updater's `latest.json`, for the app to show: [0262](0262-release-notes-shown-in-the-app.md).

@@ -19,6 +19,8 @@ export const D = {
     restart: 'Restart Now',
     /** Opens the release's notes in the browser; the window stays. */
     notes: 'Release Notes',
+    /** The same, where the window shows the notes (0262): their page, on GitHub. */
+    notesPage: 'View on GitHub',
     later: 'Later',
     /** Closes the window; the download goes on, and the page says when it is ready. */
     hide: 'Hide',

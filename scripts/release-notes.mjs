@@ -23,7 +23,8 @@ const DECISIONS = 'docs/decisions/';
 const UNCHANGED = /no change in what| in parts, step \d+|nothing it does changed|nothing [\w ]+ changes?\b|moved from [\w./]+ as (it|they) w(as|ere)|each body as it was/i;
 
 /**
- * The draft notes for a release of `commit`, the last release being the tag `last`.
+ * The draft notes for a release of `commit`, the last release being the tag `last` (none: the first release, drafted
+ * from everything before it).
  * git(...args) runs git and returns its output, trimmed; repo is "owner/name" on GitHub, for the compare link.
  */
 export function draftNotes({ git, last, commit, tag, repo }) {
@@ -35,13 +36,15 @@ export function draftNotes({ git, last, commit, tag, repo }) {
     }
   };
   const constant = (src, name) => new RegExp(`export const ${name} = (\\d+);`).exec(src)?.[1] ?? null;
-  const out = [`${DRAFT_MARK} from what changed since ${last}. Write it for the people who will install it, delete this line, and run pnpm release again. -->`, ''];
+  const since = last ? `since ${last}` : 'in it';
+  const range = last ? `${last}..${commit}` : commit;
+  const out = [`${DRAFT_MARK} from what changed ${since}. Write it for the people who will install it, delete this line, and run pnpm release again. -->`, ''];
 
   // What devices say to each other.
-  const [before, now] = [at(last, LINK), at(commit, LINK)];
+  const [before, now] = [last ? at(last, LINK) : '', at(commit, LINK)];
   const peers = constant(before, 'PROTOCOL') !== constant(now, 'PROTOCOL');
   const rooms = (constant(before, 'ROOM_PROTOCOL') ?? '1') !== (constant(now, 'ROOM_PROTOCOL') ?? '1');
-  if (peers || rooms) {
+  if (last && (peers || rooms)) {
     out.push('## Update every device', '');
     const was = last.replace(/^v(\d+\.\d+).*/, '$1');
     if (peers) out.push(`**Devices on ${was} and devices on this version can't sync with each other.** Update every device to keep syncing.`, '');
@@ -49,7 +52,7 @@ export function draftNotes({ git, last, commit, tag, repo }) {
   }
 
   // Decided since the last release.
-  const added = git('diff', '--name-only', '--diff-filter=A', last, commit, '--', DECISIONS)
+  const added = (last ? git('diff', '--name-only', '--diff-filter=A', last, commit, '--', DECISIONS) : git('ls-tree', '-r', '--name-only', commit, '--', DECISIONS))
     .split('\n')
     .filter((p) => /\/\d{4}-[^/]+\.md$/.test(p));
   if (added.length) {
@@ -65,7 +68,7 @@ export function draftNotes({ git, last, commit, tag, repo }) {
   }
 
   // What was merged.
-  const subjects = git('log', '--first-parent', '--format=%s', `${last}..${commit}`)
+  const subjects = git('log', '--first-parent', '--format=%s', range)
     .split('\n')
     .filter(Boolean)
     .filter((s) => !/^(Release v|Merge release v|Merge branch '|Merge remote-tracking branch )/.test(s))
@@ -82,7 +85,7 @@ export function draftNotes({ git, last, commit, tag, repo }) {
     out.push('');
   }
 
-  if (repo) out.push(`**Full Changelog**: https://github.com/${repo}/compare/${last}...${tag}`);
+  if (repo && last) out.push(`**Full Changelog**: https://github.com/${repo}/compare/${last}...${tag}`);
   return `${out.join('\n').trimEnd()}\n`;
 }
 

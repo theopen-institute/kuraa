@@ -34,6 +34,18 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'ready', version: '0.1.7' }, '0.1.6').notes).toBeUndefined();
   });
 
+  it('shows the notes themselves where the release has them, their page then a link beside them (0262)', () => {
+    const notes = 'https://github.com/someone/kuraa/releases/tag/v0.1.7';
+    const v = updateView({ kind: 'ready', version: '0.1.7', notes, text: '## New\n\n- Kept in the menu bar\n\n<b>bold?</b>' }, '0.1.6');
+    expect(v.whatsNew).toContain('<h2>New</h2>');
+    expect(v.whatsNew).toContain('&lt;b&gt;');
+    expect(v.notes).toBe('View on GitHub');
+    expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, text: '- Things' }, '0.1.6')).toMatchObject({ whatsNew: '<ul>\n<li>Things</li>\n</ul>\n' });
+    expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, text: '- Things' }, '0.1.6').notes).toBeUndefined();
+    expect(updateView({ kind: 'ready', version: '0.1.7', notes, text: null }, '0.1.6')).toMatchObject({ notes: 'Release Notes' });
+    expect(updateView({ kind: 'ready', version: '0.1.7', notes }, '0.1.6').whatsNew).toBeUndefined();
+  });
+
   it('says sizes as people read them', () => {
     expect([bytes(512), bytes(840_000), bytes(1_250_000), bytes(98_100_000), bytes(2_400_000_000)]).toEqual(['512 B', '840 KB', '1.3 MB', '98 MB', '2.4 GB']);
   });

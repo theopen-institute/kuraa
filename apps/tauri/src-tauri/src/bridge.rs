@@ -75,12 +75,12 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// An update downloaded, if one is, as { version, notes } (where its release notes are, or null): the page asks when it starts.
+/// An update downloaded, if one is, as { version, notes, text } (where its release notes are, and the notes, or null): the page asks when it starts.
 #[tauri::command]
 pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
     let updates = &app.state::<Shared>().updates;
-    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes() })))
+    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes(), "text": updates.text() })))
 }
 
 /// Save everything, quit, put the update in place and start again.
@@ -143,6 +143,18 @@ pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Resul
         app.state::<Shared>().updates.open_notes(&app);
     } else if let Some(w) = app.get_webview_window("updates") {
         let _ = w.close();
+    }
+    Ok(())
+}
+
+/// A link in the release's notes the updates window shows (0262): in the browser, an https address alone.
+#[tauri::command]
+pub fn updates_open(app: AppHandle, webview: Webview, url: String) -> Result<(), String> {
+    if webview.label() != "updates" {
+        return Err(S::errors::NOT_ALLOWED.into());
+    }
+    if let Some(url) = url::Url::parse(&url).ok().filter(|u| u.scheme() == "https") {
+        shell::open_outside(&app, &url);
     }
     Ok(())
 }

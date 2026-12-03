@@ -320,6 +320,7 @@ fn main() {
             bridge::learn_word,
             bridge::updates_ready,
             bridge::updates_choose,
+            bridge::updates_open,
             bridge::updates_size,
             bridge::closing_saved,
             bridge::quit_now,

@@ -34,16 +34,26 @@ const IOS_MIN = '15.0';
 
 const say = (m) => stdout.write(`build-es-git: ${m}\n`);
 
-/** CMake's name for the newest Visual Studio here (`Visual Studio 18 2026`), from vswhere; none where it says none. */
+/**
+ * CMake's name for the newest Visual Studio here (`Visual Studio 18 2026`): its version from vswhere, its name as
+ * `cmake --help` lists it. None where either says none (said why), and the cmake crate tries its own.
+ */
 function visualStudioGenerator() {
+  const none = (why) => (say(`cmake's generator left to the cmake crate: ${why}`), {});
   const vswhere = join(env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
-  if (!existsSync(vswhere)) return {};
-  const ask = (property) => execFileSync(vswhere, ['-latest', '-products', '*', '-property', property], { encoding: 'utf8' }).trim();
-  const major = ask('installationVersion').split('.')[0];
-  const year = ask('catalog_productLineVersion');
-  if (!/^\d+$/.test(major) || !/^\d{4}$/.test(year)) return {};
-  say(`cmake's generator: Visual Studio ${major} ${year}`);
-  return { CMAKE_GENERATOR: `Visual Studio ${major} ${year}` };
+  if (!existsSync(vswhere)) return none(`no ${vswhere}`);
+  let version, generators;
+  try {
+    version = execFileSync(vswhere, ['-latest', '-products', '*', '-property', 'installationVersion'], { encoding: 'utf8' }).trim();
+    generators = execFileSync('cmake', ['--help'], { encoding: 'utf8' });
+  } catch (e) {
+    return none(e.message);
+  }
+  const major = version.split('.')[0];
+  const name = [...generators.matchAll(/Visual Studio (\d+) (\d{4})/g)].find((m) => m[1] === major)?.[0];
+  if (!name) return none(`cmake --help names no generator for Visual Studio ${version || '(none found)'}`);
+  say(`cmake's generator: ${name}`);
+  return { CMAKE_GENERATOR: name };
 }
 // corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).
 const viaShell = (cmd) => (platform === 'win32' && cmd === 'corepack' ? { shell: true } : {});

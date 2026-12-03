@@ -64,6 +64,17 @@ export interface NetworkOptions {
   onProgress?(said: string): void;
   /** For it: credentials, no prompts (git.ts, NON_INTERACTIVE), where remote helpers are. */
   env?: Record<string, string>;
+  /**
+   * A sign-in for an https remote: a token the person gave Kuraa for its site (online-logins.ts, 0285). libgit2 signs in
+   * with it; the git program after the person's own credential helper.
+   */
+  login?: Login;
+}
+
+/** A user name and password (a token) for a remote over https. */
+export interface Login {
+  username: string;
+  password: string;
 }
 
 /** Where history is walked from, and what it leaves out. */

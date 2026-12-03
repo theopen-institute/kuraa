@@ -31,8 +31,18 @@ not the program's version alone.
 
 ## Online copies over https: a token Kuraa keeps
 
-To be built (the next step of this record): a token for each site (`github.com`, a GitLab, any git host over https),
-kept as one of the person's credentials beside their key, as a reference library's key is (0177, 0181), on all their
-computers where they choose (0206). Given where an online copy is set up, or where a push or fetch is refused for want
-of one; used by libgit2 for that site's addresses. Where the program is beside libgit2, the person's own credential
-helper is used as before.
+A token for each site (`github.com`, a GitLab, any git host over https: its host, and its port where the address names
+one), kept as one of the person's credentials beside their key (`online/<site>.json`, `online-logins.ts`), as a
+reference library's key is (0177, 0181): never in a workspace, a commit, a log or a page, and never shown again.
+
+- **Given** under each online copy over https, in its subpanel (Settings › Components): the token, and a user name
+  where the site asks for one (else `oauth2`, which GitLab asks for and others take). Routes: `/api/logins` (by the
+  copy's address), only where the host keeps its person's credentials.
+- **Used** for every fetch and push of an online copy at that site (`syncGitOf`, the `login` of a fetch or push): libgit2
+  signs in with it; the git program, where it is beside libgit2, asks the person's own credential helpers first and
+  Kuraa's after them (a helper reading it from the environment, never from the command line). A helper that stores
+  what worked (the Keychain's) may keep a copy of the token.
+- **Where a site asks for a sign-in** and none is kept, or refuses the one kept, the copy's error says so and where to
+  give one.
+- **On all the person's computers** where they choose (0206): a site's token always may travel, as it is no
+  component's; taken off the others when removed here.

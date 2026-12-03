@@ -849,6 +849,13 @@ export const S = {
     add: 'Add',
     none: 'None yet.',
     setUpThere: 'Added and removed on the computer running this host, with its git sign-in.',
+    tokenFor: (site: string) => `Your token for ${site}`,
+    tokenKept: (user: string) => `Kept on this computer, given as ${user}.`,
+    tokenPlaceholder: 'A token the site made for you',
+    userPlaceholder: 'User name, if the site asks for one',
+    tokenAbout: 'Kuraa signs in with it wherever it uses its own git: on a phone, or on a computer without the git program. Where the git program is, your own git sign-in is tried first. Never shown again, and never in a workspace. On GitHub, make one under Settings › Developer settings › Personal access tokens, with access to this repository’s contents.',
+    removeToken: 'Remove token',
+    removeTokenAsk: (site: string) => `Remove your token for ${site} from this computer?`,
   },
 
   /** Reference libraries (0177): your key for each, and what the workspace cites from. */

@@ -30,6 +30,9 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a
  * workspace made of such a repository syncs as before.
  */
+/** A credential helper answering git's `get` with the sign-in in KURAA_LOGIN_USER and KURAA_LOGIN_TOKEN (network). */
+const LOGIN_HELPER = '!f() { test "$1" = get && printf \'username=%s\\npassword=%s\\n\' "$KURAA_LOGIN_USER" "$KURAA_LOGIN_TOKEN"; }; f';
+
 const CHECK_OBJECTS = [
   '-c', 'fetch.fsckObjects=true', '-c', 'transfer.fsckObjects=true',
   ...['zeroPaddedFilemode', 'badTimezone', 'missingSpaceBeforeDate'].flatMap((id) => ['-c', `fetch.fsck.${id}=ignore`]),
@@ -758,9 +761,12 @@ export class ProgramRepository implements Repository {
   // —— Other computers ——
 
   private async network(args: string[], o: NetworkOptions): Promise<NetworkResult> {
-    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...args], {
+    // A token the person gave Kuraa for the site (0285): a helper after theirs (git asks each in turn, until one
+    // answers), so their own still comes first. The token goes by the environment, never on a command line.
+    const login = o.login ? ['-c', `credential.helper=${LOGIN_HELPER}`] : [];
+    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...login, ...args], {
       allowFail: true,
-      env: o.env,
+      env: o.login ? { ...o.env, KURAA_LOGIN_USER: o.login.username, KURAA_LOGIN_TOKEN: o.login.password } : o.env,
       ...(o.onProgress
         ? { idleMs: o.idleMs, onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) o.onProgress!(last); } }
         : { timeoutMs: o.timeoutMs, idleMs: o.idleMs }),

@@ -598,6 +598,12 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     await expect(n.fetch('copy', spec, { checkObjects: true })).rejects.toThrow('not something this device\'s git does');
   });
 
+  it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {
+    const login = { username: 'oauth2', password: 'tok' };
+    expect(credentialFor('https://github.com/ada/notes.git', login)).toEqual({ type: 'Plain', username: 'oauth2', password: 'tok' });
+    expect(credentialFor('/srv/git/notes.git', login)).toBeUndefined();
+  });
+
   it('offers a remote over SSH the agent or the person\'s key, and nothing over https', () => {
     const agent = process.env.SSH_AUTH_SOCK;
     try {

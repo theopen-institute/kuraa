@@ -100,9 +100,9 @@ function chooseSpeed(e: Event) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
-  padding: 6px 8px 0;
-  font-size: 12px;
+  gap: var(--sp-4) var(--sp-8);
+  padding: var(--sp-6) var(--sp-8) 0;
+  font-size: var(--fs-12);
   color: var(--text, inherit);
 }
 .read-aloud-ask p {

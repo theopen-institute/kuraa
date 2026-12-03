@@ -19,8 +19,12 @@ const voices = computed(() => {
   return [...shown.value.voices].sort((a, b) => Number(same(b.language)) - Number(same(a.language)) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name));
 });
 const voiceLabel = (v: Shown['voices'][number]) => [v.name, v.from, S.quality[v.quality], v.language].filter(Boolean).join(' · ');
-/** The host's voices that could be fetched (Kokoro, not yet on this computer), each offered. */
-const offers = computed(() => shown.value.host.filter((s) => !s.ready && !s.unusable && s.download && s.download.state !== 'ready'));
+/** The host's voices that could be fetched (Kokoro, not yet on this computer) and speak what is read, each offered. */
+const offers = computed(() => {
+  const base = (l: string) => l.toLowerCase().split('-')[0]!;
+  const here = base(reader.language());
+  return shown.value.host.filter((s) => !s.ready && !s.unusable && s.download && s.download.state !== 'ready' && s.languages.some((l) => base(l) === here));
+});
 const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
 
 /** ▶ and ⏸: what is being read, else the open document, else the file shown. */

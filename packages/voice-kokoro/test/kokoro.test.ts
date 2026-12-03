@@ -3,7 +3,8 @@
 // Kokoro's (laid out as the one downloaded), the model itself says a passage.
 import { describe, expect, it } from 'vitest';
 import { FRAME, phonemeIds, placeTokens, SAMPLE_RATE, wordMarks, wordStarts, type G2PToken } from '../src/marks.js';
-import { kokoroVoices } from '../src/index.js';
+import { kokoroLanguages, kokoroVoices } from '../src/index.js';
+import { clausesOf, espeakAsk, fromEspeak, shareOut } from '../src/espeak.js';
 import sources from '../src/sources.json' with { type: 'json' };
 
 const tok = (text: string, phonemes: string | null, whitespace = ' '): G2PToken => ({ text, phonemes, whitespace });
@@ -66,6 +67,50 @@ describe('the source', () => {
     const files = Object.keys(sources.kokoro.files);
     for (const v of kokoroVoices.voices()) expect(files).toContain(`voices/${v.id}.bin`);
     expect(kokoroVoices.voices().find((v) => v.quality === 'premium')?.id).toBe('af_heart');
+  });
+});
+
+describe('another language, by espeak', () => {
+  it('finds the words in clauses, the punctuation about them left out, a clause ended where Kokoro pauses', () => {
+    const text = '« Oui », dit-il, puis 1984 arriva. L’homme — enfin — partit।';
+    const clauses = clausesOf(text);
+    expect(clauses.map((c) => c.map((w) => w.text))).toEqual([['Oui'], ['dit-il'], ['puis', '1984', 'arriva'], ['L’homme'], ['enfin'], ['partit']]);
+    expect(clauses.map((c) => c.at(-1)!.end)).toEqual([',', ',', '.', ',', ',', '.']);
+    for (const w of clauses.flat()) expect(text.slice(w.from, w.to)).toBe(w.text);
+  });
+
+  it("shares a clause's sounds among its words: by espeak's words where they come out even, else by length", () => {
+    // 1984 is three words said; each alone says how many.
+    expect(shareOut('pyˈi mil nœfsɑ̃ katʁəvɛ̃kˈatʁ aʁivˈa', ['pyˈi', 'mil nœfsɑ̃ katʁəvɛ̃kˈatʁ', 'aʁivˈa'])).toEqual(['pyˈi', 'mil nœfsɑ̃ katʁəvɛ̃kˈatʁ', 'aʁivˈa']);
+    // Two words run together: shared by how long each is alone.
+    expect(shareOut('abcdef', ['ab', 'cdef'])).toEqual(['ab', 'cdef']);
+  });
+
+  it("writes espeak's sounds as Kokoro does: its ties and liaisons left out", () => {
+    expect(fromEspeak('aɾt^ʃˈiβo')).toBe('aɾʧˈiβo');
+    expect(fromEspeak('le-z')).toBe('lez');
+    expect(fromEspeak('d^ʒa^ɪ')).toBe('ʤI');
+  });
+
+  it('asks for the clauses, then each word alone, and reads the answer as words with their places', () => {
+    const text = 'Les archives, enfin.';
+    const ask = espeakAsk(text);
+    expect(ask.items).toEqual(['Les archives', 'enfin', 'Les', 'archives', 'enfin']);
+    const { tokens, placed } = ask.read(['le-z aʁʃˈiv', 'ɑ̃fˈɛ̃', 'lˈe-', 'aʁʃˈiv', 'ɑ̃fˈɛ̃']);
+    expect(tokens.map((t) => [t.text, t.phonemes])).toEqual([['Les', 'lez'], ['archives', 'aʁʃˈiv'], [',', ','], ['enfin', 'ɑ̃fˈɛ̃'], ['.', '.']]);
+    expect(placed.map((p) => (p ? text.slice(p.from, p.to) : null))).toEqual(['Les', 'archives', null, 'enfin', null]);
+  });
+});
+
+describe.runIf(process.env.KURAA_KOKORO && process.env.KURAA_KOKORO_LANGUAGES)('the model saying French (KURAA_KOKORO, KURAA_KOKORO_LANGUAGES)', () => {
+  it('says each word in order, pronounced by espeak in its own process', async () => {
+    const text = 'Les archives, enfin ouvertes, étaient là. Puis 1984 arriva.';
+    const said = await kokoroLanguages.say('ff_siwis', text);
+    const seconds = said.pcm.length / said.sampleRate;
+    expect(seconds).toBeGreaterThan(2);
+    expect(said.marks.map((m) => text.slice(m.from, m.to))).toEqual(['Les', 'archives', 'enfin', 'ouvertes', 'étaient', 'là', 'Puis', '1984', 'arriva']);
+    for (let i = 1; i < said.marks.length; i++) expect(said.marks[i]!.at).toBeGreaterThan(said.marks[i - 1]!.at);
+    expect(said.marks.at(-1)!.at).toBeLessThan(seconds);
   });
 });
 

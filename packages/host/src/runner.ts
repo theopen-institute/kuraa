@@ -506,11 +506,13 @@ export class Runner {
    * when first needed, whether or not code runs here; and voices (0254: Kokoro's model).
    */
   renderDownloads(): RendererDownload[] {
-    return [
+    const all = [
       ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
       ...[...(this.o.components.formats?.values() ?? [])].flatMap((f) => f.downloads ?? []),
       ...[...(this.o.components.voices?.values() ?? [])].flatMap((v) => v.downloads ?? []),
     ];
+    // Once each: voice sources may share one (Kokoro's model, for its English and its other languages).
+    return all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
   }
 
   renderDownload(id: string): RendererDownload | undefined {

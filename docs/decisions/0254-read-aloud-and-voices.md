@@ -1,9 +1,8 @@
 # 0254 · Read aloud, and voices as a kind of component
 
 **Status: going ahead; steps 1, 2 and 3 built** (the reader in the editor, with the system's voices: *Step 1, as
-built*; the voices kind, with Kokoro in English: *Step 2, as built*; PDFs: *Step 3, as built*); Kokoro's other
-languages by espeak, an optional download, next; the spike run (*The spike, as run*; its scripts and findings in
-[spikes/read-aloud/](../../spikes/read-aloud/)).
+built*; the voices kind, with Kokoro: *Step 2, as built*; PDFs: *Step 3, as built*); the spike run (*The spike, as
+run*; its scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
 
 The owner:
 
@@ -276,7 +275,7 @@ optional download for what it lacks), the owner: *"go with both, start step 2"*.
   the dictionaries lack, in plain JavaScript. So English needs no espeak at all, not even for words it lacks; its
   tests against Python's misaki agree on 99.5% of words. It is new, and checked here: *Middlemarch*, *Dr.*, *3:30*,
   *wound the clock* and *wind the rope* come out right where espeak had them wrong. espeak's download is left for
-  Kokoro's other languages: next, on its own.
+  Kokoro's other languages (below).
 - **The kind** (the run contract's 2.2): a component's `voices` are voice sources (`VoiceSource`): their voices,
   what they fetch first (`downloads`, listed with the tools in Settings › Components as pandoc's are), whether they
   can run here at all (`unusable`), and `say(voice, text)`, giving a passage's 16-bit PCM and its marks as ranges of
@@ -305,18 +304,31 @@ optional download for what it lacks), the owner: *"go with both, start step 2"*.
 - **What is downloaded**: 200 MB, each file checked against its sha256: the model (163 MB) and the voices (8 MB)
   from Hugging Face at a fixed revision, and misaki's data (28 MB) from its npm package (jsDelivr), into the cache
   folder pandoc's go to (`render-tools/kokoro-…`).
+- **Kokoro's other languages** (French, Spanish, Italian, Brazilian Portuguese, Hindi: 11 voices, Siwis the best,
+  graded B−; not its two novelty *Santa* voices; Japanese and Chinese need misaki's own pronunciation, which is
+  Python's alone) are a second source, Kokoro to people (`kokoro-languages`), with a download of their own besides
+  the model: their voices and espeak-ng (the npm package's WebAssembly build, GPL-3.0; 24 MB). espeak is fetched only
+  at the person's asking and runs in a process of its own (Node, on a script Kuraa writes beside it), told what to
+  pronounce and answering in lines: never part of Kuraa's code, nor shipped with it. Its sounds are rewritten as
+  Kokoro's own pipeline does for these languages (misaki's `EspeakG2P`, as Kokoro v1.0 calls it). One call a passage
+  asks for its clauses (so that words run together as said, *les‿archives*) and each word alone; a clause's sounds
+  are shared out among its words by espeak's words where they come out even, else by how long each word is alone
+  (espeak runs some together). The player offers a source only where its voices speak the language read: Kokoro in
+  English for English, its other languages for those.
 - **ONNX Runtime ships in the app**, not downloaded: the WASM build in Node ran at 0.52–0.65 of real time against
   native's 0.20–0.28 (the first sentence about 2.5 s against 1 s), so native; and the desktop app's Node runs under
   the hardened runtime, which loads no library of another team's, so the library cannot come later as the model
   does. Its binding and library go beside the app's other native addons (`native/<platform>`, signed with it): 45 MB
   on a Mac. onnxruntime-node has none for an Intel Mac, where Kokoro says it cannot run; nor does the server's build
   carry it (some 250 MB for all its platforms). Its install script, which fetches only CUDA's libraries, is not run.
-- **Tests**: words laid over the passage, ids and runs, times and marks (`kokoro.test.ts`), and, with
-  `KURAA_KOKORO` naming a folder of Kokoro's, the model saying a passage with every word marked in order; the service
+- **Tests**: words laid over the passage, ids and runs, times and marks; clauses, sounds shared out and rewritten
+  for another language (`kokoro.test.ts`); and, with `KURAA_KOKORO` naming a folder of Kokoro's (and
+  `KURAA_KOKORO_LANGUAGES` its other languages'), the model saying a passage in English and one in French, espeak in
+  its own process, with every word marked in order; the service
   (a source fetched, its voices, passages kept and joined, the oldest dropped: `voices-service.test.ts`); the routes
   on a host (`voices-routes.test.ts`); `read-aloud.spec.ts` (web, webkit): Kokoro offered in the player, downloaded
   there, then read with, the host's routes stood in for. Kokoro bundled as the desktop app bundles the host, its
   runtime beside it, said a passage (by hand).
-- **Not yet**: espeak, for Kokoro's other languages; Kokoro in a released desktop app (a local build is signed ad
-  hoc, without the hardened runtime, so it shows nothing of that); the first passage after the host starts waits
-  for the model and misaki to load (about two seconds).
+- **Not yet**: Kokoro in a released desktop app (a local build is signed ad hoc, without the hardened runtime, so it
+  shows nothing of that); the first passage after the host starts waits for the model and misaki to load (about two
+  seconds); the other languages listened to by someone who speaks them.

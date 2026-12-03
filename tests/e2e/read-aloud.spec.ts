@@ -254,6 +254,7 @@ async function fakeHostVoices(page: Page, per = 0.2) {
     id: 'kokoro',
     label: 'Kokoro',
     description: 'Natural voices that read aloud on this computer: nothing is sent away.',
+    languages: ['en-US', 'en-GB'],
     ready: state.phase === 'ready',
     unusable: null,
     download: { bytes: state.phase === 'ready' ? 0 : 199_877_870, state: state.phase, ...(state.phase === 'downloading' ? { progress: 'Downloading Kokoro: 50 MB of 200 MB' } : {}) },

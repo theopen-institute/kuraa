@@ -130,6 +130,7 @@ export function voicesService(o: { sources: () => Map<string, VoiceSource>; log:
       label: s.label,
       description: s.description,
       ...(s.sendsTo ? { sendsTo: s.sendsTo } : {}),
+      languages: [...new Set(s.voices().map((v) => v.language))],
       ready: !unusable && all,
       unusable,
       download,

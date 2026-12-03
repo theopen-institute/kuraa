@@ -222,7 +222,9 @@ player at the foot of the page steps a sentence back or forward and sets the spe
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
 Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
-with the tools in Settings › Components), and once they are here they come first for English. A PDF is read from a passage you select in it (**Read
+with the tools in Settings › Components), and once they are here they come first for English; in French, Spanish,
+Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
+fetched on its own). A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](docs/decisions/0254-read-aloud-and-voices.md)).
 

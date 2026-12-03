@@ -1804,6 +1804,8 @@ export interface VoiceSourceState {
   label: string;
   description: string;
   sendsTo?: string;
+  /** The languages its voices speak (BCP 47), whether or not they can be said yet: what it would be offered for. */
+  languages: string[];
   /** Whether its voices can be said now. */
   ready: boolean;
   /** Why it cannot be used here at all, in words: null where it can. */

@@ -303,6 +303,8 @@ export interface HostVoiceSource {
   label: string;
   description: string;
   sendsTo?: string;
+  /** The languages its voices speak (BCP 47). */
+  languages: string[];
   ready: boolean;
   unusable: string | null;
   download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;

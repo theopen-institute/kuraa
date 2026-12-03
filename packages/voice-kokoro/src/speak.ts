@@ -6,7 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SaidPassage } from '@kuraa/run-kit';
 import { createBart, createG2P, createTagger, createTokenizer, Lexicon, normalize } from 'misaki-js';
-import { MAX_IDS, phonemeIds, placeTokens, SAMPLE_RATE, toPcm, wordMarks, wordStarts, type G2PToken } from './marks.js';
+import { Espeak, espeakAsk, LANGUAGES } from './espeak.js';
+import { MAX_IDS, phonemeIds, placeTokens, SAMPLE_RATE, toPcm, wordMarks, wordStarts, type G2PToken, type Placed } from './marks.js';
 import vocab from './vocab.json' with { type: 'json' };
 
 type Ort = typeof import('onnxruntime-node');
@@ -22,22 +23,41 @@ export function onnxRuntime(): Promise<Ort> {
 
 const json = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8')) as unknown;
 
-/** What is loaded once from a folder of Kokoro's: the model, misaki by accent, the voices' styles. */
+/** What is loaded once from a folder of Kokoro's: the model, misaki by accent, the voices' styles; espeak, for its other languages. */
 class Loaded {
   private session: Promise<Session> | null = null;
   private shared: Promise<{ tokenize: ReturnType<typeof createTokenizer>; tag: ReturnType<typeof createTagger> }> | null = null;
   private readonly accents = new Map<'us' | 'gb', Promise<(text: string) => G2PToken[]>>();
   private readonly styles = new Map<string, Promise<Float32Array>>();
-  constructor(readonly dir: string) {}
+  private espeakRunning: Espeak | null = null;
+  constructor(readonly dir: string, public languagesDir: string | null) {}
 
-  /** Let the model go (its memory the runtime's), and what misaki loaded. */
+  /** Its other languages where they are now (fetched since, or removed), the model kept. */
+  languages(dir: string | null): void {
+    if (dir === this.languagesDir) return;
+    this.languagesDir = dir;
+    this.espeakRunning?.stop();
+    this.espeakRunning = null;
+    for (const v of [...this.styles.keys()]) if (!v.startsWith('a') && !v.startsWith('b')) this.styles.delete(v);
+  }
+
+  /** Let the model go (its memory the runtime's), what misaki loaded, and espeak. */
   async release(): Promise<void> {
     const s = this.session;
     this.session = null;
     this.shared = null;
     this.accents.clear();
     this.styles.clear();
+    this.espeakRunning?.stop();
+    this.espeakRunning = null;
     await s?.then((x) => x.release()).catch(() => undefined);
+  }
+
+  /** espeak, for a voice of another language: where its download is. */
+  espeak(): Espeak {
+    if (!this.languagesDir) throw new Error('Kokoro’s other languages are not on this computer yet: download them first.');
+    this.espeakRunning ??= new Espeak(this.languagesDir);
+    return this.espeakRunning;
   }
 
   model(): Promise<Session> {
@@ -73,7 +93,11 @@ class Loaded {
   style(voice: string): Promise<Float32Array> {
     let s = this.styles.get(voice);
     if (!s) {
-      s = readFile(join(this.dir, 'voices', `${voice}.bin`)).then((b) => {
+      // An English voice's in Kokoro's folder; another language's in that download's.
+      const english = voice.startsWith('a') || voice.startsWith('b');
+      const from = english ? this.dir : this.languagesDir;
+      if (!from) return Promise.reject(new Error('Kokoro’s other languages are not on this computer yet: download them first.'));
+      s = readFile(join(from, 'voices', `${voice}.bin`)).then((b) => {
         const f = new Float32Array(b.byteLength / 4);
         new Uint8Array(f.buffer).set(b);
         return f;
@@ -91,9 +115,12 @@ let queue: Promise<unknown> = Promise.resolve();
 const IDLE_MS = 10 * 60_000;
 let idle: ReturnType<typeof setTimeout> | null = null;
 
-/** Say `text` with a voice ('af_heart'), from what is in `dir`. */
-export function speak(dir: string, voice: string, text: string, signal?: AbortSignal): Promise<SaidPassage> {
-  if (loaded?.dir !== dir) loaded = new Loaded(dir);
+/** Say `text` with a voice ('af_heart'), from what is in `dir` (and, for another language, `languagesDir`). */
+export function speak(dir: string, voice: string, text: string, signal?: AbortSignal, languagesDir: string | null = null): Promise<SaidPassage> {
+  if (loaded?.dir !== dir) {
+    void loaded?.release();
+    loaded = new Loaded(dir, languagesDir);
+  } else loaded.languages(languagesDir);
   const l = loaded;
   if (idle) clearTimeout(idle);
   const turn = queue.then(() => {
@@ -112,12 +139,25 @@ export function speak(dir: string, voice: string, text: string, signal?: AbortSi
   return turn;
 }
 
+/** A passage's words and their places in it: by misaki in English, by espeak in another language. */
+async function words(l: Loaded, voice: string, plain: string): Promise<{ tokens: G2PToken[]; placed: (Placed | null)[] }> {
+  const other = LANGUAGES[voice[0]!];
+  if (!other) {
+    const tokens = (await l.pronounce(voice.startsWith('b') ? 'gb' : 'us'))(plain);
+    return { tokens, placed: placeTokens(plain, tokens) };
+  }
+  const ask = espeakAsk(plain);
+  const espeak = l.espeak();
+  let lines = (await espeak.pronounce(other.espeak, ask.items)).filter(Boolean);
+  // An item espeak broke in two (a number written with a comma): each asked alone.
+  if (lines.length !== ask.items.length) lines = await Promise.all(ask.items.map(async (item) => (await espeak.pronounce(other.espeak, [item])).filter(Boolean).join(' ')));
+  return ask.read(lines);
+}
+
 async function said(l: Loaded, voice: string, text: string): Promise<SaidPassage> {
-  const [session, ort, pronounce, style] = await Promise.all([l.model(), onnxRuntime(), l.pronounce(voice.startsWith('b') ? 'gb' : 'us'), l.style(voice)]);
   // Line breaks (a block's end) as spaces, of the same length: the places found stay the passage's.
   const plain = text.replace(/\s/g, ' ');
-  const tokens = pronounce(plain);
-  const placed = placeTokens(plain, tokens);
+  const [session, ort, style, { tokens, placed }] = await Promise.all([l.model(), onnxRuntime(), l.style(voice), words(l, voice, plain)]);
   const waves: Float32Array[] = [];
   const marks: SaidPassage['marks'] = [];
   let offset = 0;

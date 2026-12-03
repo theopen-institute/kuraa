@@ -239,12 +239,19 @@ struct KuraaError: Error, CustomStringConvertible {
   init(_ description: String) { self.description = description }
 }
 
-/** The page, as a browser shows it. */
+/**
+ * The page, as a browser shows it. What it saves (an export, a compiled book, the files a render was made from) is a
+ * download, which a web view drops unless asked: kept, then offered in the share sheet (Save to Files, AirDrop, Mail…),
+ * as an iPhone has no Downloads folder of a browser's.
+ */
 struct Page: UIViewRepresentable {
   let url: URL
 
+  func makeCoordinator() -> Downloads { Downloads() }
+
   func makeUIView(context: Context) -> WKWebView {
     let view = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    view.navigationDelegate = context.coordinator
     view.allowsBackForwardNavigationGestures = false
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
     #if DEBUG
@@ -255,6 +262,73 @@ struct Page: UIViewRepresentable {
   }
 
   func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/** The page's downloads: each kept in a folder of the app's own, then offered in the share sheet. */
+final class Downloads: NSObject, WKNavigationDelegate, WKDownloadDelegate {
+  /** Where each download is kept until it is shared: a folder of its own, so two of one name never meet. */
+  private var kept: [ObjectIdentifier: URL] = [:]
+  private weak var view: WKWebView?
+
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+    decisionHandler(action.shouldPerformDownload ? .download : .allow, preferences)
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    let attachment = ((response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? "").lowercased().hasPrefix("attachment")
+    decisionHandler(attachment || !response.canShowMIMEType ? .download : .allow)
+  }
+
+  func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+    view = webView
+    download.delegate = self
+  }
+
+  func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+    view = webView
+    download.delegate = self
+  }
+
+  func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent(UUID().uuidString)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    } catch {
+      appLog.error("a download could not be kept: \(String(describing: error), privacy: .public)")
+      return completionHandler(nil)
+    }
+    // Its own name, never a path.
+    let name = (suggestedFilename as NSString).lastPathComponent
+    let file = folder.appendingPathComponent(name.isEmpty ? "Download" : name)
+    kept[ObjectIdentifier(download)] = file
+    completionHandler(file)
+  }
+
+  func downloadDidFinish(_ download: WKDownload) {
+    guard let file = kept.removeValue(forKey: ObjectIdentifier(download)) else { return }
+    appLog.info("downloaded \(file.lastPathComponent, privacy: .public): offered to share")
+    share(file)
+  }
+
+  func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+    kept.removeValue(forKey: ObjectIdentifier(download))
+    appLog.error("a download failed: \(String(describing: error), privacy: .public)")
+  }
+
+  /** The share sheet, over whatever is shown, its file deleted once it is closed (shared, saved or not). */
+  private func share(_ file: URL) {
+    guard let view, var top = view.window?.rootViewController else { return }
+    while let shown = top.presentedViewController { top = shown }
+    let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+    sheet.completionWithItemsHandler = { _, _, _, _ in
+      try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+    // On an iPad, from the middle of the page.
+    sheet.popoverPresentationController?.sourceView = view
+    sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    sheet.popoverPresentationController?.permittedArrowDirections = []
+    top.present(sheet, animated: true)
+  }
 }
 
 /**

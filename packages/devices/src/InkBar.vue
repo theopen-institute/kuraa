@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The tools for drawing on a device's pages in the Devices view (0252, step 3): reading
-// (nothing in hand), a pen, the highlighter, the eraser, each an icon; the pen's kind,
-// colour and width (the tablet's own, a few of them), each a dropdown; Undo; and
+// (nothing in hand), a pen, the highlighter, the eraser, each an icon, and Undo; the pen's kind,
+// colour and width (the tablet's own, a few of them), each a dropdown; and
 // whether what was done is being written.
 import { computed } from 'vue';
 import BarMenu from './BarMenu.vue';
@@ -116,7 +116,9 @@ const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
         </template>
       </BarMenu>
     </template>
-    <button type="button" :disabled="!undoable" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">{{ S.ink.undo }}</button>
+    <button type="button" class="ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3M2.8 6.5h6.7a3.8 3.8 0 0 1 0 7.5H7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>
+    </button>
     <span class="ink-said muted" data-testid="ink-state" aria-live="polite">{{ failed ? '' : writing ? S.ink.writing(label) : '' }}</span>
     <span v-if="failed" class="ink-failed" role="alert" data-testid="ink-failed">{{ S.ink.failed(failed) }}</span>
     <!-- The caller's, at the bar's end (a PDF's link to a library, 0251). -->

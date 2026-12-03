@@ -16,14 +16,16 @@
 //      pandoc wrote, given the copies and its own fonts and nothing else: no
 //      file of the computer's, no package, nothing of Node's, so a document's
 //      own Typst can do no more.
+//
+// pandoc and Typst run in the host, or are handed as jobs to where WebAssembly
+// runs for a host that runs none (0300: programs.ts); this is the same either way.
 import { appendFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa/run-kit';
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { runTypst } from './typst.js';
-import { runPandoc } from './wasi.js';
+import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
@@ -49,7 +51,7 @@ function each(v: unknown, fn: (n: Node) => void): void {
 /** A reference that is not a file here: a web address, data. */
 const notAFile = (ref: string) => /^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith('//') || ref.startsWith('#');
 
-export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, programs: { wasm: string; typst: { glue: string; module: string; fonts: string } | null }): Promise<RenderResult> {
+export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, programs: Programs): Promise<RenderResult> {
   const deadline = Date.now() + ctx.timeLimitMs;
   const left = () => Math.max(1000, deadline - Date.now());
   // One of Kuraa's own formats, the only ones it renders to (its `formats`).
@@ -57,9 +59,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   const work = join(ctx.scratch, 'work');
   const out = join(ctx.scratch, 'out');
   const logFile = join(ctx.scratch, 'render.log');
-  const stdin = join(ctx.scratch, 'nothing');
   await Promise.all([mkdir(work, { recursive: true }), mkdir(out, { recursive: true })]);
-  await writeFile(stdin, '');
   await writeFile(logFile, '');
   const notes: string[] = [];
   const log = async () => {
@@ -128,7 +128,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
 
   const pandoc = async (args: string[]) => {
     await appendFile(logFile, `pandoc ${args.join(' ')}\n`);
-    const r = await runPandoc(programs.wasm, args, { preopens: { '/work': work, '/out': out }, log: logFile, stdin, timeLimitMs: left(), signal: ctx.signal });
+    const r = await programs.pandoc(args, { scratch: ctx.scratch, log: logFile, timeLimitMs: left(), signal: ctx.signal });
     if (r.stopped) return r.stopped;
     if (r.code !== 0) {
       const said = (await log()).split('\n').filter((l) => l.trim() && !/^\[WARNING\]/.test(l) && !l.startsWith('pandoc /'));
@@ -250,7 +250,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     if (!programs.typst) return { ok: false, message: 'Making a PDF needs Typst, which is not on this computer. Render to HTML, Word or EPUB instead.', log: await log() };
     if (o.latex) notes.push(`The header asks for ${o.latex}; PDFs are made with LaTeX only where code runs (Podman), which is not here, so this one was made with Typst: settings only LaTeX understands were left out.`);
     ctx.status('Making the PDF…');
-    const typst = await runTypst(programs.typst, ctx.scratch, { timeLimitMs: left(), signal: ctx.signal });
+    const typst = await programs.typst({ scratch: ctx.scratch, timeLimitMs: left(), signal: ctx.signal });
     await writeFile(logFile, `${await readFile(logFile, 'utf8')}\n${typst.said}`);
     if (!typst.ok) return { ok: false, message: `The document could not be rendered: ${typst.message}`, log: await log() };
   }

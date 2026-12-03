@@ -2,13 +2,14 @@
 // accepted in pandoc's document, its comments marked where they are; and, with
 // the built-in pandoc where it has been fetched, a .docx made by pandoc with
 // comments and tracked changes read back.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { docxHasComments, keepComments, takeComments } from '../src/comments.js';
 import { pandocRenderer } from '../src/index.js';
 import { pandocWasm } from '../src/where.js';
+import { localJobs, type LocalJobs } from './local-jobs.js';
 
 const str = (c: string) => ({ t: 'Str', c });
 const span = (classes: string[], kv: [string, string][], content: unknown[]) => ({ t: 'Span', c: [['', classes, kv], content] });
@@ -59,9 +60,14 @@ describe('keeping comments in pandoc’s document', () => {
   });
 });
 
-describe.skipIf(!pandocWasm())('a .docx with comments, converted', () => {
+// Its programs run here, and handed as jobs to where WebAssembly runs (0300).
+describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('a .docx with comments, converted, pandoc run %s', (where) => {
   const scratch = (p: string) => mkdtempSync(join(tmpdir(), p));
-  const ctx = (s: string) => ({ scratch: s, workspace: s, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} });
+  let jobs: LocalJobs | undefined;
+  beforeAll(async () => {
+    if (where === 'there') jobs = await localJobs();
+  });
+  const ctx = (s: string) => ({ scratch: s, workspace: s, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {}, ...(jobs ? { webAssembly: jobs } : {}) });
 
   it('keeps them, marked, its tracked changes accepted; and leaves them out unasked', async () => {
     // A .docx made by pandoc from Markdown with comments and a tracked change.
@@ -86,5 +92,6 @@ describe.skipIf(!pandocWasm())('a .docx with comments, converted', () => {
     const plain = await pandocRenderer.convert!(ctx(p) as never, { input: join(p, 'in.docx') });
     expect(plain.markdown).toContain('We came by sea to the **old** harbour.');
     expect(plain.comments).toBeUndefined();
+    if (jobs) expect(jobs.jobs.map((j) => j.program)).toEqual(Array(5).fill('pandoc'));
   });
 });

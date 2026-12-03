@@ -33,6 +33,18 @@ const NATIVE = join(PKG, 'native');
 const IOS_MIN = '15.0';
 
 const say = (m) => stdout.write(`build-es-git: ${m}\n`);
+
+/** CMake's name for the newest Visual Studio here (`Visual Studio 18 2026`), from vswhere; none where it says none. */
+function visualStudioGenerator() {
+  const vswhere = join(env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (!existsSync(vswhere)) return {};
+  const ask = (property) => execFileSync(vswhere, ['-latest', '-products', '*', '-property', property], { encoding: 'utf8' }).trim();
+  const major = ask('installationVersion').split('.')[0];
+  const year = ask('catalog_productLineVersion');
+  if (!/^\d+$/.test(major) || !/^\d{4}$/.test(year)) return {};
+  say(`cmake's generator: Visual Studio ${major} ${year}`);
+  return { CMAKE_GENERATOR: `Visual Studio ${major} ${year}` };
+}
 // corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).
 const viaShell = (cmd) => (platform === 'win32' && cmd === 'corepack' ? { shell: true } : {});
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...viaShell(cmd), ...o });
@@ -94,6 +106,10 @@ const buildEnv = {
   // A Mac's build stripped as Rust does by default is refused by dyld ("mis-aligned LINKEDIT string pool",
   // Xcode 27's tools): left unstripped.
   ...(platform === 'darwin' ? { CARGO_PROFILE_RELEASE_STRIP: 'false' } : {}),
+  // zlib-ng is built by cmake, through the cmake crate, which names the Visual Studio generator from the version it
+  // finds and knows none after 2022: on a newer one (GitHub's windows-latest has Visual Studio 2026) it panics
+  // ("couldn't determine visual studio generator"). Named here from vswhere, as cmake names it, unless set already.
+  ...(platform === 'win32' && !env.CMAKE_GENERATOR ? visualStudioGenerator() : {}),
 };
 // One PATH: on Windows the environment's own is Path, and a child given both takes either.
 for (const k of Object.keys(buildEnv)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete buildEnv[k];

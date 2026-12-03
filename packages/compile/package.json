@@ -10,6 +10,7 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
+    "@kuraa/devices": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/files": "workspace:*",
     "@kuraa/kernel": "workspace:*",

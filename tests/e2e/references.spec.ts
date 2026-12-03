@@ -258,7 +258,7 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   await call('/api/credentials', { name: 'references/refs', secret: KEY });
-  await call('/api/references/library', { source: 'refs', library: 'lib/2', on: true });
+  await call('/api/features/library/sources/library', { body: { source: 'refs', library: 'lib/2', on: true } });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await page.getByTestId('file:notes.md').click();
   const editor = page.getByTestId('editor');
@@ -415,7 +415,7 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
   // Editing My Library's notes from Kuraa switched on (0191).
-  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await fetch(`${host.url}/api/features/library/sources/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { source: 'refs', library: 'lib/1', edits: true } }) });
   const filesBefore = execFileSync('git', ['ls-files'], { cwd: dir, encoding: 'utf8' });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
@@ -448,7 +448,7 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
 test('a new note started from an item’s page (0239): empty in Zotero, opened in place, what is typed reaching it, then its title in the list', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
-  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await fetch(`${host.url}/api/features/library/sources/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { source: 'refs', library: 'lib/1', edits: true } }) });
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
     await showView(page, 'library:library');
@@ -572,7 +572,7 @@ test('the Library’s list goes on as it is scrolled: the next page asked for as
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   await call('/api/credentials', { name: 'references/refs', secret: KEY });
-  await call('/api/references/library', { source: 'refs', library: 'lib/2', on: true });
+  await call('/api/features/library/sources/library', { body: { source: 'refs', library: 'lib/2', on: true } });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
@@ -627,7 +627,7 @@ test('the Library without a key, or with every library off, links to where that 
 /** The note (as the test's Zotero has it now) opened in place, in its window. */
 async function editInPlace(page: Page) {
   await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'references/refs', secret: KEY }) });
-  await fetch(`${host.url}/api/references/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ source: 'refs', library: 'lib/1', edits: true }) });
+  await fetch(`${host.url}/api/features/library/sources/library`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { source: 'refs', library: 'lib/1', edits: true } }) });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');

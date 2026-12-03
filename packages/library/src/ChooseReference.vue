@@ -3,9 +3,10 @@
 // entry of the workspace's bibliography, or an item of one of your libraries (cited into the bibliography as it is
 // quoted). Typed words narrow the bibliography's entries at once and search the libraries a moment after.
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { ReferenceListItem } from '@kuraa/feature-kit/client';
+
 import type { BibliographyEntry, SourceLink } from './index.js';
 import { S } from './strings.js';
+import type { ReferenceListItem } from './contract.js';
 
 const props = defineProps<{
   file: string;

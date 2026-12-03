@@ -38,11 +38,11 @@ describe('following the change feed', () => {
     expect(() => sockets[1]!.say({ type: 'you' })).not.toThrow();
     expect(() => sockets[1]!.say({ type: 'device-marks' })).not.toThrow();
     quiet();
-    // A paired device that changed (0181), for what shows something of it to ask again.
+    // A feature's person part telling its client halves (0298: a paired device that changed).
     const devices: string[] = [];
-    const hearing = followChanges(open, { files: () => undefined, ready: () => undefined, deviceChanged: () => devices.push('device') });
+    const hearing = followChanges(open, { files: () => undefined, ready: () => undefined, featureMessage: () => devices.push('device') });
     sockets[2]!.say({ type: 'ready' });
-    sockets[2]!.say({ type: 'device-marks' });
+    sockets[2]!.say({ type: 'feature', feature: 'devices', message: { type: 'changed' } });
     expect(devices).toEqual(['device']);
     hearing();
   });

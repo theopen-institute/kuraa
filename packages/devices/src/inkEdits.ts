@@ -9,8 +9,9 @@
 //   the typed text is drawn where it hung). A highlight (step 4) likewise.
 // - A write that fails is said, and the pages read again, as the device has them.
 import { reactive, ref, type ShallowRef } from 'vue';
-import type { DevicePageEdit, DevicePageHighlight, DevicePageStroke, DevicePages } from '@kuraa/feature-kit/client';
+
 import type { InkTool } from './PageInk.vue';
+import type { DevicePageEdit, DevicePageHighlight, DevicePageStroke, DevicePages } from './contract.js';
 
 /** How long after the last edit the edits waiting are written. */
 const WRITE_AFTER_MS = 400;

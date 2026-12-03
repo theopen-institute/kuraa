@@ -6,8 +6,8 @@
 > more `CoreHost`), [0206](0206-credentials-and-the-version-timing.md) (credentials are the person's) and
 > [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
 
-**Status: accepted; step 1 built; step 2's services in the page built, with the PDF links moved onto them (feature
-4.0), the Library's and the Devices' other APIs still the core's; step 3 built (run 3.0).** The owner, on the review: *"Let's start with the
+**Status: accepted; steps 1 and 2 built (feature 4.0): the PDF links, the Library's and the Devices' APIs and their
+settings out of the core; step 3 built (run 3.0).** The owner, on the review: *"Let's start with the
 contract additions first"*, then *"start with the decision record and step A"*, then *"Do C, and follow up with the
 PDF-link move"*.
 
@@ -128,13 +128,39 @@ services under its id, and another that `uses` one has it while both are in use.
   the fixtures, the component template, the component test kit and the README say 4.0). Step 1's person part, made as
   3.3 and never released, is in 4.0 without a mark.
 
-### Left: the Library's and the Devices' other APIs
+### Built: the Library's and the Devices' other APIs, and their settings
 
-`CoreHost.references` and `devices` (`ReferenceService`, `DeviceService`, `hostApi`'s wrappers, the cite and quote
-registry in `workspaceFiles.ts`) become the Library's and the Devices' services the same way. They are bound up with
-the core more than the links were: the editor's cite and quote, Settings' pairings and libraries, and the events the
-core sends when those change, so each is a move of its own. Made before the next release, they are within 4.0;
-after it, they are 5.0.
+`CoreHost.references` and `devices` became the Library's and the Devices' services the same way, before the next
+release, so within 4.0. They were bound up with the core more than the links were, and each binding got a contract
+member that names no feature:
+
+- **The services.** The Library offers `library.references` (`REFERENCE_SERVICE`, a `ReferenceService`), the Devices
+  feature `devices.devices` (`DEVICE_SERVICE`, a `DeviceService`), each asking its own routes. Their types move out of
+  feature-kit into `@kuraa/library/contract` and `@kuraa/devices/contract`; `SentComment` stays in feature-kit, since
+  the render API takes it. The Compile, Preview, Import and Comments features `uses` `devices.devices` (sending to a
+  device), the Devices feature `library.references` (marks, a notebook's citations): each depends on the contract
+  alone, and with the provider off has none, as with nothing paired.
+- **The settings the core kept** (which libraries a key reaches are searched, their notes edited from Kuraa (0191),
+  their PDFs marked by a device (0251); a device's pages written from Kuraa (0252)) are now routes of the features'
+  parts for the person (step 1): the Library's `sources`, `sources/library`, `sources/update`, the Devices'
+  `paired` and `paired/writes`. Run-kit's services say what the core keeps for them, as additions (run 3.0, not yet
+  released): `ReferencesService.account` and `setLibrary`, `DevicesService.paired`'s `limits`, `writes` and
+  `setWrites`. The core's `/api/references`, `/api/references/library` and `update`, `/api/devices` and
+  `/api/devices/writes` go, with `ReferencesSection` and `PairedDevicesSection`.
+- **`FeatureSettingsPanel.beside?: ComponentKind[]`**, with `mount(el, ctx, at?)`: a feature's panel drawn below a
+  credential of a component of those kinds in its subpanel (Settings › Components), `at` naming the component. The
+  Library's panel sits below a reference library's key, the Devices' below a device's pairing; where it was.
+- **`PersonContext.tell(message)`**: a person part says something to every page of the person's, through the change
+  feed (`{ type: 'feature', feature, message }`), heard as `onMessage` with no path. The Devices' part tells
+  `{ type: 'changed' }` when a device has synced, for `DeviceService.onMarks`; the core's device watch and its
+  `device-marks` change go.
+- **`ClientFeature.citing?(ctx)`**: the editor's `@` (search, cite, the inserter that quoting uses) taken from the
+  feature that offers it, the first in use. The Library's; the cite and quote registry leaves `workspaceFiles.ts`.
+- **`ctx.onCredentialsChange(fn)`, `ctx.fetch(path)`, `ctx.request(…, { signal })`**: a service hears when a credential
+  is added or removed, and fetches a route's raw response (a file as it comes, with its progress).
+- **The core drops** `CoreHost.references` and `devices`, `hostApi`'s thirty-odd reference and device calls and their
+  types, `DEVICE_MARKS_CHANGED` and `workspaceReferences`. What is left naming the Library is one call in `paneAccess.ts`
+  (a note's link taken over when its document is), made through `featureRequest`.
 
 ## Step 3: credentials declared
 
@@ -166,10 +192,8 @@ feature's own Settings panel.
 - **The page.** One row (`CredentialRow.vue`) for every kind in Settings › Components, and under an online copy for its
   site's token; one event (`CREDENTIALS_CHANGED`) for the three it replaces. The row in the components table says only
   whose account it reaches (*Added: ana.*), no longer how many libraries are searched: that is the Library's.
-- **Left for step 2's rest.** The libraries switched on, edits and marks allowed, and a device's writes are still the
-  core's routes (`/api/references/library`, `edits`, `marks`, `update`; `/api/devices/writes`), shown below the
-  credential in its subpanel (`ReferencesSection`, `PairedDevicesSection`, now only these). They become the Library's
-  and the Devices' own settings with their services.
+- **What is not a credential** (the libraries switched on, edits and marks allowed, a device's writes) stayed the
+  core's routes for a while, shown below the credential; step 2 made them the Library's and the Devices' settings.
 
 ## Step 4: what a format says of itself
 
@@ -196,7 +220,10 @@ references-zotero.
 - **Run 2.3** (step 1): `ReferencesService.library` and `marksOn`; additions.
 - **Feature 4.0** (steps 1 and 2): `HostFeature.person?`, `PersonContext`, `PersonSession`; `ClientFeature.services`,
   `FeatureClientContext.service`, `FeatureServiceName`; `CoreHost.pdfLinks` and the `PdfLink…` types out (into
-  `@kuraa/devices/contract`). `CoreHost.references` and `devices` out within 4.0 if before the next release.
+  `@kuraa/devices/contract`); `CoreHost.references` and `devices` out (into `@kuraa/library/contract` and
+  `@kuraa/devices/contract`); `ClientFeature.citing`, `FeatureSettingsPanel.beside`, `PersonContext.tell`,
+  `FeatureClientContext.onCredentialsChange`, `fetch`, and `request`'s signal.
 - **Run 3.0** (step 3): `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`; `credential` on reference
-  sources, devices, voices and syncs; the per-kind credential members out (above).
+  sources, devices, voices and syncs; the per-kind credential members out (above). With step 2's rest:
+  `ReferencesService.account` and `setLibrary`, `DevicesService.writes` and `setWrites`, `paired`'s `limits`.
 - Steps 4 and 5 say theirs as they are built.

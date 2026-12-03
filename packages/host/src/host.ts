@@ -390,7 +390,6 @@ export class Host {
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
-  private deviceWatch: (() => void) | undefined;
   private leavePersonParts: (() => Promise<void>) | undefined;
 
   constructor(readonly options: HostOptions) {
@@ -595,12 +594,6 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
-    if (this.options.managePerson && this.devices.size) {
-      // Loaded here, not imported above: it reaches the routes, which reach the host. Everyone with a document open
-      // told when a device changes, so its marks are asked of the Devices feature again.
-      const { watchDevices } = await import('./devices.js');
-      this.deviceWatch = watchDevices(this);
-    }
     if (this.options.managePerson) {
       // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs.
       const { joinPersonParts } = await import('./person-parts.js');
@@ -631,7 +624,6 @@ export class Host {
     // Office documents and the like save what they hold first (0219), committing as anything here does.
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
-    this.deviceWatch?.();
     await this.leavePersonParts?.().catch((e: Error) => this.log(`the parts of features that are yours did not close cleanly: ${e.message}`));
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).

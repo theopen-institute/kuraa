@@ -549,6 +549,11 @@ export interface PersonContext {
   log(message: string): void;
   /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
   cacheDir(): string;
+  /**
+   * Tell its client halves in every page of the person's, on every host that manages them here, a document open or
+   * not (FeatureClientContext.onMessage, with no path): a device that synced, say.
+   */
+  tell(message: Json): void;
 }
 
 /** A feature's person part, as started (0298, step 1). */

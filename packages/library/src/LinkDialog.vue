@@ -5,19 +5,15 @@
 // history; nothing in Zotero changes), or A new note, made from the document,
 // which the document is then linked to. Either way the two are kept in step.
 import { onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import type { FeaturePanelContext, ReferenceNoteView, ReferenceService } from '@kuraa/feature-kit/client';
+import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
+import type { ReferenceNoteView, ReferenceService } from './contract.js';
+import { REFERENCE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 
-const refs: ReferenceService | undefined = (() => {
-  try {
-    return props.ctx.host.references;
-  } catch {
-    return undefined;
-  }
-})();
+const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
 const path = linkAsked.value;
 const text = ref('');

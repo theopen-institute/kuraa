@@ -6,9 +6,10 @@
 // Link (a document made from it, kept in step) and Copy. Its text is read in the
 // window Edit opens; whether it can be linked is said when Link is asked.
 import { ref } from 'vue';
-import type { NavigationContext, ReferenceLinkView, ReferenceNoteView, ReferenceService } from '@kuraa/feature-kit/client';
+import type { NavigationContext } from '@kuraa/feature-kit/client';
 import { editing } from './store.js';
 import { S } from './strings.js';
+import type { ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
 
 const props = defineProps<{
   ctx: NavigationContext;

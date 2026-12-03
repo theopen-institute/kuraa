@@ -22,8 +22,8 @@ const SERVICES: Record<string, (host: Host) => object> = {
   [DEVICES_SERVICE]: personDevicesService,
 };
 
-/** What a person part is given, through one host. */
-function contextFor(host: Host, f: HostFeature): PersonContext {
+/** What a person part is given, through one host; `hosts`, every host that manages the person here now. */
+function contextFor(host: Host, f: HostFeature, hosts: () => readonly Host[]): PersonContext {
   return {
     service: <T extends object>(name: string): T | null => {
       if (!(f.uses ?? []).includes(name)) throw new Error(`The feature ${f.id} uses the service ${name} without saying so (uses: ['${name}']).`);
@@ -33,6 +33,9 @@ function contextFor(host: Host, f: HostFeature): PersonContext {
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => featureCacheDir(f.id),
+    tell: (message) => {
+      for (const h of hosts()) h.changes?.featureMessage(f.id, message);
+    },
   };
 }
 
@@ -96,7 +99,7 @@ class PersonParts {
     for (const f of host.features.loaded.values()) {
       if (!f.person || !host.features.onForHost(f.id)) continue;
       try {
-        this.running.set(f.id, f.person(contextFor(host, f)));
+        this.running.set(f.id, f.person(contextFor(host, f, () => this.hosts)));
       } catch (e) {
         host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
       }

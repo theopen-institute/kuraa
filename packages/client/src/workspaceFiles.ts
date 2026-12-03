@@ -3,7 +3,7 @@
 // pasted or dropped into it, and who made a commit. Everything goes through the
 // host, with the token in a header, never in an address: images are fetched and
 // shown from addresses made for this page (object URLs), let go when it closes.
-import type { EditorReferences, Quotation, WorkspaceFiles } from '@kuraa/editor-kit';
+import type { WorkspaceFiles } from '@kuraa/editor-kit';
 import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
@@ -13,76 +13,8 @@ const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'im
  * Settings), or what is kept beside them (a library switched on): whatever shows something of them looks again.
  */
 export const CREDENTIALS_CHANGED = 'kuraa:credentials-changed';
-/** A device paired here says it changed (0181: a tablet synced; the host tells each open document): marks may be others. */
-export const DEVICE_MARKS_CHANGED = 'kuraa:device-marks-changed';
-
-/** The editors open that can cite an item at their cursor (0177, step 2), each with when it last had focus. */
-const inserters = new Set<{ insert: (id: string, at?: number) => Promise<boolean>; quote?: (q: Quotation, at?: number) => Promise<boolean>; lastFocused: () => number; at: number; path?: string }>();
-let registered = 0;
-/** Where the cursor was in each document as its editor last closed (0179: an item's page shown in its place), by path. */
-const cursors = new Map<string, number>();
-/** The document whose editor, one that writes quotations, closed last (0215): to open again to quote in. */
-let lastQuotable: string | null = null;
-/** The document last written in whose editor has since closed, where its editor writes quotations; null for none. */
-export const lastClosedForQuoting = () => lastQuotable;
-
-/**
- * Cite an item in the document last written in (the editor last in focus; of those never in focus, the last
- * opened), at its cursor: whether there was one. One opened again and not yet written in cites where its cursor
- * was as it last closed (0179). Rejects, saying why, if citing failed.
- */
-export async function citeInOpenDocument(id: string): Promise<boolean> {
-  const best = lastWrittenIn();
-  if (!best) return false;
-  return best.insert(id, cursorOf(best));
-}
-
-/**
- * Quote words in the document last written in, at its cursor, with their citation (0215), as citeInOpenDocument cites:
- * whether there was one whose editor writes quotations. Rejects, saying why, if citing failed.
- */
-export async function quoteInOpenDocument(q: Quotation): Promise<boolean> {
-  const best = lastWrittenIn((x) => !!x.quote);
-  if (!best?.quote) return false;
-  return best.quote(q, cursorOf(best));
-}
-
-/** The editor last in focus (of those never in focus, the last opened), among those `fit` takes. */
-const lastWrittenIn = (fit: (x: typeof inserters extends Set<infer T> ? T : never) => boolean = () => true) =>
-  [...inserters].filter(fit).sort((a, b) => b.lastFocused() - a.lastFocused() || b.at - a.at)[0];
-/** Where to put it in a document opened again and not yet written in: where its cursor was as it last closed (0179). */
-const cursorOf = (x: { lastFocused: () => number; path?: string }) => (x.lastFocused() === 0 && x.path !== undefined ? cursors.get(x.path) : undefined);
-
-/** This person's reference libraries (0177), through the host, with their own key. */
-export function workspaceReferences(api: HostApi, by: () => { name: string; email: string }): EditorReferences {
-  return {
-    onInsert(insert, lastFocused, where, quote) {
-      const it = { insert, lastFocused, at: ++registered, ...(quote ? { quote } : {}), ...(where?.path ? { path: where.path } : {}) };
-      inserters.add(it);
-      return () => {
-        // Closing: where its cursor was is kept, for a citation asked for once it is open again.
-        if (where?.path) {
-          try {
-            cursors.set(where.path, where.position());
-          } catch { /* gone already */ }
-          if (quote) lastQuotable = where.path;
-        }
-        inserters.delete(it);
-      };
-    },
-    async search(text, file) {
-      const r = await api.searchReferences(text, file).catch(() => ({ items: [], label: undefined, reason: undefined }));
-      return { label: r.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };
-    },
-    async cite(id, file) {
-      try {
-        return await api.cite(id, file, by());
-      } catch (e) {
-        throw new Error(e instanceof ApiError ? e.message : String(e), { cause: e });
-      }
-    },
-  };
-}
+/** A feature's person part told its client halves (0298, PersonContext.tell): `detail` { feature, message }. */
+export const FEATURE_TOLD = 'kuraa:feature-told';
 
 export interface DisposableFiles extends WorkspaceFiles {
   /** Let go of the images' addresses. */

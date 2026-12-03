@@ -30,7 +30,7 @@ import { findPlugin } from './find.js';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
-import { DEVICE_MARKS_CHANGED, workspaceFiles, workspaceReferences } from './workspaceFiles.js';
+import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
 import { APP_KEYS, isMac, keyLabel, keyMatches } from './keys.js';
@@ -511,7 +511,6 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
         }
         else if (m.type === 'tools') emit('toolsChanged');
         // A device paired here synced (0181): what shows its marks asks again.
-        else if (m.type === 'device-marks') window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED));
         else if (m.type === 'feature') emit('featureMessage', m.feature, m.message, m.path);
         else if (m.type === 'save-status') {
           // Paused or failing stays in a banner until it is over (App.vue); then a note says so.
@@ -567,8 +566,10 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => report({ notice: { kind, text } });
     // Images pasted or dropped are added through the dialog (0108), told how large the workspace's history is.
     const storage = () => api.storage().then((r) => r.history, () => null);
-    const references = workspaceReferences(api, () => user.value);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, references, notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
+    // Citing (0177), as the first feature in use that gives it gives it (0298: the Library's); none, and nothing is cited.
+    const citer = (props.features ?? []).find((f) => f.feature.citing);
+    const references = citer?.feature.citing?.(citer.ctx);
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
     const opened = openRoomFeatures({

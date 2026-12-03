@@ -54,9 +54,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from './FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import SyncsSection from './SyncsSection.vue';
-import ReferencesSection from './ReferencesSection.vue';
 import CredentialRow from './CredentialRow.vue';
-import PairedDevicesSection from './PairedDevicesSection.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
 import { useForApi } from './forApi.js';
@@ -132,6 +130,19 @@ const subCredential = computed(() => {
   return s && isCredentialKind(s.kind) ? credentialsOf(s.kind).find((c) => c.component === s.id) ?? null : null;
 });
 const subTitle = computed(() => subSync.value?.label ?? subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
+/**
+ * What features in use keep with a credential (0298: `beside`, the Library's libraries searched with a key), drawn
+ * below it once one is added, told which component.
+ */
+const besideCredential = computed(() => {
+  const s = sub.value;
+  if (!s || !subCredential.value?.account || !isCredentialKind(s.kind)) return [];
+  const kind = s.kind;
+  return props.featureParts.flatMap((p) => {
+    const you = p.feature.settings?.you;
+    return you?.beside?.includes(kind) ? [{ id: p.feature.id, mount: (el: HTMLElement) => you.mount(el, p.ctx, { kind, component: s.id }) }] : [];
+  });
+});
 
 // ── What the host runs: its components, and the tools it downloads.
 const components = shallowRef<ComponentsInfo | null>(null);
@@ -379,8 +390,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
       <section v-else-if="subCredential" class="settings-part" :data-testid="`subpanel-${sub.kind}:${sub.id}`">
         <p class="pref-note">{{ featureSettingsYou }}</p>
         <CredentialRow :api="api" :view="subCredential" :can-connect="!!credentials?.canConnect" />
-        <ReferencesSection v-if="sub.kind === 'references' && subCredential.account" :api="api" :only="sub.id" />
-        <PairedDevicesSection v-if="sub.kind === 'devices' && subCredential.account" :api="api" :only="sub.id" />
+        <FeatureMount v-for="b in besideCredential" :key="`${b.id}:${sub.kind}:${sub.id}`" :mount="b.mount" :testid="`beside-${b.id}`" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
         <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : featureSettingsYou }}</p>

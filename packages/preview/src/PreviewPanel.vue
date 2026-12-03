@@ -8,10 +8,12 @@
 // has paired (decision 0181: a reMarkable), rendered first. A component (0089):
 // the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, type DeviceView, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
+import { browserStorage, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
 import { megabytes, outputName, previewDocument, saveFile, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
+import type { DeviceView } from '@kuraa/devices/contract';
+import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 const ctx = props.ctx;
@@ -62,16 +64,18 @@ onBeforeUnmount(() => {
 });
 
 // ── Devices (0181): those paired here that take a PDF, each a button beside the formats. A core from before them has none.
+// The Devices feature's (0298), while it is in use: none, and nothing is sent from here.
+const deviceService = ctx.service<DeviceService>(DEVICE_SERVICE);
 const devices = shallowRef<DeviceView[]>([]);
 async function loadDevices() {
   try {
-    devices.value = ctx.host.devices ? (await ctx.host.devices.list()).filter((d) => d.formats.includes('pdf')) : [];
+    devices.value = deviceService ? (await deviceService.list()).filter((d) => d.formats.includes('pdf')) : [];
   } catch {
     devices.value = [];
   }
 }
 void loadDevices();
-const stopDevices = ctx.host.devices.onChange(() => void loadDevices());
+const stopDevices = deviceService?.onChange(() => void loadDevices()) ?? (() => undefined);
 /** The device a PDF being rendered is to be sent to, once done. */
 let sendAfter: DeviceView | null = null;
 /** What sending says: under way, or where it went. */
@@ -86,7 +90,7 @@ async function sendTo(d: DeviceView) {
 async function deliver(d: DeviceView, p: string) {
   delivery.value = S.sending(d.label);
   try {
-    const r = await ctx.host.devices!.send(d.id, p);
+    const r = await deviceService!.send(d.id, p);
     delivery.value = S.sent(d.label, r.name, ['Kuraa', ...r.folder].join(' / '));
   } catch (e) {
     delivery.value = null;

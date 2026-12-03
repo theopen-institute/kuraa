@@ -6,6 +6,7 @@
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type SystemSpeech } from '@kuraa/feature-kit/client';
+import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
@@ -275,7 +276,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
       if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.tag ? `${x.name.trim()} (${x.tag})` : x.name.trim();
       return out;
     },
-    request: (method, path, body) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person())),
+    request: (method, path, body, o) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person(), o)),
+    fetch: (path, o) => forThisWorkspace(app.api, (api) => api.featureFetch(feature.id, path, o)),
     saveSettings: async (settings) => {
       await app.api().setFeature(feature.id, { settings }, app.person());
       app.changed();
@@ -298,6 +300,10 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     commandList: () => app.commandList(),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
+    onCredentialsChange: (fn) => {
+      window.addEventListener(CREDENTIALS_CHANGED, fn);
+      return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);
+    },
     onMessage: (fn) => messages.on(feature.id, fn),
     openMatch: (path, target) => app.openMatch(path, target),
     host: servicesFor(feature, app.host, app.api),
@@ -439,6 +445,7 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
         return m.tracked as T;
       },
       onMessage: track(ctx.onMessage),
+      onCredentialsChange: track(ctx.onCredentialsChange),
       onPageAlone: track(ctx.onPageAlone),
       // Its settings for you (0205, part 4): there in every context the core makes; passed over where a context has none.
       ...(ctx.you ? { you: { ...ctx.you, onChanged: track(ctx.you.onChanged) } } : {}),

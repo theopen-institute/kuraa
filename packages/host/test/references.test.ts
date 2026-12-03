@@ -154,6 +154,8 @@ describe('reference libraries on a host', () => {
   // What the Library does with the person's libraries is its own routes' now (0196, step 10): those paths go there, a
   // body as a feature's route takes one (its own, and who asks).
   const moved = (path: string) => {
+    if (path === '/api/references') return '/api/features/library/sources';
+    if (path === '/api/references/library') return '/api/features/library/sources/library';
     const m = /^\/api\/references\/(search|cite|collections|items|item|file|cited\/update|cited|notes|links\/sync|links\/take-over|links\/unlink|links|note\/link-document|note\/link|note\/edit|note\/save|note\/key|note\/new|note\/start|note\/copy|note)(?=\?|$)(.*)$/.exec(path);
     return m ? `/api/features/library/${m[1]}${m[2]}` : null;
   };
@@ -201,8 +203,7 @@ describe('reference libraries on a host', () => {
     expect((await post('/api/credentials', { name: 'references/refs', secret: 'wrong' })).status).toBe(422);
     const r = await post('/api/credentials', { name: 'references/refs', secret: KEY });
     expect(r.status).toBe(200);
-    const status = await (await api('/api/references')).json() as { canConnect: boolean; sources: { id: string; account: { name: string; libraries: { id: string; on: boolean }[] } | null }[] };
-    expect(status.canConnect).toBe(true);
+    const status = await (await api('/api/references')).json() as { sources: { id: string; account: { name: string; libraries: { id: string; on: boolean }[] } | null }[] };
     expect(status.sources[0]!.account!.name).toBe('ana');
     // Every library it reaches is on to begin with.
     expect(status.sources[0]!.account!.libraries.map((l) => [l.id, l.on])).toEqual([['lib/1', true], ['lib/2', true]]);
@@ -784,9 +785,8 @@ describe('reference libraries on a host', () => {
     await start({ managePerson: false });
     expect((await post('/api/credentials', { name: 'references/refs', secret: KEY })).status).toBe(404);
     expect((await post('/api/references/library', { source: 'refs', library: 'lib/1', on: true })).status).toBe(404);
-    const status = await (await api('/api/references')).json() as { canConnect: boolean; sources: { account: unknown }[] };
-    expect(status.canConnect).toBe(false);
-    expect(status.sources[0]!.account).toBeNull();
+    // The person's libraries are not here at all (the Library's part for the person is not started on such a host).
+    expect((await api('/api/references')).status).toBe(404);
     expect((await search('hall')).reason).toMatch(/only on the computer running this host/);
   }, 30_000);
 });

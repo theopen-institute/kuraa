@@ -9,12 +9,14 @@
 // Update: never on their own, as a changed entry changes the rendered documents.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, openIn } from '@kuraa/feature-kit/client';
-import type { CitedEntryView, NavigationContext, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from '@kuraa/feature-kit/client';
+import type { NavigationContext } from '@kuraa/feature-kit/client';
 import { REFERENCE_DRAG_TYPE } from '@kuraa/editor-kit';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
 import { lastDocument } from './store.js';
 import { S } from './strings.js';
+import type { CitedEntryView, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from './contract.js';
+import { REFERENCE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
 const PAGE = 50;
@@ -23,13 +25,7 @@ const KEPT = 'kuraa:library';
 const ON_THEIR_OWN = '\u0000notes';
 
 /** The core's reference libraries; absent in a core from before them. */
-const refs: ReferenceService | undefined = (() => {
-  try {
-    return props.ctx.host.references;
-  } catch {
-    return undefined;
-  }
-})();
+const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
 type Sort = 'author' | 'year' | 'title' | 'added';
 /** What this browser keeps of the view for you (0173: your own storage): the library shown and the order. */

@@ -207,22 +207,3 @@ export async function titleOf(host: Host, path: string): Promise<string> {
   } catch { /* the file's name, then */ }
   return file.replace(/\.[^.]*$/, '');
 }
-
-// ---------------------------------------------------------------------------
-// Told when a device changes
-
-/**
- * While a host runs (managing its person), told when a paired device says it changed: everyone with a document open
- * is told its marks may be others (`device-marks`), so the page asks the Devices feature again. Returns how to stop.
- */
-export function watchDevices(host: Host): () => void {
-  const people = personDevices((m) => host.log(m), () => host.shown);
-  const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
-    host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
-    // And every page, through its change feed (0204): a notebook of the device's library shown alone has no room.
-    host.changes?.deviceChanged();
-  }));
-  return () => {
-    for (const stop of stops) stop();
-  };
-}

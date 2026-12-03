@@ -110,7 +110,8 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   /** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
   async function linkAct(p: string, what: 'take-over' | 'unlink') {
     try {
-      if (what === 'take-over') await api.value.takeOverReferenceLink(p, ctx.person());
+      // Keeping a note's link in step here is the Library's (0298: its route, the core's API's until then).
+      if (what === 'take-over') await api.value.featureRequest('library', 'POST', 'links/take-over', { path: p }, { color: '', ...ctx.person() });
       else await api.value.unlinkOutside(p, ctx.person());
     } finally {
       await loadOutsideLink(p);

@@ -50,7 +50,7 @@
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { browserStorage, defineClientFeature, type DeviceMark, type DeviceView, type SentComment, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, defineClientFeature, type FeatureClientContext, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import { INLINE_CLASS, SUFFIX, aboutOf, authorOf, codeOf, creatorColourOf, findPassage, imageOf, isInline, isPoint, kindOf, readPage, shownText, textOf, type About, type Item } from './format.js';
 import { S } from './strings.js';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './codebook.js';
@@ -59,6 +59,9 @@ import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
 import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
 import type { RoomAnnotation } from './index.js';
+import type { DeviceMark, DeviceView } from '@kuraa/devices/contract';
+import type { SentComment } from '@kuraa/feature-kit/client';
+import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
 const INLINE_KEYS = 'Mod-Alt-Shift-m';
@@ -1294,12 +1297,8 @@ function editor(ctx: FeatureEditorContext) {
   const codes = codesOf(ctx);
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
-  let devices: FeatureEditorContext['host']['devices'] | undefined;
-  try {
-    devices = ctx.state ? ctx.host.devices : undefined;
-  } catch {
-    devices = undefined;
-  }
+  // The Devices feature's (0298), while it is in use: none, and no marks are asked for.
+  const devices: DeviceService | undefined = ctx.state ? ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined : undefined;
   store.loadMarks = (fresh = false) => {
     if (!devices) return;
     devices.marks(ctx.path, fresh).then((r) => {
@@ -1745,12 +1744,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   let sendable: DeviceView[] = [];
   let sending: string | null = null;
   const loadSendable = () => {
-    let devices: FeaturePanelContext['host']['devices'] | undefined;
-    try {
-      devices = pctx.host.devices;
-    } catch {
-      devices = undefined;
-    }
+    const devices: DeviceService | undefined = pctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
     void devices?.list().then((l) => {
       sendable = l.filter((d) => d.formats.includes('pdf'));
       draw();
@@ -1776,7 +1770,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       const comments = threadsToSend(pctx, collect(s, view.state.doc));
       sending = `Sending to your ${d.label}…`;
       draw();
-      const r = await pctx.host.devices!.send(d.id, path, comments);
+      const r = await pctx.service<DeviceService>(DEVICE_SERVICE)!.send(d.id, path, comments);
       const n = comments.length;
       sending = `Sent to your ${d.label}: ${r.name}, in ${['Kuraa', ...r.folder].join(' / ')}, ${n === 1 ? 'with its comment' : `with ${n} comments`}${r.atEnd ? ` (${r.atEnd} on a page at the end)` : ''}.`;
     } catch (e) {
@@ -2092,7 +2086,6 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     body.remove();
   };
 }
-
 
 // ---------------------------------------------------------------------------
 // Coding: the Codes panel and the Retrieve panel
@@ -2548,7 +2541,7 @@ export const annotationsClient = defineClientFeature({
   id: 'annotations',
   // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
   // with its comments (rendered first).
-  uses: ['devices', 'renders'],
+  uses: [DEVICE_SERVICE, 'renders'],
   activate: forWorkspace,
   editor,
   // A file shown as it is (0202: a PDF): its passages highlighted and commented on.

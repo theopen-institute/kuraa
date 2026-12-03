@@ -32,8 +32,14 @@ export function devicesService(host: Host): DevicesService {
     devices: () => [...host.devices.values()].map((d) => ({ id: d.id, label: d.label })),
     paired: async (id) => {
       const k = await devicesOf(host).paired(device(id).id);
-      return k ? { account: k.account.name } : null;
+      return k ? { account: k.account.name, ...(k.account.limits ? { limits: k.account.limits } : {}) } : null;
     },
+    writes: async (id) => {
+      const d = device(id);
+      const c = await devicesOf(host).connection(d);
+      return c?.pages?.edit ? devicesOf(host).writes(d.id) : null;
+    },
+    setWrites: (id, on) => devicesOf(host).setWrites(device(id).id, on),
     // Without its pages' `edit` while writing to them is off (0252): the person's switch, asked at each use.
     connection: async (id) => {
       const d = device(id);

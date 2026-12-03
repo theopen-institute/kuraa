@@ -12,32 +12,22 @@
 // is, and linked: what is marked on it there written to the library as its
 // annotations (0251), how each link stands shown under its file.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type DeviceService, type DeviceView, type FeaturePageContext, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
-import { PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa/devices/contract';
+import { openIn, type FeaturePageContext } from '@kuraa/feature-kit/client';
+import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa/devices/contract';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
 import { editing, lastDocument } from './store.js';
 import { S } from './strings.js';
+import type { ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
+import type { DeviceService, DeviceView } from '@kuraa/devices/contract';
+import { REFERENCE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
 
-const refs: ReferenceService | undefined = (() => {
-  try {
-    return props.ctx.host.references;
-  } catch {
-    return undefined;
-  }
-})();
+const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
-/** A core service, where this host gives it (the person's own: not on a host open to the network). */
-function service<T>(get: () => T): T | undefined {
-  try {
-    return get();
-  } catch {
-    return undefined;
-  }
-}
-const devices: DeviceService | undefined = service(() => props.ctx.host.devices);
+// The Devices feature's (0298), while it is in use: none, and nothing is sent from here.
+const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
 // The Devices feature's (0298), while it is in use: none, and nothing is sent or linked from here.
 const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
 

@@ -62,6 +62,20 @@ export function referencesService(host: Host): ReferencesService {
       return { source: { id: source.id, label: source.label }, info, library: lib };
     },
     marksOn: (l) => refs(host).marksOn(l.source.id, l.info.id),
+    account: async (id) => {
+      const k = host.referenceSources.has(id) ? await refs(host).credential(id) : null;
+      if (!k) return null;
+      return {
+        name: k.account.name,
+        libraries: k.account.libraries.map((l) => ({ ...l, on: l.read && !k.off?.includes(l.id), edits: !!k.edits?.includes(l.id), marks: !!k.marks?.includes(l.id) })),
+      };
+    },
+    setLibrary: async (id, library, change) => {
+      if (!host.referenceSources.has(id)) throw new Error('This host has no such reference library.');
+      if (change.on !== undefined) await refs(host).setOn(id, library, change.on);
+      if (change.edits !== undefined) await refs(host).setEdits(id, library, change.edits);
+      if (change.marks !== undefined) await refs(host).setMarks(id, library, change.marks);
+    },
     // Each source that can tell, watched with the person's key, and again with another as it changes.
     watch: (onChange) => {
       const watchers = new Map<string, { credential: string; stop: () => void }>();

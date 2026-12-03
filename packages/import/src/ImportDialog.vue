@@ -3,11 +3,13 @@
 // document, where to split it; then sent, a part at a time, and made into a
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { CaptureView, FeaturePanelContext } from '@kuraa/feature-kit/client';
+import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { fromDrop, fromFile, fromFolder, toBase64, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';
 import { into } from './store.js';
 import { S } from './strings.js';
+import type { CaptureView } from '@kuraa/devices/contract';
+import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 const ctx = props.ctx;
@@ -116,12 +118,8 @@ const captures = shallowRef<CaptureView[] | null>(null);
 const devicesWith = ref<string[]>([]);
 const bringing = ref<string | null>(null);
 const brought = ref<string | null>(null);
-let devices: FeaturePanelContext['host']['devices'] | undefined;
-try {
-  devices = ctx.host.devices;
-} catch {
-  devices = undefined;
-}
+// The Devices feature's (0298), while it is in use: none, and nothing is brought in from a device.
+const devices: DeviceService | undefined = ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
 void (async () => {
   try {
     const paired = (await devices?.list()) ?? [];

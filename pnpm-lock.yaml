@@ -310,6 +310,9 @@ importers:
 
   packages/annotations:
     dependencies:
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -467,6 +470,9 @@ importers:
 
   packages/compile:
     dependencies:
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -1271,6 +1277,9 @@ importers:
       '@kuraa/compile':
         specifier: workspace:*
         version: link:../compile
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -1480,6 +1489,9 @@ importers:
 
   packages/preview:
     dependencies:
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

@@ -5,7 +5,7 @@ import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'v
 import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
 import { followChanges } from './changes.js';
 import * as L from './layout.js';
-import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
+import { FEATURE_TOLD } from './workspaceFiles.js';
 
 export interface WorkspaceTreeContext {
   api: Readonly<Ref<HostApi>>;
@@ -134,8 +134,8 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       },
       // Your settings, changed here or on another computer of yours (0205).
       you: () => void ctx.loadYou(),
-      // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
-      deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
+      // A feature's person part told its client halves (0298: a device synced), a document open or not.
+      featureMessage: (feature, message) => window.dispatchEvent(new CustomEvent(FEATURE_TOLD, { detail: { feature, message } })),
     }));
   }, { immediate: true });
 

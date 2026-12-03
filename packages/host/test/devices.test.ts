@@ -151,6 +151,8 @@ describe('devices on a host', () => {
   // What is done with the devices is the Devices feature's routes now (0196, step 10): those paths go there, a body as
   // a feature's route takes one (its own, and who asks). Pairing stays the core's.
   const moved = (path: string) => {
+    // The person's devices as listed are the Devices' part for the person's (0298).
+    if (path === '/api/devices') return '/api/features/devices/paired';
     const m = /^\/api\/devices\/(send|marks|captures|take|link|overview|library|document)(?=\?|$)(.*)$/.exec(path);
     return m ? `/api/features/devices/${m[1]}${m[2]}` : null;
   };
@@ -163,7 +165,7 @@ describe('devices on a host', () => {
   const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
     running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
   };
-  type Listed = { canPair: boolean; devices: { id: string; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
+  type Listed = { devices: { id: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
   beforeEach(async () => {
     SENT.length = 0;
@@ -186,7 +188,6 @@ describe('devices on a host', () => {
   it('keeps a pairing with the person’s settings on this computer, readable by its owner, never shown or in the workspace', async () => {
     await start();
     const before = await (await api('/api/devices')).json() as Listed;
-    expect(before.canPair).toBe(true);
     expect(before.devices).toEqual([expect.objectContaining({ id: 'tablet', account: null, send: null })]);
     // What a pairing reaches, said before it is made (0298: by the credential the device declares).
     const credentials = (await (await api('/api/credentials')).json()) as { credentials: { name: string; credential: { reach: string } }[] };
@@ -213,7 +214,8 @@ describe('devices on a host', () => {
 
   it('pairs and sends nothing on a host open to the network', async () => {
     await start({ managePerson: false });
-    expect(((await (await api('/api/devices')).json()) as Listed).canPair).toBe(false);
+    // The person's devices are not here at all (the Devices' part for the person is not started on such a host).
+    expect((await api('/api/devices')).status).toBe(404);
     expect((await post('/api/credentials', { name: 'devices/tablet', secret: CODE })).status).toBe(404);
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(404);
   }, 30_000);

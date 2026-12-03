@@ -20,7 +20,7 @@
 // device a moment later (inkEdits.ts); Undo (⌘Z) takes back the last. On a PDF
 // (step 4), the highlighter: the words selected on a page highlighted there.
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import type { DeviceDocument, DevicePages, DeviceService, FeaturePageContext } from '@kuraa/feature-kit/client';
+import type { FeaturePageContext } from '@kuraa/feature-kit/client';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
 import InkBar from './InkBar.vue';
@@ -28,6 +28,8 @@ import PageInk from './PageInk.vue';
 import PdfLinkMenu from './PdfLinkMenu.vue';
 import { inkEdits } from './inkEdits.js';
 import { S } from './strings.js';
+import type { DeviceDocument, DevicePages, DeviceService } from './contract.js';
+import { DEVICE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
 
@@ -36,13 +38,7 @@ interface Arg { device?: string; label?: string; id?: string; name?: string }
 const arg = (props.ctx.arg() ?? {}) as Arg;
 const label = arg.label ?? 'device';
 
-const devices: DeviceService | undefined = (() => {
-  try {
-    return props.ctx.host.devices;
-  } catch {
-    return undefined;
-  }
-})();
+const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
 
 // Its own service (0298): the same for every view of links in the page, so each hears what another does.
 const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;

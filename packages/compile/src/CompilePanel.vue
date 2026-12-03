@@ -11,11 +11,13 @@
 // are headings) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa/feature-kit';
-import type { DeviceView, FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
+import type { FeaturePanelContext, RenderInfo, RenderState } from '@kuraa/feature-kit/client';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
 import { known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
+import type { DeviceView } from '@kuraa/devices/contract';
+import { DEVICE_SERVICE, type DeviceService } from '@kuraa/devices/contract';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
 const ctx = props.ctx;
@@ -289,16 +291,18 @@ async function compile() {
 }
 
 // ── Devices (0181): the book compiled as a PDF sent to one paired here (a reMarkable), as it was compiled.
+// The Devices feature's (0298), while it is in use: none, and nothing is sent from here.
+const deviceService = ctx.service<DeviceService>(DEVICE_SERVICE);
 const devices = shallowRef<DeviceView[]>([]);
 async function loadDevices() {
   try {
-    devices.value = ctx.host.devices ? (await ctx.host.devices.list()).filter((d) => d.formats.includes('pdf')) : [];
+    devices.value = deviceService ? (await deviceService.list()).filter((d) => d.formats.includes('pdf')) : [];
   } catch {
     devices.value = [];
   }
 }
 void loadDevices();
-const stopDevices = ctx.host.devices.onChange(() => void loadDevices());
+const stopDevices = deviceService?.onChange(() => void loadDevices()) ?? (() => undefined);
 const sending = ref(false);
 
 async function sendTo(d: DeviceView) {
@@ -308,7 +312,7 @@ async function sendTo(d: DeviceView) {
   error.value = null;
   saved.value = S.sending(d.label);
   try {
-    const r = await ctx.host.devices!.send(d.id, p);
+    const r = await deviceService!.send(d.id, p);
     saved.value = S.sent(d.label, r.name, ['Kuraa', ...r.folder].join(' / '));
   } catch (e) {
     saved.value = null;

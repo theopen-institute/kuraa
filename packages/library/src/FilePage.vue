@@ -5,10 +5,12 @@
 // PDF drawn by pdf.js, an image as it is. Its tab closed while it comes, the
 // fetch is stopped.
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { FeaturePageContext, ReferenceService } from '@kuraa/feature-kit/client';
+import type { FeaturePageContext } from '@kuraa/feature-kit/client';
 import PdfView from '@kuraa/feature-ui/PdfView.vue';
 import { isPdf, sizeOf } from './files.js';
 import { S } from './strings.js';
+import type { ReferenceService } from './contract.js';
+import { REFERENCE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: FeaturePageContext }>();
 
@@ -17,13 +19,7 @@ interface Arg { item?: string; key?: string; title?: string; type?: string; name
 const arg = (props.ctx.arg() ?? {}) as Arg;
 const file = { title: arg.title ?? arg.name ?? S.fileUnknown, type: arg.type ?? '', name: arg.name ?? null };
 
-const refs: ReferenceService | undefined = (() => {
-  try {
-    return props.ctx.host.references;
-  } catch {
-    return undefined;
-  }
-})();
+const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
 
 const got = ref(0);
 const total = ref<number | null>(null);

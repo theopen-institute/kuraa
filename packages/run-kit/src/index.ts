@@ -1348,6 +1348,14 @@ export interface ReferencesService {
   /** Whether the person lets their devices' marks be written to a library (0251; Settings: theirs to switch on). @since 2.3 */
   marksOn(l: OpenedLibrary): Promise<boolean>;
   /**
+   * Whose account the person's key for a source reaches, and each library it reaches as they have it: searched
+   * (`on`), its notes edited from Kuraa (`edits`, 0191), their devices' marks written to it (`marks`, 0251). Null
+   * where they have no key for it. For the feature whose settings these are (0298: the Library's). @since 3.0
+   */
+  account(source: string): Promise<{ name: string; libraries: (ReferenceLibraryInfo & { on: boolean; edits: boolean; marks: boolean })[] } | null>;
+  /** A library switched on or off, its notes' editing or its marks allowed or not: the person's choice, kept with their key. Throws, in words, where it cannot be. @since 3.0 */
+  setLibrary(source: string, library: string, change: { on?: boolean; edits?: boolean; marks?: boolean }): Promise<void>;
+  /**
    * Be told, as it happens, that one of the person's libraries changed, where a source can tell (ReferenceSource.watch,
    * with their key, watched again as their keys change); else nothing is said. Returns how to stop.
    */
@@ -1794,8 +1802,16 @@ export type InkPlace = { how: 'over' | 'beside'; text: string } | { how: 'near';
 export interface DevicesService {
   /** The devices this host has, by id and name. */
   devices(): { id: string; label: string }[];
-  /** The account a device's pairing reaches, where it is paired here; null where it is not. */
-  paired(device: string): Promise<{ account: string } | null>;
+  /** The account a device's pairing reaches, and what it says of it (`limits`), where it is paired here; null where it is not. */
+  paired(device: string): Promise<{ account: string; limits?: string } | null>;
+  /**
+   * Whether a device's pages may be written from Kuraa (0252): the person's switch, kept with the pairing (0298: the
+   * Devices feature's settings), off until switched on; null where its pages cannot be written (not paired, or a
+   * device that cannot). @since 3.0
+   */
+  writes(device: string): Promise<boolean | null>;
+  /** That switch set; throws, in words, where it cannot be (not paired). @since 3.0 */
+  setWrites(device: string, on: boolean): Promise<void>;
   /** A device opened with the person's pairing, once for every workspace; null where it is not paired. */
   connection(device: string): Promise<DeviceConnection | null>;
   /** Be told when a paired device says it changed (a tablet synced). Returns how to stop. */

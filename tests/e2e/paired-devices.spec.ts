@@ -660,7 +660,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
 
 test('highlighting a PDF’s words from the Devices view (0252, step 4): the words selected highlighted on the tablet, erased again, Undo', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
   expect((await writes(true)).ok).toBe(true);
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
@@ -720,7 +720,7 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
 
 test('a linked notebook both ways (0252, step 5): typed in here once its pages may be written, sent to the tablet, what is typed there coming in beside it', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
   expect((await writes(true)).ok).toBe(true);
   const real = DRAWN.get('drawn-nb')!;
   const paragraphs = async () => (await remarkableOpened.pages!.read(real)).pages[0]!.text!.paragraphs.map((p) => p.text);

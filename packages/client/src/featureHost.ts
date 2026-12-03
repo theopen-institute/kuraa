@@ -23,7 +23,7 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, CREDENTIALS_CHANGED } from './workspaceFiles.js';
+import { FEATURE_TOLD } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -122,6 +122,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const known = ref(false);
   const hidden = ref(loadHiddenFeatures());
   const messages = new FeatureMessages();
+  // What a feature's person part tells its client halves in every page (0298, PersonContext.tell: a device synced),
+  // through the change feed, a document open or not.
+  window.addEventListener(FEATURE_TOLD, (e) => {
+    const { feature, message } = (e as CustomEvent<{ feature: string; message: Json }>).detail;
+    messages.emit(feature, message, null);
+  });
   let asked = 0;
   /** Asking again after the host did not answer (0189): how long until then, and the timer. */
   let retryMs = 0;
@@ -251,84 +257,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
       onSession: (fn) => {
         codeListeners.add(fn);
         return () => codeListeners.delete(fn);
-      },
-    },
-    // The person's reference libraries (0177, step 2), through the host, with their own key.
-    references: {
-      sources: async () => {
-        const r = await api.value.references();
-        return r.sources.map((s) => ({
-          id: s.id,
-          label: s.label,
-          account: s.account?.name ?? null,
-          libraries: (s.account?.libraries ?? []).filter((l) => l.on).map((l) => ({ id: l.id, name: l.name, size: l.copy?.size ?? 0, updated: l.copy?.updated ?? null })),
-        }));
-      },
-      collections: (source, library) => api.value.referenceCollections(source, library),
-      items: (source, library, q) => api.value.referenceItems(source, library, q),
-      item: (id) => api.value.referenceItem(id),
-      cited: async () => (await api.value.citedReferences()).cited,
-      updateCited: async (entries) => (await api.value.updateCitedReferences(entries, o.person())).updated,
-      citeInDocument: (id) => citeInOpenDocument(id),
-      // Where no document is open to quote in (the PDF shown in its place), the last one written in, opened beside it (0215).
-      quoteInDocument: async (q) => {
-        if (await quoteInOpenDocument(q)) return true;
-        const doc = lastClosedForQuoting();
-        if (!doc) return false;
-        o.openFile(doc, undefined, { in: 'beside' });
-        for (let tries = 0; tries < 50; tries++) {
-          await new Promise((r) => setTimeout(r, 100));
-          if (await quoteInOpenDocument(q)) return true;
-        }
-        return false;
-      },
-      notes: (item) => api.value.referenceNotes(item),
-      libraryNotes: (source, library) => api.value.referenceLibraryNotes(source, library),
-      file: (item, key, opts) => api.value.referenceFile(item, key, opts),
-      note: (id) => api.value.referenceNote(id),
-      copyNote: (id, folder) => api.value.copyReferenceNote(id, folder ?? '', o.person()),
-      newNote: (item, path) => api.value.newReferenceNote(item, path, o.person()),
-      startNote: (item) => api.value.startReferenceNote(item),
-      linkNote: (id, folder) => api.value.linkReferenceNote(id, folder ?? '', o.person()),
-      links: (now) => api.value.referenceLinks(now),
-      unlink: (path) => api.value.unlinkReferenceNote(path, o.person()),
-      takeOver: (path) => api.value.takeOverReferenceLink(path, o.person()),
-      editNote: (id) => api.value.editReferenceNote(id),
-      saveNote: (id, text, base, version) => api.value.saveReferenceNote(id, text, base, version),
-      search: async (text) => {
-        const r = await api.value.searchReferences(text, null);
-        return { label: r.label ?? '', items: r.items };
-      },
-      noteKey: (item) => api.value.referenceNoteKey(item),
-      linkDocument: (id, path) => api.value.linkDocumentToNote(id, path, o.person()),
-      onChange: (fn) => {
-        window.addEventListener(CREDENTIALS_CHANGED, fn);
-        return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);
-      },
-    },
-    // The person's paired devices (0181), through the host, with their own pairing.
-    devices: {
-      list: async () => {
-        const r = await api.value.pairedDevices();
-        return r.devices.filter((d) => d.account && d.send).map((d) => ({ id: d.id, label: d.label, formats: d.send!.formats }));
-      },
-      send: (device, path, comments) => api.value.sendToDevice(device, path, comments),
-      marks: (path, fresh) => api.value.deviceMarks(path, fresh),
-      captures: async () => (await api.value.deviceCaptures()).captures,
-      take: (device, id, folder) => api.value.takeCapture(device, id, folder, o.person()),
-      link: (device, id, folder) => api.value.linkCapture(device, id, folder, o.person()),
-      overview: async (fresh) => (await api.value.deviceOverview(fresh)).devices,
-      library: (device) => api.value.deviceLibrary(device),
-      open: (device, id, opts) => api.value.deviceDocument(device, id, opts),
-      pages: (device, id, opts) => api.value.devicePages(device, id, opts),
-      edit: (device, id, edits) => api.value.editDevicePages(device, id, edits),
-      onMarks: (fn) => {
-        window.addEventListener(DEVICE_MARKS_CHANGED, fn);
-        return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);
-      },
-      onChange: (fn) => {
-        window.addEventListener(CREDENTIALS_CHANGED, fn);
-        return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);
       },
     },
     tools: {

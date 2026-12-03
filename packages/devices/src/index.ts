@@ -29,7 +29,7 @@
 import { LINKED_DOCUMENTS_SERVICE, companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
-import { pdfLinksPart } from './pdf-link-part.js';
+import { devicesPart } from './person-part.js';
 import { nameable, notebooks } from './notebooks.js';
 
 /** What is said where nobody's devices can be reached here. */
@@ -110,7 +110,7 @@ export const devicesFeature = defineFeature({
   // notebook's document and drawings made again as it changes. Their reference libraries, for their PDFs linked to a
   // library's (0251), in the part that is theirs (0298).
   uses: [DEVICES_SERVICE, REFERENCES_SERVICE, LINKED_DOCUMENTS_SERVICE, 'workspace.edit'],
-  person: pdfLinksPart,
+  person: devicesPart,
   open(ctx) {
     const devices = () => ctx.service<DevicesService>(DEVICES_SERVICE);
     const marks = new SentMarks(devices);

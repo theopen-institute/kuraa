@@ -1,6 +1,7 @@
 // Run outputs shared between devices (0058): published as a signed commit of the
-// device's own ref, outside the branches; fetched, checked and taken by the
-// others; cleared everywhere from anywhere. Two repositories, real git, no network.
+// device's own ref on the `code` shelf of its device data (0318), outside the
+// branches; fetched, checked and taken by the others; cleared everywhere from
+// anywhere. Two repositories, real git, no network.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -10,8 +11,8 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { RunRecord } from '@kuraa/session/model';
 import { commitSigner } from '../src/signing.js';
-import { MAX_LIVE_BYTES, MAX_SHARED_BYTES, OUTPUTS, SharedOutputs, fetchedFrom, outputsRefspec, readRun, type SharedOutputsDeps } from '../src/peers/outputs.js';
-import type { OutputsFrame } from '../src/peers/link.js';
+import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '../src/peers/outputs.js';
+import { DATA, DeviceData, dataRefspec, fetchedFrom, type DeviceDataDeps, type LiveFrame } from '../src/peers/deviceData.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -22,6 +23,8 @@ afterEach(() => {
 
 const PLOT = randomBytes(2048).toString('base64');
 const DOC = 'reports/analysis.Rmd';
+/** Where a device's outputs are, here. */
+const OUTPUTS = `${DATA}${OUTPUTS_SHELF}/`;
 
 function run(id: string, code: string, extra: Partial<RunRecord> = {}): RunRecord {
   return {
@@ -41,7 +44,8 @@ interface Device {
   changes: { path: string; added: RunRecord[]; removed: string[] }[];
   announced: number;
   /** What it sent as it happened (0062), and to whom: devices with `path` open, or (null) every one. */
-  sent: { frame: OutputsFrame; path: string | null }[];
+  sent: { frame: LiveFrame; path: string | null }[];
+  data: DeviceData;
   out: SharedOutputs;
   members: { key: string; name: string }[];
 }
@@ -55,21 +59,28 @@ function device(name: string): Device {
   return d;
 }
 
-/** Each device knows the others as members, signing with their keys. */
-function connect(...devices: Device[]): void {
-  connectWith({}, ...devices);
+/** Each device knows the others as members, signing with their keys; each one's outputs started. */
+function connect(...devices: Device[]): Promise<void> {
+  return connectWith({}, ...devices);
 }
 
-function connectWith(opts: Partial<SharedOutputsDeps>, ...devices: Device[]): void {
+async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial<SharedOutputsDeps> }, ...devices: Device[]): Promise<void> {
   for (const d of devices) {
     d.members = devices.filter((o) => o !== d).map((o) => ({ key: o.key, name: o === devices[0] ? 'ada-laptop' : `device-${o.key.slice(0, 4)}` }));
-    d.out = new SharedOutputs({
+    d.data = new DeviceData({
       git: ProgramRepository.at(d.dir),
       myKey: d.key,
-      stateDir: join(d.dir, '.git', 'kuraa'),
       signing: async () => d.signing,
       members: async () => d.members,
       signerOf: async (key) => devices.find((o) => o.key === key)?.signing.publicKey.toString('hex') ?? null,
+      announce: () => d.announced++,
+      live: (_shelf, frame, path) => d.sent.push({ frame, path }),
+      log: () => undefined,
+      ...opts.data,
+    });
+    d.out = new SharedOutputs({
+      shelf: d.data.shelf(OUTPUTS_SHELF, { maxBytes: MAX_OUTPUTS_BYTES }),
+      stateDir: join(d.dir, '.git', 'kuraa'),
       cached: async () => d.cache,
       forget: async (ids) => {
         const out: { path: string; ids: string[] }[] = [];
@@ -81,14 +92,22 @@ function connectWith(opts: Partial<SharedOutputsDeps>, ...devices: Device[]): vo
         return out;
       },
       changed: (path, added, removed) => d.changes.push({ path, added, removed }),
-      announce: () => d.announced++,
-      live: (frame, path) => d.sent.push({ frame, path }),
       log: () => undefined,
       publishMs: 60_000,
-      ...opts,
+      ...opts.out,
     });
+    await d.out.start();
   }
 }
+
+/** `to` takes the outputs it fetched from `remote` (key `from`), as peers does, once its outputs have read them. */
+async function adopt(to: Device, remote: string, from: string): Promise<void> {
+  await to.data.adopt(remote, from);
+  await to.out.settled();
+}
+
+/** Whether `to` lacks `from`'s outputs at `oid`. */
+const lacks = (to: Device, from: Device, oid: string) => to.data.lacks({ [`${OUTPUTS_SHELF}/${from.key}`]: oid });
 
 /** What `from` sent as it happened, taken by `to` (as over the link: the link says who sent it), and forgotten. */
 async function deliver(from: Device, to: Device): Promise<void> {
@@ -97,13 +116,13 @@ async function deliver(from: Device, to: Device): Promise<void> {
 
 /** `to` fetches `from`'s outputs refs, as peers do (node.ts), under the remote name `as`. */
 function fetchInto(to: Device, from: Device, as = 'peer'): void {
-  git(to.dir, 'fetch', '-q', '--prune', '--no-write-fetch-head', from.dir, outputsRefspec(as));
+  git(to.dir, 'fetch', '-q', '--prune', '--no-write-fetch-head', from.dir, dataRefspec(as));
 }
 
 describe('shared run outputs', () => {
   it('publish a device’s cache as a signed commit with no parent, outside the branches, one blob per plot', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     const image = { type: 'image' as const, mime: 'image/png', data: PLOT, width: 400, height: 300 };
     a.cache = [{ path: DOC, runs: [run('r1', 'x', { outputs: [image] }), run('r2', 'y', { outputs: [{ type: 'text', text: 'y' }, image] })] }];
     const oid = await a.out.publishNow();
@@ -131,34 +150,33 @@ describe('shared run outputs', () => {
 
   it('let another device fetch and take them, shown with the device they ran on and their plots, and tell who has the document open', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     a.cache = [{ path: DOC, runs: [run('r1', 'x', { outputs: [{ type: 'text', text: 'hi' }, { type: 'image', mime: 'image/png', data: PLOT, width: 4, height: 3 }] })] }];
     const oid = (await a.out.publishNow())!;
-    await b.out.start();
-    expect(await b.out.lacks({ [a.key]: oid })).toBe(true);
+    expect(await lacks(b, a, oid)).toBe(true);
     fetchInto(b, a);
-    expect(await b.out.lacks({ [a.key]: oid })).toBe(false); // fetched: the commit is here
-    await b.out.adopt('peer', a.key);
+    expect(await lacks(b, a, oid)).toBe(false); // fetched: the commit is here
+    await adopt(b, 'peer', a.key);
     expect(git(b.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).toBe(oid);
     const runs = await b.out.runs(DOC);
     expect(runs).toEqual([{ ...a.cache[0]!.runs[0], device: 'ada-laptop' }]);
     expect(b.changes).toEqual([{ path: DOC, added: runs, removed: [] }]);
     expect(await b.out.runs('other.Rmd')).toEqual([]);
     // Taking the same again changes nothing.
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     expect(b.changes).toHaveLength(1);
   });
 
   it('pass on a device’s outputs through another, keeping only the newest, and only if signed by that device', async () => {
     const [a, b, c] = [device('a'), device('b'), device('c')];
-    connect(a, b, c);
+    await connect(a, b, c);
     a.cache = [{ path: DOC, runs: [run('r1', 'x')] }];
     const first = (await a.out.publishNow())!;
     fetchInto(b, a, 'ada');
-    await b.out.adopt('ada', a.key);
+    await adopt(b, 'ada', a.key);
     // C hears of A's outputs from B: signed by A, so taken.
     fetchInto(c, b, 'bee');
-    await c.out.adopt('bee', b.key);
+    await adopt(c, 'bee', b.key);
     expect((await c.out.runs(DOC)).map((r) => r.id)).toEqual(['r1']);
 
     // A publishes again, a second later; C takes it from A directly, then B passes on the older one: kept out.
@@ -166,9 +184,9 @@ describe('shared run outputs', () => {
     a.cache[0]!.runs = [run('r2', 'x2')];
     const second = (await a.out.publishNow())!;
     fetchInto(c, a, 'ada');
-    await c.out.adopt('ada', a.key);
+    await adopt(c, 'ada', a.key);
     fetchInto(c, b, 'bee');
-    await c.out.adopt('bee', b.key);
+    await adopt(c, 'bee', b.key);
     expect(git(c.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).toBe(second);
     expect((await c.out.runs(DOC)).map((r) => r.id)).toEqual(['r2']);
     expect(first).not.toBe(second);
@@ -176,22 +194,20 @@ describe('shared run outputs', () => {
     // B makes outputs of its own, and passes them on as if they were A's: not signed by A, not taken.
     b.cache = [{ path: DOC, runs: [run('forged', 'x')] }];
     const bees = (await b.out.publishNow())!;
-    git(b.dir, 'update-ref', `${fetchedFrom('ada')}${a.key}`, bees);
+    git(b.dir, 'update-ref', `${fetchedFrom('ada')}${OUTPUTS_SHELF}/${a.key}`, bees);
     git(c.dir, 'fetch', '-q', '--no-write-fetch-head', b.dir, `+${fetchedFrom('ada')}*:${fetchedFrom('bee')}*`);
-    await c.out.adopt('bee', b.key);
+    await adopt(c, 'bee', b.key);
     expect(git(c.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).toBe(second);
     expect((await c.out.runs(DOC)).map((r) => r.id)).toEqual(['r2']);
   });
 
   it('clear another device’s output everywhere: hidden here at once, and forgotten by the device that made it', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     a.cache = [{ path: DOC, runs: [run('r1', 'x'), run('r2', 'y', { chunk: { label: null, index: 1, codeHash: 'y' } })] }];
     await a.out.publishNow();
-    await a.out.start();
-    await b.out.start();
     fetchInto(b, a);
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     // Cleared on B: gone from what B shows, and said in B's outputs.
     expect(await b.out.hide(DOC, { label: null, index: 0, codeHash: 'x' })).toEqual(['r1']);
     expect((await b.out.runs(DOC)).map((r) => r.id)).toEqual(['r2']);
@@ -200,7 +216,7 @@ describe('shared run outputs', () => {
     expect(JSON.parse(git(b.dir, 'cat-file', 'blob', `${bees}:hidden.json`))).toEqual({ ids: ['r1'] });
     // A takes B's outputs, and forgets the run B's person cleared: whoever has the document open there is told.
     fetchInto(a, b);
-    await a.out.adopt('peer', b.key);
+    await adopt(a, 'peer', b.key);
     expect(a.cache[0]!.runs.map((r) => r.id)).toEqual(['r2']);
     expect(a.changes).toContainEqual({ path: DOC, added: [], removed: ['r1'] });
     // Clearing a whole document hides every run of it another device made.
@@ -210,14 +226,14 @@ describe('shared run outputs', () => {
 
   it('drop the outputs of a device no longer in the workspace', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     a.cache = [{ path: DOC, runs: [run('r1', 'x')] }];
     await a.out.publishNow();
     fetchInto(b, a);
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     b.members = [];
-    await b.out.adopt('peer', a.key);
-    expect(git(b.dir, 'for-each-ref', OUTPUTS)).toBe('');
+    await adopt(b, 'peer', a.key);
+    expect(git(b.dir, 'for-each-ref', DATA)).toBe('');
     expect(await b.out.runs(DOC)).toEqual([]);
     expect(b.changes.at(-1)).toEqual({ path: DOC, added: [], removed: ['r1'] });
   });
@@ -231,7 +247,7 @@ describe('shared run outputs', () => {
 
   it('publish the newest runs first, up to a limit', async () => {
     const [a] = [device('a')];
-    connect(a);
+    await connect(a);
     const big = Buffer.alloc(Math.floor(MAX_SHARED_BYTES * 0.6)).toString('base64').slice(0, Math.floor(MAX_SHARED_BYTES * 0.6));
     a.cache = [{
       path: DOC, runs: [
@@ -250,7 +266,7 @@ describe('run outputs as they happen (0062)', () => {
 
   it('send a run as it goes, its plots as bytes, to the devices with its document open; shown there at once, with the device it runs on', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     const queued = run('r1', 'x', { state: 'queued', outputs: [], finishedAt: null, ms: null });
     a.out.ran(queued);
     a.out.ran({ ...queued, state: 'running' });
@@ -275,7 +291,7 @@ describe('run outputs as they happen (0062)', () => {
 
   it('keep what came as it happened until a commit of that device holds it, then show it once', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     const r1 = run('r1', 'x', { outputs: [image], finishedAt: new Date().toISOString() });
     a.out.ran(r1);
     await deliver(a, b);
@@ -284,7 +300,7 @@ describe('run outputs as they happen (0062)', () => {
     a.cache = [{ path: DOC, runs: [r1] }];
     await a.out.publishNow();
     fetchInto(b, a);
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     expect(b.changes).toHaveLength(1);
     expect(await b.out.runs(DOC)).toEqual([{ ...r1, device: 'ada-laptop' }]);
     // A run that finished just after the commit was made, and came as it happened, stays until the next.
@@ -296,24 +312,24 @@ describe('run outputs as they happen (0062)', () => {
 
   it('let go of a run that came as it happened once a later commit shows it gone there', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     a.out.ran(run('old', 'x', { finishedAt: '2026-11-01T00:00:00.000Z' }));
     await deliver(a, b);
     a.cache = [{ path: DOC, runs: [run('other', 'y')] }];
     await a.out.publishNow();
     fetchInto(b, a);
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     expect((await b.out.runs(DOC)).map((r) => r.id)).toEqual(['other']);
     expect(b.changes.at(-1)).toMatchObject({ removed: ['old'] });
   });
 
   it('clear at once on the devices connected: a device’s own runs (gone), and another’s (hidden, and forgotten by the one that made it)', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     a.cache = [{ path: DOC, runs: [run('r1', 'x'), run('r2', 'y', { chunk: { label: null, index: 1, codeHash: 'y' } })] }];
     await a.out.publishNow();
     fetchInto(b, a);
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     // A's person clears r1 there: B stops showing it at once, though A's commit still holds it.
     a.out.cleared(['r1']);
     expect(a.sent.at(-1)!.path).toBeNull();
@@ -323,7 +339,6 @@ describe('run outputs as they happen (0062)', () => {
     // B's person clears r2: A forgets it at once.
     expect(await b.out.hide(DOC, { label: null, index: 1, codeHash: 'y' })).toEqual(['r2']);
     expect(b.sent.at(-1)).toEqual({ frame: { meta: { op: 'hide', ids: ['r2'] }, data: [] }, path: null });
-    await a.out.start();
     await deliver(b, a);
     expect(a.cache[0]!.runs.map((r) => r.id)).toEqual(['r1']);
     expect(a.changes).toContainEqual({ path: DOC, added: [], removed: ['r2'] });
@@ -331,7 +346,7 @@ describe('run outputs as they happen (0062)', () => {
 
   it('stop showing a device’s runs under way once it goes, or once cancelled', async () => {
     const [a, b] = [device('a'), device('b')];
-    connect(a, b);
+    await connect(a, b);
     a.out.ran(run('r1', 'x', { state: 'running', outputs: [], finishedAt: null }));
     a.out.ran(run('r2', 'y', { state: 'queued', outputs: [], finishedAt: null }));
     await deliver(a, b);
@@ -345,7 +360,7 @@ describe('run outputs as they happen (0062)', () => {
 
   it('take runs only from a member, about its own, well formed; and send by git alone a run too large', async () => {
     const [a, b, stranger] = [device('a'), device('b'), device('s')];
-    connect(a, b);
+    await connect(a, b);
     // From a device not in the workspace: not taken.
     await b.out.receive(stranger.key, { meta: { op: 'run', run: run('x1', 'x') }, data: [] });
     // A plot it does not carry, or a state no run has: not taken.
@@ -362,7 +377,7 @@ describe('run outputs as they happen (0062)', () => {
   // number: 500 frames of 16 MiB from one member, some 8 GB, were all kept.
   it('keep no more of a device’s than it could publish, and no run larger than one is sent', async () => {
     const [a, b, c] = [device('a'), device('b'), device('c')];
-    connect(a, b, c);
+    await connect(a, b, c);
     // Larger than a device of this kuraa sends one: not taken.
     await b.out.receive(a.key, { meta: { op: 'run', run: run('huge', 'x', { outputs: [{ type: 'text', text: 'x'.repeat(MAX_LIVE_BYTES) }] }) }, data: [] });
     expect(await b.out.runs(DOC)).toEqual([]);
@@ -389,7 +404,7 @@ describe('run outputs as they happen (0062)', () => {
   it('take no outputs commit holding more than a device publishes, reading none of it, and not fetch it again', async () => {
     const [a, b] = [device('a'), device('b')];
     // Its signing key not said: taken from the device itself, as for one that has not said it (adopt).
-    connectWith({ signerOf: async () => null }, a, b);
+    await connectWith({ data: { signerOf: async () => null } }, a, b);
     const docDir = createHash('sha1').update(DOC).digest('hex');
     const index = join(a.dir, '.git', 'outputs-index');
     const env = { ...process.env, GIT_INDEX_FILE: index };
@@ -401,16 +416,15 @@ describe('run outputs as they happen (0062)', () => {
     const tree = execFileSync('git', ['write-tree'], { cwd: a.dir, encoding: 'utf8', env }).trim();
     const oid = execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.org', 'commit-tree', tree, '-m', 'Outputs'], { cwd: a.dir, encoding: 'utf8' }).trim();
     git(a.dir, 'update-ref', `${OUTPUTS}${a.key}`, oid);
-    await b.out.start();
     fetchInto(b, a);
-    await b.out.adopt('peer', a.key);
+    await adopt(b, 'peer', a.key);
     expect(await b.out.runs(DOC)).toEqual([]);
-    expect(await b.out.lacks({ [a.key]: oid })).toBe(false);
+    expect(await lacks(b, a, oid)).toBe(false);
   });
 
   it('publish soon after a first change, and then no sooner than a gap after the last', async () => {
     const [a] = [device('a')];
-    connectWith({ publishMs: 20, gapMs: 400 }, a);
+    await connectWith({ out: { publishMs: 20, gapMs: 400 } }, a);
     a.cache = [{ path: DOC, runs: [run('r1', 'x')] }];
     a.out.publish();
     // Waited for, not timed: on a busy computer (all the tests at once) a publish takes longer than on an idle one.

@@ -8,7 +8,7 @@ import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
-import { outputRefs } from './outputs.js';
+import { dataRefs } from './deviceData.js';
 import { recordKey, shortKey, type MemberRecord } from './records.js';
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
@@ -79,7 +79,7 @@ export interface GossipContext {
   refresh(): Promise<void>;
   retopic(): Promise<void>;
   heads(): Promise<Record<string, string>>;
-  helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; outputs: Record<string, string>; digest: string }): Promise<ControlMessage>;
+  helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string }): Promise<ControlMessage>;
   /** The members changed (NodeEvents.members). */
   members(): void;
 }
@@ -284,7 +284,7 @@ export class Gossip {
     const same = {
       heads: await this.ctx.heads(),
       spaces: await this.ctx.git().refs(SPACES),
-      outputs: await outputRefs(this.ctx.git()),
+      data: await dataRefs(this.ctx.git()),
       digest: digestOf(all),
     };
     for (const l of this.ctx.links().values()) {

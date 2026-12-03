@@ -3,16 +3,12 @@
 //
 // Outputs are never written into a document (0011), and each device caches the
 // latest run of each chunk in .git/kuraa/outputs. To let the other devices see
-// them, each device publishes its cache as a commit of its own ref,
-// `refs/kuraa/outputs/<device key>`: outside the branches (never checked out,
-// merged, pushed to backups or to the online copy), with no parent (each
-// publish replaces the last, so nothing piles up: git's cleanup takes what no
-// ref holds any more), and signed with the device's signing key, as its commits
-// are. Devices fetch each other's outputs refs, keep the newest of each
-// device's they hear of (directly or passed on by another), and show them
-// beside their own. A device writes only its own ref, so two never conflict.
+// them, each device publishes its cache on its shelf of the workspace's device
+// data (deviceData.ts, 0318: `refs/kuraa/data/code/<device key>`, signed, no
+// parent, the newest of each device's taken), and shows the others' beside its
+// own.
 //
-// The tree of an outputs commit:
+// The tree it publishes:
 //
 //   runs/<sha1 of the path>/<run id>.json   a finished run (RunRecord), images out of line
 //   images/<sha256 of the bytes>            a plot, as its bytes; one blob however many runs show it
@@ -24,7 +20,7 @@
 //
 // As they happen (0062): each run's changes (queued, running, finished,
 // cancelled), and clearing, also go at once to the devices connected to this
-// one, on the link's outputs channel (link.ts), to those with the document
+// one, on the link's data channel (link.ts), to those with the document
 // open for runs. The device that ran it is the one sending: the link proves
 // it. What comes this way is kept beside that device's outputs commit (its
 // live layer) until a commit of its holds it, and runs under way only until
@@ -34,19 +30,12 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { ChunkOutput, ChunkRef, RunRecord } from '@kuraa/session/server';
-import type { Repository } from '../repository.js';
-import type { KeyPair } from '../keys.js';
-import type { OutputsFrame } from './link.js';
+import type { LiveFrame, Published, Shelf } from './deviceData.js';
 import { renameOver } from '../files.js';
-import { signCommitObject, splitSignature, sshSigner } from '../signing.js';
 import { checkMadeFrom } from '../madefrom.js';
 
-/** Each device's outputs: `refs/kuraa/outputs/<device key>`. */
-export const OUTPUTS = 'refs/kuraa/outputs/';
-/** Where a fetch from a device puts the outputs refs it has, before they are checked and taken. */
-export const fetchedFrom = (remote: string) => `refs/kuraa/fetched/${remote}/`;
-/** The refspec that fetches them. */
-export const outputsRefspec = (remote: string) => `+${OUTPUTS}*:${fetchedFrom(remote)}*`;
+/** The shelf run outputs are kept on (deviceData.ts): the code component's. */
+export const OUTPUTS_SHELF = 'code';
 
 /** The most a device publishes, in bytes (runs and plots): the newest runs first, until it is reached. */
 export const MAX_SHARED_BYTES = 64 * 1024 * 1024;
@@ -73,13 +62,12 @@ const MAX_HIDDEN = 2000;
 /** The largest run read from another device, in bytes (without its plots). */
 const MAX_RUN_BYTES = 32 * 1024 * 1024;
 /**
- * The most a device's outputs commit may hold in all, in bytes: what it publishes (runs and plots, MAX_SHARED_BYTES),
- * and its hidden.json beside them (at most MAX_HIDDEN ids of 64 characters, some 130 KiB).
+ * The most a device's outputs may hold in all, in bytes: what it publishes (runs and plots, MAX_SHARED_BYTES), and its
+ * hidden.json beside them (at most MAX_HIDDEN ids of 64 characters, some 130 KiB). The shelf takes no more.
  */
-const MAX_COMMIT_BYTES = MAX_SHARED_BYTES + 1024 * 1024;
+export const MAX_OUTPUTS_BYTES = MAX_SHARED_BYTES + 1024 * 1024;
 
 const ID = /^[\w-]{1,64}$/;
-const KEY = /^[0-9a-f]{64}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const FINISHED = new Set(['done', 'failed', 'interrupted']);
 const PENDING = new Set(['queued', 'running']);
@@ -136,30 +124,16 @@ interface Prepared {
 }
 
 export interface SharedOutputsDeps {
-  git: Repository;
-  /** This device's key. */
-  myKey: string;
+  /** Where each device's are kept and shared (deviceData.ts). */
+  shelf: Shelf;
   /** Where the host keeps its state (.git/kuraa). */
   stateDir: string;
-  /** The key this device's commits are signed with. */
-  signing: () => Promise<KeyPair>;
-  /** The workspace's other devices: key and name. */
-  members: () => Promise<{ key: string; name: string }[]>;
-  /** The signing key a device says it signs with (hex), or null if it has not said. */
-  signerOf: (device: string) => Promise<string | null>;
   /** This device's cached runs, by document (Runner.cached). */
   cached: () => Promise<{ path: string; runs: RunRecord[] }[]>;
   /** Forget runs of this device another device's person cleared (Runner.forget). */
   forget: (ids: Set<string>) => Promise<{ path: string; ids: string[] }[]>;
   /** Runs others published, cleared, started or finished, for people with `path` open. */
   changed: (path: string, added: RunRecord[], removed: string[]) => void;
-  /** This device's outputs, or those it took from others, changed: tell the other devices. */
-  announce: () => void;
-  /**
-   * Send the connected devices something as it happens (0062): about a run of
-   * `path` (to those with it open), or, with null, to every one.
-   */
-  live?: (frame: OutputsFrame, path: string | null) => void;
   log: (m: string) => void;
   /** How long publishing waits for more changes after the first, in ms. */
   publishMs?: number;
@@ -171,25 +145,19 @@ export interface SharedOutputsDeps {
 
 export class SharedOutputs {
   private readonly devices = new Map<string, DeviceOutputs>();
-  /** Each member's outputs commit last judged and not taken for good (older, or not signed by it). */
-  private readonly passed = new Map<string, string>();
-  /** Each member's outputs commit fetched but not taken (it could not be read, or its ref moved meanwhile): fetched and judged again (lacks, 0071). */
-  private readonly failed = new Map<string, string>();
   private readonly live = new Map<string, Live>();
   private readonly prepared = new Map<string, Prepared>();
   private chain: Promise<unknown> = Promise.resolve();
   private timer: NodeJS.Timeout | undefined;
   private lastPublish = 0;
   private closed = false;
+  /** What the shelf tells, stopped as this closes. */
+  private readonly stops: (() => void)[] = [];
 
   constructor(private readonly d: SharedOutputsDeps) {}
 
   private get hiddenFile(): string {
     return join(this.d.stateDir, 'outputs-hidden.json');
-  }
-
-  private get ownRef(): string {
-    return `${OUTPUTS}${this.d.myKey}`;
   }
 
   /** One change at a time: publishing, taking a device's, clearing. */
@@ -204,28 +172,35 @@ export class SharedOutputs {
     if (this.d.timings ?? !!process.env.KURAA_TIMINGS) this.d.log(`outputs timing: ${m}`);
   }
 
-  /** Read the outputs taken from other devices so far, and publish this device's. */
+  /** Read the outputs taken from other devices so far, follow what the shelf takes and is sent, and publish this device's. */
   async start(): Promise<void> {
+    const shelf = this.d.shelf;
     await this.serial(async () => {
       await this.ownHidden();
-      for (const [key, oid] of Object.entries(await this.refs())) {
-        if (key === this.d.myKey) continue;
-        const read = await this.read(key, oid).catch(() => null);
-        if (read) this.devices.set(key, read);
+      for (const p of await shelf.others()) {
+        const read = await this.read(p).catch(() => null);
+        if (read) this.devices.set(p.key, read);
       }
     });
+    this.stops.push(
+      shelf.onTaken((p) => void this.serial(() => this.take(p)).catch((e: Error) => this.d.log(`outputs: could not take a device’s: ${e.message}`))),
+      shelf.onGone((key) => void this.serial(() => this.gone(key))),
+      shelf.onMessage((from, frame) => void this.receive(from, frame)),
+      shelf.onDisconnected((key) => this.disconnected(key)),
+    );
     this.publish();
+  }
+
+  /** Once every change asked of it so far is done: what the shelf took, among them (it does not wait for them). */
+  settled(): Promise<void> {
+    return this.serial(async () => undefined);
   }
 
   close(): void {
     this.closed = true;
     clearTimeout(this.timer);
     this.timer = undefined;
-  }
-
-  /** Every outputs ref here: this device's, and the others' it took. */
-  refs(): Promise<Record<string, string>> {
-    return outputRefs(this.d.git);
+    for (const stop of this.stops.splice(0)) stop();
   }
 
   // ---------------------------------------------------------------------------
@@ -272,15 +247,14 @@ export class SharedOutputs {
 
   private async publishOnce(): Promise<string | null> {
     const started = Date.now();
-    const git = this.d.git;
-    const before = await git.resolve(this.ownRef);
+    const before = await this.d.shelf.mine();
     const runs = (await this.d.cached()).flatMap((c) => c.runs.filter((r) => r.path === c.path && FINISHED.has(r.state) && ID.test(r.id)));
     const hidden = await this.ownHidden();
     if (!before && !runs.length && !hidden.length) return null;
 
     // What the last publish has already written, to name instead of writing again.
     const had = new Map<string, string>();
-    if (before) for (const e of await this.list(before)) had.set(e.path, e.oid);
+    if (before) for (const e of before.files) had.set(e.path, e.oid);
 
     const files: { path: string; content?: Buffer; oid?: string }[] = [];
     const images = new Set<string>();
@@ -307,23 +281,12 @@ export class SharedOutputs {
     for (const id of this.prepared.keys()) if (!ids.has(id)) this.prepared.delete(id);
     if (hidden.length) files.push({ path: 'hidden.json', content: Buffer.from(JSON.stringify({ ids: hidden })) });
 
-    // Dated after the last this device published, whatever its clock says now (0071): the others take the newest by date.
-    const last = before ? (await this.readCommit(before))?.at ?? 0 : 0;
-    const made = await this.commit(files, Math.max(Math.floor(Date.now() / 1000), last + 1));
-    if (before && (await git.treeAt(made)) === (await git.treeAt(before))) return null;
-    const raw = await git.rawCommit(made);
-    if (!raw) throw new Error(`git has no commit ${made}`);
-    const signed = await git.writeRawCommit(signCommitObject(raw, await this.d.signing()));
-    await git.setRef(this.ownRef, signed, { expect: before });
-    this.d.announce();
+    // Signed, dated after the last, and told to the others: the shelf's (deviceData.ts).
+    const signed = await this.d.shelf.publish(files);
+    if (!signed) return null;
     const newest = Math.max(0, ...runs.map((r) => Date.parse(r.finishedAt ?? r.queuedAt) || 0));
     this.timing(`published ${runs.length} runs in ${Date.now() - started} ms, ${Date.now() - newest} ms after the newest finished`);
     return signed;
-  }
-
-  /** A commit of these files and nothing else, with no parent (one write, however many files). */
-  private commit(files: { path: string; content?: Buffer; oid?: string }[], at = Math.floor(Date.now() / 1000)): Promise<string> {
-    return this.d.git.writeSnapshot(files, { message: 'Run outputs\n', committer: 'kuraa <>', time: at });
   }
 
   // ---------------------------------------------------------------------------
@@ -331,15 +294,14 @@ export class SharedOutputs {
 
   /** A run of this device's changed (queued, running, finished, cancelled): tell the devices with its document open. */
   ran(run: RunRecord): void {
-    if (this.closed || !this.d.live || !ID.test(run.id) || !LIVE_STATES.has(run.state)) return;
+    if (this.closed || !ID.test(run.id) || !LIVE_STATES.has(run.state)) return;
     const frame = liveRun(run);
-    if (frame) this.d.live(frame, run.path);
-    else this.timing(`run ${run.id} too large to send as it happened; it goes by git`);
+    if (!frame || !this.d.shelf.send(frame, run.path)) this.timing(`run ${run.id} too large to send as it happened; it goes by git`);
   }
 
   /** This device's people cleared these runs of its own: the others stop showing them at once. */
   cleared(ids: string[]): void {
-    if (ids.length && this.d.live) this.d.live({ meta: { op: 'gone', ids }, data: [] }, null);
+    if (ids.length) this.d.shelf.send({ meta: { op: 'gone', ids }, data: [] }, null);
   }
 
   // ---------------------------------------------------------------------------
@@ -361,14 +323,13 @@ export class SharedOutputs {
     return n;
   }
 
-  /** Something a connected device sent as it happened, about its own runs: the link proves which device. */
-  receive(from: string, frame: OutputsFrame): Promise<void> {
+  /** Something a connected device sent as it happened, about its own runs: the link proves which device, the shelf that it is a member. */
+  receive(from: string, frame: LiveFrame): Promise<void> {
     return this.serial(() => this.receiveNow(from, frame)).catch((e: Error) => this.d.log(`outputs: could not use what a device sent: ${e.message}`));
   }
 
-  private async receiveNow(from: string, { meta, data }: OutputsFrame): Promise<void> {
-    if (from === this.d.myKey || !KEY.test(from)) return;
-    const members = new Map((await this.d.members()).map((m) => [m.key, m.name]));
+  private async receiveNow(from: string, { meta, data }: LiveFrame): Promise<void> {
+    const members = new Map((await this.d.shelf.members()).map((m) => [m.key, m.name]));
     if (!members.has(from)) return;
     // No larger than a device of this kuraa sends one (liveRun): a larger one was not checked by its sender, and
     // could be any size the connection carries (0225: 500 runs of 16 MiB kept).
@@ -445,7 +406,7 @@ export class SharedOutputs {
 
   /** Other devices' runs of a document under way, each saying which device. */
   async pending(path: string): Promise<RunRecord[]> {
-    const names = new Map((await this.d.members()).map((m) => [m.key, m.name]));
+    const names = new Map((await this.d.shelf.members()).map((m) => [m.key, m.name]));
     const out: RunRecord[] = [];
     for (const [key, live] of this.live) for (const r of live.pending.values()) if (r.path === path) out.push({ ...r, device: names.get(key) ?? key.slice(0, 8) });
     return out;
@@ -464,97 +425,32 @@ export class SharedOutputs {
   }
 
   // ---------------------------------------------------------------------------
-  // Taking other devices' commits
+  // Taking other devices' (the shelf took them: signed by the device, the newest, no larger than it may hold)
 
-  /**
-   * Whether fetching from a device that says it has these outputs refs would
-   * bring any this device lacks: a commit it does not have, of a member's.
-   */
-  async lacks(theirs: Record<string, string> | null): Promise<boolean> {
-    if (!theirs) return false;
-    const members = new Set((await this.d.members()).map((m) => m.key));
-    const unknown = Object.entries(theirs).filter(([key, oid]) => key !== this.d.myKey && members.has(key) && this.devices.get(key)?.oid !== oid && this.passed.get(key) !== oid);
-    if (!unknown.length) return false;
-    // One fetched before but not taken then (it could not be read, say) is fetched and judged again (0071).
-    if (unknown.some(([key, oid]) => this.failed.get(key) === oid)) return true;
-    const types = await this.d.git.typesOf(unknown.map(([, oid]) => oid));
-    return [...types.values()].some((t) => t === null);
-  }
-
-  /**
-   * Take the outputs refs just fetched from a device (`remote`, key `from`): of
-   * each member's, the newest, if signed with that member's signing key (or, if
-   * it has not said which, fetched from that member itself). People with a
-   * document open see what changed.
-   */
-  adopt(remote: string, from: string): Promise<void> {
-    return this.serial(() => this.adoptNow(remote, from));
-  }
-
-  private async adoptNow(remote: string, from: string): Promise<void> {
+  /** A device's outputs the shelf took: shown, what came as it happened that they hold let go of. */
+  private async take(p: Published): Promise<void> {
     const started = Date.now();
-    const git = this.d.git;
-    const prefix = fetchedFrom(remote);
-    const fetched = await git.refs(prefix);
-    const members = new Map((await this.d.members()).map((m) => [m.key, m.name]));
     const before = this.visible();
-    let changed = false;
-    for (const { name: ref, oid } of fetched) {
-      const key = ref.slice(prefix.length);
-      if (key === this.d.myKey || !members.has(key)) continue;
-      const now = this.devices.get(key);
-      if (now?.oid === oid) continue;
-      const commit = await this.readCommit(oid);
-      if (!commit) continue;
-      const signer = await this.d.signerOf(key);
-      if (signer ? commit.signer !== signer : key !== from) {
-        if (this.passed.get(key) !== oid) this.d.log(`outputs: ${remote} passed on outputs of ${members.get(key)} not signed by it; not taken`);
-        this.passed.set(key, oid);
-        continue;
-      }
-      if (now && (commit.at < now.at || (commit.at === now.at && oid < now.oid))) {
-        this.passed.set(key, oid);
-        continue;
-      }
-      let large = false;
-      const read = await this.read(key, oid, commit.at, now).catch((e: Error) => {
-        large = e instanceof TooLarge;
-        if (!large || this.passed.get(key) !== oid) this.d.log(`outputs: could not read ${members.get(key)}’s: ${e.message}`);
-        return null;
-      });
-      // More than a device publishes: not taken for good, nor fetched again to be judged (failed).
-      if (large) {
-        this.passed.set(key, oid);
-        continue;
-      }
-      if (!read) {
-        this.failed.set(key, oid);
-        continue;
-      }
-      const moved = await git.setRef(`${OUTPUTS}${key}`, oid, { expect: now?.oid ?? null, mayFail: true });
-      if (!moved) {
-        this.failed.set(key, oid);
-        continue;
-      }
-      this.failed.delete(key);
-      this.devices.set(key, read);
-      this.reconcile(key, read);
-      changed = true;
-    }
-    // Devices no longer in the workspace: their outputs go.
-    for (const key of new Set([...this.devices.keys(), ...this.live.keys()])) {
-      if (members.has(key)) continue;
-      if (this.devices.delete(key)) await git.deleteRef(`${OUTPUTS}${key}`, { mayFail: true });
-      this.disconnected(key);
-      this.live.delete(key);
-      changed = true;
-    }
-    if (!changed) return;
+    const read = await this.read(p, this.devices.get(p.key)).catch((e: Error) => {
+      this.d.log(`outputs: could not read a device’s: ${e.message}`);
+      return null;
+    });
+    if (!read) return;
+    this.devices.set(p.key, read);
+    this.reconcile(p.key, read);
     const added = await this.tell(before);
     const newest = Math.max(0, ...added.map((r) => Date.parse(r.finishedAt ?? r.queuedAt) || 0));
-    if (newest) this.timing(`took ${remote}’s in ${Date.now() - started} ms, ${Date.now() - newest} ms after the newest finished there`);
+    if (newest) this.timing(`took a device’s in ${Date.now() - started} ms, ${Date.now() - newest} ms after the newest finished there`);
     await this.forgetHidden();
-    this.d.announce();
+  }
+
+  /** A device no longer in the workspace: its outputs go. */
+  private async gone(key: string): Promise<void> {
+    const before = this.visible();
+    this.devices.delete(key);
+    this.disconnected(key);
+    this.live.delete(key);
+    await this.tell(before);
   }
 
   /** This device's runs that another device's person cleared: forgotten here too (and so published no more). */
@@ -577,35 +473,17 @@ export class SharedOutputs {
     return all;
   }
 
-  private async readCommit(oid: string): Promise<{ at: number; signer: string | null } | null> {
-    const raw = await this.d.git.rawCommit(oid);
-    if (!raw) return null;
-    const at = Number(/^committer .* (\d+) [+-]\d{4}$/m.exec(raw.toString('utf8'))?.[1]);
-    if (!Number.isFinite(at)) return null;
-    const parts = splitSignature(raw);
-    return { at, signer: parts ? sshSigner(parts.payload, parts.armored) : null };
-  }
-
-  /** The files of a commit's tree: path and blob. */
-  private async list(oid: string): Promise<{ path: string; oid: string; size: number }[]> {
-    return (await this.d.git.list(oid, { recursive: true, sizes: true })).filter((e) => e.type === 'blob').map((e) => ({ oid: e.oid, size: e.size ?? 0, path: e.path }));
-  }
-
-  /** A device's outputs commit, read and checked; runs whose blobs `prev` (its last) had read are not read again. */
-  private async read(key: string, oid: string, at?: number, prev?: DeviceOutputs): Promise<DeviceOutputs> {
-    const when = at ?? (await this.readCommit(oid))?.at ?? 0;
-    const files = await this.list(oid);
+  /** A device's outputs, read and checked; runs whose blobs `prev` (its last) had read are not read again. */
+  private async read(p: Published, prev?: DeviceOutputs): Promise<DeviceOutputs> {
+    const { key, oid, at: when, files } = p;
     const images = new Map<string, string>();
     for (const f of files) {
       const sha = /^images\/([0-9a-f]{64})$/.exec(f.path)?.[1];
       if (sha && SHA256.test(sha)) images.set(sha, f.oid);
     }
-    // More than a device of this kuraa publishes (publishOnce): refused before any of it is read, as each run up to
-    // MAX_RUN_BYTES, any number of them, would be read at once, here and at every start (0225).
-    const total = files.reduce((n, f) => n + f.size, 0);
-    if (total > MAX_COMMIT_BYTES) throw new TooLarge(`its outputs commit holds ${Math.round(total / 1024 ** 2)} MiB, more than a device publishes`);
+    // No more than a device of this kuraa publishes (0225): the shelf took none larger (MAX_OUTPUTS_BYTES).
     const wanted = files.filter((f) => f.size <= MAX_RUN_BYTES && (f.path === 'hidden.json' || /^runs\/[0-9a-f]{40}\/[\w-]{1,64}\.json$/.test(f.path)));
-    const blobs = await readObjects(this.d.git, wanted.filter((f) => !prev?.byBlob.has(f.oid)).map((f) => f.oid));
+    const blobs = await this.d.shelf.read(wanted.filter((f) => !prev?.byBlob.has(f.oid)).map((f) => f.oid));
     const runs = new Map<string, RunRecord[]>();
     const byBlob = new Map<string, RunRecord>();
     let hidden = new Set<string>();
@@ -686,7 +564,7 @@ export class SharedOutputs {
   /** Runs as people see them: plots in line, and the device each ran on. */
   private async withImages(shown: Shown[]): Promise<RunRecord[]> {
     if (!shown.length) return [];
-    const names = new Map((await this.d.members()).map((m) => [m.key, m.name]));
+    const names = new Map((await this.d.shelf.members()).map((m) => [m.key, m.name]));
     const blobOf = (key: string, o: ChunkOutput) => (o.type === 'image' && 'blob' in o ? this.devices.get(key)?.images.get((o as StoredImage).blob) : undefined);
     const wanted = new Set<string>();
     for (const { run, key } of shown) {
@@ -695,7 +573,7 @@ export class SharedOutputs {
         if (blob) wanted.add(blob);
       }
     }
-    const blobs = await readObjects(this.d.git, [...wanted]);
+    const blobs = await this.d.shelf.read([...wanted]);
     return shown.map(({ run, key }) => {
       const outputs = run.outputs.map((o): ChunkOutput => {
         if (o.type !== 'image' || !('blob' in o)) return o;
@@ -725,7 +603,7 @@ export class SharedOutputs {
       await writeFile(tmp, JSON.stringify({ ids: own }));
       await renameOver(tmp, this.hiddenFile);
       this.ownHiddenNow = new Set(own);
-      this.d.live?.({ meta: { op: 'hide', ids }, data: [] }, null);
+      this.d.shelf.send({ meta: { op: 'hide', ids }, data: [] }, null);
       this.publish();
       return ids;
     });
@@ -746,7 +624,7 @@ export class SharedOutputs {
 }
 
 /** A run of this device's as sent as it happens: plots as bytes beside it, named by their sha256; null if it is too large. */
-export function liveRun(run: RunRecord): OutputsFrame | null {
+export function liveRun(run: RunRecord): LiveFrame | null {
   const data: Buffer[] = [];
   const seen = new Set<string>();
   let bytes = 0;
@@ -767,19 +645,6 @@ export function liveRun(run: RunRecord): OutputsFrame | null {
   return bytes > MAX_LIVE_BYTES ? null : { meta, data };
 }
 
-/** A device's outputs commit holding more than a device publishes (read): not taken. */
-class TooLarge extends Error {}
-
-/** The outputs refs a repository has: device key → commit. */
-export async function outputRefs(git: Repository): Promise<Record<string, string>> {
-  const refs: Record<string, string> = {};
-  for (const { name, oid } of await git.refs(OUTPUTS)) {
-    const key = name.slice(OUTPUTS.length);
-    if (KEY.test(key)) refs[key] = oid;
-  }
-  return refs;
-}
-
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 
 /** The id git gives a blob of these bytes (sha1, or sha256 in a repository that uses it: by the length of its ids). */
@@ -793,13 +658,6 @@ function trim(ids: Set<string>): void {
     if (ids.size <= MAX_HIDDEN) return;
     ids.delete(id);
   }
-}
-
-/** Objects by id, read with one git process: id → bytes (missing ones left out). */
-async function readObjects(git: Repository, oids: string[]): Promise<Map<string, Buffer>> {
-  const out = new Map<string, Buffer>();
-  for (const [oid, o] of await git.readMany(oids)) if (o) out.set(oid, o.data);
-  return out;
 }
 
 const isStr = (v: unknown): v is string => typeof v === 'string';

@@ -773,14 +773,14 @@ open: text, messages, warnings, errors, data frames as tables, and plots at the 
 runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in `.git/kuraa/`, never in the `.Rmd`.
 
 In a shared workspace, outputs reach the other devices too: each device publishes its latest
-outputs on a git ref of its own (`refs/kuraa/outputs/<device>`, not a branch, never merged, pushed
+outputs on a git ref of its own (`refs/kuraa/data/code/<device>`, the code component's shelf of the device's data, not a branch, never merged, pushed
 to backups or to a personal backup), and the others fetch it. Devices connected with the document
 open are also sent each run as it happens, so it shows there within moments, and a run under way
 on another device shows where ("Running on ada-laptop… 3 s"). An output from
 another device says where it ran ("Ada · on ada-laptop · 14:02"); the newest output of a chunk is
 shown, whichever device it came from, dimmed as usual if the code has changed since. Clearing an
 output clears it on every device ([decisions 0058](docs/decisions/0058-shared-outputs.md),
-[0062](docs/decisions/0062-outputs-as-they-happen.md)). `KURAA_TIMINGS=1` logs how long each step takes.
+[0062](docs/decisions/0062-outputs-as-they-happen.md), [0318](docs/decisions/0318-device-data.md)). `KURAA_TIMINGS=1` logs how long each step takes.
 
 Code runs through two kinds of component, which meet only through the contract in `@kuraa/run-kit`
 ([decision 0019](docs/decisions/0019-engine-and-environment-components.md)): **engines** are

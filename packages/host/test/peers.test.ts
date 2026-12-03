@@ -518,8 +518,8 @@ describe('run outputs between devices (0058)', () => {
     await until(() => told.some((m) => m.type === 'run' && m.run.id === id), 5000, 'Bo told of the run');
     // Its own ref on each device: not a branch, never checked out, and the working trees untouched.
     const adaKey = (await a.host.peers!.status()).device.key;
-    expect(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/outputs/')).toBe(`refs/kuraa/outputs/${adaKey}`);
-    expect(git(dirB, 'rev-parse', `refs/kuraa/outputs/${adaKey}`)).toBe(git(dirA, 'rev-parse', `refs/kuraa/outputs/${adaKey}`));
+    expect(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/data/code/')).toBe(`refs/kuraa/data/code/${adaKey}`);
+    expect(git(dirB, 'rev-parse', `refs/kuraa/data/code/${adaKey}`)).toBe(git(dirA, 'rev-parse', `refs/kuraa/data/code/${adaKey}`));
     expect(git(dirB, 'branch', '-a', '--format=%(refname)').split('\n').every((r) => r.startsWith('refs/heads/') || r.startsWith('refs/remotes/'))).toBe(true);
     expect(git(dirA, 'status', '--porcelain')).toBe('');
     expect(git(dirB, 'status', '--porcelain')).toBe('');
@@ -544,7 +544,7 @@ describe('run outputs between devices (0058)', () => {
     expect(told('done')!.run).toMatchObject({ device: expect.any(String), chunk: { label: 'birds' } });
     expect(told('done')!.run.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo gulls') });
     expect((await runsOn(b)).find((r) => r.id === id)).toMatchObject({ state: 'done' });
-    expect(git(dirA, 'for-each-ref', 'refs/kuraa/outputs/')).toBe('');
+    expect(git(dirA, 'for-each-ref', 'refs/kuraa/data/code/')).toBe('');
     // Cleared on Ada's device: gone from Bo's at once, with nothing published.
     expect((await api(a, '/api/runs/clear', { method: 'POST', body: JSON.stringify({ path: 'notes.md', chunk: told('done')!.run.chunk }) })).status).toBe(200);
     await until(() => bo.messages.some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
@@ -1390,7 +1390,7 @@ describe('what a device says to whoever connects', () => {
     const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
     expect(hello.workspace).toBe(ws);
     expect(hello.digest).toBe('');
-    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'outputs', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
     // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
     await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');

@@ -1,6 +1,6 @@
 // One connection to another device, split into channels (protomux): control
-// messages (JSON), rooms (their changes as bytes), run outputs as they happen
-// (outputs.ts, 0062), and git streams, any number at once. A channel's messages sent before the other end opens it wait there
+// messages (JSON), rooms (their changes as bytes), components' device data as it happens
+// (deviceData.ts, 0318: run outputs, 0062), and git streams, any number at once. A channel's messages sent before the other end opens it wait there
 // until it does (protomux), and both ends open both as they connect.
 // The connection itself is Hyperswarm's: encrypted (Noise), and the other end
 // proved it holds the key it claims (`remotePublicKey`).
@@ -10,7 +10,7 @@ import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { z } from 'zod';
-import { commit, hexKey, parsed } from './shapes.js';
+import { commit, parsed } from './shapes.js';
 
 /** What a channel's stream does, as its methods do it (ChannelStream). */
 interface ChannelParts {
@@ -129,12 +129,12 @@ const GIT = 'kuraa/git/1';
 const TUNNEL = 'kuraa/tunnel/1';
 const ROOMS = 'kuraa/rooms/1';
 /**
- * Run outputs as they happen (outputs.ts, 0062). Sent on only once the other
+ * Components' device data as it happens (deviceData.ts, 0318: run outputs, 0062). Sent on only once the other
  * end has opened it too: a device running an older kuraa never does, and
  * messages for a channel it never opens would wait there, holding the whole
  * connection up once enough of them did (protomux).
  */
-const OUTPUTS = 'kuraa/outputs/1';
+const DATA = 'kuraa/data/1';
 /** How much of a stream (git, a tunnel) may be sent and not yet taken by the reader at the other end, in bytes. */
 const GIT_WINDOW = 1024 * 1024;
 /** The most of a stream sent at once: so the other end, keeping to the window, never has more than a piece past it. */
@@ -143,8 +143,8 @@ const GIT_PIECE = 64 * 1024;
 const GIT_OVERRUN = 2 * GIT_WINDOW;
 /** The most streams (git, tunnels) the other end may have open on one link at once (0071): each runs a process, or holds a connection, here. */
 const MAX_STREAMS = 32;
-/** Run outputs carrying more than this, while the connection is backed up, are not sent: they come with the outputs ref later (0071). */
-const OUTPUTS_BACKED_UP_BYTES = 64 * 1024;
+/** Device data carrying more than this, while the connection is backed up, is not sent: it comes with the data ref later (0071). */
+const DATA_BACKED_UP_BYTES = 64 * 1024;
 /**
  * What may wait to be written to the other end while the connection is backed up, in bytes (messages, room changes,
  * run outputs; streams wait for it themselves): past this, it is not reading what it asks for, and the link is closed
@@ -173,11 +173,11 @@ const MAX_WAITING = 1024;
  */
 export interface TunnelAsk { to: string; from: string; also?: boolean }
 
-/** A message on the rooms or outputs channel: its fields as JSON, less those that are bytes, which follow as they are. */
+/** A message on the rooms or data channel: its fields as JSON, less those that are bytes, which follow as they are. */
 interface RoomFrame { meta: Record<string, unknown> & { bin?: string[] }; data: Buffer[] }
 
-/** A message about run outputs (outputs.ts, LiveMessage): its fields, and bytes (plots) beside them. */
-export interface OutputsFrame { meta: Record<string, unknown>; data: Buffer[] }
+/** A component's message as it happens (deviceData.ts): its fields, and bytes (a run's plots) beside them. */
+export interface DataFrame { meta: Record<string, unknown>; data: Buffer[] }
 
 /** An encoding that notes how many bytes the last message it encoded took (PeerLink, backlog). */
 function measured<T>(e: Encoding<T>): Encoding<T> & { last: number } {
@@ -277,8 +277,8 @@ export type ControlMessage =
       servesGit?: boolean;
       /** The tips of the spaces the receiving device's person may read (`<id>/<branch>` → commit), 0066. */
       spaces?: Record<string, string>;
-      /** The run outputs it has, its own and other members' (peers/outputs.ts): device key → commit. Only to a device it is paired with. */
-      outputs?: Record<string, string>;
+      /** The device data it has, its own and other members' (deviceData.ts): `<shelf>/<device key>` → commit. Only to a device it is paired with. */
+      data?: Record<string, string>;
       /** The key of the relay it offers members (relay.ts): only to a device it is paired with. */
       relay?: string;
       /** Its relay is on a public address (anyone can reach it): the best kind. */
@@ -314,7 +314,7 @@ export type ControlMessage =
   /** The answer to a joining device: what it needs to set itself up, and the records (the joining device checks who welcomed it by them). */
   | { type: 'welcome'; name: string; members: { key: string; name: string }[]; branch: string; records: unknown[]; /** The workspace's secret: the link does not carry it (0050). */ secret?: string }
   /** This device's branches changed, to these (name → commit): fetch them, unless this device has them already. */
-  | { type: 'refs'; heads?: Record<string, string>; outputs?: Record<string, string>; spaces?: Record<string, string> }
+  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string> }
   /** Signed membership records the other device lacks: just taken or made here, or asked for (want); `unheld`: policy operations asked for (ops) that it does not hold. */
   | { type: 'records'; records: unknown[]; unheld?: string[] }
   /** Asking for policy operations that commits it sent name (gate.ts): sent those it holds, and told of those it does not (records, unheld). */
@@ -333,22 +333,24 @@ export type ControlMessage =
   | { type: 'bye'; reason: string }
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }
-  /** Run outputs as they happen (outputs.ts, 0062): only on their own channel. */
-  | { type: 'outputs'; frame: OutputsFrame };
+  /** A component's device data as it happens (deviceData.ts): only on its own channel. */
+  | { type: 'data'; shelf: string; frame: DataFrame };
 
 /** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')
   && !name.endsWith('.lock') && !name.includes('//') && !name.includes('@{') && !/[\x00-\x20\x7f~^:?*[\\]/.test(name));
 const heads = z.record(refName, commit);
-const outputs = z.record(hexKey, commit);
+/** A shelf (its component's id) and a device's key. */
+const shelfKey = z.string().regex(/^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?\/[0-9a-f]{64}$/);
+const data = z.record(shelfKey, commit);
 /** More entries than any device has (each is checked, so counted first). */
 const tooMany = (v: unknown) => !!v && typeof v === 'object' && Object.keys(v).length > 10_000;
 
 /** Branches as a device says they are, checked: name → commit; null if they are not. */
 export const readHeads = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(heads, v));
 
-/** Run outputs as a device says it has them, checked: device key → commit; null if not said, or not so. */
-export const readOutputs = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(outputs, v));
+/** Device data as a device says it has it, checked: `<shelf>/<device key>` → commit; null if not said, or not so. */
+export const readData = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(data, v));
 
 export class PeerLink {
   readonly key: string;
@@ -357,8 +359,8 @@ export class PeerLink {
   private readonly send_: Message<unknown>;
   private readonly rooms: Channel;
   private readonly sendFrame: Message<RoomFrame>;
-  private readonly outputsChannel: Channel;
-  private readonly sendOutputsFrame: Message<RoomFrame>;
+  private readonly dataChannel: Channel;
+  private readonly sendDataFrame: Message<RoomFrame>;
   private readonly listeners = new Set<(m: ControlMessage) => void>();
   private gitHandler: ((service: string, protocol: string, stream: Duplex) => void) | null = null;
   private tunnelHandler: ((ask: TunnelAsk, stream: Duplex) => void) | null = null;
@@ -380,20 +382,20 @@ export class PeerLink {
   heads: Record<string, string> | null = null;
   /** The tips of its spaces this device's person may read, as it last said (0066). */
   spaces: Record<string, string> | null = null;
-  /** The run outputs it has, as it last said (device key → commit); null: not said. */
-  outputs: Record<string, string> | null = null;
+  /** The device data it has, as it last said (`<shelf>/<device key>` → commit); null: not said. */
+  data: Record<string, string> | null = null;
   /** How it stands, a server, as it last said (0121); null: not said. */
   health: ServerHealth | null = null;
   /** When the link was made: one never let in is closed after a while (node.ts). */
   readonly opened = Date.now();
   /** Streams the other end has open on this link now (git, tunnels): at most MAX_STREAMS. */
   private streams = 0;
-  /** The outputs channel is backed up: large frames wait for the outputs ref (sendOutputs). */
-  private outputsBacked = false;
+  /** The data channel is backed up: large frames wait for the data ref (sendData). */
+  private dataBacked = false;
   /** Sent while the connection was backed up and not yet written, in bytes: at most MAX_BACKLOG. */
   private backlog = 0;
   /** The encodings of what is sent, each saying how large its last message was (backlog). */
-  private readonly sizes = { control: measured(c.json), rooms: measured(roomFrame), outputs: measured(roomFrame) };
+  private readonly sizes = { control: measured(c.json), rooms: measured(roomFrame), data: measured(roomFrame) };
   /** Messages from the other end waiting to be taken (serve), and the last of them. */
   private waiting = 0;
   private inbox: Promise<void> = Promise.resolve();
@@ -407,24 +409,27 @@ export class PeerLink {
     this.control = this.mux.createChannel({ protocol: CONTROL, onclose: () => this.close(), ondrain: () => void (this.backlog = 0) })!;
     this.send_ = this.control.addMessage({
       encoding: this.sizes.control,
-      // Room and outputs messages come only on their own channels.
+      // Room and data messages come only on their own channels.
       onmessage: (m) => {
         const type = (m as ControlMessage | null)?.type;
-        if (type !== 'room' && type !== 'outputs') this.deliver(m as ControlMessage);
+        if (type !== 'room' && type !== 'data') this.deliver(m as ControlMessage);
       },
     });
     this.control.open();
     this.rooms = this.mux.createChannel({ protocol: ROOMS })!;
     this.sendFrame = this.rooms.addMessage({ encoding: this.sizes.rooms, onmessage: (f) => this.receiveFrame(f) });
     this.rooms.open();
-    this.outputsChannel = this.mux.createChannel({ protocol: OUTPUTS, ondrain: () => void (this.outputsBacked = false) })!;
-    this.sendOutputsFrame = this.outputsChannel.addMessage({
-      encoding: this.sizes.outputs,
+    this.dataChannel = this.mux.createChannel({ protocol: DATA, ondrain: () => void (this.dataBacked = false) })!;
+    this.sendDataFrame = this.dataChannel.addMessage({
+      encoding: this.sizes.data,
       onmessage: (f) => {
-        if (f.meta && typeof f.meta === 'object' && Array.isArray(f.data)) this.deliver({ type: 'outputs', frame: { meta: f.meta, data: f.data } });
+        const m = f.meta as { shelf?: unknown; frame?: unknown } | null;
+        if (m && typeof m.shelf === 'string' && m.frame && typeof m.frame === 'object' && !Array.isArray(m.frame) && Array.isArray(f.data)) {
+          this.deliver({ type: 'data', shelf: m.shelf, frame: { meta: m.frame as Record<string, unknown>, data: f.data } });
+        }
       },
     });
-    this.outputsChannel.open();
+    this.dataChannel.open();
     // Streams only from a device let in (0136): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
     // any request came to be refused (node.ts, serveGit, tunnelAsked), so a stranger had a device hold MAX_STREAMS times
     // that for as long as it was given to say hello. Not opened here, the channel is closed at the other end (protomux).
@@ -469,19 +474,19 @@ export class PeerLink {
     this.sent(this.sendFrame.send({ meta: { ...meta, bin }, data }), this.sizes.rooms);
   }
 
-  /** Whether the other end takes run outputs as they happen: it runs a kuraa that has opened their channel. */
-  get takesOutputs(): boolean {
-    return !this.closed && this.outputsChannel.opened;
+  /** Whether the other end takes device data as it happens: it runs a kuraa that has opened its channel. */
+  get takesData(): boolean {
+    return !this.closed && this.dataChannel.opened;
   }
 
-  /** Send a message about run outputs (outputs.ts), if the other end takes them; returns whether it was sent. */
-  sendOutputs(f: OutputsFrame): boolean {
-    if (!this.takesOutputs) return false;
-    // A slow connection (a relay, a tunnel): plots are not piled up in memory for it; finished runs come with the outputs ref.
-    if (this.outputsBacked && f.data.reduce((n, b) => n + b.length, 0) > OUTPUTS_BACKED_UP_BYTES) return false;
-    const drained = this.sendOutputsFrame.send({ meta: f.meta, data: f.data });
-    if (!drained) this.outputsBacked = true;
-    this.sent(drained, this.sizes.outputs);
+  /** Send a component's message (deviceData.ts), if the other end takes them; returns whether it was sent. */
+  sendData(shelf: string, f: DataFrame): boolean {
+    if (!this.takesData) return false;
+    // A slow connection (a relay, a tunnel): bytes are not piled up in memory for it; they come with the data ref.
+    if (this.dataBacked && f.data.reduce((n, b) => n + b.length, 0) > DATA_BACKED_UP_BYTES) return false;
+    const drained = this.sendDataFrame.send({ meta: { shelf, frame: f.meta }, data: f.data });
+    if (!drained) this.dataBacked = true;
+    this.sent(drained, this.sizes.data);
     return true;
   }
 

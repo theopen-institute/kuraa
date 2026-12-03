@@ -74,4 +74,8 @@ export const tinytex: Tool = {
   },
 };
 
-export default defineRunComponent({ name: '@kuraa/tool-tinytex', tools: [tinytex] });
+export default defineRunComponent({
+  name: '@kuraa/tool-tinytex',
+  tools: [tinytex],
+  acknowledges: [{ name: 'TinyTeX', licence: 'MIT, with TeX Live’s free licences', url: 'https://yihui.org/tinytex/', about: 'LaTeX, for PDFs made through it.', group: 'programs' }],
+});

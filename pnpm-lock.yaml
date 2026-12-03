@@ -1715,6 +1715,9 @@ importers:
         specifier: 7.0.0
         version: 7.0.0
     devDependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@types/which':
         specifier: 3.0.4
         version: 3.0.4

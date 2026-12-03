@@ -39,6 +39,7 @@ import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { standardTypes } from '@kuraa/formats';
+import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
@@ -1090,6 +1091,18 @@ export class Hub {
   }
 
   /**
+   * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
+   * its run components' and its features'. Anyone's to see, as the app's own list is.
+   */
+  async acknowledgments(): Promise<Acknowledgment[]> {
+    const out = [...((await this.loadComponents())?.acknowledgments ?? [])];
+    for (const f of this.o.hosts?.features ?? []) {
+      for (const a of acknowledgmentsOf(f.acknowledges, (why) => this.log(`the feature ${f.id}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
+    }
+    return out;
+  }
+
+  /**
    * Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone: checked by its manifest, copied
    * into the Components folder (not its node_modules or .git: a component brings what it needs built into it), loaded,
    * and every workspace opened again with it. One that cannot be loaded is not added, saying why.
@@ -1640,6 +1653,7 @@ export class Hub {
       return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
     }
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
+    if (route === 'GET /hub/api/acknowledgments') return send(res, 200, { acknowledgments: await this.acknowledgments() });
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
     // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
     if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));

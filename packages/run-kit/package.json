@@ -7,11 +7,16 @@
   "exports": {
     ".": "./src/index.ts"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "access": "public",
     "exports": {
-      ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
     }
   },
   "scripts": {
@@ -21,6 +26,7 @@
     "which": "7.0.0"
   },
   "devDependencies": {
+    "@kuraa/kernel": "workspace:*",
     "@types/which": "3.0.4"
   }
 }

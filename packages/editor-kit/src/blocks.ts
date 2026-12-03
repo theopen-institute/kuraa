@@ -5,14 +5,16 @@
 // and puts in place of the block when the document is rendered (exports, Preview). Nothing of it is stored in the
 // document: without the renderer, a block is its text, as it was.
 
+import type { Acknowledgment } from '@kuraa/kernel';
+
 /**
  * The block contract's version: major and minor, as every contract's (0196). A renderer written for 1.n
  * (`defineBlockRenderer` stamps the kit's) is refused where the minor is older. A manifest names it as
  * `"contracts": { "block": "1.0" }`.
  */
 export const BLOCK_API_VERSION = 1;
-/** The block contract's minor version (BLOCK_API_VERSION is its major). */
-export const BLOCK_API_MINOR = 0;
+/** The block contract's minor version (BLOCK_API_VERSION is its major). 1.1: `acknowledges`. */
+export const BLOCK_API_MINOR = 1;
 
 /** What a renderer is told as it draws a block. */
 export interface BlockRenderOptions {
@@ -65,6 +67,8 @@ export interface BlockRenderer {
   languages: string[];
   /** Draws a block's text. A drawing that fails says why (`{ error }`); one that throws is said as its message. */
   render(text: string, o: BlockRenderOptions): Promise<BlockDrawing>;
+  /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since 1.1 */
+  acknowledges?: Acknowledgment[];
 }
 
 export function defineBlockRenderer(renderer: Omit<BlockRenderer, 'apiVersion' | 'apiMinor' | 'kind'>): BlockRenderer {

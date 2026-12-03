@@ -102,4 +102,5 @@ export const kokoroLanguages: VoiceSource = {
 export default defineRunComponent({
   name: '@kuraa/voice-kokoro',
   voices: [kokoroVoices, kokoroLanguages],
+  acknowledges: [{ name: 'Kokoro', licence: 'Apache-2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', about: 'The voice that reads aloud on your own computer, run by ONNX Runtime (MIT), with misaki (Apache-2.0) for pronunciation.', group: 'documents' }],
 });

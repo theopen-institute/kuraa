@@ -14,6 +14,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { acknowledgmentProblem, type Acknowledgment } from '@kuraa/kernel';
 import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa/run-kit';
 
 export interface RunComponents {
@@ -27,6 +28,8 @@ export interface RunComponents {
   /** By the shown type each serves. */
   formats: Map<string, FormatService>;
   voices: Map<string, VoiceSource>;
+  /** The open-source projects they rest on (0267), in the order they were loaded: one said by two, once. */
+  acknowledgments: Acknowledgment[];
 }
 
 /** Whether a component's credential is declared as one (0298): what it is called, and how it is checked. */
@@ -88,6 +91,11 @@ function check(component: unknown, from: string): RunComponent {
   for (const s of p.syncs ?? []) {
     if (s?.credential !== undefined && !declares(s.credential)) throw new Error(`${from}: the sync "${s.id}" declares a credential without a label and check().`);
   }
+  if (p.acknowledges !== undefined && !Array.isArray(p.acknowledges)) throw new Error(`${from}: its acknowledges is a list.`);
+  for (const a of p.acknowledges ?? []) {
+    const why = acknowledgmentProblem(a);
+    if (why) throw new Error(`${from}: ${why}.`);
+  }
   return p as RunComponent;
 }
 
@@ -113,7 +121,7 @@ async function importComponent(spec: string): Promise<unknown> {
 
 /** Components given as modules already loaded, or as a path or package name to load. */
 export async function loadRunComponents(components: (RunComponent | string)[] = []): Promise<RunComponents> {
-  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map() };
+  const out: RunComponents = { engines: new Map(), environments: new Map(), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] };
   for (const entry of components) {
     const from = typeof entry === 'string' ? entry : (entry as Partial<RunComponent>)?.name ?? 'a run component';
     const component = check(typeof entry === 'string' ? await importComponent(entry) : entry, from);
@@ -153,6 +161,7 @@ export async function loadRunComponents(components: (RunComponent | string)[] = 
       if (out.voices.has(v.id)) throw new Error(`Two run components define the voice source "${v.id}" (the second is ${from}).`);
       out.voices.set(v.id, v);
     }
+    for (const a of component.acknowledges ?? []) if (!out.acknowledgments.some((b) => b.name === a.name)) out.acknowledgments.push(a);
   }
   return out;
 }

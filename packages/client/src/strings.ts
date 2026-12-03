@@ -1251,7 +1251,7 @@ export const S = {
     title: 'This document: its views and versions, writing in it, its code, and its settings',
   },
 
-  /** Settings › Acknowledgments (0267): what each project does in Kuraa (acknowledgments.ts names, links and licenses them). */
+  /** Settings › Acknowledgments (0267): what each of the core's projects does in Kuraa (acknowledgments.ts names, links and licenses them; a component's say their own). */
   acknowledgments: {
     groups: {
       editing: 'Writing and editing',
@@ -1270,7 +1270,6 @@ export const S = {
       prosemirror: 'The document editor: the text, its structure and its marks.',
       codemirror: 'Editing code and plain text, highlighted by its Lezer parsers.',
       dragAndDrop: 'Dragging files, cards and outline items into place.',
-      mermaid: 'Diagrams drawn from text in a document.',
       pdfjs: 'Showing PDFs.',
       pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
       plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',
@@ -1289,20 +1288,12 @@ export const S = {
       libsodium: 'The encryption of those connections.',
       opaque: 'Pairing two computers by a short code of words, which cannot be guessed from what passes between them.',
       webauthn: 'Signing in to a server with a passkey.',
-      pandoc: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.',
-      typst: 'Typesetting PDFs and their previews, through typst.ts.',
       unified: 'Reading Markdown.',
-      minisearch: 'Searching a workspace.',
       franc: 'Telling which language a text is in, so that search suits it.',
-      kokoro: 'The voice that reads aloud on your own computer, run by ONNX Runtime (MIT), with misaki (Apache-2.0) for pronunciation.',
       tauri: 'The desktop app, around the system’s own web view.',
       node: 'Running the host, on a computer or a server.',
       bare: 'Running the host on a phone.',
       git: 'The git program, used beside libgit2 where it is installed.',
-      r: 'Running the R code in a document.',
-      tinytex: 'LaTeX, for PDFs made through it.',
-      libreoffice: 'Opening and saving Office documents: Word, Excel and PowerPoint files, and their open formats.',
-      podman: 'Running code in a container, apart from the rest of the computer.',
     },
     /** A project's licence, beside its name: what it is, said to a screen reader and on pointing at it. */
     licence: 'Licence',

@@ -521,7 +521,7 @@ export function isFormat(v: unknown): v is Format {
  * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa/text-type's (0245).
  */
 export type {
-  DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
+  Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, EditorContribution, FileIcon, FormatType, LayoutHint, MergeResult,
   MergeSide, NodeViewHint, ParsedDocument, Reference, ShownPage, ShownType, SourceMap,
 } from '@kuraa/kernel';
 

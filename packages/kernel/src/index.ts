@@ -451,3 +451,4 @@ export function hashText(text: string): string {
   }
   return (h >>> 0).toString(16).padStart(8, '0') + ':' + text.length.toString(36);
 }
+export { ACKNOWLEDGMENT_GROUPS, acknowledgmentProblem, acknowledgmentsOf, type Acknowledgment, type AcknowledgmentGroup } from './acknowledgments.js';

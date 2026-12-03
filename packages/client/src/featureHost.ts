@@ -78,7 +78,7 @@ export interface FeatureHostOptions {
   /** Keys that are not features' to take (0091): the app's, and the formats' editor modules'. */
   takenKeys?(): KeyOwner[];
   /** Do a feature's `editor` command in the open document (its FeatureEditor's `commands`). */
-  runEditorCommand?(feature: string, id: string): void;
+  runEditorCommand?(feature: string, id: string): boolean | undefined;
   /** The open document's code session (0092), if it runs code. */
   codeSession?(): CodeSession | null;
   /** A feature's marks on files changed (0093): navigation asks for them again. */
@@ -570,13 +570,19 @@ export function useFeatureHost(o: FeatureHostOptions) {
     else c.run?.();
   }
   /**
-   * A key pressed on the page that a command answers to (an `editor` one is the
-   * editor's): done. A panel's keys open it; if it is open, close it, or ask it
-   * again where it does not toggle (0089). True if it was a command's.
+   * A key pressed on the page that a command answers to: done. A panel's keys open it; if it is open, close it, or
+   * ask it again where it does not toggle (0089). An `editor` one's, pressed outside the editor (which does it
+   * itself), is done in the open document's editor, where it is shown and the command applies (0313: ⌘F with the
+   * focus elsewhere). True if it was a command's.
    */
   function commandKey(e: KeyboardEvent): boolean {
     for (const c of commands.value) {
-      if (!c.keys || c.about === 'editor' || !keyMatches(e, c.keys)) continue;
+      if (!c.keys || !keyMatches(e, c.keys)) continue;
+      if (c.about === 'editor') {
+        if (!o.documentShown() || !o.runEditorCommand?.(c.feature, c.id)) continue;
+        e.preventDefault();
+        return true;
+      }
       // A document's command waits for a document (the keys do nothing without one).
       if (!commandHere(c)) return false;
       e.preventDefault();

@@ -55,7 +55,7 @@ export const FEATURE_API_VERSION = 4;
  * The feature contract's minor version (FEATURE_API_VERSION is its major). 4.0 (0298): `CoreHost.pdfLinks`,
  * `references` and `devices` out, into the features' own contracts; what was 3.1 to 3.3 is in it (`devices.pages`
  * and `edit`, 0252; `systemSpeech()`, 0254; a dropped folder's files at their paths, `NavigationContext.addFiles`'s
- * `paths`, 0301); a feature's `acknowledges`.
+ * `paths`, 0301); a feature's `acknowledges`; `FeatureEditor.over`.
  */
 export const FEATURE_API_MINOR = 0;
 

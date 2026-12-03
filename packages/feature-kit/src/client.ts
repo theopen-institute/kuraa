@@ -1125,6 +1125,12 @@ export interface FeatureEditor {
    * if it did. Their keys are bound in the editor, while it has the focus.
    */
   commands?: { [id: string]: (view: EditorView) => boolean };
+  /**
+   * Drawn over this document's editor, at its top right, each editor its own (find's bar: 0313): an element of its
+   * own there, all of it the feature's, empty until it has something to show; hidden while the Source view is shown.
+   * Given once the editor is ready; returns how to stop, called as the editor goes. @since 4.0
+   */
+  over?(element: HTMLElement, view: EditorView): () => void;
   destroy?(): void;
 }
 
@@ -1211,7 +1217,8 @@ export interface FeatureCommand {
    * - `workspace` (the default): anywhere on the page, by `run`.
    * - `document`: while a live document is open, by `run`.
    * - `editor`: in the open document, its keys bound in the editor while it has
-   *   the focus, done by the document's FeatureEditor (`commands[id]`).
+   *   the focus, done by the document's FeatureEditor (`commands[id]`); pressed
+   *   elsewhere on the page, done in the open document's editor (0313).
    */
   about?: 'workspace' | 'document' | 'editor';
   run?(ctx: FeatureClientContext): void;

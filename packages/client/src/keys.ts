@@ -29,8 +29,6 @@ export const APP_KEYS = {
    */
   back: isMac() ? 'Ctrl-Mod-ArrowLeft' : 'Alt-ArrowLeft',
   forward: isMac() ? 'Ctrl-Mod-ArrowRight' : 'Alt-ArrowRight',
-  find: 'Mod-f',
-  findNext: 'Mod-g',
   undo: 'Mod-z',
   redo: 'Mod-Shift-z',
   runChunk: 'Mod-Shift-Enter',

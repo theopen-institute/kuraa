@@ -25,16 +25,14 @@ import { carryOver } from './carry.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
-import FindBar from './FindBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
-import { findPlugin } from './find.js';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
-import { APP_KEYS, isMac, keyLabel, keyMatches } from './keys.js';
+import { isMac, keyLabel } from './keys.js';
 import { linkAtCursor } from './linkBubble.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -605,7 +603,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
-    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
+    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -678,6 +676,13 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
+    // Features' parts over this editor (0313), each in an element of its own, stopped with the features.
+    if (!props.showSource) drawOvers(pmView);
+    const withoutOvers = disposeFeatures;
+    disposeFeatures = () => {
+      stopOvers();
+      withoutOvers();
+    };
     // A language the header declared while the document loaded, before the view was shown: in its attributes now.
     if (shownLanguage) pmView.setProps({});
     // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
@@ -880,6 +885,35 @@ watch(user, (u) => connection?.setUser(u));
 // What features put beside the text (0082): marks in the margin, at their lines,
 // kept clear of each other, and what can be done with the selection, beside it.
 const scroller = useTemplateRef<HTMLDivElement>('scroller');
+const overs = useTemplateRef<HTMLDivElement>('overs');
+/** How to stop what each feature draws over this editor (FeatureEditor.over: 0313), while it is drawn. */
+let overStops: (() => void)[] = [];
+/** Each feature's part over the editor, in an element of its own: over the rich view only. */
+function drawOvers(v: EditorView) {
+  stopOvers();
+  overStops = featureEditors.filter((f) => f.editor.over).map((f) => {
+    const el = document.createElement('div');
+    el.dataset.feature = f.id;
+    overs.value?.append(el);
+    let stop = () => {};
+    try {
+      stop = f.editor.over!(el, v);
+    } catch (e) {
+      console.error(`[kuraa] the feature ${f.id} could not draw over the editor`, e);
+    }
+    return () => {
+      try {
+        stop();
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.id} could not stop what it drew over the editor`, e);
+      }
+      el.remove();
+    };
+  });
+}
+function stopOvers() {
+  for (const s of overStops.splice(0)) s();
+}
 const margin = shallowRef<(MarginItem & { at: number; left: number; room: number })[]>([]);
 /** Tags in the margin (codes, say): the text moves left to make room for them, where there is room to. */
 const marginTags = computed(() => margin.value.some((m) => m.kind === 'tag'));
@@ -987,16 +1021,6 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 /** A feature's state in the open document's room, for its panels (null if it keeps none here). */
 const featureState = (id: string): FeatureState | null => featureEditors.find((f) => f.id === id)?.state ?? null;
 
-// Find (⌘F), over the rich view; the Source view finds with its own bar.
-const find = ref<{ initial: string; focus: number } | null>(null);
-function openFind() {
-  const v = view.value;
-  if (!v || props.showSource || props.type.editor?.layout) return false;
-  const { from, to } = v.state.selection;
-  const selected = v.state.doc.textBetween(from, to, ' ').slice(0, 200);
-  find.value = { initial: selected && !selected.includes('\n') ? selected : find.value?.initial ?? '', focus: (find.value?.focus ?? 0) + 1 };
-  return true;
-}
 /** Run a command the format offers by name; false if it has none, or it did not apply. */
 function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
   const v = view.value;
@@ -1007,16 +1031,11 @@ function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
   v.focus();
   return c(v.state, v.dispatch, v);
 }
-const onWritingKey = (e: KeyboardEvent) => {
-  if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || dialogOpen()) return;
-  // One of several (0148): only the one being written in finds.
-  if ((props.embedded || props.active === false) && !scroller.value?.contains(document.activeElement)) return;
-  if (keyMatches(e, APP_KEYS.find) && openFind()) e.preventDefault();
-};
-onMounted(() => window.addEventListener('keydown', onWritingKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', onWritingKey));
+// Features' parts over the editor (0313) are the rich view's: stopped as the Source view is shown, drawn again as it goes.
 watch(() => props.showSource, (s) => {
-  if (s) find.value = null;
+  const v = view.value;
+  if (s) stopOvers();
+  else if (v && !v.isDestroyed) drawOvers(v);
 });
 
 // Asked to show the first conflict (its count in the file list was clicked).
@@ -1067,7 +1086,7 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
   }
 }
 
-defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
+defineExpose({ command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
 
 // Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again. A feature
 // given the document (told whether it is read-only as it opened it) opens it again, told anew, where the person was.
@@ -1108,7 +1127,8 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
     </div>
-    <FindBar v-if="find && view && !showSource" :view="view" :tick="tick" :initial="find.initial" :focus-key="find.focus" :editable="!readOnly" @close="find = null" />
+    <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
+    <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">

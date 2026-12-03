@@ -116,7 +116,9 @@ describe('the shortcuts sheet', () => {
     expect(sheet[0]!.items).toHaveLength(1);
     expect(sheet.slice(0, 2).every((g) => !g.app)).toBe(true);
     const keys = sheet.filter((g) => g.app).flatMap((g) => g.items.flatMap((i) => i.keys ?? []));
-    expect(keys).toEqual(expect.arrayContaining(['Mod-/', 'Mod-,', 'Mod-Shift-f', 'Mod-f', 'Mod-Enter', 'F2']));
+    expect(keys).toEqual(expect.arrayContaining(['Mod-/', 'Mod-,', 'Mod-Shift-f', 'Mod-Enter', 'F2']));
+    // Find's keys are its feature's (0313), no longer the client's.
+    expect(keys).not.toContain('Mod-f');
   });
 
   it('lists a module’s line in the client’s group of the same title, first', () => {

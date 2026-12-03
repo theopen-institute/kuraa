@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The find bar (⌘F): find in the document, the next and previous match, how
 // many there are, case, and replacing one or all. Replacing is ordinary editing.
+// Drawn over its editor's top right (FeatureEditor.over: 0313), in the page's
+// colours and sizes (its variables).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { EditorView } from 'prosemirror-view';
 import { getSearchState } from 'prosemirror-search';
 import { findCount, placeOf, putBack, replaceAll, replaceOne, setQuery, step, type Place } from './find.js';
-import { keyLabel } from './keys.js';
-import { S } from './strings.js';
+import { S, SAID } from './strings.js';
 
 const props = defineProps<{
   view: EditorView;
@@ -79,6 +80,11 @@ function onKey(e: KeyboardEvent) {
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
     e.preventDefault();
     go(e.shiftKey ? -1 : 1);
+  } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+    // ⌘F again, in the bar: what is typed selected, to type over (not the browser's own find).
+    e.preventDefault();
+    e.stopPropagation();
+    input.value?.select();
   }
 }
 
@@ -102,35 +108,50 @@ function all() {
 </script>
 
 <template>
-  <div class="find-bar" role="search" :aria-label="S.find.find" data-testid="find-bar" @keydown="onKey" @mousedown="keepFocus">
+  <div class="find-bar" role="search" :aria-label="S.find" data-testid="find-bar" @keydown="onKey" @mousedown="keepFocus">
     <div class="find-row">
       <input
         ref="input"
         v-model="query"
         data-role="find"
         data-testid="find-input"
-        :placeholder="S.find.find"
-        :aria-label="S.find.find"
+        :placeholder="S.find"
+        :aria-label="S.find"
         spellcheck="false"
       >
-      <span class="find-count" data-testid="find-count">{{ query ? (counts.total ? S.find.of(counts.current || '–', counts.total) : S.find.none) : '' }}</span>
+      <span class="find-count" data-testid="find-count">{{ query ? (counts.total ? S.of(counts.current || '–', counts.total) : S.none) : '' }}</span>
       <button
         type="button"
         :class="['find-case', { active: caseSensitive }]"
         :aria-pressed="caseSensitive"
-        :title="S.find.matchCase"
+        :title="S.matchCase"
         data-testid="find-case"
         @click="caseSensitive = !caseSensitive"
       >Aa</button>
-      <button type="button" :title="`${S.find.previous} (${keyLabel('Shift-Enter')})`" :aria-label="S.find.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
-      <button type="button" :title="`${S.find.next} (${keyLabel('Enter')})`" :aria-label="S.find.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
-      <button v-if="props.editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.find.replace }}</button>
-      <button type="button" :title="`${S.find.close} (${keyLabel('Escape')})`" :aria-label="S.find.close" data-testid="find-close" @click="close">✕</button>
+      <button type="button" :title="`${S.previous} (${SAID.shiftEnter})`" :aria-label="S.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
+      <button type="button" :title="`${S.next} (${SAID.enter})`" :aria-label="S.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
+      <button v-if="props.editable" type="button" :class="{ active: replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.replace }}</button>
+      <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="find-close" @click="close">✕</button>
     </div>
     <div v-if="replacing && props.editable" class="find-row">
-      <input v-model="replacement" data-role="replace" data-testid="replace-input" :placeholder="S.find.replaceWith" :aria-label="S.find.replaceWith" spellcheck="false">
-      <button type="button" data-testid="replace-one" :disabled="!counts.total" @click="one">{{ S.find.replace }}</button>
-      <button type="button" data-testid="replace-all" :disabled="!counts.total" @click="all">{{ S.find.replaceAll }}</button>
+      <input v-model="replacement" data-role="replace" data-testid="replace-input" :placeholder="S.replaceWith" :aria-label="S.replaceWith" spellcheck="false">
+      <button type="button" data-testid="replace-one" :disabled="!counts.total" @click="one">{{ S.replace }}</button>
+      <button type="button" data-testid="replace-all" :disabled="!counts.total" @click="all">{{ S.replaceAll }}</button>
     </div>
   </div>
 </template>
+
+<style>
+/* Find's matches (prosemirror-search's classes: 0160), the selected one darker. */
+.ProseMirror-search-match { background: rgb(250 204 21 / 0.35); border-radius: var(--r-2); }
+.ProseMirror-active-search-match { background: rgb(250 160 21 / 0.7); border-radius: var(--r-2); }
+.find-bar {
+  position: absolute; top: 8px; right: 16px; z-index: 20; display: grid; gap: var(--sp-6); padding: var(--sp-6) var(--sp-8);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font-size: var(--fs-13);
+}
+.find-row { display: flex; align-items: center; gap: var(--sp-4); }
+.find-row input { width: 14rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
+.find-row button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-7); }
+.find-row button.active { background: var(--accent-soft); }
+.find-count { min-width: 4.5em; color: var(--muted); font-size: var(--fs-12); text-align: right; }
+</style>

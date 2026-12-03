@@ -68,7 +68,6 @@ export function useAppCommands(ctx: AppCommandsContext) {
       if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, group: d, run: () => (showSource.value = !showSource.value) });
       out.push({ id: 'core:history', label: historyOpen.value ? c.historyClose : c.history, group: d, run: () => (historyOpen.value = !historyOpen.value) });
       if (!layoutType && !showSource.value) {
-        out.push({ id: 'core:find', label: c.find, keys: APP_KEYS.find, group: d, run: () => ctx.editor()?.openFind() });
         if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => ctx.editor()?.command('insertTable') });
         if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.editor()?.command('nextConflict') });
       }

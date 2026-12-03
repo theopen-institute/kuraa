@@ -1,11 +1,12 @@
 // The formats the app has (App.vue's): its own document types, editor modules and views, with those components'
 // client halves bring (0196, step 7); which of them the open workspace's host has on; which editor modules this person
 // turned off (Components); and a file's type by them.
-import { computed, markRaw, ref, shallowRef } from 'vue';
+import { computed, markRaw, ref, shallowRef, watchEffect } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa/kernel';
 import type { Format, FormatEditor, FormatView } from '@kuraa/editor-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { loadEditorsOff } from './editor-choices.js';
+import { setFormatLanguages } from './languages.js';
 
 export interface FormatsContext {
   /** The app's own types, editors and views (AppProps): first where a component's have the same id. */
@@ -31,6 +32,8 @@ export function useFormats(ctx: FormatsContext) {
     return [...ctx.types(), ...componentFormats.value.map((f) => f.type).filter((t) => !own.has(t.id))];
   });
   const allEditors = computed<Record<string, FormatEditor>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : []))), ...ctx.editors() }));
+  // The languages they highlight in, for every format's code (0298), whether or not their editing is on.
+  watchEffect(() => setFormatLanguages(allEditors.value));
   const allViews = computed<Record<string, FormatView>>(() => ({ ...Object.fromEntries(componentFormats.value.flatMap((f) => (f.view ? [[f.type.id, f.view]] : []))), ...ctx.views() }));
   const registry = computed(() => {
     const r = new TypeRegistry();

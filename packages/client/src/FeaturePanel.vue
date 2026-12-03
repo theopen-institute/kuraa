@@ -11,7 +11,6 @@ import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { FeaturePanel, FeaturePanelContext, FeatureState } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
-import { documentHeader } from './header.js';
 import type { ActiveFeature } from './features.js';
 import { S } from './strings.js';
 import { useDialog, useReturnFocus } from './vue.js';
@@ -82,7 +81,7 @@ const mount = computed(() => {
     close: () => emit('close'),
     header: () => {
       const view = props.view();
-      return view && props.headerSpec ? documentHeader(view, props.headerSpec) : null;
+      return view && props.headerSpec?.fieldsOf ? props.headerSpec.fieldsOf(view) : null;
     },
     holdOpen: (hold) => {
       held.value = hold;

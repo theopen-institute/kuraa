@@ -6,6 +6,7 @@
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type SystemSpeech } from '@kuraa/feature-kit/client';
+import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
 import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
@@ -123,12 +124,39 @@ export interface ActiveFeature {
   readonly ctx: FeatureClientContext;
 }
 
-/** Each feature's one ActiveFeature and context, made once and kept. */
+/** Each feature's one ActiveFeature and context, made once and kept; and the services they offer each other (0298). */
 export class FeatureContexts {
   private readonly made = new Map<string, { feature: ClientFeature; active: ActiveFeature; last: FeatureStatus }>();
+  private readonly offered = new Map<string, { by: ClientFeature; service: object }>();
 
-  /** `live`: how features stand as the host says now (none: what each was last said to be, as assumed). */
-  constructor(private readonly app: FeatureApp, private readonly messages: FeatureMessages, private readonly live: () => FeatureStatus[]) {}
+  /**
+   * `live`: how features stand as the host says now (none: what each was last said to be, as assumed). `inUse`: the
+   * client halves in use now, whose services others may have.
+   */
+  constructor(private readonly app: FeatureApp, private readonly messages: FeatureMessages, private readonly live: () => FeatureStatus[], private readonly inUse: () => readonly ActiveFeature[] = () => []) {}
+
+  /**
+   * A service a client half in use offers (`ClientFeature.services`, 0298), by name: made once, from its own context,
+   * and kept for as long as the page is open (the same for every feature asking); null where the feature whose id
+   * names it is not in use, or offers none by that name, or failed to make it (said in the console).
+   */
+  service(name: string): object | null {
+    const owner = name.slice(0, name.indexOf('.'));
+    const provider = this.inUse().find((f) => f.feature.id === owner);
+    const make = (provider?.feature.services as Record<string, ((ctx: FeatureClientContext) => object) | undefined> | undefined)?.[name];
+    if (!provider || !make) return null;
+    let m = this.offered.get(name);
+    if (!m || m.by !== provider.feature) {
+      try {
+        m = { by: provider.feature, service: make(provider.ctx) };
+      } catch (e) {
+        console.error(`[kuraa] the feature ${owner} could not make its service ${name}`, e);
+        return null;
+      }
+      this.offered.set(name, m);
+    }
+    return m.service;
+  }
 
   /** The feature in use, `status` being how it stands where the host has not said (yet). */
   of(feature: ClientFeature, status: FeatureStatus): ActiveFeature {
@@ -136,7 +164,7 @@ export class FeatureContexts {
     if (!m || m.feature !== feature) {
       const entry: { feature: ClientFeature; active?: ActiveFeature; last: FeatureStatus } = { feature, last: status };
       const current = () => this.live().find((s) => s.id === feature.id) ?? entry.last;
-      const ctx = clientContext(feature, current, this.app, this.messages);
+      const ctx = clientContext(feature, current, this.app, this.messages, (name) => this.service(name));
       entry.active = { feature, ctx, get status() { return current(); } };
       m = entry as { feature: ClientFeature; active: ActiveFeature; last: FeatureStatus };
       this.made.set(feature.id, m);
@@ -234,8 +262,9 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
   return out;
 }
 
-/** What a client half is given, wherever it is used. */
-export function clientContext(feature: ClientFeature, status: () => FeatureStatus, app: FeatureApp, messages: FeatureMessages): FeatureClientContext {
+/** What a client half is given, wherever it is used; `services`, other features' services by name (0298), where they are in use. */
+export function clientContext(feature: ClientFeature, status: () => FeatureStatus, app: FeatureApp, messages: FeatureMessages, services: (name: string) => object | null = () => null): FeatureClientContext {
+  const uses = new Set<string>(feature.uses ?? []);
   return {
     status,
     person: () => app.person(),
@@ -247,7 +276,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
       if (p.enabled) for (const x of p.people?.people ?? []) if (x.name?.trim()) out[x.id] = x.tag ? `${x.name.trim()} (${x.tag})` : x.name.trim();
       return out;
     },
-    request: (method, path, body) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person())),
+    request: (method, path, body, o) => forThisWorkspace(app.api, (api) => api.featureRequest(feature.id, method, path, body, app.person(), o)),
+    fetch: (path, o) => forThisWorkspace(app.api, (api) => api.featureFetch(feature.id, path, o)),
     saveSettings: async (settings) => {
       await app.api().setFeature(feature.id, { settings }, app.person());
       app.changed();
@@ -270,9 +300,18 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     commandList: () => app.commandList(),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
+    onCredentialsChange: (fn) => {
+      window.addEventListener(CREDENTIALS_CHANGED, fn);
+      return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);
+    },
     onMessage: (fn) => messages.on(feature.id, fn),
     openMatch: (path, target) => app.openMatch(path, target),
     host: servicesFor(feature, app.host, app.api),
+    // Another feature's service (0298): only one it says it uses, as on the host; asked anew each time, as features go in and out of use.
+    service: <T extends object>(name: string) => {
+      if (!uses.has(name)) throw new Error(`The feature ${feature.id} uses the service ${name} without saying so (uses: ['${name}']).`);
+      return services(name) as T | null;
+    },
     explain: (error) => app.explain(error),
     keyLabel: (keys) => app.keyLabel(keys),
     moveFile: (from, to) => app.moveFile(from, to),
@@ -340,7 +379,7 @@ function forWorkspaceOnly<T extends object>(service: T, current: () => unknown):
  * that comes once another workspace is open is refused (0189).
  */
 export function servicesFor(feature: ClientFeature, host: CoreHost, current?: () => unknown): CoreHost {
-  const uses = new Set<CoreService>(feature.uses ?? []);
+  const uses = new Set<string>(feature.uses ?? []);
   const out = {} as CoreHost;
   const made = new Map<CoreService, unknown>();
   for (const name of Object.keys(host) as CoreService[]) {
@@ -360,7 +399,7 @@ export function servicesFor(feature: ClientFeature, host: CoreHost, current?: ()
 
 /**
  * A feature's context for its `activate` (0189), whose subscriptions (to messages,
- * files, contributions, the page alone, and the host's services' `on…`) are all
+ * files, contributions, the page alone, and the host's and other features' services' `on…`) are all
  * undone by `undo`, after the feature's own stop: one it forgot is not carried into
  * the next workspace, nor made twice by an `activate` run again. Everything else is
  * the context's own, the same functions.
@@ -376,6 +415,8 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
     stops.add(once);
     return once;
   };
+  // A service's own `on…`, tracked: the host's, and other features' (0298).
+  const tracking = (service: object) => Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v]));
   const host = {} as CoreHost;
   const made = new Map<CoreService, unknown>();
   for (const name of Object.keys(ctx.host) as CoreService[]) {
@@ -385,18 +426,26 @@ export function trackedContext(ctx: FeatureClientContext): { ctx: FeatureClientC
       get: () => {
         const service = ctx.host[name] as object | undefined;
         if (!service) return service;
-        if (!made.has(name)) {
-          made.set(name, Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v])));
-        }
+        if (!made.has(name)) made.set(name, tracking(service));
         return made.get(name);
       },
     });
   }
+  const services = new Map<string, { of: object; tracked: object }>();
   return {
     ctx: {
       ...ctx,
       host,
+      // Asked of the context's own each time (one not said throws; one not in use is null), each tracked once.
+      service: <T extends object>(name: Parameters<FeatureClientContext['service']>[0]) => {
+        const s = ctx.service<T>(name);
+        if (!s) return null;
+        let m = services.get(name);
+        if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: tracking(s) }));
+        return m.tracked as T;
+      },
       onMessage: track(ctx.onMessage),
+      onCredentialsChange: track(ctx.onCredentialsChange),
       onPageAlone: track(ctx.onPageAlone),
       // Its settings for you (0205, part 4): there in every context the core makes; passed over where a context has none.
       ...(ctx.you ? { you: { ...ctx.you, onChanged: track(ctx.you.onChanged) } } : {}),

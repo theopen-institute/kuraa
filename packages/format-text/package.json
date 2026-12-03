@@ -4,10 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./editor": "./src/editor/index.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {
+    "@kuraa/editor-kit": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@kuraa/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13"

@@ -8,7 +8,7 @@ import { build, context } from 'esbuild';
 import process from 'node:process';
 
 /** What a component never carries: Kuraa gives it. */
-export const SHARED = ['@kuraa/*', 'prosemirror-*', 'yjs', 'y-prosemirror', 'vue'];
+export const SHARED = ['@kuraa/*', 'prosemirror-*', 'yjs', 'y-prosemirror', 'vue', '@codemirror/state', '@codemirror/view', '@codemirror/language', '@lezer/common', '@lezer/lr', '@lezer/highlight'];
 
 const options = (root) => ({
   absWorkingDir: root,

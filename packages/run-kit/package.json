@@ -1,6 +1,6 @@
 {
   "name": "@kuraa/run-kit",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "The contract a Kuraa run component is written against: engines, environments, tools, syncs, renderers, reference sources and devices.",
   "private": true,
   "type": "module",

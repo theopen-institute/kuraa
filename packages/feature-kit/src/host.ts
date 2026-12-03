@@ -3,7 +3,7 @@
 // starts it passes them (the command line, the desktop app, `pnpm dev`: the
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
-import type { DocumentType, ParsedDocument, ShownText, SourceMap } from '@kuraa/kernel';
+import type { DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -63,6 +63,15 @@ export interface HostFeature {
   describe?(change: { path: string; before: string | null; after: string | null }): string | null;
   /** Opened for each workspace where it is on; closed when it goes off, or the host stops. */
   open?(ctx: FeatureContext): FeatureSession;
+  /**
+   * Its part that is the person's, not a workspace's (0298, step 1): started once for the person while a host that
+   * manages its person runs (the desktop app, the command line's own host; never a server's, nor a host open to the
+   * network), whichever workspaces are open and whether or not one turns the feature off, as their keys and pairings
+   * are theirs. What it keeps is kept beside them (a service's `kept`), never in a workspace. Its routes are served on
+   * every such host, at the same place as a session's (`/api/features/<id>/<route>`), before it. Closed when the last
+   * such host stops, and started again when the host it reaches the person's things through stops while another runs.
+   */
+  person?(ctx: PersonContext): PersonSession;
   /**
    * Extension points of its own (0146), host side: tokens made with
    * extensionPoint() under its own id (`subdocuments.split`), for other
@@ -410,6 +419,12 @@ export interface FeatureContext {
   tell(message: Json, path?: string): void;
   log(message: string): void;
   /**
+   * Its own folder in this computer's cache (0298), for what can be made or fetched again (a voice's passages): the
+   * same for every workspace and its person part, never in a workspace, never synced, cleared by the system or the
+   * person as caches are. Not made until it keeps something there.
+   */
+  cacheDir(): string;
+  /**
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
    * rejects is logged and says nothing (undefined). Throws if it does not
@@ -520,6 +535,34 @@ export interface RenderOf {
 /** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
 export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
 
+/** What a feature's person part is given (0298, step 1). */
+export interface PersonContext {
+  /**
+   * A service it `uses`, the core's of the person: `references` and `devices` (the person's reference libraries and
+   * devices, as the run contract types them); null where the core has none here now. A member that is a workspace's
+   * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws: no workspace is the person part's.
+   * Throws for a service it does not say it uses.
+   */
+  service<T extends object = object>(name: string): T | null;
+  /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */
+  shownType(name: string): ShownType | undefined;
+  log(message: string): void;
+  /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
+  cacheDir(): string;
+  /**
+   * Tell its client halves in every page of the person's, on every host that manages them here, a document open or
+   * not (FeatureClientContext.onMessage, with no path): a device that synced, say.
+   */
+  tell(message: Json): void;
+}
+
+/** A feature's person part, as started (0298, step 1). */
+export interface PersonSession {
+  /** Its routes, served at `/api/features/<id>/<route>` on every host that manages its person, before a session's. */
+  routes?: FeatureRoute[];
+  close?(): void | Promise<void>;
+}
+
 /** A feature opened for one workspace. */
 export interface FeatureSession {
   routes?: FeatureRoute[];
@@ -563,8 +606,9 @@ export interface FeatureSession {
   renderLinks?(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
   /**
    * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner
-   * above a linked document: how each stands, every one kept in step now, and one unlinked (its header's fields taken
-   * away: whether it was one of its own). Asked of every feature in use. @since 2.13
+   * above a linked document: how each stands, every one kept in step now, one unlinked (its header's fields taken
+   * away: whether it was one of its own), and one kept in step from another computer taken over here (`takeOver`,
+   * 0298: the Library's route, named by the client, until then). Asked of every feature in use. @since 2.13
    */
   outsideLinks?: OutsideLinks;
   close?(): void | Promise<void>;
@@ -575,6 +619,13 @@ export interface OutsideLinks {
   statuses(): Promise<OutsideLinkView[]>;
   sync(): Promise<void>;
   unlink(path: string, by: Person | null): Promise<boolean>;
+  /**
+   * A link kept in step by another computer (`elsewhere`), kept in step by this one instead: whether it was one of its
+   * own (false: not). Rejects, with words to show, where it cannot be (another person's link; the document and what
+   * it is linked to differ, so nothing tells which side changed). Without it, its links are not taken over from the
+   * banner. @since 4.0
+   */
+  takeOver?(path: string, by: Person | null): Promise<boolean>;
 }
 
 /** A link, and how it stands, as the banner above its document shows it (0191). @since 2.13 */

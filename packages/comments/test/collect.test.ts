@@ -58,6 +58,8 @@ function open(state: FeatureState, people?: () => Promise<{ [id: string]: string
     // Its own per test: what is kept by context (the codebook, people's names) is not another test's.
     request: async () => ({ path: '', book: { scheme: '', label: '', codes: [] } }),
     onMessage: () => () => undefined,
+    // No other feature in use: no devices' service (0298), so no marks are asked for.
+    service: () => null,
     companions: async () => [],
     redraw: () => undefined,
     // The base, with comments the one type in use.

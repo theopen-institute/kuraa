@@ -26,7 +26,7 @@
 import { dirname, join } from 'node:path';
 import { shownTypeFor, type ShownType } from '@kuraa/kernel';
 import { readWorkspaceFile, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
-import { PersonCredentials } from './credentials.js';
+import { PersonCredentials, type CredentialKeeper } from './credentials.js';
 import { personFile } from './peers/person.js';
 import { bookName } from './renders.js';
 import type { Host } from './host.js';
@@ -73,27 +73,28 @@ export class PersonDevices {
     return this.store.read(device);
   }
 
-  /** Pair with what the person entered, and keep the pairing: whose account it reaches. */
-  async pair(device: Device, secret: string): Promise<DeviceAccount> {
-    const { credential, account } = await device.pair(secret, await this.context(device.id));
+  /**
+   * A pairing kept (0298): as the device's component made it here from what the person entered, or as taken from your
+   * settings' store (`fromStore`: 0206, sealed there by another computer of yours, forgotten here when it is taken out
+   * there). Whether its pages are written stays as it was; whoever was listening for the device hears it through this
+   * pairing.
+   */
+  async keepChecked(device: Device, checked: { credential: string; account: DeviceAccount }, o: { fromStore?: boolean } = {}): Promise<void> {
     const writes = (await this.paired(device.id))?.writes;
     this.forget(device.id);
-    await this.store.keep(device.id, { credential, account, ...(writes ? { writes } : {}) });
-    // Whoever was listening for it hears the new pairing's changes.
+    await this.store.keep(device.id, { credential: checked.credential, account: checked.account, ...(o.fromStore ? { fromStore: true } : {}), ...(writes ? { writes } : {}) });
     void this.hear(device);
-    return account;
   }
 
-  /**
-   * A pairing taken from your settings' store (0206), sealed there by another computer of yours: kept as if it had
-   * been made here, marked as the store's, so that it is forgotten here when it is taken out there; whoever was
-   * listening for the device hears it through this pairing.
-   */
-  async adopt(device: Device, travelled: { credential: string; account: DeviceAccount }): Promise<void> {
-    const writes = (await this.paired(device.id))?.writes;
-    this.forget(device.id);
-    await this.store.keep(device.id, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(writes ? { writes } : {}) });
-    void this.hear(device);
+  /** Where the device's pairing is kept, as the core keeps every credential (credentialed.ts). */
+  keeper(device: Device): CredentialKeeper {
+    return {
+      read: (id) => this.paired(id),
+      keep: (_id, c, o) => this.keepChecked(device, c as { credential: string; account: DeviceAccount }, o),
+      remove: (id) => this.unpair(id),
+      ids: () => this.store.ids(),
+      cacheDir: (id) => this.store.cacheDir(id),
+    };
   }
 
   /** Whether the device's pages may be written from Kuraa (0252): off unless the person switched it on here. */
@@ -205,23 +206,4 @@ export async function titleOf(host: Host, path: string): Promise<string> {
     if (title && title.trim()) return title.trim();
   } catch { /* the file's name, then */ }
   return file.replace(/\.[^.]*$/, '');
-}
-
-// ---------------------------------------------------------------------------
-// Told when a device changes
-
-/**
- * While a host runs (managing its person), told when a paired device says it changed: everyone with a document open
- * is told its marks may be others (`device-marks`), so the page asks the Devices feature again. Returns how to stop.
- */
-export function watchDevices(host: Host): () => void {
-  const people = personDevices((m) => host.log(m), () => host.shown);
-  const stops = [...host.devices.values()].map((device) => people.onChange(device, () => {
-    host.tellOpen({ type: 'device-marks', at: new Date().toISOString() });
-    // And every page, through its change feed (0204): a notebook of the device's library shown alone has no room.
-    host.changes?.deviceChanged();
-  }));
-  return () => {
-    for (const stop of stops) stop();
-  };
 }

@@ -9,6 +9,7 @@ import { DELIBERATE_EDIT, type HeaderField, type HeaderSpec } from '@kuraa/edito
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
+import { withHeaderFields } from '../../header.js';
 
 export type Kind = HeaderField['kind'];
 export type Value = string | string[] | boolean | number | null;
@@ -65,7 +66,7 @@ const firstLine = (message: string) => message.split('\n')[0]!.trim();
 function parse(text: string): { doc: Document } | { error: string } {
   const doc = parseDocument(text);
   if (doc.errors.length) return { error: firstLine(doc.errors[0]!.message) };
-  if (doc.contents !== null && !isMap(doc.contents)) return { error: S.header.notFields };
+  if (doc.contents !== null && !isMap(doc.contents)) return { error: S.notFields };
   return { doc };
 }
 
@@ -222,12 +223,12 @@ export function today(): string {
 }
 
 /**
- * The open document's header as components are given it (0094): fields read
- * as YAML has them, and set on the header as it is now, as one edit, the rest
- * of it (comments, order) as it was. A header that does not parse is read as
- * empty, and is not written over.
+ * The open document's header as components are given it (0094; `HeaderSpec.fieldsOf`): fields read as YAML has them,
+ * and set on the header as it is now, as one edit, the rest of it (comments, order) as it was, by the format's own
+ * writer of headers (`withHeaderFields`, as the host writes them). A header that does not parse is read as empty, and
+ * is not written over.
  */
-export function documentHeader(view: EditorView, spec: HeaderSpec): { get(key: string): unknown; set(fields: Record<string, unknown>): void } {
+export function documentFields(view: EditorView, spec: HeaderSpec): { get(key: string): unknown; set(fields: Record<string, unknown>): void } {
   const read = () => {
     const parsed = parse(headerText(view.state.doc, spec) ?? '');
     return 'error' in parsed ? null : parsed.doc;
@@ -240,15 +241,14 @@ export function documentHeader(view: EditorView, spec: HeaderSpec): { get(key: s
     },
     set: (fields) => {
       const text = headerText(view.state.doc, spec);
-      const parsed = parse(text ?? '');
-      if ('error' in parsed) return;
-      const doc = parsed.doc.contents ? parsed.doc : new Document({});
-      for (const [key, value] of Object.entries(fields)) {
-        if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) doc.delete(key);
-        else doc.set(key, value);
+      let written: string;
+      try {
+        written = withHeaderFields(text === null ? '' : `---\n${text}\n---\n`, fields);
+      } catch {
+        return;
       }
-      const map = doc.contents;
-      const next = !map || (isMap(map) && map.items.length === 0) ? null : doc.toString(YAML_OPTIONS).replace(/\n$/, '');
+      const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(written);
+      const next = m ? m[1]! : null;
       if (next !== text) writeHeader(view, spec, next);
     },
   };

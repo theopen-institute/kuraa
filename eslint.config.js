@@ -93,6 +93,16 @@ export default tseslint.config(
     ),
   },
   {
+    // Two parts of an editor module draw beside the editor (0298): the header form in Document settings, with Vue as a
+    // view module draws, and the Source view's look, with the page's CodeMirror.
+    files: ['packages/format-*/src/editor/header-form/**', 'packages/format-*/src/editor/source.ts'],
+    rules: merge(
+      restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Editor modules reach the client only through @kuraa/editor-kit.'),
+      restrict(['node:*'], 'Editor modules run in the page.'),
+      noYjs,
+    ),
+  },
+  {
     // A shown type's view module (0198): how its files are drawn in the browser. It may draw
     // with Vue and @kuraa/feature-ui; it reaches the client only through editor-kit's FormatView.
     files: ['packages/format-*/src/view/**'],

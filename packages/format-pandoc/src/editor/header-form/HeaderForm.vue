@@ -11,35 +11,42 @@
 // it is by then, so someone else's changes to other fields survive. Writing
 // YAML writes the whole header (asking first if that would undo someone
 // else's change).
-import { computed, nextTick, ref, shallowRef, watch } from 'vue';
-import type { HeaderField, HeaderSpec } from '@kuraa/editor-kit';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
+import type { HeaderField, HeaderFormContext, HeaderSpec } from '@kuraa/editor-kit';
 import type { EditorView } from 'prosemirror-view';
-import { emptyRequired, entryFor, headerText, mergeHeader, readEntries, today, withRequired, writeHeader, yamlError, type Entry } from './header.js';
-import { askConfirm } from './ask.js';
-import { S } from './strings.js';
-import { vFocus } from './vue.js';
+import { emptyRequired, entryFor, headerText, mergeHeader, readEntries, today, withRequired, writeHeader, yamlError, type Entry } from './fields.js';
+import { BACK, S } from './strings.js';
 import HeaderList from './HeaderList.vue';
 
-const props = defineProps<{
-  /**
-   * The document's live view, asked each time: none for a moment while the editor opens it again (a feature turned
-   * on, its format's editing changed), when the form stays as it is, and what was changed here is not lost.
-   */
-  view: () => EditorView | null;
-  spec: HeaderSpec;
-  path: string;
-  /** Goes up whenever the document changes, so the form can tell the header was changed meanwhile. */
-  version: number;
-  /** Fields components keep for themselves (0182: `kuraa-document-id`): not listed here, and left as they are. */
-  hidden?: string[];
-}>();
-const hiddenFields = computed(() => new Set(props.hidden ?? []));
+const props = defineProps<{ ctx: HeaderFormContext; spec: HeaderSpec }>();
 
-const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
+/** Goes up whenever the document changes, or its view is opened again: the form tells the header changed meanwhile. */
+const version = ref(0);
+const stopChanges = props.ctx.onChange(() => version.value++);
+onBeforeUnmount(stopChanges);
+/**
+ * The document's live view, asked each time: none for a moment while the editor opens it again (a feature turned on,
+ * its format's editing changed), when the form stays as it is, and what was changed here is not lost.
+ */
+const liveView = (): EditorView | null => {
+  void version.value;
+  return props.ctx.view();
+};
+const askConfirm = (message: string, ok?: string, danger?: boolean) => props.ctx.ui.askConfirm(message, ok, danger);
+/** Focus an element as it is put on the page (the search, a field added). */
+const vFocus: Directive<HTMLElement, boolean | undefined> = {
+  mounted(el, binding) {
+    if (binding.value !== false) el.focus();
+  },
+};
+/** Fields components keep for themselves (0182: `kuraa-document-id`): not listed here, and left as they are. */
+const hiddenFields = computed(() => new Set(props.ctx.hidden ?? []));
+
+const name = computed(() => props.ctx.path.slice(props.ctx.path.lastIndexOf('/') + 1));
 /** The header as it is now: as it was last seen while the view is being opened again. */
 let seen: string | null = null;
 const live = () => {
-  const v = props.view();
+  const v = liveView();
   if (v && !v.isDestroyed) seen = headerText(v.state.doc, props.spec);
   return seen;
 };
@@ -65,7 +72,7 @@ if ('error' in first) {
 } else entries.value = withRequired(first.entries, props.spec);
 
 const required = (key: string) => !!props.spec.required?.includes(key);
-const needs = (keys: string[]) => (keys.length ? S.header.needs(keys.map((k) => props.spec.fields.find((f) => f.key === k)?.label.toLowerCase() ?? k)) : null);
+const needs = (keys: string[]) => (keys.length ? S.needs(keys.map((k) => props.spec.fields.find((f) => f.key === k)?.label.toLowerCase() ?? k)) : null);
 const yamlProblem = computed(() => {
   if (mode.value !== 'yaml') return null;
   const bad = yamlError(yaml.value);
@@ -75,7 +82,7 @@ const yamlProblem = computed(() => {
 });
 const missing = computed(() => (mode.value === 'fields' ? emptyRequired(entries.value, props.spec) : []));
 const changedMeanwhile = shallowRef(false);
-watch(() => props.version, () => {
+watch(version, () => {
   changedMeanwhile.value = live() !== opened;
 });
 
@@ -168,7 +175,7 @@ function pending(): { text: string | null; whole: boolean } {
 
 /** Something was changed here that is not in the header yet. */
 const changed = computed(() => {
-  void props.version; // the header as it is now, for fields merged into it
+  void version.value; // the header as it is now, for fields merged into it
   try {
     const p = pending();
     return p.text !== (p.whole ? opened : live());
@@ -190,7 +197,7 @@ async function commit(): Promise<boolean> {
     search.value = '';
   }
   if (!changed.value) return true;
-  if (!canSave.value) return askConfirm(S.header.discardAsk, S.header.discard, true);
+  if (!canSave.value) return askConfirm(S.discardAsk, S.discard, true);
   let p: { text: string | null; whole: boolean };
   try {
     p = pending();
@@ -201,13 +208,13 @@ async function commit(): Promise<boolean> {
   // The view being opened again as the window closes: written once it is back.
   const view = await viewBack();
   if (!view) return false;
-  if (p.whole && live() !== opened && !(await askConfirm(S.header.overwriteAsk, S.header.saveMine))) return true;
+  if (p.whole && live() !== opened && !(await askConfirm(S.overwriteAsk, S.saveMine))) return true;
   if (p.text !== live()) writeHeader(view, props.spec, p.text);
   return true;
 }
 /** The live view, now or once the editor has opened the document again (none, after a while: not written yet). */
 function viewBack(ms = 10_000): Promise<EditorView | null> {
-  const now = props.view();
+  const now = liveView();
   if (now && !now.isDestroyed) return Promise.resolve(now);
   return new Promise((resolve) => {
     const done = (v: EditorView | null) => {
@@ -216,7 +223,7 @@ function viewBack(ms = 10_000): Promise<EditorView | null> {
       resolve(v);
     };
     const timer = setTimeout(() => done(null), ms);
-    const stop = watch(() => props.view(), (v) => {
+    const stop = watch(liveView, (v) => {
       if (v && !v.isDestroyed) done(v);
     });
   });
@@ -246,26 +253,26 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
   <form class="header-form" aria-labelledby="header-form-title" data-testid="header" @submit.prevent>
     <div class="header-top">
       <div class="header-heading">
-        <h3 id="header-form-title">{{ adding ? S.header.add : S.header.title }}</h3>
-        <p class="muted">{{ S.header.about(name) }}</p>
+        <h3 id="header-form-title">{{ adding ? S.add : S.title }}</h3>
+        <p class="muted">{{ S.about(name) }}</p>
       </div>
-      <div v-if="!adding" class="segmented" role="tablist" :aria-label="S.header.editAs">
-        <button type="button" role="tab" :aria-selected="mode === 'fields'" :class="{ active: mode === 'fields' }" :disabled="!!yamlError(yaml)" data-testid="header-fields-tab" @click="toFields">{{ S.header.fields }}</button>
-        <button type="button" role="tab" :aria-selected="mode === 'yaml'" :class="{ active: mode === 'yaml' }" data-testid="header-yaml-tab" @click="toYaml">{{ S.header.yaml }}</button>
+      <div v-if="!adding" class="segmented" role="tablist" :aria-label="S.editAs">
+        <button type="button" role="tab" :aria-selected="mode === 'fields'" :class="{ active: mode === 'fields' }" :disabled="!!yamlError(yaml)" data-testid="header-fields-tab" @click="toFields">{{ S.fields }}</button>
+        <button type="button" role="tab" :aria-selected="mode === 'yaml'" :class="{ active: mode === 'yaml' }" data-testid="header-yaml-tab" @click="toYaml">{{ S.yaml }}</button>
       </div>
     </div>
 
     <p v-if="changedMeanwhile" class="header-note" data-testid="header-changed">
-      {{ S.header.changedMeanwhile }}
+      {{ S.changedMeanwhile }}
     </p>
     <p v-if="problem" class="header-error" role="alert">{{ problem }}</p>
 
     <!-- Adding a field: Pandoc's, by group, or one of your own. -->
     <div v-if="adding" class="header-body header-picker" data-testid="header-picker">
-      <input v-model="search" v-focus class="header-search" type="search" :placeholder="S.header.search" :aria-label="S.header.searchLabel" @keydown.enter.prevent="addFirst">
+      <input v-model="search" v-focus class="header-search" type="search" :placeholder="S.search" :aria-label="S.searchLabel" @keydown.enter.prevent="addFirst">
       <button v-if="custom" type="button" class="header-option" data-testid="header-custom" @click="add(custom)">
-        <span class="header-option-name">{{ S.header.addCustom(custom) }}</span>
-        <span class="header-option-about">{{ S.header.customAbout }}</span>
+        <span class="header-option-name">{{ S.addCustom(custom) }}</span>
+        <span class="header-option-about">{{ S.customAbout }}</span>
       </button>
       <section v-for="g in groups" :key="g.group" class="header-group">
         <h3>{{ g.group }}</h3>
@@ -274,14 +281,14 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
           <span v-if="f.description" class="header-option-about">{{ f.description }}</span>
         </button>
       </section>
-      <p v-if="!groups.length && !custom" class="muted">{{ S.header.noMatch }}</p>
+      <p v-if="!groups.length && !custom" class="muted">{{ S.noMatch }}</p>
     </div>
 
     <!-- The fields. -->
     <div v-else-if="mode === 'fields'" class="header-body">
       <div v-if="!entries.length" class="header-empty">
-        <p>{{ S.header.empty }}</p>
-        <p class="muted">{{ S.header.emptyAbout }}</p>
+        <p>{{ S.empty }}</p>
+        <p class="muted">{{ S.emptyAbout }}</p>
       </div>
       <div v-for="(e, i) in entries" v-show="!hiddenFields.has(e.key)" :key="e.key" class="header-row" :data-testid="`header-field:${e.key}`">
         <label class="header-label" :for="fieldId(e.key)">
@@ -297,12 +304,12 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
           </template>
           <textarea v-else-if="e.kind === 'paragraph'" :id="fieldId(e.key)" :value="asString(e)" rows="3" @input="setString(e, $event)" />
           <div v-else-if="e.kind === 'date'" class="header-inline">
-            <input :id="fieldId(e.key)" :value="asString(e)" :placeholder="S.header.datePlaceholder" @input="setString(e, $event)">
-            <button type="button" @click="e.value = today()">{{ S.header.today }}</button>
+            <input :id="fieldId(e.key)" :value="asString(e)" :placeholder="S.datePlaceholder" @input="setString(e, $event)">
+            <button type="button" @click="e.value = today()">{{ S.today }}</button>
           </div>
           <label v-else-if="e.kind === 'boolean'" class="header-switch">
             <input :id="fieldId(e.key)" type="checkbox" :checked="e.value === true" @change="e.value = ($event.target as HTMLInputElement).checked">
-            <span>{{ e.value ? S.header.yes : S.header.no }}</span>
+            <span>{{ e.value ? S.yes : S.no }}</span>
           </label>
           <input v-else-if="e.kind === 'number'" :id="fieldId(e.key)" type="number" step="any" :value="e.value ?? ''" class="header-number" @input="setNumber(e, $event)">
           <HeaderList v-else-if="e.kind === 'list'" :model-value="(e.value as string[])" @update:model-value="(v) => (e.value = v)" :id-base="fieldId(e.key)" :choices="e.field?.choices" :label="label(e)" />
@@ -318,12 +325,12 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
           </template>
           <p v-if="e.error" class="header-error">{{ e.error }}</p>
           <p v-else-if="missing.includes(e.key)" class="header-error" data-testid="header-required">{{ needs([e.key]) }}</p>
-          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'yaml'" class="header-help">{{ S.header.asYaml(e.field.kind === 'list') }}</p>
+          <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'yaml'" class="header-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
           <p v-else-if="e.field?.description" class="header-help">{{ e.field.description }}</p>
-          <p v-else-if="!e.field" class="header-help">{{ S.header.own }}</p>
+          <p v-else-if="!e.field" class="header-help">{{ S.own }}</p>
         </div>
         <span v-if="required(e.key)" class="header-remove-placeholder" />
-        <button v-else type="button" class="header-remove" :title="S.header.removeField(label(e))" :aria-label="S.header.removeField(label(e))" @click="remove(i)">✕</button>
+        <button v-else type="button" class="header-remove" :title="S.removeField(label(e))" :aria-label="S.removeField(label(e))" @click="remove(i)">✕</button>
       </div>
     </div>
 
@@ -334,7 +341,7 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
         v-focus
         class="header-yaml header-yaml-all"
         spellcheck="false"
-        :aria-label="S.header.yamlLabel"
+        :aria-label="S.yamlLabel"
         data-testid="header-yaml"
         placeholder="title: My document&#10;author:&#10;  - Jane Doe"
         @input="yamlEdited = true; problem = null"
@@ -344,13 +351,13 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
 
     <div class="modal-actions header-actions">
       <template v-if="adding">
-        <button type="button" @click="adding = false; search = ''">{{ S.common.back }}</button>
+        <button type="button" @click="adding = false; search = ''">{{ BACK }}</button>
       </template>
       <template v-else>
-        <button v-if="mode === 'fields'" type="button" class="header-add" data-testid="header-add" @click="adding = true">{{ S.header.addField }}</button>
+        <button v-if="mode === 'fields'" type="button" class="header-add" data-testid="header-add" @click="adding = true">{{ S.addField }}</button>
         <span class="toolbar-spacer" />
         <!-- No Save: written as the panel closes. Said once something is changed (or why it cannot be yet). -->
-        <span v-if="changed" class="header-pending" data-testid="header-pending">{{ canSave ? S.header.keptOnClose : S.header.fixToKeep }}</span>
+        <span v-if="changed" class="header-pending" data-testid="header-pending">{{ canSave ? S.keptOnClose : S.fixToKeep }}</span>
       </template>
     </div>
   </form>

@@ -138,10 +138,10 @@ describe('any service, as a voice source', () => {
     for (let i = 1; i < p.marks.length; i++) expect(p.marks[i]!.at).toBeGreaterThan(p.marks[i - 1]!.at);
     expect(p.pcm.length).toBe(p.marks.length * 100);
     expect(source.sendsTo).toBe('Acme');
-    expect(source.credential).toEqual({ label: 'API key' });
+    expect(source.credential).toMatchObject({ label: 'API key', reach: expect.stringContaining('Acme') });
     await expect(source.say('v', text, {})).rejects.toThrow('Acme needs your API key');
     expect(await source.voices({})).toEqual([]);
-    expect(await source.connect!('k')).toEqual({ name: 'Acme plan' });
+    expect(await source.credential!.check({ secret: 'k' }, { cacheDir: '', log: () => {} })).toEqual({ credential: 'k', account: { name: 'Acme plan' } });
   });
 });
 
@@ -161,7 +161,7 @@ describe('ElevenLabs, as its documentation answers', () => {
       return json({}, 404);
     });
     const source = cloudVoices(elevenlabs, { fetchImpl: f });
-    expect(await source.connect!('sk_1')).toEqual({ name: 'Creator plan: 1,200 of 100,000 characters used' });
+    expect((await source.credential!.check({ secret: 'sk_1' }, { cacheDir: '', log: () => {} })).account).toEqual({ name: 'Creator plan: 1,200 of 100,000 characters used' });
     expect(calls[0]!.init.headers).toMatchObject({ 'xi-api-key': 'sk_1' });
     expect(await source.voices({ credential: 'sk_1' })).toEqual([expect.objectContaining({ id: 'abc', name: 'Rachel', language: 'en-US', quality: 'premium' })]);
     const p = await source.say('abc', text, { credential: 'sk_1', around: { before: 'Before.', after: '' } });

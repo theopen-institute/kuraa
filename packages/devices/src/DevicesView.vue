@@ -5,19 +5,15 @@
 // the workspace). Looked at again when the device syncs, when a pairing
 // changes, and when asked.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type DeviceLibraryEntry, type DeviceOverview, type DeviceService, type NavigationContext } from '@kuraa/feature-kit/client';
+import { openIn, type NavigationContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
+import type { DeviceLibraryEntry, DeviceOverview, DeviceService } from './contract.js';
+import { DEVICE_SERVICE } from './contract.js';
 
 const props = defineProps<{ ctx: NavigationContext }>();
 
 /** The core's devices; absent in a core from before them. */
-const devices: DeviceService | undefined = (() => {
-  try {
-    return props.ctx.host.devices;
-  } catch {
-    return undefined;
-  }
-})();
+const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
 
 const overview = shallowRef<DeviceOverview[] | null>(null);
 const failed = ref<string | null>(null);

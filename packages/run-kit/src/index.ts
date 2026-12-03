@@ -53,20 +53,20 @@ export { APT_UPDATE } from './apt.js';
 
 /**
  * The run contract's major version: bumped whenever it changes incompatibly, and a component written for another is
- * refused. 2 since 0242: a device draws a document's comments and writes where it came from into what it is sent, and
- * places ink by the PDF's text itself; the core's `devices` service no longer makes or reads PDFs. Members marked
- * `@since 1.n` were added in 1.x and are all there in 2.0.
+ * refused. 3 since 0298: what a component asks the person for (a key, a pairing, a token) is declared one way by every
+ * kind (`CredentialDeclaration`), the core keeping it, sharing it and showing it in Settings; a reference source's,
+ * device's and voice's own `connect`, `pair`, `pairing`, `reach` and `travels` go. 2 since 0242: a device draws a
+ * document's comments and writes where it came from into what it is sent. Members marked `@since 1.n` or `2.n` were
+ * added before 3 and are all there.
  */
-export const RUN_API_VERSION = 2;
+export const RUN_API_VERSION = 3;
 /**
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
- * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
- * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
- * document found anywhere on it, and annotations on a reference library's PDFs (0251). 2: voices, a kind of their own,
- * and the core's `voices` service (0254). 3: WebAssembly run elsewhere where the host runs none (0300), a renderer's
- * `webAssembly`.
+ * marked `@since 3.n`. A component written for 3.n (`defineRunComponent` stamps the kit's) is refused by a host whose
+ * minor is older. What was 2.1 to 2.3 is in 3.0: a device's pages and its marks where they lie (0251, 0252), voices
+ * (0254), WebAssembly run elsewhere and a renderer's `webAssembly` (0300).
  */
-export const RUN_API_MINOR = 3;
+export const RUN_API_MINOR = 0;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source, a device or a voice source: it names folders, files and
@@ -990,6 +990,55 @@ export interface SyncSession {
   close(): void;
 }
 
+// ---------------------------------------------------------------------------
+// Credentials (decision 0298, step 3)
+//
+// What a component asks the person for to reach something of theirs outside Kuraa: a reference library's key, a
+// device's pairing, a voice service's key, an online copy's token for its site. Declared by the component, one way for
+// every kind: the core keeps it on this computer beside the person's key, never in a workspace; shares it among their
+// computers where they say so (0206), sealed; and shows one row for it in Settings, the same for every kind. The
+// component checks what was entered, and is given what was kept wherever it reaches the person's things.
+
+/** Whose account a credential reaches, as people know it; and whatever more the component keeps with it. */
+export interface CredentialAccount {
+  name: string;
+}
+
+/** What the host gives a component checking a credential. */
+export interface CredentialContext {
+  /** A folder of its own on this computer for what it keeps with the credential (made before it is given), removed with it. */
+  cacheDir: string;
+  log(message: string): void;
+}
+
+/** What a component asks the person for (0298). @since 3.0 */
+export interface CredentialDeclaration<A extends CredentialAccount = CredentialAccount> {
+  /** What is entered ('API key', 'One-time code', 'Token'), an example of one, and how to get one (with which permissions). */
+  label: string;
+  placeholder?: string;
+  help?: string;
+  /** What having it lets Kuraa do there, said before it is entered ('read and change everything in your reMarkable cloud'). */
+  reach?: string;
+  /** A name entered with it, where the service takes one (a git host's user name); absent: none is asked. */
+  user?: { label: string; placeholder?: string };
+  /**
+   * Whether it may go to the person's other computers (0206), sealed in their settings' store when they say so:
+   * `true`, as a key, the same anywhere, may; `'if-allowed'`, only where they allow it first (a pairing the device's
+   * account may count as one device, and refuse on another). Absent: no, it stays on the computer it was given to.
+   */
+  travels?: boolean | 'if-allowed';
+  /**
+   * One for each site, not one for the component (an online copy's token, by the site its address is on): kept and
+   * shown by site, entered where an address of that site is.
+   */
+  perSite?: boolean;
+  /**
+   * Check what was entered: what to keep (what was entered, or what it was exchanged for, as a one-time code is for a
+   * pairing), and whose account it is. Throws, in words for people, if it is not one.
+   */
+  check(entered: { secret: string; user?: string; site?: string }, ctx: CredentialContext): Promise<{ credential: string; account: A }>;
+}
+
 export interface Sync {
   /** Its id, which the API names it by: 'online'. */
   id: string;
@@ -1000,6 +1049,8 @@ export interface Sync {
   /** For adding a target in the app: an example address, and how to get one. */
   placeholder?: string;
   help?: string;
+  /** What it signs in to a target's site with, where it takes one: by site (`perSite`). Its sessions are given it (`SyncContext.git`). */
+  credential?: CredentialDeclaration;
   /** Open it for one workspace. */
   open(ctx: SyncContext): SyncSession;
 }
@@ -1289,16 +1340,8 @@ export interface ReferenceSource {
   label: string;
   /** A sentence on what it is. */
   description?: string;
-  /** What the credential is called ('API key'), an example of one, and how to get one (with which permissions). */
-  credential: { label: string; placeholder?: string; help?: string };
-  /**
-   * Whether its credential may go to the person's other computers (0206), sealed in their settings' store when they
-   * say so (*Use on all my computers*): a key, the same anywhere, may. Absent: no, it stays on the computer it was given
-   * to. @since 1.5
-   */
-  travels?: boolean;
-  /** Check a credential: who it is and what it reaches. Throws, in words for people, if it is not one. */
-  connect(credential: string, ctx: ReferenceContext): Promise<ReferenceAccount>;
+  /** Its credential (0298): the person's key, checked to say who it is and what libraries it reaches. */
+  credential: CredentialDeclaration<ReferenceAccount>;
   /** Open one library the credential reaches, kept as a copy in `ctx.cacheDir`. */
   open(credential: string, library: string, ctx: ReferenceContext): ReferenceLibrary;
   /**
@@ -1341,6 +1384,22 @@ export interface ReferencesService {
   whyNone(): Promise<string>;
   /** Whether the person lets Kuraa change a library's notes as they edit them (Settings: theirs to switch on). */
   editsOn(l: OpenedLibrary): Promise<boolean>;
+  /**
+   * One library the person's key reaches, switched on or not, opened, its copy made first where it never was (and
+   * brought up to date in the background where it is old); null where the key does not reach it, or there is none.
+   * `info.write` says whether the key may change it. @since 2.3
+   */
+  library(source: string, library: string): Promise<OpenedLibrary | null>;
+  /** Whether the person lets their devices' marks be written to a library (0251; Settings: theirs to switch on). @since 2.3 */
+  marksOn(l: OpenedLibrary): Promise<boolean>;
+  /**
+   * Whose account the person's key for a source reaches, and each library it reaches as they have it: searched
+   * (`on`), its notes edited from Kuraa (`edits`, 0191), their devices' marks written to it (`marks`, 0251). Null
+   * where they have no key for it. For the feature whose settings these are (0298: the Library's). @since 3.0
+   */
+  account(source: string): Promise<{ name: string; libraries: (ReferenceLibraryInfo & { on: boolean; edits: boolean; marks: boolean })[] } | null>;
+  /** A library switched on or off, its notes' editing or its marks allowed or not: the person's choice, kept with their key. Throws, in words, where it cannot be. @since 3.0 */
+  setLibrary(source: string, library: string, change: { on?: boolean; edits?: boolean; marks?: boolean }): Promise<void>;
   /**
    * Be told, as it happens, that one of the person's libraries changed, where a source can tell (ReferenceSource.watch,
    * with their key, watched again as their keys change); else nothing is said. Returns how to stop.
@@ -1731,18 +1790,11 @@ export interface Device {
   label: string;
   /** A sentence on what it is. */
   description?: string;
-  /** What is entered to pair ('One-time code'), an example of one, and how to get one. */
-  pairing: { label: string; placeholder?: string; help?: string };
-  /** What a pairing lets Kuraa do there, said before pairing ('read and change everything in your reMarkable cloud'), and what Kuraa does with it. */
-  reach: string;
   /**
-   * Whether its pairing may go to the person's other computers (0206), sealed in their settings' store when they say
-   * so: `true`, as a key may; `'if-allowed'`, only where they allow it first (a pairing the device's account may count
-   * as one device, and refuse on another: tried before it is offered as a matter of course). Absent: no. @since 1.5
+   * Its pairing (0298): what is entered to pair ('One-time code'), exchanged for what is kept, and what a pairing lets
+   * Kuraa do there (`reach`), said before pairing.
    */
-  travels?: boolean | 'if-allowed';
-  /** Pair with what was entered: the credential to keep, and whose account it is. Throws, in words for people. */
-  pair(secret: string, ctx: DeviceContext): Promise<{ credential: string; account: DeviceAccount }>;
+  credential: CredentialDeclaration<DeviceAccount>;
   /** Open it with a kept credential. */
   open(credential: string, ctx: DeviceContext): DeviceConnection;
 }
@@ -1795,8 +1847,16 @@ export type InkPlace = { how: 'over' | 'beside'; text: string } | { how: 'near';
 export interface DevicesService {
   /** The devices this host has, by id and name. */
   devices(): { id: string; label: string }[];
-  /** The account a device's pairing reaches, where it is paired here; null where it is not. */
-  paired(device: string): Promise<{ account: string } | null>;
+  /** The account a device's pairing reaches, and what it says of it (`limits`), where it is paired here; null where it is not. */
+  paired(device: string): Promise<{ account: string; limits?: string } | null>;
+  /**
+   * Whether a device's pages may be written from Kuraa (0252): the person's switch, kept with the pairing (0298: the
+   * Devices feature's settings), off until switched on; null where its pages cannot be written (not paired, or a
+   * device that cannot). @since 3.0
+   */
+  writes(device: string): Promise<boolean | null>;
+  /** That switch set; throws, in words, where it cannot be (not paired). @since 3.0 */
+  setWrites(device: string, on: boolean): Promise<void>;
   /** A device opened with the person's pairing, once for every workspace; null where it is not paired. */
   connection(device: string): Promise<DeviceConnection | null>;
   /** Be told when a paired device says it changed (a tablet synced). Returns how to stop. */
@@ -1837,13 +1897,6 @@ export interface VoiceInfo {
   languages?: string[];
 }
 
-/** What is entered to use a voice source (an API key): what it is called, an example, and where to get one. @since 2.2 */
-export interface VoiceCredential {
-  label: string;
-  placeholder?: string;
-  help?: string;
-}
-
 /**
  * A passage said: its audio, 16-bit mono PCM, and when its words (and, where the voice says, its sentences) are said:
  * each mark a range of the passage as given (UTF-16 units), at seconds from the audio's start, in order. A word the
@@ -1880,14 +1933,10 @@ export interface VoiceSource {
   /** What the service says it does with what it is sent (kept, learned from), in a sentence or two: said as it asks. */
   privacy?: string;
   /**
-   * What the person enters to use it (their own API key), kept as their setting on this computer, never in a
-   * workspace; with `connect`, which checks it. Absent: it needs none.
+   * What the person enters to use it (their own API key, 0298), checked to say whose account it is and what it allows,
+   * in words ('Creator plan: 12,000 of 100,000 characters used'). Absent: it needs none.
    */
-  credential?: VoiceCredential;
-  /** Whether the person may let their key go to their other computers (0206), as a reference library's may. */
-  travels?: boolean;
-  /** Check what was entered: whose account it is and what it allows, in words ('Creator plan: 12,000 of 100,000 characters used'). Throws, in words for people. */
-  connect?(credential: string): Promise<{ name: string }>;
+  credential?: CredentialDeclaration;
   /** What it fetches before it can speak (a model), kept once per computer: listed with the tools. */
   downloads?: RendererDownload[];
   /** Why it cannot speak on this computer at all (no runtime built for it), in words; null where it can, once fetched. */
@@ -1924,7 +1973,7 @@ export interface VoiceSourceState {
   /** What the service says it does with what it is sent. */
   privacy?: string;
   /** What is entered to use it, where it needs something; and whose it is, once entered (null: not yet). */
-  credential?: VoiceCredential;
+  credential?: { label: string; placeholder?: string; help?: string };
   account?: { name: string } | null;
   /** For one that sends the text away: whether the person has said yes to that for this workspace. */
   consented?: boolean;
@@ -1937,16 +1986,14 @@ export interface VoicesService {
   /** The voices that can be said now, each with its source's id. */
   voices(): Promise<(VoiceInfo & { source: string })[]>;
   /**
-   * Say a passage, or give it as kept from before (on this computer). Refused (403) with a voice that sends the text
-   * away, until the person has said yes for this workspace.
+   * Say a passage (each time: what was said is kept by whoever asks, 0298). Refused (403) with a voice that sends the
+   * text away, until the person has said yes for this workspace.
    */
   say(source: string, voice: string, text: string, o?: { signal?: AbortSignal; around?: { before: string; after: string } }): Promise<SaidPassage>;
+  /** A source's version (`VoiceSource.version`): what it says is said anew once it changes. 404 where there is none. */
+  version(source: string): string;
   /** Fetch what a source needs before it can speak (joining a fetch under way); `sources()` says how far it has come. */
   fetch(source: string): void;
-  /** Keep the person's key for a source, checked by it first: whose account it is. */
-  connect(source: string, credential: string): Promise<{ name: string }>;
-  /** Forget it. */
-  disconnect(source: string): Promise<void>;
   /** Say yes (or no again) to a source's sending this workspace's text away. */
   consent(source: string, yes: boolean): Promise<void>;
 }

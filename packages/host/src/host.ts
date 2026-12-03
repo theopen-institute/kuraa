@@ -13,7 +13,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
-import { loginFor } from './online-logins.js';
+import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import { followOrders, ordersAfterCreate } from './order.js';
@@ -401,8 +401,7 @@ export class Host {
   private gitPoll: NodeJS.Timeout | undefined;
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
-  private deviceWatch: (() => void) | undefined;
-  private pdfLinksStop: (() => void) | undefined;
+  private leavePersonParts: (() => Promise<void>) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -484,7 +483,6 @@ export class Host {
       log: (m) => this.log(m),
       // What the person said yes to (a voice sending text away) holds for the workspace in every copy of it.
       workspace: async () => (await (await import('./devices.js')).workspaceOrigin(this)) ?? this.dir,
-      keysChanged: (id) => void import('./shared-credentials.js').then((m) => m.keptChanged(this, 'voices', id)).catch((e: Error) => this.log(`voices: ${id}'s key could not be kept in step: ${e.message}`)),
     })) : null));
     // The workspace's documents linked outside it (0191), for the features that keep links.
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
@@ -502,7 +500,7 @@ export class Host {
     for (const sync of components.syncs.values()) {
       const session = sync.open({
         // The person's token for an online copy's site, where the host keeps its person's credentials (0285).
-        git: syncGitOf(this.git, this.options.managePerson ? (url) => loginFor(url) : undefined),
+        git: syncGitOf(this.git, this.options.managePerson ? (url) => siteSignIn(this, sync.id, url) : undefined),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
         everyMs: this.timings.onlineSyncMs,
@@ -608,16 +606,10 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
-    if (this.options.managePerson && this.devices.size) {
-      // Loaded here, not imported above: it reaches the routes, which reach the host. Everyone with a document open
-      // told when a device changes, so its marks are asked of the Devices feature again.
-      const { watchDevices } = await import('./devices.js');
-      this.deviceWatch = watchDevices(this);
-    }
-    if (this.options.managePerson && this.devices.size && this.referenceSources.size) {
-      // The person's PDFs on their devices linked to their libraries' (0251): their marks written there while it runs.
-      const { startPdfLinks } = await import('./pdf-link-host.js');
-      this.pdfLinksStop = startPdfLinks(this);
+    if (this.options.managePerson) {
+      // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs.
+      const { joinPersonParts } = await import('./person-parts.js');
+      this.leavePersonParts = await joinPersonParts(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
@@ -644,8 +636,7 @@ export class Host {
     // Office documents and the like save what they hold first (0219), committing as anything here does.
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
-    this.deviceWatch?.();
-    this.pdfLinksStop?.();
+    await this.leavePersonParts?.().catch((e: Error) => this.log(`the parts of features that are yours did not close cleanly: ${e.message}`));
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).

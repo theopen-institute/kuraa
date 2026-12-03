@@ -110,7 +110,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   /** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
   async function linkAct(p: string, what: 'take-over' | 'unlink') {
     try {
-      if (what === 'take-over') await api.value.takeOverReferenceLink(p, ctx.person());
+      if (what === 'take-over') await api.value.takeOverOutside(p, ctx.person());
       else await api.value.unlinkOutside(p, ctx.person());
     } finally {
       await loadOutsideLink(p);

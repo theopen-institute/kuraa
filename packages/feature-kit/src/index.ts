@@ -42,14 +42,22 @@ export type {
 /**
  * The feature contract's version, major and minor (0196). The major is bumped by any change a feature written for
  * the one before could break on; the host and the page refuse a feature written for another major. The minor is
- * bumped by what is added, each addition marked `@since 3.n`: a feature written for 3.n (`defineFeature` stamps the
+ * bumped by what is added, each addition marked `@since 4.n`: a feature written for 4.n (`defineFeature` stamps the
  * kit's) is refused by a core whose minor is older, and may rely on everything up to it, so nothing is optional
- * only because an older core lacks it. 3 since 0245: a document type for a feature's own files (`createTextType`)
- * is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` were added in 2.x and are all there.
+ * only because an older core lacks it. 4 since 0298: the core's `pdfLinks` is the Devices feature's (a service its
+ * client half offers, `devices.pdf-links`), as features' client halves offer each other services (`services`,
+ * `ctx.service`), and a feature has a part for the person (`person`). 3 since 0245: a document type for a feature's
+ * own files (`createTextType`) is no longer given here, but by @kuraa/text-type. Members marked `@since 2.n` or
+ * `3.n` were added before 4 and are all there.
  */
-export const FEATURE_API_VERSION = 3;
-/** The feature contract's minor version (FEATURE_API_VERSION is its major). 1: the core's `pdfLinks` (0251), a device's pages (`devices.pages`, 0252); 2: `systemSpeech()` (0254), a device's pages edited (`devices.edit`, 0252); 3: a dropped folder's files at their paths (`NavigationContext.addFiles`'s `paths`, 0301). */
-export const FEATURE_API_MINOR = 3;
+export const FEATURE_API_VERSION = 4;
+/**
+ * The feature contract's minor version (FEATURE_API_VERSION is its major). 4.0 (0298): `CoreHost.pdfLinks`,
+ * `references` and `devices` out, into the features' own contracts; what was 3.1 to 3.3 is in it (`devices.pages`
+ * and `edit`, 0252; `systemSpeech()`, 0254; a dropped folder's files at their paths, `NavigationContext.addFiles`'s
+ * `paths`, 0301).
+ */
+export const FEATURE_API_MINOR = 0;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

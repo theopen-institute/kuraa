@@ -92,8 +92,8 @@ const here = () => (props.selected?.includes('/') ? props.selected.slice(0, prop
 const paths = computed(() => props.files.map((f) => f.path));
 const typeChoices = computed(() => fileTypeChoices(props.registry));
 const typeOf = (p: string) => props.registry.resolve(p)?.id ?? null;
-/** The kind of document New file makes. */
-const NEW_TYPE = 'pandoc-markdown';
+/** The kind of document New file makes: the type that says it is (`defaultNew`), else the first offered. */
+const newType = computed(() => (typeChoices.value.find((t) => t.isDefault) ?? typeChoices.value[0])?.id ?? '');
 /**
  * A name New file gives (`untitled-`, the moment it was made since 0270, and five letters or digits, a number added if
  * taken), whatever the extension.
@@ -131,7 +131,7 @@ const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)),
 async function create(folder = ''): Promise<string | null> {
   folder = folder.replace(/\/+$/, '');
   const dir = folder ? `${folder}/` : '';
-  const type = typeChoices.value.find((t) => t.id === NEW_TYPE) ?? typeChoices.value.find((t) => t.titled) ?? typeChoices.value[0];
+  const type = typeChoices.value.find((t) => t.id === newType.value);
   if (!type) return null;
   const path = pathForTitle(`${S.tree.untitledName} ${createdStamp(new Date())} ${freshLetters()}`, type.extension, dir, paths.value);
   emit('reveal', path);
@@ -427,7 +427,7 @@ defineExpose({ create, newFolder, rename, remove, move, place, sortByName, fileM
     v-if="creating !== null"
     :folder="creating"
     :types="typeChoices"
-    :default-type="NEW_TYPE"
+    :default-type="newType"
     :paths="paths"
     :type-of="typeOf"
     @create="made"

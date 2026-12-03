@@ -40,7 +40,6 @@ export type RoomMessage =
   /** A tool (TeX, say) is being downloaded, changed or removed: ask the host how tools stand (GET /api/tools). */
   | { type: 'tools'; at: string }
   /** A device paired here says it changed (0181: a tablet synced): its marks on what was sent may be others now. */
-  | { type: 'device-marks'; at: string }
   /** What a feature's host half tells its client halves (0082): about `path`, or the workspace (null). */
   | { type: 'feature'; feature: string; message: FeatureJson; path: string | null };
 

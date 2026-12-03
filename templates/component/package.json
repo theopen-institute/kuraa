@@ -9,7 +9,7 @@
     "label": "Hello",
     "host": "./dist/host.js",
     "client": "./dist/client.js",
-    "contracts": { "feature": "3.0" }
+    "contracts": { "feature": "4.0" }
   },
   "files": ["dist"],
   "scripts": {
@@ -18,7 +18,7 @@
     "test": "vitest run --root ../.. templates/component"
   },
   "peerDependencies": {
-    "@kuraa/feature-kit": "^3.0.0"
+    "@kuraa/feature-kit": "^4.0.0"
   },
   "devDependencies": {
     "@kuraa/component-test": "workspace:*",

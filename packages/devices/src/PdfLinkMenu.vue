@@ -3,7 +3,7 @@
 // stands by how it looks (linked; linked but not kept in step; not linked, a link to be made), in words on hovering,
 // and opens a menu that says it in full with what may be done: Unlink, where linked; Copy marks and Link, where it is
 // the same file as the library's; or why marks may not be written there.
-import type { PdfLinkMatch, PdfLinkView } from '@kuraa/feature-kit/client';
+import type { PdfLinkMatch, PdfLinkView } from './contract.js';
 import BarMenu from './BarMenu.vue';
 import { S } from './strings.js';
 

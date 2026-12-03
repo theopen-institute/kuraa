@@ -27,8 +27,9 @@
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
 import { LINKED_DOCUMENTS_SERVICE, companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
-import { DEVICES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, type DevicesService, type PageEdit, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
+import { devicesPart } from './person-part.js';
 import { nameable, notebooks } from './notebooks.js';
 
 /** What is said where nobody's devices can be reached here. */
@@ -106,11 +107,13 @@ export const devicesFeature = defineFeature({
   description: 'Your paired devices (a reMarkable), in the sidebar: what was sent there and the marks made on it, notebooks to bring in, and its whole library to browse.',
   onByDefault: true,
   // The person's devices (0196, step 10: the core's service), and the documents linked to their notebooks; a linked
-  // notebook's document and drawings made again as it changes.
-  uses: [DEVICES_SERVICE, LINKED_DOCUMENTS_SERVICE, 'workspace.edit'],
+  // notebook's document and drawings made again as it changes. Their reference libraries, for their PDFs linked to a
+  // library's (0251), in the part that is theirs (0298).
+  uses: [DEVICES_SERVICE, REFERENCES_SERVICE, LINKED_DOCUMENTS_SERVICE, 'workspace.edit'],
+  person: devicesPart,
   open(ctx) {
     const devices = () => ctx.service<DevicesService>(DEVICES_SERVICE);
-    const marks = new SentMarks(devices);
+    const marks = new SentMarks(devices, (p) => ctx.typeOf(p));
     const books = notebooks(ctx, devices);
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,
     // after its features open): what it sent let go as it says it changed, its marks read afresh when next asked, and

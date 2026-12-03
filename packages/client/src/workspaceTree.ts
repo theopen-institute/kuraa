@@ -6,7 +6,6 @@ import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
 import type { Json } from '@kuraa/feature-kit/client';
 import { followChanges } from './changes.js';
 import * as L from './layout.js';
-import { DEVICE_MARKS_CHANGED } from './workspaceFiles.js';
 
 export interface WorkspaceTreeContext {
   api: Readonly<Ref<HostApi>>;
@@ -137,9 +136,8 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       },
       // Your settings, changed here or on another computer of yours (0205).
       you: () => void ctx.loadYou(),
-      // A paired device synced (0181): its marks and a notebook of its library shown asked again, a document open or not.
-      deviceChanged: () => window.dispatchEvent(new Event(DEVICE_MARKS_CHANGED)),
-      // A component's word to its client halves (0305): a set's list, the corkboard, shown with no document open too.
+      // A component's word to its client halves (0305; 0298: its part for the person, a device synced): a set's list, the
+      // corkboard, a device's marks, shown with no document open too.
       feature: (feature, message) => ctx.featureMessage(feature, message as Json),
     }));
   }, { immediate: true });

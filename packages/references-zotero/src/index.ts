@@ -59,15 +59,15 @@ export function zoteroSource(o: ApiOptions & { stream?: StreamOptions } = {}): R
   return {
     id: 'zotero',
     label: 'Zotero',
-    // A key, the same on any computer: it may go to the person's other computers when they say so (0206).
-    travels: true,
     description: 'Cite from your Zotero library, or a group library you share. What you cite is copied into the workspace’s bibliography, so everyone in it can render the documents, with Zotero or without.',
     credential: {
       label: 'API key',
       placeholder: 'P9NiFoyLeZu2bZNvvuQPDWsd',
       help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access” (and read access to the groups you cite from). Write access is needed only to add notes to Zotero from Kuraa; without it, Kuraa only reads. The key is kept on this computer alone, never in a workspace.',
+      // A key, the same on any computer: it may go to the person's other computers when they say so (0206).
+      travels: true,
+      check: async ({ secret }) => ({ credential: secret.trim(), account: await connectZotero(secret, o) }),
     },
-    connect: (key) => connectZotero(key, o),
     open: (key, library, ctx) => new ZoteroLibrary(key.trim(), library, ctx, o),
     watch: (key, onChange, ctx) => watchZotero(key.trim(), onChange, { ...o.stream, log: (m) => ctx.log(m) }),
   };

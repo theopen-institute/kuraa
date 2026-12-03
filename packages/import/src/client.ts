@@ -7,13 +7,14 @@ import ImportDialog from './ImportDialog.vue';
 import { SOURCES } from './contract.js';
 import { into } from './store.js';
 import { S } from './strings.js';
+import { DEVICE_SERVICE } from '@kuraa/devices/contract';
 
 export const importClient = defineClientFeature({
   id: 'import',
   // Kinds other components bring (0194): recognised among what is dropped or chosen.
   provides: [SOURCES],
   // What was made on a device (0181, step 5: a notebook) brought in from the same dialog.
-  uses: ['devices'],
+  uses: [DEVICE_SERVICE],
   panels: [{
     id: 'import',
     label: S.label,

@@ -13,9 +13,10 @@
 // With a `tool` (0252, step 3): the pen draws a stroke (said, in the page's units,
 // once it is lifted: `draw`), the eraser deletes each stroke it touches (`erase`).
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import type { DevicePage, DevicePageStroke } from '@kuraa/feature-kit/client';
+
 import { S } from './strings.js';
 import { layOut, sizeOf, weightOf, type Measure } from './typedLayout.js';
+import type { DevicePage, DevicePageStroke } from './contract.js';
 
 /**
  * What the person holds: nothing (they read), a pen, the eraser, or the highlighter (step 4: a PDF's text selected is

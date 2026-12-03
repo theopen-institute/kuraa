@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, contributionsTo, defineClientFeature, extensionPoint, type ClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, type FeatureApp } from '../src/features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, trackedContext, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa/feature-kit/client';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
@@ -42,6 +42,52 @@ describe('features in the client', () => {
     const given = servicesFor(defineClientFeature({ id: 'finder', uses: ['tools'] }), host);
     expect(await given.tools.list()).toEqual({ tools: [] });
     expect(() => given.renders).toThrow(/finder uses the host's renders without saying so/);
+  });
+
+  it('have the services other client halves in use offer, where they say they use them (0298)', () => {
+    interface Greeter {
+      greet(name: string): string;
+      onGreet(fn: () => void): () => void;
+    }
+    const made: string[] = [];
+    const listeners = new Set<() => void>();
+    const greeter = defineClientFeature({
+      id: 'greeter',
+      services: {
+        'greeter.hello': (ctx) => {
+          made.push(ctx.status().id);
+          return { greet: (n: string) => `Hello, ${n}`, onGreet: (fn: () => void) => (listeners.add(fn), () => void listeners.delete(fn)) } satisfies Greeter;
+        },
+      },
+    });
+    const caller = defineClientFeature({ id: 'caller', uses: ['greeter.hello', 'acme.none'] });
+    const quiet = defineClientFeature({ id: 'quiet' });
+    let now = [status('greeter', true), status('caller', true), status('quiet', true)];
+    let inUse: ReturnType<typeof activeFeatures> = [];
+    const contexts = new FeatureContexts(app, new FeatureMessages(), () => now, () => inUse);
+    const use = () => (inUse = activeFeatures({ greeter, caller, quiet }, now, [], contexts));
+    use();
+    const ctx = inUse.find((f) => f.feature.id === 'caller')!.ctx;
+    // Made once, from the provider's own context, and the same each time it is asked.
+    expect(ctx.service<Greeter>('greeter.hello')?.greet('Ada')).toBe('Hello, Ada');
+    expect(ctx.service('greeter.hello')).toBe(ctx.service('greeter.hello'));
+    expect(made).toEqual(['greeter']);
+    // One no feature offers: none. One it does not say it uses: refused, saying so.
+    expect(ctx.service('acme.none')).toBeNull();
+    expect(() => inUse.find((f) => f.feature.id === 'quiet')!.ctx.service('greeter.hello')).toThrow(/quiet uses the service greeter\.hello without saying so/);
+    // Its `on…` undone with the rest of a tracked context's subscriptions.
+    const tracked = trackedContext(ctx);
+    tracked.ctx.service<Greeter>('greeter.hello')!.onGreet(() => undefined);
+    expect(listeners.size).toBe(1);
+    tracked.undo();
+    expect(listeners.size).toBe(0);
+    // The provider out of use (off for the workspace): none, until it is in use again.
+    now = [status('greeter', false), status('caller', true), status('quiet', true)];
+    use();
+    expect(ctx.service('greeter.hello')).toBeNull();
+    now = [status('greeter', true), status('caller', true), status('quiet', true)];
+    use();
+    expect(ctx.service<Greeter>('greeter.hello')?.greet('Bo')).toBe('Hello, Bo');
   });
 
   it('hear what their host halves tell them, each its own', () => {

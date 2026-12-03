@@ -1,3 +1,4 @@
+import type { DevicePage } from './contract.js';
 // A page's typed text laid out as a reMarkable lays it out (0252), to draw it where
 // the tablet does and hang its handwriting from it: each line's baseline, from the
 // text block's top, in the page's units.
@@ -12,7 +13,6 @@
 // baseline at the same share of its line as a heading's), bold (plain's size, bold),
 // a bullet's and a checkbox's indent (a list item's), and where the tablet wraps (the
 // words that fit the block's width, in the font this page draws them in).
-import type { DevicePage } from '@kuraa/feature-kit/client';
 
 type Text = NonNullable<DevicePage['text']>;
 type Style = Text['paragraphs'][number]['style'];

@@ -1,13 +1,12 @@
 <script setup lang="ts">
-// Plain text in a read-only CodeMirror editor.
+// Text in a read-only CodeMirror editor: plain, or as its format's Source view shows it (`look`: FormatEditor.source).
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import { EditorState } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { syntaxHighlighting } from '@codemirror/language';
-import { markdown } from '@codemirror/lang-markdown';
 import { highlighter } from './languages.js';
 
-const props = defineProps<{ text: string; testId?: string }>();
+const props = defineProps<{ text: string; testId?: string; look?: unknown }>();
 const mount = useTemplateRef<HTMLDivElement>('mount');
 let view: EditorView | null = null;
 
@@ -18,7 +17,7 @@ onMounted(() => {
       doc: props.text,
       extensions: [
         lineNumbers(),
-        markdown(),
+        (props.look ?? []) as Extension,
         syntaxHighlighting(highlighter),
         EditorView.lineWrapping,
         EditorState.readOnly.of(true),

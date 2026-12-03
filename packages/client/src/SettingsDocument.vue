@@ -1,23 +1,24 @@
 <script setup lang="ts">
 // Settings › Document (decision 0064): the open document's own settings, saved
 // in its file, for everyone who opens it: its header (a title, authors, a
-// bibliography, …: HeaderForm), written as the window closes (commit), as one
-// edit that can be undone (0063). With no document open, or one whose kind has
-// no settings of its own, it says so. The document opened again while the
-// window is open (a feature turned on, its format's editing turned off, its
-// room started again) leaves the form as it is, what was changed in it kept and
-// written as the window closes, through the editor's view as it is by then.
-// Another document open, the form is that one's.
-import { shallowRef, useTemplateRef, watch } from 'vue';
-import type { HeaderSpec } from '@kuraa/editor-kit';
+// bibliography, …), in the form its format draws (`FormatEditor.headerForm`,
+// Pandoc's: the client's own until 0298), written as the window closes
+// (commit), as one edit that can be undone (0063). With no document open, or
+// one whose kind has no settings of its own, it says so. The document opened
+// again while the window is open (a feature turned on, its format's editing
+// turned off, its room started again) leaves the form as it is, what was
+// changed in it kept and written as the window closes, through the editor's
+// view as it is by then. Another document open, the form is that one's.
+import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
+import type { FormatEditor, HeaderForm } from '@kuraa/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
-import HeaderForm from './HeaderForm.vue';
+import { askConfirm, askText } from './ask.js';
 
-type Header = { view: EditorView; spec: HeaderSpec; version: number; hidden?: string[] };
+type Header = { view: EditorView; form: NonNullable<FormatEditor['headerForm']>; version: number; hidden?: string[] };
 const props = defineProps<{
   path: string | null;
-  /** The open document's header, to edit, if its format has one: the live editor's view, and how the format reads it. */
+  /** The open document's header, to edit, if its format draws a form for one: the live editor's view, and the form. */
   header: Header | null;
   /** The document is still opening (its editor not ready yet). */
   opening: boolean;
@@ -32,19 +33,41 @@ watch(() => [props.path, props.header] as const, ([path, header], [was]) => {
   else if (path !== was) held.value = null;
 });
 
-const form = useTemplateRef<InstanceType<typeof HeaderForm>>('form');
+// The form, drawn by the format into its element, again for another document.
+const mount = useTemplateRef<HTMLElement>('mount');
+let form: HeaderForm | null = null;
+const listeners = new Set<() => void>();
+watch(() => [props.header?.version, props.view()] as const, () => {
+  for (const fn of [...listeners]) fn();
+});
+watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, draw]) => {
+  form?.destroy();
+  form = null;
+  if (!el || !path || !draw) return;
+  el.replaceChildren();
+  form = draw(el, {
+    path,
+    view: props.view,
+    onChange: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    hidden: held.value?.hidden ?? [],
+    ui: { askText, askConfirm },
+  });
+}, { flush: 'post' });
+onBeforeUnmount(() => form?.destroy());
+
 /** Write what was changed, as the window closes: false to keep it open (HeaderForm.commit). */
-const commit = async () => !form.value || form.value.commit();
+const commit = async () => !form || form.commit();
 /** Escape: out of adding a field, if it is adding one (true: it was). */
-const escape = () => !!form.value?.escape();
+const escape = () => !!form?.escape();
 defineExpose({ commit, escape });
 </script>
 
 <template>
   <div data-testid="settings-document">
-    <section v-if="path && held" class="settings-part">
-      <HeaderForm :key="path" ref="form" :view="props.view" :spec="held.spec" :path="path" :version="held.version" :hidden="held.hidden" />
-    </section>
+    <section v-if="path && held" :key="path" ref="mount" class="settings-part" />
     <p v-else-if="path && opening" class="muted">{{ S.common.loading }}</p>
     <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>
   </div>

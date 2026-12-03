@@ -24,7 +24,7 @@
 // workspace, so said by Done once changed). Refused (a value not valid), it
 // stays open at that section, saying why, with Discard changes.
 import { computed, ref, useTemplateRef } from 'vue';
-import type { FormatEditor, HeaderSpec } from '@kuraa/editor-kit';
+import type { FormatEditor } from '@kuraa/editor-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
@@ -63,7 +63,7 @@ const props = defineProps<{
   /** The open document, what it is called, and its header (if its format has one). */
   path: string | null;
   docName: string | null;
-  header: { view: EditorView; spec: HeaderSpec; version: number; hidden?: string[] } | null;
+  header: { view: EditorView; form: NonNullable<FormatEditor['headerForm']>; version: number; hidden?: string[] } | null;
   /** The open document's editor is not ready yet. */
   opening: boolean;
   /** The open document's live view (none while its editor opens it, or opens it again). */

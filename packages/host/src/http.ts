@@ -24,12 +24,9 @@ import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
-import { referenceRoutes } from './reference-routes.js';
-import { voiceRoutes } from './voice-routes.js';
-import { onlineRoutes } from './online-routes.js';
+import { credentialRoutes } from './credential-routes.js';
 import { keepSealKey } from './sealing.js';
-import { deviceRoutes } from './device-routes.js';
-import { pdfLinkRoutes } from './pdf-link-routes.js';
+import { personRoute } from './person-parts.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
@@ -1183,7 +1180,11 @@ const featureRoutes: Route[] = [
   ...(['GET', 'POST', 'PATCH', 'DELETE'] as const).map((method) => route(method, FEATURE_ROUTE, async ({ host, req, res, q, params }) => {
     // The feature's own body, opaque here, and who asked.
     const b = method === 'GET' ? undefined : await readChecked(req, body({ body: opaque, by: opaque }));
-    const r = await host.features.route(params[0]!, method, params[1]!, q, b?.body as never, personOf(b?.by));
+    // A person part's first (0298): the person's, whether or not the workspace has the feature on.
+    const own = personRoute(host, params[0]!, method, params[1]!);
+    const r = own
+      ? await own.handle({ method, path: params[1]!, query: q, body: b?.body as never, person: personOf(b?.by) })
+      : await host.features.route(params[0]!, method, params[1]!, q, b?.body as never, personOf(b?.by));
     if (r.file) return sendFeatureFile(res, r.status ?? 200, r.file);
     send(res, r.status ?? 200, r.body ?? null);
   })),
@@ -1211,7 +1212,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...voiceRoutes, ...onlineRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...pdfLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

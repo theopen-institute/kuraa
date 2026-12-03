@@ -55,15 +55,15 @@ function onKey(e: KeyboardEvent, i: number) {
         :ref="setInput(i)"
         :value="item"
         :list="choices ? `${idBase}-choices` : undefined"
-        :aria-label="S.header.item(label, i + 1)"
+        :aria-label="S.item(label, i + 1)"
         @input="set(i, ($event.target as HTMLInputElement).value)"
         @keydown="onKey($event, i)"
       >
-      <button type="button" class="header-list-remove" :title="S.header.removeOne" :aria-label="S.header.removeItem(label, i + 1)" @click="remove(i)">−</button>
+      <button type="button" class="header-list-remove" :title="S.removeOne" :aria-label="S.removeItem(label, i + 1)" @click="remove(i)">−</button>
     </div>
     <datalist v-if="choices" :id="`${idBase}-choices`">
       <option v-for="c in choices" :key="c" :value="c" />
     </datalist>
-    <button type="button" class="header-list-add" @click="insert(modelValue.length)">{{ S.header.another }}</button>
+    <button type="button" class="header-list-add" @click="insert(modelValue.length)">{{ S.another }}</button>
   </div>
 </template>

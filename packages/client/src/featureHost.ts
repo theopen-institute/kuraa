@@ -9,7 +9,7 @@
 // panel, layout or view drawn stays drawn and a feature started stays started.
 import { FORMAT_API_MINOR, FORMAT_API_VERSION, isBlockRenderer, isFormat, type Format } from '@kuraa/editor-kit';
 import { addBlockRenderer } from './blockDrawings.js';
-import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
 import { browserStorage, contributionsTo, type ClientFeature, type CodeSession, type CoreHost, type EmbeddedEditor, type EmbedOptions, type DocumentHeader, type FileMark, type NavigationFile, type FeatureMenuEntry, type FeatureMenuItem, type FeaturePanel as FeaturePanelSpec, type FeatureSearchContext, type FeatureShown, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type SystemSpeech, type TextEditorHandle, type TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FeatureSettings, Json } from '@kuraa/feature-kit';
@@ -23,7 +23,6 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { FEATURE_TOLD } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -122,16 +121,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const known = ref(false);
   const hidden = ref(loadHiddenFeatures());
   const messages = new FeatureMessages();
-  // What a feature's person part tells its client halves in every page (0298, PersonContext.tell: a device synced),
-  // through the change feed, a document open or not.
-  const told = (e: Event) => {
-    const { feature, message } = (e as CustomEvent<{ feature: string; message: Json }>).detail;
-    messages.emit(feature, message, null);
-  };
-  if (typeof window !== 'undefined') {
-    window.addEventListener(FEATURE_TOLD, told);
-    if (getCurrentScope()) onScopeDispose(() => window.removeEventListener(FEATURE_TOLD, told));
-  }
   let asked = 0;
   /** Asking again after the host did not answer (0189): how long until then, and the timer. */
   let retryMs = 0;

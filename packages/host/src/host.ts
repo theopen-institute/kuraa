@@ -1,6 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -16,6 +16,7 @@ import { syncGitOf } from './syncGit.js';
 import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
+import { followOrders, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
@@ -59,7 +60,7 @@ import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -129,6 +130,11 @@ export interface HostOptions {
    */
   run?: RunOptions;
   /**
+   * Where renders run their WebAssembly, for a host that runs none (0300: the app's render page, RenderPage); absent,
+   * renderers run it themselves.
+   */
+  webAssembly?: WebAssemblyJobs;
+  /**
    * Features (0082): their host halves, passed by whoever starts the host (the
    * standard list is @kuraa/features). None by default: the host imports none.
    */
@@ -175,6 +181,11 @@ export interface HostOptions {
    * key is its owner's.
    */
   managePerson?: boolean;
+  /**
+   * A workspace file may be opened in this computer's own app for its kind, from the app (0301: open-files.ts). A hub
+   * turns it on while it listens only on this computer (0047), and is not a server: whoever uses it is at this computer.
+   */
+  opensFiles?: boolean;
   /**
    * People using the app may add and remove online copies (syncs, from
    * components such as @kuraa/sync-git): git servers synced with this computer's credentials. A hub turns it on while it
@@ -528,6 +539,7 @@ export class Host {
       madeFrom: (path) => this.madeFrom(path),
       compile: (folder, request, format) => this.compileForRender(folder, request, format),
       read: (path, file) => this.readForRender(path, file),
+      ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
       log: (m) => this.log(m),
     });
@@ -1277,6 +1289,23 @@ export class Host {
     return this.making.createFiles(files, o);
   }
 
+  /**
+   * Things just made (files, or a folder) named at the start of their folders' orders, where those folders are
+   * arranged (0306), in a commit of its own: so a new thing stays where it first showed, at the top, when it is
+   * given a title or the folder is arranged again. Never throws; not inside serial() (it waits its turn there).
+   */
+  async placeNew(paths: readonly string[]): Promise<void> {
+    // Only what is there still (a draft renamed meanwhile is followed by the rename).
+    paths = paths.filter((p) => existsSync(this.resolvePath(p)));
+    if (!paths.length) return;
+    const all = await this.listFiles();
+    const made = (p: string) => paths.some((m) => p === m || p.startsWith(`${m}/`));
+    // A folder made with them: nothing in it but what was made now.
+    const isNewFolder = (folder: string) => all.every((p) => !p.startsWith(`${folder}/`) || made(p));
+    const hidden = (p: string) => this.belongsTo(p) !== null;
+    await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`);
+  }
+
   /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */
   makeFiles<T>(files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T> {
     return this.making.makeFiles(files, commit);
@@ -1414,9 +1443,13 @@ export class Host {
       liveText: (p) => this.liveTextOf(p),
       shownText: (p) => this.shownText(p),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
+      // About a document: the pages with it open, through its rooms. About none: every page, through the change feed
+      // (0305), a document open or not (a set's list, the corkboard, nothing at all); the rooms only where there is no
+      // feed (a host not serving).
       tell: (feature, message, path) => {
         const m: RoomMessage = { type: 'feature', feature, message, path };
         if (path) this.broadcastPath(path, m);
+        else if (this.changes) this.changes.feature(feature, message);
         else for (const rec of this.records.values()) this.broadcast(rec, m);
       },
       roomOpen: (p) => this.records.ofPath(p).some((r) => !!this.relay && this.relay.isOpen(r.room)),

@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { E2E } from './env.js';
+import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
 
 const api = (path: string, init: RequestInit = {}) =>
@@ -63,7 +63,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   await expect(council.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-testid', 'inline-thread');
   await expect(first.getByTestId('inline-comment')).toContainText('Which council: the old one or the new?');
   await expect(first.getByTestId('inline-comment')).toContainText('You');
-  // The paragraph as a whole: not quoted (it is just above), and no 💬 in the margin (the thread is in the text).
+  // The paragraph as a whole: not quoted (it is just above), and no bubble in the margin (the thread is in the text).
   await expect(first.locator('.kuraa-inline-quote')).toHaveCount(0);
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   // Set apart from the text: another face than the document's.
@@ -116,7 +116,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
 
   // The document still typed in, beside a thread: it stays after its paragraph.
   await council.click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Never.');
   await expect(council).toHaveText('After the flood, I never trusted the council. Never.');
   await expect(council.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-testid', 'inline-thread');
@@ -148,7 +148,7 @@ test('inline comments: a discussion in the text, after its block, kept beside th
   // In the Comments panel too, said to be inline.
   await council.click();
   await page.keyboard.press(`${mod}+Alt+k`);
-  const panel = page.getByTestId('feature-panel-annotations-comments');
+  const panel = page.getByTestId('feature-panel-comments-comments');
   await expect(panel.getByTestId('annotations-thread')).toHaveCount(2);
   await expect(panel.getByTestId('annotations-inline-note')).toHaveCount(2);
 

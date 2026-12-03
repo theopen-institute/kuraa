@@ -41,8 +41,8 @@ test('an empty document says how to start; ⌘/ lists the cues and keys, from th
   await create(path, '');
   await openApp(page);
 
-  // Nothing open: a blank document (no file until something is written in it), the cursor in its title (0097).
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  // Nothing open: a blank document (no file until something is written in it, 0097), the cursor in its text (0303).
+  await expect(page.getByTestId('editor')).toBeFocused();
 
   await openFile(page, path);
   const placeholder = page.getByTestId('editor').locator('.empty-placeholder');
@@ -398,7 +398,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   // A folder's menu has what goes in it.
   await row(`${dir}/inner`).focus();
   await page.keyboard.press('Shift+F10');
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file in inner…', 'New folder in inner…', 'Add images in inner…', 'Rename…', 'Delete…', 'Compile…', 'Import…', 'Make a document set', 'Add text to this folder', 'Use as templates folder']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file in inner…', 'New folder in inner…', 'Add files in inner…', 'Rename…', 'Delete…', 'Compile…', 'Import…', 'Make a document set', 'Add text to this folder', 'Use as templates folder']);
   await page.keyboard.press('Escape');
 });
 

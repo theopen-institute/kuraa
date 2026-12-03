@@ -12,8 +12,8 @@ export interface ChangeListener {
   /** Your settings changed (0205), here or on another computer of yours: ask for them again. */
   you?(): void;
   /** A paired device says it changed (0181: a tablet synced): what shows something of it asks again. */
-  /** A feature's person part told its client halves (0298, PersonContext.tell). */
-  featureMessage?(feature: string, message: unknown): void;
+  /** A component told its client halves something about no document in particular (0305; 0298: its part for the person). */
+  feature?(feature: string, message: unknown): void;
 }
 
 export interface FollowOptions {
@@ -61,7 +61,7 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
     mine.addEventListener('message', (e) => {
       if (ws !== mine) return;
       heard();
-      let m: { type?: unknown; paths?: unknown };
+      let m: { type?: unknown; paths?: unknown; feature?: unknown; message?: unknown };
       try {
         m = JSON.parse(String(e.data)) as typeof m;
       } catch {
@@ -76,9 +76,8 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
         told.files(Array.isArray(m.paths) ? m.paths.filter((p): p is string => typeof p === 'string') : null);
       } else if (m.type === 'you') {
         told.you?.();
-      } else if (m.type === 'feature') {
-        const f = m as { feature?: unknown; message?: unknown };
-        if (typeof f.feature === 'string') told.featureMessage?.(f.feature, f.message);
+      } else if (m.type === 'feature' && typeof m.feature === 'string' && 'message' in m) {
+        told.feature?.(m.feature, m.message);
       }
     });
     mine.addEventListener('close', () => {

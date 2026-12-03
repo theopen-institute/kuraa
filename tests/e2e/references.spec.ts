@@ -209,7 +209,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.getByTestId('file:paper.md').click();
   const editor = page.getByTestId('editor');
   await editor.getByText('As shown.').click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' by @hal');
   const picker = page.getByTestId('citation-picker');
   await expect(picker.getByTestId('citation-library-heading')).toHaveText('From Refs');
@@ -246,7 +246,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.getByTestId('subpanel-back').click();
   await page.keyboard.press('Escape');
   await editor.getByText('As shown.', { exact: false }).click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' @hale');
   await expect(picker.getByTestId('citation-library:http://refs.test/items/HALE')).toHaveCount(0);
   await page.waitForTimeout(400); // past the wait before the library is asked
@@ -263,7 +263,7 @@ test('the Library in the sidebar: a collection chosen, an item’s details, Cite
   await page.getByTestId('file:notes.md').click();
   const editor = page.getByTestId('editor');
   await editor.getByText('On borders.').click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' See ');
 
   // The Library: one library at a time, its collections, its items.
@@ -400,7 +400,7 @@ test('a note linked into the workspace, kept in step both ways: a change in Zote
   await expect(page.getByTestId('editor')).toContainText('Added in Zotero.');
   const added = page.getByTestId('editor').locator('p', { hasText: 'Added in Zotero.' });
   await added.click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' And in Kuraa.');
   await expect(added).toHaveText('Added in Zotero. And in Kuraa.');
   await expect.poll(async () => {
@@ -433,7 +433,7 @@ test('a note edited in place, in a window over the page: what is typed reaches Z
   const editor = win.getByTestId('text-editor');
   await expect(editor).toContainText('refuge');
   await editor.locator('p').last().click();
-  await page.keyboard.press('End');
+  await page.keyboard.press(KEYS.lineEnd);
   await page.keyboard.type(' Typed in place.');
   await expect(win.getByTestId('note-state')).toHaveText('Not yet in Zotero');
   // Saved once typing rests: in Zotero.
@@ -651,7 +651,7 @@ test('a note from an older editor of Zotero’s, edited in place: saying its for
     await expect(win.getByTestId('note-rewritten')).toHaveText('A note written by an older editor of Zotero’s: saving writes it as Refs writes notes now, as Refs does once it is edited there, so its own layout may not all stay.');
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await editor.getByText('blank page').click();
-    await page.keyboard.press('End');
+    await page.keyboard.press(KEYS.lineEnd);
     await page.keyboard.type(' Typed in place.');
     await expect(win.getByTestId('note-state')).toHaveText('Not yet in Zotero');
     await expect.poll(() => ZOTERO_NOTE.html, { timeout: 15_000 }).toContain('Typed in place.');

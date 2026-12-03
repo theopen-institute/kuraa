@@ -12,7 +12,7 @@
 // The connection reaches the page in its address (`#kuraa-config=…`, put there
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
-import type { FolderPurpose, ShellBridge, ShellConfig } from '@kuraa/client';
+import type { FolderPurpose, HeldUpdate, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
 declare global {
   interface Window {
@@ -23,6 +23,23 @@ declare global {
 }
 
 const KEY = 'kuraa:shell-config';
+
+/** The notes of the releases since the version running, as the shell says them (updates.rs: [{ version, notes, text }], 0296). */
+function earlierOf(earlier: unknown): ReleaseNotes[] {
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  return (Array.isArray(earlier) ? earlier : []).flatMap((e: unknown): ReleaseNotes[] => {
+    const r = (e ?? {}) as { version?: unknown; notes?: unknown; text?: unknown };
+    return typeof r.version === 'string' && typeof r.text === 'string' && r.text ? [{ version: r.version, url: str(r.notes), text: r.text }] : [];
+  });
+}
+
+/** An update ready as the shell says it (updates.rs: { version, notes, text, earlier }), or null if it is not one. */
+function updateReady(u: unknown): UpdateReady | null {
+  const { version, notes, text, earlier } = (u ?? {}) as { version?: unknown; notes?: unknown; text?: unknown; earlier?: unknown };
+  if (typeof version !== 'string') return null;
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  return { version, url: str(notes), text: str(text), earlier: earlierOf(earlier) };
+}
 
 const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   const ipc = window.__TAURI_INTERNALS__;
@@ -62,6 +79,18 @@ window.__kuraaShell = {
     else waiting.set(event, [...(waiting.get(event) ?? []), value]);
   },
 };
+/** An update held, as the shell says it (0293), or null: not one. */
+function heldUpdate(u: unknown): HeldUpdate | null {
+  const { version, servers, notes, text, earlier } = (u ?? {}) as Record<string, unknown>;
+  if (typeof version !== 'string' || !Array.isArray(servers)) return null;
+  const said = (v: unknown) => (typeof v === 'string' ? v : null);
+  const list = servers
+    .map((s) => (s ?? {}) as Record<string, unknown>)
+    .filter((s) => typeof s.server === 'string' && typeof s.workspace === 'string')
+    .map((s) => ({ server: s.server as string, workspace: s.workspace as string, release: said(s.release) }));
+  return list.length ? { version, servers: list, notes: said(notes), text: said(text), earlier: earlierOf(earlier) } : null;
+}
+
 function listen(event: string, fn: (value: unknown) => void): void {
   handlers.set(event, fn);
   for (const v of waiting.get(event) ?? []) fn(v);
@@ -84,16 +113,27 @@ if (isAppPage || config) {
     ...(own
       ? {
           chooseFolder: (purpose: FolderPurpose) => invoke<string | null>('choose_folder', { purpose }),
-          // An update downloaded: its version, where its release notes are (0143), and the notes (0262), or null.
-          onUpdateReady: (show: (version: string, notes: string | null, text?: string | null) => void) => {
+          // An update downloaded: its version, where its release notes are (0143), the notes (0262), or null, and the
+          // notes of the releases since the version running (0296).
+          onUpdateReady: (show: (update: UpdateReady) => void) => {
             const said = (u: unknown) => {
-              const { version, notes, text } = (u ?? {}) as { version?: unknown; notes?: unknown; text?: unknown };
-              if (typeof version === 'string') show(version, typeof notes === 'string' ? notes : null, typeof text === 'string' ? text : null);
+              const update = updateReady(u);
+              if (update) show(update);
             };
             listen('update-ready', said);
             void invoke<unknown>('update_ready').then(said, () => undefined);
           },
           restartToUpdate: () => void invoke('restart_to_update'),
+          // An update held for servers it would leave behind (0293): its version, the servers, its notes; and Update Anyway.
+          onUpdateHeld: (show: (held: HeldUpdate) => void) => {
+            const said = (u: unknown) => {
+              const held = heldUpdate(u);
+              if (held) show(held);
+            };
+            listen('update-held', said);
+            void invoke<unknown>('update_held').then(said, () => undefined);
+          },
+          updateAnyway: () => void invoke('update_anyway'),
         }
       : {}),
     // The app's menu: Settings (⌥⌘,), New Document (⌘N, 0156), Open Folder (⌘O), and Help's Markdown and Shortcuts: the page does them.

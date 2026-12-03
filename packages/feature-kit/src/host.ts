@@ -415,7 +415,7 @@ export interface FeatureContext {
   belongsTo(path: string): string | null;
   /** Be told after something happens. Returns how to stop. */
   on<E extends FeatureEvent>(event: E, fn: (payload: FeatureEvents[E]) => void | Promise<void>): () => void;
-  /** Tell its client halves: those with `path` open, or every one with any document open. */
+  /** Tell its client halves: those with `path` open; without one, every page of the workspace, a document open or not (0305). */
   tell(message: Json, path?: string): void;
   log(message: string): void;
   /**

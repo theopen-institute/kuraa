@@ -1,5 +1,7 @@
 # 0190 · The sidebar without its strip
 
+*Since [0304](0304-the-sidebars-settings-open-at-you.md):* ⚙ opens Settings at You, whether a workspace is open or not.
+
 **Status: built; the other views moved from the workspaces' menu to a menu under the files' name in the bar by [0232](0232-the-views-under-the-files-name.md).** The strip of icons down the sidebar's left is gone. The files fill the sidebar
 below its header, with a quiet bar above them: their name, and a magnifier for Search. The other views
 (the Library, Devices) are in the workspaces' menu, below the workspaces. The sidebar's foot has the

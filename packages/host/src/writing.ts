@@ -21,7 +21,7 @@ import type { Context, Route } from './http.js';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
-import { unportablePath } from './files.js';
+import { present, unportablePath } from './files.js';
 import { cleanImage, filesFolderOf, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa/kernel';
 
 export { MAX_IMAGE_BYTES };
@@ -75,14 +75,16 @@ export function safeImageName(name: string, ext: string): string {
   return unportablePath(safe) ? `image-${stem}.${ext}` : safe;
 }
 
-async function readBytes(req: IncomingMessage, max: number): Promise<Buffer> {
+const TOO_LARGE_IMAGE = 'The image is larger than 20 MB, the most an image may be.';
+
+async function readBytes(req: IncomingMessage, max: number, tooLarge = TOO_LARGE_IMAGE): Promise<Buffer> {
   const declared = Number(req.headers['content-length'] ?? 0);
-  if (declared > max) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+  if (declared > max) throw new HttpError(413, tooLarge);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > max) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+    if (size > max) throw new HttpError(413, tooLarge);
     chunks.push(c as Buffer);
   }
   return Buffer.concat(chunks);
@@ -212,6 +214,159 @@ export async function addImageToFolder(host: Host, folder: string, name: string,
 }
 
 /**
+ * The most a file added to a folder may be (0297): 50 MB, where GitHub starts to warn of a file, since git keeps every
+ * version of it for good, on every device the workspace goes to.
+ */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const TOO_LARGE_FILE = 'The file is larger than 50 MB, the most a file added to a folder may be.';
+
+/** The kinds kept as images, cleaned (0108), when added to a folder: by name, as `createFiles` knows them. */
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|svg)$/i;
+
+/**
+ * The name a file added to a folder is kept under (0297): the name it came with where every computer the workspace
+ * goes to can keep it (`Budget 2026.xlsx`), else a safe one (`budget-2026.xlsx`), its extension kept.
+ */
+export function folderFileName(name: string): string {
+  const kept = name.split(/[\\/]/).pop()!.replace(/\s+/g, ' ').trim().slice(0, 120).trim();
+  if (kept && !kept.startsWith('.') && !unportablePath(kept)) return kept;
+  const ext = /\.([A-Za-z0-9]{1,10})$/.exec(kept)?.[1]?.toLowerCase();
+  const stem = kept
+    .replace(/\.[A-Za-z0-9]{1,10}$/, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  const safe = `${stem || 'file'}${ext ? `.${ext}` : ''}`;
+  return unportablePath(safe) ? `file-${safe}` : safe;
+}
+
+/** The most one request adding files to a folder may carry (0301): several files, or one of the largest. */
+export const MAX_FILES_REQUEST_BYTES = MAX_FILE_BYTES + 4 * 1024 * 1024;
+/** The most files one request may add. */
+const MAX_FILES_REQUEST = 500;
+
+/** A file to add to a folder: where under it ('/' between a dropped folder's names), and its bytes. */
+export interface FileToAdd {
+  path: string;
+  bytes: Buffer;
+}
+
+/** Files added to a folder: each added (or there already), and each left out, with why; `from`, the path it was sent with. */
+export interface AddedFiles {
+  added: { from: string; path: string; size: number; existed: boolean }[];
+  skipped: { path: string; why: string }[];
+}
+
+/**
+ * Keep files of any kind in a folder of the workspace ('' for the top), as they are (0297, 0301: dropped on the
+ * file list, or chosen by a folder's Add files…), in one commit (one for each space they go into): images cleaned
+ * (0108), anything else byte for byte, whether the app opens its kind or not. Each name is kept where every computer
+ * can keep it, else made safe, a folder's as a file's.
+ *
+ * - **A file on its own** (`Budget.xlsx`): a name taken numbered (`Budget 2.xlsx`); the same file already there under
+ *   it kept once.
+ * - **A file in a dropped folder** (`Notes/2026/a.md`): exactly there, the folder made; the page chose a folder name not
+ *   taken (`Notes 2`), so a file there already is left out, said.
+ *
+ * One too large, not an image though named as one, or named twice is left out and said; the others are added. Made
+ * as any new file is (`createFiles`): only where this person may add files, into the space a file made there goes to.
+ */
+export async function addFilesToFolder(host: Host, folder: string, files: FileToAdd[], by?: { name: string; email: string; color: string } | null): Promise<AddedFiles> {
+  const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
+  const under = (p: string) => (dir ? `${dir}/${p}` : p);
+  const added: AddedFiles['added'] = [];
+  const skipped: AddedFiles['skipped'] = [];
+  const ready: { from: string; path: string; bytes: Buffer }[] = [];
+  // Paths this request makes, by their lowercase (two names one on a computer that does not tell case apart).
+  const claimed = new Set<string>();
+  const free = (path: string) => !claimed.has(path.toLowerCase()) && !present(host.resolvePath(path));
+  for (const f of files) {
+    const names = f.path.split('/').filter((n) => n !== '');
+    if (!names.length || names.some((n) => n === '.' || n === '..')) throw new HttpError(400, `${f.path} is not a name a file can have`);
+    const safe = names.map(folderFileName);
+    let bytes = f.bytes;
+    if (IMAGE_NAME.test(safe[safe.length - 1]!)) {
+      try {
+        bytes = cleaned(bytes).bytes;
+      } catch (e) {
+        skipped.push({ path: f.path, why: e instanceof HttpError ? e.message : String(e) });
+        continue;
+      }
+    } else if (bytes.length > MAX_FILE_BYTES) {
+      skipped.push({ path: f.path, why: TOO_LARGE_FILE });
+      continue;
+    }
+    if (safe.length > 1) {
+      const path = under(safe.join('/'));
+      if (!free(path)) {
+        skipped.push({ path: f.path, why: claimed.has(path.toLowerCase()) ? `${path} is named twice` : `${path} is there already` });
+        continue;
+      }
+      claimed.add(path.toLowerCase());
+      ready.push({ from: f.path, path, bytes });
+      continue;
+    }
+    // On its own: numbered as it is named where the name is taken; the same file there already, kept once.
+    const base = safe[0]!;
+    const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? '';
+    const stem = base.slice(0, base.length - ext.length);
+    const join = stem.includes(' ') ? ' ' : '-';
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    for (let n = 1; ; n++) {
+      if (n === 1000) throw new HttpError(409, `Too many files named ${base} in ${dir || 'the top of the workspace'}.`);
+      const path = under(n === 1 ? base : `${stem}${join}${n}${ext}`);
+      if (free(path)) {
+        claimed.add(path.toLowerCase());
+        ready.push({ from: f.path, path, bytes });
+        break;
+      }
+      const abs = host.resolvePath(path);
+      if (!claimed.has(path.toLowerCase()) && lstatSync(abs).isFile() && createHash('sha256').update(readFileSync(abs)).digest('hex') === hash) {
+        added.push({ from: f.path, path, size: bytes.length, existed: true });
+        break;
+      }
+    }
+  }
+  if (ready.length) {
+    const message = ready.length === 1 ? `Add file ${ready[0]!.path}` : `Add ${ready.length} files to ${dir || 'the top of the workspace'}`;
+    const made = await host.createFiles(ready, { message, by: by ?? null });
+    const made1 = new Set(made.created);
+    for (const f of ready) if (made1.has(f.path)) added.push({ from: f.from, path: f.path, size: f.bytes.length, existed: false });
+    for (const f of made.skipped) skipped.push({ path: ready.find((r) => r.path === f.path)?.from ?? f.path, why: f.why });
+  }
+  return { added, skipped };
+}
+
+/**
+ * The files a request carries (0301): a line of JSON saying each one's path and size, in order, then their bytes,
+ * one after another. `{"files":[{"path":"Notes/a.md","size":120},…]}\n<bytes>…`
+ */
+export function filesOfRequest(body: Buffer): FileToAdd[] {
+  const end = body.indexOf(10);
+  if (end < 0) throw new HttpError(400, 'The files were not said');
+  let said: unknown;
+  try {
+    said = JSON.parse(body.subarray(0, end).toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'The files were not said');
+  }
+  const list = z.object({ files: z.array(z.object({ path: z.string().min(1).max(1024), size: z.number().int().nonnegative() })).min(1).max(MAX_FILES_REQUEST) }).safeParse(said);
+  if (!list.success) throw new HttpError(400, 'The files were not said');
+  let at = end + 1;
+  const files = list.data.files.map((f) => {
+    const bytes = body.subarray(at, at + f.size);
+    at += f.size;
+    return { path: f.path, bytes };
+  });
+  if (at !== body.length) throw new HttpError(400, 'The files are not as large as they were said to be');
+  return files;
+}
+
+/**
  * How much the workspace's git objects take on this computer, in bytes: its
  * history (every version of every file, run outputs, spaces), loose and packed.
  */
@@ -223,6 +378,9 @@ export async function historySize(host: Host): Promise<number> {
 const ImageQuery = z.object({ doc: given('doc'), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
 /** An image added to a folder (0209): the folder ('' for the top), its name, and who added it, if said. */
 const FolderImageQuery = z.object({ folder: z.string().catch(''), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
+
+/** Files added to a folder (0297, 0301): the folder ('' for the top), and who added them, if said. */
+const FolderFilesQuery = z.object({ folder: z.string().catch(''), by: z.string().optional(), email: z.string().optional() });
 
 export const writingRoutes: Route[] = [
   {
@@ -262,6 +420,17 @@ export const writingRoutes: Route[] = [
       const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
       const added = await addImageToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
       send(c, added.existed ? 200 : 201, added);
+    },
+  },
+  {
+    // Files of any kind added to a folder as they are (0297, 0301): dropped on the file list (a folder's too), or chosen by Add files….
+    method: 'POST',
+    path: '/api/folder-files',
+    handle: async (c) => {
+      const { folder, by, email } = query(FolderFilesQuery, c.q);
+      const files = filesOfRequest(await readBytes(c.req, MAX_FILES_REQUEST_BYTES, TOO_LARGE_FILE));
+      const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null);
+      send(c, done.added.some((f) => !f.existed) ? 201 : 200, done);
     },
   },
   {

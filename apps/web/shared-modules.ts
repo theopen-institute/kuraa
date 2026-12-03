@@ -196,7 +196,8 @@ export function sharedModules(): Plugin {
       root = c.root;
       outDir = resolve(c.root, c.build.outDir);
     },
-    transformIndexHtml: { order: 'post', handler: (html) => withImportMap(html) },
+    // Not the render page (0300), which imports none of them and whose policy lets in no inline script or style.
+    transformIndexHtml: { order: 'post', handler: (html, ctx) => (/(^|[\\/])render\.html$/.test(ctx.filename) ? html : withImportMap(html)) },
     async closeBundle() {
       await buildShared(root, outDir, mode);
     },

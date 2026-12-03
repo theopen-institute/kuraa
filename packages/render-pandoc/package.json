@@ -4,9 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./jobs": "./src/jobs.ts",
+    "./wire": "./src/wire.ts"
   },
   "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@kuraa/run-kit": "workspace:*",
     "@myriaddreamin/typst-ts-web-compiler": "0.8.0-rc4",
     "approx-string-match": "2.0.3",

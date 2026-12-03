@@ -31,7 +31,7 @@ import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
 import { useListedFiles } from './listedFiles.js';
-import { webShell } from './shell.js';
+import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
@@ -147,7 +147,7 @@ const historyOpen = ref(false);
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 const helpOpen = ref(false);
 /** An update's release notes, shown from the notice that says it is ready (0262). */
-const releaseNotes = ref<{ version: string; text: string; url: string | null } | null>(null);
+const releaseNotes = ref<ReleaseNotes[] | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
 const addingWorkspace = ref(false);
@@ -245,7 +245,7 @@ const { pageAlone } = usePageAlone({
 });
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
-const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
+const { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
   drawn: () => !!layoutMount.value,
   narrow: () => navNarrow.value,
   focusPage: () => editor.value?.view?.focus(),
@@ -278,7 +278,8 @@ const navApp: NavigationApp = {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: items.map((m): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}) })) };
   },
-  settings: () => openSettings(ready.value ? 'workspace' : 'you'),
+  // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
+  settings: () => openSettings('you'),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
@@ -312,6 +313,8 @@ const navApp: NavigationApp = {
   // file the list does not have yet (just made by a view: a notebook brought in or linked, 0191): the list as the host
   // has it first, so its type is known.
   open: (p, how) => {
+    // At a phone's width (0294) the drawer goes, the file already shown or not.
+    if (navDrawer.value) setNavHidden(true);
     if (files.value.some((f) => f.path === p)) select(p, { in: how?.in });
     else void refreshTree().then(() => select(p, { in: how?.in }));
   },
@@ -320,7 +323,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
-  addFiles: (folder, dropped) => addFiles(folder, dropped),
+  addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
   rename: (p) => fileActions.value?.rename(p),
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
@@ -337,6 +340,16 @@ const navApp: NavigationApp = {
 };
 // Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
 const { viewItems, navNarrow, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
+// A phone's width (0294): the drawer goes once what the active pane shows is something else (a file opened from it,
+// a folder's view, a new document); a folder opened or closed in its tree is not that.
+const navDrawer = computed(() => compact.value && !!layoutMount.value);
+watch(() => {
+  const t = tabOf(layout.value.active);
+  return `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}`;
+}, () => {
+  if (navDrawer.value && !navHidden.value) setNavHidden(true);
+});
+
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
@@ -504,7 +517,7 @@ useAppKeys({
   navHidden,
   setNavHidden,
   notice,
-  showReleaseNotes: (n) => (releaseNotes.value = n),
+  showReleaseNotes: (releases) => (releaseNotes.value = releases),
   openSettingsHere: () => openSettingsHere(),
   openSettings: () => openSettings(),
   toggleHelp,
@@ -529,8 +542,8 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 });
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
-// open; images dropped or chosen, added as files of their own (0209) (newFiles.ts).
-const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickImages, imagesPicked } = useNewFiles({
+// open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
+const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -577,6 +590,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
   shownAt: (p) => shownAt(p),
   loadFeatures: () => fh.load(),
   loadYou: () => you.load(),
+  featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
 });
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
@@ -877,7 +891,7 @@ const paneApp: PaneGroupApp = {
   get shownDrawn() { return shownDrawn.value; },
   get docMenu() { return docMenu.value; },
   get conflictJump() { return conflictJump.value; },
-  get titleFocus() { return titleFocus.value; },
+  get textFocus() { return textFocus.value; },
   get drafts() { return drafts.value; },
   get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
@@ -914,7 +928,7 @@ const paneApp: PaneGroupApp = {
   keepPlace,
   placeKey,
   jumped: () => (conflictJump.value = null),
-  titleFocused: () => (titleFocus.value = null),
+  textFocused: () => (textFocus.value = null),
   setStatus: (pane, s) => (pane.status = s),
   setLiveTitle,
   setLiveConflicts,
@@ -954,15 +968,17 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away. -->
+      <!-- A phone's width (0294): behind the drawer, the page dimmed; pressed, the drawer goes. -->
+      <div v-if="navDrawer && !navHidden" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
+      <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
       <NavDivider
-        v-if="layoutMount && !navHidden"
+        v-if="layoutMount && !navHidden && !navDrawer"
         :width="navDrawn"
         :min="NAV_MIN"
         :max="navMax"
@@ -972,7 +988,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && navHidden && navNarrow === null"
+        v-if="layoutMount && navHidden && (navNarrow === null || navDrawer)"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -987,7 +1003,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :open="ready"
         @new-file="fileActions?.create()"
         @files="listingFiles = true"
-        @settings="openSettings(ready ? 'workspace' : 'you')"
+        @settings="openSettings('you')"
       />
 
       <main class="pane pane-centre">
@@ -1026,6 +1042,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :refresh-key="historyKey"
         :viewing="viewing?.commit?.hash ?? null"
         @view="view"
+        @close="historyOpen = false"
       />
       <FeaturePanel
         v-if="sidePanel"
@@ -1077,13 +1094,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
-      @add-images="pickImages"
+      @add-files="pickFiles"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
-    <input ref="imagesPicker" type="file" accept="image/*" multiple hidden data-testid="add-images-file" @change="imagesPicked" />
+    <input ref="filesPicker" type="file" multiple hidden data-testid="add-files-file" @change="filesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
 
@@ -1109,7 +1126,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
-    <ReleaseNotesDialog v-if="releaseNotes" v-bind="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
+    <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <PublishDialog v-if="publishFor" :api="api" :path="publishFor.path" :name="publishFor.name" @close="publishFor = null" @done="(what) => (notice = { kind: 'info', text: what })" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />

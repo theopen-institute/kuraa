@@ -17,13 +17,16 @@
 //                { type: 'alive' }              every half minute, so a page can tell a host gone quiet
 //                { type: 'you' }                your settings changed (0205: here, or on another computer
 //                                              of yours), for the page to ask for them again
-//                { type: 'feature', feature, message }  a feature's person part tells its client halves
-//                                              (0298: PersonContext.tell; a device synced), a document open or not
+//                { type: 'feature', feature, message }
+//                                              what a component tells its client halves about no document in
+//                                              particular (FeatureContext.tell, 0305; PersonContext.tell, 0298: a
+//                                              device synced): every page, a document open or not
 // A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
+import type { Json } from '@kuraa/feature-kit/host';
 
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';
@@ -134,8 +137,12 @@ export class ChangeFeed {
     for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 
-  /** A feature's person part tells its client halves in every page (0298, PersonContext.tell). */
-  featureMessage(feature: string, message: unknown): void {
+  /**
+   * A component's host half tells its client halves something about no document in particular (0305: a folder made a
+   * document set, a folder's set moved; 0298: its part for the person, a device synced): said to every page at once, as it may be showing that component's folder view
+   * or page with no document open, and a room reaches only pages with one.
+   */
+  feature(feature: string, message: Json): void {
     if (this.closed || !this.pages.size) return;
     const text = JSON.stringify({ type: 'feature', feature, message });
     for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);

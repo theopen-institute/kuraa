@@ -3,9 +3,9 @@
 // and a move shown at once while the host makes it (0093).
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
+import type { Json } from '@kuraa/feature-kit/client';
 import { followChanges } from './changes.js';
 import * as L from './layout.js';
-import { FEATURE_TOLD } from './workspaceFiles.js';
 
 export interface WorkspaceTreeContext {
   api: Readonly<Ref<HostApi>>;
@@ -34,6 +34,8 @@ export interface WorkspaceTreeContext {
   /** Which features are on asked again; your settings asked again (0205). */
   loadFeatures: () => Promise<void>;
   loadYou: () => Promise<void>;
+  /** What a component's host half told its client halves about no document in particular (0305), for them to hear. */
+  featureMessage: (feature: string, message: Json) => void;
 }
 
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
@@ -134,8 +136,9 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       },
       // Your settings, changed here or on another computer of yours (0205).
       you: () => void ctx.loadYou(),
-      // A feature's person part told its client halves (0298: a device synced), a document open or not.
-      featureMessage: (feature, message) => window.dispatchEvent(new CustomEvent(FEATURE_TOLD, { detail: { feature, message } })),
+      // A component's word to its client halves (0305; 0298: its part for the person, a device synced): a set's list, the
+      // corkboard, a device's marks, shown with no document open too.
+      feature: (feature, message) => ctx.featureMessage(feature, message as Json),
     }));
   }, { immediate: true });
 
@@ -172,7 +175,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     for (const [k, v] of Object.entries(orders.value)) next[to !== from ? moved(k) : k] = v;
     if (fromDir !== folder && next[fromDir]) next[fromDir] = next[fromDir].filter((n) => n !== name);
     if (names) next[folder] = names;
-    else if (next[folder] && !next[folder].includes(name)) next[folder] = [...next[folder], name];
+    else if (next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
     orders.value = next;
     // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
     treeShown = ++treeAsked;

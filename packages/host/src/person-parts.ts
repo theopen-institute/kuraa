@@ -34,7 +34,7 @@ function contextFor(host: Host, f: HostFeature, hosts: () => readonly Host[]): P
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => featureCacheDir(f.id),
     tell: (message) => {
-      for (const h of hosts()) h.changes?.featureMessage(f.id, message);
+      for (const h of hosts()) h.changes?.feature(f.id, message);
     },
   };
 }

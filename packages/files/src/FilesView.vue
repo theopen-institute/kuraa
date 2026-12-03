@@ -17,7 +17,6 @@ import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { dropTargetForExternal } from '@atlaskit/pragmatic-drag-and-drop/adapter/drop-target-for-external';
 import { containsFiles } from '@atlaskit/pragmatic-drag-and-drop/utils/contains-files';
-import { getFiles } from '@atlaskit/pragmatic-drag-and-drop/utils/get-files';
 import type { Input } from '@atlaskit/pragmatic-drag-and-drop/types';
 import { autoScrollForElements } from '@atlaskit/pragmatic-drag-and-drop-auto-scroll/element';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
@@ -26,6 +25,7 @@ import { openIn, type NavigationContext, type OpenIn } from '@kuraa/feature-kit/
 import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
 import { readFolds, saveFolds } from './folds.js';
+import { droppedFiles, droppedItems } from './dropped.js';
 import TreeFolder from './TreeFolder.vue';
 
 const props = defineProps<{ ctx: NavigationContext }>();
@@ -332,8 +332,11 @@ function dropped(from: string, at: Landing) {
     const by = nameOf(at.beside.path);
     const before = at.beside.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
     void ctx.place(from, folder, placeName(rest, name, before));
-  } else if (ctx.order(folder)) void ctx.place(from, folder, placeName(namesIn(folder), name, null));
-  else ctx.move(from, folder);
+  } else if (ctx.order(folder)) {
+    // Onto an arranged folder: at its top, as anything new there is (0306).
+    const rest = namesIn(folder).filter((n) => n !== name);
+    void ctx.place(from, folder, placeName(rest, name, rest[0] ?? null));
+  } else ctx.move(from, folder);
 }
 
 /** The innermost place the drag is over that is the tree's, and where it lands there. */
@@ -360,7 +363,7 @@ onMounted(() => {
     autoScrollForElements({ element: scroller.value!, canScroll: ({ source }) => draggedPath(source.data) !== null }),
     attachRow(scroller.value!, () => ({ folder: '' })),
     // Files from the computer (0209): into the folder they are over (a file's, the one it is in; else the top), the
-    // images among them asked about and added by the app.
+    // images among them asked about, the others added as they are, by the app (0297); a folder's files with it (0301).
     dropTargetForExternal({
       element: scroller.value!,
       canDrop: containsFiles,
@@ -373,10 +376,13 @@ onMounted(() => {
       onDrop: ({ source, location }) => {
         const folder = externalFolder(location.current.input);
         over.value = null;
-        const dropped = getFiles({ source });
-        if (!dropped.length) return;
+        // Taken now, while the drop goes on: whether each is a folder is known only meanwhile.
+        const items = droppedItems(source.items);
+        if (!items.length) return;
         if (folder) expand(folder);
-        void ctx.addFiles(folder, dropped);
+        void droppedFiles(items).then((found) => {
+          if (found.length) void ctx.addFiles(folder, found.map((f) => f.file), found.map((f) => f.path));
+        });
       },
     }),
   );
@@ -540,7 +546,8 @@ function onTreeKey(e: KeyboardEvent) {
     case 'show': ctx.showFolder(action.path); break;
     case 'open': {
       const file = files.value.find((f) => f.path === action.path);
-      if (file?.type) ctx.open(action.path);
+      // A kind Kuraa does not open too: its pane offers to open it in its own app (0301).
+      if (file && !file.cannotOpen) ctx.open(action.path);
       break;
     }
     case 'rename': ctx.rename(folder ? `${action.path}/` : action.path); break;

@@ -137,7 +137,7 @@ describe('the change feed', () => {
     await start();
     const page = follow(host.url, host.token);
     await ready(page);
-    host.host.changes!.featureMessage('devices', { type: 'changed', device: 'tablet' });
+    host.host.changes!.feature('devices', { type: 'changed', device: 'tablet' });
     await until(() => page.said.some((m) => m.type === 'feature' && (m as { feature?: unknown }).feature === 'devices'), 10_000, 'the feature’s message told');
   });
 

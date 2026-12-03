@@ -22,6 +22,7 @@ import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { ChunkRunner, collectChunks } from './runs.js';
 import { carryOver } from './carry.js';
+import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FindBar from './FindBar.vue';
@@ -57,8 +58,8 @@ const props = defineProps<{
   formatEditor?: FormatEditor;
   /** Go to the document's first conflict once it is open (its conflict count was clicked). */
   jumpToConflict?: boolean;
-  /** Put the cursor in the document's title once it is open (New file made it), if the page shows one. */
-  focusTitle?: boolean;
+  /** Put the cursor at the start of the document's text once it is open (a new document: 0303), below its title. */
+  focusText?: boolean;
   /** This person may not change the document (0066): shown, not editable (others' edits still arrive live). */
   readOnly?: boolean;
   /** Features on (0082): what each adds to the document (plugins, the margin, actions on a selection). */
@@ -112,8 +113,8 @@ const emit = defineEmits<{
   toolsChanged: [];
   /** It went to the first conflict, as asked. */
   jumped: [];
-  /** It put the cursor in the title, as asked (or there is none to put it in). */
-  titleFocused: [];
+  /** It put the cursor at the start of the text, as asked. */
+  textFocused: [];
   /** Someone changed the file outside the app as it was edited here: their version is kept beside it, at this path. */
   outsideConflict: [savedAs: string];
   /** A feature's host half told its client halves something (0082). */
@@ -407,8 +408,11 @@ function restorePlace(v: EditorView, place: Place) {
   if (scroller.value) scroller.value.scrollTop = place.scroll;
 }
 
-/** Connect to the file's room and build the editor. Returns how to undo it. `place`: where the person was in it, opened again. */
-function open(carried: Carried | null = null, place: Place | null = null): () => void {
+/**
+ * Connect to the file's room and build the editor. Returns how to undo it. `place`: where the person was in it, opened
+ * again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
+ */
+function open(carried: Carried | null = null, place: Place | null = null, held: (() => HeldKey[]) | null = null): () => void {
   const { api, path, type, formatEditor } = props;
   const token = props.settings.token;
   let cancelled = false;
@@ -680,6 +684,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     const back = place ?? firstPlace;
     firstPlace = null;
     if (back) restorePlace(pmView, back);
+    if (held) typeHeld(pmView, held());
     // The title and conflicts are read from the whole document: after it is on the screen.
     const shown = pmView;
     requestAnimationFrame(() => setTimeout(() => {
@@ -688,6 +693,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       reportConflicts(shown.state.doc, true);
     }, 0));
   })().catch((err: unknown) => {
+    held?.();
     if (!cancelled) {
       error.value = err;
       loading.value = false;
@@ -696,6 +702,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
   });
 
   return () => {
+    held?.();
     disposeFiles();
     disposeFeatures();
     margin.value = [];
@@ -716,8 +723,10 @@ let close: (() => void) | null = null;
 /** Open the same document again (its room replaced, a feature seeded), the person where they were in it (0136). */
 function reopen(carried: Carried | null = null) {
   const place = placeNow();
+  // What the person types while it opens again (the editor gone for a moment) goes into it once it is there (0307).
+  const held = place?.focus ? holdTyping(() => mount.value) : null;
   close?.();
-  close = open(carried, place);
+  close = open(carried, place, held);
 }
 /** Where the host said this room's file went, when it closed the room (`gone`: renamed or moved there). */
 let wentTo: string | null = null;
@@ -1022,27 +1031,27 @@ watch([() => props.jumpToConflict, view], ([jump, v]) => {
   emit('jumped');
 }, { immediate: true });
 
-// Asked to start in the title (a new document), once it is open: unless the person has gone elsewhere
+// Asked to start in the text (a new document, 0303), once it is open: unless the person has gone elsewhere
 // meanwhile (a dialog opened, a field typed in, while the document was still opening), whose typing
-// would then go into the title (0139).
-let titleAskedFrom: Element | null = null;
-watch([() => props.focusTitle, view], async ([want, v]) => {
+// would then go into the document (0139). At the start of the text: a format with a header keeps the
+// cursor out of it, so the start is below the title (and a template's header).
+let textAskedFrom: Element | null = null;
+watch([() => props.focusText, view], async ([want, v]) => {
   if (!want) {
-    titleAskedFrom = null;
+    textAskedFrom = null;
     return;
   }
-  titleAskedFrom ??= document.activeElement;
+  textAskedFrom ??= document.activeElement;
   if (!v) return;
   await nextTick();
   const now = document.activeElement;
-  const elsewhere = !!now && now !== document.body && now !== titleAskedFrom && !mount.value?.contains(now);
-  titleAskedFrom = null;
-  if (!elsewhere) {
-    const title = mount.value?.querySelector<HTMLElement>('.doc-title[contenteditable="true"]');
-    if (title) title.focus();
-    else v.focus();
+  const elsewhere = !!now && now !== document.body && now !== textAskedFrom && !mount.value?.contains(now);
+  textAskedFrom = null;
+  if (!elsewhere && !v.isDestroyed) {
+    v.focus();
+    v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)).scrollIntoView());
   }
-  emit('titleFocused');
+  emit('textFocused');
 }, { immediate: true });
 
 /** Do a feature's `editor` command in this document (0091): true if it did. */

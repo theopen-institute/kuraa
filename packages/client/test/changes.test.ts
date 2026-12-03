@@ -36,15 +36,16 @@ describe('following the change feed', () => {
     // A page that does not listen for it passes it over.
     const quiet = followChanges(open, { files: () => undefined, ready: () => undefined });
     expect(() => sockets[1]!.say({ type: 'you' })).not.toThrow();
-    expect(() => sockets[1]!.say({ type: 'device-marks' })).not.toThrow();
     quiet();
-    // A feature's person part telling its client halves (0298: a paired device that changed).
-    const devices: string[] = [];
-    const hearing = followChanges(open, { files: () => undefined, ready: () => undefined, featureMessage: () => devices.push('device') });
+    // A component's word to its client halves about no document (0305): its id and its message; one with neither, passed over.
+    const words: [string, unknown][] = [];
+    const components = followChanges(open, { files: () => undefined, ready: () => undefined, feature: (f, m) => words.push([f, m]) });
     sockets[2]!.say({ type: 'ready' });
-    sockets[2]!.say({ type: 'feature', feature: 'devices', message: { type: 'changed' } });
-    expect(devices).toEqual(['device']);
-    hearing();
+    sockets[2]!.say({ type: 'feature', feature: 'sets', message: { changed: true } });
+    sockets[2]!.say({ type: 'feature', message: { changed: true } });
+    sockets[2]!.say({ type: 'feature', feature: 'sets' });
+    expect(words).toEqual([['sets', { changed: true }]]);
+    components();
   });
 
   it('passes on what changed, and comes again after the host was away, told anything may have changed', () => {

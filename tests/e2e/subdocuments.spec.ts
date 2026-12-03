@@ -40,14 +40,15 @@ test('a folder with text of its own is one row, its text’s title; New document
   expect(on(`${folder}/scene.md`)).toBe(false);
   await expect(page.getByTestId(`folder-text:${folder}/scene`)).toHaveText('Scene');
   const title = page.getByTestId('editor').locator('h1.doc-title');
-  await expect(title).toBeFocused();
-  await page.keyboard.type('Inside it');
-  await page.keyboard.press('Enter');
+  // The cursor in its text (0303): written first, then the title.
+  await expect(page.getByTestId('editor')).toBeFocused();
   await page.keyboard.type('Words inside.');
+  await title.click();
+  await page.keyboard.type('Inside it');
   // Made in the scene's folder (named from its title once it is left, 0056).
   const inScene = () => readdirSync(join(E2E.dir, folder, 'scene')).filter((n) => n !== 'index.md' && n.endsWith('.md')).map((n) => readIn(`${folder}/scene/${n}`)).join('\n');
   await expect.poll(inScene, { timeout: 15_000 }).toContain('Words inside.');
-  expect(inScene()).toContain('title: Inside it');
+  await expect.poll(inScene).toContain('title: Inside it');
 });
 
 test('a document dropped onto another goes inside it (the tree’s rows, 0146)', async ({ page }) => {

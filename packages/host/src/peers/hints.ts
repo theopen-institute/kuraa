@@ -1,5 +1,5 @@
 // What a device remembers of the others between runs (0053, 0071, 0099, 0112): where servers take TCP, relays named,
-// when each device was last seen, kept in .git/kuraa/hints.json, soon after each change (once for a burst of them)
+// when each device was last seen, what each server last said of its kuraa (0293), kept in .git/kuraa/hints.json, soon after each change (once for a burst of them)
 // and at closing; and what a member's hello says about reaching it. Part of a workspace's node (node.ts), which reads
 // and changes the hints themselves (data) and reaches its DHT through HintsContext.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -9,12 +9,29 @@ import { dhtNodeAt } from './dht.js';
 import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
 
-/** What a device remembers of the others between runs (.git/kuraa/hints.json): where servers take TCP, relays named, when each was last seen. */
+/** What a device remembers of the others between runs (.git/kuraa/hints.json): where servers take TCP, relays named, when each was last seen, what each server runs. */
 export interface Hints {
   tcp: Record<string, string[]>;
   relays: string[];
   seen: Record<string, number>;
+  /** What each of the workspace's servers last said of its kuraa, by its key (noteServer, 0293). */
+  servers: Record<string, ServerHeard>;
 }
+
+/** What a server last said of its kuraa in its hello (0293): an update of this device that would not sync with it is warned of. */
+export interface ServerHeard {
+  /** The protocol it speaks, and the oldest it syncs in (0121). */
+  protocol: number;
+  min: number;
+  /** Its release, or null: not said. */
+  release: string | null;
+  /** That it updates itself to each release (0284): never warned of. */
+  updatesItself: boolean;
+  /** When it said so, ms. */
+  at: number;
+}
+
+const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, servers: {} });
 
 /** What the hints reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface HintsContext {
@@ -26,7 +43,7 @@ export interface HintsContext {
 
 export class HintsStore {
   /** The hints as they are now: read at start (read), changed in place by the node, kept (save). */
-  data: Hints = { tcp: {}, relays: [], seen: {} };
+  data: Hints = NONE();
   private hintsTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly ctx: HintsContext) {}
@@ -43,9 +60,9 @@ export class HintsStore {
   private async readHints(): Promise<Hints> {
     try {
       const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
-      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {} };
+      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {} };
     } catch {
-      return { tcp: {}, relays: [], seen: {} };
+      return NONE();
     }
   }
 
@@ -62,6 +79,19 @@ export class HintsStore {
       clearTimeout(this.hintsTimer);
       await writeFile(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined);
     }
+  }
+
+  /**
+   * What a server of the workspace said of its kuraa (0293): its protocol, the oldest it syncs in, its release, whether it
+   * updates itself. Kept, so that after a restart this device knows before the server is reached again.
+   */
+  noteServer(key: string, heard: Omit<ServerHeard, 'at'>): void {
+    const before = this.data.servers[key];
+    const same = before && before.protocol === heard.protocol && before.min === heard.min && before.release === heard.release && before.updatesItself === heard.updatesItself;
+    // Kept again only when it changed, or a day on: a server's hello comes again on every change it has.
+    if (same && Date.now() - before.at < 86_400_000) return;
+    this.data.servers[key] = { ...heard, at: Date.now() };
+    this.save();
   }
 
   /** DHT nodes named that the DHT cannot take (noteHints), said once each. */

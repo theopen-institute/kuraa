@@ -42,7 +42,7 @@ export interface SavingPort {
 
 /** Rooms saved. */
 export class Saving {
-  constructor(private readonly host: Pick<Host, 'resolvePath' | 'log' | 'readGitState' | 'peers' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit'>, private readonly port: SavingPort) {}
+  constructor(private readonly host: Pick<Host, 'resolvePath' | 'log' | 'readGitState' | 'peers' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
 
   /**
    * Serialize the room to its file if the text changed. Only onto the branch the
@@ -102,6 +102,9 @@ export class Saving {
         if (making) {
           rec.draft = false;
           this.host.filesChanged([rec.path], { rooms: true });
+          // Named at the top of an arranged folder (0306), so it stays there when it is given a title. Not waited for:
+          // this may be inside serial(), where the order's commit takes its turn after.
+          void this.host.placeNew([rec.path]);
         }
       } catch (e) {
         // Not written (on Windows another program may hold the file): the edits wait, and it is tried again.

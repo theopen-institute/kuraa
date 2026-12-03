@@ -10,8 +10,13 @@ export interface WorkerRun<T> {
   stopped: string | null;
 }
 
+/** Why a render's step gave no answer: the render stopped. */
+export const STOPPED = 'The render was stopped.';
+/** Why a render's step gave no answer: its time limit. */
+export const tooLong = (ms: number) => `The render took longer than ${Math.round(ms / 1000)} seconds, the most this host allows, and was stopped.`;
+
 export function runWorker<T>(script: string, workerData: unknown, o: { timeLimitMs: number; signal: AbortSignal; what: string }): Promise<WorkerRun<T>> {
-  if (o.signal.aborted) return Promise.resolve({ answer: null, stopped: 'The render was stopped.' });
+  if (o.signal.aborted) return Promise.resolve({ answer: null, stopped: STOPPED });
   const worker = new Worker(script, { eval: true, workerData });
   return new Promise((resolve) => {
     let done = false;
@@ -26,8 +31,8 @@ export function runWorker<T>(script: string, workerData: unknown, o: { timeLimit
       void worker.terminate();
       finish({ answer: null, stopped: why });
     };
-    const timer = setTimeout(() => stop(`The render took longer than ${Math.round(o.timeLimitMs / 1000)} seconds, the most this host allows, and was stopped.`), o.timeLimitMs);
-    const onAbort = () => stop('The render was stopped.');
+    const timer = setTimeout(() => stop(tooLong(o.timeLimitMs)), o.timeLimitMs);
+    const onAbort = () => stop(STOPPED);
     o.signal.addEventListener('abort', onAbort);
     worker.once('message', (m: T) => finish({ answer: m, stopped: null }));
     worker.once('error', (e: Error) => finish({ answer: null, stopped: `${o.what} stopped unexpectedly: ${e.message}` }));

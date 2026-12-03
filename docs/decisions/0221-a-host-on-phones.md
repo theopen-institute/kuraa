@@ -262,9 +262,14 @@ the device: the page on a phone, the host elsewhere (0196 foresaw renderers that
   `node:vm` (0113) and pandoc's `node:wasi`.
 - **For phones:** renders at full speed.
 
+Done as [0300](0300-renders-handed-to-where-webassembly-runs.md): on a phone the host hands pandoc's and Typst's steps
+as jobs to a sealed render page of the app's; computers and servers keep `node:wasi` and `node:vm`.
+
 ### Step 6 · A page for touch and small screens
 
-0201's open *layout by screen size*, and touch as a first way in, not an afterthought:
+0201's open *layout by screen size*, and touch as a first way in, not an afterthought (begun by
+[0294](0294-the-page-at-a-phones-width.md): the sidebar a drawer, panels as sheets, hover controls and 16px fields on
+touch screens):
 
 - **Layout:** below a phone's width, one pane, the sidebar a drawer, side panels and the inspector as
   sheets over the page (never hidden), no tabs or *beside*; safe areas and the on-screen keyboard
@@ -321,7 +326,8 @@ is a decision of its own, the same for every device: a computer, a server or a p
 ### Step 10 · TestFlight and the App Store
 
 Begun: [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), archived and uploaded from a Mac (`apps/ios/build.mjs
---archive --upload`), its icon and privacy manifest; the job in `release.yml` not yet.
+--archive --upload`), its icon and privacy manifest; the job in `release.yml`: [0308](0308-testflight-from-the-release.md),
+each release sent to TestFlight.
 
 A job in `release.yml` on a macOS runner: an App ID of its own (not `org.kuraa.desktop`), the
 distribution certificate and profiles, the App Store Connect key already used for notarizing, a build

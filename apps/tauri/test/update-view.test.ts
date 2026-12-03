@@ -26,6 +26,15 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'off', why: 'run from the repository' }, '0.1.6').message).toBe('This copy of Kuraa does not update itself (run from the repository).');
   });
 
+  it('warns of a release that would leave servers behind, Later first, Update Anyway beside it, its notes too (0293)', () => {
+    const one = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }], notes: 'https://github.com/someone/kuraa/releases/tag/v0.23.0' }, '0.22.0');
+    expect(one).toMatchObject({ message: 'Kuraa 0.23.0 is out.', tone: 'warning', notes: 'Release Notes', buttons: [{ choice: 'later', label: 'Later' }, { choice: 'anyway', label: 'Update Anyway' }] });
+    expect(one.detail).toBe('It would no longer sync with hub (Notes, 0.19.2) until that server is updated. Update anyway, or wait for it: after a week it updates as usual.');
+    expect(one.progress).toBeUndefined();
+    const two = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }, { server: 'box', workspace: 'Book', release: null }] }, '0.22.0');
+    expect(two.detail).toBe('It would no longer sync with hub (Notes, 0.19.2), box (Book) until those servers are updated. Update anyway, or wait for them: after a week it updates as usual.');
+  });
+
   it('offers Release Notes while downloading and once ready, when the release says where its notes are (0143)', () => {
     const notes = 'https://github.com/someone/kuraa/releases/tag/v0.1.7';
     expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, notes }, '0.1.6').notes).toBe('Release Notes');
@@ -44,6 +53,19 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, text: '- Things' }, '0.1.6').notes).toBeUndefined();
     expect(updateView({ kind: 'ready', version: '0.1.7', notes, text: null }, '0.1.6')).toMatchObject({ notes: 'Release Notes' });
     expect(updateView({ kind: 'ready', version: '0.1.7', notes }, '0.1.6').whatsNew).toBeUndefined();
+  });
+
+  it("shows the notes of each release since the version running, newest first, each under its version (0296)", () => {
+    const page = (v: string) => `https://github.com/someone/kuraa/releases/tag/v${v}`;
+    const v = updateView(
+      { kind: 'ready', version: '0.1.9', notes: page('0.1.9'), text: '- Nine', earlier: [{ version: '0.1.8', notes: page('0.1.8'), text: '- Eight' }, { version: '0.1.7<b>', notes: 'javascript:alert(1)', text: '- Seven' }] },
+      '0.1.6',
+    );
+    expect(v.whatsNew?.match(/<h2 class="version">.*?<\/h2>/g)).toEqual([`<h2 class="version"><a href="${page('0.1.9')}">Kuraa 0.1.9</a></h2>`, `<h2 class="version"><a href="${page('0.1.8')}">Kuraa 0.1.8</a></h2>`, '<h2 class="version">Kuraa 0.1.7&lt;b&gt;</h2>']);
+    expect(v.whatsNew?.indexOf('Nine')).toBeLessThan(v.whatsNew!.indexOf('Eight'));
+    expect(v.notes).toBe('View on GitHub');
+    // Without notes of its own, the earlier ones still; one release alone, under no heading.
+    expect(updateView({ kind: 'ready', version: '0.1.9', earlier: [{ version: '0.1.8', text: '- Eight' }] }, '0.1.7').whatsNew).toBe('<ul>\n<li>Eight</li>\n</ul>\n');
   });
 
   it('says sizes as people read them', () => {

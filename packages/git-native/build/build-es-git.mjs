@@ -198,6 +198,13 @@ if (target?.includes('-apple-ios')) {
   // OpenSSL's build takes a `makedepend` it finds (XQuartz puts one in /opt/X11/bin), which fails on the iOS
   // compiler's flags: without one, it has the compiler say what each file depends on.
   buildEnv.PATH = buildEnv.PATH.split(delimiter).filter((d) => !/\/X11\b/.test(d)).join(delimiter);
+  // The target's standard library, for the toolchain es-git's rust-toolchain.toml names (a runner has the host's
+  // alone). Nothing where it is there already; no rustup: cargo as it is, which says what is missing.
+  try {
+    run('rustup', ['target', 'add', target], { cwd: SRC, env: buildEnv });
+  } catch {
+    say(`rustup could not add ${target}: built with the targets the toolchain has`);
+  }
 }
 run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv });
 // For iOS, only the library (made a framework below): napi's own build knows no iOS names to copy it by, and the

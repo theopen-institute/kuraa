@@ -157,9 +157,20 @@ export const S = {
     documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
+    /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
+    updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
+      const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
+      const many = servers.length > 1;
+      return `Kuraa ${version} is out, but it would no longer sync with ${named} until ${many ? 'those servers are' : 'that server is'} updated. After a week it updates as usual.`;
+    },
+    updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
     releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
+    /** Several releases' notes at once (0296): those since the version running, up to the update's. */
+    releaseNotesTitleSince: (oldest: string, newest: string) => `What’s new in Kuraa ${oldest} to ${newest}`,
+    /** A release's heading among several. */
+    releaseNotesVersion: (version: string) => `Kuraa ${version}`,
     /** The release's page, in the browser. */
     releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',
@@ -174,7 +185,6 @@ export const S = {
     navigationWidth: 'Width of the sidebar',
     navigationWidthTip: 'Drag to make the sidebar wider or narrower; double-click for its first width',
     cannotOpenFolder: 'Folders cannot be opened here: this host holds one workspace.',
-    noType: (path: string) => `Kuraa cannot open ${path}: no kind of document it knows uses this name.`,
     versionMismatch: (label: string) => `This app and the host read ${label} documents differently, as one of them is newer. Update the app, or ask whoever runs the host to update it, before editing.`,
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
@@ -376,6 +386,7 @@ export const S = {
 
   history: {
     title: 'History',
+    close: 'Close History',
     openFile: 'Open a file to see its history.',
     merged: 'Work from elsewhere combined',
     saved: 'Saved',
@@ -396,7 +407,7 @@ export const S = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
-    addImagesMenu: (where: string) => `Add images${where}…`,
+    addFilesMenu: (where: string) => `Add files${where}…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -441,8 +452,23 @@ export const S = {
     exists: (p: string) => `${p} already exists.`,
   },
 
+  /** A file of a kind Kuraa does not open, in its pane (0301): one button. */
+  openElsewhere: {
+    open: 'Open',
+    openTip: (name: string) => `Open ${name} in the app your computer uses for its kind`,
+    showIn: (where: string | null) => (where ? `Show in ${where}` : 'Show in its folder'),
+    runsTip: (name: string) => `${name} would run as a program if opened, so Kuraa only shows where it is: it came into the workspace from someone’s device.`,
+    download: 'Download',
+    downloadTip: (name: string) => `Download ${name}: Kuraa does not show this kind of file`,
+  },
+
   addFiles: {
-    notImages: (names: string[]) => `Only images are added to a folder, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    tooLarge: 'it is larger than 50 MB, the most a file added to a folder may be.',
+    tooMany: (most: number) => `Nothing was added: that is more than ${most.toLocaleString()} files, the most added at once. Copy a folder that large into the workspace’s folder on your computer instead.`,
+    title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),
+    add: (n: number) => (n === 1 ? 'Add file' : `Add ${n.toLocaleString()} files`),
+    more: (n: number) => `and ${n.toLocaleString()} more`,
+    unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
   },
 
@@ -1340,24 +1366,10 @@ export const S = {
     edit: 'Edit…',
     editCopy: 'Edit a copy…',
     copyOf: message('{label} (copy)', 'label'),
+    /** Light or dark, whatever the theme (0302). */
+    scheme: 'Appearance',
+    schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Document font (0274): the face a document's text is drawn in, for this person in this browser. */
-  face: messages('core', {
-    legend: 'Document font',
-    about: 'The font your documents’ text is drawn in, in this browser, for you alone. These come with Kuraa, each known for being clear to read or to write in; below them, the fonts your own themes bring (add one in the theme editor: WOFF2, TTF or OTF). Letters one does not have, such as Hebrew, Arabic or Chinese, are drawn in your system’s fonts. “As the theme has it” uses your theme’s font.',
-    theme: 'As the theme has it',
-    kinds: { mono: 'For writing: each letter the same width', serif: 'For reading: serif', sans: 'For reading: sans serif', own: 'Your fonts, from your themes' },
-    from: message('from {theme}', 'theme'),
-    system: 'Your system’s serif',
-    sample: 'The quick brown fox jumps over the lazy dog.',
-  }, 'face'),
-  /** Settings › You › Title font (0274, step 8): the face a document's title and headings are drawn in, for this person in this browser. */
-  titleFace: messages('core', {
-    legend: 'Title font',
-    about: 'The font your documents’ titles and headings are drawn in, in this browser, for you alone; their text stays in the Document font. “As the theme has it” uses your theme’s title font, or, where it has none, the text’s.',
-    theme: 'As the theme has it',
-    sample: 'Chapter One: The Harbour at Night',
-  }, 'titleFace'),
   /** Settings › You › Typing (0274, step 4): smart punctuation, for this person in this browser. */
   smart: messages('core', {
     legend: 'Typing',

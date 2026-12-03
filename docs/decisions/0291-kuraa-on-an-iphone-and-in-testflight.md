@@ -2,7 +2,8 @@
 
 [0275](0275-kuraa-on-ios-a-first-app.md)'s app, taken from the Simulator to an iPhone and to App Store Connect: what
 [0221](0221-a-host-on-phones.md)'s step 8 still lacked for the owner to try it on their own phone, and step 10's
-build for TestFlight, made by `apps/ios/build.mjs` on this Mac (not yet a job in `release.yml`).
+build for TestFlight, made by `apps/ios/build.mjs` on this Mac (a job in `release.yml` since
+[0308](0308-testflight-from-the-release.md)).
 
 **Status: built; on the owner's iPhone, and uploaded to TestFlight (0.21.0, build 1907).** The owner (2026-12-03), shown what remained
 for a working iOS app in TestFlight, asked for the first group: what it takes to have the app on their phone through
@@ -79,6 +80,14 @@ The app's folder (your identity, keys and settings) and Documents (the workspace
 has not been unlocked since it started, readable after, so the host can save and sync while the phone is locked again.
 It is the class iOS gives an app's files by default; said here so it does not depend on that. A stricter class
 (*complete*) would leave the host unable to read its keys or write a save a few seconds after the phone locks.
+
+## The page at one address
+
+The app's host serves on the same port at each start (47213), not on any the system gives: the page keeps what it
+keeps (your name and colour, the workspace you had open) by its address, as any page does, and the app gives it none
+of these as the desktop app does (its bridge). At a new port each start the page was a new one, and asked your name
+again every time (the owner, 2026-12-03). Taken by another app (apps share the phone's loopback), it serves on any,
+and says so in its log.
 
 ## Nothing fetched to run (App Store rule 2.5.2)
 

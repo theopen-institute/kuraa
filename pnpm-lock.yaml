@@ -291,6 +291,12 @@ importers:
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../../packages/formats
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../../packages/render-pandoc
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../../packages/run-kit
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
@@ -310,18 +316,12 @@ importers:
 
   packages/annotations:
     dependencies:
-      '@kuraa/devices':
-        specifier: workspace:*
-        version: link:../devices
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa/search':
-        specifier: workspace:*
-        version: link:../search
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -470,6 +470,57 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/coding:
+    dependencies:
+      '@kuraa/annotations':
+        specifier: workspace:*
+        version: link:../annotations
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/search':
+        specifier: workspace:*
+        version: link:../search
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+
+  packages/comments:
+    dependencies:
+      '@kuraa/annotations':
+        specifier: workspace:*
+        version: link:../annotations
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/search':
+        specifier: workspace:*
+        version: link:../search
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
 
   packages/compile:
     dependencies:
@@ -759,6 +810,12 @@ importers:
       '@kuraa/code':
         specifier: workspace:*
         version: link:../code
+      '@kuraa/coding':
+        specifier: workspace:*
+        version: link:../coding
+      '@kuraa/comments':
+        specifier: workspace:*
+        version: link:../comments
       '@kuraa/compile':
         specifier: workspace:*
         version: link:../compile
@@ -1090,6 +1147,9 @@ importers:
       '@kuraa/language-en':
         specifier: workspace:*
         version: link:../language-en
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa/run-components':
         specifier: workspace:*
         version: link:../run-components
@@ -1166,6 +1226,12 @@ importers:
       '@kuraa/annotations':
         specifier: workspace:*
         version: link:../annotations
+      '@kuraa/coding':
+        specifier: workspace:*
+        version: link:../coding
+      '@kuraa/comments':
+        specifier: workspace:*
+        version: link:../comments
       '@kuraa/compile':
         specifier: workspace:*
         version: link:../compile
@@ -1214,9 +1280,6 @@ importers:
       '@kuraa/references-file':
         specifier: workspace:*
         version: link:../references-file
-      '@kuraa/render-pandoc':
-        specifier: workspace:*
-        version: link:../render-pandoc
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
@@ -1271,6 +1334,9 @@ importers:
       '@kuraa/language-en':
         specifier: workspace:*
         version: link:../language-en
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session
@@ -1588,6 +1654,9 @@ importers:
 
   packages/render-pandoc:
     dependencies:
+      '@bjorn3/browser_wasi_shim':
+        specifier: 0.4.2
+        version: 0.4.2
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1966,6 +2035,9 @@ packages:
   '@babel/types@7.29.14':
     resolution: {integrity: sha512-UjI/dKmwJwT9pOszJitq2G6EObZPnsZUfdCr92z2TlF3EZK9J3EdfOKUrCzHl6wFthbzwhzl1Soc/UIwxRiq6w==}
     engines: {node: '>=6.9.0'}
+
+  '@bjorn3/browser_wasi_shim@0.4.2':
+    resolution: {integrity: sha512-/iHkCVUG3VbcbmEHn5iIUpIrh7a7WPiwZ3sHy4HZKZzBdSadwdddYDZAII2zBvQYV0Lfi8naZngPCN7WPHI/hA==}
 
   '@braintree/sanitize-url@7.1.2':
     resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
@@ -5715,6 +5787,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
+
+  '@bjorn3/browser_wasi_shim@0.4.2': {}
 
   '@braintree/sanitize-url@7.1.2': {}
 

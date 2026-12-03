@@ -116,6 +116,20 @@ export class HostApi {
     const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
     return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
   }
+  /**
+   * Keep files of any kind in a folder ('' the top) as they are (0297, 0301), in one commit: each at its path under the
+   * folder (a dropped folder's files with its names, '/' between). Sent as the host reads them: a line saying each one's
+   * path and size, then their bytes. Each added (or there already), and each left out, with why.
+   */
+  addFolderFiles(folder: string, files: { path: string; file: Blob }[], by: { name: string; email: string }) {
+    const q = new URLSearchParams({ folder, by: by.name, email: by.email });
+    const head = `${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.file.size })) })}\n`;
+    return this.json<{ added: { from: string; path: string; size: number; existed: boolean }[]; skipped: { path: string; why: string }[] }>(`/api/folder-files?${q}`, { method: 'POST', body: new Blob([head, ...files.map((f) => f.file)]), headers: { 'content-type': 'application/octet-stream' } });
+  }
+  /** How a workspace file would be opened in this computer's own app (0301): in its app, or its folder shown (one that would run). */
+  openFileHow(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`); }
+  /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
+  openFile(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */

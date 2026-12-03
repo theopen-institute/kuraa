@@ -9,10 +9,8 @@
     "./contract": "./src/contract.ts"
   },
   "dependencies": {
-    "@kuraa/devices": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/kernel": "workspace:*",
-    "@kuraa/search": "workspace:*",
     "@kuraa/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

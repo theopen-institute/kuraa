@@ -2,7 +2,8 @@
 // list and is shown (whole, at its own size, zoomed), never edited; images
 // dropped on the file list from the computer are asked about (0108) and added to
 // the folder they were dropped on, the first opened, as are those chosen by a
-// folder's Add images…; a document's own image opens from its bar; one dragged
+// folder's Add files…, other files added as they are (0297); a document's own
+// image opens from its bar; one dragged
 // from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -124,7 +125,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   expect(errors).toEqual([]);
 });
 
-test('images dropped on a folder of the file list are asked about, added there and opened; other files are said', async ({ page }) => {
+test('images dropped on a folder of the file list are asked about, added there and opened; other files added as they are', async ({ page }) => {
   const tag = Date.now().toString(36);
   const folder = `drops-${tag}`;
   write(`${folder}/index.txt`, 'Pictures go here\n');
@@ -133,12 +134,14 @@ test('images dropped on a folder of the file list are asked about, added there a
   await expect(folderRow).toBeVisible({ timeout: 15_000 });
 
   const picture = [...png(40, 30)];
+  const docx = [80, 75, 3, 4, 0, 255];
   await dropFiles(folderRow, [
     { name: 'Bay at dusk.png', type: 'image/png', bytes: picture },
-    { name: 'Draft.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes: [80, 75, 3, 4] },
+    { name: 'Draft.docx', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes: docx },
   ]);
-  // What is not an image is said, and left.
-  await expect(page.getByText('Draft.docx was left out')).toBeVisible();
+  // What is not an image is added as it is (0297), with nothing to ask, and listed.
+  await expect(page.getByTestId(`file:${folder}/Draft.docx`)).toBeVisible();
+  expect(readFileSync(join(E2E.dir, `${folder}/Draft.docx`)).equals(Buffer.from(docx))).toBe(true);
   // The dialog, as for a document's image, without a description: a file of its own keeps none.
   const dialog = page.getByTestId('add-images');
   await expect(dialog.getByTestId('add-image')).toHaveCount(1);
@@ -179,7 +182,7 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
   expect(errors).toEqual([]);
 });
 
-test('images chosen by a folder’s Add images… are asked about, added there and opened', async ({ page }) => {
+test('images chosen by a folder’s Add files… are asked about, added there and opened', async ({ page }) => {
   const tag = Date.now().toString(36);
   const folder = `chosen-${tag}`;
   write(`${folder}/index.txt`, 'Pictures go here\n');
@@ -188,9 +191,9 @@ test('images chosen by a folder’s Add images… are asked about, added there a
   await expect(folderRow).toBeVisible({ timeout: 15_000 });
 
   await folderRow.click({ button: 'right' });
-  await expect(page.getByTestId('context:add-images')).toHaveText(`Add images in ${folder}…`);
+  await expect(page.getByTestId('context:add-files')).toHaveText(`Add files in ${folder}…`);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('context:add-images').click();
+  await page.getByTestId('context:add-files').click();
   const picture = png(36, 24);
   await (await chooser).setFiles([{ name: 'Harbour wall.png', mimeType: 'image/png', buffer: picture }]);
   const dialog = page.getByTestId('add-images');

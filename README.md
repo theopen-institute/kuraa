@@ -186,8 +186,10 @@ through a `/contract` entry ([0146](docs/decisions/0146-components-own-extension
 
 Any folder can be **arranged by hand**: drag a file or folder between two rows of the file tree (a line
 shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is kept in a plain
-`.kuraa-order` file in the folder (one name per line), which moves with it; whatever it does not name
-follows by name, and **Sort by name** on the folder's menu forgets it. **Compile…** on any folder's
+`.kuraa-order` file in the folder (one name per line), which moves with it. Anything new in an arranged
+folder (made, dropped, imported or moved there) goes at its top and stays there until you move it; whatever
+the order does not name is shown first, by name ([0306](docs/decisions/0306-whats-new-in-an-arranged-folder-goes-at-the-top.md)).
+**Sort by name** on the folder's menu forgets the order. **Compile…** on any folder's
 menu makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
 down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
@@ -317,7 +319,7 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 ([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
-([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the 💬 at its foot opens the Comments panel,
+([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
 which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
 ([decision 0214](docs/decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long

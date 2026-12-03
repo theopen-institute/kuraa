@@ -29,6 +29,7 @@ import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
+import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
@@ -36,7 +37,7 @@ import { clientUrl, serveComponentFile } from './component-packages.js';
 import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
-import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
+import { ORDER_FILE, followOrders, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 const MAX_BODY = 64 * 1024 * 1024;
@@ -220,6 +221,8 @@ const workspaceRoutes: Route[] = [
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
     run: await host.runner.describe(),
+    // Whether a file may be opened in this computer's own app for its kind (0301).
+    opensFiles: !!host.options.opensFiles,
   })),
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.
@@ -316,20 +319,6 @@ const runRoutes: Route[] = [
     send(res, 200, { ok: true });
   })),
 ];
-
-/**
- * Folders' orders after a rename or deletion (0093), written in a commit of
- * their own. What was done is done: an order that cannot be written is said in
- * the log, and its stale name passed over when it is read.
- */
-async function followOrders(host: Host, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string): Promise<void> {
-  try {
-    const next = change(await readOrders(host, (await host.listFiles()).filter((p) => p === ORDER_FILE || p.endsWith(`/${ORDER_FILE}`))));
-    await writeOrders(host, next, message);
-  } catch (e) {
-    host.log(`could not update the order after a change: ${(e as Error).message}`);
-  }
-}
 
 const fileRoutes: Route[] = [
   route('GET', '/api/tree', async ({ host, res }) => {
@@ -431,6 +420,8 @@ const fileRoutes: Route[] = [
       // Written whole and committed, or not left there (0136).
       return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
+    // At the top of an arranged folder, and kept there (0306).
+    await host.placeNew([path]);
     send(res, 201, { path, commit });
   }),
 
@@ -450,6 +441,7 @@ const fileRoutes: Route[] = [
       // Made and committed, or not left there (0136).
       return host.makeFiles([{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
+    await host.placeNew([path]);
     send(res, 201, { path, commit });
   }),
 
@@ -535,7 +527,7 @@ const fileRoutes: Route[] = [
       return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`, [], moves);
     });
     if (host.peers) await host.peers.moved(from, to, isFolder);
-    // The orders follow (0093): the new name where the old was, or out of one folder's and at the end of another's.
+    // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
     await followOrders(host, (orders) => ordersAfterRename(orders, from, to), `Order after renaming ${from}`);
     void host.features.emit('rename', { from, to, folder: isFolder });
     send(res, 200, { from, to, commit, ...(left.length ? { left } : {}) });
@@ -1220,7 +1212,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {
@@ -1449,7 +1441,15 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
 /** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
 function cacheFor(res: ServerResponse, pathname: string): void {
   res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
+  if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
 }
+
+/**
+ * The render page's policy (0300; render.html says the same): WebAssembly compiled, workers of its own, its host to
+ * connect to and nothing else.
+ */
+export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** sirv's server for each folder, made from its files as they were when its index.html was last written. */
 const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();

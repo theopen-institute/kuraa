@@ -33,7 +33,7 @@ import { loadCore } from './core.js';
 import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
-import { clock, Pace, PACE, type PaceLimits } from './pace.js';
+import { clock, filePaceStore, Pace, PACE, type PaceLimits } from './pace.js';
 
 export { DPI, hexOf, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
@@ -46,7 +46,7 @@ export { corePath, loadCore } from './core.js';
 export { drawable, withComments } from './comments.js';
 export { ORIGIN_KEY, originOf, withOrigin } from './origin.js';
 export { lineText, placeInk } from './place.js';
-export { Pace, PACE, retryAfter, type PaceLimits } from './pace.js';
+export { filePaceStore, Pace, PACE, retryAfter, type PaceLimits, type PaceShared, type PaceStore } from './pace.js';
 
 export interface RemarkableHosts {
   /** Where pairing and sessions are asked for (reMarkable's own, unless a test's). */
@@ -178,6 +178,8 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
 
     open(credential: string, ctx: DeviceContext): DeviceConnection {
       pace.log = ctx.log;
+      // The pause kept beside the copy of the library's list: every Kuraa on this computer holding the pairing waits it out.
+      pace.share(filePaceStore(join(ctx.cacheDir, 'pace.json')));
       const words = (e: unknown, what: string) => inWords(e, what, pace.until);
       // One client for the connection: it asks for a session when a call first needs one, and again as each expires.
       let made: Client | null = null;

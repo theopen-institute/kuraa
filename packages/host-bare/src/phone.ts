@@ -8,12 +8,18 @@
 //   KURAA_WEB_DIR      the page (apps/web's build), as the app carries it
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
 //   KURAA_HOST_TOKEN   its access code (tests); else one of its own each time it starts
+//   KURAA_HOST_PORT    the port it serves on; else, in an app, APP_PORT (one each start), and any outside one
 //   KURAA_HOST_TIMINGS JSON: how soon its workspaces write and commit (HostTimings), for tests
+//   KURAA_PANDOC_WASM, KURAA_TYPST_WASM, KURAA_TYPST_FONTS  pandoc, Typst and its fonts, as the app carries them (0300)
+//   KURAA_RENDER_PAGE  1: renders' programs run in the render page (render.html) outside an app too (tests); in an
+//                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 import { appendFileSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
+import pandocComponent from '@kuraa/render-pandoc';
 import { gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
 import { followMoved } from './folders.js';
 
@@ -25,6 +31,22 @@ const bare = (globalThis as {
 }).Bare;
 /** The app's side of Bare's channel, in an app (bare-kit's worklet); none in a process of Bare's own. */
 const ipc = bare?.IPC;
+
+/**
+ * The port the app's host serves on, the same at each start: the page keeps what it keeps (your name, your colour, the
+ * workspace you had open) by its address, as any page does, and a new port each start would be a new page that has
+ * never seen you. Taken by another app (they share the phone's loopback), any port, said in its log.
+ */
+const APP_PORT = 47_213;
+
+/** Whether a port is free on loopback now. */
+function free(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+  });
+}
 
 /** A line to the app: a JSON object (where the page is, why it failed, a line of its log, that it is suspended). */
 function tell(o: Record<string, unknown>): void {
@@ -83,6 +105,11 @@ async function main(): Promise<void> {
   if (ipc) refuseDownloads('Not on this device: an iPhone app may not download the code this needs.');
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
   say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
+  let port = Number(env.KURAA_HOST_PORT ?? (ipc ? APP_PORT : 0));
+  if (port && !env.KURAA_HOST_PORT && !(await free(port))) {
+    say(`port ${port} is taken: serving on another, where the page has kept nothing`);
+    port = 0;
+  }
   const registry = join(app, 'host-workspaces.json');
   followMoved(registry, join(app, 'folders.json'), { app, root }, say);
   const settings = new SettingsStore(join(app, 'settings.json'), {
@@ -95,16 +122,20 @@ async function main(): Promise<void> {
     defaultRoot: root,
     settings,
     host: '127.0.0.1',
-    port: Number(env.KURAA_HOST_PORT ?? 0),
+    port,
     // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer).
     token: env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url'),
     staticDir: env.KURAA_WEB_DIR,
     // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
     withoutComponents: true,
+    // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
+    renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
     you: { dir: youDir(personFile()) },
     hosts: {
       features: standardFeatures,
       languages: standardLanguages,
+      // Of the run components that ship, the one a phone can use: Markdown rendered, and documents imported (0300).
+      run: { components: [pandocComponent] },
       ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
     },
     log: say,

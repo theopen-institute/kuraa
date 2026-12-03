@@ -7,7 +7,7 @@
 //   web           a host or hub serves this page; a link may carry ?token=… (with
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
-import { webShell, type FolderPurpose, type Settings, type Shell, type ShellBridge } from '@kuraa/client';
+import { webShell, type FolderPurpose, type HeldUpdate, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { leaveGuard } from './leave.js';
 import { signedInHere } from './scope.js';
@@ -42,8 +42,11 @@ export function resolveShell(): ResolvedShell {
         ...(bridge.onHelp ? { onHelp: (show: () => void) => bridge.onHelp!(show) } : {}),
         ...(bridge.onNewDocument ? { onNewDocument: (make: () => void) => bridge.onNewDocument!(make) } : {}),
         // The app updating itself (decision 0051): Restart now, once an update is downloaded, and its release notes (0143).
-        ...(bridge.onUpdateReady ? { onUpdateReady: (show: (version: string, notes: string | null) => void) => bridge.onUpdateReady!(show) } : {}),
+        ...(bridge.onUpdateReady ? { onUpdateReady: (show: (update: UpdateReady) => void) => bridge.onUpdateReady!(show) } : {}),
         ...(bridge.restartToUpdate ? { restartToUpdate: () => bridge.restartToUpdate!() } : {}),
+        // An update held, as it would leave servers behind, and Update Anyway (0293).
+        ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
+        ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),
         // Its spell checker, for the editor's own menus (a table's), which take the place of its own.
         ...(bridge.spellingSuggestions && bridge.addToDictionary
           ? { spelling: { suggest: (word: string) => bridge.spellingSuggestions!(word), learn: (word: string) => bridge.addToDictionary!(word) } }

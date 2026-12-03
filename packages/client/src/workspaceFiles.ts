@@ -13,8 +13,6 @@ const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'im
  * Settings), or what is kept beside them (a library switched on): whatever shows something of them looks again.
  */
 export const CREDENTIALS_CHANGED = 'kuraa:credentials-changed';
-/** A feature's person part told its client halves (0298, PersonContext.tell): `detail` { feature, message }. */
-export const FEATURE_TOLD = 'kuraa:feature-told';
 
 export interface DisposableFiles extends WorkspaceFiles {
   /** Let go of the images' addresses. */

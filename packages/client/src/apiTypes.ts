@@ -10,6 +10,8 @@ export interface WorkspaceInfo {
   branch: string; head: string | null; types: { id: string; label: string; version: number }[];
   /** Whether this host runs code chunks: with which engines, in which environment. */
   run?: RunInfo;
+  /** Whether the host opens a workspace file in this computer's own app for its kind (0301): a hub on this computer. */
+  opensFiles?: boolean;
 }
 export interface RunInfo {
   enabled: boolean;

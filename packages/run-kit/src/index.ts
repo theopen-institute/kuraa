@@ -1788,6 +1788,15 @@ export interface VoiceInfo {
   language: string;
   /** How good it sounds, beside the system's voices: 'premium' the best. */
   quality: 'default' | 'enhanced' | 'premium';
+  /** The other languages it speaks as well (a multilingual voice's), BCP 47 or ISO 639-1. */
+  languages?: string[];
+}
+
+/** What is entered to use a voice source (an API key): what it is called, an example, and where to get one. @since 2.2 */
+export interface VoiceCredential {
+  label: string;
+  placeholder?: string;
+  help?: string;
 }
 
 /**
@@ -1818,16 +1827,33 @@ export interface VoiceSource {
    * the host keeps what was said, on this computer, by source, this, voice and text.
    */
   version: string;
-  /** Where the text goes to be said, named ('ElevenLabs'): absent, nowhere; it is said on this computer. */
+  /**
+   * Where the text goes to be said, named ('ElevenLabs'): absent, nowhere; it is said on this computer. One that
+   * sends it is used for a workspace only once the person has said yes there (the host asks, keeps the answer).
+   */
   sendsTo?: string;
+  /** What the service says it does with what it is sent (kept, learned from), in a sentence or two: said as it asks. */
+  privacy?: string;
+  /**
+   * What the person enters to use it (their own API key), kept as their setting on this computer, never in a
+   * workspace; with `connect`, which checks it. Absent: it needs none.
+   */
+  credential?: VoiceCredential;
+  /** Whether the person may let their key go to their other computers (0206), as a reference library's may. */
+  travels?: boolean;
+  /** Check what was entered: whose account it is and what it allows, in words ('Creator plan: 12,000 of 100,000 characters used'). Throws, in words for people. */
+  connect?(credential: string): Promise<{ name: string }>;
   /** What it fetches before it can speak (a model), kept once per computer: listed with the tools. */
   downloads?: RendererDownload[];
   /** Why it cannot speak on this computer at all (no runtime built for it), in words; null where it can, once fetched. */
   unusable?(): Promise<string | null>;
-  /** Its voices, whether or not what they need is fetched yet. */
-  voices(): VoiceInfo[];
-  /** Say a passage with one of its voices. Rejects, in words for people, where it cannot (not fetched, say). */
-  say(voice: string, text: string, o?: { signal?: AbortSignal }): Promise<SaidPassage>;
+  /** Its voices, whether or not what they need is fetched yet; one with a credential lists those its account has. */
+  voices(o?: { credential?: string | null }): VoiceInfo[] | Promise<VoiceInfo[]>;
+  /**
+   * Say a passage with one of its voices. Rejects, in words for people, where it cannot (not fetched, no key).
+   * `around`: the text before and after it (a sentence or so each), for a voice that keeps its tone across passages.
+   */
+  say(voice: string, text: string, o?: { signal?: AbortSignal; credential?: string | null; around?: { before: string; after: string } }): Promise<SaidPassage>;
 }
 
 /**
@@ -1850,6 +1876,13 @@ export interface VoiceSourceState {
   unusable: string | null;
   /** What it fetches before it can speak, as it stands; null where it fetches nothing. */
   download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;
+  /** What the service says it does with what it is sent. */
+  privacy?: string;
+  /** What is entered to use it, where it needs something; and whose it is, once entered (null: not yet). */
+  credential?: VoiceCredential;
+  account?: { name: string } | null;
+  /** For one that sends the text away: whether the person has said yes to that for this workspace. */
+  consented?: boolean;
 }
 
 /** @since 2.2 */
@@ -1858,10 +1891,19 @@ export interface VoicesService {
   sources(): Promise<VoiceSourceState[]>;
   /** The voices that can be said now, each with its source's id. */
   voices(): Promise<(VoiceInfo & { source: string })[]>;
-  /** Say a passage, or give it as kept from before (on this computer). */
-  say(source: string, voice: string, text: string, o?: { signal?: AbortSignal }): Promise<SaidPassage>;
+  /**
+   * Say a passage, or give it as kept from before (on this computer). Refused (403) with a voice that sends the text
+   * away, until the person has said yes for this workspace.
+   */
+  say(source: string, voice: string, text: string, o?: { signal?: AbortSignal; around?: { before: string; after: string } }): Promise<SaidPassage>;
   /** Fetch what a source needs before it can speak (joining a fetch under way); `sources()` says how far it has come. */
   fetch(source: string): void;
+  /** Keep the person's key for a source, checked by it first: whose account it is. */
+  connect(source: string, credential: string): Promise<{ name: string }>;
+  /** Forget it. */
+  disconnect(source: string): Promise<void>;
+  /** Say yes (or no again) to a source's sending this workspace's text away. */
+  consent(source: string, yes: boolean): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------

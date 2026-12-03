@@ -1516,6 +1516,9 @@ importers:
       '@kuraa/tool-tinytex':
         specifier: workspace:*
         version: link:../tool-tinytex
+      '@kuraa/voice-cloud':
+        specifier: workspace:*
+        version: link:../voice-cloud
       '@kuraa/voice-kokoro':
         specifier: workspace:*
         version: link:../voice-kokoro
@@ -1748,6 +1751,12 @@ importers:
         version: 3.5.45(typescript@6.0.3)
 
   packages/tool-tinytex:
+    dependencies:
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
+
+  packages/voice-cloud:
     dependencies:
       '@kuraa/run-kit':
         specifier: workspace:*

@@ -7,7 +7,7 @@ import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { PdfLinkMatch, PdfLinkTarget, PdfLinkView } from '@kuraa/feature-kit/client';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, VoiceKeysInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
 /**
@@ -246,6 +246,11 @@ export class HostApi {
   /** A key on all your computers or not (0206). */
   shareReferences(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/references/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
   disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
+  // ── Cloud voices (0254, step 4): your keys to them, kept by the host as references' are ──
+  voiceKeys() { return this.json<VoiceKeysInfo>('/api/voices'); }
+  connectVoices(source: string, key: string) { return this.json<{ account: { name: string } }>('/api/voices/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
+  shareVoices(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/voices/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
+  disconnectVoices(source: string) { return this.json<{ ok: boolean }>(`/api/voices/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
   /** A library your key reaches switched on (searched when you type @) or off. */
   setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
   /** Whether a library's notes may be edited in place from Kuraa (0191). */

@@ -16,6 +16,7 @@
     "@kuraa/run-kit": "workspace:*",
     "@kuraa/sync-git": "workspace:*",
     "@kuraa/tool-tinytex": "workspace:*",
+    "@kuraa/voice-cloud": "workspace:*",
     "@kuraa/voice-kokoro": "workspace:*"
   }
 }

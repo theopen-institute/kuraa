@@ -63,10 +63,11 @@ describe('times', () => {
 });
 
 describe('the source', () => {
-  it('offers its voices, each with a file it fetches', () => {
+  it('offers its voices, each with a file it fetches', async () => {
     const files = Object.keys(sources.kokoro.files);
-    for (const v of kokoroVoices.voices()) expect(files).toContain(`voices/${v.id}.bin`);
-    expect(kokoroVoices.voices().find((v) => v.quality === 'premium')?.id).toBe('af_heart');
+    const voices = await kokoroVoices.voices();
+    for (const v of voices) expect(files).toContain(`voices/${v.id}.bin`);
+    expect(voices.find((v) => v.quality === 'premium')?.id).toBe('af_heart');
   });
 });
 

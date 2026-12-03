@@ -18,5 +18,11 @@ export const S = {
   /** The offer of a host's voices not yet fetched (Kokoro): what they are, and how much comes. */
   fetch: (label: string, mb: number) => `${label} voices: download (${mb} MB)`,
   fetching: (label: string) => `Downloading ${label}…`,
+  /** A voice that sends the text away, before the person says yes to it for this workspace. */
+  sendsTo: (to: string) => `sends to ${to}`,
+  askTitle: (to: string) => `Send this workspace’s text to ${to}?`,
+  ask: (voice: string, to: string) => `Reading with ${voice} sends what is read, a passage at a time, to ${to}, which says it back. Your answer holds for this workspace.`,
+  askYes: 'Send it',
+  askNo: 'Not here',
   failed: (why: string) => `The voice could not read this: ${why}`,
 };

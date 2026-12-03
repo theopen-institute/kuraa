@@ -237,6 +237,13 @@ export interface ReferencesInfo {
   sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null; sharing: CredentialSharing | null }[];
 }
 
+/** Cloud voices (0254, step 4): the services that read aloud with your own key, and whose key each has. */
+export interface VoiceKeysInfo {
+  /** Keys are added here: the host manages its person (0047). */
+  canConnect: boolean;
+  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; privacy: string | null; sendsTo: string | null; account: { name: string } | null; sharing: CredentialSharing | null }[];
+}
+
 /** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */
 export interface SyncTargetInfo {
   name: string;

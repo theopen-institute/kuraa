@@ -32,8 +32,8 @@ describe('a folder compiled through the contract (0126)', () => {
     const ctx = fakeContext(files, { 'novel/b.md': '---\ntitle: Boats\n---\n\nThe boats, typed a moment ago.\n' });
     const book = await compileFolder(ctx, 'novel', { title: 'The Coast' }, 'html');
     if (typeof book === 'string') throw new Error(book);
-    // As the order file says (b.md, a.md), then what it does not name (the folder coast). What is kept beside a document is not in it.
-    const order = ['# Boats', '# Arrival', '# coast', '## Cliffs'].map((h) => book.text.indexOf(h));
+    // What the order file does not name (the folder coast) first, then as it says (b.md, a.md) (0305). What is kept beside a document is not in it.
+    const order = ['# coast', '## Cliffs', '# Boats', '# Arrival'].map((h) => book.text.indexOf(h));
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]!))).toBe(true);
     expect(book.text).toContain('typed a moment ago');
     expect(book.text).not.toContain('Not a chapter');
@@ -41,8 +41,8 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(book.folders.sort()).toEqual(['novel', 'novel/coast']);
     expect(book.files).toEqual([]);
     // Where each document with a heading begins (0182): links to it go there.
-    expect(book.anchors).toEqual({ 'novel/b.md': 'kuraa-document-1', 'novel/a.md': 'kuraa-document-2', 'novel/coast/cliffs.md': 'kuraa-document-3' });
-    expect(book.text).toContain('# Boats {#kuraa-document-1}');
+    expect(book.anchors).toEqual({ 'novel/coast/cliffs.md': 'kuraa-document-1', 'novel/b.md': 'kuraa-document-2', 'novel/a.md': 'kuraa-document-3' });
+    expect(book.text).toContain('# Boats {#kuraa-document-2}');
   });
 
   it('leaves out what is asked, puts a Word template beside a Word book, and says why there is nothing', async () => {
@@ -63,10 +63,10 @@ describe('a folder compiled through the contract (0126)', () => {
 
   it('gives what a folder’s book could have, each with its words', async () => {
     expect(await bookContents(fakeContext(files), 'novel')).toEqual([
-      { kind: 'document', path: 'novel/b.md', title: 'Boats', depth: 1, words: 2 },
-      { kind: 'document', path: 'novel/a.md', title: 'Arrival', depth: 1, words: 2 },
       { kind: 'folder', path: 'novel/coast', title: 'coast', depth: 1 },
       { kind: 'document', path: 'novel/coast/cliffs.md', title: 'Cliffs', depth: 2, words: 1 },
+      { kind: 'document', path: 'novel/b.md', title: 'Boats', depth: 1, words: 2 },
+      { kind: 'document', path: 'novel/a.md', title: 'Arrival', depth: 1, words: 2 },
     ]);
   });
 

@@ -1,6 +1,6 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -16,6 +16,7 @@ import { syncGitOf } from './syncGit.js';
 import { loginFor } from './online-logins.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
+import { followOrders, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
 import { moveBibliography } from './bibliography.js';
@@ -1290,6 +1291,23 @@ export class Host {
   /** New files, all or none, in one commit for each space they go into (0116: importing). */
   createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
+  }
+
+  /**
+   * Things just made (files, or a folder) named at the start of their folders' orders, where those folders are
+   * arranged (0305), in a commit of its own: so a new thing stays where it first showed, at the top, when it is
+   * given a title or the folder is arranged again. Never throws; not inside serial() (it waits its turn there).
+   */
+  async placeNew(paths: readonly string[]): Promise<void> {
+    // Only what is there still (a draft renamed meanwhile is followed by the rename).
+    paths = paths.filter((p) => existsSync(this.resolvePath(p)));
+    if (!paths.length) return;
+    const all = await this.listFiles();
+    const made = (p: string) => paths.some((m) => p === m || p.startsWith(`${m}/`));
+    // A folder made with them: nothing in it but what was made now.
+    const isNewFolder = (folder: string) => all.every((p) => !p.startsWith(`${folder}/`) || made(p));
+    const hidden = (p: string) => this.belongsTo(p) !== null;
+    await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`);
   }
 
   /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */

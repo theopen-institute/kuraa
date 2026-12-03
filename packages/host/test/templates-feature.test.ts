@@ -137,7 +137,9 @@ describe('Templates', () => {
     const r = await send('POST', 'save', { path: 'novel/one.md' });
     expect(r.body).toMatchObject({ path: 'Templates/one.md', folder: 'Templates' });
     expect(existsSync(join(dir, 'Templates/.kuraa-templates.yml'))).toBe(true);
-    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['Templates/.kuraa-templates.yml', 'Templates/one.md']);
+    // In the commit that saved it; the folder, arranged, names it first in a commit of its own after (0305).
+    expect(git(dir, 'log', '-1', '--grep=as a template', '--name-only', '--format=').split('\n').sort()).toEqual(['Templates/.kuraa-templates.yml', 'Templates/one.md']);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Order after adding 2 files');
   });
 
   it('begins a draft in a folder with its template: its title to type, its fields and text, an id of its own; nothing on disk until something is typed', async () => {

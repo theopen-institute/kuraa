@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { formatOrder, ordersAfterDelete, ordersAfterRename, orderedFolder, parseOrder } from '../src/order.js';
+import { formatOrder, ordersAfterCreate, ordersAfterDelete, ordersAfterRename, orderedFolder, parseOrder } from '../src/order.js';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -23,16 +23,41 @@ describe('an order file', () => {
     expect(orderedFolder('novel/a.md')).toBeNull();
   });
 
-  it('follows a rename in place, a move out of one folder and to the end of another, and a deletion', () => {
+  it('follows a rename in place, a move out of one folder and to the start of another (0305), and a deletion', () => {
     const orders = new Map([['novel', ['b.md', 'a.md']], ['drafts', ['x.md']], ['', ['novel', 'drafts']]]);
     expect(ordersAfterRename(orders, 'novel/a.md', 'novel/arrival.md')).toEqual(new Map([['novel', ['b.md', 'arrival.md']]]));
-    expect(ordersAfterRename(orders, 'novel/a.md', 'drafts/a.md')).toEqual(new Map([['novel', ['b.md']], ['drafts', ['x.md', 'a.md']]]));
+    expect(ordersAfterRename(orders, 'novel/a.md', 'drafts/a.md')).toEqual(new Map([['novel', ['b.md']], ['drafts', ['a.md', 'x.md']]]));
     // Into a folder arranged by name: it stays so.
     expect(ordersAfterRename(orders, 'novel/a.md', 'notes/a.md')).toEqual(new Map([['novel', ['b.md']]]));
     expect(ordersAfterRename(orders, 'novel', 'story')).toEqual(new Map([['', ['story', 'drafts']]]));
     expect(ordersAfterRename(orders, 'other/z.md', 'other/y.md')).toEqual(new Map());
     expect(ordersAfterDelete(orders, 'drafts/x.md')).toEqual(new Map([['drafts', []]]));
     expect(ordersAfterDelete(orders, 'drafts/nothing.md')).toEqual(new Map());
+  });
+});
+
+describe('what is made in an arranged folder (0305)', () => {
+  const orders = new Map([['novel', ['b.md', 'a.md']], ['', ['novel', 'loose.md']]]);
+
+  it('is named at the start of its folder’s order, the last made first; in a folder arranged by name, nowhere', () => {
+    expect(ordersAfterCreate(orders, ['novel/c.md'])).toEqual(new Map([['novel', ['c.md', 'b.md', 'a.md']]]));
+    expect(ordersAfterCreate(orders, ['novel/c.md', 'novel/d.md'])).toEqual(new Map([['novel', ['d.md', 'c.md', 'b.md', 'a.md']]]));
+    expect(ordersAfterCreate(orders, ['notes/c.md'])).toEqual(new Map());
+    // Named already: where it is.
+    expect(ordersAfterCreate(orders, ['novel/a.md'])).toEqual(new Map());
+  });
+
+  it('names a folder made with it in the folder above, but not one that was there before', () => {
+    const isNewFolder = (f: string) => f === 'part two' || f === 'part two/scenes';
+    expect(ordersAfterCreate(orders, ['part two/scenes/x.md', 'part two/.kuraa-order'], { isNewFolder })).toEqual(new Map([['', ['part two', 'novel', 'loose.md']]]));
+    // Made in a folder there before: that folder stays where it is.
+    expect(ordersAfterCreate(orders, ['old/x.md'], { isNewFolder })).toEqual(new Map());
+    // A new folder: its name, not its .gitkeep.
+    expect(ordersAfterCreate(orders, ['novel/part three'])).toEqual(new Map([['novel', ['part three', 'b.md', 'a.md']]]));
+  });
+
+  it('passes over what the file tree does not show', () => {
+    expect(ordersAfterCreate(orders, ['novel/.kuraa-compile.yml', '.kuraa/x.json', 'novel/a.md.files/img.png'], { isNewFolder: () => true, hidden: (p) => p.includes('.files/') })).toEqual(new Map());
   });
 });
 
@@ -87,16 +112,32 @@ describe('orders on a host', () => {
     const rename = (from: string, to: string) => api('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to }) });
     expect((await rename('novel/a.md', 'novel/arrival.md')).status).toBe(200);
     expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['c.md', 'arrival.md', 'coast']);
-    // Moved to the top: out of novel's, at the end of the top's.
+    // Moved to the top level: out of novel's, at the start of the top's (0305).
     expect((await rename('novel/c.md', 'c.md')).status).toBe(200);
     expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['arrival.md', 'coast']);
-    expect(parseOrder(read('.kuraa-order'))).toEqual(['novel', 'loose.md', 'c.md']);
+    expect(parseOrder(read('.kuraa-order'))).toEqual(['c.md', 'novel', 'loose.md']);
     // A folder renamed: its order goes with it, and its name changes in its folder's.
     expect((await rename('novel', 'story')).status).toBe(200);
     expect(parseOrder(read('story/.kuraa-order'))).toEqual(['arrival.md', 'coast']);
-    expect(parseOrder(read('.kuraa-order'))).toEqual(['story', 'loose.md', 'c.md']);
+    expect(parseOrder(read('.kuraa-order'))).toEqual(['c.md', 'story', 'loose.md']);
     expect((await api(`/api/files?path=${encodeURIComponent('story/coast')}`, { method: 'DELETE' })).status).toBe(200);
     expect(parseOrder(read('story/.kuraa-order'))).toEqual(['arrival.md']);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('names what is made in an arranged folder at its start, at once, and keeps it there when it is renamed (0305)', async () => {
+    await order('novel', ['c.md', 'a.md']);
+    const create = (path: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '' }) });
+    expect((await create('novel/new.md')).status).toBe(201);
+    expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['new.md', 'c.md', 'a.md']);
+    expect((await api('/api/folders', { method: 'POST', body: JSON.stringify({ path: 'novel/part two' }) })).status).toBe(201);
+    expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['part two', 'new.md', 'c.md', 'a.md']);
+    // Given a name of its own (as a title gives one): where it was.
+    expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'novel/new.md', to: 'novel/harbour.md' }) })).status).toBe(200);
+    expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['part two', 'harbour.md', 'c.md', 'a.md']);
+    // In a folder arranged by name: no order made for it.
+    expect((await create('notes.md')).status).toBe(201);
+    expect(existsSync(join(dir, '.kuraa-order'))).toBe(false);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 });

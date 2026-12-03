@@ -332,8 +332,11 @@ function dropped(from: string, at: Landing) {
     const by = nameOf(at.beside.path);
     const before = at.beside.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
     void ctx.place(from, folder, placeName(rest, name, before));
-  } else if (ctx.order(folder)) void ctx.place(from, folder, placeName(namesIn(folder), name, null));
-  else ctx.move(from, folder);
+  } else if (ctx.order(folder)) {
+    // Onto an arranged folder: at its top, as anything new there is (0305).
+    const rest = namesIn(folder).filter((n) => n !== name);
+    void ctx.place(from, folder, placeName(rest, name, rest[0] ?? null));
+  } else ctx.move(from, folder);
 }
 
 /** The innermost place the drag is over that is the tree's, and where it lands there. */

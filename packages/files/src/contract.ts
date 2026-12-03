@@ -44,22 +44,24 @@ export const byShownName = (a: { path: string; title?: string | null }, b: { pat
 };
 
 /**
- * What is in a folder in the order shown (0093): where it has an order (the
- * names its `.kuraa-order` lists), what that names first, as it names it; then
- * the rest as they come (by name: folders first, then files by title).
+ * What is in a folder in the order shown (0093, 0305): where it has an order
+ * (the names its `.kuraa-order` lists), what that does not name first, as it
+ * comes (by name: folders first, then files by title): new there, made
+ * elsewhere or not yet named; then what it names, as it names it.
  */
 export function inOrder<T extends { name: string }>(byName: readonly T[], order: readonly string[] | null | undefined): T[] {
   if (!order) return [...byName];
   const named = new Map(byName.map((c) => [c.name, c]));
-  const first = order.flatMap((n) => named.get(n) ?? []);
-  const placed = new Set(first);
-  return [...first, ...byName.filter((c) => !placed.has(c))];
+  const placed = order.flatMap((n) => named.get(n) ?? []);
+  const set = new Set(placed);
+  return [...byName.filter((c) => !set.has(c)), ...placed];
 }
 
 /**
- * A folder's children in the order shown (0093, 0270, 0273): drafts first (`drafts`: New file's, not yet titled), the
- * newest made first, above the folders too, so a new draft is at the top; then folders by name and the other files
- * (`files` sorted by `byShownName`); then as the folder's order arranges them. A draft its order names stays put.
+ * A folder's children in the order shown (0093, 0270, 0273, 0305): drafts first (`drafts`: New file's, not yet
+ * titled), the newest made first, above the folders too, so a new draft is at the top; then folders by name and the
+ * other files (`files` sorted by `byShownName`). In an arranged folder, what its order does not name comes first so,
+ * then what it names, as it names it; a draft its order names stays put.
  */
 export function arranged<T extends { name: string }>(folders: readonly T[], files: readonly T[], drafts: ReadonlySet<string>, order: readonly string[] | null | undefined): T[] {
   const named = new Set(order ?? []);

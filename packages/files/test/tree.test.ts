@@ -17,7 +17,8 @@ describe('documents without a title (0270)', () => {
     const shown = (order: string[] | null) => buildTree(files, () => order).children.map((c) => c.name);
     expect(shown(null)).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'notes', 'alpha.md']);
     expect(shown(['alpha.md', 'notes'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'alpha.md', 'notes']);
-    expect(shown(['alpha.md', 'untitled-20261203t0900z-aaaaa.md'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'alpha.md', 'untitled-20261203t0900z-aaaaa.md', 'notes']);
+    // What the order does not name before what it names (0305).
+    expect(shown(['alpha.md', 'untitled-20261203t0900z-aaaaa.md'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'notes', 'alpha.md', 'untitled-20261203t0900z-aaaaa.md']);
   });
 
   it('are shown by when they were made, where their name says so; else by their filename', () => {
@@ -154,9 +155,9 @@ describe('the file tree in an order of its own (0093)', () => {
   const file = (path: string, title?: string): TreeFile => ({ path, type: 'pandoc-markdown', title: title ?? null });
   const files = [file('b.md', 'Beta'), file('a.md', 'Alpha'), file('notes/x.md', 'X'), file('notes/w.md', 'W'), file('c.md', 'Gamma')];
 
-  it('shows what a folder’s order names first, as it names it, files and folders together; the rest after, by name', () => {
+  it('shows what a folder’s order does not name first, by name; then what it names, as it names it, files and folders together (0305)', () => {
     const orders = (f: string) => ({ '': ['c.md', 'notes', 'gone.md'], notes: ['x.md'] } as Record<string, string[]>)[f] ?? null;
-    expect(visibleItems(buildTree(files, orders), new Set()).map((x) => x.path)).toEqual(['c.md', 'notes', 'notes/x.md', 'notes/w.md', 'a.md', 'b.md']);
+    expect(visibleItems(buildTree(files, orders), new Set()).map((x) => x.path)).toEqual(['a.md', 'b.md', 'c.md', 'notes', 'notes/w.md', 'notes/x.md']);
   });
 
   it('puts a name before another, or at the end, and nudges one up or down', () => {

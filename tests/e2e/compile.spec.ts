@@ -289,6 +289,40 @@ test('the last row in a folder, dragged left of its indent, lands after the fold
   await expect.poll(orderOf(`${folder}/inner`)).toBe('x.md y.md z.md');
 });
 
+test('what is new in an arranged folder goes at its top and stays there, given a title or not (0305)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `new-top-${id}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats')).status).toBe(201);
+  expect((await api('/api/order', { method: 'POST', body: JSON.stringify({ folder, names: ['b.md', 'a.md'] }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await expect.poll(rowsIn(page, folder)).toBe('b.md a.md');
+
+  // New file… on the folder's menu, by its title (last by name): at the top, named there at once.
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:new-file').click();
+  const dialog = page.getByTestId('new-file');
+  await dialog.locator('input[name="title"]').fill('Zebra');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(orderOf(folder)).toBe('zebra.md b.md a.md');
+  await expect.poll(rowsIn(page, folder)).toBe('zebra.md b.md a.md');
+
+  // A new document in the folder shown (its corkboard): at the top while a draft, and there still once it has a title
+  // and, left, is named after it.
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId('cork-title')).toHaveText(folder);
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  await page.keyboard.type('Middle');
+  await expect.poll(orderOf(folder)).toMatch(/^untitled-\S+ zebra\.md b\.md a\.md$/);
+  await expect.poll(rowsIn(page, folder)).toMatch(/^untitled-\S+ zebra\.md b\.md a\.md$/);
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await expect.poll(orderOf(folder)).toBe('middle.md zebra.md b.md a.md');
+  await expect.poll(rowsIn(page, folder)).toBe('middle.md zebra.md b.md a.md');
+});
+
 test('a move is shown at once, before the host has made it; one the host refuses goes back', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `at-once-${id}`;

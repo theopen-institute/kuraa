@@ -20,7 +20,7 @@ export interface FileEditsPort {
 
 /** Files changed by the app. */
 export class FileEdits {
-  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo'>, private readonly port: FileEditsPort) {}
+  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew'>, private readonly port: FileEditsPort) {}
 
   /**
    * Check that a document can take this title: it has titles, the title is not
@@ -108,12 +108,14 @@ export class FileEdits {
     if (text === null) return false;
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
     const space = this.host.peers ? await this.host.peers.spaceForNew(rel) : null;
-    return this.host.serial(async () => {
+    await this.host.serial(async () => {
       await this.host.requireWritable();
       if (existsSync(abs)) throw new HttpError(409, `${rel} was made meanwhile: try again`);
       await this.host.makeFiles([{ path: rel, abs, data: text }], () => (space ? this.host.commitIntoSpace(space, [rel], o.message, coAuthors) : this.host.commitPaths([rel], o.message, coAuthors)));
-      return true;
     });
+    // At the top of an arranged folder (0305).
+    await this.host.placeNew([rel]);
+    return true;
   }
 
   /**

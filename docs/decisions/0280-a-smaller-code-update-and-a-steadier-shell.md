@@ -53,8 +53,10 @@ and found what else made the shell change, or the updates large, more than they 
   The build's fingerprint still decides, and shell-changes.mjs still says after the build what in it changed.
 - **AVFAudio's exceptions are caught** where the shell calls it (objc2's `exception::catch`), and said as errors: no
   voices listed, or a passage not said. The voices are listed on the main thread, as spelling's AppKit is.
-- **Node 24.23.0**, the newest of 24, the shell's Node since this record (nodejs.org's until the Node workflow's
-  build of it is pinned).
+- **Node 24.23.0**, the newest of 24, nodejs.org's build of it. Kuraa's slimmer build (0135: on a Mac 58 MB where
+  nodejs.org's is 116 MB) is on hold: the owner means to run the desktop and mobile hosts on Bare and Node on servers
+  alone, which need no slimmer Node; to be looked at again once Bare is tested there. The Node workflow and
+  build-node.mjs stay as they are, unrun; fetch-node.mjs takes nodejs.org's for any Node it has no build of ours for.
 
 ## Not done
 

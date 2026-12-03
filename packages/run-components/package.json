@@ -15,6 +15,7 @@
     "@kuraa/render-pandoc": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
     "@kuraa/sync-git": "workspace:*",
-    "@kuraa/tool-tinytex": "workspace:*"
+    "@kuraa/tool-tinytex": "workspace:*",
+    "@kuraa/voice-kokoro": "workspace:*"
   }
 }

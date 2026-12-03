@@ -1,8 +1,9 @@
 # 0254 · Read aloud, and voices as a kind of component
 
-**Status: going ahead; steps 1 and 3 built** (the reader in the editor, with the system's voices: *Step 1, as
-built*; PDFs: *Step 3, as built*); step 2 waits on how Kokoro's pronunciation is had (*Not decided*); the
-spike run (*The spike, as run*; its scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
+**Status: going ahead; steps 1, 2 and 3 built** (the reader in the editor, with the system's voices: *Step 1, as
+built*; the voices kind, with Kokoro in English: *Step 2, as built*; PDFs: *Step 3, as built*); Kokoro's other
+languages by espeak, an optional download, next; the spike run (*The spike, as run*; its scripts and findings in
+[spikes/read-aloud/](../../spikes/read-aloud/)).
 
 The owner:
 
@@ -134,12 +135,9 @@ gives only words (Cartesia, Inworld) matches them in its own component.
   reading *and* the cursor, so it is also an ordinary click. Alternatives: the reading moves only
   on a click in its shaded sentence, or only in a reading mode where the document can't be
   changed.
-- **Kokoro's pronunciation.** kokoro-js reaches it through an espeak-ng build, the `phonemizer`
-  package. That package is labelled Apache-2.0, but espeak-ng is GPL-3.0. Shipping it needs one
-  of:
-  - an English pronunciation dictionary in the way of Kokoro's own (misaki, MIT), with espeak
-    only for words it lacks;
-  - espeak as a separate, optional download.
+- ~~**Kokoro's pronunciation.**~~ Decided (*Step 2, as built*): misaki's, built in (misaki-js), and espeak as
+  an optional download for Kokoro's other languages. kokoro-js reached it through an espeak-ng build, the
+  `phonemizer` package, labelled Apache-2.0 though espeak-ng is GPL-3.0.
 
   Kokoro has no German; Piper (GPL, word times by a patch) or the system's voices would cover the
   languages it lacks.
@@ -266,3 +264,59 @@ PDFs, before step 2 (which waits on how Kokoro's words are pronounced, *Not deci
   line's end, each character said where it is in the PDF's text: `pdfSpeech.test.ts`); `read-aloud.spec.ts` (web,
   webkit): a PDF read from a passage selected, its citation left out, the word and the sentence marked over it, a
   click on its last line moving the reading there.
+
+## Step 2, as built
+
+Offered the two ways to Kokoro's pronunciation (*Not decided*), and both together (the dictionary built in, espeak an
+optional download for what it lacks), the owner: *"go with both, start step 2"*.
+
+- **misaki-js** turned up: an Apache-2.0 port of misaki itself (0.2.0, 2026-12-01), the whole of it in JavaScript:
+  spaCy's tokenizer, a tagger trained to give spaCy's parts of speech (so *wind the rope* and *the wind* are said
+  apart), misaki's dictionaries and rules for numbers, currencies and acronyms, and misaki's small network for a word
+  the dictionaries lack, in plain JavaScript. So English needs no espeak at all, not even for words it lacks; its
+  tests against Python's misaki agree on 99.5% of words. It is new, and checked here: *Middlemarch*, *Dr.*, *3:30*,
+  *wound the clock* and *wind the rope* come out right where espeak had them wrong. espeak's download is left for
+  Kokoro's other languages: next, on its own.
+- **The kind** (the run contract's 2.2): a component's `voices` are voice sources (`VoiceSource`): their voices,
+  what they fetch first (`downloads`, listed with the tools in Settings › Components as pandoc's are), whether they
+  can run here at all (`unusable`), and `say(voice, text)`, giving a passage's 16-bit PCM and its marks as ranges of
+  the passage given, a word said that the passage does not have as written (*dot* in an address) unmarked. A
+  `version` (model and pronunciation) keys what is kept.
+- **The core's `voices` service**, for the reader's host half, only where the host is its person's own (as devices
+  are): a server reads aloud for nobody it serves. It says each source's state (ready, what it would download and how
+  far that has come), lists the voices of those ready, starts a fetch, and says a passage. **What was said is kept on
+  this computer** (the cache folder's `kuraa/voices`, 200 MB at most, the least lately used dropped), by source,
+  version, voice and text, so a passage read again costs nothing; a passage asked for while it is being said joins
+  it (the reader gets the next ready, then asks for it).
+- **The reader's routes** (its host half, until now a name only): `voices`, `say` and `fetch`. A passage comes
+  whole, as JSON with its audio as base64, not streamed as proposed: a passage is a sentence or a few, the first one
+  sentence, and Kokoro says one in about a fifth of its length, so the first sound waits about a second. Streaming
+  within a passage is for a voice whose wait is the network's (step 4).
+- **In the page**, the host's voices come first, beside the system's (or the browser's): each `host:<source>:<voice>`,
+  rendered and played as the system's are, named with their source (*Heart · Kokoro · Premium · en-US*). Where Kokoro
+  is not here yet, the player offers it while it reads (*Kokoro voices: download (200 MB)*), shows its progress, and,
+  once it is here, reads on with its best voice for the language.
+- **Kokoro** (`@kuraa/voice-kokoro`): the timestamped export at fp16, run by ONNX Runtime (onnxruntime-node) in the
+  host, one passage at a time, let go of after ten minutes unused (it holds some 450 MB). misaki gives each word's
+  phonemes; each phoneme is one of the model's ids; the model says how many frames of 600 samples each lasted, and a
+  word is marked from its first. A passage longer than the model takes at once (508 ids) is said in runs cut at a
+  clause's end. Its 16 English voices graded C− or better by its maker (Heart and Bella premium; 12 American, 4
+  British).
+- **What is downloaded**: 200 MB, each file checked against its sha256: the model (163 MB) and the voices (8 MB)
+  from Hugging Face at a fixed revision, and misaki's data (28 MB) from its npm package (jsDelivr), into the cache
+  folder pandoc's go to (`render-tools/kokoro-…`).
+- **ONNX Runtime ships in the app**, not downloaded: the WASM build in Node ran at 0.52–0.65 of real time against
+  native's 0.20–0.28 (the first sentence about 2.5 s against 1 s), so native; and the desktop app's Node runs under
+  the hardened runtime, which loads no library of another team's, so the library cannot come later as the model
+  does. Its binding and library go beside the app's other native addons (`native/<platform>`, signed with it): 45 MB
+  on a Mac. onnxruntime-node has none for an Intel Mac, where Kokoro says it cannot run; nor does the server's build
+  carry it (some 250 MB for all its platforms). Its install script, which fetches only CUDA's libraries, is not run.
+- **Tests**: words laid over the passage, ids and runs, times and marks (`kokoro.test.ts`), and, with
+  `KURAA_KOKORO` naming a folder of Kokoro's, the model saying a passage with every word marked in order; the service
+  (a source fetched, its voices, passages kept and joined, the oldest dropped: `voices-service.test.ts`); the routes
+  on a host (`voices-routes.test.ts`); `read-aloud.spec.ts` (web, webkit): Kokoro offered in the player, downloaded
+  there, then read with, the host's routes stood in for. Kokoro bundled as the desktop app bundles the host, its
+  runtime beside it, said a passage (by hand).
+- **Not yet**: espeak, for Kokoro's other languages; Kokoro in a released desktop app (a local build is signed ad
+  hoc, without the hardened runtime, so it shows nothing of that); the first passage after the host starts waits
+  for the model and misaki to load (about two seconds).

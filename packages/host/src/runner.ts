@@ -503,12 +503,13 @@ export class Runner {
 
   /**
    * What renderers that need no environment (0135: pandoc, Typst) and format services (0219: LibreOffice) fetch
-   * when first needed, whether or not code runs here.
+   * when first needed, whether or not code runs here; and voices (0254: Kokoro's model).
    */
   renderDownloads(): RendererDownload[] {
     return [
       ...[...(this.o.components.renderers?.values() ?? [])].flatMap((r) => r.downloads ?? []),
       ...[...(this.o.components.formats?.values() ?? [])].flatMap((f) => f.downloads ?? []),
+      ...[...(this.o.components.voices?.values() ?? [])].flatMap((v) => v.downloads ?? []),
     ];
   }
 

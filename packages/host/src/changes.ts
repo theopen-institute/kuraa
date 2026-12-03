@@ -19,11 +19,15 @@
 //                                              of yours), for the page to ask for them again
 //                { type: 'device-marks' }       a paired device says it changed (0181: a tablet synced): what
 //                                              shows something of it asks again, a document open or not
+//                { type: 'feature', feature, message }
+//                                              what a component's host half tells its client halves about no
+//                                              document in particular (FeatureContext.tell, 0305): every page
 // A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
+import type { Json } from '@kuraa/feature-kit/host';
 
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';
@@ -142,6 +146,17 @@ export class ChangeFeed {
   deviceChanged(): void {
     if (this.closed || !this.pages.size) return;
     const text = JSON.stringify({ type: 'device-marks' });
+    for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
+  }
+
+  /**
+   * A component's host half tells its client halves something about no document in particular (0305: a folder made a
+   * document set, a folder's set moved): said to every page at once, as it may be showing that component's folder view
+   * or page with no document open, and a room reaches only pages with one.
+   */
+  feature(feature: string, message: Json): void {
+    if (this.closed || !this.pages.size) return;
+    const text = JSON.stringify({ type: 'feature', feature, message });
     for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 

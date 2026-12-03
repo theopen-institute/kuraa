@@ -22,9 +22,9 @@
 //     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
 //     [--name <name>]                  what it is called to people (default: the domain)
 //     [--static <folder>]              the web client (default: the one it came with)
-//   [--auto-update]                    a release, installed, updates itself (0052); a release that
-//                                      changes how devices sync, once one of its devices runs it (0112)
-//   [--auto-update-all]                and such a release at once
+//   [--auto-update]                    a release, installed, updates itself (0052), to each release as
+//                                      it comes out, whatever protocol it speaks (0284; --auto-update-all
+//                                      is the same now)
 // server join <invite link | -> [--data <folder>]   bring a workspace onto the running server, by a link for a server
 //                                      (-: read from standard input, so it is not on the command line)
 //                                      (its owner makes one: People › Add a server…)
@@ -40,7 +40,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerProtocol, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
+import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -48,8 +48,6 @@ export interface ServerCliOptions {
   name?: string;
   /** Update itself (a release, installed, run by its service with --auto-update). */
   autoUpdate?: boolean;
-  /** And take releases that change the protocol at once (--auto-update-all, 0112). */
-  autoUpdateAll?: boolean;
   /** What this release is, and where it was unpacked: none, run from the repository. */
   released?: { here: string; build: ServerBuild };
 }
@@ -133,7 +131,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       const ago = (ms: number) => { const m = Math.round((Date.now() - ms) / 60_000); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
       const size = (b: number | null) => (b === null ? '?' : b < 1024 ** 3 ? `${Math.round(b / 1024 ** 2)} MB` : `${(b / 1024 ** 3).toFixed(1)} GB`);
       console.log(`kuraa ${st.version ?? '(from the repository)'}, process ${st.pid}, running since ${new Date(st.started).toISOString()} (${ago(st.started)})`);
-      console.log(`updates: ${st.updates === 'off' ? 'not updating itself (kuraa-host update)' : st.updates === 'all' ? 'updating itself, a protocol change at once' : 'updating itself, a protocol change once devices of two of its workspaces run it (of one, if it holds one)'}`);
+      console.log(`updates: ${st.updates === 'off' ? 'not updating itself (kuraa-host update)' : 'updating itself to each release'}`);
       console.log(`key: ${st.key}`);
       if (st.git) console.log(`git: ${st.git}`);
       if (!st.workspaces.length) console.log(`no workspaces yet: ${name} join <invite link>`);
@@ -232,7 +230,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     log: say,
     ...(values['keep-removed-days'] !== undefined ? { keepRemovedDays: whole('keep-removed-days', values['keep-removed-days'], 0) ?? 7 } : {}),
     version: o.released?.build.version ?? null,
-    updates: !(o.autoUpdate || values['auto-update'] || values['auto-update-all']) || !o.released ? 'off' : o.autoUpdateAll || values['auto-update-all'] ? 'all' : 'compatible',
+    updates: !(o.autoUpdate || values['auto-update'] || values['auto-update-all']) || !o.released ? 'off' : 'on',
     ...(web ? { web } : {}),
   });
   starting = started;
@@ -268,7 +266,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         if (!running.hub.hub.joinsUnderWay || Date.now() - since > 3600_000) return fn();
         setTimeout(() => whenIdle(fn, since), 5000).unref();
       };
-      autoUpdate({ ...o.released, all: !!(o.autoUpdateAll || values['auto-update-all']), log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn), newerProtocol: (fn) => void onNewerProtocol(fn), workspaces: () => running.hub.hub.openWorkspaces });
+      autoUpdate({ ...o.released, log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) });
     }
   }
 }
@@ -297,6 +295,7 @@ function parse(argv: string[]) {
       host: { type: 'string' },
       token: { type: 'string' },
       'auto-update': { type: 'boolean' },
+      // The same, since 0284: a service written before it still starts.
       'auto-update-all': { type: 'boolean' },
       force: { type: 'boolean' },
       'keep-removed-days': { type: 'string' },

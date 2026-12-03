@@ -70,7 +70,7 @@ export interface ServerOptions {
   keepRemovedDays?: number;
   /** The release it runs, and how it updates itself: said in server.json, for `server status` (0112). */
   version?: string | null;
-  updates?: 'off' | 'compatible' | 'all';
+  updates?: 'off' | 'on';
   /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
   web?: WebSideOptions;
 }
@@ -134,7 +134,7 @@ export interface ServerAddress {
   pid: number;
   /** The release it runs (none: from the repository), and how it updates itself (0112). */
   version?: string | null;
-  updates?: 'off' | 'compatible' | 'all';
+  updates?: 'off' | 'on';
 }
 
 /** Whether this computer can listen on IPv6 (a container or a VPS may have it turned off, and '::' then fails). */
@@ -458,7 +458,7 @@ export interface ServerStatus {
   key: string;
   pid: number;
   version: string | null;
-  updates: 'off' | 'compatible' | 'all';
+  updates: 'off' | 'on';
   started: number;
   /** The git it runs, as `git --version` says it (0151); null from a server that does not say. */
   git: string | null;
@@ -468,7 +468,7 @@ export interface ServerStatus {
 export async function statusServer(data = defaultServerData()): Promise<ServerStatus> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
   const s = await ask<{ started: number; git?: string; workspaces: ServerStatus['workspaces'] }>(a, '/hub/api/server/status');
-  return { key: a.key, pid: a.pid, version: a.version ?? null, updates: a.updates ?? 'off', started: s.started, git: s.git ?? null, workspaces: s.workspaces };
+  return { key: a.key, pid: a.pid, version: a.version ?? null, updates: !a.updates || a.updates === 'off' ? 'off' : 'on', started: s.started, git: s.git ?? null, workspaces: s.workspaces };
 }
 
 /**

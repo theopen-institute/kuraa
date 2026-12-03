@@ -4,6 +4,8 @@
 > the protocol, held until devices of two of a server's workspaces run it) and
 > [0151](0151-the-git-a-server-runs.md) (a workspace whose folder is gone).
 
+*Undone by [0284](0284-a-server-takes-every-release.md): nothing is held, so nothing is counted.*
+
 **Status: built.** A server on 0.13.1 holding two workspaces, one of whose folders had gone, was
 not taking 0.14, whose protocol is 14, while its members' devices ran 0.14.1 and so no longer
 synced with it.

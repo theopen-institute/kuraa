@@ -499,11 +499,10 @@ own number, as a server's below; a service cannot listen on one below 1024, such
 Members learn them from it, and invite links made from then on carry them. With
 `--auto-update`, it looks for a newer release every six hours, takes it only if it is signed with
 the release key, puts it beside the one running, and restarts to use it at night (between 3 and 5),
-or at once when a device of a workspace runs a newer kuraa (the two do not sync until then). A
-release that changes how devices sync (its protocol) is held until devices of two of its workspaces
-run it (of its one, if it holds one; of those that open, [0153](docs/decisions/0153-a-hold-counts-workspaces-that-open.md)), so it does not leave every member behind overnight, nor take
-it on one member's word; `--auto-update-all` takes it at once
-([decisions 0112](docs/decisions/0112-server-hardening.md), [0121](docs/decisions/0121-server-review.md)). Removed
+or at once when a device of a workspace runs a newer kuraa (the two do not sync until then). It
+takes every release so, whatever protocol it speaks: devices still on an older one update themselves,
+and a server meant to stay on one version is run without `--auto-update`
+([decisions 0112](docs/decisions/0112-server-hardening.md), [0284](docs/decisions/0284-a-server-takes-every-release.md)). Removed
 from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`
 makes a service that does not update itself: whoever runs it updates it, as below. Its
 service starts it again; the version before is kept. `~/.kuraa/server/kuraa-host update` takes the

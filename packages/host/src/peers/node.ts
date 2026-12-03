@@ -29,7 +29,7 @@ import { decodeLink, linkProven } from './invite.js';
 import { joinLan } from './lan.js';
 import { addressGroup, listenTcp } from './tcp.js';
 import { isVersion } from '../selfupdate.js';
-import { heardNewerProtocol, heardProtocol, heardRelease } from './versions.js';
+import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
@@ -1060,8 +1060,6 @@ export class PeerNode {
     if (inWorkspace) heardRelease(h.version);
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
-    // A member's newer protocol, synced or not: a server holding a release that speaks it follows its devices (0282).
-    if (theirs > PROTOCOL && inWorkspace) heardProtocol(theirs, this.ws.id);
     // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
     const rules = this.access.policy?.rulesVersion ?? 12;
     if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin }, rules)) {

@@ -1,5 +1,8 @@
 # 0112 · Servers, hardened: what a review found, and how each is fixed
 
+*Changed by [0284](0284-a-server-takes-every-release.md): a server that updates itself takes every release, whatever
+protocol it speaks; nothing is held.*
+
 **Status: built.** Changes how commits are judged (gate.ts), the policy's rules for joins, admits,
 spaces and a server's own key, the network's limits, how servers update themselves, what a server
 keeps when it is taken out, and what owners and operators can see. Adds to

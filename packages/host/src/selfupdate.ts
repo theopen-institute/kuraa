@@ -23,7 +23,8 @@
 // `--auto-update`, the server looks every six hours, and once it has put one in
 // place, stops (saving everything) for its service manager to start it again:
 // at night (between 3 and 5), or at once if a device of a workspace already runs
-// a newer kuraa, as the two do not sync until then. `install --service` writes
+// a newer kuraa that does not sync with this one. Every release is taken, whatever
+// protocol it speaks (0284). `install --service` writes
 // the service (systemd on Linux, launchd on macOS) that does the starting.
 import { createHash, createPublicKey, verify as verifySignature, randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -313,14 +314,6 @@ export async function updateFrom(o: {
   build: ServerBuild;
   latest?: () => Promise<Release | null>;
   fetch?: (url: string, max: number) => Promise<Buffer>;
-  /**
-   * A release that changes how devices speak to each other (its PROTOCOL, 0112)
-   * is unpacked but not placed, and this told of it; null is returned. None: placed
-   * as any other (an operator's update).
-   */
-  hold?: (version: string, protocol: number | null) => void;
-  /** A version held already: not downloaded again. */
-  held?: string | null;
 }): Promise<string | null> {
   const get = o.fetch ?? download;
   const r = await (o.latest ?? (() => latestRelease(o.build.repo!)))();
@@ -329,7 +322,6 @@ export async function updateFrom(o: {
   if (compareVersions(r.version, running) <= 0) return null;
   // One that did not start here (the launcher went back from it): not again; a later one, yes.
   if (r.version === readMark(o.root, 'failed')) return null;
-  if (o.held && r.version === o.held) return null;
   const archive = await get(r.archive, MAX_ARCHIVE_BYTES);
   const why = checkArchive(archive, {
     publicKey: o.build.publicKey,
@@ -337,15 +329,7 @@ export async function updateFrom(o: {
     checksum: r.checksum,
   });
   if (why) throw new Error(`Not updating to ${r.version}: ${why}`);
-  await installArchive(o.root, archive, r.version, !o.hold, o.build.version);
-  if (o.hold) {
-    const dir = join(o.root, 'versions', r.version);
-    if (leavesDevicesBehind(dir)) {
-      o.hold(r.version, protocolOf(dir));
-      return null;
-    }
-    placeVersion(o.root, r.version, o.build.version);
-  }
+  await installArchive(o.root, archive, r.version, true, o.build.version);
   return r.version;
 }
 
@@ -418,10 +402,10 @@ export const defaultServerRoot = () => join(homedir(), '.kuraa', 'server');
  * that runs it with `--auto-update` and `args`, with an access code of its own
  * (kept in the service, so it stays the same across restarts). `updates`
  * (0112): `off`, not updating itself (--no-auto-update: whoever runs it updates
- * it, with kuraa-host update); `all`, taking releases that change the protocol
- * at once (--auto-update-all). Returns what to tell the person.
+ * it, with kuraa-host update); `on` (default), taking each release (0284).
+ * Returns what to tell the person.
  */
-export function installServer(o: { here: string; version: string; root: string; service: boolean; args: string[]; updates?: 'compatible' | 'all' | 'off'; platform?: NodeJS.Platform; home?: string; node?: string }): string[] {
+export function installServer(o: { here: string; version: string; root: string; service: boolean; args: string[]; updates?: 'on' | 'off'; platform?: NodeJS.Platform; home?: string; node?: string }): string[] {
   const root = resolve(o.root);
   const to = join(root, 'versions', o.version);
   mkdirSync(join(root, 'versions'), { recursive: true });
@@ -440,7 +424,7 @@ export function installServer(o: { here: string; version: string; root: string; 
   const platform = o.platform ?? process.platform;
   const home = o.home ?? homedir();
   const token = randomBytes(18).toString('base64url');
-  const updating = o.updates === 'off' ? [] : o.updates === 'all' ? ['--auto-update', '--auto-update-all'] : ['--auto-update'];
+  const updating = o.updates === 'off' ? [] : ['--auto-update'];
   const argv = [node, join(root, 'kuraa-host.mjs'), ...updating, ...o.args];
   if (platform === 'linux') {
     const file = join(home, '.config', 'systemd', 'user', 'kuraa.service');
@@ -531,38 +515,21 @@ export function untilNight(now = new Date()): number {
 
 /**
  * Keep a running server up to date (--auto-update): look a few minutes after
- * starting and every six hours; once an update is in place, `restart` (the
- * server stops, saving everything, for its service manager to start it again),
- * at night, or at once when a device runs a newer kuraa (`newer`).
- *
- * A release that changes how devices speak to each other (its PROTOCOL, 0112)
- * no longer syncs with devices still on an older one: held, not placed, until a
- * device of its workspaces runs it (`newer`, `newerProtocol`), so a server does not leave all its
- * members behind overnight; then placed, and restarted at once. `all`: placed
- * as any other (--auto-update-all).
+ * starting and every six hours, and put each newer release in place as it is
+ * found, whatever protocol it speaks (0284): devices still on an older one
+ * update themselves, and a server meant to stay on one version is not run with
+ * --auto-update. Once one is in place, `restart` (the server stops, saving
+ * everything, for its service manager to start it again) at night, or at once
+ * when a device runs a newer kuraa that does not sync with this one (`newer`).
  */
 export function autoUpdate(o: {
   here: string;
   build: ServerBuild;
   log(m: string): void;
   restart(): void;
-  /** Take releases that change the protocol at once, not when a device runs them (--auto-update-all). */
-  all?: boolean;
-  /**
-   * A device speaks a newer protocol it does not sync in (0121: with the
-   * protocol, and the workspace it is in): a held release that speaks it is put in
-   * place once devices of enough of its workspaces do, and restarted to at once.
-   */
-  newer(fn: (protocol?: number, workspace?: string) => void): void;
-  /**
-   * A device of a workspace speaks a newer protocol, whether or not it syncs in this one's (0282): counted as `newer`
-   * is, so a held release is put in place once devices of enough of its workspaces run it, though none was turned
-   * away (as with a release that does not say the oldest it syncs with).
-   */
-  newerProtocol?(fn: (protocol: number, workspace: string) => void): void;
-  /** How many workspaces it holds (0121): of two, a newer protocol in two of them switches it. */
-  workspaces?: () => number;
-  /** A device runs a newer release, speaking the same protocol (0099): looked for now, restarting at night. */
+  /** A device speaks a newer protocol it does not sync in: looked for now, and restarted to at once. */
+  newer(fn: () => void): void;
+  /** A device runs a newer release (0099): looked for now, restarting at night. */
   newerRelease?(fn: (version: string) => void): void;
   /** Where the latest release is found (tests); default: the build's repository. */
   latest?: () => Promise<Release | null>;
@@ -598,69 +565,13 @@ export function autoUpdate(o: {
     }, ms);
     restartTimer.unref();
   };
-  // A release held for its protocol (0112): placed once devices of its workspaces run the protocol it speaks (0121: of
-  // two workspaces, where it holds more than one, so one member saying so cannot switch every other workspace's
-  // members off; at once, where they did before it was found). Kept on the disk, so a restart does not fetch it again.
-  const heldFile = join(root, 'held');
-  let held: { version: string; protocol: number | null } | null = (() => {
-    try {
-      const h = JSON.parse(readFileSync(heldFile, 'utf8')) as { version?: string; protocol?: number | null };
-      return h.version && isVersion(h.version) && existsSync(join(root, 'versions', h.version, 'kuraa-host.mjs')) ? { version: h.version, protocol: h.protocol ?? null } : null;
-    } catch {
-      return null;
-    }
-  })();
-  const keepHeld = () => {
-    try {
-      if (held) writeFileSync(heldFile, JSON.stringify(held));
-      else rmSync(heldFile, { force: true });
-    } catch {
-      // Not kept: fetched again after a restart.
-    }
-  };
-  /** The workspaces whose devices were found running each newer protocol. */
-  const seen = new Map<number, Set<string>>();
-  const enough = (protocol: number | null): boolean => {
-    const ws = new Set<string>();
-    for (const [p, set] of seen) if (protocol === null || p >= protocol) for (const w of set) ws.add(w);
-    return ws.size >= Math.min(2, Math.max(1, o.workspaces?.() ?? 1));
-  };
-  const placeHeld = (why: string): void => {
-    if (!held || ready) return;
-    const h = held;
-    held = null;
-    keepHeld();
-    try {
-      if (!existsSync(join(root, 'versions', h.version, 'kuraa-host.mjs'))) throw new Error('it is no longer in place');
-      placeVersion(root, h.version, o.build.version);
-      o.log(`${why}: kuraa ${h.version}, which syncs with them, is in place`);
-      ready = h.version;
-      outdated = true;
-      restartSoon();
-    } catch (e) {
-      o.log(`could not put kuraa ${h.version} in place: ${(e as Error).message}`);
-    }
-  };
-  /** Devices of `workspace` speak `protocol`: a held release that speaks it, or older, placed where enough do. */
-  const ranBy = (protocol: number, workspace: string): void => {
-    const set = seen.get(protocol) ?? new Set<string>();
-    set.add(workspace);
-    seen.set(protocol, set);
-    if (held && enough(held.protocol)) placeHeld('devices of its workspaces run a newer kuraa');
-  };
-  o.newer((protocol, workspace) => {
-    // Told without a protocol (an older caller): as before, at once.
-    if (protocol === undefined || !workspace) {
-      outdated = true;
-      placeHeld('a device runs a newer kuraa');
-      restartSoon();
-      void look();
-      return;
-    }
-    ranBy(protocol, workspace);
+  // What an older version kept of a release it held for its protocol (0112, before 0284): nothing now.
+  rmSync(join(root, 'held'), { force: true });
+  o.newer(() => {
+    outdated = true;
+    restartSoon();
     void look();
   });
-  o.newerProtocol?.((protocol, workspace) => ranBy(protocol, workspace));
   let looking = false;
   let lookedAt = 0;
   o.newerRelease?.((version) => {
@@ -673,18 +584,8 @@ export function autoUpdate(o: {
     looking = true;
     lookedAt = Date.now();
     try {
-      const hold = (version: string, protocol: number | null) => {
-        if (held?.version !== version) o.log(`kuraa ${version} changes how devices sync (${protocol === null ? 'it does not say how' : `protocol ${PROTOCOL} → ${protocol}`}): held until devices of its workspaces run it, as devices on this one would not sync with it (--auto-update-all takes such a release at once; kuraa-host update puts it in place now)`);
-        held = { version, protocol };
-        keepHeld();
-        // Devices of its workspaces ran it before it was found: in place now.
-        if (enough(protocol) && seen.size) placeHeld('devices of its workspaces run it already');
-      };
-      const v = await updateFrom({ root, build: o.build, ...(o.latest ? { latest: o.latest } : {}), ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.all ? {} : { hold, held: held?.version ?? null }) });
+      const v = await updateFrom({ root, build: o.build, ...(o.latest ? { latest: o.latest } : {}), ...(o.fetch ? { fetch: o.fetch } : {}) });
       if (v) {
-        // One placed lets go of any held before it (placeVersion keeps only the versions it needs).
-        held = null;
-        keepHeld();
         ready = v;
         restartSoon();
       }

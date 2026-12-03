@@ -40,7 +40,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(page.getByTestId('status')).toContainText('Connected');
   const editor = page.getByTestId('editor');
 
-  // Annotations on, comments with it (on unless turned off), and coding, a component on the base of its own (0290).
+  // Annotations on, comments with it (on unless turned off), and coding, a component on the base of its own (0299).
   await openComponents(page);
   await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
   await expect(page.getByTestId('feature-comments')).toBeChecked();

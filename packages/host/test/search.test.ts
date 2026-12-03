@@ -217,7 +217,7 @@ describe('search', () => {
     await running.close();
     running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, annotationsFeature, codingFeature, commentsFeature] });
     const turn = (id: string, on: boolean) => fetch(`${running.url}/api/features/${id}`, { method: 'PATCH', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on, by: ADA }) });
-    // The annotations base, and the types on it (0290).
+    // The annotations base, and the types on it (0299).
     for (const id of ['annotations', 'coding', 'comments']) expect((await turn(id, true)).status).toBe(200);
     // Harbour under Place; codings, comments and a reply by two people on the notes, a comment on the draft.
     mkdirSync(join(dir, '.kuraa'), { recursive: true });

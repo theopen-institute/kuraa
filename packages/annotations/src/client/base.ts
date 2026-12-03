@@ -1,4 +1,4 @@
-// The annotations' base, client half (docs/decisions/0290-comments-and-coding-on-one-base.md): what every type of
+// The annotations' base, client half (docs/decisions/0299-comments-and-coding-on-one-base.md): what every type of
 // annotation needs, and only the base does. Everyone's annotations in the open document, found where they are (the
 // room's, and the files of people not in it); whose are shown; the editor's one plugin, which asks each type in use
 // what it draws in the text and the margin and does with what is typed; the band under the title, where each type has

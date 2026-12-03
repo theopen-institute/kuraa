@@ -96,7 +96,7 @@ describe('comments', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     await start();
-    // The base, and the types on it (0290): comments, on unless turned off, and coding, off unless turned on.
+    // The base, and the types on it (0299): comments, on unless turned off, and coding, off unless turned on.
     for (const id of ['annotations', 'comments', 'coding']) expect((await api(`/api/features/${id}`, { method: 'PATCH', body: JSON.stringify({ on: true, by: ALICE }) })).status).toBe(200);
   });
   afterEach(async () => {

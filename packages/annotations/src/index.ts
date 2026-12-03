@@ -1,5 +1,5 @@
 // Annotations (docs/decisions/0082-annotations.md): annotations on documents, kept beside them, never in them. The
-// base every type of annotation is built on (docs/decisions/0290-comments-and-coding-on-one-base.md): each person's
+// base every type of annotation is built on (docs/decisions/0299-comments-and-coding-on-one-base.md): each person's
 // are their own file, in a folder beside the document, a W3C AnnotationPage; in a room, their own map, by annotation
 // id: { item } (the annotation as JSON-LD), with anchors at its passage's ends ({ from, to }) while it is found, or
 // `lost` once its passage is gone (kept, never dropped). Its host half is here; its client half is ./client; the

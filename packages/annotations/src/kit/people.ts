@@ -1,4 +1,4 @@
-// People's names (0136), the base's (docs/decisions/0290-comments-and-coding-on-one-base.md): an annotation is shown
+// People's names (0136), the base's (docs/decisions/0299-comments-and-coding-on-one-base.md): an annotation is shown
 // as by whose own file it is in, by the name the workspace knows them by, asked of the core (one per feature context,
 // as the codebook is) and kept; asked again where someone is not known (one just joined, another workspace opened), at
 // most every so often.

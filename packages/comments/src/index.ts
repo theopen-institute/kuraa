@@ -1,5 +1,5 @@
 // Comments (docs/decisions/0082-annotations.md, 0133), a type of annotation on the annotations base
-// (docs/decisions/0290-comments-and-coding-on-one-base.md): comments and replies on passages and documents, each
+// (docs/decisions/0299-comments-and-coding-on-one-base.md): comments and replies on passages and documents, each
 // person's kept in their own file beside the document, never in it. Its host half is here: the workspace's newest
 // comments, what a search can be narrowed by of a document's comments, and which annotations the base keeps for it on a
 // file shown as it is (0202). Its client half is ./client.

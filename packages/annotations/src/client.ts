@@ -1,5 +1,5 @@
 // The annotations feature's client half (./index has its host half): the base every type of annotation is built on
-// (./client/base; docs/decisions/0290-comments-and-coding-on-one-base.md). It draws nothing of its own: the types in
+// (./client/base; docs/decisions/0299-comments-and-coding-on-one-base.md). It draws nothing of its own: the types in
 // use (comments, coding, components of their own) contribute to its point `annotations.kinds`, and it gives each open
 // document's annotations to them, and their drawings to the editor.
 //

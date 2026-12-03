@@ -1,5 +1,5 @@
 // Coding (docs/decisions/0082-annotations.md, 0133), a type of annotation on the annotations base
-// (docs/decisions/0290-comments-and-coding-on-one-base.md): passages, points and documents coded with a workspace's
+// (docs/decisions/0299-comments-and-coding-on-one-base.md): passages, points and documents coded with a workspace's
 // codebook, each person's codings kept in their own file beside the document (the base's). Off unless a workspace turns
 // it on (comments are for any workspace, coding a method a project chooses). Its host half is here: the codebook (its
 // file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage

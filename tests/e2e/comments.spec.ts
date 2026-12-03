@@ -138,7 +138,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await panel.getByRole('button', { name: 'Close Comments' }).click();
   await expect(panel).toHaveCount(0);
 
-  // Comments off on their own (a component on the annotations base, 0290): nothing of them shown.
+  // Comments off on their own (a component on the annotations base, 0299): nothing of them shown.
   await openComponents(page);
   let saved = page.waitForResponse((r) => r.url().endsWith('/api/features/comments') && r.request().method() === 'PATCH');
   await page.getByTestId('feature-comments').uncheck();

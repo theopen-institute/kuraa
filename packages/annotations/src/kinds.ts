@@ -1,4 +1,4 @@
-// The base's point, `annotations.kinds` (docs/decisions/0290-comments-and-coding-on-one-base.md): what a type of
+// The base's point, `annotations.kinds` (docs/decisions/0299-comments-and-coding-on-one-base.md): what a type of
 // annotation (comments, coding, one from elsewhere) contributes to the base, and what the base gives it to do it with.
 // Types and tokens alone, for the contract: the base's own state never leaves it but through `Store`'s calls.
 //

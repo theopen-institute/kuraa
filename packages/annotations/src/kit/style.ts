@@ -1,4 +1,4 @@
-// What the types of annotation draw with, the same everywhere (docs/decisions/0290-comments-and-coding-on-one-base.md):
+// What the types of annotation draw with, the same everywhere (docs/decisions/0299-comments-and-coding-on-one-base.md):
 // their panels' and boxes' styles, in the app's colours, and how each component puts its own styles in, once.
 
 /** Put a component's styles in the page, once (by its name), however many of its parts ask. */

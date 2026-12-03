@@ -1,5 +1,5 @@
 // What the types of annotation do with the editor's view, the same everywhere
-// (docs/decisions/0290-comments-and-coding-on-one-base.md): a passage shown, where it is on screen, an action under the title.
+// (docs/decisions/0299-comments-and-coding-on-one-base.md): a passage shown, where it is on screen, an action under the title.
 import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Shown } from '../kinds.js';

@@ -1,5 +1,5 @@
 // Comments (docs/decisions/0082-annotations.md, 0133, 0129), a type of annotation on the base
-// (docs/decisions/0290-comments-and-coding-on-one-base.md): comments and replies, on passages and documents.
+// (docs/decisions/0299-comments-and-coding-on-one-base.md): comments and replies, on passages and documents.
 //
 // - Written and read where the text is (./commentbox): Comment beside a selection (⌥⌘M) opens a box just below it to
 //   write in, Enter saves; commented passages are tinted, with a speech bubble in the margin at each (0129), in its

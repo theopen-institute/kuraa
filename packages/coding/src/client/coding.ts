@@ -1,5 +1,5 @@
 // Coding (docs/decisions/0082-annotations.md, "Coding by #"), a type of annotation on the base
-// (docs/decisions/0290-comments-and-coding-on-one-base.md), where the workspace codes: # typed over a selection, or at
+// (docs/decisions/0299-comments-and-coding-on-one-base.md), where the workspace codes: # typed over a selection, or at
 // the caret, opens a box to name a code (./codebox): those there are suggested, and Enter applies the one named, or
 // makes it (Code beside a selection, and ⌥⌘U, open it too). Each coding is a tag in the right margin with its code's
 // name; its passage is highlighted only while it, or the passage, is pointed at; a tag opens what can be done (remove

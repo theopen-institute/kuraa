@@ -5,7 +5,7 @@
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, FILE_DRAG, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
@@ -25,17 +25,14 @@ import { carryOver } from './carry.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
-import FindBar from './FindBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
-import { findPlugin } from './find.js';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
 import type { FormatCommands } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
-import { APP_KEYS, isMac, keyLabel, keyMatches } from './keys.js';
-import { linkAtCursor } from './linkBubble.js';
+import { isMac, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
@@ -585,6 +582,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       cancelled: () => cancelled,
       reopen: () => reopen(),
       redraw: () => void featureTick.value++,
+      openLink: (href) => emit('openLink', href),
+      format: commands,
     });
     featureEditors = opened.editors;
     featuresHere.value = featureEditors.filter((f) => f.state).map((f) => f.id).join(' ');
@@ -605,7 +604,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
-    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
+    const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -617,7 +616,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
         ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
         : editorAttributes,
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
-      // where it goes beside it, with Open (0250: linkBubble).
+      // where it goes beside it, with Open (0250; the links component's since 0316).
       handleDOMEvents: {
         // What features offer beside a selection shows only while the editor has the focus (drawn again, nothing else).
         focus: () => {
@@ -678,6 +677,13 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
+    // Features' parts over this editor (0313), each in an element of its own, stopped with the features.
+    if (!props.showSource) drawOvers(pmView);
+    const withoutOvers = disposeFeatures;
+    disposeFeatures = () => {
+      stopOvers();
+      withoutOvers();
+    };
     // A language the header declared while the document loaded, before the view was shown: in its attributes now.
     if (shownLanguage) pmView.setProps({});
     // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
@@ -880,6 +886,35 @@ watch(user, (u) => connection?.setUser(u));
 // What features put beside the text (0082): marks in the margin, at their lines,
 // kept clear of each other, and what can be done with the selection, beside it.
 const scroller = useTemplateRef<HTMLDivElement>('scroller');
+const overs = useTemplateRef<HTMLDivElement>('overs');
+/** How to stop what each feature draws over this editor (FeatureEditor.over: 0313), while it is drawn. */
+let overStops: (() => void)[] = [];
+/** Each feature's part over the editor, in an element of its own: over the rich view only. */
+function drawOvers(v: EditorView) {
+  stopOvers();
+  overStops = featureEditors.filter((f) => f.editor.over).map((f) => {
+    const el = document.createElement('div');
+    el.dataset.feature = f.id;
+    overs.value?.append(el);
+    let stop = () => {};
+    try {
+      stop = f.editor.over!(el, v);
+    } catch (e) {
+      console.error(`[kuraa] the feature ${f.id} could not draw over the editor`, e);
+    }
+    return () => {
+      try {
+        stop();
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.id} could not stop what it drew over the editor`, e);
+      }
+      el.remove();
+    };
+  });
+}
+function stopOvers() {
+  for (const s of overStops.splice(0)) s();
+}
 const margin = shallowRef<(MarginItem & { at: number; left: number; room: number })[]>([]);
 /** Tags in the margin (codes, say): the text moves left to make room for them, where there is room to. */
 const marginTags = computed(() => margin.value.some((m) => m.kind === 'tag'));
@@ -938,43 +973,39 @@ function drawFeatures() {
 }
 watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
 
-// The link the cursor is in (0250): beside it, where it goes and Open, as a plain click in a link puts the cursor there
-// to edit it (⌘-click opens it straight away). Not where the document may not be changed: a plain click opens it there.
-const linkBubble = shallowRef<{ top: number; left: number; above: boolean; href: string; text: string; editable: boolean } | null>(null);
-function drawLinkBubble() {
+// What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
+// with Open and Edit): the first to offer, only while the editor has the focus and the document may be changed.
+const atCursor = shallowRef<(FeatureAtCursor & { top: number; left: number; above: boolean }) | null>(null);
+function drawAtCursor() {
   const v = view.value;
   const box = scroller.value;
-  const at = v && box && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus() ? linkAtCursor(v) : null;
-  if (!at || !box || !v) {
-    if (linkBubble.value) linkBubble.value = null;
+  let offer: FeatureAtCursor | null = null;
+  if (v && box && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus()) {
+    for (const f of featureEditors) {
+      try {
+        offer = f.editor.atCursor?.(v) ?? null;
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.id} could not say what is at the cursor`, e);
+      }
+      if (offer) break;
+    }
+  }
+  if (!offer || !box || !v || offer.pos < 0 || offer.pos > v.state.doc.content.size) {
+    if (atCursor.value) atCursor.value = null;
     return;
   }
   const outer = box.getBoundingClientRect();
-  const c = v.coordsAtPos(at.pos);
+  const c = v.coordsAtPos(offer.pos);
   // Over the line where what features offer with the selection is under it (a document's link selected whole).
   const above = !!selectionBar.value;
-  linkBubble.value = {
+  atCursor.value = {
+    ...offer,
     top: (above ? c.top - 6 : c.bottom + 6) - outer.top + box.scrollTop,
     left: Math.max(8, c.left - outer.left + box.scrollLeft - 12),
     above,
-    href: at.href,
-    text: at.text,
-    editable: at.mark,
   };
 }
-watch([tick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar], drawLinkBubble, { flush: 'post' });
-function openBubbleLink() {
-  const b = linkBubble.value;
-  if (b) emit('openLink', b.href);
-}
-/** Edit the link: as ⌘K does in it (the format's own: its address changed, or the link taken away). */
-function editBubbleLink() {
-  const v = view.value;
-  if (!v) return;
-  const mac = isMac();
-  const e = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true });
-  v.someProp('handleKeyDown', (f) => f(v, e));
-}
+watch([tick, featureTick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar], drawAtCursor, { flush: 'post' });
 // How the features stand changed (their settings, say): drawn again with it.
 watch(() => props.features, () => featureTick.value++);
 let resizeObserver: ResizeObserver | null = null;
@@ -987,16 +1018,6 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 /** A feature's state in the open document's room, for its panels (null if it keeps none here). */
 const featureState = (id: string): FeatureState | null => featureEditors.find((f) => f.id === id)?.state ?? null;
 
-// Find (⌘F), over the rich view; the Source view finds with its own bar.
-const find = ref<{ initial: string; focus: number } | null>(null);
-function openFind() {
-  const v = view.value;
-  if (!v || props.showSource || props.type.editor?.layout) return false;
-  const { from, to } = v.state.selection;
-  const selected = v.state.doc.textBetween(from, to, ' ').slice(0, 200);
-  find.value = { initial: selected && !selected.includes('\n') ? selected : find.value?.initial ?? '', focus: (find.value?.focus ?? 0) + 1 };
-  return true;
-}
 /** Run a command the format offers by name; false if it has none, or it did not apply. */
 function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
   const v = view.value;
@@ -1007,16 +1028,11 @@ function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
   v.focus();
   return c(v.state, v.dispatch, v);
 }
-const onWritingKey = (e: KeyboardEvent) => {
-  if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || dialogOpen()) return;
-  // One of several (0148): only the one being written in finds.
-  if ((props.embedded || props.active === false) && !scroller.value?.contains(document.activeElement)) return;
-  if (keyMatches(e, APP_KEYS.find) && openFind()) e.preventDefault();
-};
-onMounted(() => window.addEventListener('keydown', onWritingKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', onWritingKey));
+// Features' parts over the editor (0313) are the rich view's: stopped as the Source view is shown, drawn again as it goes.
 watch(() => props.showSource, (s) => {
-  if (s) find.value = null;
+  const v = view.value;
+  if (s) stopOvers();
+  else if (v && !v.isDestroyed) drawOvers(v);
 });
 
 // Asked to show the first conflict (its count in the file list was clicked).
@@ -1067,7 +1083,7 @@ function runFeatureCommand(feature: string, id: string, v: EditorView | null = v
   }
 }
 
-defineExpose({ openFind, command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
+defineExpose({ command, view, docVersion, featureState, featureTick, tick, runFeatureCommand, tellPlace: tellPlaceNow, ...documentActions });
 
 // Becoming read-only, or editable again (the workspace's rules changed): the view asks `editable` again. A feature
 // given the document (told whether it is read-only as it opened it) opens it again, told anew, where the person was.
@@ -1108,7 +1124,8 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
     </div>
-    <FindBar v-if="find && view && !showSource" :view="view" :tick="tick" :initial="find.initial" :focus-key="find.focus" :editable="!readOnly" @close="find = null" />
+    <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
+    <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
     <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
@@ -1131,17 +1148,24 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
         <button v-for="a in selectionBar.items" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
       </div>
       <div
-        v-if="linkBubble"
-        :class="['link-bubble', { above: linkBubble.above }]"
+        v-if="atCursor"
+        :class="['at-cursor', { above: atCursor.above }]"
         role="toolbar"
-        :aria-label="S.editor.linkBubble"
-        :style="{ top: `${linkBubble.top}px`, left: `${linkBubble.left}px` }"
-        data-testid="link-bubble"
+        :aria-label="atCursor.label"
+        :style="{ top: `${atCursor.top}px`, left: `${atCursor.left}px` }"
+        :data-testid="atCursor.testid"
         @mousedown.stop.prevent
       >
-        <span class="link-bubble-to" :title="linkBubble.href" data-testid="link-bubble-to">{{ linkBubble.text }}</span>
-        <button type="button" :title="S.editor.openLinkKeys(keyLabel('Mod-Click'))" data-testid="link-bubble-open" @click="openBubbleLink">{{ S.editor.openLink }}</button>
-        <button v-if="linkBubble.editable" type="button" :title="keyLabel('Mod-k')" data-testid="link-bubble-edit" @click="editBubbleLink">{{ S.editor.editLink }}</button>
+        <span class="at-cursor-text" :title="atCursor.title" :data-testid="atCursor.textTestid">{{ atCursor.text }}</span>
+        <button
+          v-for="a in atCursor.items"
+          :key="a.label"
+          type="button"
+          :title="a.title ?? (a.keys ? keyLabel(a.keys) : undefined)"
+          :disabled="a.disabled"
+          :data-testid="a.testid"
+          @click="a.run()"
+        >{{ a.label }}</button>
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />

@@ -13,6 +13,7 @@ import { notionImportClient } from '@kuraa/import-notion/client';
 import { obsidianImportClient } from '@kuraa/import-obsidian/client';
 import { sidebarClient } from '@kuraa/sidebar/client';
 import { outlineClient } from '@kuraa/outline/client';
+import { findClient } from '@kuraa/find/client';
 import { previewClient } from '@kuraa/preview/client';
 import { searchClient } from '@kuraa/search/client';
 import { quickOpenClient } from '@kuraa/quickopen/client';
@@ -42,6 +43,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   search: searchClient,
   quickopen: quickOpenClient,
   outline: outlineClient,
+  find: findClient,
   words: wordsClient,
   details: detailsClient,
   inspector: inspectorClient,

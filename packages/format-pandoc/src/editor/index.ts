@@ -364,7 +364,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     header: spec,
     // The header in Document settings (0064): as fields, or as YAML.
     headerForm: (element, ctx) => mountHeaderForm(spec, element, ctx),
-    commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path) }),
+    commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path), editLink: editLink(ctx.schema, ctx) }),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],
   };
 }

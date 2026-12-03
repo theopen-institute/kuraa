@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorReferences, EditorUi, FilePlaces, FileSelection, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, FilePlaces, FileSelection, FormatCommands, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -1083,6 +1083,13 @@ export interface FeatureEditorContext extends FeatureClientContext {
   sourceMap(doc: Node): SourceMap;
   /** Ask the client to draw again what it draws for the feature (the margin, the selection's actions). */
   redraw(): void;
+  /**
+   * Follow a link from this document, by its address as written, as ⌘-click on it does: a feature's (`openLink`), else
+   * the core's (a web address, a file). Absent where nothing is followed from (a past version). @since 4.2
+   */
+  openLink?(href: string): void;
+  /** What the document's format offers by name (⌘K's `editLink`, …), to be done in its editor: none for a past version. @since 4.2 */
+  format: FormatCommands;
 }
 
 /**
@@ -1131,7 +1138,36 @@ export interface FeatureEditor {
    * if it did. Their keys are bound in the editor, while it has the focus.
    */
   commands?: { [id: string]: (view: EditorView) => boolean };
+  /**
+   * Drawn over this document's editor, at its top right, each editor its own (find's bar: 0313): an element of its
+   * own there, all of it the feature's, empty until it has something to show; hidden while the Source view is shown.
+   * Given once the editor is ready; returns how to stop, called as the editor goes. @since 4.2
+   */
+  over?(element: HTMLElement, view: EditorView): () => void;
+  /**
+   * What it shows beside the cursor (0250: the link the cursor is in, where it goes, Open and Edit), drawn by the core
+   * under the line, or over it where the selection's actions are under it; one at a time, the first feature's to offer
+   * one. Asked as the selection moves, only while the editor has the focus and the document may be changed. @since 4.2
+   */
+  atCursor?(view: EditorView): FeatureAtCursor | null;
   destroy?(): void;
+}
+
+/** What a feature shows beside the cursor (`FeatureEditor.atCursor`): a few words, then what can be done. @since 4.2 */
+export interface FeatureAtCursor {
+  /** The place in the document it is beside. */
+  pos: number;
+  /** What it is, for those who cannot see it (its toolbar's label): 'Link'. */
+  label: string;
+  /** What it says, cut short where it is long: where the link goes. */
+  text: string;
+  /** Its words in full, when pointed at. */
+  title?: string;
+  /** What can be done there. */
+  items: FeatureMenuItem[];
+  testid?: string;
+  /** Its words' test id. */
+  textTestid?: string;
 }
 
 /** A mark in the margin, beside the line its place is on. The client keeps marks clear of each other. */
@@ -1217,7 +1253,8 @@ export interface FeatureCommand {
    * - `workspace` (the default): anywhere on the page, by `run`.
    * - `document`: while a live document is open, by `run`.
    * - `editor`: in the open document, its keys bound in the editor while it has
-   *   the focus, done by the document's FeatureEditor (`commands[id]`).
+   *   the focus, done by the document's FeatureEditor (`commands[id]`); pressed
+   *   elsewhere on the page, done in the open document's editor (0313).
    */
   about?: 'workspace' | 'document' | 'editor';
   run?(ctx: FeatureClientContext): void;

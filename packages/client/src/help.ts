@@ -28,8 +28,6 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): Help
       { does: h.back, keys: [APP_KEYS.back] },
       { does: h.forward, keys: [APP_KEYS.forward] },
       { does: h.beside, keys: [APP_KEYS.beside] },
-      { does: h.find, keys: [APP_KEYS.find] },
-      { does: h.findNext, keys: [APP_KEYS.findNext] },
     ]),
     group(h.code, [
       { does: h.runChunk, keys: [APP_KEYS.runChunk] },

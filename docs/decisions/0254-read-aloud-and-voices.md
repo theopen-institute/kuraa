@@ -210,6 +210,10 @@ The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a featu
   and forward, pause and go on, speed (0.75× to 3×), the voice, and stop. **Back to the reading** shows once the page
   is scrolled away from it (by the wheel, a touch, or Page Up and Down); until then the page keeps the word being said
   in sight.
+- **The voice list** is grouped by provider: Kokoro, each cloud service, and System (the desktop app's) or Browser.
+  Providers that speak the document's language come first, then the order the voices come in, the host's first.
+  Within each group, the language's voices come first. An option leaves out its provider, since the group names it.
+  A closed list shows only the option's text, so the list's tooltip names the chosen voice's provider.
 - **The voice and speed** are kept in this browser, the voice by a language's first part. The document's language is
   its header's `lang`, else the browser's. Without one chosen, the best voice of that language is taken: premium, then
   enhanced.

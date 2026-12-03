@@ -130,14 +130,18 @@ test('a cloud voice: its key added under Components, then its text sent only onc
   expect(sent).toEqual([]);
 
   // Chosen: asked first, with what the service says it does; nothing sent until the answer is yes.
-  await voice.selectOption({ label: 'Nova · Acme Voices · Premium · en-US · sends to Acme Voices' });
+  // Listed under its provider, beside the browser's.
+  await expect(voice.getByTestId('read-aloud-voices:Acme Voices').locator('option')).toHaveText(['Nova · Premium · en-US · sends to Acme Voices']);
+  await expect(voice.getByTestId('read-aloud-voices:Browser').locator('option')).toContainText(['Stand-in · en-US']);
+  await voice.selectOption({ label: 'Nova · Premium · en-US · sends to Acme Voices' });
   const ask = page.getByTestId('read-aloud-ask');
   await expect(ask).toContainText('Send this workspace’s text to Acme Voices?');
   await expect(ask.getByTestId('read-aloud-ask-privacy')).toHaveText('Acme Voices keeps what it is sent for thirty days.');
   expect(sent).toEqual([]);
   await ask.getByTestId('read-aloud-ask-yes').click();
   await expect(ask).toBeHidden();
-  await expect(voice.locator('option:checked')).toHaveText('Nova · Acme Voices · Premium · en-US');
+  await expect(voice.locator('option:checked')).toHaveText('Nova · Premium · en-US');
+  await expect(voice).toHaveAttribute('title', 'Nova · Acme Voices');
   await expect.poll(() => sent.length).toBeGreaterThan(0);
   await expect.poll(() => marked(page), { timeout: 10_000 }).toContain('another');
   // The text around a passage goes with it, so the voice keeps its tone across passages.

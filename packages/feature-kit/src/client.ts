@@ -7,7 +7,7 @@
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
 import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
-import type { EditorReferences, EditorUi, FilePlaces, FileSelection, HelpItem } from '@kuraa/editor-kit';
+import type { EditorReferences, EditorUi, FilePlaces, FileSelection, FormatCommands, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -1077,6 +1077,13 @@ export interface FeatureEditorContext extends FeatureClientContext {
   sourceMap(doc: Node): SourceMap;
   /** Ask the client to draw again what it draws for the feature (the margin, the selection's actions). */
   redraw(): void;
+  /**
+   * Follow a link from this document, by its address as written, as ⌘-click on it does: a feature's (`openLink`), else
+   * the core's (a web address, a file). Absent where nothing is followed from (a past version). @since 4.0
+   */
+  openLink?(href: string): void;
+  /** What the document's format offers by name (⌘K's `editLink`, …), to be done in its editor: none for a past version. @since 4.0 */
+  format: FormatCommands;
 }
 
 /**
@@ -1131,7 +1138,30 @@ export interface FeatureEditor {
    * Given once the editor is ready; returns how to stop, called as the editor goes. @since 4.0
    */
   over?(element: HTMLElement, view: EditorView): () => void;
+  /**
+   * What it shows beside the cursor (0250: the link the cursor is in, where it goes, Open and Edit), drawn by the core
+   * under the line, or over it where the selection's actions are under it; one at a time, the first feature's to offer
+   * one. Asked as the selection moves, only while the editor has the focus and the document may be changed. @since 4.0
+   */
+  atCursor?(view: EditorView): FeatureAtCursor | null;
   destroy?(): void;
+}
+
+/** What a feature shows beside the cursor (`FeatureEditor.atCursor`): a few words, then what can be done. @since 4.0 */
+export interface FeatureAtCursor {
+  /** The place in the document it is beside. */
+  pos: number;
+  /** What it is, for those who cannot see it (its toolbar's label): 'Link'. */
+  label: string;
+  /** What it says, cut short where it is long: where the link goes. */
+  text: string;
+  /** Its words in full, when pointed at. */
+  title?: string;
+  /** What can be done there. */
+  items: FeatureMenuItem[];
+  testid?: string;
+  /** Its words' test id. */
+  textTestid?: string;
 }
 
 /** A mark in the margin, beside the line its place is on. The client keeps marks clear of each other. */

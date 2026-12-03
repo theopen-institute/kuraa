@@ -67,6 +67,22 @@ test('below a document that ends with a code block, a click starts a new paragra
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
 });
 
+test('Copy in a code block’s header puts all of its code on the clipboard', async ({ page }) => {
+  // The clipboard stood in for, alike in every engine: what is written to it kept to read back.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = t) },
+    });
+  });
+  const path = `runs/copy-${Date.now().toString(36)}.Rmd`;
+  await openNew(page, path, '# Copy\n\n```{r setup}\nx <- 1\ny <- x + 1\n```\n');
+  const copy = page.getByTestId('editor').locator('.code-node').getByTestId('code-copy');
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe('x <- 1\ny <- x + 1');
+  await expect(copy).toHaveText('Copy');
+});
+
 test('arrow keys leave a code block that ends or starts the document', async ({ page }) => {
   const path = `runs/arrows-${Date.now().toString(36)}.md`;
   await openNew(page, path, '```r\nx <- 1\n```\n');

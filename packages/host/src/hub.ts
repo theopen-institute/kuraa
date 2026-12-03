@@ -624,6 +624,7 @@ export class Hub {
         // The owner's own features: only while the hub listens on this computer alone (0047).
         // A server has no identity to manage (0099).
         managePerson: this.owner && !this.o.server,
+        opensFiles: this.owner && !this.o.server,
         manageOnline: this.owner,
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),

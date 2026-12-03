@@ -26,6 +26,7 @@ import AccessBar from './AccessBar.vue';
 import LinkBar from './LinkBar.vue';
 import PastVersion from './PastVersion.vue';
 import TabStrip from './TabStrip.vue';
+import OpenElsewhere from './OpenElsewhere.vue';
 
 type Mount = (el: HTMLElement) => () => void;
 
@@ -197,7 +198,8 @@ defineProps<{
           />
         </div>
       </div>
-      <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
+      <!-- A kind Kuraa does not open (0301): one button, to open it in this computer's own app (else download it). -->
+      <OpenElsewhere v-else-if="v.path && !v.type && v.known" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" />
       <template v-if="v.mismatch && v.type">
         <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
         <details class="banner-details">

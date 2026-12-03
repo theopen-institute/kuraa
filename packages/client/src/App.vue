@@ -323,7 +323,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
-  addFiles: (folder, dropped) => addFiles(folder, dropped),
+  addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
   rename: (p) => fileActions.value?.rename(p),
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),

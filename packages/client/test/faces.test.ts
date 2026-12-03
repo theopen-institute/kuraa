@@ -1,11 +1,10 @@
 // Kuraa's bundled faces (decision 0274): the files scripts/fonts.mjs wrote are all there, are fonts, and are the
-// faces the page, Settings › You and the theme editor name; those whose licence reserves their name are as their
+// faces the page and the theme editor name; those whose licence reserves their name are as their
 // makers made them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_FONTS, fontNames, isWoff2 } from '@kuraa/feature-kit/theme';
-import { FACES } from '../src/faces.js';
 
 const DIR = join(import.meta.dirname, '../src/fonts');
 const css = readFileSync(join(DIR, 'faces.css'), 'utf8');
@@ -57,15 +56,14 @@ describe('the bundled faces', () => {
     }
   });
 
-  it('are what the page draws a document and its code in, and what Settings › You and the theme editor offer', () => {
+  it('are what the page draws a document and its code in, and what the theme editor offers', () => {
     expect(fontNames(DEFAULT_FONTS.serif)[0]).toBe('Kuraa Face Plex Mono');
     expect(fontNames(DEFAULT_FONTS.mono)[0]).toBe('Kuraa Face Plex Mono');
-    expect(FACES.map((f) => fontNames(f.stack)[0]).filter((f) => f!.startsWith('Kuraa'))).toEqual([...BUNDLED_FONTS]);
     expect(BUNDLED_FACES.map((f) => fontNames(f.stack)[0])).toEqual([...BUNDLED_FONTS]);
     // The default face's list is the page's own: Plex Mono, for a document's text as for its code.
-    expect(FACES.find((f) => f.id === 'mono')!.stack).toBe(DEFAULT_FONTS.serif);
+    expect(BUNDLED_FACES.find((f) => f.id === 'mono')!.stack).toBe(DEFAULT_FONTS.serif);
     expect(DEFAULT_FONTS.serif).toBe(DEFAULT_FONTS.mono);
-    // Ids, kept in a browser as a person's choice, each once.
-    expect(new Set(FACES.map((f) => f.id)).size).toBe(FACES.length);
+    // Ids, the theme editor's choices, each once.
+    expect(new Set(BUNDLED_FACES.map((f) => f.id)).size).toBe(BUNDLED_FACES.length);
   });
 });

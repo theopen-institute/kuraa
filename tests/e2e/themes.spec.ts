@@ -203,7 +203,7 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM Plex Mono the default, one chosen over the theme’s, kept', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM Plex Mono the default; the theme’s alone, none chosen over it (0302)', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -221,26 +221,59 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM
     expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Plex Mono, ui-monospace, SF Mono, Menlo, Consolas, monospace');
     expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Face Plex Mono, ui-monospace/);
 
+    // The theme's: no font of one's own chosen over it in Settings › You (0302).
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    const face = page.getByTestId('settings-face');
-    await expect(face.getByTestId('face-theme')).toBeChecked();
-    // Chosen: over the theme's own serif, for a document's text alone (its code as it was).
+    await expect(page.getByTestId('settings-theme')).toBeVisible();
+    await expect(page.getByTestId('settings-face')).toHaveCount(0);
     await page.getByTestId('theme-choice').selectOption({ label: 'Sepia' });
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
-    await face.getByTestId('face-sans').check();
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Plex Sans, system-ui/);
-    expect(await token(page, '--bg')).toBe('#f4ecd8');
+  } finally {
+    await hub.close();
+  }
+});
+
+test('light, dark or the system’s (0302): chosen in Settings › You whatever the theme, over the system’s, kept', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+    // The system's to start with: light, as the system is.
+    await expect(theme.getByTestId('theme-scheme-system')).toBeChecked();
+    expect(await token(page, '--bg')).toBe('#fbfaf8');
+
+    // Dark, the system light: the app's own dark colours, every one, and the page's controls dark too.
+    await theme.getByTestId('theme-scheme-dark').check();
+    await expect.poll(() => token(page, '--bg')).toBe('#171716');
+    expect(await token(page, '--tok-keyword')).toBe('#d9a3e0');
+    expect(await scheme()).toBe('dark');
+    // A theme chosen: its dark colours (Sepia gives light alone, so the app's own), its fonts.
+    await theme.getByTestId('theme-choice').selectOption({ label: 'Sepia' });
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
+    expect(await token(page, '--bg')).toBe('#171716');
+
+    // Light, the system dark: the theme's light.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await theme.getByTestId('theme-scheme-light').check();
+    await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
+    expect(await scheme()).toBe('light');
     // Kept in this browser: so again as the page opens.
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Plex Sans, system-ui/);
-    // As the theme has it: the theme's again.
+    await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
+
+    // The system's again: dark, as the system is, and following it as it changes.
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await expect(face.getByTestId('face-sans')).toBeChecked();
-    await face.getByTestId('face-theme').check();
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
+    await expect(theme.getByTestId('theme-scheme-light')).toBeChecked();
+    await theme.getByTestId('theme-scheme-system').check();
+    await expect.poll(() => token(page, '--bg')).toBe('#171716');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
   } finally {
     await hub.close();
   }
@@ -378,8 +411,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
     await theme.getByTestId('theme-file').setInputFiles(zipPath);
     await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
-    // (Twice with Settings › You open: the theme's, and for Document font's list of one's own fonts, 0274 step 8.)
-    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(2);
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Its JSON alone, without the font it names: refused, saying how to add it.
     const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
     await theme.getByTestId('theme-file').setInputFiles({ name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
@@ -391,7 +423,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
 
 const TTF = fileURLToPath(new URL('./fixtures/fonts/KaTeX_Fraktur-Regular.ttf', import.meta.url));
 
-test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it is; each family one’s own themes bring offered as a document’s font, whatever theme is shown', async ({ page }) => {
+test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it is, the page drawn in it while its theme is shown, kept; let go with its theme', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -400,9 +432,6 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
     const choice = theme.getByTestId('theme-choice');
-    const face = page.getByTestId('settings-face');
-    // None of one's own yet: no such group.
-    await expect(face.getByTestId('face-kind-own')).toHaveCount(0);
 
     // A TrueType font added: kept as it is, the page drawn in it at once.
     await theme.getByTestId('theme-new').click();
@@ -414,27 +443,23 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await editor.getByTestId('theme-editor-save').click();
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
 
-    // Offered as a document's font, under Your fonts, with the theme it comes from; chosen while another theme is shown.
-    const own = face.getByTestId('face-kind-own');
-    await expect(own).toContainText('KaTeX Fraktur');
-    await expect(own).toContainText('from Gothic');
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, /);
+    // Another theme shown: its font let go, the other theme's drawn.
     await choice.selectOption({ label: 'Sepia' });
-    await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
-    await face.getByTestId('face-own:katex fraktur').check();
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Kuraa KaTeX Fraktur, Iowan Old Style, Palatino Linotype, Georgia, serif');
-    // Kept, and its file loaded again as the page opens, its theme not the one shown.
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
+    await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
+    // Its theme shown again, and kept: its file loaded again as the page opens.
+    await choice.selectOption({ label: 'Gothic (yours)' });
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBeGreaterThan(0);
 
-    // Its theme removed: the font no longer offered, nor drawn; the theme's again.
+    // Its theme removed: the font no longer drawn; the app's own again.
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await choice.selectOption({ label: 'Gothic (yours)' });
+    await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
     await theme.getByTestId('theme-remove').click();
-    await expect(face.getByTestId('face-kind-own')).toHaveCount(0);
-    await expect(face.getByTestId('face-theme')).toBeChecked();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Plex Mono, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
   } finally {

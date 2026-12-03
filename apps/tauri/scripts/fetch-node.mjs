@@ -4,14 +4,12 @@
 // src-tauri/binaries/node-<target triple>, where Tauri's bundler takes it as a
 // program shipped beside the app's own (externalBin).
 //
-// Ours where it has been built (decision 0135: build-node.mjs, smaller, with
-// English-only ICU and nothing the hub does not use), published as a release of
-// its own by the Node workflow, whose checksums are pinned in SLIM below; else
-// nodejs.org's (its SHASUMS256.txt's checksums, in OFFICIAL).
+// nodejs.org's builds (its SHASUMS256.txt's checksums, in OFFICIAL). Kuraa's own smaller build (0135:
+// English-only ICU, nothing the hub does not use) was set aside with its workflow and release in 0280, the
+// desktop and mobile hosts being on their way to Bare; git's history has them, should Node stay on the desktop.
 //
 //   node scripts/fetch-node.mjs                this computer's
 //   node scripts/fetch-node.mjs mac-arm64 mac-x64
-//   KURAA_NODE=official node scripts/fetch-node.mjs    nodejs.org's, even where ours is pinned
 //
 // Node is MIT-licensed, with the licences of what it includes in its LICENSE (kept beside it).
 import { Buffer } from 'node:buffer';
@@ -21,11 +19,9 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { arch, argv, env, platform, stdout } from 'node:process';
+import { arch, argv, platform, stdout } from 'node:process';
 
 export const NODE_VERSION = '24.23.0';
-/** nodejs.org's source archive for it (node-v<version>.tar.xz), which build-node.mjs builds from. */
-export const SOURCE_SHA256 = '762120ef4b869f99a4225f6b5c469a6f62e103569b4888ae0f56da82e14b404e';
 
 /** Target → nodejs.org's name for it, Rust's target triple (Tauri's name for the program). */
 export const TARGETS = {
@@ -45,27 +41,6 @@ const OFFICIAL = {
   'win-x64': '7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772',
   'win-arm64': 'aae1d7736df4a9ba8d29aa4e15690b067f3444d19c1988ffddc9edfa7e9fc348',
 };
-/**
- * Ours (build-node.mjs), where the Node workflow has published them: the Node
- * version they were built from, and each archive's sha256 (its .sha256, as the
- * workflow printed it). A target not here, or NODE_VERSION moved on before the
- * workflow ran for it, gets nodejs.org's. On hold since 24.23.0 (0280): the
- * desktop and mobile hosts are to run on Bare, so nodejs.org's is carried meanwhile.
- */
-const SLIM = {
-  version: '24.20.0',
-  // The release's own number where the Node workflow built this version again with `rebuild`
-  // (node-v<version>-kuraa.<rebuild>): a published release does not change (0136).
-  rebuild: null,
-  sha256: {
-    'mac-arm64': 'd45a2a402112da1baee286297ce47169e294217400e532a79705059bdf043c44',
-    'mac-x64': '7c9af4a03f903beaa738b0c80c4e19e4b45bc40e55a9c84459c3bc8344c2b55a',
-    'linux-x64': '0072f2fa04878c6eada540e2445fae3a2a6c0d57b1a80fbadca2c69c1df5ed45',
-    'linux-arm64': 'b35a58639642e7af174ee8612dc7056bbfc8656eb0284babf3d497de2a9c2d87',
-    'win-x64': '092d24b9426777c11b059c056727ebebc81c5209fd615608fb22967adb9eea95',
-  },
-};
-const SLIM_RELEASE = `https://github.com/theopen-institute/kuraa/releases/download/node-v${SLIM.version}-kuraa${SLIM.rebuild == null ? '' : `.${SLIM.rebuild}`}/`;
 const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 const BINARIES = resolve(import.meta.dirname, '../src-tauri/binaries');
 
@@ -74,11 +49,6 @@ function source(target) {
   const [name] = TARGETS[target];
   const win = target.startsWith('win-');
   const ext = win ? 'zip' : 'tar.xz';
-  const ours = env.KURAA_NODE !== 'official' && SLIM.version === NODE_VERSION && SLIM.sha256[target];
-  if (ours) {
-    const folder = `node-v${NODE_VERSION}-kuraa-${name}`;
-    return { url: `${SLIM_RELEASE}${folder}.${ext}`, sha256: ours, folder, kind: 'ours' };
-  }
   const folder = `node-v${NODE_VERSION}-${name}`;
   return { url: `https://nodejs.org/dist/v${NODE_VERSION}/${folder}.${ext}`, sha256: OFFICIAL[target], folder, kind: 'nodejs.org' };
 }
@@ -90,7 +60,7 @@ export async function fetchNode(target) {
   const win = target.startsWith('win-');
   const out = join(BINARIES, `node-${triple}${win ? '.exe' : ''}`);
   const src = source(target);
-  // Fetched again when what it would fetch changed (ours pinned, or another version).
+  // Fetched again when what it would fetch changed (another version, or ours before 0280).
   const stamp = `${out}.version`;
   const want = `${NODE_VERSION} ${src.kind} ${src.sha256}\n`;
   if (existsSync(out) && existsSync(stamp) && readFileSync(stamp, 'utf8') === want) return out;

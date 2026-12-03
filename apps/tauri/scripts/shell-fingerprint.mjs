@@ -12,8 +12,8 @@
 //                             the code: git, and whatever else is put there (not the native addons,
 //                             the code's since 0280)
 //
-// Not the scripts whose every part of the shell is hashed itself, as it is made (stage.mjs, fetch-*.mjs,
-// build-node.mjs); not the code, nor the code's side of its edges with the shell (src/host.ts,
+// Not the scripts whose every part of the shell is hashed itself, as it is made (stage.mjs, fetch-*.mjs);
+// not the code, nor the code's side of its edges with the shell (src/host.ts,
 // the client's shell.ts): a shell made from the same things is the same shell, and the release that
 // carries the code carries it whole on that very shell, so code taken on its own is never run on a
 // shell its release did not ship it with (0223). Whatever the shell is made from must be in here: what

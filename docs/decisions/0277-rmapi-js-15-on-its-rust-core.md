@@ -4,7 +4,7 @@
 > and how [0252](0252-a-tablets-pages-written-from-kuraa.md) writes a page (its own CRDT writer, `edit.ts`). Keeps what
 > both decided of what Kuraa reads and writes, and where: only the library's layer under the component changes.
 
-**Status: going ahead; step 1 (this record) written.** The owner, told that the rmapi-js Kuraa pins has moved to a new
+**Status: going ahead; steps 1–3 built (on `worktree-rmapi-15`, unmerged); step 4, the owner's tablet, next.** The owner, told that the rmapi-js Kuraa pins has moved to a new
 repository and a new core: *"Wait, seriously? There's a new version?"*, then: *"yes, draft the decision record, and
 start working on the upgrade"*.
 
@@ -126,14 +126,16 @@ upstream, with the owner's leave: Kuraa's spike and this one show it), and a pag
 One branch, built in steps, merged once the owner has tried it on the tablet (it writes their notes).
 
 1. *Written.* This record.
-2. **Reading on 15.** The dependency; the core loaded (`rmapi-js/lazy`, its `.wasm` copied into the desktop app's and
+2. *Built.* **Reading on 15.** The dependency; the core loaded (`rmapi-js/lazy`, its `.wasm` copied into the desktop app's and
    the server's builds); pairing (`DeviceToken.register`) and sessions (a kept pairing read by `DeviceToken.parse`:
    pairings made with 14 must still be accepted); the listing by the library's `listItems` (its unreadable items left
    out, and logged); sending (`createDocument`), what was sent, marks, notebooks, the Devices view's library and
    pages, notifications of syncs (a `"reconnected"` one taken as a change too). The readers on 15's blocks, the typed
-   text's order checked. The tests on `FakeCloud`, seeded with the recorded pages; `test/fake-cloud.ts` removed. 14's
-   `cloud.json` removed when found.
-3. **Writing on 15.** `edit.ts` on 15's blocks, the page written as the library's `Page` of them, Kuraa named in the
+   text's order checked. The tests on `FakeCloud` (`test/cloud.ts` around it: one-time codes, the account's claims,
+   requests left unanswered), seeded with the recorded pages; `test/fake-cloud.ts` removed. 14's
+   `cloud.json`: what `loadCache` refuses is not read (listed from nothing), and written over. A request given up at its time limit comes from the
+   library as a `TransportError` whose cause is a `TimeoutError`: said as the cloud not answering, not as unreachable.
+3. *Built.* **Writing on 15.** `edit.ts` on 15's blocks, the page written as the library's `Page` of them, Kuraa named in the
    `.content` through the library's page list. Its tests kept.
 4. **Tried on the owner's tablet**, with their pairing: the pairing made with 14 still accepted; the library listed
    from nothing (against 0181's 20 s) and again; a PDF sent, its highlights and ink read; a notebook brought in; a stroke,

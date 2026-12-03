@@ -51,19 +51,31 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await expect(settings.getByTestId('settings-you').getByLabel('Your name')).toHaveValue('First Run');
   // Saved as it is changed: there is no save button, and the window stays open.
   await expect(settings.getByRole('button', { name: 'Save settings' })).toHaveCount(0);
+  // Your name asks first (0292): left, it waits for Change name; Cancel puts it back.
   await settings.getByLabel('Your name').fill('Renamed');
-  await settings.getByLabel('Your name').press('Enter');
+  await settings.getByLabel('Your name').press('Tab');
+  await expect(settings.getByTestId('name-confirm')).toBeVisible();
+  await expect(page.getByTestId('peers')).toHaveText('First Run (you)');
+  await settings.getByTestId('cancel-name').click();
+  await expect(settings.getByLabel('Your name')).toHaveValue('First Run');
+  await expect(settings.getByTestId('name-confirm')).toHaveCount(0);
+  await settings.getByLabel('Your name').fill('Renamed');
+  await settings.getByTestId('confirm-name').click();
   await expect(page.getByTestId('peers')).toHaveText('Renamed (you)');
+  await expect(settings.getByTestId('name-confirm')).toHaveCount(0);
   await expect(settings).toBeVisible();
   // A name emptied goes back to the one saved.
   await settings.getByLabel('Your name').fill('');
   await settings.getByLabel('Your name').press('Tab');
   await expect(settings.getByLabel('Your name')).toHaveValue('Renamed');
-  // Still being typed when the window closes: kept.
+  // Enter is Change name.
   await settings.getByLabel('Your name').fill('Renamed Again');
+  await settings.getByLabel('Your name').press('Enter');
+  await expect(page.getByTestId('peers')).toHaveText('Renamed Again (you)');
+  // Still being typed, not confirmed, when the window closes: let go.
+  await settings.getByLabel('Your name').fill('Not Confirmed');
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
-  await expect(page.getByTestId('peers')).toHaveText('Renamed Again (you)');
   await page.reload();
   await openFile(page, path);
   await expect(page.getByTestId('peers')).toHaveText('Renamed Again (you)');

@@ -1,21 +1,34 @@
-// node apps/ios/build.mjs [--device]: Kuraa for iOS (0221's step 8, 0275), built for the iOS Simulator (or, with
-// --device, for an iPhone: signing needs your Apple team, chosen in Xcode). Into apps/ios/build/:
+// node apps/ios/build.mjs [--device | --check | --archive [--upload]]: Kuraa for iOS (0221's step 8, 0275, 0291), into
+// apps/ios/build/:
 //
 //   1. the host for iOS (packages/host-bare/build.mjs --ios): the phone's hub and libgit2's thread as Bare bundles, and
 //      every native addon they load made a framework (bare-link);
 //   2. the page (apps/web's build);
-//   3. the app's resources gathered: host.bundle, git-worker.bundle, web/;
-//   4. the Xcode project written (XcodeGen, a pinned release, its checksum checked), the app's Swift (App/), BareKit
-//      (bare-kit-swift, a Swift package) and the addons' frameworks in it;
-//   5. built (xcodebuild): build/derived/Build/Products/Debug-iphonesimulator/Kuraa.app.
+//   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon;
+//   4. the Xcode project written (XcodeGen, a pinned release, its checksum checked), the app's Swift and privacy
+//      manifest (App/), BareKit (bare-kit-swift, a Swift package) and the addons' frameworks in it;
+//   5. built (xcodebuild), as asked:
+//      (nothing)  for the iOS Simulator: build/derived/Build/Products/Debug-iphonesimulator/Kuraa.app
+//      --device   for an iPhone, signed with your Apple team, then installed and started on the iPhone connected to
+//                 this Mac (KURAA_IOS_DEVICE names one, if several; --no-install only builds it)
+//      --check    for an iPhone with signing off: whether it builds, as CI can ask with no Apple team
+//      --archive  for the App Store, signed for distribution: build/Kuraa.xcarchive, exported as build/export/Kuraa.ipa;
+//                 with --upload, sent to App Store Connect instead, for TestFlight
+//
+// Signing (--device, --archive) is automatic: Xcode makes the certificates and profiles it needs. Its settings:
+//   KURAA_APPLE_TEAM   your Apple team's ID (developer.apple.com › Membership details)
+//   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER  an App Store Connect API key (the .p8's path, its ID, its
+//                      issuer), as notarizing the desktop app takes them: how xcodebuild signs in to make profiles and
+//                      to upload. Without them, the account signed in to Xcode (not enough to upload).
+//   KURAA_IOS_BUILD    the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //
 // Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
-// --target aarch64-apple-ios, --target aarch64-apple-ios-sim).
+// --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then --xcframework).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { argv, execPath, stdout } from 'node:process';
+import { argv, env, execPath, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +39,25 @@ const PROJECT = join(OUT, 'project');
 const DERIVED = join(OUT, 'derived');
 const say = (m) => stdout.write(`build (iOS): ${m}\n`);
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...o });
-const device = argv.includes('--device');
+
+const has = (flag) => argv.includes(flag);
+/** What is built: for the Simulator, an iPhone (signed, installed), an iPhone unsigned (a check), or the App Store. */
+const mode = has('--archive') ? 'archive' : has('--check') ? 'check' : has('--device') ? 'device' : 'simulator';
+const upload = has('--upload');
+if (upload && mode !== 'archive') throw new Error('--upload goes with --archive');
+const signed = mode === 'device' || mode === 'archive';
+const team = env.KURAA_APPLE_TEAM;
+if (signed && !team) throw new Error('KURAA_APPLE_TEAM, your Apple team\'s ID, is not set: signing needs it');
+/** An App Store Connect API key, for xcodebuild to make profiles and upload with; else Xcode's own account. */
+const apiKey = env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER
+  ? ['-authenticationKeyPath', env.APPLE_API_KEY, '-authenticationKeyID', env.APPLE_API_KEY_ID, '-authenticationKeyIssuerID', env.APPLE_API_ISSUER]
+  : [];
+if (upload && !apiKey.length) throw new Error('--upload needs an App Store Connect API key: APPLE_API_KEY (the .p8), APPLE_API_KEY_ID, APPLE_API_ISSUER');
+
+/** The app's version: the desktop app's (apps/tauri/package.json), one Kuraa, one version. */
+const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
+/** Its build number, one App Store Connect has not had for this version: the commits to HEAD, which grow with main. */
+const build = env.KURAA_IOS_BUILD ?? execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
 
 // XcodeGen, pinned: its release and the checksum of its download.
 const XCODEGEN = { version: '2.47.0', sha256: '6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd' };
@@ -51,6 +82,16 @@ const ios = join(ROOT, 'packages/host-bare/dist/ios');
 cpSync(join(ios, 'phone.bundle'), join(RES, 'host.bundle'));
 cpSync(join(ios, 'git-worker.bundle'), join(RES, 'git-worker.bundle'));
 cpSync(join(ROOT, 'apps/web/dist'), join(RES, 'web'), { recursive: true });
+// Its icon (icon/make-ios-icon.py), in an asset catalog of one size, as iOS takes it now.
+const catalog = join(RES, 'Assets.xcassets');
+const icons = join(catalog, 'AppIcon.appiconset');
+mkdirSync(icons, { recursive: true });
+cpSync(join(HERE, 'icon/AppIcon-1024.png'), join(icons, 'AppIcon-1024.png'));
+writeFileSync(join(icons, 'Contents.json'), JSON.stringify({
+  images: [{ filename: 'AppIcon-1024.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }],
+  info: { author: 'xcode', version: 1 },
+}, null, 2));
+writeFileSync(join(catalog, 'Contents.json'), JSON.stringify({ info: { author: 'xcode', version: 1 } }, null, 2));
 const frameworks = join(OUT, 'Frameworks');
 rmSync(frameworks, { recursive: true, force: true });
 cpSync(join(ios, 'addons'), frameworks, { recursive: true });
@@ -70,7 +111,7 @@ function xcodegen() {
   return bin;
 }
 
-say('the Xcode project');
+say(`the Xcode project: Kuraa ${version} (${build})`);
 const addons = readdirSync(frameworks).filter((f) => f.endsWith('.xcframework')).sort();
 const project = [
   'name: Kuraa',
@@ -90,13 +131,23 @@ const project = [
   '        PRODUCT_BUNDLE_IDENTIFIER: org.kuraa.ios',
   '        PRODUCT_NAME: Kuraa',
   '        SWIFT_VERSION: "5.0"',
-  '        MARKETING_VERSION: "0.1.0"',
-  '        CURRENT_PROJECT_VERSION: "1"',
+  `        MARKETING_VERSION: "${version}"`,
+  `        CURRENT_PROJECT_VERSION: "${build}"`,
+  '        # iPhone and iPad: one page, laid out by the screen.',
+  '        TARGETED_DEVICE_FAMILY: "1,2"',
+  '        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon',
+  '        CODE_SIGN_STYLE: Automatic',
+  ...(team ? [`        DEVELOPMENT_TEAM: ${team}`] : []),
   '    info:',
   '      path: Info.plist',
   '      properties:',
   '        CFBundleDisplayName: Kuraa',
+  '        CFBundleShortVersionString: $(MARKETING_VERSION)',
+  '        CFBundleVersion: $(CURRENT_PROJECT_VERSION)',
   '        UILaunchScreen: {}',
+  '        # Every way round on an iPad, as its multitasking asks.',
+  '        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]',
+  '        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]',
   '        # Its workspaces in the Files app, as folders of its own.',
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
@@ -110,6 +161,7 @@ const project = [
   '        buildPhase: resources',
   `      - path: ${join(RES, 'git-worker.bundle')}`,
   '        buildPhase: resources',
+  `      - path: ${catalog}`,
   `      - path: ${join(RES, 'web')}`,
   '        type: folder',
   '        buildPhase: resources',
@@ -125,15 +177,75 @@ mkdirSync(PROJECT, { recursive: true });
 writeFileSync(join(PROJECT, 'project.yml'), project);
 run(xcodegen(), ['generate', '--quiet', '--spec', join(PROJECT, 'project.yml'), '--project', PROJECT]);
 
-say(`building for ${device ? 'an iPhone' : 'the iOS Simulator'}`);
-run('xcodebuild', [
+const xcodebuild = (args) => run('xcodebuild', [
   '-project', join(PROJECT, 'Kuraa.xcodeproj'),
   '-scheme', 'Kuraa',
-  '-configuration', 'Debug',
-  '-sdk', device ? 'iphoneos' : 'iphonesimulator',
-  ...(device ? [] : ['-destination', 'generic/platform=iOS Simulator']),
   '-derivedDataPath', DERIVED,
+  // Signed: Xcode makes or fetches the certificates and profiles it needs (with the API key, if given).
+  ...(signed ? ['-allowProvisioningUpdates', ...apiKey] : []),
   '-quiet',
-  'build',
+  ...args,
 ]);
-say(`built: ${join(DERIVED, 'Build/Products', device ? 'Debug-iphoneos' : 'Debug-iphonesimulator', 'Kuraa.app')}`);
+
+if (mode === 'archive') {
+  say(`archiving Kuraa ${version} (${build}) for the App Store`);
+  const archive = join(OUT, 'Kuraa.xcarchive');
+  rmSync(archive, { recursive: true, force: true });
+  xcodebuild(['-configuration', 'Release', '-destination', 'generic/platform=iOS', '-archivePath', archive, 'archive']);
+  // Exported for the App Store: an .ipa here, or sent to App Store Connect (--upload), where TestFlight takes it.
+  const exportOptions = join(OUT, 'ExportOptions.plist');
+  writeFileSync(exportOptions, plist({
+    method: 'app-store-connect',
+    destination: upload ? 'upload' : 'export',
+    teamID: team,
+    signingStyle: 'automatic',
+    uploadSymbols: true,
+    manageAppVersionAndBuildNumber: false,
+  }));
+  const exported = join(OUT, 'export');
+  rmSync(exported, { recursive: true, force: true });
+  run('xcodebuild', ['-exportArchive', '-archivePath', archive, '-exportOptionsPlist', exportOptions, '-exportPath', exported, '-allowProvisioningUpdates', ...apiKey]);
+  say(upload ? `sent to App Store Connect: Kuraa ${version} (${build}), in TestFlight once Apple has processed it` : `exported: ${join(exported, 'Kuraa.ipa')}`);
+} else {
+  const sdk = mode === 'simulator' ? 'iphonesimulator' : 'iphoneos';
+  say(`building for ${{ simulator: 'the iOS Simulator', device: 'an iPhone', check: 'an iPhone, unsigned' }[mode]}`);
+  xcodebuild([
+    '-configuration', 'Debug',
+    '-sdk', sdk,
+    '-destination', mode === 'simulator' ? 'generic/platform=iOS Simulator' : 'generic/platform=iOS',
+    ...(mode === 'check' ? ['CODE_SIGNING_ALLOWED=NO'] : []),
+    'build',
+  ]);
+  const app = join(DERIVED, 'Build/Products', `Debug-${sdk}`, 'Kuraa.app');
+  say(`built: ${app}`);
+  if (mode === 'device' && !has('--no-install')) install(app);
+}
+
+/** The app installed on the iPhone connected to this Mac (or KURAA_IOS_DEVICE), and started. */
+function install(app) {
+  const listed = join(OUT, 'devices.json');
+  run('xcrun', ['devicectl', 'list', 'devices', '--quiet', '--json-output', listed]);
+  const devices = JSON.parse(readFileSync(listed, 'utf8')).result.devices
+    .filter((d) => d.hardwareProperties?.platform === 'iOS' && d.connectionProperties?.pairingState === 'paired');
+  const wanted = env.KURAA_IOS_DEVICE;
+  const named = (d) => [d.identifier, d.hardwareProperties?.udid, d.deviceProperties?.name].includes(wanted);
+  const found = wanted ? devices.filter(named) : devices.filter((d) => d.connectionProperties?.tunnelState === 'connected');
+  if (found.length !== 1) {
+    const names = devices.map((d) => `${d.deviceProperties?.name} (${d.identifier}, ${d.connectionProperties?.tunnelState})`).join('; ') || 'none paired';
+    const why = wanted ? `no one iPhone is ${wanted}` : found.length ? 'more than one iPhone is connected: KURAA_IOS_DEVICE names one' : 'no iPhone is connected (unlocked, trusting this Mac)';
+    throw new Error(`${why}: ${names}`);
+  }
+  const id = found[0].identifier;
+  say(`installing on ${found[0].deviceProperties?.name}`);
+  run('xcrun', ['devicectl', 'device', 'install', 'app', '--device', id, app]);
+  run('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', id, '--terminate-existing', 'org.kuraa.ios']);
+  say('started: its log in Console.app (subsystem org.kuraa.ios), its page in Safari › Develop');
+}
+
+/** A property list of strings, booleans and numbers (ExportOptions.plist). */
+function plist(o) {
+  const escape = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const value = (v) => (typeof v === 'boolean' ? `<${v}/>` : typeof v === 'number' ? `<integer>${v}</integer>` : `<string>${escape(v)}</string>`);
+  const entries = Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => `  <key>${escape(k)}</key>\n  ${value(v)}`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${entries.join('\n')}\n</dict>\n</plist>\n`;
+}

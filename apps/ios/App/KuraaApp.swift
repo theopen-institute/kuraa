@@ -1,19 +1,28 @@
-// Kuraa on iOS (0221's step 8, 0275): the host in a Bare worklet (bare-kit), as the desktop app runs it in Node; its
-// page in a web view, as a computer's browser shows it. The host says where its page is, and its access code, on Bare's
-// channel to it (packages/host-bare/src/phone.ts); until then, that it is starting.
+// Kuraa on iOS (0221's step 8, 0275, 0291): the host in a Bare worklet (bare-kit), as the desktop app runs it in Node;
+// its page in a web view, as a computer's browser shows it. The host says on Bare's channel to it, a JSON object a line
+// (packages/host-bare/src/phone.ts): where its page is and its access code, or why it could not start; each line of
+// its log; that it has saved and let its devices go, once the app is going to the background.
 import BareKit
+import OSLog
 import SwiftUI
 import WebKit
+
+/** What the app says (Console.app, Xcode, `log stream --predicate 'subsystem == "org.kuraa.ios"'`). */
+let appLog = Logger(subsystem: "org.kuraa.ios", category: "app")
+/** What the host says: its own log lines and every library's console. */
+let hostLog = Logger(subsystem: "org.kuraa.ios", category: "host")
 
 @main
 struct KuraaApp: App {
   @StateObject private var host = KuraaHost()
+  @Environment(\.scenePhase) private var phase
 
   var body: some Scene {
     WindowGroup {
       Group {
         if let page = host.page {
-          Page(url: page).ignoresSafeArea(.container, edges: .bottom)
+          // A page of its own for each start of the host (a new address and code).
+          Page(url: page).id(page).ignoresSafeArea(.container, edges: .bottom)
         } else if let failed = host.failed {
           VStack(spacing: 12) {
             Text("Kuraa could not start").font(.headline)
@@ -24,21 +33,45 @@ struct KuraaApp: App {
           ProgressView("Starting Kuraa…")
         }
       }
-      .task { await host.start() }
+      .task { host.start() }
+      .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+        appLog.warning("memory warning: \(Memory.said, privacy: .public)")
+      }
+    }
+    .onChange(of: phase) { _, now in
+      switch now {
+      case .background: host.toBackground()
+      case .active: host.toForeground()
+      default: break
+      }
     }
   }
 }
 
-/** The host: started once, in a worklet of its own, with its folders and what it carries; its page, once it says it. */
+/**
+ * The host: started in a worklet of its own, with its folders and what it carries; its page, once it says it. Going to
+ * the background, it saves and lets its devices go while the system gives the app time (a background task), then
+ * idles; back, it reaches them again, and is started anew if the system took its loopback server meanwhile.
+ */
 @MainActor
 final class KuraaHost: ObservableObject {
   @Published var page: URL?
   @Published var failed: String?
   private var worklet: Worklet?
   private var ipc: IPC?
+  /** Where the host serves its page, once it says (asked again on coming back). */
+  private var served: URL?
+  private var suspended = false
+  private var background: UIBackgroundTaskIdentifier = .invalid
+  /** When this start began, for how long the host took to serve (ProcessInfo's uptime, in seconds). */
+  private var startedAt: TimeInterval = 0
 
-  func start() async {
+  /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
+  private static let lingerMs: Int32 = 25_000
+
+  func start() {
     guard worklet == nil else { return }
+    startedAt = ProcessInfo.processInfo.systemUptime
     do {
       let files = FileManager.default
       // Your identity, keys and settings: the app's own, never shown in the Files app.
@@ -46,6 +79,11 @@ final class KuraaHost: ObservableObject {
       // Workspaces: in Documents, which the Files app shows.
       let documents = files.urls(for: .documentDirectory, in: .userDomainMask)[0]
       try files.createDirectory(at: app, withIntermediateDirectories: true)
+      // Under iOS's data protection, readable once the phone has been unlocked after it started, so the host can save
+      // and sync while it is locked again: the class files made in each folder from now on take.
+      for folder in [app, documents] {
+        try files.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.path)
+      }
       guard let resources = Bundle.main.resourceURL else { throw KuraaError("the app's resources are not there") }
       let worklet = try Worklet()
       let ipc = try IPC(worklet: worklet)
@@ -59,28 +97,121 @@ final class KuraaHost: ObservableObject {
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
       self.worklet = worklet
       self.ipc = ipc
-      // What the host says, a JSON object a line: where its page is and its access code, or why it could not start.
-      var said = Data()
-      for await data in ipc {
-        said.append(data)
-        while let end = said.firstIndex(of: 10) {
-          let line = said[said.startIndex..<end]
-          said = Data(said[said.index(after: end)...])
-          heard(line)
-        }
-      }
+      appLog.info("host starting: \(Memory.said, privacy: .public)")
+      Task { await listen(ipc) }
     } catch {
+      appLog.error("host could not start: \(String(describing: error), privacy: .public)")
       failed = "\(error)"
+    }
+  }
+
+  /** What the host says, a JSON object a line, until its channel closes. */
+  private func listen(_ ipc: IPC) async {
+    var said = Data()
+    for await data in ipc {
+      said.append(data)
+      while let end = said.firstIndex(of: 10) {
+        let line = said[said.startIndex..<end]
+        said = Data(said[said.index(after: end)...])
+        heard(line)
+      }
     }
   }
 
   private func heard(_ line: Data) {
     guard let told = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
-    if let why = told["failed"] as? String {
+    if let text = told["log"] as? String {
+      switch told["level"] as? String {
+      case "error": hostLog.error("\(text, privacy: .public)")
+      case "warn": hostLog.warning("\(text, privacy: .public)")
+      case "debug": hostLog.debug("\(text, privacy: .public)")
+      default: hostLog.info("\(text, privacy: .public)")
+      }
+    } else if told["suspended"] as? Bool == true {
+      appLog.info("host saved and suspended: \(Memory.said, privacy: .public)")
+      endBackground()
+    } else if let why = told["failed"] as? String {
       failed = why
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
+      let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
+      appLog.info("host serving in \(took) ms: \(Memory.said, privacy: .public)")
+      served = URL(string: url)
       page = URL(string: "\(url)/?token=\(token)")
     }
+  }
+
+  /** Going to the background: the host told (Bare's suspend), and given the time it needs to save. */
+  func toBackground() {
+    guard let worklet, !suspended else { return }
+    suspended = true
+    background = UIApplication.shared.beginBackgroundTask(withName: "Kuraa saves") { [weak self] in
+      appLog.warning("the system ended the background time before the host had saved")
+      self?.endBackground()
+    }
+    appLog.info("to the background: \(Memory.said, privacy: .public)")
+    worklet.suspend(linger: Self.lingerMs)
+  }
+
+  /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */
+  func toForeground() {
+    guard let worklet, suspended else { return }
+    suspended = false
+    endBackground()
+    worklet.resume()
+    appLog.info("back from the background: \(Memory.said, privacy: .public)")
+    guard let served else { return }
+    Task {
+      if await Self.answers(served) { return }
+      appLog.warning("the host's page no longer answers: starting it again")
+      await restart()
+    }
+  }
+
+  private func endBackground() {
+    guard background != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(background)
+    background = .invalid
+  }
+
+  /**
+   * The host started again: iOS may take an app's listening socket while it is suspended (Apple's TN2277), and the
+   * page would find no one there. It saved everything going to the background, so nothing is lost.
+   */
+  private func restart() async {
+    guard let worklet else { return }
+    page = nil
+    served = nil
+    ipc?.close()
+    worklet.terminate()
+    await worklet.wait()
+    self.worklet = nil
+    self.ipc = nil
+    start()
+  }
+
+  /** Whether anything answers at the host's address, soon. */
+  private static func answers(_ url: URL) async -> Bool {
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+    request.httpMethod = "HEAD"
+    return (try? await URLSession.shared.data(for: request)) != nil
+  }
+}
+
+/** The app's memory as iOS counts it (its footprint, what the system ends apps for), and how much more it may take. */
+enum Memory {
+  static var said: String {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+    let status = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    let mb = { (bytes: UInt64) in "\(bytes / 1_048_576) MB" }
+    let footprint = status == KERN_SUCCESS ? mb(info.phys_footprint) : "?"
+    // How much more before iOS ends the app: none said where there is no limit (the Simulator).
+    let left = os_proc_available_memory()
+    return left > 0 ? "footprint \(footprint), \(mb(UInt64(left))) more allowed" : "footprint \(footprint)"
   }
 }
 
@@ -96,6 +227,10 @@ struct Page: UIViewRepresentable {
   func makeUIView(context: Context) -> WKWebView {
     let view = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
     view.allowsBackForwardNavigationGestures = false
+    // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
+    #if DEBUG
+    view.isInspectable = true
+    #endif
     view.load(URLRequest(url: url))
     return view
   }

@@ -288,7 +288,8 @@ download): where it does as well, the desktop app moves to Bare, its Node child 
 ### Step 8 · The app on iOS
 
 Begun: [0275](0275-kuraa-on-ios-a-first-app.md), a first app tried in the Simulator (a Swift shell for now; the page
-speaking to the hub, not the app to the host). The Tauri app built for iOS from the same crate: `main.rs` split into a `lib.rs` with a mobile entry
+speaking to the hub, not the app to the host); then [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), built
+for an iPhone, going to the background, its log, keys under data protection. The Tauri app built for iOS from the same crate: `main.rs` split into a `lib.rs` with a mobile entry
 point; the desktop's own parts kept to the desktop (the Node child process, bundled git, menus, the
 updater and code-only updates, one instance, `NSSpellChecker`, where WebKit on iOS checks spelling by
 itself).
@@ -313,6 +314,9 @@ yours, and, where a phone holds less, **holding only some spaces** (0121 left a 
 "for when there are phones"). Each its own decision.
 
 ### Step 10 · TestFlight and the App Store
+
+Begun: [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), archived and uploaded from a Mac (`apps/ios/build.mjs
+--archive --upload`), its icon and privacy manifest; the job in `release.yml` not yet.
 
 A job in `release.yml` on a macOS runner: an App ID of its own (not `org.kuraa.desktop`), the
 distribution certificate and profiles, the App Store Connect key already used for notarizing, a build

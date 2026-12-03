@@ -453,6 +453,33 @@ export class Hub {
     }));
   }
 
+  /**
+   * The app going to the background (a phone's, 0221's step 8): every workspace's open edits written and committed,
+   * then each workspace's devices let go of and its DHT node suspended (PeerNode.suspend), as the system is about to
+   * stop the process. Each on its own, as saveAll.
+   */
+  async suspend(): Promise<void> {
+    await this.saveAll();
+    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      try {
+        await h.host.peers?.node.suspend();
+      } catch (e) {
+        this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
+      }
+    }));
+  }
+
+  /** Back from the background: each workspace's devices reached again (PeerNode.resume). */
+  async resume(): Promise<void> {
+    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      try {
+        await h.host.peers?.node.resume();
+      } catch (e) {
+        this.log(`[${id}] could not reach its devices again: ${(e as Error).message}`);
+      }
+    }));
+  }
+
   /** The list's saves, one after another (see save). */
   private saving: Promise<void> = Promise.resolve();
 

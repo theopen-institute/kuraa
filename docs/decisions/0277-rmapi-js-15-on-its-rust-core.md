@@ -1,0 +1,135 @@
+# 0277 · rmapi-js 15: the reMarkable component on the library's new core
+
+> Changes [0181](0181-devices.md) (*The library is rmapi-js*, 14.4.3 pinned, and the three things in it worked around)
+> and how [0252](0252-a-tablets-pages-written-from-kuraa.md) writes a page (its own CRDT writer, `edit.ts`). Keeps what
+> both decided of what Kuraa reads and writes, and where: only the library's layer under the component changes.
+
+**Status: going ahead; step 1 (this record) written.** The owner, told that the rmapi-js Kuraa pins has moved to a new
+repository and a new core: *"Wait, seriously? There's a new version?"*, then: *"yes, draft the decision record, and
+start working on the upgrade"*.
+
+## Why now: the line Kuraa pinned has ended
+
+0181 chose [rmapi-js](https://www.npmjs.com/package/rmapi-js), pinned at 14.4.3 (2026-11-27) and *moved on
+deliberately*. On 2026-12-01 its repository (`erikbrinkman/rmapi-js`) was archived, its README saying: *rmapi-js now
+lives in [hafacc/rmapi](https://github.com/hafacc/rmapi/tree/main/js), built on the rmapi Rust core, and is published
+from there as `rmapi-js` 15.0.0 and later … Version 14.4.3 is the last release from this repository.* The package's
+name and its one publisher on npm are the same; the code is not: every call now runs a Rust core compiled to
+WebAssembly, under a new API. Nothing Kuraa calls is left as it was (`remarkable()`, `getRmPages`, `putPdf`,
+`putRmPages`, `crdtKey`, `rmColors`, `rmBrushes`, `GenerationError`: all gone).
+
+So 14.4.3 will get no fixes. The protocol is reverse-engineered and reMarkable changes it without notice (0181: schema
+4 broke clients for months); the next time it does, a fix will come only in 15 and later. Pinned on, Kuraa's
+reMarkable would one day simply stop, with nothing to move to but the same work done in a hurry.
+
+## What 15 brings (15.0.0, read and tried here)
+
+Each of 0181's three workarounds, answered by the library itself (read in its types, and tried on the recorded pages
+of `packages/device-remarkable/test/fixtures`):
+
+| 0181's workaround | In 15.0.0 |
+| --- | --- |
+| The library listed by the component itself, at most 32 reads at once, each with a time limit: rmapi-js's `listItems` asked for every item at once with no time limit, and one request in about half of all listings never came back | A request has a time limit (`requestTimeoutMs`, 60 s unless said), is tried again where that is safe (never a root write, a registration or an upload), at most `concurrency` at once (32); an `AbortSignal` where a call can be stopped |
+| Highlights read from a page's own scene: `getHighlightPages` read only the `.highlights` files a Paper Pro does not write | A page's highlights from its `.rm` file or the older `.highlights` files (`HighlightSource`); and a page's blocks read and written by the caller (`blocks.BlocksPage`) |
+| The page parser reached only through `getRmPages` (and needing a polyfill another module loaded) | Exported: `Page.parse`, `blocks.BlocksPage.read`, each page read and written back byte for byte (all three recorded pages, tried) |
+
+And more than Kuraa had:
+
+- **A page editor**: `Page.editAs(install)` adds strokes and highlights, erases, and edits typed text, as an author of
+  its own, written as the tablet takes it: what 0252's `edit.ts` does by hand (ids above every counter on the page,
+  the author named in the page, an erased item kept as the tablet keeps one), in an established library.
+- **A cloud of its own for tests** (`rmapi-js/testing`'s `FakeCloud`, the core's own): every request logged, failures
+  to switch on (a race lost, a file half written, a request not answered), seeded as another device would.
+- **An offline library** (`Library`): a copy of the account kept on this computer, edited at once, sent on a sync.
+- **The same core for Android** (`rmapi-kt`, Kotlin bindings from the same repository), for the phones' plan (0221).
+
+What it costs:
+
+- **The component's layer over the library is written again**: `folder.ts`'s calls, the readers of a page's blocks
+  (`ink.ts`, `pages.ts`, `notebook.ts`), the writer (`edit.ts`), pairing and sessions (`index.ts`), and the tests'
+  cloud. Of about 2,000 lines, most change; what Kuraa does does not.
+- **5.8 MB of WebAssembly** in every host that carries the component (the desktop app's, the server's), loaded once
+  at the first call.
+- **A version two days old**, from a project moving fast (four releases of its Kotlin bindings since). Pinned exactly,
+  as before, and moved on deliberately.
+- **The copy of the library's list is no longer kept across restarts**: 14's client could write its cache out
+  (`cloud.json`: the owner's library listed in 3 s with it, about 20 s from nothing); 15's client keeps its cache in
+  memory only. Its offline `Library` keeps a copy, but is a model of its own (below).
+
+## What is decided
+
+### Move to 15, through the client
+
+- **`rmapi-js` 15.0.0, pinned exactly.** Its `Client`, one call at a time, each on an item at the state it was read
+  (`HashChangedError` where it changed since): as 14's calls were, so the component's shape stays.
+- **Not its offline `Library`, for now.** It keeps the whole account here and sends edits on a sync, which would make
+  the component a copy kept in step rather than a view of the cloud (0191: viewed at source). Worth weighing later,
+  measured: for the listing across restarts, and for its `changes()`.
+- **The WebAssembly loaded by the component, from a file the builds carry**: through `rmapi-js/lazy` and its `init`,
+  given the bytes of the core's `.wasm` read from beside the host's bundle (`assets/`, as the comments' font is), or
+  from the package where the component runs from source. The package's own loader looks for the file by a path
+  relative to itself, which a bundle does not keep.
+
+### Kept as it was
+
+- **The narrow layer.** `folder.ts` is still the only place that holds the client, given only what it may call:
+  read, make a folder, add a document, and, while the person allows it (0252), write the pages edited. Nothing that
+  moves, renames, changes or deletes anything else is reachable; the tests fail on any write outside `Kuraa/`, or to
+  an existing document other than its pages edited.
+- **Failures in words**, never a status code: 15's errors are classes (`UnauthorizedError`, `TransportError`,
+  `TimedOutError`, `UnansweredError`, `ConnectCodeError`, …), each said as before.
+- **Ids as they are.** A stroke's, a highlight's and a character's id stay `author:counter`, as the page numbers its
+  authors (read from its blocks), not 15's lasting ids (`<install>:<counter>`), though those are better: Kuraa has
+  kept them in workspaces (marks kept as comments, 0251's links, 0252's linked notebooks' text), and changing them
+  would show every mark kept as a new one.
+- **Kuraa's one author** for all its copies (0252's `KURAA_AUTHOR`): pages edited as that install (`editAs`), not as
+  each computer's.
+- **A page's units**: 229 to the inch on a Paper Pro, as 0181 measured against the owner's own marks. 15's types say
+  227/72 units to the PDF point, *unverified on Paper Pro*; Kuraa's measure stands.
+
+### Reading a page: its blocks, the typed text's order Kuraa's own
+
+The readers move from 14's blocks to 15's (`stroke`, `highlight`, `group`, `rootText`, …; an id's counter a
+`bigint`). One thing 15 does not give: **the typed text's characters in order, each with its id** (its `Page.text()`
+gives the text, its `sequence()` only a layer's items). 0252's linked notebooks edit text by the ids characters had
+when read, so Kuraa orders the text's items itself, by the CRDT's rule (each item after its left neighbour, before its
+right, ties by id, as rmscene orders them), and **checks that order against the library's own text on every read**:
+where they differ, the page's text is read but not edited, and says so. Ordering is small; the check keeps it honest.
+
+### Writing a page: the library's editor
+
+0252's edits go through 15's page editor, not `edit.ts`'s own writer: a stroke and a highlight added to the page's
+first layer (`addStroke`, `addHighlight`), a mark erased (`erase`), typed text inserted, erased and styled by offset
+(`TextEditor`), each offset found from the character's id on the page as it is now read. The page is written with the
+document's other pages edited, in one write (`putManyPages`), read again and written again where the cloud changed
+meanwhile, as before; each page edited is kept first on this computer, as before. 0252's findings stay as tests, now
+of the library's output: every id above every counter on the page; Kuraa named among the page's authors and the
+document's; an erased item kept as the tablet keeps one; a page with no file yet given one the tablet takes.
+
+## The build order
+
+One branch, built in steps, merged once the owner has tried it on the tablet (it writes their notes).
+
+1. *Written.* This record.
+2. **Reading on 15.** The dependency; the core loaded (`rmapi-js/lazy`, its `.wasm` copied into the desktop app's and
+   the server's builds); pairing (`DeviceToken.register`) and sessions (a kept pairing read by `DeviceToken.parse`:
+   pairings made with 14 must still be accepted); the listing by the library's `listItems` (its unreadable items left
+   out, and logged); sending (`createDocument`), what was sent, marks, notebooks, the Devices view's library and
+   pages, notifications of syncs (a `"reconnected"` one taken as a change too). The readers on 15's blocks, the typed
+   text's order checked. The tests on `FakeCloud`, seeded with the recorded pages; `test/fake-cloud.ts` removed. 14's
+   `cloud.json` removed when found.
+3. **Writing on 15.** 0252's edits through the library's editor, as above; `edit.ts`'s own writer removed. Its tests
+   kept, against the library's output.
+4. **Tried on the owner's tablet**, with their pairing: the pairing made with 14 still accepted; the library listed
+   from nothing (against 0181's 20 s) and again; a PDF sent, its highlights and ink read; a notebook brought in; a stroke,
+   a highlight and typed text written to a test page, and seen on the tablet.
+5. **Merged.** `spikes/remarkable/mwe` kept as the record of 14.4.3's limits; its drafts of issues not filed, since 15
+   answers them.
+
+## Not decided
+
+- **The offline `Library`**: whether a copy of the account kept here is worth it (the listing across restarts,
+  changes as they come), measured once step 4 says how long a listing from nothing takes.
+- **Phones**: whether a phone's host (Bare) runs the WebAssembly core, or Android takes `rmapi-kt`; for 0221.
+- **Telling upstream** Kuraa's measure of a Paper Pro's units (229, against the 227 its types call unverified), with
+  the owner's leave.

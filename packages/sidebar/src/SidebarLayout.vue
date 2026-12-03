@@ -3,10 +3,11 @@
 // the sidebar's width: the connection light, the workspace's name as a heading
 // (the core's menu of workspaces), and at the row's end ＋, a new document,
 // with ▾ for the core's menu (new files and folders, what the views add).
-// Below it, the view shown (0190): the first (the file tree), with a quiet bar
-// above it, its name and at its right a magnifier, Search; or Search, or another
-// view, with ‹ in the bar back to the first. The view's name in the bar is a
-// menu of every view (0232: Files, the Library, Devices, what components add). The choice remembered for you in
+// Below it, the view shown (0190): the files, the Library, Devices or another,
+// peers (0276), each with a quiet bar above it, its name and at its right a
+// magnifier, Search; or Search, with ‹ in the bar back to the view it was opened
+// over. The view's name in the bar is a menu of every view (0232: Files, the
+// Library, Devices, what components add). The choice remembered for you in
 // this browser, by workspace. Search's view is its field, and what the search
 // finds for what is typed there. At its foot, the button that puts the sidebar
 // away (at its left, where the core's button that brings it back is drawn) and
@@ -43,7 +44,7 @@ const stop = ctx.onChange(() => {
 onBeforeUnmount(stop);
 
 // The views: the first (the file tree) is the sidebar's own; all of them (the Library, Devices, any a component adds) are
-// in the menu of the view's name in the bar (0232), and Search is the magnifier above the first. Views are keyed `feature:view`; Search's key has no colon,
+// in the menu of the view's name in the bar (0232), and Search is the magnifier above each (0276). Views are keyed `feature:view`; Search's key has no colon,
 // so it is never a view's.
 const SEARCH = 'search';
 /** Settings' icon at the sidebar's foot (0186, 0190): a gear (Lucide's, ISC, drawn on the 16 units icons have here). */
@@ -57,7 +58,7 @@ const SETTINGS_ICON: FileIconType = {
 const SIDEBAR_ICON: FileIconType = { paths: ['M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2z', 'M6 3v10'] };
 /** Search's icon above the files: a magnifier, as in its field. */
 const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
-/** ‹ in the bar: back to the first view. */
+/** ‹ in the bar above Search: back to the view it was opened over. */
 const BACK_ICON: FileIconType = { paths: ['M9.75 3.5 5.25 8l4.5 4.5'] };
 
 // The view shown: the one chosen for this workspace, else the first. Kept by the workspace's id where it has one,
@@ -71,20 +72,34 @@ const readChosen = () => {
 };
 readChosen();
 watch(workspaceKey, readChosen);
+/** The view Search was opened over (0276), to go back to: kept with the choice. */
+const beneath = ref<string | null>(null);
+const beneathKey = () => `${storageKey()}:beneath`;
+const readBeneath = () => {
+  beneath.value = browserStorage().local.get(beneathKey());
+};
+readBeneath();
+watch(workspaceKey, readBeneath);
 const first = computed(() => (workspace.value.open ? views.value[0] ?? null : null));
 const searchShown = computed(() => workspace.value.open && !!search.value && chosen.value === SEARCH);
-/** The view drawn: the one chosen, else the first; with Search chosen, kept as it was beneath, for coming back to. */
-const shown = computed(() => (workspace.value.open ? views.value.find((v) => v.key === chosen.value) ?? first.value : null));
-/** What the bar says is shown: Search, the first view, or another. */
-const atFirst = computed(() => !searchShown.value && shown.value?.key === first.value?.key);
+/** The view drawn: the one chosen, else the first; with Search chosen, the one it was opened over, kept for coming back to. */
+const shown = computed(() => {
+  if (!workspace.value.open) return null;
+  const key = chosen.value === SEARCH ? beneath.value : chosen.value;
+  return views.value.find((v) => v.key === key) ?? first.value;
+});
 function choose(key: string) {
+  if (key === SEARCH && chosen.value !== SEARCH && shown.value) {
+    beneath.value = shown.value.key;
+    browserStorage().local.set(beneathKey(), shown.value.key);
+  }
   chosen.value = key;
   browserStorage().local.set(storageKey(), key);
 }
-/** Back to the first view, with the focus in it where it was in the bar. */
+/** Out of Search, back to the view it was opened over, with the focus in it where it was in the bar. */
 function back() {
   const from = document.activeElement?.closest('.sidebar-bar');
-  if (first.value) choose(first.value.key);
+  if (shown.value) choose(shown.value.key);
   if (from) void nextTick(focusShown);
 }
 /**
@@ -99,9 +114,9 @@ const viewItems = (): WorkspaceMenuItem[] => views.value.map((v) => ({
   testid: `sidebar-view:${v.key}`,
 }));
 const hasMenu = computed(() => workspace.value.menu);
-/** The first view's name and keys, for ‹'s tooltip. */
+/** The name and keys of the view under Search, for ‹'s tooltip. */
 const backTip = computed(() => {
-  const f = first.value;
+  const f = shown.value;
   if (!f) return '';
   return f.keys ? `${S.back(f.label)} (${ctx.keyLabel(f.keys)})` : S.back(f.label);
 });
@@ -182,7 +197,7 @@ function openSearch() {
 // After the page is drawn again: the sidebar, put away (0168), is shown again for it first.
 const stopAsked = ctx.onSearchAsked(openSearch);
 onBeforeUnmount(stopAsked);
-/** Escape: what is typed cleared; with nothing typed, back to the files (0190). */
+/** Escape: what is typed cleared; with nothing typed, back to the view under Search (0190, 0276). */
 function escape() {
   if (query.value) query.value = '';
   else back();
@@ -271,11 +286,11 @@ onBeforeUnmount(() => stopDrop());
       </div>
     </div>
     <div class="sidebar-main">
-      <!-- The bar above the view (0190), quiet: at the files, their name and the magnifier (Search) at its right; at
-           Search, ‹ and its field; at another view, ‹ and its name. ‹ goes back to the files. The name, where there are
-           other views, opens a menu of them all (0232). -->
-      <div v-if="shown && (!atFirst || search || viewMenu)" class="sidebar-bar" data-testid="sidebar-bar">
-        <template v-if="atFirst">
+      <!-- The bar above the view (0190), quiet: at any view, the files or another, peers (0276), its name and the
+           magnifier (Search) at its right; at Search, ‹ and its field, ‹ back to the view it was opened over. The name,
+           where there are other views, opens a menu of them all (0232). -->
+      <div v-if="shown && (searchShown || search || viewMenu)" class="sidebar-bar" data-testid="sidebar-bar">
+        <template v-if="!searchShown">
           <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" data-testid="sidebar-views" @click="ctx.menu($event.currentTarget as HTMLElement, viewItems())">
             <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="caret" aria-hidden="true">▾</span>
           </button>
@@ -295,7 +310,7 @@ onBeforeUnmount(() => stopDrop());
         <template v-else>
           <button type="button" class="sidebar-bar-button sidebar-back" :title="backTip" :aria-label="backTip" data-testid="sidebar-back" @click="back"><FileIcon :icon="BACK_ICON" /></button>
           <!-- Search's field (0156): the magnifier, the placeholder, ⇧⌘F while empty, × once something is typed. -->
-          <label v-if="searchShown && search" class="sidebar-search" :title="search.hint">
+          <label v-if="search" class="sidebar-search" :title="search.hint">
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zM10.5 10.5 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
             <input
               ref="input"
@@ -315,10 +330,6 @@ onBeforeUnmount(() => stopDrop());
               <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
             </button>
           </label>
-          <button v-else-if="viewMenu" type="button" class="sidebar-bar-views shown" :title="S.views" aria-haspopup="menu" data-testid="sidebar-views" @click="ctx.menu($event.currentTarget as HTMLElement, viewItems())">
-            <span class="sidebar-bar-title shown" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="caret" aria-hidden="true">▾</span>
-          </button>
-          <span v-else class="sidebar-bar-title shown" data-testid="sidebar-bar-title">{{ shown.label }}</span>
         </template>
       </div>
       <!-- Search's view (0176): below its field, while something is typed, what it finds. -->
@@ -367,14 +378,11 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-bar { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 30px; padding: var(--sp-6) var(--sp-8) var(--sp-2) var(--sp-12); }
 .sidebar-bar:has(.sidebar-back) { padding-left: var(--sp-6); }
 .sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
-.sidebar-bar-title.shown { color: var(--text); font-weight: 600; }
 /* The view's name as a menu of the views (0232): as quiet as the name alone, a small ▾ after it; only as wide as it is,
    so its menu opens under it. */
 .sidebar-bar .sidebar-bar-views { display: flex; align-items: center; gap: var(--sp-4); flex: 0 1 auto; min-width: 0; height: 24px; margin-left: calc(-1 * var(--sp-6)); padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); font: inherit; cursor: pointer; }
 .sidebar-bar .sidebar-bar-views:hover:not(:disabled) { background: var(--selected); color: var(--text); }
-.sidebar-bar:has(.sidebar-back) .sidebar-bar-views { margin-left: 0; }
 .sidebar-bar-views .sidebar-bar-title { flex: 0 1 auto; color: inherit; }
-.sidebar-bar-views.shown { color: var(--text); }
 .sidebar-bar-views .caret { flex: none; font-size: var(--fs-10_5); color: var(--muted); }
 .sidebar-bar-gap { flex: 1; }
 .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }

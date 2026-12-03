@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 import { E2E } from './tests/e2e/env.js';
 
 // Never the keys of whoever runs the tests (packages/host/src/peers/person.ts): a folder of their own.
@@ -10,6 +10,9 @@ process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')),
 // The web client's tests, run in each engine people browse with: Chromium (Chrome, Edge, and Windows' WebView2),
 // WebKit (Safari, and the webview a Tauri app gets on macOS and Linux) and Firefox.
 const WEB = /(app|collab|cues|text|run|click|newfile|notes|components|source|header|conflicts|devices|rules|spaces|hub|citations|references|images|tables|find|render|render-builtin|export|search|quick-open|versions|polish|tools|preferences|features|comments|coding|navigation|compile|composition|import|feature-contexts|feature-hooks|words|corkboard|sets|subdocuments|onetext|panes|motion|image-layout|links|themes|languages|pdf|component-client|component-format|components-folder|pdf-annotations|image-files|files-added|templates|search-pdf|pdf-reading|pdf-quote|block-renderers|office|read-aloud|cloud-voices|typography|render-page)\.spec\.ts/;
+
+// The page on a phone's touch screen: its specs run in the `phone` project alone.
+const PHONE = /touch\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -27,6 +30,8 @@ export default defineConfig({
     { name: 'web', testMatch: WEB, use: { browserName: 'chromium' } },
     { name: 'webkit', testMatch: WEB, use: { browserName: 'webkit' } },
     { name: 'firefox', testMatch: WEB, use: { browserName: 'firefox' } },
+    // A phone (0221's step 6, 0309): WebKit as an iPhone has it, its size, touch, no hover.
+    { name: 'phone', testMatch: PHONE, use: { ...devices['iPhone 15'] } },
     // The Tauri app (0127): driven through its own control (tauri-app.ts), no browser launched.
     { name: 'tauri', testMatch: /tauri\.spec\.ts/ },
     { name: 'dev', testMatch: /dev\.spec\.ts/, use: { browserName: 'chromium' } },

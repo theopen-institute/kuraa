@@ -54,7 +54,10 @@ jobs:
             browser: webkit
           - project: firefox
             browser: firefox
-    name: ${{ matrix.browser }}
+          # WebKit as an iPhone has it (0309): touch, a phone's size, no hover.
+          - project: phone
+            browser: webkit
+    name: ${{ matrix.project == 'phone' && 'webkit (phone)' || matrix.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -82,7 +85,7 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: test-results-${{ matrix.browser }}
+          name: test-results-${{ matrix.project }}
           path: test-results/
           retention-days: 7
           if-no-files-found: ignore

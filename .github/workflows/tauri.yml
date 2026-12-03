@@ -84,7 +84,7 @@ jobs:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch') }}
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - if: steps.libgit2.outputs.pinned != 'true'
         run: node packages/git-native/build/build-es-git.mjs

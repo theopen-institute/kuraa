@@ -101,6 +101,64 @@ describe('the reader’s voices on a host', () => {
     expect((await post('/api/features/read-aloud/say', { source: 'nobody', voice: 'clear', text: 'Hi.' })).status).toBe(404);
   });
 
+  it('a cloud voice: its key kept as the person’s, its voices then listed, the text sent only once they say yes here', async () => {
+    const sent: { text: string; credential: string | null | undefined; around: unknown }[] = [];
+    const cloud: VoiceSource = {
+      id: 'test-cloud',
+      label: 'Test Cloud',
+      description: 'A cloud voice for the test.',
+      version: 'cloud',
+      sendsTo: 'Test Cloud',
+      privacy: 'Test Cloud keeps nothing.',
+      credential: { label: 'API key', placeholder: 'tc_…' },
+      travels: true,
+      async connect(key) {
+        if (key !== 'tc_good') throw new Error('Test Cloud did not accept your key.');
+        return { name: 'Free plan' };
+      },
+      voices: (o) => (o?.credential === 'tc_good' ? [{ id: 'nova', name: 'Nova', language: 'en-US', quality: 'premium', languages: ['fr'] }] : []),
+      async say(_voice, text, o) {
+        sent.push({ text, credential: o?.credential, around: o?.around });
+        return { sampleRate: 24_000, pcm: Int16Array.from([1, 2]), marks: [{ from: 0, to: 5, at: 0, kind: 'word' }] };
+      },
+    };
+    running = await startHost({ dir, timings: FAST, managePerson: true, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-cloud', voices: [cloud] })] } });
+
+    // Settings › Components › Voices: no key yet; a key refused, in the service's words; then one kept.
+    const listed = async () => (await (await api('/api/voices')).json()) as { canConnect: boolean; sources: { id: string; account: { name: string } | null; privacy: string; sharing: { travels: boolean } | null }[] };
+    expect(await listed()).toMatchObject({ canConnect: true, sources: [{ id: 'test-cloud', account: null, privacy: 'Test Cloud keeps nothing.', credential: { label: 'API key', placeholder: 'tc_…' } }] });
+    const refused = await api('/api/voices/key', { method: 'POST', body: JSON.stringify({ source: 'test-cloud', key: 'tc_bad' }) });
+    expect(refused.status).toBe(422);
+    expect(((await refused.json()) as { error: string }).error).toBe('Test Cloud did not accept your key.');
+    const ok = await api('/api/voices/key', { method: 'POST', body: JSON.stringify({ source: 'test-cloud', key: ' tc_good ' }) });
+    expect(await ok.json()).toEqual({ account: { name: 'Free plan' } });
+    expect((await listed()).sources[0]).toMatchObject({ account: { name: 'Free plan' }, sharing: { travels: true } });
+    // Never shown again.
+    expect(JSON.stringify(await listed())).not.toContain('tc_good');
+
+    // The reader: its voices listed with the key; the source says it sends away, not yet said yes to.
+    const voices = (await (await api('/api/features/read-aloud/voices')).json()) as { sources: { id: string; ready: boolean; consented: boolean; languages: string[] }[]; voices: { id: string; source: string }[] };
+    expect(voices.sources).toEqual([expect.objectContaining({ id: 'test-cloud', ready: true, consented: false, sendsTo: 'Test Cloud', privacy: 'Test Cloud keeps nothing.', languages: ['en-US', 'fr'] })]);
+    expect(voices.voices).toEqual([expect.objectContaining({ id: 'nova', source: 'test-cloud' })]);
+
+    // Not sent until the person says yes, for this workspace.
+    const unasked = await post('/api/features/read-aloud/say', { source: 'test-cloud', voice: 'nova', text: 'Hello there.' });
+    expect(unasked.status).toBe(403);
+    expect(sent).toEqual([]);
+    expect((await post('/api/features/read-aloud/consent', { source: 'test-cloud', yes: true })).status).toBe(200);
+    const said = await post('/api/features/read-aloud/say', { source: 'test-cloud', voice: 'nova', text: 'Hello there.', before: 'Before it.', after: 'After it.' });
+    expect(said.status).toBe(200);
+    expect(sent).toEqual([{ text: 'Hello there.', credential: 'tc_good', around: { before: 'Before it.', after: 'After it.' } }]);
+    expect(((await (await api('/api/features/read-aloud/voices')).json()) as { sources: { consented: boolean }[] }).sources[0]!.consented).toBe(true);
+
+    // No again: refused again. The key removed: its voices gone.
+    await post('/api/features/read-aloud/consent', { source: 'test-cloud', yes: false });
+    expect((await post('/api/features/read-aloud/say', { source: 'test-cloud', voice: 'nova', text: 'Again.' })).status).toBe(403);
+    expect((await api('/api/voices/key?source=test-cloud', { method: 'DELETE' })).status).toBe(200);
+    expect((await listed()).sources[0]!.account).toBeNull();
+    expect(((await (await api('/api/features/read-aloud/voices')).json()) as { voices: unknown[] }).voices).toEqual([]);
+  });
+
   it('has none where the host is not its person’s own', async () => {
     await start(false);
     expect(await (await api('/api/features/read-aloud/voices')).json()).toEqual({ sources: [], voices: [] });

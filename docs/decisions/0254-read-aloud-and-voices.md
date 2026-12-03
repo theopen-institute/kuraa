@@ -1,8 +1,9 @@
 # 0254 · Read aloud, and voices as a kind of component
 
-**Status: going ahead; steps 1, 2 and 3 built** (the reader in the editor, with the system's voices: *Step 1, as
-built*; the voices kind, with Kokoro: *Step 2, as built*; PDFs: *Step 3, as built*); the spike run (*The spike, as
-run*; its scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
+**Status: going ahead; steps 1 to 4 built** (the reader in the editor, with the system's voices: *Step 1, as
+built*; the voices kind, with Kokoro: *Step 2, as built*; PDFs: *Step 3, as built*; cloud voices, ElevenLabs
+and Speechify: *Step 4, as built*); the spike run (*The spike, as run*; its
+scripts and findings in [spikes/read-aloud/](../../spikes/read-aloud/)).
 
 The owner:
 
@@ -140,8 +141,10 @@ gives only words (Cartesia, Inworld) matches them in its own component.
 
   Kokoro has no German; Piper (GPL, word times by a patch) or the system's voices would cover the
   languages it lacks.
-- **Speechify's API** says nothing found about keeping or learning from the text it is sent. It
-  is not offered for private work until it does.
+- ~~**Speechify's API** says nothing found about keeping or learning from the text it is sent. It
+  is not offered for private work until it does.~~ Decided: offered. Shown its provider built and held back, the
+  owner: *"you can include speechify"*. What it says of the text it is sent (nothing found; processed in the United
+  States) is what the person is told as they are asked, for each workspace, before any of it is sent.
 - **Scanned PDFs** (no text, or OCR that reads badly): later, by the system's OCR (Vision on a
   Mac) giving text in pdf.js's shape, so the map is unchanged.
 - **Reading in the background** (the screen locked on a phone, the window hidden), and **saving a
@@ -332,3 +335,69 @@ optional download for what it lacks), the owner: *"go with both, start step 2"*.
 - **Not yet**: Kokoro in a released desktop app (a local build is signed ad hoc, without the hardened runtime, so it
   shows nothing of that); the first passage after the host starts waits for the model and misaki to load (about two
   seconds); the other languages listened to by someone who speaks them.
+
+## Step 4, as built
+
+The owner: *"start step 4, focused on keeping the provider backend as generic as possible, so it can be used easily
+for many different apis."*
+
+- **One generic voice source over any service** (`@kuraa/voice-cloud`: `cloudVoices(provider)`). A service is a
+  *provider*, a module of a few dozen lines that says only what is the service's own:
+  - who it is, and what it says it does with what it is sent (`privacy`), in words shown to the person;
+  - its key (what it is called, an example, where to get one), and how a key is checked (`account`: whose it is
+    and what it allows, in words);
+  - its voices, as the key's account has them (each with the other languages it speaks, for multilingual ones);
+  - how one chunk is said (`synthesize`): the request, and the answer's audio and timing as the service gives them;
+  - how many characters it takes at once.
+- **Everything else is done once, for every service**:
+  - the person's key comes with each call (the host keeps it); voices listed by key, kept a while;
+  - a passage longer than the service takes is said in chunks, split at sentences (else clauses, else words),
+    each told the text around it (the reader's neighbouring passages too), so a voice that can keeps its tone;
+  - requests are given a time limit; a service busy (429, with its Retry-After) or failing (5xx) is asked again;
+    a refusal is said in words with the service's own message, read from the shapes services use (`{error:
+    {message}}`, `{detail: …}`, `{message}`), and a key refused, an account that cannot pay or a quota used up are
+    each said as such;
+  - the audio is decoded (16-bit or float PCM, WAV, streamed WAV included) and the chunks joined;
+  - **the timing is turned into a mark at every word of the passage as written** (`marksFrom`), from whichever of
+    the shapes services give, the one thing they differ in most:
+    - a time for each character of the text sent (ElevenLabs);
+    - words as offsets into the text sent, in UTF-16 units, code points or UTF-8 bytes (Speechify, Azure, Polly);
+    - words as heard, with no offsets (Cartesia, Inworld): found among the next few of the text, as written;
+    - times at marks put before each word (Google's `<mark>`s), by the word's index (`wordsOf` gives the words);
+    - none at all (OpenAI): each word timed by where it is in the passage, the audio's length shared out.
+
+    The words marked are Intl.Segmenter's (any script); a word the service said otherwise (a number spelled out, a
+    word it did not mark) is timed between its neighbours, never earlier than the word before.
+  - **Adding a service** is a file in `packages/voice-cloud/src/providers/` and its line in `PROVIDERS`; a
+    third party's is a run component of its own, `voices: [cloudVoices(theirProvider)]`.
+- **The contract** (the run contract's 2.2, not yet released, so amended rather than added to): a voice source may
+  say it sends the text away (`sendsTo`) and what the service does with it (`privacy`), take a key (`credential`,
+  `connect`, `travels`), list its voices with the key (`voices({ credential })`), and be told the text around a
+  passage (`say(…, { credential, around })`). The core's `voices` service keeps the keys and asks.
+- **The person's key** is their setting, as a reference library's: kept on this computer beside their key
+  (`voices/<id>.json`, readable by them alone), never in a workspace or shown again, and, where the service lets it
+  travel (ElevenLabs' may), on all their computers when they say so (0206). It is added under **Settings ›
+  Components › Voices** (You), checked with the service first: ElevenLabs says the plan and how much of it is used.
+  The routes are the core's (`/api/voices`, `/api/voices/key`, `/api/voices/share`), as references' are.
+- **The text is sent away only once the person says yes, for that workspace** (as proposed above). The reader never
+  chooses such a voice for them; the player lists it (*… · sends to ElevenLabs*), and choosing it asks: *Send this
+  workspace's text to ElevenLabs?*, what the service says it does with it, *Send it* or *Not here*. The answer is
+  kept beside their keys, by the workspace's first commit (so it holds in every copy of it on this computer); the
+  host refuses to say a passage with that voice until it is yes.
+- **ElevenLabs**, offered: Multilingual v2 (its most stable model for long reading, 29 languages), a time for each
+  character over the text as sent (`/with-timestamps`), PCM at 24 kHz, the text before and after each chunk sent
+  with it (`previous_text`, `next_text`); 5,000 characters a request. What it does with what it is sent, as its
+  documentation says: kept in the account's history; learned from unless turned off in its settings; nothing kept
+  only for enterprise customers.
+- **Speechify**, offered at the owner's word (*Not decided*, now decided): still nothing found of what it does with
+  what it is sent, and its consent says so. Simba 3.5, its words as offsets into the text (sent as SSML, escaped, so
+  its offsets are into the text as written), PCM at 24 kHz, 2,000 characters a request.
+- **Tests**: every timing shape on text with a number, a currency, a time, a dash, an emoji, accents and Japanese;
+  audio of each format; chunks; retries and refusals in words; a provider of a few lines said through the generic
+  layer; ElevenLabs and Speechify against stand-ins answering as their documentation says (`cloud.test.ts`); keys
+  and consent on a host (`voices-routes.test.ts`); `cloud-voices.spec.ts` (web, webkit): a key added under Components
+  (refused, then kept, never shown), the voice asked about when chosen, nothing sent before the yes, then read with,
+  the text around each passage sent with it.
+- **Not yet**: no real key was used: ElevenLabs and Speechify are as their documentation says, not tried against
+  them; streaming within a passage (each passage comes whole, as Kokoro's); Azure (its SDK's own protocol), Cartesia,
+  Inworld, Polly and Google (each a provider, their timing shapes already read); a price shown before reading.

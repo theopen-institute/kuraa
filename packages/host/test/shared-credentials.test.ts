@@ -61,6 +61,7 @@ describe('credentials on all your computers (0206)', () => {
     options: { managePerson: true, youCredentials: () => (o.store === undefined ? shared : o.store) },
     referenceSources: new Map([[source.id, source]]),
     devices: new Map([[tablet.id, tablet], [kept.id, kept]]),
+    voiceSources: new Map(),
     log: () => undefined,
   }) as unknown as Host;
 

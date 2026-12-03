@@ -91,7 +91,7 @@ function start(): void {
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
     el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
-    el('label', { className: 'check' }, sharedBox, ' This is a shared or public computer'),
+    el('label', { className: 'check' }, sharedBox, 'This is a shared or public computer'),
     el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key, or approve this browser from the Kuraa app.' }),
     el('div', { className: 'stack' }, signIn, err),
     el('h2', { textContent: 'First time here?' }),
@@ -305,7 +305,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
     el('p', { className: 'key', textContent: line, dataset: { testid: 'auth-recovery-key' } }),
     el('div', { className: 'row' }, copy, download),
     el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity.' }),
-    el('label', {}, saved, ' I’ve saved it somewhere safe'),
+    el('label', { className: 'check' }, saved, 'I’ve saved it somewhere safe'),
     el('div', { className: 'stack' }, open),
   );
 }

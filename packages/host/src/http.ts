@@ -24,6 +24,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
+import { voiceRoutes } from './voice-routes.js';
 import { keepSealKey } from './sealing.js';
 import { deviceRoutes } from './device-routes.js';
 import { pdfLinkRoutes } from './pdf-link-routes.js';
@@ -783,7 +784,13 @@ const personRoutes: Route[] = [
     const p = await (await personKeys()).readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
     const answer = await askServer(address, code, `?person=${p.id}`);
-    send(res, 200, { ...answer, you: p.name });
+    // The server's release beside this app's, and whether it is older: an approval an older server cannot read is
+    // refused once signed, so said before it is (none from a server that does not say, or not a release).
+    const { kuraaVersion } = await import('./peers/versions.js');
+    const { compareVersions, isVersion } = await import('./selfupdate.js');
+    const release = typeof answer.release === 'string' && isVersion(answer.release) ? answer.release : null;
+    const yours = kuraaVersion();
+    send(res, 200, { ...answer, release, yours, older: !!(release && yours && compareVersions(release, yours) < 0), you: p.name });
   }),
   route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
     await hostPerson(host);
@@ -1179,7 +1186,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...pdfLinkRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...voiceRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...pdfLinkRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

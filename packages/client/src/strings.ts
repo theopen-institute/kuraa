@@ -843,6 +843,14 @@ export const S = {
     updating: 'Updating…',
   },
 
+  /** Your keys to cloud voices (0254, step 4). */
+  voiceKeys: {
+    yourKey: (label: string, key: string) => `Your ${label} ${key}`,
+    added: (name: string) => `Added: ${name}.`,
+    keyAbout: (to: string) => `Kept on this computer alone: never in a workspace, and never shown again. What you read with it is sent to ${to}, and only once you say yes to that, for each workspace.`,
+    removeAsk: (label: string) => `Remove your ${label} key from this computer? Its voices are no longer offered here.`,
+  },
+
   /** A key or a pairing on all your computers (0206). */
   sharing: {
     onAll: 'Use on all my computers',
@@ -891,6 +899,8 @@ export const S = {
     serverContinue: 'Continue',
     serverConfirm: (server: string, domain: string, you: string) => `${server} (${domain}) asks to sign you in there as ${you}.`,
     serverKey: 'Its key: ',
+    serverRelease: (release: string, yours: string | null) => `It runs Kuraa ${release}${yours ? `; this app, ${yours}` : ''}.`,
+    serverOlder: (release: string, yours: string) => `This server runs Kuraa ${release}, older than this app (${yours}). If signing in is refused, ask whoever runs it to update it (kuraa-host update), then start again.`,
     serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a code you see in a browser you are using yourself, now: never one someone gave you.`,
     serverTrust: 'Approve only a server you trust. It keeps a key that signs as you there, so whoever runs it could make changes in your name. You can block it any time under your computers.',
     serverApprove: 'Approve',
@@ -1038,6 +1048,7 @@ export const S = {
       syncs: 'Syncs',
       references: 'Reference libraries',
       devices: 'Devices',
+      voices: 'Voices',
     },
     kindAbout: {
       formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
@@ -1049,11 +1060,14 @@ export const S = {
       syncs: 'Places beyond your devices where a workspace keeps a copy of itself, and syncs with it.',
       references: 'Where you keep what you cite, reached with your own key. What you cite is copied into the workspace, so its documents render with or without the library.',
       devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
+      voices: 'Services that read aloud, with your own key: what is read is sent to them, for each workspace only once you say yes there.',
     },
     referencesYours: (name: string, on: number, all: number) => `Your key: ${name}; ${on} of ${all} ${all === 1 ? 'library' : 'libraries'} searched.`,
     referencesNoKey: 'Your key: not added.',
     devicesYours: (name: string) => `Paired: ${name}.`,
     devicesNone: 'Not paired.',
+    voicesYours: (name: string) => `Your key: ${name}.`,
+    voicesNoKey: 'Your key: not added.',
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,

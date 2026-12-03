@@ -36,6 +36,8 @@
      typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
   --serif: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A document's title and headings (0274, step 8): the text's, unless a theme or a person names another. */
+  --title: var(--serif);
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
      average (0274). Its size in rem, as so many px at the browser's own text size, so a reader's larger text is larger. */
   --doc-text: calc(17rem / 16);
@@ -406,7 +408,8 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
   :root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote) / ''; }
 }
 /* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size. */
-.prose h1, .prose h2, .prose h3, .prose h4 { font-family: inherit; font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
+.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 { font-family: var(--title); }
+.prose h1, .prose h2, .prose h3, .prose h4 { font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
 /* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13). */
 .prose h1 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
 .prose h2 { font-size: calc(1em + 0.3em * var(--doc-headings)); }

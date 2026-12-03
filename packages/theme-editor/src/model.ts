@@ -83,15 +83,16 @@ const WEIGHTS: [RegExp, string][] = [[/variable|\bvf\b|\[wght/i, '100 900'], [/e
  * a name none of `taken` has.
  */
 export function fontFileOf(name: string, taken: readonly string[]): FontFile {
-  const stem = name.replace(/\.woff2$/i, '');
+  const ext = /\.(ttf|otf)$/i.exec(name)?.[1]?.toLowerCase() ?? 'woff2';
+  const stem = name.replace(/\.(?:woff2|ttf|otf)$/i, '');
   // Named Family-Style (Literata-SemiBoldItalic), or Family[axes] or Family_Style for a variable one.
   const dash = stem.indexOf('-');
   const [familyPart, stylePart] = dash > 0 ? [stem.slice(0, dash), stem.slice(dash + 1)] : [stem.replace(/\[.*\]$/, ''), /\[.*\]$/.test(stem) ? 'Variable' : ''];
   const family = familyPart.replace(/_/g, ' ').replace(/[^A-Za-z0-9 -]/g, '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Font';
   const weight = WEIGHTS.find(([re]) => re.test(stylePart))?.[1] ?? '400';
   const base = stem.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 70) || 'font';
-  let file = `fonts/${base}.woff2`;
-  for (let n = 2; taken.includes(file); n++) file = `fonts/${base}-${n}.woff2`;
+  let file = `fonts/${base}.${ext}`;
+  for (let n = 2; taken.includes(file); n++) file = `fonts/${base}-${n}.${ext}`;
   return { family, file, weight, ...(/italic|oblique/i.test(stylePart) ? { style: 'italic' as const } : {}) };
 }
 

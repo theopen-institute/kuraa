@@ -18,6 +18,8 @@ describe('the theme editor', () => {
     // A document's marks shown (0274, step 7), kept as the theme says; none where it says nothing.
     expect(themeOf(draftOf({ ...sepia, marks: 'shown' }))).toEqual({ ...sepia, marks: 'shown' });
     expect(draftOf(sepia).marks).toBe(false);
+    // A title font (0274, step 8), kept as the theme says.
+    expect(themeOf(draftOf({ ...sepia, fonts: { ...sepia.fonts, title: 'Inter, sans-serif' } })).fonts).toMatchObject({ title: 'Inter, sans-serif' });
   });
 
   it('writes only what it gives: a scheme left as Kuraa’s, an empty description, a blank font are left out', () => {
@@ -58,6 +60,9 @@ describe('the theme editor', () => {
     expect(fontFileOf('Literata[opsz,wght].woff2', [])).toMatchObject({ family: 'Literata', weight: '100 900' });
     expect(fontFileOf('Fira_Code.woff2', [])).toMatchObject({ family: 'Fira Code', weight: '400' });
     expect(fontFileOf('KaTeX_Fraktur-Regular.woff2', ['fonts/KaTeX_Fraktur-Regular.woff2'])).toEqual({ family: 'KaTeX Fraktur', file: 'fonts/KaTeX_Fraktur-Regular-2.woff2', weight: '400' });
+    // TrueType and OpenType (0274, step 8) kept as they are, under their own extension.
+    expect(fontFileOf('Atkinson-BoldItalic.ttf', [])).toEqual({ family: 'Atkinson', file: 'fonts/Atkinson-BoldItalic.ttf', weight: '700', style: 'italic' });
+    expect(fontFileOf('Garamond-Regular.OTF', ['fonts/Garamond-Regular.otf'])).toMatchObject({ family: 'Garamond', file: 'fonts/Garamond-Regular-2.otf' });
     // Whatever it is called, what the theme check takes.
     for (const name of ['Ünïcode Fönt-Light.woff2', '.hidden.woff2', '----.woff2', 'a b c.WOFF2']) {
       const f = fontFileOf(name, []);

@@ -6,9 +6,9 @@
 // tokens on the document (`--bg`, `--serif`…), for the scheme the system is in now, again when it changes.
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa/feature-kit/storage';
-import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isWoff2, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
+import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
-import { chosenFace, keepFace, type FaceId } from './faces.js';
+import { chosenFace, facesWith, keepFace, type Face, type FaceId, type FaceRole } from './faces.js';
 import { measureDocChar } from './docMeasure.js';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
@@ -49,13 +49,13 @@ export function ownThemes(): NamedTheme[] {
   return v.filter((t): t is NamedTheme => !!t && typeof (t as NamedTheme).id === 'string' && themeProblem((t as NamedTheme).theme) === null);
 }
 
-/** What is wrong with the fonts given for a theme (0212, step 3), or null: one for each of its font files, each a WOFF2 font within the limits. */
+/** What is wrong with the fonts given for a theme (0212, step 3), or null: one for each of its font files, each a font (WOFF2, TTF or OTF) within the limits. */
 function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
   const files = theme.fontFiles ?? [];
   if (fonts.length !== files.length) return `it names ${files.length} font files, and ${fonts.length} came with it`;
   let total = 0;
   for (const [n, bytes] of fonts.entries()) {
-    if (!isWoff2(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength)))) return `its font ${files[n]!.file} is not a WOFF2 font`;
+    if (!isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength)))) return `its font ${files[n]!.file} is not a WOFF2, TTF or OTF font`;
     if (bytes.byteLength > FONT_FILE_LIMITS.bytes) return `its font ${files[n]!.file} is larger than a theme's font may be (${FONT_FILE_LIMITS.bytes / 1e6} MB)`;
     total += bytes.byteLength;
   }
@@ -109,7 +109,7 @@ export async function addOwnThemeFile(file: Blob & { name?: string }): Promise<N
   let entries: Record<string, Uint8Array>;
   try {
     // Only what a theme may hold is unpacked, each no larger than it may be.
-    entries = unzipSync(bytes, { filter: (f) => (/(^|\/)theme\.json$/.test(f.name) ? f.originalSize <= 200_000 : /\.woff2$/i.test(f.name) && f.originalSize <= FONT_FILE_LIMITS.bytes) });
+    entries = unzipSync(bytes, { filter: (f) => (/(^|\/)theme\.json$/.test(f.name) ? f.originalSize <= 200_000 : /\.(?:woff2|ttf|otf)$/i.test(f.name) && f.originalSize <= FONT_FILE_LIMITS.bytes) });
   } catch (e) {
     return { problem: `it could not be read as a .zip: ${(e as Error).message}` };
   }
@@ -167,28 +167,56 @@ export async function fontsOf(choice: ThemeChoice): Promise<ArrayBuffer[]> {
   return Promise.all((choice.theme.fontFiles ?? []).map((_, n) => fontSource(choice.from, choice.id, n)));
 }
 
-let fontFaces: FontFace[] = [];
-let fontsAsked = 0;
+/** Fonts loaded into the page for one purpose: those loaded last, and how often they were asked for. */
+interface FontSlot {
+  faces: FontFace[];
+  asked: number;
+}
+/** The theme's shown (or being edited); and a document's font of one's own (0274, step 8), whatever theme is shown. */
+const themeSlot: FontSlot = { faces: [], asked: 0 };
+const faceSlot: FontSlot = { faces: [], asked: 0 };
 
 /** The fonts of the theme shown (or being edited) loaded, those of the one before let go. */
-async function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayBuffer>): Promise<void> {
-  const asked = ++fontsAsked;
+function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayBuffer>): Promise<void> {
+  return loadInto(themeSlot, (theme?.fontFiles ?? []).map((file, n) => ({ file, n })), get);
+}
+
+/** A document's fonts of one's own (0274, step 8), its text's and its title's, from the themes that bring them. */
+function loadFaceFonts(): Promise<void> {
+  const own = ownThemes();
+  const files = [chosenFace(own, 'text'), chosenFace(own, 'title')].flatMap((f) => (f?.own ? f.own.files.map((x) => ({ ...x, theme: f.own!.theme })) : []));
+  return loadInto(faceSlot, files.map(({ file }, i) => ({ file, n: i })), (i) => ownFont(files[i]!.theme, files[i]!.n));
+}
+
+const listSlot: FontSlot = { faces: [], asked: 0 };
+/**
+ * The fonts of one's own in a list of them (Settings › You › Document font), so each is shown in itself: loaded while
+ * it is open (null: let go).
+ */
+export function loadListedFaces(faces: Face[] | null): Promise<void> {
+  const files = (faces ?? []).flatMap((f) => (f.own ? f.own.files.map((x) => ({ ...x, theme: f.own!.theme })) : []));
+  return loadInto(listSlot, files.map(({ file }, i) => ({ file, n: i })), (i) => ownFont(files[i]!.theme, files[i]!.n));
+}
+
+/** Font files loaded into a slot from their bytes, those it had let go. */
+async function loadInto(slot: FontSlot, files: { file: FontFile; n: number }[], get: (n: number) => Promise<ArrayBuffer>): Promise<void> {
+  const asked = ++slot.asked;
   if (typeof document === 'undefined' || !document.fonts || typeof FontFace === 'undefined') return;
-  for (const face of fontFaces) document.fonts.delete(face);
-  fontFaces = [];
+  for (const face of slot.faces) document.fonts.delete(face);
+  slot.faces = [];
   let total = 0;
-  for (const [n, file] of (theme?.fontFiles ?? []).entries()) {
+  for (const { file, n } of files) {
     try {
       const bytes = await get(n);
-      if (asked !== fontsAsked) return;
+      if (asked !== slot.asked) return;
       total += bytes.byteLength;
       // Checked here too, wherever they came from: a font, and no larger than a theme's may be.
-      if (!isWoff2(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) || bytes.byteLength > FONT_FILE_LIMITS.bytes || total > FONT_FILE_LIMITS.total) throw new Error('not a WOFF2 font within the limits');
+      if (!isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) || bytes.byteLength > FONT_FILE_LIMITS.bytes || total > FONT_FILE_LIMITS.total) throw new Error('not a font within the limits');
       const face = new FontFace(fontFileFamily(file.family), bytes, { weight: file.weight ?? 'normal', style: file.style ?? 'normal' });
       await face.load();
-      if (asked !== fontsAsked) return;
+      if (asked !== slot.asked) return;
       document.fonts.add(face);
-      fontFaces.push(face);
+      slot.faces.push(face);
     } catch (e) {
       console.warn(`[kuraa] the theme's font ${file.file} was not loaded: ${(e as Error).message}`);
     }
@@ -218,9 +246,12 @@ function paint(): void {
   for (const name of set) root.style.removeProperty(name);
   set = [];
   const tokens = previewing ? allTokens(previewing.theme, previewing.scheme) : shown ? themeTokens(shown.theme, systemScheme()) : {};
-  // A document's font, where the person chose one (0274), over the theme's; not while a theme is edited, which shows its own.
-  const face = previewing ? null : chosenFace();
+  // A document's font, and its title's (step 8), where the person chose one (0274), over the theme's; not while a theme
+  // is edited, which shows its own.
+  const face = previewing ? null : chosenFace(ownThemes());
   if (face) tokens['--serif'] = face.stack;
+  const titleFace = previewing ? null : chosenFace(ownThemes(), 'title');
+  if (titleFace) tokens['--title'] = titleFace.stack;
   for (const [name, value] of Object.entries(tokens)) {
     root.style.setProperty(name, value);
     set.push(name);
@@ -242,16 +273,24 @@ export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: strin
   // A theme being edited (0212), as the page shows it, in the scheme being edited.
   const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
   const scheme = previewing?.scheme ?? systemScheme();
-  const face = previewing ? null : chosenFace();
-  return { scheme, tokens: { ...coloursOf(theme, scheme), ...DEFAULT_FONTS, ...(theme.fonts ?? {}), ...(face ? { serif: face.stack } : {}) } };
+  const face = previewing ? null : chosenFace(ownThemes());
+  const titleFace = previewing ? null : chosenFace(ownThemes(), 'title');
+  const fonts = { ...DEFAULT_FONTS, ...(theme.fonts ?? {}), ...(face ? { serif: face.stack } : {}) };
+  // The title's, the text's where neither the theme nor the person names one: a list, never the page's var().
+  fonts.title = titleFace?.stack ?? theme.fonts?.title ?? fonts.serif;
+  return { scheme, tokens: { ...coloursOf(theme, scheme), ...fonts } };
 }
 
-/** A document's font chosen (0274; null: the theme's), kept in this browser and shown at once. */
-export function chooseFace(id: FaceId | null): void {
-  keepFace(id);
+/** A document's font chosen (0274; null: the theme's), or its title's (step 8), kept in this browser and shown at once. */
+export function chooseFace(id: FaceId | null, role: FaceRole = 'text'): void {
+  keepFace(id, role);
   watch();
   paint();
+  void loadFaceFonts();
 }
+
+/** The fonts a document may be drawn in: Kuraa's, the system's serif, and those this person's own themes bring (0274, step 8). */
+export const documentFaces = (): Face[] => facesWith(ownThemes());
 
 /** Kuraa's own light theme, the same for everyone: what drawings kept for renders are drawn with. */
 export function keptTheme(): { scheme: 'light'; tokens: { [name: string]: string } } {
@@ -313,6 +352,8 @@ export function applyTheme(choice: ThemeChoice | null): void {
   paint();
   const now = shown;
   if (!previewing) void loadFonts(now?.theme ?? null, (n) => fontSource(now!.from, now!.id, n));
+  // A document's font of one's own, loaded again, as one's own themes may have changed with the theme chosen.
+  void loadFaceFonts();
 }
 
 /**

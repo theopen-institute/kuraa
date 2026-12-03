@@ -308,6 +308,40 @@ test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the 
   await expect(prose.locator('p', { hasText: 'The tide came in' })).toHaveText('The tide came in slowly, one after another; see the almanac or run tide. More.');
 });
 
+test('a title font (0274, step 8): a document’s title and headings in a face of their own, chosen in Settings › You; the text’s where none is', async ({ page }) => {
+  await openDocument(page, 'title-font', `---\ntitle: Tides\n---\n\n## The year 1888\n\n${ENGLISH}\n`);
+  const prose = page.getByTestId('editor');
+  await expect(prose.locator('h2')).toHaveText('The year 1888');
+  const fonts = () => prose.evaluate((e) => {
+    const family = (sel: string) => getComputedStyle(e.querySelector(sel)!).fontFamily.replace(/["']/g, '');
+    return { title: family('.doc-title'), heading: family('h2'), text: family('p:not(.doc-title)') };
+  });
+  // As it starts: all in the text's face.
+  let now = await fonts();
+  expect(now.heading).toBe(now.text);
+  expect(now.title).toBe(now.text);
+
+  // A title font chosen: the title and headings in it, the text as it was.
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('title-settings-face').getByTestId('title-face-inter').check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+  await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
+  now = await fonts();
+  expect(now.title).toBe(now.heading);
+  expect(now.text).toMatch(/^Kuraa Face Plex Mono, /);
+
+  // The text's font changed: the headings stay in the title's; the title's let go, they follow the text again.
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('settings-face').getByTestId('face-literata').check();
+  await expect.poll(async () => (await fonts()).text).toMatch(/^Kuraa Face Literata, /);
+  expect((await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
+  await page.getByTestId('title-settings-face').getByTestId('title-face-theme').check();
+  await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Literata, /);
+});
+
 async function chooseSmart(page: Page, on: boolean): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();

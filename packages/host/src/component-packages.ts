@@ -21,7 +21,7 @@ import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
-import { FONT_FILE_LIMITS, isWoff2, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { FONT_FILE_LIMITS, isFontFile, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { LANGUAGE_API_MINOR, LANGUAGE_API_VERSION, LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
 import { BLOCK_API_MINOR, BLOCK_API_VERSION, FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
@@ -327,7 +327,7 @@ async function themeFile(spec: string, dir: string, path: string): Promise<{ the
     } catch (e) {
       throw new Error(`The component ${spec}: its theme's font ${f.file} could not be read: ${(e as Error).message}`, { cause: e });
     }
-    if (!isWoff2(bytes)) throw new Error(`The component ${spec}: its theme's font ${f.file} is not a WOFF2 font.`);
+    if (!isFontFile(bytes)) throw new Error(`The component ${spec}: its theme's font ${f.file} is not a WOFF2, TTF or OTF font.`);
     if (bytes.byteLength > FONT_FILE_LIMITS.bytes) throw new Error(`The component ${spec}: its theme's font ${f.file} is larger than a theme's font may be (${FONT_FILE_LIMITS.bytes / 1e6} MB).`);
     total += bytes.byteLength;
     if (total > FONT_FILE_LIMITS.total) throw new Error(`The component ${spec}: its theme's fonts are larger together than a theme's may be (${FONT_FILE_LIMITS.total / 1e6} MB).`);

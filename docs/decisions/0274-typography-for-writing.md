@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 8 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice; eight more faces for writing and reading, in Settings › You and the theme editor).
+**Status: going ahead; steps 1 to 8 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice; eight more faces for writing and reading, in Settings › You and the theme editor; one's own fonts as TTF or OTF, and as a document's font; a title font for titles and headings).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -21,7 +21,10 @@ Then, told what iA asks (below): *"Go with Iosevka Etoile."* Then, having writte
 Plex family?"*: Plex Mono the default (section 1). Then: *"I would like to offer multiple fonts that can be chosen
 in the theme picker. Can you please select a diverse set that are all known for excellent typography and clarity,
 either for reading or writing?"*: offered eight, the owner took all eight, Plex Serif and Sans kept, chosen both in
-Settings › You and in the theme editor (section 1, *More faces*).
+Settings › You and in the theme editor (section 1, *More faces*). Asked *"Is it also possible to allow people to
+upload their own font sets?"*: it was (a theme's fonts, 0212); offered two more steps, *"yes, do both"* (*Fonts of
+one's own*). And: *"It should be possible to give document titles a different font than the bodies"*, its title and
+headings, chosen in both places (*A title font*).
 
 ## Why not iA Writer's fonts
 
@@ -125,8 +128,29 @@ License 1.1. The owner was offered eight and took all eight:
 - **The column holds** about 64 characters in each (section 2's test runs through all twelve), as the measure takes
   each face's own width.
 
-Fonts of one's own were already a theme's (0212, step 3): WOFF2 files added in the theme editor, kept in the browser,
-saved with the theme as a .zip.
+**Fonts of one's own** were already a theme's (0212, step 3): WOFF2 files added in the theme editor, kept in the
+browser, saved with the theme as a .zip. Two more:
+
+- **TrueType and OpenType too (theme 1.6)**: a theme's `fontFiles` may be `.ttf` or `.otf`, loaded as they are,
+  as a browser loads them, checked by their bytes (`fontFormat`: `wOF2`; `00 01 00 00` or `true`; `OTTO`), not their
+  names, as an `.otf` may hold TrueType outlines; a collection (`.ttc`) is refused, one font at a time. Not made into
+  WOFF2 as they are added: Google's encoder runs as WebAssembly, which the page's content security policy does not
+  allow (`script-src 'self'`; PDF.js is run without it too), and a font loads as well from its own format. The same
+  limits (2 MB a file), which a TTF reaches sooner. A host reads and serves them as it does WOFF2 (`font/ttf`,
+  `font/otf`). Contract 1.6: an older Kuraa refuses a theme that brings one.
+- **Your fonts, as a document's font**: Settings › You › Document font lists, under *Your fonts, from your themes*,
+  each family one's own themes bring, once (from the first theme that brings it), with the theme it is from; chosen,
+  its files are loaded from this browser whatever theme is shown, and the list loads them while it is open, so each
+  is shown in itself. Its fallback is the system's serif, or monospace where its theme names it for code alone. Its
+  theme removed, the font is no longer offered and the theme's is shown. A host's themes' fonts are not listed: they
+  are the theme's, chosen with it.
+
+**A title font**: a document's title and its headings (`h1` to `h6`) in a font of their own, the text's where none
+is named. A theme's `fonts.title` (theme 1.6; the page's own `--title: var(--serif)`, which follows the text
+whatever it is, a theme's or a person's; a theme may not write the `var()` itself); in the theme editor beside the
+others (*Its title and headings*, first *As a document's text*), any of Kuraa's faces or one it brings; and in
+Settings › You as **Title font**, the same list as Document font, over the theme's. Section 2's *headings in the
+text's face* stands as the default.
 
 **First built with Iosevka**, the owner's choice once iA's request was known (*"Go with Iosevka Etoile"*): Etoile, a
 quasi-proportional slab, the default; Aile and Iosevka beside it; cut from its release with fontTools into parts by
@@ -307,7 +331,8 @@ As built: a theme's choice, drawn by the page's CSS, as the owner asked, not a m
 5. **Fine detail.**
 6. **The Source view's markup.**
 7. **The rich view's marks, shown**, designed first.
-8. **More faces**, for writing and reading, in Settings › You and the theme editor.
+8. **More faces**, for writing and reading, in Settings › You and the theme editor; fonts of one's own (TTF and OTF,
+   Your fonts); a title font.
 
 The long document came with step 2 (`tests/e2e/fixtures/long-document.md`: decisions 0269 and 0254 as written, some
 7,400 words with their lists, links and code, each paragraph one line in its file as a writer types it, where the

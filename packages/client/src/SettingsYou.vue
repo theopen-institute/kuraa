@@ -111,6 +111,7 @@ defineExpose({ pending });
     <!-- A document's font (0274): one Kuraa bundles, or the theme's. -->
     <section v-show="!sub" class="settings-part">
       <FaceChooser />
+      <FaceChooser role="title" />
     </section>
     <!-- Smart punctuation (0274, step 4): on unless turned off, for this person in this browser. -->
     <section v-show="!sub" class="settings-part">

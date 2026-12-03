@@ -18,8 +18,8 @@ const PROSEMIRROR = ['prosemirror-model', 'prosemirror-state', 'prosemirror-tran
 let work: string;
 
 /** A package's folder as the repository has it installed (its real path, so its own dependencies resolve beside it). */
-function installed(name: string): string {
-  let dir = dirname(realpathSync(createRequire(join(ROOT, 'packages/feature-kit/package.json')).resolve(name)));
+function installed(name: string, from = 'feature-kit'): string {
+  let dir = dirname(realpathSync(createRequire(join(ROOT, 'packages', from, 'package.json')).resolve(name)));
   while (!existsSync(join(dir, 'package.json')) || (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string }).name !== name) dir = dirname(dir);
   return dir;
 }
@@ -41,6 +41,16 @@ beforeAll(() => {
     execFileSync('tar', ['-xzf', join(packs, tgz), '-C', to, '--strip-components=1']);
   }
   for (const name of PROSEMIRROR) symlinkSync(installed(name), join(modules, name), 'dir');
+  // And the contracts' own dependencies, as npm would install them with the contracts (feature-kit's intl-messageformat,
+  // for its languages: 0269).
+  for (const kit of readdirSync(join(modules, '@kuraa'))) {
+    const pkg = JSON.parse(readFileSync(join(modules, '@kuraa', kit, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
+    for (const name of Object.keys(pkg.dependencies ?? {})) {
+      if (name.startsWith('@kuraa/') || existsSync(join(modules, name))) continue;
+      mkdirSync(dirname(join(modules, name)), { recursive: true });
+      symlinkSync(installed(name, kit), join(modules, name), 'dir');
+    }
+  }
   // The example feature's sources, as they are in the repository, and the one file its author adds: what the host loads.
   const src = join(work, 'src');
   mkdirSync(src);

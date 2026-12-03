@@ -298,8 +298,9 @@ test('a document added under filters takes what they set; a default stands as a 
   for (const key of ['status', 'done', 'tags', 'note']) expect(await width(`set-head:${key}`), key).toBeLessThan(Math.min(160, title / 3));
 
   // A choice's options offered as it is typed: the one the arrows go to taken by Enter, and kept (no longer doing, so
-  // no longer shown). WebKit's alone: Chromium's options are a popup of its own, which Playwright's keys never reach.
-  if (browserName !== 'webkit') return;
+  // no longer shown). A Mac's WebKit alone (the desktop app's): Chromium's options are a popup of its own, which
+  // Playwright's keys never reach, and so are Linux's WebKit's (WebKitGTK, where CI runs WebKit).
+  if (browserName !== 'webkit' || process.platform !== 'darwin') return;
   const status = page.getByTestId(`set-field:${folder}/milk.md:status`);
   await status.fill('t');
   await status.press('ArrowDown');

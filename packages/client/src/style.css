@@ -1287,6 +1287,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* The page's scale (0196, step 13; scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
    --ui-text for the interface's text, --radius for its corners, --density for its inner spacing. */
 :root {
+  --fs-9: calc(9px * var(--ui-text));
   --fs-10_5: calc(10.5px * var(--ui-text));
   --fs-11: calc(11px * var(--ui-text));
   --fs-11_5: calc(11.5px * var(--ui-text));
@@ -1352,5 +1353,5 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .device-note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); font-size: var(--fs-12_5); color: var(--muted); }
 .device-note strong { color: var(--text); font-weight: 500; }
 .device-badge { padding: 0 var(--sp-6); border: 1px solid var(--accent, var(--border)); border-radius: var(--r-6); color: var(--accent, var(--text)); font-size: var(--fs-12); }
-.device-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: var(--sp-4); border: 1px solid var(--border); border-radius: 3px; vertical-align: -0.1em; }
+.device-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-3); vertical-align: -0.1em; }
 .device-note .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

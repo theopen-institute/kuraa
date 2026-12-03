@@ -38,6 +38,7 @@ import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
+import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -787,7 +788,7 @@ function shownTabs(group: string): ShownTab[] {
   return (layout.value.groups[group]?.tabs ?? []).map((t) => {
     if (t.kind === 'file') {
       const draft = drafts.value.has(t.path);
-      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path) };
+      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path) };
     }
     if (t.kind === 'page') {
       // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.

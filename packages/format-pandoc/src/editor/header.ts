@@ -12,6 +12,7 @@ import { DELIBERATE_EDIT, type EditorContext, type HeaderField, type HeaderSpec 
 import type { Node as PMNode, NodeType, Schema } from 'prosemirror-model';
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view';
+import { untitledName } from '@kuraa/kernel';
 import { titleOfHeader, withTitle } from '../title.js';
 
 const HEADER_NODE = 'front_matter';
@@ -100,8 +101,13 @@ export function headerSpec(extra: HeaderField[] = []): HeaderSpec {
   return { node: HEADER_NODE, fields: [...pandocHeaderFields.filter((f) => !keys.has(f.key)), ...extra], required: ['title'] };
 }
 
-/** What the title says while empty. */
-const TITLE_PLACEHOLDER = 'Title';
+/** What the title is called: its placeholder too, where the document's name says nothing of when it was made. */
+const TITLE_NAME = 'Title';
+/**
+ * What the title says while empty: when the document was made, for one New file made (0270: its name says so, until
+ * the title names it); else 'Title'.
+ */
+const placeholderFor = (path: string | undefined) => (path && untitledName(path)) || TITLE_NAME;
 
 /**
  * Write a title typed in the page to the header's `title` field: only the
@@ -167,18 +173,19 @@ function toText(view: EditorView, type: NodeType): void {
  * (or the header is not a list of fields). It is not part of ProseMirror's
  * document: typing in it goes to the header through writeTitle.
  */
-function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial: string | null) {
+function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial: string | null, placeholder: string) {
   const dom = document.createElement('div');
   dom.className = 'doc-title-block';
   dom.contentEditable = 'false';
   const h1 = document.createElement('h1');
   h1.className = 'doc-title';
-  h1.dataset.placeholder = TITLE_PLACEHOLDER;
+  h1.dataset.placeholder = placeholder;
   h1.textContent = initial ?? '';
   h1.contentEditable = editable ? 'true' : 'false';
   h1.spellcheck = true;
   h1.setAttribute('role', 'textbox');
-  h1.setAttribute('aria-label', TITLE_PLACEHOLDER);
+  h1.setAttribute('aria-label', TITLE_NAME);
+  if (placeholder !== TITLE_NAME) h1.setAttribute('aria-placeholder', placeholder);
   dom.append(h1);
   if (!editable) return { dom, h1 };
 
@@ -220,7 +227,7 @@ function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial
 }
 
 /** The header block, drawn as its title heading. */
-function headerView(type: NodeType, editable: boolean): NodeViewConstructor {
+function headerView(type: NodeType, editable: boolean, path: string | undefined): NodeViewConstructor {
   return (node, view) => {
     let yaml = node.textContent;
     const fields = () => {
@@ -231,7 +238,7 @@ function headerView(type: NodeType, editable: boolean): NodeViewConstructor {
         return false;
       }
     };
-    const { dom, h1 } = titleBlock(view, type, editable && fields(), titleOfHeader(yaml));
+    const { dom, h1 } = titleBlock(view, type, editable && fields(), titleOfHeader(yaml), placeholderFor(path));
     return {
       dom,
       update(next) {
@@ -257,13 +264,13 @@ const titleKey = new PluginKey('doc-title');
  * paragraph up (Ctrl+↑, ⌥↑) from the first block, going to the start of the text,
  * not into the title.
  */
-function titlePlugin(type: NodeType): Plugin {
+function titlePlugin(type: NodeType, path: string | undefined): Plugin {
   return new Plugin({
     key: titleKey,
     props: {
       decorations(state) {
         if (state.doc.firstChild?.type === type) return null;
-        const widget = Decoration.widget(0, (view) => titleBlock(view, type, true, null).dom, { side: -1, key: 'doc-title', stopEvent: () => true, ignoreSelection: true });
+        const widget = Decoration.widget(0, (view) => titleBlock(view, type, true, null, placeholderFor(path)).dom, { side: -1, key: 'doc-title', stopEvent: () => true, ignoreSelection: true });
         return DecorationSet.create(state.doc, [widget]);
       },
       handleKeyDown(view, e) {
@@ -342,7 +349,7 @@ export function headerBehaviour(schema: Schema, ctx: EditorContext): { plugins: 
   const type = schema.nodes[HEADER_NODE];
   if (!type) return { plugins: [], nodeViews: {} };
   return {
-    plugins: ctx.readOnly ? [] : [headerGuard(type, ctx), titlePlugin(type)],
-    nodeViews: { [HEADER_NODE]: headerView(type, !ctx.readOnly) },
+    plugins: ctx.readOnly ? [] : [headerGuard(type, ctx), titlePlugin(type, ctx.path)],
+    nodeViews: { [HEADER_NODE]: headerView(type, !ctx.readOnly, ctx.path) },
   };
 }

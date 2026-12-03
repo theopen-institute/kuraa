@@ -1240,7 +1240,55 @@ export const S = {
     title: 'This document: its views and versions, writing in it, its code, and its settings',
   },
 
-  /** The Settings window's four sections (decision 0064): what each is, and who it applies to. */
+  /** Settings › Acknowledgments (0267): what each project does in Kuraa (acknowledgments.ts names, links and licenses them). */
+  acknowledgments: {
+    groups: {
+      editing: 'Writing and editing',
+      together: 'Working together, and keeping versions',
+      documents: 'Documents, search and reading aloud',
+      platform: 'Where Kuraa runs',
+      programs: 'Programs Kuraa works with',
+    },
+    /** Beneath a group's heading, where it needs one. */
+    groupNote: {
+      programs: 'Not part of the app: each is used where it is installed, on the computer running the host. Some can be installed from Components.',
+    } as { [group: string]: string },
+    about: {
+      vue: 'The app’s interface: every window, list and form.',
+      reka: 'Menus, popovers and other controls that work from the keyboard and with a screen reader.',
+      prosemirror: 'The document editor: the text, its structure and its marks.',
+      codemirror: 'Editing code and plain text, highlighted by its Lezer parsers.',
+      dragAndDrop: 'Dragging files, cards and outline items into place.',
+      mermaid: 'Diagrams drawn from text in a document.',
+      pdfjs: 'Showing PDFs.',
+      pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
+      yjs: 'Edits by several people at once, merged without conflicts; y-prosemirror brings them into the editor.',
+      hocuspocus: 'Carrying those edits between the app and its host.',
+      libgit2: 'Every version of every file, kept as git history, through es-git (MIT).',
+      hyperswarm: 'Your devices and the people you work with finding each other and connecting directly, peer to peer.',
+      libsodium: 'The encryption of those connections.',
+      opaque: 'Pairing two computers by a short code of words, which cannot be guessed from what passes between them.',
+      webauthn: 'Signing in to a server with a passkey.',
+      pandoc: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.',
+      typst: 'Typesetting PDFs and their previews, through typst.ts.',
+      unified: 'Reading Markdown.',
+      minisearch: 'Searching a workspace.',
+      franc: 'Telling which language a text is in, so that search suits it.',
+      kokoro: 'The voice that reads aloud on your own computer, run by ONNX Runtime (MIT), with misaki (Apache-2.0) for pronunciation.',
+      tauri: 'The desktop app, around the system’s own web view.',
+      node: 'Running the host, on a computer or a server.',
+      bare: 'Running the host on a phone.',
+      git: 'The git program, used beside libgit2 where it is installed.',
+      r: 'Running the R code in a document.',
+      tinytex: 'LaTeX, for PDFs made through it.',
+      libreoffice: 'Opening and saving Office documents: Word, Excel and PowerPoint files, and their open formats.',
+      podman: 'Running code in a container, apart from the rest of the computer.',
+    },
+    /** A project's licence, beside its name: what it is, said to a screen reader and on pointing at it. */
+    licence: 'Licence',
+  },
+
+  /** The Settings window's sections (decision 0064): what each is, and who it applies to. */
   sections: {
     label: 'Settings',
     you: 'You',
@@ -1273,6 +1321,11 @@ export const S = {
     /** Beneath Components in the list: how many are available at the highest level you switch them at (0095). */
     componentsAvailable: (n: number, level: 'host' | 'workspace' | 'you') =>
       `${n} available · ${level === 'host' ? 'This computer' : level === 'workspace' ? 'Workspace' : 'You'}`,
+    /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
+    acknowledgments: 'Acknowledgments',
+    acknowledgmentsAbout: 'Open source',
+    acknowledgmentsScope: 'Kuraa is built on the work of these open-source projects, with thanks to everyone who makes them.',
+    acknowledgmentsHelp: 'The larger projects only, by what each does in Kuraa. Each is used under the licence named beside it; its link says more. Many smaller libraries are used too.',
     engines: 'Languages',
   },
 

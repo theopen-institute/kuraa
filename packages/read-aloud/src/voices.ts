@@ -4,7 +4,9 @@
 //   with its marks, so that speed is the player's and a click jumps within it at once.
 // - The browser's own (Web Speech), where there is no shell: spoken live, its words told as they come. In the
 //   desktop app's WebKit it sees only the lesser voices (the spike), so it is used only where nothing better is.
-import type { SpokenPassage, SystemSpeech } from '@kuraa/feature-kit/client';
+// - The host's (step 2: Kokoro, on this computer), through the reader's host half: rendered there, played here as
+//   the system's are; listed first.
+import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
 
 export interface Voice {
   /** `system:<id>` or `browser:<name>`: one id space for both. */
@@ -13,6 +15,8 @@ export interface Voice {
   /** BCP 47. */
   language: string;
   quality: 'default' | 'enhanced' | 'premium';
+  /** Where it comes from, where that is not the system ('Kokoro'). */
+  from?: string;
 }
 
 /** Told as a passage is said: the word being said (a range of the passage given), and when it is done. */
@@ -74,7 +78,14 @@ function wav(passage: SpokenPassage): Blob {
 /** Passages rendered, kept a while by voice and text, so that a passage said again (a step back) costs nothing. */
 const KEEP = 12;
 
-export function systemSource(speech: SystemSpeech): VoiceSource {
+/** The system's voices, rendered by the shell. */
+export const systemSource = (speech: SystemSpeech): VoiceSource => renderedSource('system', speech);
+
+/**
+ * Voices that give a passage's audio and marks whole (the system's through the shell, the host's), played here:
+ * each voice's id `<prefix>:<its own>`.
+ */
+export function renderedSource(prefix: string, speech: SystemSpeech): VoiceSource {
   const clips = new Map<string, Promise<Clip>>();
   const clip = (voice: Voice, text: string): Promise<Clip> => {
     const key = `${voice.id}\n${text}`;
@@ -84,7 +95,7 @@ export function systemSource(speech: SystemSpeech): VoiceSource {
       clips.set(key, c);
       return c;
     }
-    c = speech.speak(voice.id.slice('system:'.length), text).then((p) => ({ url: URL.createObjectURL(wav(p)), marks: p.marks.filter((m) => m.kind === 'word') }));
+    c = speech.speak(voice.id.slice(prefix.length + 1), text).then((p) => ({ url: URL.createObjectURL(wav(p)), marks: p.marks.filter((m) => m.kind === 'word') }));
     c.catch(() => clips.delete(key));
     clips.set(key, c);
     while (clips.size > KEEP) {
@@ -95,7 +106,7 @@ export function systemSource(speech: SystemSpeech): VoiceSource {
     return c;
   };
   return {
-    voices: async () => (await speech.voices()).map((v) => ({ id: `system:${v.id}`, name: v.name, language: v.language, quality: v.quality })),
+    voices: async () => (await speech.voices()).map((v) => ({ id: `${prefix}:${v.id}`, name: v.name, language: v.language, quality: v.quality, ...('from' in v && typeof v.from === 'string' ? { from: v.from } : {}) })),
     prepare: (voice, text) => void clip(voice, text).catch(() => undefined),
     say(voice, text, from, rate, listener) {
       const audio = new Audio();
@@ -268,6 +279,57 @@ export function browserSource(): VoiceSource | null {
         },
         seek: () => false,
       };
+    },
+  };
+}
+
+// ——— Several at once ———
+
+/** Sources side by side, each voice said by the one whose prefix its id has; the first's voices listed first. */
+export function mixedSource(parts: { prefix: string; source: VoiceSource }[]): VoiceSource {
+  const of = (voice: Voice) => parts.find((p) => voice.id.startsWith(`${p.prefix}:`))?.source ?? parts[parts.length - 1]!.source;
+  return {
+    voices: async () => (await Promise.all(parts.map((p) => p.source.voices().catch(() => [] as Voice[])))).flat(),
+    prepare: (voice, text) => of(voice).prepare(voice, text),
+    say: (voice, text, from, rate, listener) => of(voice).say(voice, text, from, rate, listener),
+  };
+}
+
+// ——— The host's (0254: Kokoro, on this computer) ———
+
+/** A voice source of the host's, as the reader shows it (run-kit's VoiceSourceState). */
+export interface HostVoiceSource {
+  id: string;
+  label: string;
+  description: string;
+  sendsTo?: string;
+  /** The languages its voices speak (BCP 47). */
+  languages: string[];
+  ready: boolean;
+  unusable: string | null;
+  download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;
+}
+
+/** How the page asks the reader's host half: its feature's requests. */
+export type HostRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<unknown>;
+
+/** What the host's voices are, as it says: its sources as they stand, and the voices ready. */
+export async function hostVoices(request: HostRequest): Promise<{ sources: HostVoiceSource[]; voices: (SystemVoice & { source: string })[] }> {
+  const r = (await request('GET', 'voices')) as { sources?: HostVoiceSource[]; voices?: (SystemVoice & { source: string })[] } | null;
+  return { sources: r?.sources ?? [], voices: r?.voices ?? [] };
+}
+
+/** The host's voices, as the shell's are: each `<source>:<voice>`, said whole by the host and played here. */
+export function hostSpeech(request: HostRequest): SystemSpeech {
+  return {
+    voices: async () => {
+      const { sources, voices } = await hostVoices(request);
+      const label = new Map(sources.map((s) => [s.id, s.label]));
+      return voices.map((v) => ({ id: `${v.source}:${v.id}`, name: v.name, language: v.language, quality: v.quality, from: label.get(v.source) ?? v.source }));
+    },
+    speak: async (voice, text) => {
+      const i = voice.indexOf(':');
+      return (await request('POST', 'say', { source: voice.slice(0, i), voice: voice.slice(i + 1), text })) as SpokenPassage;
     },
   };
 }

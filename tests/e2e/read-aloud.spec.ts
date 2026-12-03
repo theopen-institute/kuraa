@@ -241,3 +241,84 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
   await expect(player).toBeHidden();
   await expect(page.getByTestId('pdf-mark:read-aloud:word')).toHaveCount(0);
 });
+
+/**
+ * The reader's host half stood in for (its routes: `voices`, `fetch`, `say`), as a person's own host with Kokoro
+ * answers them: Kokoro not yet on this computer, then downloading, then ready with one voice; each passage said as a
+ * quiet tone, `per` seconds a word, a mark at each. (The routes themselves: voices-routes.test.ts; Kokoro itself:
+ * packages/voice-kokoro's test, with its model.)
+ */
+async function fakeHostVoices(page: Page, per = 0.2) {
+  const state = { phase: 'absent' as 'absent' | 'downloading' | 'ready', polls: 0, said: [] as { voice: string; text: string }[] };
+  const kokoro = () => ({
+    id: 'kokoro',
+    label: 'Kokoro',
+    description: 'Natural voices that read aloud on this computer: nothing is sent away.',
+    languages: ['en-US', 'en-GB'],
+    ready: state.phase === 'ready',
+    unusable: null,
+    download: { bytes: state.phase === 'ready' ? 0 : 199_877_870, state: state.phase, ...(state.phase === 'downloading' ? { progress: 'Downloading Kokoro: 50 MB of 200 MB' } : {}) },
+  });
+  await page.route('**/api/features/read-aloud/voices', async (route) => {
+    // Downloading for a few asks, then there.
+    if (state.phase === 'downloading' && ++state.polls > 3) state.phase = 'ready';
+    const voices = state.phase === 'ready' ? [{ id: 'af_heart', name: 'Heart', language: 'en-US', quality: 'premium', source: 'kokoro' }] : [];
+    await route.fulfill({ json: { sources: [kokoro()], voices } });
+  });
+  await page.route('**/api/features/read-aloud/fetch', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ body: { source: 'kokoro' }, by: expect.anything() });
+    state.phase = 'downloading';
+    await route.fulfill({ status: 202, json: { ok: true } });
+  });
+  await page.route('**/api/features/read-aloud/say', async (route) => {
+    const { body } = route.request().postDataJSON() as { body: { source: string; voice: string; text: string } };
+    state.said.push({ voice: `${body.source}:${body.voice}`, text: body.text });
+    const rate = 24000;
+    const words = [...body.text.matchAll(/\S+/g)];
+    const pcm = Buffer.alloc(Math.round((words.length * per + 0.1) * rate) * 2);
+    for (let i = 0; i < pcm.length / 2; i++) pcm.writeInt16LE(Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 300), i * 2);
+    await route.fulfill({ json: { sampleRate: rate, audio: pcm.toString('base64'), marks: words.map((m, i) => ({ from: m.index, to: m.index! + m[0].length, at: i * per, kind: 'word' })) } });
+  });
+  return state;
+}
+
+test('Kokoro’s voices: offered in the player, downloaded there, then read with, each word marked at its time', async ({ page }) => {
+  const path = `runs/read-aloud-kokoro-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: 'First there was one sentence. Then another came after it and stayed a while longer than the first.\n\nA last paragraph, read to its end.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await fakeSpeech(page);
+  const host = await fakeHostVoices(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+
+  // Read with the browser's voice, Kokoro offered: what it is, and how much it would download.
+  await editor.locator('p', { hasText: 'First there was' }).click({ position: { x: 2, y: 4 } });
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect(player.getByTestId('read-aloud-voice')).toContainText('Stand-in');
+  const offer = player.getByTestId('read-aloud-fetch:kokoro');
+  await expect(offer).toHaveText('Kokoro voices: download (200 MB)');
+
+  // Downloaded from there: its progress, then its voice listed and chosen, the reading going on with it.
+  await offer.click();
+  await expect(player.getByTestId('read-aloud-fetching:kokoro')).toHaveText('Downloading Kokoro: 50 MB of 200 MB');
+  await expect(player.getByTestId('read-aloud-fetching:kokoro')).toBeHidden({ timeout: 10_000 });
+  await expect(offer).toBeHidden();
+  const voice = player.getByTestId('read-aloud-voice');
+  await expect(voice.locator('option:checked')).toHaveText('Heart · Kokoro · Premium · en-US');
+  await expect.poll(() => host.said.length).toBeGreaterThan(0);
+  expect(host.said[0]!.voice).toBe('kokoro:af_heart');
+  await expect.poll(() => marked(page), { timeout: 10_000 }).toContain('another');
+  // The next passage made ahead while one plays, and the last read to its end.
+  await expect.poll(() => host.said.map((s) => s.text), { timeout: 20_000 }).toContain('A last paragraph, read to its end.');
+  await expect.poll(() => marked(page), { timeout: 20_000 }).toContain('end.');
+  await expect(player).toBeHidden({ timeout: 15_000 });
+});

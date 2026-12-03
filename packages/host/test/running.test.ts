@@ -62,7 +62,7 @@ function setup(o: {
   const messages: RoomMessage[] = [];
   const runner = new Runner({
     root, stateDir: join(root, '.state'),
-    components: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map() },
+    components: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map() },
     options: { engines: ['fake'], ...o.options },
     broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs,

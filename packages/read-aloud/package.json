@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@kuraa/feature-kit": "workspace:*",
+    "@kuraa/run-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.5",

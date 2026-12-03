@@ -5,5 +5,7 @@ packages:
 allowBuilds:
   core-js: false
   esbuild: true
+  # Its script fetches only CUDA's libraries, for Linux; Kokoro (0254) runs on the CPU, from those in the package.
+  onnxruntime-node: false
 patchedDependencies:
   y-prosemirror@1.3.7: patches/y-prosemirror@1.3.7.patch

@@ -8,7 +8,7 @@ import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { FilePlaces, SystemSpeech } from '@kuraa/feature-kit/client';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText } from './text.js';
-import { browserSource, systemSource, type Saying, type Voice, type VoiceSource } from './voices.js';
+import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
 
 export type ReaderState = 'stopped' | 'starting' | 'playing' | 'paused';
@@ -20,6 +20,8 @@ export interface Shown {
   speed: number;
   /** Whether the page follows the reading (false once the person has scrolled away). */
   following: boolean;
+  /** The host's voice sources, as they stand (0254: Kokoro, which may be fetched first). */
+  host: HostVoiceSource[];
 }
 
 /** A stretch of what is read, in its own places (a document's positions, a file's text offsets). */
@@ -185,7 +187,11 @@ export class Reader {
   private word: Span | null = null;
   /** Each start a number: a start that waited (for voices, for a file's text) and was overtaken goes no further. */
   private starts = 0;
-  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true };
+  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, host: [] };
+  /** How the host's voices are asked for (the reader's host half), where there is a host. */
+  private host: HostRequest | null = null;
+  /** A source's fetch being followed, by its id. */
+  private readonly fetching = new Set<string>();
   private readonly listeners = new Set<(s: Shown) => void>();
   private unscroll: (() => void) | null = null;
   /** The page's language, where what is read says none: the browser's. */
@@ -195,10 +201,55 @@ export class Reader {
   /** Told when reading starts and stops. */
   onActive: (active: boolean) => void = () => undefined;
 
-  /** The voices this page reads with: the system's, where the shell offers them, else the browser's. */
-  use(speech: SystemSpeech | null): void {
-    this.source = speech ? systemSource(speech) : browserSource();
+  /**
+   * The voices this page reads with: the host's (Kokoro, once fetched), listed first; and the system's, where the
+   * shell offers them, else the browser's.
+   */
+  use(speech: SystemSpeech | null, host: HostRequest | null = null): void {
+    const own = speech ? systemSource(speech) : browserSource();
+    this.host = host;
+    const parts = [...(host ? [{ prefix: 'host', source: renderedSource('host', hostSpeech(host)) }] : []), ...(own ? [{ prefix: speech ? 'system' : 'browser', source: own }] : [])];
+    this.source = parts.length ? mixedSource(parts) : null;
     this.voiceList = null;
+    void this.refreshHost();
+  }
+
+  /** The host's voice sources, asked again: the player says whether one can be fetched, and how far it has come. */
+  async refreshHost(): Promise<HostVoiceSource[]> {
+    if (!this.host) return [];
+    const { sources } = await hostVoices(this.host).catch(() => ({ sources: [] as HostVoiceSource[] }));
+    this.set({ host: sources });
+    return sources;
+  }
+
+  /**
+   * Fetch what a host's voice source needs (Kokoro's model), following it to its end: then its voices are listed,
+   * and its best for the language read is the voice.
+   */
+  async fetchVoices(id: string): Promise<void> {
+    if (!this.host || this.fetching.has(id)) return;
+    this.fetching.add(id);
+    try {
+      await this.host('POST', 'fetch', { source: id });
+      for (;;) {
+        const s = (await this.refreshHost()).find((x) => x.id === id);
+        if (!s || s.download?.state !== 'downloading') {
+          if (s?.download?.error) this.onError(new Error(s.download.error));
+          if (!s?.ready) return;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 700));
+      }
+      this.voiceList = null;
+      const voices = await this.voices();
+      const best = pickVoice(voices.filter((v) => v.id.startsWith(`host:${id}:`)), this.lang(), {});
+      this.set({ voices });
+      if (best && best.language.toLowerCase().split('-')[0] === this.lang().toLowerCase().split('-')[0]) this.setVoice(best);
+    } catch (e) {
+      this.onError(e);
+    } finally {
+      this.fetching.delete(id);
+    }
   }
 
   /** The editor plugin that marks what is said and moves the reading to a word clicked. */

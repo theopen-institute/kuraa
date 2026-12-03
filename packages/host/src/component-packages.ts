@@ -130,7 +130,7 @@ const CONTRACTS: { [contract: string]: { major: number; minor: number; label: st
   style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
 };
 
-const RUN_KINDS = ['engines', 'environments', 'tools', 'syncs', 'renderers', 'references', 'devices'] as const;
+const RUN_KINDS = ['engines', 'environments', 'tools', 'syncs', 'renderers', 'references', 'devices', 'voices'] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -218,7 +218,7 @@ function idsOf(item: Record<string, unknown>): string[] {
 
 /** What each kind of run component's ids name, in words. */
 const RUN_KIND_NAMES: { [k in (typeof RUN_KINDS)[number]]: string } = {
-  engines: 'engine', environments: 'environment', tools: 'tool', syncs: 'sync', renderers: 'renderer', references: 'reference source', devices: 'device',
+  engines: 'engine', environments: 'environment', tools: 'tool', syncs: 'sync', renderers: 'renderer', references: 'reference source', devices: 'device', voices: 'voice source',
 };
 
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);

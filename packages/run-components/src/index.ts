@@ -16,6 +16,8 @@
 //                       paired with their own account (decision 0181)
 //   @kuraa/office       office documents (.docx, .odt) edited by LibreOffice's
 //                       own WebAssembly build, run in the host (decision 0219)
+//   @kuraa/voice-kokoro Kokoro, natural voices that read aloud on this computer,
+//                       its model downloaded on request (decision 0254)
 //
 // No environment that runs code on the host's computer itself ships; one can be
 // written against @kuraa/run-kit and loaded with --component (and, being
@@ -29,5 +31,6 @@ import syncGitComponent from '@kuraa/sync-git';
 import zoteroComponent from '@kuraa/references-zotero';
 import remarkableComponent from '@kuraa/device-remarkable';
 import officeComponent from '@kuraa/office/component';
+import kokoroComponent from '@kuraa/voice-kokoro';
 
-export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent, remarkableComponent, officeComponent];
+export const standardRunComponents: RunComponent[] = [rComponent, podmanComponent, pandocComponent, tinytexComponent, syncGitComponent, zoteroComponent, remarkableComponent, officeComponent, kokoroComponent];

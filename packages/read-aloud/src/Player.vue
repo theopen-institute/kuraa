@@ -18,7 +18,14 @@ const voices = computed(() => {
   const same = (l: string) => l.toLowerCase().split('-')[0] === base;
   return [...shown.value.voices].sort((a, b) => Number(same(b.language)) - Number(same(a.language)) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name));
 });
-const voiceLabel = (v: Shown['voices'][number]) => [v.name, S.quality[v.quality], v.language].filter(Boolean).join(' · ');
+const voiceLabel = (v: Shown['voices'][number]) => [v.name, v.from, S.quality[v.quality], v.language].filter(Boolean).join(' · ');
+/** The host's voices that could be fetched (Kokoro, not yet on this computer) and speak what is read, each offered. */
+const offers = computed(() => {
+  const base = (l: string) => l.toLowerCase().split('-')[0]!;
+  const here = base(reader.language());
+  return shown.value.host.filter((s) => !s.ready && !s.unusable && s.download && s.download.state !== 'ready' && s.languages.some((l) => base(l) === here));
+});
+const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
 
 /** ▶ and ⏸: what is being read, else the open document, else the file shown. */
 function toggle() {
@@ -69,6 +76,10 @@ function chooseSpeed(e: Event) {
         <option v-for="v in voices" :key="v.id" :value="v.id">{{ voiceLabel(v) }}</option>
       </select>
     </label>
+    <template v-for="s in offers" :key="s.id">
+      <span v-if="s.download!.state === 'downloading'" class="ra-note" :data-testid="`read-aloud-fetching:${s.id}`">{{ s.download!.progress ?? S.fetching(s.label) }}</span>
+      <button v-else type="button" class="ra-text" :title="s.description" :data-testid="`read-aloud-fetch:${s.id}`" @click="reader.fetchVoices(s.id)">{{ S.fetch(s.label, mb(s.download!.bytes)) }}</button>
+    </template>
     <button type="button" class="ra-button" :title="S.stop" :aria-label="S.stop" data-testid="read-aloud-stop" @click="reader.stop()">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
     </button>

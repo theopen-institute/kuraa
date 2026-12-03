@@ -4,6 +4,8 @@
 service's (`host.renders.bookContents`, `host.renders.render`, `host.renders.info`), given to Compile as
 it says it uses them (`uses: ['renders']`); features' marks are drawn from the features' runtime.*
 
+*Since [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md): what an order does not name comes first, not after; what is made in an arranged folder, or moved into one, is named at its start; New file no longer goes after the open file.*
+
 **Status: built.** Replaces [0090](0090-manuscripts-apart-from-folders.md), and the Quarto storage of
 [0088](0088-a-manuscript-is-a-quarto-book.md): there is no manuscript beside the file tree any more.
 Folders are arranged by hand in it, and any folder is compiled into one book.

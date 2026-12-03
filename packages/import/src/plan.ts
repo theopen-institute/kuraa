@@ -169,7 +169,7 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
       if (item.leftOut) leftOut.push(name);
     }
     // Its order: as it was.
-    if (here.length) out.files.push({ path: `${path}/.kuraa-order`, text: `# The order of this folder in Kuraa: one file or folder name per line; others follow, by name.\n${here.map((n) => `${n}\n`).join('')}` });
+    if (here.length) out.files.push({ path: `${path}/.kuraa-order`, text: `# The order of this folder in Kuraa: one file or folder name per line; others come first, by name.\n${here.map((n) => `${n}\n`).join('')}` });
     const compile = writeCompile({ ...emptyCompile(path), ...f.compile, folder: path, exclude: leftOut });
     if (compile) out.files.push({ path: `${path}/.kuraa-compile.yml`, text: compile });
     for (const o of f.own ?? []) {

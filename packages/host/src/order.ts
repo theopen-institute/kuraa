@@ -2,9 +2,11 @@
 // plain file in the folder, `.kuraa-order`, one name per line, read by anyone
 // and by any tool. It lives where what it orders lives, so it moves with its
 // folder, is read by those who read the folder (in the folder's space, 0069),
-// and goes when the folder goes. What it does not name comes after what it
-// does, as the views sort it; a name of nothing there is passed over, and left
-// out when it is next written.
+// and goes when the folder goes. What it does not name comes before what it
+// does, as the views sort it (0306); a name of nothing there is passed over,
+// and left out when it is next written. What is made in an arranged folder, or
+// moved into one, is named at its start at once (0306), so it stays where it
+// first showed.
 
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -15,7 +17,7 @@ import { NotAllowed } from './errors.js';
 // The file's name and how it is read are the contract's (0126), for components to read it as the core does.
 export { ORDER_FILE, orderedFolder, orderFileOf, parseOrder };
 
-const HEADER = '# The order of this folder in Kuraa: one file or folder name per line; others follow, by name.\n';
+const HEADER = '# The order of this folder in Kuraa: one file or folder name per line; others come first, by name.\n';
 
 /** An order file's text: null (no file) for no names. */
 export function formatOrder(names: readonly string[]): string | null {
@@ -29,7 +31,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
  * How the orders change when a file or folder is renamed or moved (`from` to
  * `to`), by folder: in its own folder, the new name where the old was; moved
  * to another, out of the old folder's order and, where the new folder has an
- * order, at its end. Only the folders whose order changes. A folder's own
+ * order, at its start (0306). Only the folders whose order changes. A folder's own
  * order file moves with it, so what is inside it needs nothing.
  */
 export function ordersAfterRename(orders: ReadonlyMap<string, readonly string[]>, from: string, to: string): Map<string, string[]> {
@@ -42,7 +44,7 @@ export function ordersAfterRename(orders: ReadonlyMap<string, readonly string[]>
   }
   if (was?.includes(nameOf(from))) out.set(fromDir, was.filter((n) => n !== nameOf(from)));
   const into = orders.get(toDir);
-  if (into && !into.includes(nameOf(to))) out.set(toDir, [...into, nameOf(to)]);
+  if (into && !into.includes(nameOf(to))) out.set(toDir, [nameOf(to), ...into]);
   return out;
 }
 
@@ -51,6 +53,55 @@ export function ordersAfterDelete(orders: ReadonlyMap<string, readonly string[]>
   const dir = folderOf(path);
   const was = orders.get(dir);
   return was?.includes(nameOf(path)) ? new Map([[dir, was.filter((n) => n !== nameOf(path))]]) : new Map();
+}
+
+/**
+ * How the orders change when files or folders are made (0306): each new thing
+ * named at the start of its folder's order, where that folder has one, the
+ * last made first; and a new folder it was made in (`isNewFolder`: an import's)
+ * likewise in the folder above, up to the first folder that was there before
+ * or is named already. What is not shown in the file tree is passed over: the
+ * app's own files (a name beginning with `.`, as a new folder's `.gitkeep`), and
+ * what `hidden` says is kept beside a document.
+ */
+export function ordersAfterCreate(
+  orders: ReadonlyMap<string, readonly string[]>,
+  paths: readonly string[],
+  o: { hidden?: (path: string) => boolean; isNewFolder?: (folder: string) => boolean } = {},
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const path of paths) {
+    if (o.hidden?.(path)) continue;
+    const parts = path.split('/');
+    if (parts.slice(0, -1).some((p) => p.startsWith('.'))) continue;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const name = parts[i]!;
+      // Above the thing made: only through folders made with it.
+      if (i < parts.length - 1 && !(o.isNewFolder?.(parts.slice(0, i + 1).join('/')) ?? false)) break;
+      if (name.startsWith('.')) continue;
+      const folder = parts.slice(0, i).join('/');
+      const was = out.get(folder) ?? orders.get(folder);
+      if (!was) continue;
+      if (was.includes(name)) break;
+      out.set(folder, [name, ...was]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Folders' orders after a change (a rename, a deletion, files made), written in
+ * a commit of their own. What was done is done: an order that cannot be
+ * written is said in the log, and what it should have named shown as the views
+ * show what an order does not name.
+ */
+export async function followOrders(host: OrderHost & { listFiles(): Promise<string[]>; log(message: string): void }, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string): Promise<void> {
+  try {
+    const next = change(await readOrders(host, (await host.listFiles()).filter((p) => orderedFolder(p) !== null)));
+    await writeOrders(host, next, message);
+  } catch (e) {
+    host.log(`could not update the order after a change: ${(e as Error).message}`);
+  }
 }
 
 /** What reading and writing orders needs of the host. */

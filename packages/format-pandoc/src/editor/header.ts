@@ -189,7 +189,22 @@ function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial
   h1.setAttribute('aria-label', TITLE_NAME);
   if (placeholder !== TITLE_NAME) h1.setAttribute('aria-placeholder', placeholder);
   dom.append(h1);
+  // Copied as plain text only: left to the browser, the clipboard holds the <h1> (and its computed styles), and
+  // pasted into the text it comes back as a heading.
+  const copyPlain = (e: ClipboardEvent) => {
+    const text = window.getSelection()?.toString() ?? '';
+    if (!text || !e.clipboardData) return false;
+    e.preventDefault();
+    e.clipboardData.clearData();
+    e.clipboardData.setData('text/plain', text);
+    return true;
+  };
+  h1.addEventListener('copy', copyPlain);
   if (!editable) return { dom, h1 };
+
+  h1.addEventListener('cut', (e) => {
+    if (copyPlain(e)) document.execCommand('delete');
+  });
 
   let composing = false;
   const write = () => {

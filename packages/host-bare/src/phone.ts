@@ -9,11 +9,15 @@
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
 //   KURAA_HOST_TOKEN   its access code (tests); else one of its own each time it starts
 //   KURAA_HOST_TIMINGS JSON: how soon its workspaces write and commit (HostTimings), for tests
+//   KURAA_PANDOC_WASM, KURAA_TYPST_WASM, KURAA_TYPST_FONTS  pandoc, Typst and its fonts, as the app carries them (0300)
+//   KURAA_RENDER_PAGE  1: renders' programs run in the render page (render.html) outside an app too (tests); in an
+//                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
+import pandocComponent from '@kuraa/render-pandoc';
 import { gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
 import { followMoved } from './folders.js';
 
@@ -101,10 +105,14 @@ async function main(): Promise<void> {
     staticDir: env.KURAA_WEB_DIR,
     // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
     withoutComponents: true,
+    // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
+    renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
     you: { dir: youDir(personFile()) },
     hosts: {
       features: standardFeatures,
       languages: standardLanguages,
+      // Of the run components that ship, the one a phone can use: Markdown rendered, and documents imported (0300).
+      run: { components: [pandocComponent] },
       ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
     },
     log: say,

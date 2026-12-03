@@ -4,7 +4,7 @@ How [0221](0221-a-host-on-phones.md)'s step 5 is done: rendering and importing o
 WebAssembly. Interprets step 5 and [0196](0196-components-from-elsewhere.md)'s renderers that run in either place;
 [0107](0107-rendering-without-podman.md) and [0113](0113-typst-sealed-in-webassembly.md) stand on computers and servers.
 
-**Status: steps 1 and 2 built.** The owner (2026-12-03) asked for exports and renders on the phone, and chose a sealed render
+**Status: built (steps 1 to 3).** The owner (2026-12-03) asked for exports and renders on the phone, and chose a sealed render
 page of the app's own rather than loosening the page's policy, and the app carrying pandoc, Typst and its fonts.
 
 ## What the phone showed
@@ -54,6 +54,20 @@ On the hub (`renderPage`), `RenderPage` is every workspace's `webAssembly`: one 
 taking over from the one before (whose jobs fail); a job that comes while no page is there waits a while for one (the
 app opening it again), then fails, saying the render page is not open.
 
+## The app carries them
+
+The iOS build puts pandoc.wasm, typst.ts and its fonts in the app (`render/`, as `scripts/fetch-render-tools.mjs
+--into` gathers them, each checked against its checksum, their licences with them): about 100 MB in the app, 35 MB of
+the download. The app names them to the host (`KURAA_PANDOC_WASM`, `KURAA_TYPST_WASM`, `KURAA_TYPST_FONTS`), so
+Settings › Components says they are there, and opens the render page beside the page, a point's size, out of sight and
+out of reach, not throttled for being unseen, and loaded again if iOS ends its web content process. It runs in WebKit's
+web content process, whose memory is not the app's.
+
+The phone's host loads render-pandoc, the one run component that ships it can use (Markdown rendered; Word,
+OpenDocument, RTF, EPUB and HTML imported), and its renders run in the render page always: Bare has neither
+WebAssembly on an iPhone nor WASI anywhere. Before the page has connected (the app opens it as the host starts), a
+render is told the programs the host serves it, and waits for it.
+
 A device whose place for WebAssembly lacks a program says so ("…needs Typst, which this device does not have"),
 offering no download: an iPhone app may not fetch code to run (0291).
 
@@ -63,7 +77,8 @@ offering no download: an iPhone app may not fetch code to run (0291).
 2. **The render page** (built): `render.html` and its worker, the hub's `renderPage` (`RenderPage`, the programs
    served), tested with a page made up for the test and with the page itself in Chromium and WebKit
    (`render-page.spec.ts`).
-3. **The app carries the programs:** pandoc.wasm, typst.ts and its fonts (about 100 MB, 35 MB compressed) in the iOS
-   app, the render page opened by the app at start, and the host saying they are there (Settings › Components).
+3. **The app carries the programs** (built): `apps/ios/build.mjs` gathers them, the app names them to the host and
+   opens the render page; the phone's host loads render-pandoc with `renderPage`. Tried under Bare on a Mac, the page
+   in WebKit: HTML, Word and a PDF.
 
 LibreOffice (Word documents with tracked changes, presentations) is not in these steps.

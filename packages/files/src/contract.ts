@@ -44,7 +44,7 @@ export const byShownName = (a: { path: string; title?: string | null }, b: { pat
 };
 
 /**
- * What is in a folder in the order shown (0093, 0305): where it has an order
+ * What is in a folder in the order shown (0093, 0306): where it has an order
  * (the names its `.kuraa-order` lists), what that does not name first, as it
  * comes (by name: folders first, then files by title): new there, made
  * elsewhere or not yet named; then what it names, as it names it.
@@ -58,7 +58,7 @@ export function inOrder<T extends { name: string }>(byName: readonly T[], order:
 }
 
 /**
- * A folder's children in the order shown (0093, 0270, 0273, 0305): drafts first (`drafts`: New file's, not yet
+ * A folder's children in the order shown (0093, 0270, 0273, 0306): drafts first (`drafts`: New file's, not yet
  * titled), the newest made first, above the folders too, so a new draft is at the top; then folders by name and the
  * other files (`files` sorted by `byShownName`). In an arranged folder, what its order does not name comes first so,
  * then what it names, as it names it; a draft its order names stays put.

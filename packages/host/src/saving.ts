@@ -102,7 +102,7 @@ export class Saving {
         if (making) {
           rec.draft = false;
           this.host.filesChanged([rec.path], { rooms: true });
-          // Named at the top of an arranged folder (0305), so it stays there when it is given a title. Not waited for:
+          // Named at the top of an arranged folder (0306), so it stays there when it is given a title. Not waited for:
           // this may be inside serial(), where the order's commit takes its turn after.
           void this.host.placeNew([rec.path]);
         }

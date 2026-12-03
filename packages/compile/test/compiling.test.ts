@@ -32,7 +32,7 @@ describe('a folder compiled through the contract (0126)', () => {
     const ctx = fakeContext(files, { 'novel/b.md': '---\ntitle: Boats\n---\n\nThe boats, typed a moment ago.\n' });
     const book = await compileFolder(ctx, 'novel', { title: 'The Coast' }, 'html');
     if (typeof book === 'string') throw new Error(book);
-    // What the order file does not name (the folder coast) first, then as it says (b.md, a.md) (0305). What is kept beside a document is not in it.
+    // What the order file does not name (the folder coast) first, then as it says (b.md, a.md) (0306). What is kept beside a document is not in it.
     const order = ['# coast', '## Cliffs', '# Boats', '# Arrival'].map((h) => book.text.indexOf(h));
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]!))).toBe(true);
     expect(book.text).toContain('typed a moment ago');

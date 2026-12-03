@@ -1,4 +1,4 @@
-# 0305 · What is new in an arranged folder goes at the top, and stays there
+# 0306 · What is new in an arranged folder goes at the top, and stays there
 
 **Status: built.** Revises [0093](0093-order-and-compile-over-folders.md) (where what a folder's order does not name is
 shown, where a move puts a thing, and New file after the open file) and [0273](0273-a-draft-said-as-people-say-when.md)

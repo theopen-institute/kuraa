@@ -23,7 +23,7 @@ describe('an order file', () => {
     expect(orderedFolder('novel/a.md')).toBeNull();
   });
 
-  it('follows a rename in place, a move out of one folder and to the start of another (0305), and a deletion', () => {
+  it('follows a rename in place, a move out of one folder and to the start of another (0306), and a deletion', () => {
     const orders = new Map([['novel', ['b.md', 'a.md']], ['drafts', ['x.md']], ['', ['novel', 'drafts']]]);
     expect(ordersAfterRename(orders, 'novel/a.md', 'novel/arrival.md')).toEqual(new Map([['novel', ['b.md', 'arrival.md']]]));
     expect(ordersAfterRename(orders, 'novel/a.md', 'drafts/a.md')).toEqual(new Map([['novel', ['b.md']], ['drafts', ['a.md', 'x.md']]]));
@@ -36,7 +36,7 @@ describe('an order file', () => {
   });
 });
 
-describe('what is made in an arranged folder (0305)', () => {
+describe('what is made in an arranged folder (0306)', () => {
   const orders = new Map([['novel', ['b.md', 'a.md']], ['', ['novel', 'loose.md']]]);
 
   it('is named at the start of its folder’s order, the last made first; in a folder arranged by name, nowhere', () => {
@@ -112,7 +112,7 @@ describe('orders on a host', () => {
     const rename = (from: string, to: string) => api('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to }) });
     expect((await rename('novel/a.md', 'novel/arrival.md')).status).toBe(200);
     expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['c.md', 'arrival.md', 'coast']);
-    // Moved to the top level: out of novel's, at the start of the top's (0305).
+    // Moved to the top level: out of novel's, at the start of the top's (0306).
     expect((await rename('novel/c.md', 'c.md')).status).toBe(200);
     expect(parseOrder(read('novel/.kuraa-order'))).toEqual(['arrival.md', 'coast']);
     expect(parseOrder(read('.kuraa-order'))).toEqual(['c.md', 'novel', 'loose.md']);
@@ -125,7 +125,7 @@ describe('orders on a host', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
 
-  it('names what is made in an arranged folder at its start, at once, and keeps it there when it is renamed (0305)', async () => {
+  it('names what is made in an arranged folder at its start, at once, and keeps it there when it is renamed (0306)', async () => {
     await order('novel', ['c.md', 'a.md']);
     const create = (path: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '' }) });
     expect((await create('novel/new.md')).status).toBe(201);

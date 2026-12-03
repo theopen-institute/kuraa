@@ -22,7 +22,7 @@ describe('a folder’s book', () => {
   it('is in the tree’s order: by name (folders first, then the untitled, then titles: 0270), or as arranged', () => {
     expect(documentsInOrder('novel', entries, new Map(), [])).toEqual(['novel/coast/beach.Rmd', 'novel/coast/cliffs.md', 'novel/research/sources.md', 'novel/notes.md', 'novel/a.md', 'novel/b.md']);
     const orders = new Map([['novel', ['b.md', 'coast', 'a.md']], ['novel/coast', ['cliffs.md']]]);
-    // What an order does not name first, by name; then what it names (0305).
+    // What an order does not name first, by name; then what it names (0306).
     expect(documentsInOrder('novel', entries, orders, [])).toEqual(['novel/research/sources.md', 'novel/notes.md', 'novel/b.md', 'novel/coast/beach.Rmd', 'novel/coast/cliffs.md', 'novel/a.md']);
   });
 

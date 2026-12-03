@@ -1295,7 +1295,7 @@ export class Host {
 
   /**
    * Things just made (files, or a folder) named at the start of their folders' orders, where those folders are
-   * arranged (0305), in a commit of its own: so a new thing stays where it first showed, at the top, when it is
+   * arranged (0306), in a commit of its own: so a new thing stays where it first showed, at the top, when it is
    * given a title or the folder is arranged again. Never throws; not inside serial() (it waits its turn there).
    */
   async placeNew(paths: readonly string[]): Promise<void> {

@@ -137,7 +137,7 @@ describe('Templates', () => {
     const r = await send('POST', 'save', { path: 'novel/one.md' });
     expect(r.body).toMatchObject({ path: 'Templates/one.md', folder: 'Templates' });
     expect(existsSync(join(dir, 'Templates/.kuraa-templates.yml'))).toBe(true);
-    // In the commit that saved it; the folder, arranged, names it first in a commit of its own after (0305).
+    // In the commit that saved it; the folder, arranged, names it first in a commit of its own after (0306).
     expect(git(dir, 'log', '-1', '--grep=as a template', '--name-only', '--format=').split('\n').sort()).toEqual(['Templates/.kuraa-templates.yml', 'Templates/one.md']);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Order after adding 2 files');
   });

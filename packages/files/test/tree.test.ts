@@ -17,7 +17,7 @@ describe('documents without a title (0270)', () => {
     const shown = (order: string[] | null) => buildTree(files, () => order).children.map((c) => c.name);
     expect(shown(null)).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'notes', 'alpha.md']);
     expect(shown(['alpha.md', 'notes'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'alpha.md', 'notes']);
-    // What the order does not name before what it names (0305).
+    // What the order does not name before what it names (0306).
     expect(shown(['alpha.md', 'untitled-20261203t0900z-aaaaa.md'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'notes', 'alpha.md', 'untitled-20261203t0900z-aaaaa.md']);
   });
 
@@ -155,7 +155,7 @@ describe('the file tree in an order of its own (0093)', () => {
   const file = (path: string, title?: string): TreeFile => ({ path, type: 'pandoc-markdown', title: title ?? null });
   const files = [file('b.md', 'Beta'), file('a.md', 'Alpha'), file('notes/x.md', 'X'), file('notes/w.md', 'W'), file('c.md', 'Gamma')];
 
-  it('shows what a folder’s order does not name first, by name; then what it names, as it names it, files and folders together (0305)', () => {
+  it('shows what a folder’s order does not name first, by name; then what it names, as it names it, files and folders together (0306)', () => {
     const orders = (f: string) => ({ '': ['c.md', 'notes', 'gone.md'], notes: ['x.md'] } as Record<string, string[]>)[f] ?? null;
     expect(visibleItems(buildTree(files, orders), new Set()).map((x) => x.path)).toEqual(['a.md', 'b.md', 'c.md', 'notes', 'notes/w.md', 'notes/x.md']);
   });

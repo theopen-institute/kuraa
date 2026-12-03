@@ -420,7 +420,7 @@ const fileRoutes: Route[] = [
       // Written whole and committed, or not left there (0136).
       return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
-    // At the top of an arranged folder, and kept there (0305).
+    // At the top of an arranged folder, and kept there (0306).
     await host.placeNew([path]);
     send(res, 201, { path, commit });
   }),
@@ -527,7 +527,7 @@ const fileRoutes: Route[] = [
       return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`, [], moves);
     });
     if (host.peers) await host.peers.moved(from, to, isFolder);
-    // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0305).
+    // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
     await followOrders(host, (orders) => ordersAfterRename(orders, from, to), `Order after renaming ${from}`);
     void host.features.emit('rename', { from, to, folder: isFolder });
     send(res, 200, { from, to, commit, ...(left.length ? { left } : {}) });

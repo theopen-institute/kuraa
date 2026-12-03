@@ -3,9 +3,9 @@
 // and by any tool. It lives where what it orders lives, so it moves with its
 // folder, is read by those who read the folder (in the folder's space, 0069),
 // and goes when the folder goes. What it does not name comes before what it
-// does, as the views sort it (0305); a name of nothing there is passed over,
+// does, as the views sort it (0306); a name of nothing there is passed over,
 // and left out when it is next written. What is made in an arranged folder, or
-// moved into one, is named at its start at once (0305), so it stays where it
+// moved into one, is named at its start at once (0306), so it stays where it
 // first showed.
 
 import { existsSync } from 'node:fs';
@@ -31,7 +31,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
  * How the orders change when a file or folder is renamed or moved (`from` to
  * `to`), by folder: in its own folder, the new name where the old was; moved
  * to another, out of the old folder's order and, where the new folder has an
- * order, at its start (0305). Only the folders whose order changes. A folder's own
+ * order, at its start (0306). Only the folders whose order changes. A folder's own
  * order file moves with it, so what is inside it needs nothing.
  */
 export function ordersAfterRename(orders: ReadonlyMap<string, readonly string[]>, from: string, to: string): Map<string, string[]> {
@@ -56,7 +56,7 @@ export function ordersAfterDelete(orders: ReadonlyMap<string, readonly string[]>
 }
 
 /**
- * How the orders change when files or folders are made (0305): each new thing
+ * How the orders change when files or folders are made (0306): each new thing
  * named at the start of its folder's order, where that folder has one, the
  * last made first; and a new folder it was made in (`isNewFolder`: an import's)
  * likewise in the folder above, up to the first folder that was there before

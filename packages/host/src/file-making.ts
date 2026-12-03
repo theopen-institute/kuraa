@@ -67,7 +67,7 @@ export class FileMaking {
       });
     });
     this.host.filesChanged(ready.map((f) => f.path), { rooms: true });
-    // At the top of an arranged folder (0305): an import's folder, files dropped or added.
+    // At the top of an arranged folder (0306): an import's folder, files dropped or added.
     await this.host.placeNew(ready.map((f) => f.path));
     return { created: ready.map((f) => f.path), skipped };
   }

@@ -289,7 +289,7 @@ test('the last row in a folder, dragged left of its indent, lands after the fold
   await expect.poll(orderOf(`${folder}/inner`)).toBe('x.md y.md z.md');
 });
 
-test('what is new in an arranged folder goes at its top and stays there, given a title or not (0305)', async ({ page }) => {
+test('what is new in an arranged folder goes at its top and stays there, given a title or not (0306)', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `new-top-${id}`;
   expect((await doc(`${folder}/a.md`, 'Arrival')).status).toBe(201);

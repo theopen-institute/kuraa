@@ -188,7 +188,7 @@ Any folder can be **arranged by hand**: drag a file or folder between two rows o
 shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is kept in a plain
 `.kuraa-order` file in the folder (one name per line), which moves with it. Anything new in an arranged
 folder (made, dropped, imported or moved there) goes at its top and stays there until you move it; whatever
-the order does not name is shown first, by name ([0305](docs/decisions/0305-whats-new-in-an-arranged-folder-goes-at-the-top.md)).
+the order does not name is shown first, by name ([0306](docs/decisions/0306-whats-new-in-an-arranged-folder-goes-at-the-top.md)).
 **Sort by name** on the folder's menu forgets the order. **Compile…** on any folder's
 menu makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder

@@ -1,6 +1,6 @@
 # 0273 · A draft said as people say when, and first in its folder
 
-*Since [0305](0305-whats-new-in-an-arranged-folder-goes-at-the-top.md): in an arranged folder everything its order does not name comes first, not drafts alone, and a draft is named there when its file is first written.*
+*Since [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md): in an arranged folder everything its order does not name comes first, not drafts alone, and a draft is named there when its file is first written.*
 
 **Status: built.** Revises [0270](0270-an-untitled-document-called-by-when-it-was-made.md): the words for when an
 untitled document was made, and where it stands in the sidebar.

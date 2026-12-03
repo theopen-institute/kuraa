@@ -333,7 +333,7 @@ function dropped(from: string, at: Landing) {
     const before = at.beside.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
     void ctx.place(from, folder, placeName(rest, name, before));
   } else if (ctx.order(folder)) {
-    // Onto an arranged folder: at its top, as anything new there is (0305).
+    // Onto an arranged folder: at its top, as anything new there is (0306).
     const rest = namesIn(folder).filter((n) => n !== name);
     void ctx.place(from, folder, placeName(rest, name, rest[0] ?? null));
   } else ctx.move(from, folder);

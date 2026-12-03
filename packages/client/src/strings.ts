@@ -1169,12 +1169,8 @@ export const S = {
     /** A run on another device of the workspace, waiting or under way there (0062). */
     queuedOn: (device: string) => `Queued on ${device}…`,
     runningOn: (device: string, secs: number) => `Running on ${device}… ${secs > 0 ? `${secs} s` : ''}`,
-    runAbove: 'Run above',
-    rebuildAbove: 'Rebuild above',
     codeChanged: 'code changed since',
     codeChangedTitle: 'The chunk has been edited since this output was produced',
-    upstreamTitle: (name: string, why: 'not-run' | 'changed' | 'incomplete') =>
-      `This output was produced before ${name} ${why === 'not-run' ? 'had run' : why === 'changed' ? 'was last edited' : 'had run in full'}, so it may not match the code above. Run the chunks above and this one again to bring it up to date.`,
     clear: 'Clear this output',
     noOutput: 'No output.',
     drawingTitle: 'Click to change what it draws',
@@ -1184,18 +1180,6 @@ export const S = {
     /** Where a run from another device of the workspace ran. */
     onDevice: (device: string) => `on ${device}`,
     rows: (shown: number, all: number, cols: number) => `${shown < all ? `${shown.toLocaleString()} of ` : ''}${count(all, 'row', 'rows')} · ${count(cols, 'column', 'columns')}`,
-    chunkLabel: (label: string) => `chunk “${label}”`,
-    chunkIndex: (n: number) => `chunk ${n}`,
-    behindChanged: (name: string) => `${name} changed since`,
-    behindNotRun: (name: string) => `ran without ${name}`,
-    behindIncomplete: (name: string) => `${name} had not run in full`,
-    rebuildFresh: (n: number) => `Nothing has run in this session yet: run ${n === 1 ? 'the chunk above' : `the ${n} chunks above`}, so this chunk has what they define.`,
-    rebuildWhy: (name: string, why: 'not-run' | 'changed' | 'incomplete', n: number) => {
-      const reason = why === 'not-run' ? `${name} has not run in this session`
-        : why === 'changed' ? `${name} has changed since it ran in this session`
-          : `${name} did not run in full`;
-      return `${reason[0]!.toUpperCase()}${reason.slice(1)}: run ${n === 1 ? 'it' : `it and the ${n - 1} below it`} again, so this chunk sees the code above as it now reads.`;
-    },
     language: 'language',
     editAtom: (what: string) => `Edit ${what}`,
     doubleClick: 'Double-click to edit',

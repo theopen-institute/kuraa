@@ -1,75 +1,15 @@
-// Out-of-date outputs and Rebuild above: whether code ran on the chunks above as
-// they now read, from what a session has run.
+// Chunks and their runs: the state the runner gives components to advise on (0320: whether code ran on the chunks
+// above as they now read is the code component's), which run is which chunk's, and outputs from other devices.
 import { describe, expect, it } from 'vitest';
 import { hashText } from '@kuraa/kernel';
 import type { RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/model';
-import { behind, describeBehind, latestStep } from '../src/upstream.js';
+import { addChunkAdvisor, adviseChunk } from '../src/code.js';
 import { ChunkRunner, describeRun, type Chunk } from '../src/runs.js';
 import type { HostApi, RunInfo } from '../src/api.js';
 
 const chunk = (index: number, code: string, label: string | null = null, engine = 'r'): Chunk =>
   ({ pos: index * 100, index, engine, label, header: engine, code, codeHash: hashText(code) });
 const step = (c: Chunk, complete = true): RunStep => ({ label: c.label, index: c.index, codeHash: c.codeHash, complete });
-
-describe('behind', () => {
-  const a = chunk(0, 'x <- 1', 'setup');
-  const b = chunk(1, 'y <- x + 1');
-  const c = chunk(2, 'z <- y * 2');
-
-  it('is null when every chunk above ran as it now reads', () => {
-    expect(behind([a, b], [step(a), step(b)])).toBeNull();
-    // Order among the steps, and runs of other chunks, do not matter.
-    expect(behind([a, b], [step(b), step(c), step(a)])).toBeNull();
-  });
-
-  it('finds the first chunk above that never ran, changed, or ran only in part', () => {
-    expect(behind([a, b], [step(b)])).toMatchObject({ chunk: a, why: 'not-run' });
-    expect(behind([a, b], [step(a), { ...step(b), codeHash: hashText('y <- 0') }])).toMatchObject({ chunk: b, why: 'changed' });
-    expect(behind([a, b], [step(a), step(b, false)])).toMatchObject({ chunk: b, why: 'incomplete' });
-  });
-
-  it('counts only the latest run of a chunk', () => {
-    const old = { ...step(b), codeHash: hashText('y <- 0') };
-    expect(behind([b], [step(b), old])).toMatchObject({ why: 'changed' });
-    expect(behind([b], [old, step(b)])).toBeNull();
-    expect(behind([b], [step(b), step(b, false)])).toMatchObject({ why: 'incomplete' });
-  });
-
-  it('matches labelled chunks by label, and others by place or code', () => {
-    // A chunk renamed: its old runs are another chunk's.
-    expect(behind([{ ...a, label: 'init' }], [step(a)])).toMatchObject({ why: 'not-run' });
-    // An unlabelled chunk moved down by one inserted above it is still found by its code.
-    expect(behind([{ ...b, index: 4 }], [step(b)])).toBeNull();
-  });
-
-  it('finds the same chunk as scanning the steps for each one', () => {
-    // An unlabelled chunk's latest step is the later of the last by place and the last by code.
-    let seed = 7;
-    const pick = (n: number) => (seed = (seed * 1103515245 + 12345) % 2 ** 31) % n;
-    const codes = ['a', 'b', 'c'].map(hashText);
-    const key = () => ({ label: pick(3) === 0 ? `l${pick(2)}` : null, index: pick(4), codeHash: codes[pick(3)]! });
-    for (let round = 0; round < 500; round++) {
-      const above = Array.from({ length: pick(5) }, key);
-      const steps: RunStep[] = Array.from({ length: pick(8) }, () => ({ ...key(), complete: pick(4) > 0 }));
-      let expected: { chunk: unknown; why: string } | null = null;
-      for (const chunk of above) {
-        const s = latestStep(chunk, steps);
-        const why = !s ? 'not-run' : s.codeHash !== chunk.codeHash ? 'changed' : !s.complete ? 'incomplete' : null;
-        if (why) {
-          expected = { chunk, why };
-          break;
-        }
-      }
-      expect(behind(above, steps)).toEqual(expected);
-    }
-  });
-
-  it('says why in a few words', () => {
-    expect(describeBehind({ chunk: a, why: 'changed' })).toBe('chunk “setup” changed since');
-    expect(describeBehind({ chunk: b, why: 'not-run' })).toBe('ran without chunk 2');
-    expect(describeBehind({ chunk: b, why: 'incomplete' })).toBe('chunk 2 had not run in full');
-  });
-});
 
 describe('ChunkRunner', () => {
   const info: RunInfo = { enabled: true, engines: [{ id: 'r', label: 'R', handles: ['r'], packages: false }], allowInstalls: false, environment: null } as RunInfo;
@@ -102,43 +42,44 @@ describe('ChunkRunner', () => {
   const b = chunk(1, 'y <- x + 1');
   const c = chunk(2, 'print(y)');
 
-  it('marks an output computed before a chunk above changed', () => {
+  it('says what its output ran after, and the chunks above its engine runs as they now read', () => {
     const { runner } = setup([a, b, c]);
     runner.receive({ type: 'run', run: record('r1', ref(c), 'done', [step(a), step(b)]) });
-    expect(runner.state(c.pos).upstream).toBeNull();
     const edited = { ...b, code: 'y <- x + 2', codeHash: hashText('y <- x + 2') };
     runner.setChunks([a, edited, c]);
-    expect(runner.state(c.pos)).toMatchObject({ stale: false, upstream: { chunk: { index: 1 }, why: 'changed' } });
-    // Outputs from before outputs were tracked: nothing to say.
+    expect(runner.chunkState(c.pos)).toEqual({ chunk: { ...ref(c), engine: 'r' }, above: [ref(a), ref(edited)], outputAfter: [step(a), step(b)], session: [] });
+    // Outputs from before outputs were tracked: nothing said of what they ran after.
     runner.receive({ type: 'run', run: record('r2', ref(edited), 'done') });
-    expect(runner.state(edited.pos).upstream).toBeNull();
+    expect(runner.chunkState(edited.pos)?.outputAfter).toBeNull();
   });
 
-  it('offers Rebuild above only when the session lacks a chunk above as it reads, from that chunk down', async () => {
+  it('says what the session will have run, runs queued counted, and runs the chunks above a component says to run first', async () => {
     const { runner, sent } = setup([a, b, c]);
-    // No session: everything above must run.
-    expect(runner.rebuild(c.pos)).toMatchObject({ fresh: true, chunks: [a, b] });
-    expect(runner.rebuild(a.pos)).toBeNull();
-
     runner.receive({ type: 'run-session', session: session([step(a), step(b)]) });
-    expect(runner.rebuild(c.pos)).toBeNull();
-
+    expect(runner.chunkState(c.pos)?.session).toEqual([step(a), step(b)]);
     const edited = { ...b, code: 'y <- x + 2', codeHash: hashText('y <- x + 2') };
     runner.setChunks([a, edited, c]);
-    expect(runner.rebuild(c.pos)).toMatchObject({ fresh: false, why: 'changed', chunks: [edited] });
-    expect(runner.rebuild(edited.pos)).toBeNull();
-
-    await runner.rebuildAbove(c.pos);
+    await runner.runFirst(c.pos, [1]);
     expect(sent).toEqual(['y <- x + 2']);
-    // Queued runs count: nothing more to offer while they wait.
-    expect(runner.rebuild(c.pos)).toBeNull();
+    // Queued runs count.
+    expect(runner.chunkState(c.pos)?.session).toEqual([step(a), step(b), step(edited)]);
   });
 
-  it('leaves chunks another engine runs out of it', () => {
+  it('leaves chunks another engine runs out of it, and the session out where it is another engine’s', () => {
     const py = chunk(1, 'z = 1', null, 'python');
     const { runner } = setup([a, py, c]);
-    runner.receive({ type: 'run-session', session: session([step(a)]) });
-    expect(runner.rebuild(c.pos)).toBeNull();
+    expect(runner.chunkState(c.pos)?.above).toEqual([ref(a)]);
+    runner.receive({ type: 'run-session', session: { ...session([step(a)]), engine: 'python' } });
+    expect(runner.chunkState(c.pos)?.session).toBeNull();
+  });
+
+  it('asks the components for advice, the first to give some', () => {
+    const { runner } = setup([a, b, c]);
+    expect(runner.advice(c.pos)).toBeNull();
+    const stops = [addChunkAdvisor(() => null), addChunkAdvisor((s) => ({ marker: { text: `${s.above.length} above`, title: '' } })), addChunkAdvisor(() => ({ marker: { text: 'later', title: '' } }))];
+    expect(runner.advice(c.pos)?.marker?.text).toBe('2 above');
+    for (const stop of stops) stop();
+    expect(adviseChunk(runner.chunkState(c.pos)!)).toBeNull();
   });
 });
 
@@ -171,7 +112,7 @@ describe('outputs from another device (0058)', () => {
     expect(runner.state(a.pos).pending).toMatchObject({ id: 'r1', device: 'bo-laptop' });
     expect(runner.busy).toBe(false);
     // Its session is another device's: this one's has still run nothing above.
-    expect(runner.rebuild(next.pos)).toMatchObject({ fresh: true, chunks: [a] });
+    expect(runner.chunkState(next.pos)?.session).toEqual([]);
     // A run of this device's own, waiting, is the one shown as under way.
     runner.receive({ type: 'run', run: { ...running, id: 'mine', device: undefined, queuedAt: '2026-11-22T09:00:00.000Z', state: 'queued' } });
     expect(runner.state(a.pos).pending?.id).toBe('mine');

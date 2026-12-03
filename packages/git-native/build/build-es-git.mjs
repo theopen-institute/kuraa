@@ -5,6 +5,8 @@
 //
 //   node packages/git-native/build/build-es-git.mjs [--target <rust triple>]
 //     → packages/git-native/native/es-git.<platform>-<arch>[-abi].node, and src/es-git.d.ts as it generates it
+//     and native/es-git.<platform>-<arch>.LICENSES.txt: the licences of es-git and of everything built into it
+//     (libgit2, OpenSSL, libssh2, zlib, the Rust crates), from what cargo says the build used
 //   … --target aarch64-apple-ios (and aarch64-apple-ios-sim), then --xcframework
 //     → native/ios/<target>/es-git.framework, then native/es-git.xcframework (needs Xcode)
 //
@@ -16,7 +18,8 @@
 //   node packages/git-native/build/build-es-git.mjs --make-patch <clone>
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
+import { licences } from './licences.mjs';
 import { argv, arch, env, exit, platform, stdout } from 'node:process';
 
 const HERE = import.meta.dirname;
@@ -30,7 +33,9 @@ const NATIVE = join(PKG, 'native');
 const IOS_MIN = '15.0';
 
 const say = (m) => stdout.write(`build-es-git: ${m}\n`);
-const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...o });
+// corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).
+const viaShell = (cmd) => (platform === 'win32' && cmd === 'corepack' ? { shell: true } : {});
+const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...viaShell(cmd), ...o });
 const read = (cmd, args, o = {}) => execFileSync(cmd, args, { encoding: 'utf8', ...o }).trim();
 const option = (name) => {
   const at = argv.indexOf(name);
@@ -65,6 +70,8 @@ const pinned = (() => {
     return false;
   }
 })();
+// Files as they are, not with Windows' line ends (a runner's git converts them): the patch is made against those.
+run('git', ['-C', SRC, 'config', 'core.autocrlf', 'false']);
 if (!pinned) run('git', ['-C', SRC, 'fetch', 'origin', esGit.commit]);
 run('git', ['-C', SRC, 'checkout', '--force', '--detach', esGit.commit]);
 // Left by a build before: the patch's new files, and es-git's generated loader and types.
@@ -74,7 +81,7 @@ run('git', ['-C', SRC, 'apply', '--whitespace=nowarn', PATCH]);
 // Rust as es-git's rust-toolchain.toml says, called directly: on a Mac with Apple silicon, rustup's own
 // launcher may be an Intel one, and what it starts then runs as Intel too, which the Command Line Tools'
 // linker cannot.
-const path = [env.PATH];
+const path = [env.PATH ?? env.Path];
 try {
   path.unshift(dirname(read('rustup', ['which', 'cargo'], { cwd: SRC })));
 } catch {
@@ -82,11 +89,14 @@ try {
 }
 const buildEnv = {
   ...env,
-  PATH: path.join(':'),
+  // (Windows names it Path; Node's env takes either name there, but a copy of it does not.)
+  PATH: path.join(delimiter),
   // A Mac's build stripped as Rust does by default is refused by dyld ("mis-aligned LINKEDIT string pool",
   // Xcode 27's tools): left unstripped.
   ...(platform === 'darwin' ? { CARGO_PROFILE_RELEASE_STRIP: 'false' } : {}),
 };
+// One PATH: on Windows the environment's own is Path, and a child given both takes either.
+for (const k of Object.keys(buildEnv)) if (k !== 'PATH' && k.toUpperCase() === 'PATH') delete buildEnv[k];
 
 const target = option('--target');
 if (target?.includes('-apple-ios')) {
@@ -99,7 +109,7 @@ if (target?.includes('-apple-ios')) {
   buildEnv[`CARGO_TARGET_${target.toUpperCase().replace(/-/g, '_')}_RUSTFLAGS`] = ['-C', 'link-arg=-Wl,-undefined,dynamic_lookup'].join(' ');
   // OpenSSL's build takes a `makedepend` it finds (XQuartz puts one in /opt/X11/bin), which fails on the iOS
   // compiler's flags: without one, it has the compiler say what each file depends on.
-  buildEnv.PATH = buildEnv.PATH.split(':').filter((d) => !/\/X11\b/.test(d)).join(':');
+  buildEnv.PATH = buildEnv.PATH.split(delimiter).filter((d) => !/\/X11\b/.test(d)).join(delimiter);
 }
 run('corepack', ['yarn', 'install', '--immutable'], { cwd: SRC, env: buildEnv });
 // For iOS, only the library (made a framework below): napi's own build knows no iOS names to copy it by, and the
@@ -149,6 +159,7 @@ if (target?.includes('-apple-ios')) {
     const host = f.slice('es-git.'.length, -'.node'.length).replace(/-(gnu|musl|msvc|eabihf)$/, '');
     mkdirSync(join(PKG, 'prebuilds', host), { recursive: true });
     copyFileSync(join(SRC, f), join(PKG, 'prebuilds', host, 'kuraa__git-native.node'));
+    writeFileSync(join(NATIVE, `es-git.${host}.LICENSES.txt`), licences(SRC, buildEnv, target));
   }
   say(`built ${built.join(', ')} → ${NATIVE}, and prebuilds/ for Bare`);
 }

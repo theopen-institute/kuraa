@@ -159,7 +159,7 @@ describe('components named by package', () => {
       writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/fake', kuraa: { id: 'acme.fake', theme: './theme.json' } }));
       writeFileSync(join(pkg, 'fake.woff2'), '<svg onload="alert(1)"/>');
       writeFileSync(join(pkg, 'theme.json'), theme('fake.woff2'));
-      await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font fake\.woff2 is not a WOFF2 font/);
+      await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font fake\.woff2 is not a WOFF2, TTF or OTF font/);
       writeFileSync(join(pkg, 'theme.json'), theme('gone.woff2'));
       await expect(loadComponents([pkg])).rejects.toThrow(/its theme's font gone\.woff2 could not be read/);
     } finally {
@@ -185,9 +185,12 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'acme.cloud', host: 3 }, null)).toMatch(/"host" is the path of a file/);
     // A theme alone: no code at all (0196, step 4).
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', contracts: { theme: '1.0' } }, null)).toBeNull();
-    // Written for sizes (0212, theme 1.1), font files (1.2) or factors (0196 step 13, 1.3); one for a theme format still to come is refused.
+    // Written for sizes (0212, theme 1.1), font files (1.2), factors (0196 step 13, 1.3), a column in characters (0274,
+    // 1.4), a document's marks shown (0274 step 7, 1.5) or TTF and OTF fonts (step 8, 1.6); one for a theme format still
+    // to come is refused.
     expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.1' } }, null)).toBeNull();
-    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.4' } }, null)).toMatch(/it needs a newer Kuraa/);
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.6' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.7' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '3.0', run: '2.0' } }, null)).toBeNull();
     // Built against the feature contract 2.x, before 0245's 3.0: refused.

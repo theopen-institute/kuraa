@@ -24,10 +24,12 @@ import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
 import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
+import FaceChooser from './FaceChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
+import { keepSmartPunctuation, smartPunctuationOn } from './smartPunctuation.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -50,6 +52,13 @@ function themeDone() {
   editing.value = null;
   chooserKey.value++;
 }
+/** Smart punctuation (0274), kept as it is changed. */
+const smart = ref(smartPunctuationOn());
+function setSmart(on: boolean) {
+  smart.value = on;
+  keepSmartPunctuation(on);
+}
+
 /** Your settings changed: those given (the host and access code, or your name, email and colour), the rest as they are. */
 const emit = defineEmits<{ saveSettings: [settings: Partial<Settings>] }>();
 
@@ -98,6 +107,22 @@ defineExpose({ pending });
       <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
       <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
+    </section>
+    <!-- A document's font (0274): one Kuraa bundles, or the theme's. -->
+    <section v-show="!sub" class="settings-part">
+      <FaceChooser />
+      <FaceChooser role="title" />
+    </section>
+    <!-- Smart punctuation (0274, step 4): on unless turned off, for this person in this browser. -->
+    <section v-show="!sub" class="settings-part">
+      <fieldset class="pref-group" data-testid="settings-typing">
+        <legend>{{ S.smart.legend }}</legend>
+        <label class="check">
+          <input type="checkbox" :checked="smart" data-testid="smart-punctuation" @change="setSmart(($event.target as HTMLInputElement).checked)" />
+          <span>{{ S.smart.label }}</span>
+          <HelpTip :text="S.smart.about" :about="S.smart.label" />
+        </label>
+      </fieldset>
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />

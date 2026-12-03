@@ -20,6 +20,8 @@ export interface Draft {
   sizes: Partial<Sizes>;
   /** The fonts it brings as files (0212, step 3); their bytes are kept beside the draft, in the same order. */
   fontFiles: FontFile[];
+  /** A document's Markdown marks shown in the rich view (0274, step 7; theme 1.5). */
+  marks: boolean;
 }
 
 const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -35,7 +37,7 @@ export function draftOf(theme: Theme): Draft {
   const colours = (c: Partial<Colours> | undefined) => Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => (THEME_COLOURS as readonly string[]).includes(k))) as Partial<Colours>;
   const fonts = Object.fromEntries(Object.entries(theme.fonts ?? {}).filter(([k]) => (THEME_FONTS as readonly string[]).includes(k))) as Partial<Fonts>;
   const sizes = Object.fromEntries(Object.entries(theme.sizes ?? {}).filter(([k, n]) => isSize(k, n))) as Partial<Sizes>;
-  return { label: theme.label, description: theme.description ?? '', light: colours(theme.light), dark: colours(theme.dark), fonts, sizes, fontFiles: (theme.fontFiles ?? []).map((f) => ({ ...f })) };
+  return { label: theme.label, description: theme.description ?? '', light: colours(theme.light), dark: colours(theme.dark), fonts, sizes, fontFiles: (theme.fontFiles ?? []).map((f) => ({ ...f })), marks: theme.marks === 'shown' };
 }
 
 /**
@@ -56,6 +58,7 @@ export function themeOf(draft: Draft): Theme {
   const sizes = Object.entries(draft.sizes).filter(([k, n]) => isSize(k, n));
   if (sizes.length) theme.sizes = Object.fromEntries(sizes);
   if (draft.fontFiles.length) theme.fontFiles = draft.fontFiles.map((f) => ({ ...f }));
+  if (draft.marks) theme.marks = 'shown';
   return theme;
 }
 
@@ -80,15 +83,16 @@ const WEIGHTS: [RegExp, string][] = [[/variable|\bvf\b|\[wght/i, '100 900'], [/e
  * a name none of `taken` has.
  */
 export function fontFileOf(name: string, taken: readonly string[]): FontFile {
-  const stem = name.replace(/\.woff2$/i, '');
+  const ext = /\.(ttf|otf)$/i.exec(name)?.[1]?.toLowerCase() ?? 'woff2';
+  const stem = name.replace(/\.(?:woff2|ttf|otf)$/i, '');
   // Named Family-Style (Literata-SemiBoldItalic), or Family[axes] or Family_Style for a variable one.
   const dash = stem.indexOf('-');
   const [familyPart, stylePart] = dash > 0 ? [stem.slice(0, dash), stem.slice(dash + 1)] : [stem.replace(/\[.*\]$/, ''), /\[.*\]$/.test(stem) ? 'Variable' : ''];
   const family = familyPart.replace(/_/g, ' ').replace(/[^A-Za-z0-9 -]/g, '').replace(/^[^A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Font';
   const weight = WEIGHTS.find(([re]) => re.test(stylePart))?.[1] ?? '400';
   const base = stem.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+/, '').slice(0, 70) || 'font';
-  let file = `fonts/${base}.woff2`;
-  for (let n = 2; taken.includes(file); n++) file = `fonts/${base}-${n}.woff2`;
+  let file = `fonts/${base}.${ext}`;
+  for (let n = 2; taken.includes(file); n++) file = `fonts/${base}-${n}.${ext}`;
   return { family, file, weight, ...(/italic|oblique/i.test(stylePart) ? { style: 'italic' as const } : {}) };
 }
 

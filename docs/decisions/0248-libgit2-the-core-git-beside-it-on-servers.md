@@ -58,5 +58,7 @@ server's `/git` is served without git, is decided later, on how it does and on w
    Done, its safe half ([0256](0256-housekeeping-without-git.md)).
 3. Packs served as they are made, not whole in memory (0227): a server sends a first copy of large workspaces.
    Done ([0259](0259-packs-sent-as-made.md)).
-4. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper
+4. libgit2 carried by the desktop app and the server, built once for each platform and pinned: begun
+   ([0281](0281-libgit2-carried-by-the-app-and-the-server.md); its first release still to be published).
+5. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper
    above; whether the desktop app still bundles git, decided then.

@@ -1,0 +1,351 @@
+// Typography for writing (docs/decisions/0274-typography-for-writing.md), step 2: a document's column holds about 64
+// characters of the face it is drawn in, in each face Settings › You offers, at a theme's smallest and largest text;
+// its headings are in the face of its text. On a real document of some 7,400 words (fixtures/long-document.md: decisions
+// 0269 and 0254 as they were written, with their lists, quotes, links and code), never filler text.
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BUNDLED_FACES } from '../../packages/feature-kit/src/theme.js';
+import { E2E, KEYS } from './env.js';
+import { openSettings } from './settings.js';
+
+const LONG = readFileSync(new URL('./fixtures/long-document.md', import.meta.url), 'utf8');
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+/**
+ * How many characters each full line of the document's paragraphs holds (a paragraph's last line left out, as it
+ * ends where its text does): each character's line found by where it is drawn.
+ */
+const lineLengths = (page: Page) => page.evaluate(() => {
+  const counts: number[] = [];
+  const paragraphs = [...document.querySelectorAll('.prose > p')].filter((p) => (p.textContent ?? '').length > 300).slice(0, 12);
+  for (const p of paragraphs) {
+    const lines: number[] = [];
+    let top: number | null = null;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? '';
+      for (let i = 0; i < text.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.height) continue;
+        if (top === null || r.top > top + r.height / 2) {
+          // A space where a line breaks hangs at its end, never begins the next (ProseMirror's break-spaces did, where a
+          // line filled the column exactly: often in a monospaced face).
+          if (/\s/.test(text[i]!)) return [-1];
+          lines.push(0);
+          top = r.top;
+        }
+        lines[lines.length - 1]! += 1;
+      }
+    }
+    counts.push(...lines.slice(0, -1));
+  }
+  return counts;
+});
+
+async function chooseFace(page: Page, face: string): Promise<void> {
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId(`face-${face}`).check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+}
+
+test('a document’s column (0274): about 64 characters in each face, at the smallest and largest text; headings in the text’s face', async ({ page }) => {
+  const path = `runs/typography-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: LONG }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(page.locator('.prose > p').nth(20)).toBeVisible();
+
+  // Headings in the face of the text, a step above it.
+  const fonts = await page.evaluate(() => {
+    const family = (sel: string) => getComputedStyle(document.querySelector(sel)!).fontFamily;
+    const size = (sel: string) => parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize);
+    return { text: family('.prose > p'), heading: family('.prose > h3'), ratio: size('.prose > h3') / size('.prose > p') };
+  });
+  expect(fonts.heading).toBe(fonts.text);
+  expect(fonts.ratio).toBeGreaterThan(1);
+  expect(fonts.ratio).toBeLessThan(1.4);
+
+  // Each face Kuraa bundles (step 8's too), and the system's serif.
+  for (const face of [...BUNDLED_FACES.map((f) => f.id), 'system']) {
+    await chooseFace(page, face);
+    for (const px of [13, 28]) {
+      await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
+      await page.evaluate(() => document.fonts.ready);
+      // The column holds about 64 characters: a full line, broken where a word would not fit, a few fewer. So its
+      // fuller lines (the 90th percentile) hold 58 to 70, and none more than 75: a fully proportional face fits more of a
+      // text's narrow letters (the system's serif, 69 and 73 at 13px, its average measured on other prose); most hold
+      // fewer, as lines break between
+      // words, and as this document's code is set apart. The face measured once it has loaded: the column settles.
+      const p90 = (counts: number[]) => [...counts].sort((a, b) => a - b)[Math.floor(counts.length * 0.9)]!;
+      await expect.poll(async () => p90(await lineLengths(page)), { message: `${face} at ${px}px` }).toBeGreaterThanOrEqual(58);
+      const counts = await lineLengths(page);
+      expect(counts, `${face} at ${px}px: a line begins with a space`).not.toContain(-1);
+      expect(counts.length, `${face} at ${px}px`).toBeGreaterThan(20);
+      expect(p90(counts), `${face} at ${px}px`).toBeLessThanOrEqual(70);
+      expect(Math.max(...counts), `${face} at ${px}px`).toBeLessThanOrEqual(75);
+    }
+  }
+});
+
+/** A document written to the workspace, then opened. */
+async function openDocument(page: Page, name: string, content: string): Promise<void> {
+  const path = `runs/${name}-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+}
+
+const GERMAN = 'Die Flut kam langsam über die Hafenmauer, und die Boote hoben sich mit ihr, eines nach dem anderen, bis der Abend kam und die Lichter am Ufer angingen.';
+const FRENCH = 'La marée montait lentement par-dessus le mur du port, et les bateaux se soulevaient avec elle, un à un, jusqu’au soir, quand les lumières s’allumaient.';
+const ARABIC = 'ارتفع المد ببطء فوق جدار الميناء، وارتفعت القوارب معه واحدا تلو الآخر حتى حل المساء.';
+const ENGLISH = 'The tide came in slowly over the harbour wall, and the boats rose with it, one after another, until the evening came.';
+
+/** The editor's language, direction and hyphenation, as the page has them. */
+const editorLanguage = (page: Page) => page.getByTestId('editor').evaluate((e) => {
+  const style = getComputedStyle(e) as CSSStyleDeclaration & { webkitHyphens?: string };
+  return { lang: e.getAttribute('lang'), dir: style.direction, hyphens: style.hyphens || style.webkitHyphens };
+});
+/** A paragraph's direction, as drawn. */
+const direction = (page: Page, text: string) => page.getByTestId('editor').locator('p', { hasText: text }).evaluate((p) => getComputedStyle(p).direction);
+
+test('a document’s language (0274, step 3): its header’s, else its words’; hyphenated in it; each paragraph its own direction', async ({ page }) => {
+  // Declared in its header, whatever its words: hyphenated by its rules.
+  await openDocument(page, 'lang-declared', `---\ntitle: Gezeiten\nlang: de\n---\n\n${GERMAN}\n`);
+  await expect.poll(() => editorLanguage(page)).toEqual({ lang: 'de', dir: 'ltr', hyphens: 'auto' });
+
+  // None declared: told from its words.
+  await openDocument(page, 'lang-told', `---\ntitle: Marées\n---\n\n${FRENCH}\n\n${FRENCH}\n`);
+  await expect.poll(async () => (await editorLanguage(page)).lang).toBe('fr');
+
+  // Arabic, declared: the editor right to left; a paragraph in English within it left to right, its own way.
+  await openDocument(page, 'lang-rtl', `---\ntitle: المد\nlang: ar\n---\n\n${ARABIC}\n\n${ENGLISH}\n`);
+  await expect.poll(async () => (await editorLanguage(page)).dir).toBe('rtl');
+  expect(await direction(page, 'ارتفع المد')).toBe('rtl');
+  expect(await direction(page, 'The tide came in')).toBe('ltr');
+
+  // English, told: an Arabic paragraph in it right to left all the same.
+  await openDocument(page, 'lang-mixed', `---\ntitle: Tides\n---\n\n${ENGLISH}\n\n${ENGLISH}\n\n${ARABIC}\n`);
+  await expect.poll(async () => (await editorLanguage(page)).lang).toBe('en');
+  expect((await editorLanguage(page)).dir).toBe('ltr');
+  expect(await direction(page, 'ارتفع المد')).toBe('rtl');
+});
+
+test('smart punctuation (0274, step 4): quotation marks by the document’s language, dashes and the ellipsis, in the file as typed; Undo gives back what was typed; off in Settings › You', async ({ page }) => {
+  const path = `runs/smart-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: '---\ntitle: Gezeiten\nlang: de\n---\n\nAnfang.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await expect(editor).toHaveAttribute('lang', 'de');
+  const onDisk = () => readFileSync(join(E2E.dir, path), 'utf8');
+
+  await editor.locator('p', { hasText: 'Anfang.' }).click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Er sagte "geht\'s?" -- und ging...');
+  await expect.poll(onDisk, { timeout: 10_000 }).toContain('Anfang. Er sagte „geht’s?“ – und ging…\n');
+
+  // Undo straight after one: the mark as it was typed.
+  await page.keyboard.type(' "');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(onDisk, { timeout: 10_000 }).toContain('und ging… "\n');
+
+  // Off: typed as typed.
+  await chooseSmart(page, false);
+  await editor.locator('p', { hasText: 'Anfang.' }).click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type('x" -- ...');
+  await expect.poll(onDisk, { timeout: 10_000 }).toContain('und ging… "x" -- ...\n');
+  await chooseSmart(page, true);
+});
+
+test('fine detail (0274, step 5): old-style figures in text, lining in headings, tables and code; punctuation hung where the engine can', async ({ page }) => {
+  const opening = '“The tide came in at 10:45,” she wrote in 1888, “and by noon the harbour was full to its wall, the boats lifted one after another and the lights coming on along the shore.”';
+  await openDocument(page, 'fine-detail', `---\ntitle: Tides\nlang: en\n---\n\n## The year 1888\n\n${opening}\n\n| Year | Height |\n|------|--------|\n| 1888 | 4.25 |\n\nRun \`tide 1888\` to see it.\n`);
+  const editor = page.getByTestId('editor');
+  await expect(editor.locator('table')).toBeVisible();
+
+  const figures = await editor.evaluate((e) => {
+    const numeric = (sel: string) => getComputedStyle(e.querySelector(sel)!).fontVariantNumeric;
+    return { text: numeric('p'), heading: numeric('h2'), cell: numeric('td'), code: numeric('p code') };
+  });
+  expect(figures).toEqual({ text: 'oldstyle-nums', heading: 'lining-nums', cell: 'lining-nums tabular-nums', code: 'lining-nums' });
+
+  // The opening quote before the column's edge where the engine hangs punctuation (WebKit, the desktop app on macOS);
+  // at it elsewhere.
+  const hung = await editor.locator('p', { hasText: 'The tide came in' }).evaluate((p) => {
+    const text = p.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    const quote = range.getBoundingClientRect();
+    const box = p.getBoundingClientRect();
+    return { supported: CSS.supports('hanging-punctuation', 'first'), by: box.left - quote.left, width: quote.width };
+  });
+  if (hung.supported) {
+    expect(hung.by).toBeGreaterThan(hung.width * 0.8);
+  } else {
+    expect(Math.abs(hung.by)).toBeLessThan(0.5);
+  }
+});
+
+test('the Source view’s markup (0274, step 6): the rich view’s face and column, Markdown dimmed, line markers hung in the margin', async ({ page }) => {
+  await openDocument(page, 'source-markup', `---\ntitle: Tides\nlang: en\n---\n\n## The year 1888\n\nThe tide came in **slowly** over the harbour wall, and the boats rose with it, one after another, until the evening came and the lights along the shore came on, one by one.\n\n- First item\n- Second item\n\n> A quotation.\n`);
+  const columnOf = (sel: string) => page.locator(sel).evaluate((e) => {
+    const style = getComputedStyle(e);
+    return { width: e.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), font: style.fontFamily };
+  });
+  await expect(page.locator('.prose > p').first()).toBeVisible();
+  const rich = await columnOf('.editor-mount');
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  const source = page.getByTestId('source-editor');
+  await expect(source).toContainText('## The year 1888');
+
+  // The document's face, and its column within a few characters.
+  const shown = await columnOf('.source-view .cm-content');
+  expect(shown.font).toContain('Kuraa Face Plex Mono');
+  expect(Math.abs(shown.width - rich.width)).toBeLessThan(40);
+
+  // Markdown's own characters dimmed: the muted colour, not the text's.
+  const colours = await source.evaluate((e) => {
+    const strongMark = [...e.querySelectorAll('.tok-mark')].find((m) => m.textContent === '**')!;
+    return { mark: getComputedStyle(strongMark).color, text: getComputedStyle(e).color };
+  });
+  expect(colours.mark).not.toBe(colours.text);
+
+  // A heading's #s, a list's - and a quotation's > hung: each ends at the edge where its line's text begins.
+  const hung = await source.evaluate((e) => [...e.querySelectorAll('.cm-line')].flatMap((line) => {
+    const marker = line.querySelector('.cm-hung');
+    if (!marker) return [];
+    const edge = line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft);
+    return [{ marker: marker.textContent, right: marker.getBoundingClientRect().right - edge, left: marker.getBoundingClientRect().left - edge }];
+  }));
+  expect(hung.map((h) => h.marker)).toEqual(['## ', '- ', '- ', '> ']);
+  for (const h of hung) {
+    expect(Math.abs(h.right), h.marker!).toBeLessThan(1);
+    expect(h.left, h.marker!).toBeLessThan(-4);
+  }
+
+  // Still text: typed before a marker, the heading is a paragraph, its marker no longer hung.
+  await source.locator('.cm-line', { hasText: 'The year 1888' }).click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('X');
+  await expect(source.locator('.cm-line', { hasText: 'The year 1888' })).toHaveText('X## The year 1888');
+  await expect(source.locator('.cm-hung')).toHaveCount(3);
+});
+
+test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the page’s CSS around what they make; still the same text', async ({ page }) => {
+  await openDocument(page, 'marks', `---\ntitle: Tides\nlang: en\n---\n\n## The year 1888\n\nThe tide came in **slowly**, *one after another*; see [the almanac](https://example.org/almanac) or run \`tide\`.\n\n> A quotation.\n`);
+  const prose = page.getByTestId('editor');
+  await expect(prose.locator('strong')).toHaveText('slowly');
+  // A mark as the page draws it, else none.
+  const mark = (sel: string, which: '::before' | '::after') => prose.locator(sel).first().evaluate((e, w) => getComputedStyle(e, w).content, which);
+  expect(await mark('strong', '::before')).toBe('none');
+
+  // A theme of one's own with the marks shown: shown as soon as ticked, in the editor.
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+  const editor = page.getByTestId('theme-editor');
+  await editor.getByTestId('theme-editor-name').fill('Marked');
+  await editor.getByTestId('theme-editor-marks-shown').check();
+  await expect(page.locator('html')).toHaveAttribute('data-doc-marks', 'shown');
+  await editor.getByTestId('theme-editor-save').click();
+  await expect(editor).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+
+  // Each mark around what it makes; a link's address after it; the title (the header's) unmarked.
+  expect(await mark('strong', '::before')).toContain('**');
+  expect(await mark('strong', '::after')).toContain('**');
+  expect(await mark('em', '::before')).toContain('*');
+  expect(await mark('code', '::after')).toContain('`');
+  expect(await mark('a', '::before')).toContain('[');
+  expect(await mark('a', '::after')).toContain('https://example.org/almanac');
+  expect(await mark('h2', '::before')).toContain('##');
+  expect(await mark('.doc-title', '::before')).toBe('none');
+
+  // A heading's #s hung in the margin: its text begins at the column's edge.
+  const hung = await prose.locator('h2').evaluate((h) => {
+    const text = document.createRange();
+    text.selectNodeContents(h);
+    return { text: text.getBoundingClientRect().left, edge: h.getBoundingClientRect().left, position: getComputedStyle(h, '::before').position };
+  });
+  expect(hung.position).toBe('absolute');
+  expect(Math.abs(hung.text - hung.edge)).toBeLessThan(1);
+
+  // Drawn, not text: the document's text is as it was, and typing goes on in it.
+  await expect(prose.locator('strong')).toHaveText('slowly');
+  // (On its last line: it wraps, and the key goes to a line's end.)
+  await prose.locator('p code').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' More.');
+  await expect(prose.locator('p', { hasText: 'The tide came in' })).toHaveText('The tide came in slowly, one after another; see the almanac or run tide. More.');
+});
+
+test('a title font (0274, step 8): a document’s title and headings in a face of their own, chosen in Settings › You; the text’s where none is', async ({ page }) => {
+  await openDocument(page, 'title-font', `---\ntitle: Tides\n---\n\n## The year 1888\n\n${ENGLISH}\n`);
+  const prose = page.getByTestId('editor');
+  await expect(prose.locator('h2')).toHaveText('The year 1888');
+  const fonts = () => prose.evaluate((e) => {
+    const family = (sel: string) => getComputedStyle(e.querySelector(sel)!).fontFamily.replace(/["']/g, '');
+    return { title: family('.doc-title'), heading: family('h2'), text: family('p:not(.doc-title)') };
+  });
+  // As it starts: all in the text's face.
+  let now = await fonts();
+  expect(now.heading).toBe(now.text);
+  expect(now.title).toBe(now.text);
+
+  // A title font chosen: the title and headings in it, the text as it was.
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('title-settings-face').getByTestId('title-face-inter').check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+  await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
+  now = await fonts();
+  expect(now.title).toBe(now.heading);
+  expect(now.text).toMatch(/^Kuraa Face Plex Mono, /);
+
+  // The text's font changed: the headings stay in the title's; the title's let go, they follow the text again.
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('settings-face').getByTestId('face-literata').check();
+  await expect.poll(async () => (await fonts()).text).toMatch(/^Kuraa Face Literata, /);
+  expect((await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
+  await page.getByTestId('title-settings-face').getByTestId('title-face-theme').check();
+  await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Literata, /);
+});
+
+async function chooseSmart(page: Page, on: boolean): Promise<void> {
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('smart-punctuation').setChecked(on);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+}

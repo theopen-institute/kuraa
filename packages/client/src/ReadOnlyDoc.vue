@@ -8,6 +8,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';
 import { highlightPlugin } from './lines.js';
 import { editorContext, nodeViewsFor } from './editing.js';
+import { languageAttributes, languageOfText } from './docLanguage.js';
 
 const props = defineProps<{
   text: string;
@@ -20,6 +21,8 @@ const props = defineProps<{
 const mount = useTemplateRef<HTMLDivElement>('mount');
 let view: EditorView | null = null;
 let extended: { destroy(): void } | null = null;
+/** Its language (0274): unknown until its header or its words have said. */
+let language: string | null = null;
 
 function render() {
   view?.destroy();
@@ -29,6 +32,7 @@ function render() {
   const layout = type.editor?.layout;
   const ctx = editorContext(type);
   const doc = type.parse(text).doc;
+  language = null;
   const extra = props.extend?.(doc) ?? null;
   extended = extra;
   view = new EditorView(mount.value!, {
@@ -46,7 +50,14 @@ function render() {
       },
     },
     nodeViews: nodeViewsFor(type, ctx, formatEditor),
-    attributes: { class: layout ? 'lines-doc' : 'prose' },
+    attributes: () => (layout ? { class: 'lines-doc' } : { class: 'prose', ...languageAttributes(language) }),
+  });
+  if (layout) return;
+  const shown = view;
+  void languageOfText(type, text).then((tag) => {
+    if (shown !== view || shown.isDestroyed) return;
+    language = tag;
+    shown.setProps({});
   });
 }
 

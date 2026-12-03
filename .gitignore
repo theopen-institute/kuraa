@@ -23,6 +23,9 @@ packages/office/build/out/
 packages/git-native/build/work/
 packages/git-native/native/
 packages/git-native/prebuilds/
+# and packed for its release of its own (packages/git-native/build/release.mjs)
+packages/git-native/build/collected/
+packages/git-native/build/out/
 # The test kit carries the host's files: its build copies them (packages/component-test/build.mjs).
 packages/component-test/assets/
 # What pnpm release drafts (0261): the notes, written here before releasing, then done with

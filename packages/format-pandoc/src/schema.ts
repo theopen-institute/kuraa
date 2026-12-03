@@ -21,7 +21,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
     content: 'inline*',
     group: 'block',
     parseDOM: [{ tag: 'p' }],
-    toDOM: () => ['p', 0],
+    // Each block's direction its own text's (0274): a paragraph in Arabic runs right to left beside one in English.
+    toDOM: () => ['p', { dir: 'auto' }, 0],
   },
 
   heading: {
@@ -30,7 +31,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
     group: 'block',
     defining: true,
     parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level } })),
-    toDOM: (node) => [`h${node.attrs.level}`, node.attrs.attrs ? { 'data-attrs': node.attrs.attrs } : {}, 0],
+    toDOM: (node) => [`h${node.attrs.level}`, node.attrs.attrs ? { 'data-attrs': node.attrs.attrs, dir: 'auto' } : { dir: 'auto' }, 0],
   },
 
   blockquote: {
@@ -50,25 +51,26 @@ export const pandocNodes: Record<string, NodeSpec> = {
   code_block: codeText('block', {
     attrs: { info: { default: '' }, fence: { default: '```' } },
     parseDOM: [{ tag: 'pre', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', ['code', 0]],
+    // Code runs left to right, whatever the text around it.
+    toDOM: () => ['pre', { dir: 'ltr' }, ['code', 0]],
   }),
 
   front_matter: codeText('block', {
     // close: the line that ends it in the file, `---` or `...` (0136), written back as it was.
     attrs: { close: { default: '---' } },
     parseDOM: [{ tag: 'pre.front-matter', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', { class: 'front-matter' }, ['code', 0]],
+    toDOM: () => ['pre', { class: 'front-matter', dir: 'ltr' }, ['code', 0]],
   }),
 
   /** Tier 3: anything the parser does not recognise, kept verbatim. */
   raw_block: codeText('block', {
     parseDOM: [{ tag: 'pre.raw-block', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', { class: 'raw-block' }, ['code', 0]],
+    toDOM: () => ['pre', { class: 'raw-block', dir: 'ltr' }, ['code', 0]],
   }),
 
   math_display: codeText('block', {
     parseDOM: [{ tag: 'pre.math-display', preserveWhitespace: 'full' }],
-    toDOM: () => ['pre', { class: 'math-display' }, ['code', 0]],
+    toDOM: () => ['pre', { class: 'math-display', dir: 'ltr' }, ['code', 0]],
   }),
 
   bullet_list: {
@@ -102,7 +104,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
       },
     }],
     toDOM: (node) =>
-      ['li', node.attrs.checked === null ? {} : { 'data-checked': String(node.attrs.checked), class: 'task' }, 0],
+      ['li', node.attrs.checked === null ? { dir: 'auto' } : { 'data-checked': String(node.attrs.checked), class: 'task', dir: 'auto' }, 0],
   },
 
   footnote_def: {
@@ -129,7 +131,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
     parseDOM: [{ tag: 'dl' }],
     toDOM: () => ['dl', 0],
   },
-  dl_term: { content: 'inline*', defining: true, parseDOM: [{ tag: 'dt' }], toDOM: () => ['dt', 0] },
+  dl_term: { content: 'inline*', defining: true, parseDOM: [{ tag: 'dt' }], toDOM: () => ['dt', { dir: 'auto' }, 0] },
   dl_def: { attrs: { loose: { default: false } }, content: 'block+', defining: true, parseDOM: [{ tag: 'dd' }], toDOM: () => ['dd', 0] },
 
   // tableRole: what each is to prosemirror-tables, which edits them (0159).
@@ -152,7 +154,7 @@ export const pandocNodes: Record<string, NodeSpec> = {
     isolating: true,
     tableRole: 'cell',
     parseDOM: [{ tag: 'td' }, { tag: 'th', attrs: { header: true } }],
-    toDOM: (node) => [node.attrs.header ? 'th' : 'td', 0],
+    toDOM: (node) => [node.attrs.header ? 'th' : 'td', { dir: 'auto' }, 0],
   },
 
   text: { group: 'inline' },
@@ -247,7 +249,8 @@ export const pandocMarks: Record<string, MarkSpec> = {
     parseDOM: [{ tag: 'a[href]', getAttrs: (dom) => ({ href: (dom as HTMLElement).getAttribute('href'), title: (dom as HTMLElement).getAttribute('title') }) }],
     toDOM: (mark) => {
       const href = safeUrl(mark.attrs.href, 'link');
-      return ['a', { ...(href ? { href } : { 'data-unsafe-href': '' }), title: mark.attrs.title }, 0];
+      // An autolink (`<https://…>`) said so, for a theme that shows a document's marks (0274, step 7).
+      return ['a', { ...(href ? { href } : { 'data-unsafe-href': '' }), title: mark.attrs.title, ...(mark.attrs.auto ? { 'data-auto': '' } : {}) }, 0];
     },
   },
   span: {

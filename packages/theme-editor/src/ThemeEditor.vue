@@ -6,7 +6,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import type { ThemeEditorContext } from '@kuraa/feature-kit/client';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isWoff2, legibility, themeProblem, withFontFiles, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
+import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { GROUPS, draftOf, fileName, fontFileOf, isColour, isFont, isSize, longHex, themeOf, themeText, withFamilyFirst } from './model.js';
 import { S } from './strings.js';
 
@@ -67,13 +67,35 @@ function setFont(f: ThemeFont, v: string) {
   else delete draft.fonts[f];
 }
 
+// ── Kuraa's own faces (0274, step 8), offered beside each font: the app's own words in a sans serif, a document's
+// text in any, its code in a monospaced one. Chosen, the face's list takes the field's place, after the fonts the
+// theme brings for it, which stay first.
+const KINDS: Record<ThemeFont, FaceKind[]> = { font: ['sans'], serif: ['mono', 'serif', 'sans'], title: ['mono', 'serif', 'sans'], mono: ['mono'] };
+const facesOf = (kind: FaceKind) => BUNDLED_FACES.filter((x) => x.kind === kind);
+/** The names in a font's list that are fonts the theme brings. */
+const broughtNames = (f: ThemeFont) => (f === 'font' ? [] : fontNames(draft.fonts[f] ?? '').filter((n) => draft.fontFiles.some((b) => b.family.toLowerCase() === n.toLowerCase())));
+/** The face of Kuraa's a font is in now, by the first name in its list not brought; '' for another. */
+function faceShown(f: ThemeFont): string {
+  // A title the theme does not give: the text's.
+  if (f === 'title' && !draft.fonts.title?.trim()) return 'text';
+  const brought = new Set(broughtNames(f).map((n) => n.toLowerCase()));
+  const first = fontNames(fontShown(f)).find((n) => !brought.has(n.toLowerCase()))?.toLowerCase();
+  const face = BUNDLED_FACES.find((x) => x.family.toLowerCase() === first && KINDS[f].includes(x.kind));
+  return face?.id ?? '';
+}
+function chooseFace(f: ThemeFont, id: string) {
+  if (id === 'text') return setFont(f, '');
+  const face = BUNDLED_FACES.find((x) => x.id === id);
+  if (face) setFont(f, [...broughtNames(f).map((n) => `'${n}'`), face.stack].join(', '));
+}
+
 // ── Fonts it brings (0212, step 3): for a document's text or its code, never the app's own; each added first in that
 // font's list, and checked as the core checks them.
 const fontProblem = ref<string | null>(null);
 const fontInput = ref<HTMLInputElement | null>(null);
-let addingTo: 'serif' | 'mono' = 'serif';
+let addingTo: 'serif' | 'title' | 'mono' = 'serif';
 const brought = (f: ThemeFont) => draft.fontFiles.map((file, n) => ({ file, n })).filter(({ file }) => fontNames(draft.fonts[f] ?? '').some((name) => name.toLowerCase() === file.family.toLowerCase()));
-function askFont(f: 'serif' | 'mono') {
+function askFont(f: 'serif' | 'title' | 'mono') {
   addingTo = f;
   fontProblem.value = null;
   fontInput.value?.click();
@@ -84,7 +106,7 @@ async function fontChosen(e: Event) {
   input.value = '';
   for (const f of chosen) {
     const bytes = await f.arrayBuffer();
-    const why = !isWoff2(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) ? S.notWoff2
+    const why = !isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) ? S.notFont
       : bytes.byteLength > FONT_FILE_LIMITS.bytes ? S.tooLarge(FONT_FILE_LIMITS.bytes / 1e6)
       : fontBytes.value.reduce((n, b) => n + b.byteLength, bytes.byteLength) > FONT_FILE_LIMITS.total ? S.tooMuch(FONT_FILE_LIMITS.total / 1e6)
       : draft.fontFiles.length >= FONT_FILE_LIMITS.files ? S.tooMany(FONT_FILE_LIMITS.files) : null;
@@ -95,7 +117,9 @@ async function fontChosen(e: Event) {
     const file = fontFileOf(f.name, draft.fontFiles.map((x) => x.file));
     draft.fontFiles.push(file);
     fontBytes.value = [...fontBytes.value, bytes];
-    draft.fonts[addingTo] = withFamilyFirst(draft.fonts[addingTo] ?? DEFAULT_FONTS[addingTo], file.family);
+    // A title the theme does not give starts from the text's list (its own default is the page's var(), no list).
+    const list = draft.fonts[addingTo] ?? (addingTo === 'title' ? (draft.fonts.serif ?? DEFAULT_FONTS.serif) : DEFAULT_FONTS[addingTo]);
+    draft.fonts[addingTo] = withFamilyFirst(list, file.family);
   }
 }
 function removeFont(n: number) {
@@ -223,17 +247,31 @@ function saveFile() {
       <p class="menu-facts">{{ S.fontsAbout }}</p>
       <div v-for="f in THEME_FONTS" :key="f" class="te-font">
         <label :for="`te-font-${f}`" class="te-colour-name">{{ S.fonts[f] }}</label>
-        <input
-          :id="`te-font-${f}`"
-          type="text"
-          :value="draft.fonts[f] ?? ''"
-          :placeholder="DEFAULT_FONTS[f]"
-          spellcheck="false"
-          maxlength="200"
-          :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"
-          :data-testid="`theme-editor-font-${f}`"
-          @input="setFont(f, ($event.target as HTMLInputElement).value)"
-        />
+        <div class="te-font-pick">
+          <select
+            :value="faceShown(f)"
+            :aria-label="S.faceOf(S.fonts[f])"
+            :data-testid="`theme-editor-face-${f}`"
+            @change="chooseFace(f, ($event.target as HTMLSelectElement).value)"
+          >
+            <option value="" disabled>{{ S.faceOther }}</option>
+            <option v-if="f === 'title'" value="text">{{ S.titleAsText }}</option>
+            <optgroup v-for="kind in KINDS[f]" :key="kind" :label="S.faceKinds[kind]">
+              <option v-for="x in facesOf(kind)" :key="x.id" :value="x.id">{{ x.label }}</option>
+            </optgroup>
+          </select>
+          <input
+            :id="`te-font-${f}`"
+            type="text"
+            :value="draft.fonts[f] ?? ''"
+            :placeholder="f === 'title' ? S.titleAsText : DEFAULT_FONTS[f]"
+            spellcheck="false"
+            maxlength="200"
+            :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"
+            :data-testid="`theme-editor-font-${f}`"
+            @input="setFont(f, ($event.target as HTMLInputElement).value)"
+          />
+        </div>
         <span class="te-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
         <!-- Fonts it brings (0212, step 3): a document's text and its code alone. -->
         <div v-if="f !== 'font'" class="te-brought" :data-testid="`theme-editor-brought-${f}`">
@@ -244,7 +282,7 @@ function saveFile() {
           <button type="button" class="te-reset" :title="S.addFontAbout" :disabled="!fontsReady" :data-testid="`theme-editor-add-font-${f}`" @click="askFont(f)">{{ S.addFont }}</button>
         </div>
       </div>
-      <input ref="fontInput" type="file" accept=".woff2,font/woff2" multiple hidden data-testid="theme-editor-font-file" @change="fontChosen" />
+      <input ref="fontInput" type="file" accept=".woff2,.ttf,.otf,font/woff2,font/ttf,font/otf" multiple hidden data-testid="theme-editor-font-file" @change="fontChosen" />
       <p v-if="fontProblem" class="te-warn" role="alert" data-testid="theme-editor-font-problem">{{ fontProblem }}</p>
       <p v-if="fontsMissing" class="te-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
     </fieldset>
@@ -274,6 +312,16 @@ function saveFile() {
           @click="setSize(z, null)"
         >{{ S.reset }}</button>
       </div>
+    </fieldset>
+
+    <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so. -->
+    <fieldset class="pref-group te-group" data-testid="theme-editor-marks">
+      <legend>{{ S.marksLegend }}</legend>
+      <label class="check">
+        <input v-model="draft.marks" type="checkbox" data-testid="theme-editor-marks-shown" />
+        <span>{{ S.marks }}</span>
+      </label>
+      <p class="menu-facts">{{ S.marksAbout }}</p>
     </fieldset>
 
     <fieldset class="pref-group te-group" data-testid="theme-editor-readable">
@@ -315,6 +363,8 @@ function saveFile() {
 .te-hex.bad { outline: 2px solid var(--warn); outline-offset: -1px; }
 .te-reset { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-7); }
 .te-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: center; font-size: var(--fs-13); }
+.te-font-pick { display: grid; gap: var(--sp-2); min-width: 0; }
+.te-font-pick select { width: 100%; min-width: 0; }
 .te-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
 .te-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
 .te-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }

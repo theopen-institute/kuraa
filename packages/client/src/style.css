@@ -1,9 +1,11 @@
 @import 'prosemirror-view/style/prosemirror.css';
+/* Kuraa's bundled faces (0274): IBM Plex Mono, Serif and Sans, written by scripts/fonts.mjs. */
+@import './fonts/faces.css';
 
 :root {
   --bg: #fbfaf8;
   --panel: #f3f1ed;
-  --surface: #ffffff;
+  --surface: #fefdfa;
   --text: #1d1c1a;
   /* Muted text is at least 4.5:1 on every background it sits on, the selected row's included (0044). */
   --muted: #635f58;
@@ -30,12 +32,17 @@
   --tok-inserted: #2f7a3a;
   --tok-deleted: #b42318;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  /* A document's text: its size, line spacing and width (a theme's sizes, 0212). */
-  --doc-text: 17px;
+  /* A document's text and its code, in the faces Kuraa bundles (0274): IBM Plex Mono for both, a writing app's
+     typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
+  --serif: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A document's title and headings (0274, step 8): the text's, unless a theme or a person names another. */
+  --title: var(--serif);
+  /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
+     average (0274). Its size in rem, as so many px at the browser's own text size, so a reader's larger text is larger. */
+  --doc-text: calc(17rem / 16);
   --doc-leading: 1.65;
-  --doc-width: 46rem;
+  --doc-measure: 64;
   /* A document's headings: how much larger than its text (0196, step 13): 0 the text's size, 1 the app's own. */
   --doc-headings: 1;
   /* The interface's text, corners and inner spacing, each a factor of the page's scale (0196, step 13; 0212 had held
@@ -45,6 +52,18 @@
   --density: 1;
   color-scheme: light;
 }
+
+/* What a document's column is made from (0274), not a theme's to give. Its text's size, by kind of device: as a tablet
+   is held further than a phone, and a large screen across a desk. The average width of its face's letters, as a share
+   of its size: measured as the page draws it (docMeasure.ts), IBM Plex Mono's until then (every letter 0.6). Its column, so many of them. */
+:root {
+  --doc-scale: 1;
+  --doc-size: calc(var(--doc-text) * var(--doc-scale));
+  --doc-char: 0.6;
+  --doc-column: calc(var(--doc-measure) * var(--doc-char) * var(--doc-size));
+}
+@media (pointer: coarse) and (min-width: 700px) { :root { --doc-scale: 1.06; } }
+@media (pointer: fine) and (min-width: 1800px) { :root { --doc-scale: 1.1; } }
 
 @media (prefers-color-scheme: dark) {
   :root {
@@ -196,7 +215,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* A narrow pane: the page's margins and the title made smaller, so the words fit. */
 @container (max-width: 480px) {
   .editor-mount:not(.editor-mount-lines) { padding-left: var(--sp-18); padding-right: var(--sp-18); }
-  .prose h1.doc-title { font-size: calc(1em + 0.6em * var(--doc-headings)); }
+  .prose h1.doc-title { font-size: calc(1em + 0.45em * var(--doc-headings)); }
 }
 .pane-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .pane-empty { padding: 0 var(--sp-24); text-align: center; font-size: var(--fs-14); }
@@ -265,7 +284,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 }
 .feature-mark.feature-tag:hover, .feature-mark.feature-tag:focus-visible, .feature-mark.feature-tag.active { background: color-mix(in srgb, var(--mark-color) 26%, transparent); }
 /* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
-.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width)) / 2 - 7rem)); margin-right: auto; }
+.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 7rem)); margin-right: auto; }
 .selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
 .selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
@@ -278,17 +297,125 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
 .chunk-output, .code-node-header { cursor: default; }
-/* Its top clear of what floats over it (the tab's ‹ › and the ⋯, 8px down and 26px tall): the title well below them. */
-.editor-mount { max-width: var(--doc-width); margin: 0 auto; padding: var(--sp-48) var(--sp-32) 30vh; }
+/* The column (0274): so many characters of the document's face, its margins growing with the pane; a theme's width in rem (1.1) where it gives one.
+   Its top clear of what floats over it (the tab's ‹ › and the ⋯, 8px down and 26px tall): the title well below them. */
+.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-48) var(--sp-32) 30vh; }
 .past-version .toolbar { background: var(--accent-soft); }
 
-/* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters. */
-.prose { font: var(--doc-text)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
-.prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--font); line-height: 1.25; margin: 1.4em 0 0.5em; }
+/* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.
+   Contextual alternates are not turned off here (0274): Kuraa's faces have none (cut out by scripts/fonts.mjs), and the
+   system's fonts for Arabic or Indic scripts may need theirs to join letters rightly. */
+.prose { font: var(--doc-size)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
+/* A document's language (0274, step 3), the editor's lang: words hyphenated in it, a long word broken only well inside
+   it (six letters at least, three each side), never in headings or code; paragraphs' lines evened, a heading's lines
+   balanced, where the engine can; a space's width between Chinese or Japanese and Latin letters or digits; Japanese
+   broken between phrases. Where its language is not known (lang=""), nothing is hyphenated. */
+.prose { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 6 3 3; text-autospace: normal; }
+/* A space where a line breaks hangs past its end, as set text has it, not carried to the next line's start, which
+   ProseMirror's break-spaces does wherever a line fills the column exactly: often in a monospaced face (0274). */
+.prose { white-space: pre-wrap; }
+.prose p, .prose li { text-wrap: pretty; }
+.prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre { hyphens: manual; -webkit-hyphens: manual; }
+.prose h1, .prose h2, .prose h3, .prose h4 { text-wrap: balance; }
+.prose:lang(ja) { word-break: auto-phrase; }
+/* Fine detail (0274, step 5). Old-style figures in running text, which sit among lowercase letters as they do (Plex's
+   onum; the theme's face's where it has them); lining in headings, tables and code, and in tables one width each, so
+   columns of figures line up (Plex's are one width already; the system's serif's may not be). Punctuation
+   hung outside the column where the engine can (WebKit: the desktop app on macOS): an opening quote or bracket before a
+   paragraph's first line, a closing one after its last, a stop or comma at a line's end; not in code, nor in a table's
+   cells, where it would cross the cell's rule. Small caps never faked: the faces have none. */
+.prose { font-variant-numeric: oldstyle-nums; hanging-punctuation: first allow-end last; font-synthesis-small-caps: none; }
+.prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre, .prose .code-node { font-variant-numeric: lining-nums; }
+.prose table { font-variant-numeric: lining-nums tabular-nums; }
+.prose code, .prose pre, .prose .code-node, .prose table { hanging-punctuation: none; }
+
+/* A document's Markdown marks, shown around what they make (0274, step 7), where the theme says so (`"marks": "shown"`,
+   theme 1.5: theme.ts sets data-doc-marks on the root). Drawn here, not typed: dimmed, never selected, copied or typed
+   into; formatting is changed as ever (⌘B, or the text typed again). Each mark's characters a token, so a style may
+   draw them otherwise. Inline, so a mark never breaks from its word (a box of its own would let a line break before
+   it), in the text's weight and slant; a struck text's marks are struck with it, and a link is not underlined while
+   its brackets show it. A heading's #s and a quotation's > hung in the margin, as the Source view hangs them (step 6); a list's
+   items marked with -. Not the document's title (the header's), code blocks, notes, citations or images, which are
+   drawn as they are. Read by no screen reader, where the engine lets alt text say so. */
+:root {
+  --mark-strong: '**';
+  --mark-em: '*';
+  --mark-code: '`';
+  --mark-strike: '~~';
+  --mark-sub: '~';
+  --mark-sup: '^';
+  --mark-link-open: '[';
+  --mark-link-close: '](';
+  --mark-link-end: ')';
+  --mark-auto-open: '<';
+  --mark-auto-close: '>';
+  --mark-quote: '> ';
+  --mark-bullet: '- ';
+}
+:root[data-doc-marks="shown"] .prose :is(strong, em, :not(pre) > code, s, sub, sup, a)::before,
+:root[data-doc-marks="shown"] .prose :is(strong, em, :not(pre) > code, s, sub, sup, a)::after,
+:root[data-doc-marks="shown"] .prose :is(h1:not(.doc-title), h2, h3, h4, h5, h6, blockquote > p)::before {
+  color: var(--muted);
+  font-family: var(--serif);
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: normal;
+  text-decoration: none;
+  user-select: none;
+}
+:root[data-doc-marks="shown"] .prose strong::before, :root[data-doc-marks="shown"] .prose strong::after { content: var(--mark-strong); }
+:root[data-doc-marks="shown"] .prose em::before, :root[data-doc-marks="shown"] .prose em::after { content: var(--mark-em); }
+:root[data-doc-marks="shown"] .prose :not(pre) > code::before, :root[data-doc-marks="shown"] .prose :not(pre) > code::after { content: var(--mark-code); font-family: var(--mono); }
+:root[data-doc-marks="shown"] .prose s::before, :root[data-doc-marks="shown"] .prose s::after { content: var(--mark-strike); }
+:root[data-doc-marks="shown"] .prose sub::before, :root[data-doc-marks="shown"] .prose sub::after { content: var(--mark-sub); }
+:root[data-doc-marks="shown"] .prose sup::before, :root[data-doc-marks="shown"] .prose sup::after { content: var(--mark-sup); }
+:root[data-doc-marks="shown"] .prose a::before { content: var(--mark-link-open); }
+/* A link's address after it, broken anywhere where it would not fit. */
+:root[data-doc-marks="shown"] .prose a { text-decoration: none; }
+:root[data-doc-marks="shown"] .prose a::after { content: var(--mark-link-close) attr(href) var(--mark-link-end); overflow-wrap: anywhere; }
+:root[data-doc-marks="shown"] .prose a[data-auto]::before { content: var(--mark-auto-open); }
+:root[data-doc-marks="shown"] .prose a[data-auto]::after { content: var(--mark-auto-close); }
+/* The line markers hung: taken out of the line where it begins and moved left by their own width (as sourceMarkup.ts's). */
+:root[data-doc-marks="shown"] .prose :is(h1:not(.doc-title), h2, h3, h4, h5, h6, blockquote > p)::before { position: absolute; transform: translateX(-100%); white-space: pre; }
+:root[data-doc-marks="shown"] .prose h1:not(.doc-title)::before { content: '# '; }
+:root[data-doc-marks="shown"] .prose h2::before { content: '## '; }
+:root[data-doc-marks="shown"] .prose h3::before { content: '### '; }
+:root[data-doc-marks="shown"] .prose h4::before { content: '#### '; }
+:root[data-doc-marks="shown"] .prose h5::before { content: '##### '; }
+:root[data-doc-marks="shown"] .prose h6::before { content: '###### '; }
+:root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote); }
+/* The quotation's > in place of its rule, as in its Markdown. */
+:root[data-doc-marks="shown"] .prose blockquote { border-left-color: transparent; }
+:root[data-doc-marks="shown"] .prose ul > li:not(.task)::marker { content: var(--mark-bullet); color: var(--muted); }
+:root[data-doc-marks="shown"] .prose ol > li::marker { color: var(--muted); }
+/* No screen reader reads them, where the engine has alt text for generated content. */
+@supports (content: '' / '') {
+  :root[data-doc-marks="shown"] .prose strong::before, :root[data-doc-marks="shown"] .prose strong::after { content: var(--mark-strong) / ''; }
+  :root[data-doc-marks="shown"] .prose em::before, :root[data-doc-marks="shown"] .prose em::after { content: var(--mark-em) / ''; }
+  :root[data-doc-marks="shown"] .prose :not(pre) > code::before, :root[data-doc-marks="shown"] .prose :not(pre) > code::after { content: var(--mark-code) / ''; }
+  :root[data-doc-marks="shown"] .prose s::before, :root[data-doc-marks="shown"] .prose s::after { content: var(--mark-strike) / ''; }
+  :root[data-doc-marks="shown"] .prose sub::before, :root[data-doc-marks="shown"] .prose sub::after { content: var(--mark-sub) / ''; }
+  :root[data-doc-marks="shown"] .prose sup::before, :root[data-doc-marks="shown"] .prose sup::after { content: var(--mark-sup) / ''; }
+  :root[data-doc-marks="shown"] .prose a::before { content: var(--mark-link-open) / ''; }
+  :root[data-doc-marks="shown"] .prose a::after { content: var(--mark-link-close) attr(href) var(--mark-link-end) / ''; }
+  :root[data-doc-marks="shown"] .prose a[data-auto]::before { content: var(--mark-auto-open) / ''; }
+  :root[data-doc-marks="shown"] .prose a[data-auto]::after { content: var(--mark-auto-close) / ''; }
+  :root[data-doc-marks="shown"] .prose h1:not(.doc-title)::before { content: '# ' / ''; }
+  :root[data-doc-marks="shown"] .prose h2::before { content: '## ' / ''; }
+  :root[data-doc-marks="shown"] .prose h3::before { content: '### ' / ''; }
+  :root[data-doc-marks="shown"] .prose h4::before { content: '#### ' / ''; }
+  :root[data-doc-marks="shown"] .prose h5::before { content: '##### ' / ''; }
+  :root[data-doc-marks="shown"] .prose h6::before { content: '###### ' / ''; }
+  :root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote) / ''; }
+}
+/* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size. */
+.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 { font-family: var(--title); }
+.prose h1, .prose h2, .prose h3, .prose h4 { font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
 /* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13). */
-.prose h1 { font-size: calc(1em + 1em * var(--doc-headings)); }
-.prose h2 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
-.prose h3 { font-size: calc(1em + 0.17em * var(--doc-headings)); }
+.prose h1 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
+.prose h2 { font-size: calc(1em + 0.3em * var(--doc-headings)); }
+.prose h3 { font-size: calc(1em + 0.12em * var(--doc-headings)); }
+.prose h4 { font-size: 1em; }
 .prose p { margin: 0 0 0.9em; }
 .prose li > p { margin: 0 0 0.2em; }
 .prose blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 3px solid var(--border); color: var(--muted); }
@@ -325,9 +452,20 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
 .atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
 
-.source-view { height: 100%; font-size: var(--fs-13); }
+.source-view { height: 100%; }
 .source-view .cm-editor { height: 100%; }
-.source-view .cm-scroller { font-family: var(--mono); }
+/* The Source view's markup (0274, step 6): the document's face, size, spacing and column, as the rich view has them,
+   its line numbers aside; Markdown's own characters dimmed, a web address too; code in the code face. The markers that
+   begin a line (#, -, 1., >) hung in the margin: taken out of the line (absolute, where it would have begun) and moved
+   left by their own width, so the text after them starts at the column's edge. */
+.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; }
+.source-view .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
+.source-view .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
+.source-view .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
+.source-view .tok-mark, .source-view .tok-url { color: var(--muted); font-weight: 400; font-style: normal; text-decoration: none; }
+.source-view .tok-code { font-family: var(--mono); font-size: 0.92em; font-variant-numeric: lining-nums; }
+.source-view .tok-heading { font-variant-numeric: lining-nums; }
+.source-view .cm-hung { position: absolute; transform: translateX(-100%); white-space: pre; }
 
 /* Collaborators' cursors, from y-prosemirror. */
 .ProseMirror-yjs-cursor {
@@ -528,7 +666,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .doc-title-block { cursor: default; }
-.prose h1.doc-title { margin: 0 0 0.6em; font-size: calc(1em + 1em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
+.prose h1.doc-title { margin: 0 0 0.6em; font-size: calc(1em + 0.75em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
 /* The words drawn in an empty title or document are not text: hidden from screen readers and apps that read the screen ("/ ''", with a fallback for a browser without it), which get them as a label or placeholder instead (0118). */
 .prose h1.doc-title:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ''; color: var(--muted); pointer-events: none; }
 

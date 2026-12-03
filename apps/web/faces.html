@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Kuraa's bundled faces, every face in every style (0274): a page of the development build alone (`pnpm dev`, then
+         /faces.html), not built into the app, so a font file missing or broken shows at once. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Faces · Kuraa</title>
+  </head>
+  <body>
+    <main id="faces"></main>
+    <script type="module" src="./src/faces.ts"></script>
+  </body>
+</html>

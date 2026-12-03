@@ -13,14 +13,29 @@
 /**
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
  * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
+ * 1.3 (0196, step 13): sizes as factors. 1.4 (0274, step 2): `doc-measure`, a document's column in characters, in place
+ * of `doc-width`, which is still read. 1.5 (0274, step 7): `marks`, a document's Markdown marks shown around what they
+ * make in the rich view. 1.6 (0274, step 8): `fontFiles` TrueType or OpenType too (`.ttf`, `.otf`), as a browser loads
+ them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  */
 export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 3;
+export const THEME_API_MINOR = 6;
+
+/**
+ * Whether a document's Markdown marks (`**`, `*`, `[…](…)`, `#`…) are shown around what they make in the rich view
+ * (0274, step 7): drawn by the page's own CSS, dimmed, not text (they are not selected, copied or typed into); hidden,
+ * Kuraa's own, where a theme says nothing.
+ */
+export const THEME_MARKS = ['hidden', 'shown'] as const;
+export type ThemeMarks = (typeof THEME_MARKS)[number];
 
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
 export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
-/** The page's fonts a theme may give: its interface's, its serif (a document's text) and its monospace (code). */
-export const THEME_FONTS = ['font', 'serif', 'mono'] as const;
+/**
+ * The page's fonts a theme may give: its interface's, its serif (a document's text), its title (a document's title and
+ * headings, 0274 step 8: the text's where not given) and its monospace (code).
+ */
+export const THEME_FONTS = ['font', 'serif', 'title', 'mono'] as const;
 export type ThemeColour = (typeof THEME_COLOURS)[number];
 export type ThemeFont = (typeof THEME_FONTS)[number];
 export type Colours = Record<ThemeColour, string>;
@@ -28,15 +43,72 @@ export type Fonts = Record<ThemeFont, string>;
 
 /** The app's own colours (style.css). */
 export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
-  light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#ffffff', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318' },
+  light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#fefdfa', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318' },
   dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f' },
 };
-/** The app's own fonts (style.css). */
-export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif", mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
+/** The kinds of face Kuraa bundles: monospaced, for writing and code; serif and sans serif, for reading. */
+export type FaceKind = 'mono' | 'serif' | 'sans';
+
+/** A face Kuraa bundles (0274): its name for people, the family the page loads it as, and its list of fonts. */
+export interface BundledFace {
+  /** Kept in a browser as a person's choice (Settings › You › Document font). */
+  id: string;
+  /** Its own name: `IBM Plex Mono`. */
+  label: string;
+  /** The family the page loads it as: `Kuraa Face Plex Mono`. */
+  family: string;
+  kind: FaceKind;
+  /** The page's font list for it: the face, then the system's of its kind for what it lacks. */
+  stack: string;
+}
+
+/** What each kind falls back to: the system's own, for the letters a face lacks. */
+export const FACE_FALLBACKS: Record<FaceKind, string> = {
+  mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+  serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif",
+  sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+};
+
+const face = (id: string, label: string, name: string, kind: FaceKind): BundledFace =>
+  ({ id, label, family: `Kuraa Face ${name}`, kind, stack: `'Kuraa Face ${name}', ${FACE_FALLBACKS[kind]}` });
 
 /**
- * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px;
- * its line spacing, a multiple of the text's size; its width, in rem. Each between bounds it can be read in.
+ * The faces Kuraa bundles (0274): IBM Plex Mono, a document's default, and its code's; faces for writing and reading
+ * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
+ * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
+ * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
+ * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
+ */
+export const BUNDLED_FACES: readonly BundledFace[] = [
+  face('mono', 'IBM Plex Mono', 'Plex Mono', 'mono'),
+  face('atkinson-mono', 'Atkinson Hyperlegible Mono', 'Atkinson Mono', 'mono'),
+  face('courier-prime', 'Courier Prime', 'Courier Prime', 'mono'),
+  face('serif', 'IBM Plex Serif', 'Plex Serif', 'serif'),
+  face('literata', 'Literata', 'Literata', 'serif'),
+  face('source-serif', 'Source Serif 4', 'Source Serif', 'serif'),
+  face('charis', 'Charis SIL', 'Charis', 'serif'),
+  face('newsreader', 'Newsreader', 'Newsreader', 'serif'),
+  face('sans', 'IBM Plex Sans', 'Plex Sans', 'sans'),
+  face('atkinson-next', 'Atkinson Hyperlegible Next', 'Atkinson Next', 'sans'),
+  face('inter', 'Inter', 'Inter', 'sans'),
+];
+
+/** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
+export const BUNDLED_FONTS: readonly string[] = BUNDLED_FACES.map((f) => f.family);
+
+/**
+ * The app's own fonts (style.css): a document's text and its code in IBM Plex Mono; its title and headings in the
+ * text's (`var(--serif)`, which no theme may write: a theme gives a list of fonts or nothing).
+ */
+export const DEFAULT_FONTS: Fonts = { font: FACE_FALLBACKS.sans, serif: BUNDLED_FACES[0]!.stack, title: 'var(--serif)', mono: BUNDLED_FACES[0]!.stack };
+
+/**
+ * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px
+ * at the browser's own text size (16 px), so it grows with a reader's setting; its line spacing, a multiple of the
+ * text's size. Each between bounds it can be read in.
+ *
+ * And (0274, step 2; theme 1.4) its column, in characters of the face it is drawn in: how many of its letters, on
+ * average, a line holds (`doc-measure`). It takes the place of 1.1's width in rem (`doc-width`, LEGACY_SIZES).
  *
  * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
  * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
@@ -45,7 +117,7 @@ export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI
 export const THEME_SIZES = {
   'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5 },
   'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05 },
-  'doc-width': { unit: 'rem', least: 30, most: 80, step: 1 },
+  'doc-measure': { unit: '', least: 50, most: 80, step: 1 },
   'doc-headings': { unit: '', least: 0, most: 1.6, step: 0.05 },
   'ui-text': { unit: '', least: 0.85, most: 1.4, step: 0.05 },
   radius: { unit: '', least: 0, most: 2, step: 0.1 },
@@ -54,7 +126,14 @@ export const THEME_SIZES = {
 export type ThemeSize = keyof typeof THEME_SIZES;
 export type Sizes = Record<ThemeSize, number>;
 /** The app's own sizes (style.css). */
-export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-width': 46, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
+export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-measure': 64, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
+/**
+ * Sizes a theme may still give, though no editor offers them: 1.1's width of a document's text, in rem (0212), which
+ * `doc-measure` replaced (0274). A theme that gives it has its text that wide, whatever its measure.
+ */
+export const LEGACY_SIZES = { 'doc-width': { unit: 'rem', least: 30, most: 80, step: 1 } } as const;
+export type LegacySize = keyof typeof LEGACY_SIZES;
+const SIZE_BOUNDS: Record<string, { unit: string; least: number; most: number }> = { ...THEME_SIZES, ...LEGACY_SIZES };
 
 /** A theme: its name for people, and the values it gives (the app's own for the rest). */
 export interface Theme {
@@ -65,9 +144,11 @@ export interface Theme {
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
   /** @since 1.1 (`doc-headings`, `ui-text`, `radius`, `density` @since 1.3) */
-  sizes?: Partial<Sizes>;
+  sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
   /** @since 1.2 */
   fontFiles?: FontFile[];
+  /** @since 1.5 */
+  marks?: ThemeMarks;
 }
 
 /**
@@ -92,15 +173,42 @@ export const FONT_FILE_LIMITS = { files: 12, bytes: 2_000_000, total: 8_000_000 
 /** Whether bytes are a WOFF2 font: its signature, `wOF2`. */
 export const isWoff2 = (b: Uint8Array): boolean => b.length >= 4 && b[0] === 0x77 && b[1] === 0x4f && b[2] === 0x46 && b[3] === 0x32;
 
+/**
+ * The format of a font's bytes, by its signature (0274, step 8; theme 1.6): WOFF2; TrueType (`00 01 00 00`, or Apple's
+ * `true`); OpenType (`OTTO`, its outlines CFF). An `.otf` may hold TrueType outlines and a `.ttf` OpenType's: the bytes
+ * say which, not the name. Null for anything else, a collection of fonts (`.ttc`) among them, which a page loads only
+ * the first of.
+ */
+export function fontFormat(b: Uint8Array): 'woff2' | 'ttf' | 'otf' | null {
+  if (b.length < 4) return null;
+  if (isWoff2(b)) return 'woff2';
+  const sig = String.fromCharCode(b[0]!, b[1]!, b[2]!, b[3]!);
+  if (sig === 'OTTO') return 'otf';
+  if (sig === 'true' || (b[0] === 0 && b[1] === 1 && b[2] === 0 && b[3] === 0)) return 'ttf';
+  return null;
+}
+
+/** Whether bytes are a font a theme may bring: WOFF2, TrueType or OpenType. */
+export const isFontFile = (b: Uint8Array): boolean => fontFormat(b) !== null;
+
+/** The content type a theme's font is served as, by its file's name. */
+export const fontType = (file: string): string => (/\.ttf$/i.test(file) ? 'font/ttf' : /\.otf$/i.test(file) ? 'font/otf' : 'font/woff2');
+
 /** The family a font a theme brings is loaded as: a name of the app's own, which no theme may name itself. */
 export const fontFileFamily = (family: string): string => `Kuraa ${family}`;
 const RESERVED = /^kuraa /i;
+const BUNDLED = new Set<string>(BUNDLED_FONTS.map((f) => f.toLowerCase()));
+/** A name a theme may not give a font: the app's own for the fonts themes bring, except its bundled faces. */
+const reserved = (name: string): boolean => RESERVED.test(name) && !BUNDLED.has(name.toLowerCase());
 
 /** The fonts a list names, without their quotes: `Literata, 'Iowan Old Style', serif` is three. */
 export const fontNames = (list: string): string[] => list.split(',').map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2').trim()).filter(Boolean);
 
-/** A size as the page has it: its number and its unit (`17px`, `1.65`, `46rem`). */
-export const sizeValue = (size: ThemeSize, n: number): string => `${n}${THEME_SIZES[size].unit}`;
+/**
+ * A size as the page has it: its number and its unit (`1.65`, `46rem`); a document's text in rem, as so many px at the
+ * browser's own text size (`calc(17rem / 16)`), so a reader's larger text makes it larger too.
+ */
+export const sizeValue = (size: ThemeSize | LegacySize, n: number): string => (size === 'doc-text' ? `calc(${n}rem / 16)` : `${n}${SIZE_BOUNDS[size]!.unit}`);
 
 /** A theme, and the id it is known by: its component's (`acme.sepia`), or one a person gave it on this browser. */
 export interface NamedTheme {
@@ -111,7 +219,7 @@ export interface NamedTheme {
 const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/;
-const FONT_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\.woff2$/;
+const FONT_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\.(?:woff2|ttf|otf)$/;
 const WEIGHT = /^[1-9]00(?: [1-9]00)?$/;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -166,15 +274,16 @@ export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCh
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
-  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles'].includes(k));
-  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes and font files; not ${extra.map((k) => `"${k}"`).join(', ')}`;
+  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles', 'marks'].includes(k));
+  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes, font files and marks; not ${extra.map((k) => `"${k}"`).join(', ')}`;
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a theme needs a label (its name, up to 60 characters)';
   if (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 200)) return 'its description is a phrase, up to 200 characters';
-  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined) return 'it gives nothing: light colours, dark colours, fonts or sizes';
+  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined && v.marks === undefined) return 'it gives nothing: light colours, dark colours, fonts, sizes or marks';
+  if (v.marks !== undefined && !(THEME_MARKS as readonly unknown[]).includes(v.marks)) return `its marks are "shown" or "hidden", not ${JSON.stringify(v.marks)}`;
   if (v.sizes !== undefined) {
     if (!isObject(v.sizes)) return 'its sizes are an object: { "doc-text": 18 }';
     for (const [k, value] of Object.entries(v.sizes)) {
-      const size = Object.hasOwn(THEME_SIZES, k) ? THEME_SIZES[k as ThemeSize] : null;
+      const size = Object.hasOwn(SIZE_BOUNDS, k) ? SIZE_BOUNDS[k]! : null;
       if (!size) return `"${k}" is not one of the page's sizes (${Object.keys(THEME_SIZES).join(', ')})`;
       if (typeof value !== 'number' || !Number.isFinite(value) || value < size.least || value > size.most) return `its size "${k}" is a number from ${size.least} to ${size.most}${size.unit ? ` (${size.unit})` : ''}, not ${JSON.stringify(value)}`;
     }
@@ -193,7 +302,7 @@ export function themeProblem(v: unknown): string | null {
     for (const [k, value] of Object.entries(v.fonts)) {
       if (!(THEME_FONTS as readonly string[]).includes(k)) return `"${k}" is not one of the page's fonts (${THEME_FONTS.join(', ')})`;
       if (typeof value !== 'string' || !FONT.test(value)) return `its font "${k}" is a list of fonts by name (letters, digits, spaces, quotes, commas and dashes)`;
-      if (fontNames(value).some((f) => RESERVED.test(f))) return `its font "${k}" names a font beginning "Kuraa", which is the app's own name for the fonts a theme brings`;
+      if (fontNames(value).some(reserved)) return `its font "${k}" names a font beginning "Kuraa", which is the app's own name for the fonts a theme brings`;
     }
   }
   if (v.fontFiles !== undefined) {
@@ -207,12 +316,13 @@ export function themeProblem(v: unknown): string | null {
       const odd = Object.keys(f).filter((k) => !['family', 'file', 'weight', 'style'].includes(k));
       if (odd.length) return `a font file has only a family, a file, a weight and a style; not ${odd.map((k) => `"${k}"`).join(', ')}`;
       if (typeof f.family !== 'string' || !FAMILY.test(f.family) || RESERVED.test(f.family)) return `a font file's family is a name (letters, digits, spaces and dashes, up to 60), not ${JSON.stringify(f.family)}`;
-      if (typeof f.file !== 'string' || !FONT_FILE.test(f.file) || f.file.split('/').some((p) => p === '.' || p === '..')) return `the font file of "${f.family}" is a .woff2 file beside the theme (fonts/${f.family}.woff2), not ${JSON.stringify(f.file)}`;
+      if (BUNDLED.has(fontFileFamily(f.family).toLowerCase())) return `"${f.family}" is the name of one of Kuraa's own fonts: give the font it brings another`;
+      if (typeof f.file !== 'string' || !FONT_FILE.test(f.file) || f.file.split('/').some((p) => p === '.' || p === '..')) return `the font file of "${f.family}" is a .woff2, .ttf or .otf file beside the theme (fonts/${f.family}.woff2), not ${JSON.stringify(f.file)}`;
       if (f.weight !== undefined && (typeof f.weight !== 'string' || !WEIGHT.test(f.weight))) return `the weight of "${f.family}" is a weight or two, 100 to 900 (400, or 100 900), not ${JSON.stringify(f.weight)}`;
       if (f.style !== undefined && f.style !== 'normal' && f.style !== 'italic') return `the style of "${f.family}" is normal or italic, not ${JSON.stringify(f.style)}`;
       const family = f.family.toLowerCase();
-      if (named('font').includes(family)) return `"${f.family}" is a font it brings, which may be a document's (serif, mono) but not the app's own (font), in which its words and warnings are drawn`;
-      if (!named('serif').includes(family) && !named('mono').includes(family)) return `it brings "${f.family}" but its fonts do not name it: put it in its serif or mono`;
+      if (named('font').includes(family)) return `"${f.family}" is a font it brings, which may be a document's (serif, title, mono) but not the app's own (font), in which its words and warnings are drawn`;
+      if (!named('serif').includes(family) && !named('title').includes(family) && !named('mono').includes(family)) return `it brings "${f.family}" but its fonts do not name it: put it in its serif, title or mono`;
     }
   }
   for (const scheme of ['light', 'dark'] as const) {
@@ -229,7 +339,7 @@ export function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<stri
   const out: Record<string, string> = {};
   for (const [k, value] of Object.entries(theme[scheme] ?? {})) out[`--${k}`] = value;
   for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
-  for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize, value);
+  for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize | LegacySize, value);
   return out;
 }
 

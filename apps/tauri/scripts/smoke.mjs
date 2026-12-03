@@ -9,13 +9,16 @@
 //   node scripts/smoke.mjs <the app's executable>  another
 //
 // It runs with data of its own (never the person's), out of sight, and is
-// stopped once its hub has answered. On Linux it needs a display (xvfb-run) and
+// stopped once its hub has answered. Where the app carries libgit2 (0248:
+// native/<platform>/es-git.node in its host folder), it is started with it as
+// its git (KURAA_GIT=libgit2) and must say it loaded it: on a Mac, the hardened
+// runtime loads only a library signed as the app is. On Linux it needs a display (xvfb-run) and
 // a session bus (dbus-run-session).
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { argv, env, exit, platform, stderr, stdout } from 'node:process';
+import { dirname, join, resolve } from 'node:path';
+import { arch, argv, env, exit, platform, stderr, stdout } from 'node:process';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const RELEASE = resolve(import.meta.dirname, '../src-tauri/target/release');
@@ -32,10 +35,13 @@ if (!existsSync(exe)) {
   stderr.write(`smoke: no app at ${exe}\n`);
   exit(1);
 }
+// Its host folder (tauri.conf.json's resources): in a Mac's bundle, Resources; elsewhere beside the program.
+const hostDir = platform === 'darwin' ? join(dirname(exe), '..', 'Resources', 'host') : join(dirname(exe), 'host');
+const libgit2 = existsSync(join(hostDir, 'native', `${platform}-${arch}`, 'es-git.node'));
 const base = mkdtempSync(join(tmpdir(), 'kuraa-smoke-'));
 const data = join(base, 'data');
 const child = spawn(exe, ['--workspaces', join(base, 'workspaces')], {
-  env: { ...env, KURAA_USER_DATA: data, KURAA_PERSON: join(base, 'person.json'), KURAA_HIDDEN_WINDOWS: '1', ...(platform === 'linux' ? { WEBKIT_DISABLE_COMPOSITING_MODE: '1', WEBKIT_DISABLE_DMABUF_RENDERER: '1' } : {}) },
+  env: { ...env, ...(libgit2 ? { KURAA_GIT: 'libgit2' } : {}), KURAA_USER_DATA: data, KURAA_PERSON: join(base, 'person.json'), KURAA_HIDDEN_WINDOWS: '1', ...(platform === 'linux' ? { WEBKIT_DISABLE_COMPOSITING_MODE: '1', WEBKIT_DISABLE_DMABUF_RENDERER: '1' } : {}) },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let said = '';
@@ -81,9 +87,17 @@ async function hubAnswers() {
   }
 }
 
+/** Where it carries libgit2, that its host loaded it (host.ts says which git it has, before its hub starts). */
+function libgit2Loaded() {
+  if (!libgit2) return 'carries no libgit2';
+  const git = /\[desktop\] git: (.*)/.exec(heard())?.[1]?.trim();
+  if (!git?.startsWith('libgit2,')) throw new Error(`it carries libgit2, but its host says its git is: ${git ?? '(nothing said)'}`);
+  return `its git: ${git}`;
+}
+
 let failed = null;
 try {
-  stdout.write(`smoke: ${exe} started; its hub at ${await hubAnswers()}\n`);
+  stdout.write(`smoke: ${exe} started; its hub at ${await hubAnswers()}; ${libgit2Loaded()}\n`);
 } catch (e) {
   failed = e;
 }

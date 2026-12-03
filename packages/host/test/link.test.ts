@@ -48,23 +48,24 @@ describe('room messages between devices', () => {
   });
 });
 
-describe('run outputs as they happen (0062)', () => {
-  it('arrive with their plots as bytes, on a channel of their own, once both ends have opened it', async () => {
+describe('device data as it happens (0062, 0319)', () => {
+  it('arrives with its bytes (plots) beside it, naming its shelf, on a channel of its own, once both ends have opened it', async () => {
     const [a, b] = linked();
-    for (let i = 0; i < 100 && !a.takesOutputs; i++) await new Promise((r) => setTimeout(r, 10));
-    expect(a.takesOutputs).toBe(true);
+    for (let i = 0; i < 100 && !a.takesData; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(a.takesData).toBe(true);
     const got = next(b);
     const plot = Buffer.from([137, 80, 78, 71, 0, 255]);
-    expect(a.sendOutputs({ meta: { op: 'run', run: { id: 'r1' } }, data: [plot] })).toBe(true);
-    const m = (await got) as Extract<ControlMessage, { type: 'outputs' }>;
-    expect(m.type).toBe('outputs');
+    expect(a.sendData('code', { meta: { op: 'run', run: { id: 'r1' } }, data: [plot] })).toBe(true);
+    const m = (await got) as Extract<ControlMessage, { type: 'data' }>;
+    expect(m.type).toBe('data');
+    expect(m.shelf).toBe('code');
     expect(m.frame.meta).toEqual({ op: 'run', run: { id: 'r1' } });
     expect([...m.frame.data[0]!]).toEqual([...plot]);
     a.close();
     b.close();
   });
 
-  it('are not sent to a device whose kuraa does not open their channel (an older one), nor taken from the control channel', async () => {
+  it('is not sent to a device whose kuraa does not open its channel (an older one), nor taken from the control channel', async () => {
     const [x, y] = duplexPair();
     const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
     // The other end opens the control channel only, as a kuraa from before 0062 does (it has rooms too; enough here).
@@ -74,12 +75,12 @@ describe('run outputs as they happen (0062)', () => {
     const send = control.addMessage({ encoding: c.json, onmessage: (m) => got.push(m) });
     control.open();
     await new Promise((r) => setTimeout(r, 100));
-    expect(a.takesOutputs).toBe(false);
-    expect(a.sendOutputs({ meta: { op: 'gone', ids: ['r1'] }, data: [] })).toBe(false);
-    // And outputs said on the control channel are not taken as such.
+    expect(a.takesData).toBe(false);
+    expect(a.sendData('code', { meta: { op: 'gone', ids: ['r1'] }, data: [] })).toBe(false);
+    // And data said on the control channel is not taken as such.
     const heard: ControlMessage[] = [];
     a.onMessage((m) => heard.push(m));
-    send.send({ type: 'outputs', frame: { meta: { op: 'gone', ids: ['r1'] }, data: [] } });
+    send.send({ type: 'data', shelf: 'code', frame: { meta: { op: 'gone', ids: ['r1'] }, data: [] } });
     send.send({ type: 'refs' });
     for (let i = 0; i < 100 && !heard.length; i++) await new Promise((r) => setTimeout(r, 10));
     expect(heard).toEqual([{ type: 'refs' }]);

@@ -1,6 +1,6 @@
 // Git between this device and the others (0028, 0066, 0112, 0121): letting a paired device fetch (`git upload-pack`,
 // nothing that writes, no space its person may not read, a few at once), fetching from one (its branches and the
-// spaces it lets this one read; its run outputs, beside them), and the room on the disk a fetch leaves: below it,
+// spaces it lets this one read; its device data, beside them), and the room on the disk a fetch leaves: below it,
 // nothing fetched; when short, one fetch at a time in the process. A server says to its members how it stands.
 // Part of a workspace's node (node.ts), which it reaches through TransferContext.
 import { statfs } from 'node:fs/promises';
@@ -12,7 +12,7 @@ import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
-import { outputsRefspec } from './outputs.js';
+import { dataRefspec } from './deviceData.js';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';
@@ -28,7 +28,7 @@ let fetchTurn: Promise<void> = Promise.resolve();
 
 /**
  * The most `git upload-pack`s run here for one device at once (serveGit): a device
- * fetches its branches and its outputs, one fetch of each at a time (queueFetch);
+ * fetches its branches and its device data, one fetch of each at a time (queueFetch);
  * any more are refused, not each given a process.
  */
 const MAX_UPLOADS = 4;
@@ -144,12 +144,12 @@ export class GitTransfer {
   }
 
   /**
-   * Fetch the run outputs a paired device has (outputs.ts): not branches, and
-   * going nowhere else. In a queue of their own, beside its branches' (0062):
+   * Fetch the device data a paired device has (deviceData.ts: run outputs, 0319): not branches, and
+   * going nowhere else. In a queue of its own, beside its branches' (0062):
    * other refs, so the two never touch the same ones.
    */
-  fetchOutputs(remote: string): Promise<boolean> {
-    return this.queueFetch(remote, [outputsRefspec(remote)]);
+  fetchData(remote: string): Promise<boolean> {
+    return this.queueFetch(remote, [dataRefspec(remote)]);
   }
 
   private queueFetch(remote: string, refspecs: string[], progress?: (said: string) => void): Promise<boolean> {

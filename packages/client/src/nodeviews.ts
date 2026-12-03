@@ -9,8 +9,7 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languageSupport } from './languages.js';
-import { chunkOf, describeRun, engineOf, renderOutputs, type Chunk, type ChunkRunner, type Rebuild } from './runs.js';
-import { chunkName, describeBehind } from './upstream.js';
+import { chunkOf, describeRun, engineOf, renderOutputs, type Chunk, type ChunkRunner } from './runs.js';
 import { askText } from './ask.js';
 import { defaultBlock } from './blocks.js';
 import { APP_KEYS } from './keys.js';
@@ -302,7 +301,9 @@ class CodeView implements NodeView {
       this.shownRun = null;
       return;
     }
-    const { last, pending, stale, upstream } = runner.state(pos);
+    const { last, pending, stale } = runner.state(pos);
+    // What components say of it (0320): its output out of date, chunks to run first.
+    const advice = runner.advice(pos);
 
     // How a run waiting or under way stands: here, or on another device (0062), which this one cannot stop.
     const status = pending && Object.assign(document.createElement('span'), { className: 'chunk-status' });
@@ -323,18 +324,18 @@ class CodeView implements NodeView {
       run.disabled = true;
       this.actions.replaceChildren(...(status ? [status] : []), run);
     } else {
-      // Offered only when the session does not have the chunks above as they now read.
-      const rebuild = runner.rebuild(pos);
+      const first = advice?.runFirst;
       this.actions.replaceChildren(
         ...(status ? [status] : []),
-        ...(rebuild ? [this.button(rebuild.fresh ? S.code.runAbove : S.code.rebuildAbove, rebuildTitle(rebuild), () => this.report(runner.rebuildAbove(pos)), 'rebuild')] : []),
+        ...(first?.chunks.length ? [this.button(first.label, first.title, () => this.report(runner.runFirst(pos, first.chunks)), 'rebuild')] : []),
         this.button(S.code.run, S.code.runTitle, () => this.runChunk(), 'run'),
       );
     }
 
     this.output.hidden = !last;
     this.output.classList.toggle('pending', !!pending);
-    this.output.classList.toggle('stale', stale || !!upstream);
+    const marker = advice?.marker;
+    this.output.classList.toggle('stale', stale || !!marker);
     if (!last) {
       this.output.replaceChildren();
       this.shownRun = null;
@@ -344,13 +345,7 @@ class CodeView implements NodeView {
     meta.className = 'chunk-meta';
     meta.append(Object.assign(document.createElement('span'), { textContent: describeRun(last) }));
     if (stale) meta.append(Object.assign(document.createElement('span'), { className: 'chunk-stale', textContent: S.code.codeChanged, title: S.code.codeChangedTitle }));
-    else if (upstream) {
-      meta.append(Object.assign(document.createElement('span'), {
-        className: 'chunk-stale upstream',
-        textContent: describeBehind(upstream),
-        title: S.code.upstreamTitle(chunkName(upstream.chunk), upstream.why),
-      }));
-    }
+    else if (marker) meta.append(Object.assign(document.createElement('span'), { className: 'chunk-stale upstream', textContent: marker.text, title: marker.title }));
     meta.append(this.button('×', S.code.clear, () => this.report(runner.clear(pos)), 'clear'));
     if (this.shownRun === last.id && this.output.firstChild) {
       this.output.firstChild.replaceWith(meta);
@@ -561,8 +556,3 @@ export function buildNodeViews(hints: Record<string, NodeViewHint>, ctx: NodeVie
   return out;
 }
 
-/** What Rebuild above does, and why it is offered. */
-function rebuildTitle(r: Rebuild): string {
-  const n = r.chunks.length;
-  return r.fresh ? S.code.rebuildFresh(n) : S.code.rebuildWhy(chunkName(r.chunk), r.why, n);
-}

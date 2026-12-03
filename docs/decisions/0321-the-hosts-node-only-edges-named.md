@@ -6,7 +6,7 @@ handful of fills, put in by the phone's build for Node's names where Bare's modu
 first step 4, not its end*. This is the rest: what the host asks of a runtime that one has and another may not, asked
 in one place each.
 
-**Status: building.** The owner (2026-12-03), after step 6: *"Finish 6, then do 4."* Both parts built: the crypto, and
+**Status: built.** The owner (2026-12-03), after step 6: *"Finish 6, then do 4."* Both parts built: the crypto, and
 starting programs. With them step 4 is done.
 
 ## 1 · Crypto through one interface

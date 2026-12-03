@@ -1,6 +1,6 @@
 // What the shape checks of what devices send each other accept and refuse (0163): policy operations
-// (readOp), identity events (readEvent), records (readRecord), branches and run outputs (readHeads,
-// readOutputs). Written against the hand-written checks before they became zod schemas, so the two
+// (readOp), identity events (readEvent), records (readRecord), branches and device data (readHeads,
+// readData). Written against the hand-written checks before they became zod schemas, so the two
 // accept and refuse the same. Inputs are as JSON carries them. Where a check is followed by a
 // signature, each case is signed as it is, so only the shape decides.
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { makeOp, readOp } from '../src/peers/policy.js';
 import { readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
-import { readHeads, readOutputs } from '../src/peers/link.js';
+import { readHeads, readData } from '../src/peers/link.js';
 import { readAwareness, writeAwareness } from '../src/peers/rooms.js';
 
 const H = (c: string) => c.repeat(64 / c.length);
@@ -286,7 +286,7 @@ describe('readRecord', () => {
   });
 });
 
-describe('readHeads and readOutputs', () => {
+describe('readHeads and readData', () => {
   const accepted: Record<string, string>[] = [{}, { main: OID }, { 'feature/x': 'd'.repeat(64), 'ünï-côde': OID, 'a.b': OID }];
   it.each(accepted)('accept branches %j', (h) => {
     expect(readHeads(json(h))).toEqual(h);
@@ -300,11 +300,12 @@ describe('readHeads and readOutputs', () => {
     expect(readHeads(Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [`b${i}`, OID])))).toBeNull();
     expect(Object.keys(readHeads(Object.fromEntries(Array.from({ length: 10_000 }, (_, i) => [`b${i}`, OID]))) ?? {})).toHaveLength(10_000);
   });
-  it('outputs: device key → commit', () => {
-    expect(readOutputs({})).toEqual({});
-    expect(readOutputs({ [H('a')]: OID })).toEqual({ [H('a')]: OID });
-    for (const v of [null, 5, [OID], { [H('a').slice(1)]: OID }, { [H('A')]: OID }, { main: OID }, { [H('a')]: 'x' }, { [H('a')]: 5 }]) expect(readOutputs(v)).toBeNull();
-    expect(readOutputs(Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [i.toString(16).padStart(64, '0'), OID])))).toBeNull();
+  it('data: shelf/device key → commit', () => {
+    expect(readData({})).toEqual({});
+    expect(readData({ [`code/${H('a')}`]: OID })).toEqual({ [`code/${H('a')}`]: OID });
+    expect(readData({ [`acme.notes/${H('a')}`]: OID })).toEqual({ [`acme.notes/${H('a')}`]: OID });
+    for (const v of [null, 5, [OID], { [H('a')]: OID }, { [`code/${H('a').slice(1)}`]: OID }, { [`code/${H('A')}`]: OID }, { [`Code/${H('a')}`]: OID }, { [`../${H('a')}`]: OID }, { [`code/x/${H('a')}`]: OID }, { main: OID }, { [`code/${H('a')}`]: 'x' }, { [`code/${H('a')}`]: 5 }]) expect(readData(v)).toBeNull();
+    expect(readData(Object.fromEntries(Array.from({ length: 10_001 }, (_, i) => [`code/${i.toString(16).padStart(64, '0')}`, OID])))).toBeNull();
   });
 });
 

@@ -50,6 +50,99 @@ export type ChunkOutput =
   | { type: 'image'; mime: string; data: string; width: number; height: number }
   | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
 
+/**
+ * Which chunk a run belongs to. Chunks have no ids in the file, so a client
+ * matches outputs to chunks by label, then by code, then by position.
+ */
+export interface ChunkRef {
+  /** The chunk's label, if it has one. */
+  label: string | null;
+  /** Position among the document's runnable chunks. */
+  index: number;
+  /** hashText of the chunk's code when it ran. */
+  codeHash: string;
+  /** Only part of the chunk ran (a line or a selection). */
+  partial?: boolean;
+}
+
+export type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
+
+/**
+ * A chunk's run as a session remembers it. A session's steps, in the order they
+ * ran, say what it holds: which version of which chunk it has run.
+ */
+export interface RunStep {
+  label: string | null;
+  index: number;
+  codeHash: string;
+  /** The whole chunk ran, without an error. */
+  complete: boolean;
+}
+
+/** What a run's outputs were computed from: what its session had run before it. */
+export interface RunBasis {
+  /** The session it ran in. */
+  session: string;
+  steps: RunStep[];
+}
+
+/**
+ * What an output was made from (0081): the commit of each history its code could read, and the files it
+ * could read that differed from them. Enough to put those files together again, as they were.
+ */
+export interface MadeFrom {
+  /** The workspace's own branch, at the commit it was on (null: none yet). */
+  commit: string | null;
+  /** Each space its code could read (0066), with the commit it was read at. */
+  spaces: { id: string; commit: string }[];
+  /** Files its code could read that differed from those commits (edited, new or taken away): the first 50. */
+  uncommitted: string[];
+  /** How many more there were. */
+  more?: number;
+}
+
+export interface RunRecord {
+  id: string;
+  path: string;
+  chunk: ChunkRef;
+  /** The engine that ran it, by id (absent on runs from older hosts). */
+  engine?: string;
+  /** What its session had run before it (absent on runs that never started, or from older hosts). */
+  basis?: RunBasis;
+  /** What its code could read, as it ran (0081; absent on runs that never started, or from older hosts). */
+  madeFrom?: MadeFrom;
+  state: RunState;
+  outputs: ChunkOutput[];
+  by: { name: string; color: string };
+  /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
+  device?: string;
+  queuedAt: string;
+  finishedAt: string | null;
+  ms: number | null;
+}
+
+const MADE_HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+const MADE_SPACE = /^[0-9a-f]{32}$/;
+/** The most files with changes not yet committed that a record names (MadeFrom.uncommitted). */
+export const MADE_FROM_NAMED = 50;
+
+/** What an output was made from (0081), read back from a file or another device: its shape checked, or null. @since 3.1 */
+export function checkMadeFrom(v: unknown): MadeFrom | null {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  if (m.commit !== null && !(typeof m.commit === 'string' && MADE_HASH.test(m.commit))) return null;
+  if (!Array.isArray(m.spaces) || !Array.isArray(m.uncommitted)) return null;
+  const spaces: MadeFrom['spaces'] = [];
+  for (const s of m.spaces as Record<string, unknown>[]) {
+    if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !MADE_SPACE.test(s.id) || typeof s.commit !== 'string' || !MADE_HASH.test(s.commit)) return null;
+    spaces.push({ id: s.id, commit: s.commit });
+  }
+  const uncommitted = (m.uncommitted as unknown[]).filter((p): p is string => typeof p === 'string');
+  if (uncommitted.length !== m.uncommitted.length || uncommitted.length > MADE_FROM_NAMED) return null;
+  const more = typeof m.more === 'number' && Number.isInteger(m.more) && m.more > 0 ? m.more : undefined;
+  return { commit: m.commit as string | null, spaces, uncommitted, ...(more ? { more } : {}) };
+}
+
 export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
 export { emptiedDir, emptyDir } from './scratch.js';
 export { APT_UPDATE } from './apt.js';
@@ -67,9 +160,11 @@ export const RUN_API_VERSION = 3;
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
  * marked `@since 3.n`. A component written for 3.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older. What was 2.1 to 2.3 is in 3.0: a device's pages and its marks where they lie (0251, 0252), voices
- * (0254), WebAssembly run elsewhere and a renderer's `webAssembly` (0300). 3.0 has `acknowledges` too.
+ * (0254), WebAssembly run elsewhere and a renderer's `webAssembly` (0300). 3.0 has `acknowledges` too. 3.1 (0319): a
+ run's record (`RunRecord`, from the session's model) and the core's `runs` service, for the component that shares runs
+ between devices.
  */
-export const RUN_API_MINOR = 0;
+export const RUN_API_MINOR = 1;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source, a device or a voice source: it names folders, files and
@@ -2164,4 +2259,50 @@ export function parseSize(size: string): number | null {
   const m = /^\s*(\d+(?:\.\d+)?)\s*([kmgt]?)b?\s*$/i.exec(size);
   if (!m) return null;
   return Math.floor(Number(m[1]) * 1024 ** ' kmgt'.indexOf((m[2] || ' ').toLowerCase()));
+}
+
+/**
+ * The core's `runs` service (0319): this device's runs of code, for the component that shares them with the
+ * workspace's other devices (the code component, on its shelf of the device's data), given to a feature that `uses`
+ * it (`ctx.service<RunsService>(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
+ * to the other devices, and how, is the component's. @since 3.1
+ */
+export const RUNS_SERVICE = 'runs';
+
+/** The core's `runs` service (RUNS_SERVICE). @since 3.1 */
+export interface RunsService {
+  /**
+   * The latest run of each chunk this device keeps, by document: those of documents every device of the workspace
+   * reads (0066: a space's documents' runs stay on the devices that read it).
+   */
+  cached(): Promise<{ path: string; runs: RunRecord[] }[]>;
+  /** This device's runs of a document waiting or under way. */
+  pending(path: string): RunRecord[];
+  /** Forget runs of this device's (another device's person cleared them); returns those forgotten, by document. */
+  forget(ids: ReadonlySet<string>): Promise<{ path: string; ids: string[] }[]>;
+  /** Be told when what `cached` gives may have changed. Returns how to stop. */
+  onCacheChanged(fn: () => void): () => void;
+  /** Be told of each change of a run here: queued, running, finished, cancelled. Returns how to stop. */
+  onRun(fn: (run: RunRecord) => void): () => void;
+  /** Tell the people with a document open that other devices' runs of it came (or changed), or went. */
+  changed(path: string, added: RunRecord[], removed: string[]): void;
+  /**
+   * Show other devices' runs with this device's own: a document's runs, those under way, and clearing them (one
+   * component at a time; the last to share is asked). Returns how to stop.
+   */
+  share(shared: SharedRuns): () => void;
+}
+
+/** Other devices' runs, as the component sharing them has them (RunsService.share). @since 3.1 */
+export interface SharedRuns {
+  /** Their finished runs of a document, each saying the device it ran on (`device`), less those cleared. */
+  runs(path: string): Promise<RunRecord[]>;
+  /** Their runs of a document waiting or under way. */
+  pending(path: string): Promise<RunRecord[]>;
+  /** Every run cleared, here or on another device: neither this device's nor another's is shown. */
+  hidden(): Promise<Set<string>>;
+  /** Clear their runs of a chunk (of its code, or at its place), or all of a document's, on every device; returns those cleared. */
+  hide(path: string, chunk?: ChunkRef): Promise<string[]>;
+  /** This device's person cleared these runs of its own: the others stop showing them. */
+  cleared(ids: string[]): void;
 }

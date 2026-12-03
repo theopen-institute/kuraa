@@ -31,4 +31,23 @@ export const S = {
     keptDetails: 'The list is .kuraa/r-packages.json, saved with the workspace.',
   },
   common: { close: 'Close', remove: 'Remove', details: 'Details', loading: 'Loading…' },
+  /** Whether code ran on the chunks above as they now read (0320, behind.ts): moved with it from the client. */
+  behind: {
+    chunkLabel: (label: string) => `chunk “${label}”`,
+    chunkIndex: (n: number) => `chunk ${n}`,
+    changed: (name: string) => `${name} changed since`,
+    notRun: (name: string) => `ran without ${name}`,
+    incomplete: (name: string) => `${name} had not run in full`,
+    markerTitle: (name: string, why: 'not-run' | 'changed' | 'incomplete') =>
+      `This output was produced before ${name} ${why === 'not-run' ? 'had run' : why === 'changed' ? 'was last edited' : 'had run in full'}, so it may not match the code above. Run the chunks above and this one again to bring it up to date.`,
+    runAbove: 'Run above',
+    rebuildAbove: 'Rebuild above',
+    runAboveTitle: (n: number) => `Nothing has run in this session yet: run ${n === 1 ? 'the chunk above' : `the ${n} chunks above`}, so this chunk has what they define.`,
+    rebuildTitle: (name: string, why: 'not-run' | 'changed' | 'incomplete', n: number) => {
+      const reason = why === 'not-run' ? `${name} has not run in this session`
+        : why === 'changed' ? `${name} has changed since it ran in this session`
+          : `${name} did not run in full`;
+      return `${reason[0]!.toUpperCase()}${reason.slice(1)}: run ${n === 1 ? 'it' : `it and the ${n - 1} below it`} again, so this chunk sees the code above as it now reads.`;
+    },
+  },
 };

@@ -102,6 +102,27 @@ describe('the updater manifest', () => {
     expect(read(dir, 'latest.json').notes).toBeUndefined();
   });
 
+  it("carries earlier releases' notes, newest first, for a copy several releases behind (0296)", () => {
+    const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
+    run(['part', '--bundle', dir, '--os', 'windows']);
+    const history = mkdtempSync(join(tmpdir(), 'kuraa-history-'));
+    const [major, minor] = version.split('.').map(Number) as [number, number];
+    // Older ones, out of order, and one without notes; this release itself, a newer one and a pre-release: left out.
+    for (let n = 0; n < 25; n++) writeFileSync(join(history, `v0.0.${n}.md`), `- Change ${n}\n`);
+    writeFileSync(join(history, 'v0.0.25.md'), '\n');
+    writeFileSync(join(history, `v${version}.md`), '- This one');
+    writeFileSync(join(history, `v${major}.${minor + 1}.0.md`), '- Newer');
+    writeFileSync(join(history, `v0.0.30-rc.1.md`), '- A candidate');
+    run(['merge', dir], { KURAA_RELEASE_HISTORY_DIR: history });
+    const earlier = (read(dir, 'latest.json') as unknown as { history: { version: string; notes: string; notesUrl?: string }[] }).history;
+    expect(earlier).toHaveLength(20);
+    expect(earlier[0]).toEqual({ version: '0.0.24', notes: '- Change 24', notesUrl: 'https://github.com/someone/kuraa/releases/tag/v0.0.24' });
+    expect(earlier.map((h) => h.version)).toEqual(Array.from({ length: 20 }, (_, i) => `0.0.${24 - i}`));
+    // None given: no history.
+    run(['merge', dir]);
+    expect((read(dir, 'latest.json') as unknown as { history?: unknown }).history).toBeUndefined();
+  });
+
   it("names the same builds for the Electron app's updater, by their sha512, in the .yml files it asks for (0140)", () => {
     const gathered = mkdtempSync(join(tmpdir(), 'kuraa-gathered-'));
     const sha512 = createHash('sha512').update('the update').digest('base64');

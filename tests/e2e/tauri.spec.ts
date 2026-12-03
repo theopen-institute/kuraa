@@ -426,6 +426,20 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     expect(await app.evaluate<string>(inPage(`return $t('release-notes').querySelector('.release-notes-body h2')?.textContent ?? '';`))).toBe('Update every device');
     expect((await textOf(app, 'release-notes-page')).trim()).toBe('View on GitHub');
     expect((await textOf(app, 'release-notes-restart')).trim()).toBe('Restart now');
+    await app.evaluate(inPage(`[...$t('release-notes').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Close').click(); return true;`));
+    await app.waitFor(inPage(`return !$t('release-notes');`));
+    // A newer one downloaded since (0296): said again, with its notes and those of each release since the version running, newest first.
+    await app.emit('update-ready', {
+      version: '9.9.12',
+      notes: 'https://example.com/v9.9.12',
+      text: '- Twelve',
+      earlier: [{ version: '9.9.11', notes: 'https://example.com/v9.9.11', text: '## Update every device\n\n- Eleven' }, { version: '9.9.10', notes: null, text: '- Ten' }],
+    });
+    await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.12 is ready');`));
+    await click(app, 'update-notes');
+    await app.waitFor(inPage(`return ($t('release-notes')?.querySelector('h2')?.textContent ?? '') === 'What’s new in Kuraa 9.9.10 to 9.9.12';`));
+    expect(await app.evaluate<string[]>(inPage(`return [...$t('release-notes').querySelectorAll('.release-notes-version')].map((h) => h.textContent.trim());`))).toEqual(['Kuraa 9.9.12', 'Kuraa 9.9.11', 'Kuraa 9.9.10']);
+    expect(await app.evaluate<string>(inPage(`return $t('release-notes').querySelector('[data-version="9.9.11"] h2:not(.release-notes-version)')?.textContent ?? '';`))).toBe('Update every device');
   } finally {
     await app.quit();
   }
@@ -442,9 +456,13 @@ const tauriCli = (...args: string[]) => {
 /**
  * A release served on this computer, as GitHub serves one: latest.json, naming the whole app (never fetched here) and
  * this platform's code on its own, made from the code this app carries with a line of its own, signed with a key
- * made for the test. What was asked for, by path.
+ * made for the test. What was asked for, by path; and `publish`, a newer release in its place, with whatever more its
+ * latest.json says (its notes, earlier releases' notes: 0296).
  */
-async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its hub' } = {}): Promise<{ url: string; key: string; asked: string[]; close: () => void }> {
+async function serveCodeRelease(
+  version: string,
+  o: { broken?: 'at once' | 'its hub' } = {},
+): Promise<{ url: string; key: string; asked: string[]; close: () => void; publish: (version: string, more?: object) => void }> {
   const { codeFiles, codeManifest, packBrotli } = (await import('../../apps/tauri/scripts/code-package.mjs' as string)) as {
     codeFiles: (dir: string) => [string, string][];
     codeManifest: (files: [string, string][], shell: string, v: string) => object;
@@ -454,23 +472,26 @@ async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its 
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
   const keyFile = join(dir, 'updater.key');
   tauriCli('signer', 'generate', '--ci', '-p', '', '-w', keyFile);
-  // The code as built, its native addons too (0280), with a line saying it is the code downloaded.
-  const code = join(dir, 'code');
-  cpSync(join(ROOT, 'apps/tauri/src-tauri/staged/host'), code, { recursive: true });
-  // Broken at once: it stops before it has answered the shell. Its hub: it answers hello as ever, and stops as it is
-  // asked to start its hub (hello does nothing else: 0145).
-  const built = readFileSync(join(code, 'kuraa-desktop.mjs'), 'utf8');
-  const body = {
-    'at once': 'process.exit(3);\n',
-    'its hub': `process.stdin.on('data', (d) => { if (String(d).includes('"op":"start"')) process.exit(4); });\n${built}`,
-    none: built,
-  }[o.broken ?? 'none'];
-  writeFileSync(join(code, 'kuraa-desktop.mjs'), `console.error('[code-test] ${version} runs');\n${body}`);
-  const files = codeFiles(code);
-  const base = `Kuraa-${version}-code`;
-  writeFileSync(join(dir, `${base}.json`), `${JSON.stringify(codeManifest(files, shellFingerprint(), version), null, 2)}\n`);
-  tauriCli('signer', 'sign', '-f', keyFile, '-p', '', join(dir, `${base}.json`));
-  packBrotli(code, files, join(dir, `${base}.tar.br`));
+  /** A release's code, signed: the code as built, its native addons too (0280), with a line saying it is the code downloaded. */
+  const pack = (version: string) => {
+    const code = join(dir, `code-${version}`);
+    cpSync(join(ROOT, 'apps/tauri/src-tauri/staged/host'), code, { recursive: true });
+    // Broken at once: it stops before it has answered the shell. Its hub: it answers hello as ever, and stops as it is
+    // asked to start its hub (hello does nothing else: 0145).
+    const built = readFileSync(join(code, 'kuraa-desktop.mjs'), 'utf8');
+    const body = {
+      'at once': 'process.exit(3);\n',
+      'its hub': `process.stdin.on('data', (d) => { if (String(d).includes('"op":"start"')) process.exit(4); });\n${built}`,
+      none: built,
+    }[o.broken ?? 'none'];
+    writeFileSync(join(code, 'kuraa-desktop.mjs'), `console.error('[code-test] ${version} runs');\n${body}`);
+    const files = codeFiles(code);
+    const base = `Kuraa-${version}-code`;
+    writeFileSync(join(dir, `${base}.json`), `${JSON.stringify(codeManifest(files, shellFingerprint(), version), null, 2)}\n`);
+    tauriCli('signer', 'sign', '-f', keyFile, '-p', '', join(dir, `${base}.json`));
+    packBrotli(code, files, join(dir, `${base}.tar.br`));
+    return base;
+  };
   const asked: string[] = [];
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname).slice(1);
@@ -481,18 +502,24 @@ async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its 
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const latest = {
-    version,
-    pub_date: new Date().toISOString(),
-    platforms: { [UPDATER_KEY]: { signature: 'the whole app, never fetched here', url: `${url}/whole-app.tar.gz` } },
-    code: { [UPDATER_KEY]: { shell: shellFingerprint(), manifest: `${url}/${base}.json`, signature: readFileSync(join(dir, `${base}.json.sig`), 'utf8').trim(), archive: `${url}/${base}.tar.br` } },
+  const publish = (version: string, more: object = {}) => {
+    const base = pack(version);
+    const latest = {
+      version,
+      pub_date: new Date().toISOString(),
+      platforms: { [UPDATER_KEY]: { signature: 'the whole app, never fetched here', url: `${url}/whole-app.tar.gz` } },
+      code: { [UPDATER_KEY]: { shell: shellFingerprint(), manifest: `${url}/${base}.json`, signature: readFileSync(join(dir, `${base}.json.sig`), 'utf8').trim(), archive: `${url}/${base}.tar.br` } },
+      ...more,
+    };
+    writeFileSync(join(dir, 'latest.json'), JSON.stringify(latest));
   };
-  writeFileSync(join(dir, 'latest.json'), JSON.stringify(latest));
-  return { url, key: readFileSync(`${keyFile}.pub`, 'utf8').trim(), asked, close: () => server.close() };
+  publish(version);
+  return { url, key: readFileSync(`${keyFile}.pub`, 'utf8').trim(), asked, close: () => server.close(), publish };
 }
 
 test('updates: a release with code for this shell is taken as its code alone, run from the next start, and not if it changed since (0145)', async () => {
-  test.setTimeout(180_000);
+  // Two releases packed (Brotli, over a minute each here), and three starts.
+  test.setTimeout(420_000);
   const release = await serveCodeRelease('9.9.9');
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
   const env = { KURAA_TEST_UPDATES: release.url, KURAA_TEST_UPDATER_PUBKEY: release.key };
@@ -510,27 +537,38 @@ test('updates: a release with code for this shell is taken as its code alone, ru
       expect(release.asked).toContain('Kuraa-9.9.9-code.tar.br');
       expect(release.asked).not.toContain('whole-app.tar.gz');
       expect(app.output()).not.toContain('[code-test] 9.9.9 runs');
-    } finally {
-      await app.quit();
-    }
-
-    // Started again: the code downloaded runs, saying its version; nothing newer to have.
-    app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
-    try {
-      await openNotes(app);
-      expect(app.output()).toContain('[code-test] 9.9.9 runs');
+      // A newer release while that one waits (0296): asked again, it is downloaded, and takes the place of the one
+      // ready, its notes with those of the one before it, which never ran.
+      release.publish('9.9.10', { notes: '- Ten', history: [{ version: '9.9.9', notes: '- Nine' }, { version: '0.0.1', notes: '- Older than the version running' }] });
       await app.menu('updates');
-      await expect.poll(() => updatesSay(app), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is the latest version.');
+      await expect.poll(() => updatesSay(app), { timeout: 60_000 }).toBe('Kuraa 9.9.10 is ready.');
+      expect(existsSync(join(data, 'code/9.9.10/kuraa-desktop.mjs'))).toBe(true);
+      expect(await app.evaluate<string[]>(`[...document.querySelectorAll('#whatsnew h2.version')].map((h) => h.textContent)`, 'updates')).toEqual(['Kuraa 9.9.10', 'Kuraa 9.9.9']);
+      await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.10 is ready');`));
     } finally {
       await app.quit();
     }
 
-    // Changed since it was downloaded: not run, and gone; the app runs the code it carries.
-    writeFileSync(join(data, 'code/9.9.9/web/index.html'), '<!doctype html><p>changed</p>\n');
+    // Started again: the newest code downloaded runs, saying its version; nothing newer to have.
     app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
     try {
       await openNotes(app);
+      expect(app.output()).toContain('[code-test] 9.9.10 runs');
+      await app.menu('updates');
+      await expect.poll(() => updatesSay(app), { timeout: 60_000 }).toBe('Kuraa 9.9.10 is the latest version.');
+    } finally {
+      await app.quit();
+    }
+
+    // Changed since it was downloaded: not run, and gone; the app runs the code it carries (both kept changed: the one
+    // before the newest is kept to fall back on).
+    for (const v of ['9.9.10', '9.9.9']) writeFileSync(join(data, `code/${v}/web/index.html`), '<!doctype html><p>changed</p>\n');
+    app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
+    try {
+      await openNotes(app);
+      expect(app.output()).not.toContain('[code-test] 9.9.10 runs');
       expect(app.output()).not.toContain('[code-test] 9.9.9 runs');
+      expect(existsSync(join(data, 'code/9.9.10'))).toBe(false);
       expect(existsSync(join(data, 'code/9.9.9'))).toBe(false);
     } finally {
       await app.quit();

@@ -46,6 +46,19 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'ready', version: '0.1.7', notes }, '0.1.6').whatsNew).toBeUndefined();
   });
 
+  it("shows the notes of each release since the version running, newest first, each under its version (0296)", () => {
+    const page = (v: string) => `https://github.com/someone/kuraa/releases/tag/v${v}`;
+    const v = updateView(
+      { kind: 'ready', version: '0.1.9', notes: page('0.1.9'), text: '- Nine', earlier: [{ version: '0.1.8', notes: page('0.1.8'), text: '- Eight' }, { version: '0.1.7<b>', notes: 'javascript:alert(1)', text: '- Seven' }] },
+      '0.1.6',
+    );
+    expect(v.whatsNew?.match(/<h2 class="version">.*?<\/h2>/g)).toEqual([`<h2 class="version"><a href="${page('0.1.9')}">Kuraa 0.1.9</a></h2>`, `<h2 class="version"><a href="${page('0.1.8')}">Kuraa 0.1.8</a></h2>`, '<h2 class="version">Kuraa 0.1.7&lt;b&gt;</h2>']);
+    expect(v.whatsNew?.indexOf('Nine')).toBeLessThan(v.whatsNew!.indexOf('Eight'));
+    expect(v.notes).toBe('View on GitHub');
+    // Without notes of its own, the earlier ones still; one release alone, under no heading.
+    expect(updateView({ kind: 'ready', version: '0.1.9', earlier: [{ version: '0.1.8', text: '- Eight' }] }, '0.1.7').whatsNew).toBe('<ul>\n<li>Eight</li>\n</ul>\n');
+  });
+
   it('says sizes as people read them', () => {
     expect([bytes(512), bytes(840_000), bytes(1_250_000), bytes(98_100_000), bytes(2_400_000_000)]).toEqual(['512 B', '840 KB', '1.3 MB', '98 MB', '2.4 GB']);
   });

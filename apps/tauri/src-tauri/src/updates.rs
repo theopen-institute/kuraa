@@ -16,6 +16,12 @@
 // and the notes themselves where the release has them (latest.json's notes, the
 // Markdown pnpm release wrote, 0261), which the updates window and the page's
 // notice show in the app (0262); without them, the page opens in the browser.
+// With them go the notes of the releases between the code running and this one
+// (latest.json's history, 0296), so a copy several releases behind shows them all.
+//
+// An update ready does not stop it looking (0296): a newer release found meanwhile
+// is downloaded quietly, the one ready still offered, and takes its place once it
+// is ready, so whoever waits to restart is not then offered the next at once.
 //
 // Code-only updates (0145, code.rs): the version compared is the code's running,
 // not the shell's. A release with code for this shell (latest.json's `code`, the
@@ -48,7 +54,13 @@ const MANIFEST_MOST: usize = 1024 * 1024;
 /// Nor code larger than this (it is about 2 MB).
 const CODE_MOST: u64 = 200 * 1024 * 1024;
 
-/// What is downloaded and ready (one at a time, behind an Arc: its size does not matter).
+/// What is downloaded and ready, and what its release says (its notes): one at a time, behind an Arc.
+struct Pending {
+    what: Ready,
+    /// { version, notes, text, earlier }, as the status and the page have them.
+    about: Value,
+}
+
 #[allow(clippy::large_enum_variant)]
 enum Ready {
     /// The whole app, to put in place.
@@ -61,25 +73,41 @@ enum Ready {
 pub struct Updates {
     status: Mutex<Option<Value>>,
     /// The update downloaded, ready.
-    ready: Mutex<Option<Arc<Ready>>>,
+    ready: Mutex<Option<Arc<Pending>>>,
     last: Mutex<Option<Instant>>,
     checking: Mutex<bool>,
     /// Being put in place (a package's password asked for meanwhile): not begun twice.
     installing: Mutex<bool>,
-    /// Where the notes of the release found are (0143).
-    notes: Mutex<Option<String>>,
-    /// The notes themselves, Markdown (0262).
-    text: Mutex<Option<String>>,
 }
 
 /// The most of a release's notes shown, in characters: notes are a page or two, and latest.json is not signed.
 const NOTES_MAX: usize = 32_000;
+/// The most earlier releases whose notes are shown with an update's (as many as latest.json carries, 0296).
+const EARLIER_MOST: usize = 20;
 
 /// A release's notes, as its latest.json has them (notes, Markdown, as Tauri's updater names the field), or none.
 /// Shown as Markdown with no HTML of its own (the page's releaseNotes.ts), so the text is only cut to a size here.
 fn text_of(manifest: &Value) -> Option<String> {
     let text = manifest.get("notes")?.as_str()?.trim();
     (!text.is_empty()).then(|| text.chars().take(NOTES_MAX).collect())
+}
+
+/// The notes of the releases between the code running and the one found (latest.json's history, 0296), newest first:
+/// each { version, notes, text }, as the release found has them, those without notes left out.
+fn earlier_of(manifest: &Value, running: Option<&semver::Version>, found: &semver::Version) -> Vec<Value> {
+    let Some(history) = manifest.get("history").and_then(Value::as_array) else { return vec![] };
+    let mut earlier: Vec<(semver::Version, Value)> = history
+        .iter()
+        .filter_map(|h| {
+            let version = semver::Version::parse(h.get("version")?.as_str()?).ok()?;
+            let between = running.is_none_or(|r| &version > r) && &version < found;
+            let text = text_of(h)?;
+            between.then(|| (version.clone(), json!({ "version": version.to_string(), "notes": notes_of(h), "text": text })))
+        })
+        .collect();
+    earlier.sort_by(|a, b| b.0.cmp(&a.0));
+    earlier.dedup_by(|a, b| a.0 == b.0);
+    earlier.into_iter().take(EARLIER_MOST).map(|(_, v)| v).collect()
 }
 
 /// Where a release's notes are, as its latest.json says (notesUrl): an https address, or none.
@@ -136,35 +164,37 @@ impl Updates {
 
     /// The version downloaded and ready, if any.
     pub fn ready(&self) -> Option<String> {
-        self.ready.lock().unwrap().as_ref().map(|r| match &**r {
+        self.ready.lock().unwrap().as_ref().map(|r| match &r.what {
             Ready::Full(update, _) => update.version.clone(),
             Ready::Code(version) => version.clone(),
         })
     }
 
+    /// The update downloaded and ready, if any, as the page is told of it: { version, notes, text, earlier } (where
+    /// its release notes are, the notes, and the notes of the releases between the code running and it, 0296).
+    pub fn ready_about(&self) -> Option<Value> {
+        self.ready.lock().unwrap().as_ref().map(|r| r.about.clone())
+    }
+
     /// Whether what is ready asks for an administrator's password to put in place: the whole app, installed from a package.
     pub fn asks_password(&self) -> bool {
-        asks_password() && self.ready.lock().unwrap().as_ref().is_some_and(|r| matches!(**r, Ready::Full(..)))
+        asks_password() && self.ready.lock().unwrap().as_ref().is_some_and(|r| matches!(r.what, Ready::Full(..)))
     }
 
-    /// Where the notes of the release being downloaded, or downloaded, are.
-    pub fn notes(&self) -> Option<String> {
-        self.notes.lock().unwrap().clone()
-    }
-
-    /// The notes of the release being downloaded, or downloaded, if it has them.
-    pub fn text(&self) -> Option<String> {
-        self.text.lock().unwrap().clone()
-    }
-
-    /// Open the release's notes in the browser, if it has any.
+    /// Open the notes of the release the updates window shows (being downloaded, or ready) in the browser, if it has any.
     pub fn open_notes(&self, app: &AppHandle) {
-        if let Some(url) = self.notes().and_then(|n| url::Url::parse(&n).ok()) {
+        let notes = self.status().and_then(|s| s.get("notes").and_then(Value::as_str).map(String::from));
+        if let Some(url) = notes.and_then(|n| url::Url::parse(&n).ok()) {
             crate::shell::open_outside(app, &url);
         }
     }
 
+    /// How updating stands, changed. While an update is ready it stays what is shown until a newer one is (0296):
+    /// looking again, and downloading a newer one, go on quietly.
     fn set(&self, app: &AppHandle, status: Value) {
+        if status.get("kind").and_then(Value::as_str) != Some("ready") && self.ready.lock().unwrap().is_some() {
+            return;
+        }
         *self.status.lock().unwrap() = Some(status.clone());
         crate::shell::update_status(app, &status);
     }
@@ -173,9 +203,10 @@ impl Updates {
         self.status.lock().unwrap().as_ref().and_then(|s| s.get("kind")).and_then(Value::as_str).map(String::from)
     }
 
-    /// Look for one now (`asked`: the person asked, so even if it looked moments ago), and download it.
+    /// Look for one now (`asked`: the person asked, so even if it looked moments ago), and download it: one newer than
+    /// any ready already, whose place it then takes (0296).
     pub async fn check(&self, app: &AppHandle, asked: bool) {
-        if why_not(app).is_some() || self.ready().is_some() || self.kind().as_deref() == Some("downloading") {
+        if why_not(app).is_some() || self.kind().as_deref() == Some("downloading") {
             return;
         }
         {
@@ -195,13 +226,15 @@ impl Updates {
             Ok(Some(version)) => {
                 let when = if self.asks_password() {
                     "put in place with Restart now (a package: the system asks for an administrator's password)"
-                } else if matches!(self.ready.lock().unwrap().as_deref(), Some(Ready::Code(_))) {
+                } else if self.ready.lock().unwrap().as_ref().is_some_and(|r| matches!(r.what, Ready::Code(_))) {
                     "its code alone, run when Kuraa next starts, or at once with Restart now"
                 } else {
                     "put in place when Kuraa quits, or at once with Restart now"
                 };
                 crate::shell::log(app, format!("[updates] {version} downloaded: {when}"));
-                self.set(app, json!({ "kind": "ready", "version": version, "notes": self.notes(), "text": self.text() }));
+                let mut status = self.ready_about().unwrap_or_else(|| json!({ "version": version }));
+                status["kind"] = json!("ready");
+                self.set(app, status);
             }
             Err(e) => {
                 crate::shell::log(app, format!("[updates] {e}"));
@@ -219,27 +252,37 @@ impl Updates {
     }
 
     async fn look(&self, app: &AppHandle) -> Result<Option<String>, String> {
-        // Newer than the code running (0145): the shell's own, or code downloaded since.
+        // Newer than the code running (0145): the shell's own, or code downloaded since; and than an update ready (0296).
         let running = semver::Version::parse(&crate::code::running(app).version).ok();
+        let ready = self.ready().and_then(|v| semver::Version::parse(&v).ok());
+        let since = running.clone();
         let updater = app
             .updater_builder()
             // Never one older than what runs, the shell's own or code downloaded since (0243): a release that goes back
             // ships as a newer version.
-            .version_comparator(move |current, remote| remote.version > running.clone().map_or(current.clone(), |r| r.max(current)))
+            .version_comparator(move |current, remote| {
+                let newest = [running.clone(), ready.clone()].into_iter().flatten().fold(current, |a, b| a.max(b));
+                remote.version > newest
+            })
             .build()
             .map_err(|e| e.to_string())?;
         let Some(update) = updater.check().await.map_err(|e| e.to_string())? else { return Ok(None) };
         let version = update.version.clone();
         let notes = notes_of(&update.raw_json);
-        *self.notes.lock().unwrap() = notes.clone();
-        *self.text.lock().unwrap() = text_of(&update.raw_json);
+        let found = semver::Version::parse(&version).map_err(|e| e.to_string())?;
+        let about = json!({
+            "version": version,
+            "notes": notes,
+            "text": text_of(&update.raw_json),
+            "earlier": earlier_of(&update.raw_json, since.as_ref(), &found),
+        });
         // Its code alone, if it has code for this shell; if that cannot be had, the whole app.
         if let (None, Some(shell)) = (crate::code::why_not(app), crate::code::SHELL) {
             if let Some((manifest, signature, archive)) = code_for(&update.raw_json, shell) {
                 crate::shell::log(app, format!("[updates] downloading {version}'s code alone"));
-                match self.download_code(app, &version, &notes, &manifest, &signature, &archive, shell).await {
+                match self.download_code(app, &version, &about, &manifest, &signature, &archive, shell).await {
                     Ok(()) => {
-                        *self.ready.lock().unwrap() = Some(Arc::new(Ready::Code(version.clone())));
+                        *self.ready.lock().unwrap() = Some(Arc::new(Pending { what: Ready::Code(version.clone()), about }));
                         return Ok(Some(version));
                     }
                     Err(e) => crate::shell::log(app, format!("[updates] {version}'s code could not be had ({e}): the whole app instead")),
@@ -247,7 +290,7 @@ impl Updates {
             }
         }
         crate::shell::log(app, format!("[updates] downloading {version}"));
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes, "text": self.text() }));
+        self.set(app, downloading(&about, Value::Null));
         let started = Instant::now();
         let done = Mutex::new(0u64);
         let shown = Mutex::new(Instant::now() - Duration::from_secs(1));
@@ -256,7 +299,7 @@ impl Updates {
                 |chunk, total| {
                     let mut d = done.lock().unwrap();
                     *d += chunk as u64;
-                    self.progress(app, &version, &notes, *d, total.unwrap_or(0), started, &shown);
+                    self.progress(app, &about, *d, total.unwrap_or(0), started, &shown);
                 },
                 || {},
             )
@@ -267,13 +310,12 @@ impl Updates {
         let key = crate::code::public_key(app).ok_or("no key to check the update with")?;
         let claimed = semver::Version::parse(&version).map_err(|e| e.to_string())?;
         signed_as(&bytes, &update.signature, &key, &claimed).map_err(|e| format!("{version} not taken: {e}"))?;
-        *self.ready.lock().unwrap() = Some(Arc::new(Ready::Full(update, bytes)));
+        *self.ready.lock().unwrap() = Some(Arc::new(Pending { what: Ready::Full(update, bytes), about }));
         Ok(Some(version))
     }
 
     /// How far a download has come, said a few times a second, not for every chunk.
-    #[allow(clippy::too_many_arguments)]
-    fn progress(&self, app: &AppHandle, version: &str, notes: &Option<String>, done: u64, total: u64, started: Instant, shown: &Mutex<Instant>) {
+    fn progress(&self, app: &AppHandle, about: &Value, done: u64, total: u64, started: Instant, shown: &Mutex<Instant>) {
         let mut at = shown.lock().unwrap();
         if at.elapsed() < Duration::from_millis(200) {
             return;
@@ -285,13 +327,13 @@ impl Updates {
         } else {
             Value::Null
         };
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": progress, "notes": notes, "text": self.text() }));
+        self.set(app, downloading(about, progress));
     }
 
     /// A release's code alone (0145): its manifest, checked against its signature and the release's version; then its
     /// archive, unpacked and checked into <data>/code/<version> (code.rs).
     #[allow(clippy::too_many_arguments)]
-    async fn download_code(&self, app: &AppHandle, version: &str, notes: &Option<String>, manifest: &str, signature: &str, archive: &str, shell: &str) -> Result<(), String> {
+    async fn download_code(&self, app: &AppHandle, version: &str, about: &Value, manifest: &str, signature: &str, archive: &str, shell: &str) -> Result<(), String> {
         let key = crate::code::public_key(app).ok_or("no key to check code with")?;
         let dir = crate::code::folder().ok_or("no data folder")?;
         // This release's code did not start here before: not again (the whole app instead, built and started once
@@ -322,7 +364,7 @@ impl Updates {
         if total > CODE_MOST {
             return Err("it is too large".into());
         }
-        self.set(app, json!({ "kind": "downloading", "version": version, "progress": null, "notes": notes, "text": self.text() }));
+        self.set(app, downloading(about, Value::Null));
         let mut response = get(archive)?.send().await.and_then(|r| r.error_for_status()).map_err(|e| e.to_string())?;
         let length = response.content_length().unwrap_or(0);
         let started = Instant::now();
@@ -334,7 +376,7 @@ impl Updates {
             if bytes.len() as u64 > total + 1024 * 1024 {
                 return Err("its archive is larger than its files".into());
             }
-            self.progress(app, version, notes, bytes.len() as u64, length, started, &shown);
+            self.progress(app, about, bytes.len() as u64, length, started, &shown);
         }
         let shell = shell.to_string();
         let signature = signature.to_string();
@@ -351,10 +393,17 @@ impl Updates {
     /// given) stays ready, to try again, not downloaded again (0136). Code alone is in place already: nothing to do.
     pub fn install(&self, app: &AppHandle) -> Result<bool, String> {
         let Some(ready) = self.ready.lock().unwrap().clone() else { return Ok(false) };
-        let (update, bytes) = match &*ready {
+        // Done with it: not ready any more, unless a newer one has taken its place meanwhile (0296).
+        let done_with = || {
+            let mut now = self.ready.lock().unwrap();
+            if now.as_ref().is_some_and(|r| Arc::ptr_eq(r, &ready)) {
+                *now = None;
+            }
+        };
+        let (update, bytes) = match &ready.what {
             Ready::Code(version) => {
                 crate::shell::log(app, format!("[updates] {version}'s code runs from the next start"));
-                *self.ready.lock().unwrap() = None;
+                done_with();
                 return Ok(true);
             }
             Ready::Full(update, bytes) => (update, bytes),
@@ -366,7 +415,7 @@ impl Updates {
         let done = update.install(bytes).map_err(|e| e.to_string());
         *self.installing.lock().unwrap() = false;
         done?;
-        *self.ready.lock().unwrap() = None;
+        done_with();
         Ok(true)
     }
 
@@ -379,6 +428,14 @@ impl Updates {
         }
         self.install(app)
     }
+}
+
+/// The status of a release being downloaded: what it says of itself (its version and notes), and how far.
+fn downloading(about: &Value, progress: Value) -> Value {
+    let mut status = about.clone();
+    status["kind"] = json!("downloading");
+    status["progress"] = progress;
+    status
 }
 
 /// Look a minute after starting, then every four hours.
@@ -466,6 +523,31 @@ mod tests {
             assert_eq!(text(not), None);
         }
         assert_eq!(text_of(&json!({ "version": "1.0.0" })), None);
+    }
+
+    #[test]
+    fn the_notes_shown_with_an_update_are_those_of_the_releases_since_the_code_running() {
+        let v = |s: &str| semver::Version::parse(s).unwrap();
+        let entry = |version: &str, notes: &str| json!({ "version": version, "notes": notes, "notesUrl": format!("https://example.org/v{version}") });
+        let release = json!({ "version": "1.4.0", "notes": "- Four", "history": [
+            entry("1.1.0", "- One"), entry("1.3.0", "- Three"), entry("1.2.0", "- Two"), entry("1.2.1", "  "),
+            entry("1.4.0", "- Four again"), entry("1.5.0", "- Later"), entry("1.0.0", "- Older"), json!({ "version": "not one", "notes": "- x" }),
+            json!({ "version": "1.2.2", "notes": "- Two and a bit", "notesUrl": "http://example.org" }),
+        ] });
+        let shown = |running: Option<&str>| {
+            earlier_of(&release, running.map(v).as_ref(), &v("1.4.0")).iter().map(|e| e["version"].as_str().unwrap().to_string()).collect::<Vec<_>>()
+        };
+        // Newest first, between the code running and the release found; without notes, left out.
+        assert_eq!(shown(Some("1.1.0")), ["1.3.0", "1.2.2", "1.2.0"]);
+        assert_eq!(shown(Some("1.3.0")), Vec::<String>::new());
+        assert_eq!(shown(None), ["1.3.0", "1.2.2", "1.2.0", "1.1.0", "1.0.0"]);
+        let earlier = earlier_of(&release, Some(&v("1.2.0")), &v("1.4.0"));
+        assert_eq!(earlier[0], json!({ "version": "1.3.0", "notes": "https://example.org/v1.3.0", "text": "- Three" }));
+        // Its page only where it is an https address.
+        assert_eq!(earlier[1]["notes"], Value::Null);
+        assert!(earlier_of(&json!({ "version": "1.4.0" }), None, &v("1.4.0")).is_empty());
+        let many = json!({ "history": (0..30).map(|n| entry(&format!("1.0.{n}"), "- x")).collect::<Vec<_>>() });
+        assert_eq!(earlier_of(&many, None, &v("2.0.0")).len(), EARLIER_MOST);
     }
 
     #[test]

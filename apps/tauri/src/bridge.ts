@@ -12,7 +12,7 @@
 // The connection reaches the page in its address (`#kuraa-config=…`, put there
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
-import type { FolderPurpose, ShellBridge, ShellConfig } from '@kuraa/client';
+import type { FolderPurpose, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
 declare global {
   interface Window {
@@ -23,6 +23,18 @@ declare global {
 }
 
 const KEY = 'kuraa:shell-config';
+
+/** An update ready as the shell says it (updates.rs: { version, notes, text, earlier }), or null if it is not one. */
+function updateReady(u: unknown): UpdateReady | null {
+  const { version, notes, text, earlier } = (u ?? {}) as { version?: unknown; notes?: unknown; text?: unknown; earlier?: unknown };
+  if (typeof version !== 'string') return null;
+  const str = (v: unknown) => (typeof v === 'string' ? v : null);
+  const releases = (Array.isArray(earlier) ? earlier : []).flatMap((e: unknown): ReleaseNotes[] => {
+    const r = (e ?? {}) as { version?: unknown; notes?: unknown; text?: unknown };
+    return typeof r.version === 'string' && typeof r.text === 'string' && r.text ? [{ version: r.version, url: str(r.notes), text: r.text }] : [];
+  });
+  return { version, url: str(notes), text: str(text), earlier: releases };
+}
 
 const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
   const ipc = window.__TAURI_INTERNALS__;
@@ -84,11 +96,12 @@ if (isAppPage || config) {
     ...(own
       ? {
           chooseFolder: (purpose: FolderPurpose) => invoke<string | null>('choose_folder', { purpose }),
-          // An update downloaded: its version, where its release notes are (0143), and the notes (0262), or null.
-          onUpdateReady: (show: (version: string, notes: string | null, text?: string | null) => void) => {
+          // An update downloaded: its version, where its release notes are (0143), the notes (0262), or null, and the
+          // notes of the releases since the version running (0296).
+          onUpdateReady: (show: (update: UpdateReady) => void) => {
             const said = (u: unknown) => {
-              const { version, notes, text } = (u ?? {}) as { version?: unknown; notes?: unknown; text?: unknown };
-              if (typeof version === 'string') show(version, typeof notes === 'string' ? notes : null, typeof text === 'string' ? text : null);
+              const update = updateReady(u);
+              if (update) show(update);
             };
             listen('update-ready', said);
             void invoke<unknown>('update_ready').then(said, () => undefined);

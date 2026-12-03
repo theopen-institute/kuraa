@@ -8,7 +8,7 @@ use crate::shell::{self, Page, Shared};
 use crate::speech;
 use crate::spelling;
 use crate::strings as S;
-use serde_json::{json, Value};
+use serde_json::Value;
 use tauri::{AppHandle, LogicalSize, Manager, Webview};
 
 fn page(app: &AppHandle, webview: &Webview) -> Page {
@@ -76,12 +76,12 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// An update downloaded, if one is, as { version, notes, text } (where its release notes are, and the notes, or null): the page asks when it starts.
+/// An update downloaded, if one is, as { version, notes, text, earlier } (where its release notes are, the notes, or
+/// null, and the notes of the releases since the code running, 0296): the page asks when it starts.
 #[tauri::command]
 pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
-    let updates = &app.state::<Shared>().updates;
-    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes(), "text": updates.text() })))
+    Ok(app.state::<Shared>().updates.ready_about())
 }
 
 /// Save everything, quit, put the update in place and start again.

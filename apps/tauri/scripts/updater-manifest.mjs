@@ -5,7 +5,9 @@
 //                    and its signature; and notesUrl, where the release's notes are, which
 //                    the app's update notice and updates window open (decision 0143); notes, the
 //                    notes themselves (Markdown, from KURAA_RELEASE_NOTES_FILE: the tag's, 0261), which
-//                    they show in the app (0262); and code,
+//                    they show in the app (0262); history, earlier releases' notes, newest first
+//                    (from KURAA_RELEASE_HISTORY_DIR: their tags', 0296), so a copy several releases
+//                    behind shows what each of them brought; and code,
 //                    each platform's code on its own (code-package.mjs's code-<target>.json),
 //                    for copies whose shell it runs on (0145)
 //   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
@@ -54,8 +56,37 @@ function notesUrl() {
     if (!/^https:\/\//.test(given)) throw new Error(`KURAA_RELEASE_NOTES should be an https URL, not "${given}"`);
     return given;
   }
+  return pageOf(version);
+}
+
+/** The GitHub release's page of a version, if the updates are a GitHub repository's releases. */
+function pageOf(v) {
   const gh = /^github:([\w.-]+)\/([\w.-]+)$/.exec((env.KURAA_UPDATES || '').trim());
-  return gh ? `https://github.com/${gh[1]}/${gh[2]}/releases/tag/v${version}` : undefined;
+  return gh ? `https://github.com/${gh[1]}/${gh[2]}/releases/tag/v${v}` : undefined;
+}
+
+/** The most earlier releases whose notes latest.json carries (0296): a copy further behind shows the newest of them. */
+export const HISTORY_MOST = 20;
+
+/** x.y.z as numbers, to sort by; null for anything else (a pre-release, whose notes a release does not repeat). */
+const plain = (v) => (/^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : null);
+const older = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/**
+ * Earlier releases' notes (0296), from a folder of v<version>.md (the release workflow writes each earlier tag's notes
+ * there): those older than this release, not pre-releases, with notes, newest first, HISTORY_MOST at most.
+ */
+function history(folder) {
+  if (!folder || !existsSync(folder)) return [];
+  const self = plain(version);
+  return readdirSync(folder)
+    .map((f) => /^v(.+)\.md$/.exec(f))
+    .filter((m) => m && plain(m[1]) && (!self || older(plain(m[1]), self) < 0))
+    .map((m) => ({ version: m[1], notes: readFileSync(join(folder, m[0]), 'utf8').trim() }))
+    .filter((h) => h.notes)
+    .sort((a, b) => older(plain(b.version), plain(a.version)))
+    .slice(0, HISTORY_MOST)
+    .map((h) => ({ ...h, ...(pageOf(h.version) ? { notesUrl: pageOf(h.version) } : {}) }));
 }
 
 /** A file as electron-updater's .yml lists it: its name (beside the .yml, in the same release), sha512, size. */
@@ -113,10 +144,12 @@ if (command === 'part') {
   // The notes themselves (0262), as Tauri's updater names the field: a file of them, if given and not empty.
   const file = (env.KURAA_RELEASE_NOTES_FILE || '').trim();
   const text = file && existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+  const earlier = history((env.KURAA_RELEASE_HISTORY_DIR || '').trim());
   const merged = {
     version,
     ...(notes ? { notesUrl: notes } : {}),
     ...(text ? { notes: text } : {}),
+    ...(earlier.length ? { history: earlier } : {}),
     pub_date: parts.map((p) => p.pub_date).sort().at(-1),
     platforms: Object.assign({}, ...parts.map((p) => p.platforms)),
     ...(code.length ? { code: Object.assign({}, ...code.map((p) => p.code)) } : {}),

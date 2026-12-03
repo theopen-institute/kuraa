@@ -11,6 +11,24 @@
 import type { Spelling } from '@kuraa/editor-kit';
 import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
 
+/** A release's notes (0262): its version, its page (an https address) if it says, and the notes, Markdown. */
+export interface ReleaseNotes {
+  version: string;
+  url: string | null;
+  text: string;
+}
+
+/**
+ * An update the desktop app has downloaded (0051): its version, its page (0143), its notes if it has them (0262), and
+ * the notes of the releases between the version running and it, newest first (0296).
+ */
+export interface UpdateReady {
+  version: string;
+  url: string | null;
+  text: string | null;
+  earlier: ReleaseNotes[];
+}
+
 /** What the client needs to know about its shell. A plain web page has none of the optional parts. */
 export interface Shell {
   /**
@@ -37,8 +55,8 @@ export interface Shell {
   onHelp?(show: () => void): void;
   /** Be told when the shell's own menu asks for a new document (the desktop app's File › New Document, ⌘N: 0156). */
   onNewDocument?(make: () => void): void;
-  /** Be told when the shell (the desktop app) has downloaded an update, with its version (decision 0051), where its release notes are (an https address), if it says (0143), and the notes themselves, Markdown, if the release has them (0262). */
-  onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
+  /** Be told when the shell (the desktop app) has downloaded an update (decision 0051), again for a newer one downloaded since (0296). */
+  onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
@@ -157,8 +175,8 @@ export interface ShellBridge {
   onHelp?(show: () => void): void;
   /** Called when the app's File menu asks for a new document (⌘N). */
   onNewDocument?(make: () => void): void;
-  /** Called when the desktop app has downloaded an update (decision 0051), with its version, where its release notes are, or null (0143), and the notes, Markdown, or null (0262). */
-  onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
+  /** Called when the desktop app has downloaded an update (decision 0051), and again for a newer one downloaded since (0296). */
+  onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
   /** A misspelled word's suggestions (perhaps none), or null if it is spelled right: of the app's spell checker, at once (Electron's) or once it answers (the system's, in the Tauri app). */

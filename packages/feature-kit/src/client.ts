@@ -441,7 +441,7 @@ export type SettingsPlace =
   | { section: 'you' | 'document' | 'workspace' | 'host' }
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
-/** One of the system's voices (0254), as the shell gives it. @since 3.1 */
+/** One of the system's voices (0254), as the shell gives it. @since 3.2 */
 export interface SystemVoice {
   id: string;
   name: string;
@@ -452,7 +452,7 @@ export interface SystemVoice {
 
 /**
  * A passage said by a voice (0254), rendered: its audio, and its marks as ranges of the passage it was given
- * (UTF-16 units, as a string is indexed here), each at seconds from the audio's start. @since 3.1
+ * (UTF-16 units, as a string is indexed here), each at seconds from the audio's start. @since 3.2
  */
 export interface SpokenPassage {
   sampleRate: number;
@@ -461,7 +461,7 @@ export interface SpokenPassage {
   marks: { from: number; to: number; at: number; kind: 'word' | 'sentence' }[];
 }
 
-/** The system's voices, where the app's shell offers them (0254: the desktop app's, on a Mac). @since 3.1 */
+/** The system's voices, where the app's shell offers them (0254: the desktop app's, on a Mac). @since 3.2 */
 export interface SystemSpeech {
   voices(): Promise<SystemVoice[]>;
   speak(voice: string, text: string): Promise<SpokenPassage>;
@@ -469,7 +469,7 @@ export interface SystemSpeech {
 
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
-  /** The system's voices, where the shell offers them (0254); null in a browser. @since 3.1 */
+  /** The system's voices, where the shell offers them (0254); null in a browser. @since 3.2 */
   systemSpeech(): SystemSpeech | null;
   /**
    * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
@@ -848,6 +848,76 @@ export interface CoreHost {
   references: ReferenceService;
   /** The person's paired devices (0181: a reMarkable), to send documents to. */
   devices: DeviceService;
+  /** The person's PDFs on their devices linked to their libraries' files, their marks written there (0251). @since 3.1 */
+  pdfLinks: PdfLinkService;
+}
+
+/** A PDF on a device linked to a library's file, as it stands (0251). @since 3.1 */
+export interface PdfLinkView {
+  id: string;
+  device: { id: string; label: string };
+  /** The document on the device, and its name there. */
+  document: string;
+  name: string;
+  source: { id: string; label: string };
+  library: string;
+  /** The library's item (its address) and its file's key. */
+  item: string;
+  file: string;
+  /** in step (`at`, when last; `notWritten`, what was not and why), or stopped (`why`). */
+  state: 'in-step' | 'stopped';
+  why: string[];
+  at: string | null;
+  notWritten: string[];
+  /** Its marks: written to the library, deleted there (not written again), erased here but kept there (worked on there). */
+  marks: { written: number; deletedThere: number; goneHere: number };
+}
+
+/** A library's file a PDF on a device is (the same bytes), and whether marks may be written to it (0251). @since 3.1 */
+export interface PdfLinkMatch {
+  source: string;
+  /** What people call the source: 'Zotero'. */
+  sourceLabel: string;
+  library: string;
+  libraryName: string;
+  item: string;
+  file: string;
+  title: string;
+  /** Why marks may not be written to the library now, in words; null where they may. */
+  mayWrite: string | null;
+}
+
+/** A PDF of a library's and its place on a device: which library, item and file, and which device (and document there). @since 3.1 */
+export interface PdfLinkTarget {
+  device: string;
+  source: string;
+  library: string;
+  item: string;
+  file: string;
+}
+
+/**
+ * The person's PDF links (0251): a library's PDF sent clean to a device, or one there already linked, and what is
+ * marked on it there written to the library as its own annotations, one way, while Kuraa runs. Each rejects, saying
+ * why, where it cannot be (not paired, no key, writing marks to that library off, not the same file). @since 3.1
+ */
+export interface PdfLinkService {
+  /** Every link, as it stands. */
+  list(): Promise<PdfLinkView[]>;
+  /** The library's PDF sent to the device as it is, into the device's folder for the library, and linked. */
+  send(target: PdfLinkTarget): Promise<PdfLinkView>;
+  /** A PDF on the device (`document`) linked to the library's file: only where they are the same file. */
+  link(target: PdfLinkTarget & { document: string }): Promise<PdfLinkView>;
+  /** What is marked on a PDF on the device written to the library once, nothing linked (0191's copy). */
+  copy(target: PdfLinkTarget & { document: string }): Promise<{ written: number; notWritten: string[] }>;
+  /** The library's file a PDF on the device is (by its bytes); null where none of the person's libraries has it. */
+  match(device: string, document: string): Promise<PdfLinkMatch | null>;
+  /** A link kept in step now (one stopped tried again). */
+  keep(id: string): Promise<PdfLinkView>;
+  /** A link ended; what was written stays in the library. */
+  unlink(id: string): Promise<void>;
+  /** Be told when links were made or ended here, or kept in step. Returns how to stop. */
+  onChange(fn: () => void): () => void;
 }
 
 /** A device paired here that documents can be sent to (0181). */

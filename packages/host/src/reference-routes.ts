@@ -14,7 +14,8 @@
 //   GET    /api/references           the sources, whose key each has (never the key), its libraries, which are on
 //   POST   /api/references/key       { source, key }: checked with the source and kept on this computer
 //   DELETE /api/references/key       ?source=: removed, with the copies kept with it
-//   POST   /api/references/library   { source, library, on }: a library switched on or off
+//   POST   /api/references/library   { source, library, on?, edits?, marks? }: a library switched on or off; its notes
+//                                     editable from Kuraa (0191); a device's marks written to its PDFs (0251)
 //   POST   /api/references/update    { source? }: the libraries switched on brought up to date now
 import { z } from 'zod';
 import { NOT_HERE, refs, whyNone } from './references-service.js';
@@ -48,10 +49,12 @@ export const referenceRoutes: Route[] = [
       const libraries = await Promise.all(k.account.libraries.map(async (l) => {
         const on = l.read && !k.off?.includes(l.id);
         const edits = !!k.edits?.includes(l.id);
+        // Whether a device's marks may be written to its PDFs (0251).
+        const marks = !!k.marks?.includes(l.id);
         const lib = on ? await refs(host).library(s, l.id) : null;
         // Looked at: brought up to date in the background, if it has never been or is stale.
         if (lib) void refs(host).refresh(s, lib, l.id, { background: true });
-        return { ...l, on, edits, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
+        return { ...l, on, edits, marks, copy: lib ? { updated: lib.updated(), size: lib.size(), problem: refs(host).problem(s.id, l.id) } : null };
       }));
       return { id: s.id, label: s.label, description: s.description ?? '', credential: s.credential, account: { name: k.account.name, libraries }, sharing };
     }));
@@ -92,11 +95,12 @@ export const referenceRoutes: Route[] = [
 
   route('POST', '/api/references/library', async ({ host, req, res }) => {
     personal(host);
-    const b = await readChecked(req, body({ source: given('source'), library: given('library'), on: z.boolean().optional(), edits: z.boolean().optional() }));
+    const b = await readChecked(req, body({ source: given('source'), library: given('library'), on: z.boolean().optional(), edits: z.boolean().optional(), marks: z.boolean().optional() }));
     const source = sourceOf(host, b.source);
     try {
       if (b.on !== undefined) await refs(host).setOn(source.id, b.library, b.on);
       if (b.edits !== undefined) await refs(host).setEdits(source.id, b.library, b.edits);
+      if (b.marks !== undefined) await refs(host).setMarks(source.id, b.library, b.marks);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }

@@ -157,6 +157,17 @@ function state(l: YourReferenceLibrary): string {
               >
               <span>{{ S.references.edits(s.label) }}</span>
             </label>
+            <!-- What is marked on its PDFs on the person's devices written to it as annotations (0251): only where they say. -->
+            <label v-if="l.on && l.write" class="pref-check references-edits">
+              <input
+                type="checkbox"
+                :checked="!!l.marks"
+                :disabled="!!busy"
+                :data-testid="`references-marks:${l.id}`"
+                @change="act(s.id, 'marks', () => api.setReferenceMarks(s.id, l.id, ($event.target as HTMLInputElement).checked))"
+              >
+              <span>{{ S.references.marks(s.label) }}</span>
+            </label>
             <ErrorBanner v-if="l.on && l.copy?.problem" :error="l.copy.problem" inline />
           </li>
         </ul>

@@ -69,7 +69,7 @@ file matched where there is none, and the process falls over. The whole workspac
 
 ## Not yet
 
-- **Settings and remotes** (0248's item 1): still the program's; they are what a phone asks next.
+- **Settings and remotes** (0248's item 1): since done, [0255](0255-libgit2-keeps-settings-and-remotes.md).
 - **Hooks.** The program's `git commit` runs the repository's hooks for the first commit; libgit2 runs none.
   Kuraa sets none, and a workspace's first commit is Kuraa's own.
 - **Files checked out, one of them not in the commit.** The program refuses the whole command; libgit2 checks

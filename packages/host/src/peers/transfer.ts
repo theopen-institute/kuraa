@@ -212,8 +212,12 @@ export class GitTransfer {
    */
   private async packLink(remote: string): Promise<PeerLink | null> {
     const link = await this.ctx.linkTo(remote);
-    if (!link?.accepted || link.hello?.packs !== 1) return null;
-    return process.env.KURAA_PEER_PACKS === '1' || !this.gitFetches() ? link : null;
+    if (!link?.accepted) return null;
+    // A device whose git fetches no other way asks for packs of any device it has let in, whatever its hello said:
+    // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a seat's
+    // copy, a link made again). One too old to serve them refuses, and that is said.
+    if (!this.gitFetches()) return link;
+    return process.env.KURAA_PEER_PACKS === '1' && link.hello?.packs === 1 ? link : null;
   }
 
   /** Whether this device's git fetches (the git program), or only takes packs (libgit2 alone: a phone). */

@@ -344,10 +344,10 @@ export interface FilePlaces {
    * What of the file is read aloud (0254), where its view can say: its prose as text to say (a PDF's less its
    * running heads, footnotes, captions, equations and references; each block ending in a line break), and where
    * each stretch of it is in the file's text: speech [s, s + n) from [from, to), copied text where `to - from === n`.
-   * @since 2.1
+   * @since 2.2
    */
   speech?(): Promise<{ text: string; runs: { s: number; n: number; from: number; to: number }[] }>;
-  /** Be told of a click on the file's text that selected nothing, with where in the text it was (0254). Returns how to stop. @since 2.1 */
+  /** Be told of a click on the file's text that selected nothing, with where in the text it was (0254). Returns how to stop. @since 2.2 */
   onPoint?(fn: (offset: number) => void): () => void;
 }
 
@@ -386,8 +386,8 @@ export interface PassageMark {
  * `@since 1.n` were added in 1.x and are all there in 2.0; what is added now says `@since 2.n`.
  */
 export const FORMAT_API_VERSION = 2;
-/** The format contract's minor version (FORMAT_API_VERSION is its major). */
-export const FORMAT_API_MINOR = 1;
+/** The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251); 2: a view's places' `speech()` and `onPoint` (0254). */
+export const FORMAT_API_MINOR = 2;
 
 /** A format, as a component gives it. */
 export interface Format {

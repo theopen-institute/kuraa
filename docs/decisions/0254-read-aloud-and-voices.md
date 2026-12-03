@@ -215,7 +215,7 @@ The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a featu
   enhanced.
 - **The system's voices, through the desktop app's shell** (`apps/tauri/src-tauri/src/speech.rs`): `system_voices`
   and `system_speak`, offered to the page as `window.kuraa`'s `systemVoices` and `systemSpeak`, and to components as
-  the context's `systemSpeech()` (the feature contract's 3.1). `system_speak` renders a passage with
+  the context's `systemSpeech()` (the feature contract's 3.2). `system_speak` renders a passage with
   `AVSpeechSynthesizer`'s `writeUtterance:toBufferCallback:toMarkerCallback:` to 16-bit PCM with its word and
   sentence marks. Novelty voices and Personal Voice are left out (171 voices on the Mac it was built on), as is any
   Mac before macOS 14, whose synthesizer cannot render with marks.
@@ -252,7 +252,7 @@ PDFs, before step 2 (which waits on how Kokoro's words are pronounced, *Not deci
   figure and table text, captions, display equations, the references and numeric citations are left out; words
   broken at a line's end are joined; the lines of a paragraph are one. A PDF's tags are not used yet, nor the
   toggles to read what is left out: both later.
-- **The format contract's 2.1**: a view's places (`FilePlaces`) may say what of the file is read aloud (`speech()`,
+- **The format contract's 2.2**: a view's places (`FilePlaces`) may say what of the file is read aloud (`speech()`,
   its text with each stretch's place in the file's text) and tell of a click on its text that selected nothing
   (`onPoint`). The PDF view does both: a click's place is the character of the text drawn over the page under it.
 - **Reading a PDF**: **Read Aloud** beside a passage selected in it reads from there. The sentence and the word

@@ -931,6 +931,9 @@ importers:
       '@pdf-lib/standard-fonts':
         specifier: 1.0.0
         version: 1.0.0
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
@@ -1057,6 +1060,9 @@ importers:
       compact-encoding:
         specifier: ^3.7.0
         version: 3.7.0
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       hypercore-crypto:
         specifier: ^3.7.0
         version: 3.7.0(bare-buffer@3.7.3)(bare-events@2.9.2)(bare-url@2.5.8)

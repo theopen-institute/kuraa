@@ -8,9 +8,11 @@
 // shown), any file kept at the library saved, how far it has come shown as it
 // comes, a link to open, and one on someone's own disk named. Cite goes back to the
 // document last open and cites it at its cursor; New note from this document
-// adds it to the library, linked.
+// adds it to the library, linked. A PDF kept at the library sent to a device as it
+// is, and linked: what is marked on it there written to the library as its
+// annotations (0251), how each link stands shown under its file.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type FeaturePageContext, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
+import { openIn, type DeviceService, type DeviceView, type FeaturePageContext, type PdfLinkService, type PdfLinkView, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
 import { editing, lastDocument } from './store.js';
@@ -25,6 +27,17 @@ const refs: ReferenceService | undefined = (() => {
     return undefined;
   }
 })();
+
+/** A core service, where this host gives it (the person's own: not on a host open to the network). */
+function service<T>(get: () => T): T | undefined {
+  try {
+    return get();
+  } catch {
+    return undefined;
+  }
+}
+const devices: DeviceService | undefined = service(() => props.ctx.host.devices);
+const pdfLinks: PdfLinkService | undefined = service(() => props.ctx.host.pdfLinks);
 
 const id = String((props.ctx.arg() as { id?: string } | null)?.id ?? '');
 const item = shallowRef<ReferenceItemView | null>(null);
@@ -52,6 +65,102 @@ async function load() {
 onMounted(load);
 let stopSaving: AbortController | null = null;
 onBeforeUnmount(() => stopSaving?.abort());
+
+// ── Its PDFs on the person's devices (0251)
+
+/** The devices paired here that take a PDF. */
+const pdfDevices = shallowRef<DeviceView[]>([]);
+/** This item's links. */
+const pdfLinked = shallowRef<PdfLinkView[]>([]);
+const sendingTo = ref<string | null>(null);
+const linkBusy = ref<string | null>(null);
+
+async function loadLinks() {
+  if (!pdfLinks) return;
+  try {
+    pdfLinked.value = (await pdfLinks.list()).filter((l) => l.item === id);
+  } catch {
+    // Kept as they were: shown a little behind.
+  }
+}
+async function loadDevices() {
+  if (!devices || !pdfLinks) return;
+  try {
+    pdfDevices.value = (await devices.list()).filter((d) => d.formats.includes('pdf'));
+  } catch {
+    pdfDevices.value = [];
+  }
+}
+const linksOf = (f: File) => pdfLinked.value.filter((l) => l.file === f.key);
+/** The devices a PDF is not on yet, to send it to. */
+const sendable = (f: File) => pdfDevices.value.filter((d) => !linksOf(f).some((l) => l.device.id === d.id));
+
+async function sendTo(d: DeviceView, f: File) {
+  if (!pdfLinks || !item.value || sendingTo.value) return;
+  sendingTo.value = d.id;
+  try {
+    await pdfLinks.send({ device: d.id, source: item.value.source.id, library: item.value.library.id, item: id, file: f.key });
+    props.ctx.notify(S.pdfLink.sent(d.label, `Kuraa / ${item.value.source.label}`), 'info');
+    await loadLinks();
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    sendingTo.value = null;
+  }
+}
+async function keepNow(l: PdfLinkView) {
+  if (!pdfLinks) return;
+  linkBusy.value = l.id;
+  try {
+    await pdfLinks.keep(l.id);
+    await loadLinks();
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    linkBusy.value = null;
+  }
+}
+async function unlinkPdf(l: PdfLinkView) {
+  if (!pdfLinks) return;
+  linkBusy.value = l.id;
+  try {
+    await pdfLinks.unlink(l.id);
+    await loadLinks();
+  } catch (e) {
+    props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
+  } finally {
+    linkBusy.value = null;
+  }
+}
+/** When it was last in step: a time today, else a date (the whole moment on hovering). */
+const when = (at: string | null) => {
+  if (!at) return '';
+  const d = new Date(at);
+  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString();
+};
+/** What it says of its marks besides how many are written: what was deleted there, or erased here and kept there. */
+const linkDetails = (l: PdfLinkView) => [
+  ...(l.marks.deletedThere ? [S.pdfLink.deletedThere(l.marks.deletedThere, l.source.label)] : []),
+  ...(l.marks.goneHere ? [S.pdfLink.goneHere(l.marks.goneHere, l.device.label)] : []),
+];
+
+// Looked at again: on being shown, when links change here, when a device says it synced, and every half minute.
+const LINKS_EVERY_MS = 30_000;
+let stopLinks: (() => void)[] = [];
+onMounted(() => {
+  void loadDevices();
+  void loadLinks();
+  stopLinks = [
+    pdfLinks?.onChange(() => void loadLinks()),
+    devices?.onMarks(() => void setTimeout(() => void loadLinks(), 5_000)),
+    devices?.onChange(() => void loadDevices()),
+  ].filter((x): x is () => void => !!x);
+  const timer = setInterval(() => void loadLinks(), LINKS_EVERY_MS);
+  stopLinks.push(() => clearInterval(timer));
+});
+onBeforeUnmount(() => {
+  for (const stop of stopLinks) stop();
+});
 
 /** The first PDF kept at the library: offered at the top. */
 const firstPdf = computed(() => item.value?.files.find((f) => f.kind === 'stored' && isPdf(f)) ?? null);
@@ -211,6 +320,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 
         <div class="item-actions">
           <button v-if="firstPdf" type="button" :title="firstPdf.title" data-testid="item-open-pdf" @click="open(firstPdf, $event)">{{ S.openPdf }}</button>
+          <button v-for="d in firstPdf ? sendable(firstPdf) : []" :key="d.id" type="button" :disabled="!!sendingTo" :title="S.pdfLink.sendTitle(d.label, item.source.label)" :data-testid="`item-send:${d.id}`" @click="sendTo(d, firstPdf!)">{{ sendingTo === d.id ? S.pdfLink.sending : S.pdfLink.sendTo(d.label) }}</button>
           <button type="button" class="primary" :disabled="busy || !lastDocument" :title="lastDocument ? S.citeIn(docName!) : S.noDocument" data-testid="item-cite" @click="cite">{{ lastDocument ? S.citeIn(docName!) : S.cite }}</button>
           <a v-if="item.openIn" class="library-link" :href="item.openIn" data-testid="item-open-in">{{ S.openIn(item.source.label) }}</a>
           <button v-if="lastDocument" type="button" class="library-link" :disabled="busy" :title="S.newNoteTitle(item.source.label)" data-testid="item-new-note" @click="newNote">{{ S.newNoteFrom(docName!) }}</button>
@@ -268,6 +378,20 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
                   <button v-else type="button" class="library-link" :disabled="!!saving" :data-testid="`item-save:${f.key}`" @click="save(f)">{{ S.saveFile }}</button>
                 </template>
               </span>
+              <!-- On the person's devices (0251): how each link stands, and what can be done with it. -->
+              <div v-for="l in f.kind === 'stored' ? linksOf(f) : []" :key="l.id" class="item-pdf-link" :data-testid="`item-pdf-link:${l.device.id}`">
+                <span :class="{ 'item-pdf-stopped': l.state === 'stopped' }">
+                  {{ S.pdfLink.on(l.device.label) }} ·
+                  <template v-if="l.state === 'stopped'">{{ S.pdfLink.stopped }}: {{ l.why.join(' ') }}</template>
+                  <template v-else>{{ S.pdfLink.marks(l.marks.written, l.source.label) }} · <span :title="l.at ? new Date(l.at).toLocaleString() : ''">{{ l.at ? S.pdfLink.inStep(when(l.at)) : S.pdfLink.notYet }}</span></template>
+                  <span v-if="l.notWritten.length" class="muted" :title="l.notWritten.join(' ')" data-testid="item-pdf-not-written"> · {{ S.pdfLink.notWritten(l.notWritten.length) }}</span>
+                </span>
+                <span class="item-pdf-link-do">
+                  <button type="button" class="library-link" :disabled="linkBusy === l.id" :title="S.pdfLink.copyNowTitle(l.device.label)" :data-testid="`item-pdf-keep:${l.device.id}`" @click="keepNow(l)">{{ S.pdfLink.copyNow }}</button>
+                  <button type="button" class="library-link" :disabled="linkBusy === l.id" :title="S.pdfLink.unlinkTitle(l.source.label)" :data-testid="`item-pdf-unlink:${l.device.id}`" @click="unlinkPdf(l)">{{ S.pdfLink.unlink }}</button>
+                </span>
+                <span v-for="d in linkDetails(l)" :key="d" class="muted item-pdf-link-more">{{ d }}</span>
+              </div>
             </li>
           </ul>
           <p v-else class="muted">{{ S.noFiles }}</p>
@@ -297,4 +421,8 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
 .item-files li { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); font-size: var(--fs-13); }
 .item-file-type { grid-column: 1; font-size: var(--fs-11); }
 .item-file-do { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: var(--sp-10); }
+.item-pdf-link { grid-column: 1 / span 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-10); margin-top: var(--sp-4); font-size: var(--fs-12); }
+.item-pdf-stopped { color: var(--warn); }
+.item-pdf-link-do { display: flex; gap: var(--sp-10); }
+.item-pdf-link-more { flex-basis: 100%; font-size: var(--fs-11); }
 </style>

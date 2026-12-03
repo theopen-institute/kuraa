@@ -537,10 +537,10 @@ index 0000000..b56fc99
 +}
 diff --git a/src/packbuilder.rs b/src/packbuilder.rs
 new file mode 100644
-index 0000000..5949c3d
+index 0000000..4d3a8af
 --- /dev/null
 +++ b/src/packbuilder.rs
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,235 @@
 +use crate::repository::Repository;
 +use crate::revwalk::Revwalk;
 +use napi::bindgen_prelude::*;
@@ -708,6 +708,47 @@ index 0000000..5949c3d
 +    self.inner.write_buf(&mut buf)?;
 +    Ok(buf.to_vec().into())
 +  }
++
++  #[napi]
++  /// Write the pack to a file, as it is made: never whole in memory.
++  ///
++  /// The file is made (or emptied) and written in the pieces the builder gives.
++  ///
++  /// @category PackBuilder/Methods
++  /// @signature
++  /// ```ts
++  /// class PackBuilder {
++  ///   writeFile(path: string): number;
++  /// }
++  /// ```
++  ///
++  /// @param {string} path - Where to write the pack.
++  /// @returns How many bytes the pack has.
++  pub fn write_file(&mut self, path: String) -> crate::Result<f64> {
++    use std::io::Write;
++    let file = std::fs::File::create(&path)
++      .map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    let mut out = std::io::BufWriter::new(file);
++    let mut failed: Option<std::io::Error> = None;
++    let mut written: u64 = 0;
++    self.inner.foreach(|piece| match out.write_all(piece) {
++      Ok(()) => {
++        written += piece.len() as u64;
++        true
++      }
++      Err(e) => {
++        failed = Some(e);
++        false
++      }
++    })?;
++    if let Some(e) = failed {
++      return Err(crate::Error::Io(format!("{path}: {e}")));
++    }
++    out
++      .flush()
++      .map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    Ok(written as f64)
++  }
 +}
 +
 +#[napi]
@@ -789,6 +830,58 @@ index 7e2eb69..e6eec07 100644
 +    Ok(out)
 +  }
 +}
+diff --git a/src/remote.rs b/src/remote.rs
+index 115ef31..5fa0110 100644
+--- a/src/remote.rs
++++ b/src/remote.rs
+@@ -338,6 +338,10 @@ pub struct FetchOptions {
+   pub follow_redirects: Option<RemoteRedirect>,
+   /// Set extra headers for this fetch operation.
+   pub custom_headers: Option<Vec<String>>,
++  /// Set whether to write the results to FETCH_HEAD.
++  ///
++  /// Defaults to `true`.
++  pub update_fetchhead: Option<bool>,
+ }
+ 
+ trait ApplyRemoteCallbacks {
+@@ -439,6 +443,9 @@ impl<'a> FetchOptions {
+     if let Some(custom_headers) = &self.custom_headers {
+       fetch.custom_headers(&custom_headers.iter().map(|x| x.as_str()).collect::<Vec<_>>());
+     }
++    if let Some(update) = self.update_fetchhead {
++      fetch.update_fetchhead(update);
++    }
+     fetch
+   }
+ }
+@@ -972,6 +979,26 @@ impl Repository {
+     Ok(remotes)
+   }
+ 
++  #[napi]
++  /// Delete an existing persisted remote.
++  ///
++  /// All remote-tracking branches and configuration settings for the remote will be removed.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   deleteRemote(name: string): void;
++  /// }
++  /// ```
++  ///
++  /// @param {string} name - The name of the remote to delete.
++  /// @throws Throws error if the remote does not exist.
++  pub fn delete_remote(&self, name: String) -> crate::Result<()> {
++    self.inner.remote_delete(&name)?;
++    Ok(())
++  }
++
+   #[napi]
+   /// Get remote from repository.
+   ///
 diff --git a/src/status.rs b/src/status.rs
 index 2d61f36..2911220 100644
 --- a/src/status.rs
@@ -1117,13 +1210,16 @@ index 0000000..eb757f2
 +});
 diff --git a/tests/packbuilder.spec.ts b/tests/packbuilder.spec.ts
 new file mode 100644
-index 0000000..ad68117
+index 0000000..851c4e0
 --- /dev/null
 +++ b/tests/packbuilder.spec.ts
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,72 @@
++import { readFileSync } from 'node:fs';
++import path from 'node:path';
 +import { describe, expect, it } from 'vitest';
 +import { openRepository } from '../index';
 +import { useFixture } from './fixtures';
++import { makeTmpDir } from './tmp';
 +
 +describe('packbuilder', () => {
 +  it('builds a pack of what a walk reaches, and no more', async () => {
@@ -1151,6 +1247,22 @@ index 0000000..ad68117
 +    expect(since.written()).toBe(since.objectCount());
 +  });
 +
++  it('writes a pack to a file as it is made, the same as one written whole', async () => {
++    const repo = await openRepository(await useFixture('commits'));
++    const build = () => {
++      const pb = repo.packBuilder();
++      const walk = repo.revwalk();
++      walk.push(repo.head().target()!);
++      pb.insertWalk(walk);
++      return pb;
++    };
++    const whole = build().writeBuffer();
++    const file = path.join(await makeTmpDir('pack-file'), 'out.pack');
++    expect(build().writeFile(file)).toBe(whole.length);
++    expect(readFileSync(file).equals(whole)).toBe(true);
++    expect(() => build().writeFile(path.join(file, 'not-a-folder', 'x.pack'))).toThrow();
++  });
++
 +  it('takes objects one at a time, with their paths', async () => {
 +    const repo = await openRepository(await useFixture('commits'));
 +    const commit = repo.getCommit(repo.head().target()!);
@@ -1174,6 +1286,56 @@ index 0000000..ad68117
 +    expect(commits.objectCount()).toBe(trees.objectCount() + 1);
 +  });
 +});
+diff --git a/tests/remote.spec.ts b/tests/remote.spec.ts
+index 6cfc31c..b60ea7d 100644
+--- a/tests/remote.spec.ts
++++ b/tests/remote.spec.ts
+@@ -1,3 +1,5 @@
++import { existsSync, readFileSync } from 'node:fs';
++import path from 'node:path';
+ import { describe, expect, it, vi } from 'vitest';
+ import { cloneRepository, initRepository, openRepository } from '../index';
+ import { isTarget } from './env';
+@@ -27,6 +29,18 @@ describe('remote', () => {
+     expect(remote.name()).toEqual('origin');
+   });
+ 
++  it('delete remote, with its remote-tracking references', async () => {
++    const p = await useFixture('commits');
++    const repo = await openRepository(p);
++    repo.createRemote('origin', 'git@github.com:toss/empty.git');
++    repo.createReference('refs/remotes/origin/main', repo.head().target()!);
++    repo.deleteRemote('origin');
++    expect(repo.remoteNames()).toEqual([]);
++    expect(repo.findReference('refs/remotes/origin/main')).toBeNull();
++    expect(repo.config().findString('remote.origin.url')).toBeNull();
++    expect(() => repo.deleteRemote('origin')).toThrow();
++  });
++
+   it('create remote with fetch refspec', async () => {
+     const p = await useFixture('empty');
+     const repo = await openRepository(p);
+@@ -51,6 +65,20 @@ describe('remote', () => {
+     expect(branch).toEqual('refs/heads/main');
+   });
+ 
++  it('fetch without writing FETCH_HEAD', async () => {
++    const remotePath = await useFixture('commits');
++    const localPath = await makeTmpDir('fetch-no-head');
++    const localRepo = await initRepository(localPath);
++    const remote = localRepo.createRemote('origin', remotePath);
++    await remote.fetch(['+refs/heads/*:refs/remotes/origin/*'], { fetch: { updateFetchhead: false } });
++    expect(localRepo.findReference('refs/remotes/origin/main')).not.toBeNull();
++    // libgit2 empties FETCH_HEAD on each fetch whatever it is asked (git_remote_update_tips): nothing written in it.
++    const head = () => (existsSync(path.join(localRepo.path(), 'FETCH_HEAD')) ? readFileSync(path.join(localRepo.path(), 'FETCH_HEAD'), 'utf8') : '');
++    expect(head()).toBe('');
++    await remote.fetch(['+refs/heads/*:refs/remotes/origin/*']);
++    expect(head()).toContain("branch 'main'");
++  });
++
+   it('push remote to local bare repository', async () => {
+     const localPath = await useFixture('commits');
+     const remotePath = await makeTmpDir('remote-bare');
 diff --git a/tests/status.spec.ts b/tests/status.spec.ts
 index 97a0dbc..75cdc16 100644
 --- a/tests/status.spec.ts

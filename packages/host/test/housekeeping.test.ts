@@ -1,0 +1,128 @@
+// A repository's housekeeping where there is no git program (0256): loose objects and many packs gathered into a
+// pack, and only what that pack is seen to hold taken away; checked by git's own fsck. Skipped where libgit2 is not
+// built here (node packages/git-native/build/build-es-git.mjs).
+import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { libgit } from '@kuraa/git-native';
+import { gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
+import { LibgitRepository } from '../src/repositoryLibgit.js';
+
+const lg = libgit();
+const dirs: string[] = [];
+const opened: LibgitRepository[] = [];
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+
+afterEach(() => {
+  for (const r of opened.splice(0)) r.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A repository with a few commits, and a libgit2 one on it with no git program beside it. */
+function repository(): { dir: string; objects: string; repo: LibgitRepository } {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-tidy-'));
+  dirs.push(dir);
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.name', 'Ada');
+  git(dir, 'config', 'user.email', 'ada@example.org');
+  // Git's own housekeeping kept out of it.
+  git(dir, 'config', 'gc.auto', '0');
+  for (let i = 0; i < 3; i++) {
+    writeFileSync(join(dir, `note-${i}.md`), `# Note ${i}\n\n${'The tide was out. '.repeat(20 + i)}\n`);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', `Note ${i}`);
+  }
+  const repo = new LibgitRepository(lg!, dir);
+  opened.push(repo);
+  return { dir, objects: join(dir, '.git', 'objects'), repo };
+}
+
+/** Every object git can reach or finds there, each with its type: what must be there after housekeeping. */
+const everything = (dir: string) => git(dir, 'cat-file', '--batch-all-objects', '--batch-check').split('\n').sort();
+
+/** Many loose objects: blobs written by libgit2, until git's count of them (folder 17, times 256) is past `n`. */
+async function loose(repo: LibgitRepository, objects: string, n: number): Promise<void> {
+  for (let i = 0; !existsSync(join(objects, '17')) || readdirSync(join(objects, '17')).length * 256 <= n; i++) await repo.writeBlob(`blob ${i}\n`);
+}
+
+describe.skipIf(!lg)('housekeeping without the git program', () => {
+  it('packs loose objects once there are many, and takes away only what the pack holds', async () => {
+    const { dir, objects, repo } = repository();
+    await loose(repo, objects, 300);
+    const before = everything(dir);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    // Not due: nothing done.
+    git(dir, 'config', 'gc.auto', '100000');
+    await repo.tidy();
+    expect(looseIds(objects).length).toBeGreaterThan(300);
+    expect(packsIn(objects)).toEqual([]);
+    git(dir, 'config', 'gc.auto', '300');
+    await repo.tidy();
+    expect(looseIds(objects)).toEqual([]);
+    const [pack] = packsIn(objects);
+    expect(indexIds(join(objects, 'pack', `${pack!.name}.idx`)).sort()).toEqual(before.map((l) => l.split(' ')[0]).sort());
+    expect(everything(dir)).toEqual(before);
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
+    // The fan-out folders emptied are gone.
+    expect(readdirSync(objects).sort()).toEqual(['info', 'pack']);
+    // And read through libgit2 as before.
+    expect(await repo.commitAt('HEAD')).toBe(head);
+    expect((await repo.read((await repo.objectAt('HEAD', 'note-1.md'))!)).toString()).toContain('# Note 1');
+  });
+
+  it('gathers many packs into one, all but the largest and those kept', async () => {
+    const { dir, objects, repo } = repository();
+    git(dir, 'repack', '-q', '-a', '-d');
+    // Small packs, one after each commit, and one kept.
+    for (let i = 0; i < 4; i++) {
+      writeFileSync(join(dir, `more-${i}.md`), `More ${i}\n`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `More ${i}`);
+      git(dir, 'repack', '-q', '-d');
+    }
+    const packs = packsIn(objects);
+    expect(packs.length).toBe(5);
+    const kept = packs[0]!;
+    writeFileSync(join(objects, 'pack', `${kept.name}.keep`), '');
+    const largest = packs.reduce((a, b) => (b.size > a.size ? b : a));
+    const before = everything(dir);
+    git(dir, 'config', 'gc.autoPackLimit', '2');
+    await repo.tidy();
+    const after = packsIn(objects).map((p) => p.name);
+    expect(after).toContain(kept.name);
+    expect(after).toContain(largest.name);
+    expect(after.length).toBe(3);
+    expect(everything(dir)).toEqual(before);
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
+    // Read through libgit2 after its packs went: opened again.
+    expect(await repo.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
+  });
+
+  it('leaves an object it cannot read where it is, and packs the rest', async () => {
+    const { dir, objects, repo } = repository();
+    await loose(repo, objects, 300);
+    const before = everything(dir);
+    // A file cut short: not an object anyone could read, so not one to take away either.
+    mkdirSync(join(objects, 'ab'), { recursive: true });
+    const broken = join(objects, 'ab', 'cdef0123456789abcdef0123456789abcdef01');
+    writeFileSync(broken, Buffer.from([0x78, 0x01]));
+    git(dir, 'config', 'gc.auto', '300');
+    await repo.tidy();
+    expect(existsSync(broken)).toBe(true);
+    expect(looseIds(objects)).toEqual(['abcdef0123456789abcdef0123456789abcdef01']);
+    rmSync(broken);
+    expect(everything(dir)).toEqual(before);
+  });
+
+  it('does nothing where neither limit is passed, or where they are 0', () => {
+    const { objects } = repository();
+    let built = 0;
+    const o = { objects, build: () => (built++, Buffer.alloc(0)), take: () => undefined };
+    expect(gather({ ...o, looseLimit: 0, packLimit: 0 })).toBeNull();
+    expect(gather(o)).toBeNull();
+    expect(built).toBe(0);
+  });
+});

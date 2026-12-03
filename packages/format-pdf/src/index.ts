@@ -24,4 +24,6 @@ export const pdfFile: ShownType = {
   text: async (bytes, o) => (await import('./text.js')).pdfFileText(bytes, o),
   // Where its text lies on each page (0242), to place ink made on a printout and draw comments beside their passages.
   layout: async (bytes, o) => (await import('./text.js')).pdfLayout(bytes, o),
+  // Every glyph where it is drawn (0251), to draw a highlight made on a printout as a PDF reader draws its own.
+  glyphs: async (bytes, o) => (await import('./glyphs.js')).pdfGlyphs(bytes, o),
 };

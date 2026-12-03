@@ -12,6 +12,7 @@ import FilePage from './FilePage.vue';
 import { linkAsked } from './store.js';
 import { S } from './strings.js';
 import { quoteIn } from './quote.js';
+import { PDF_LINKS_SERVICE } from '@kuraa/devices/contract';
 
 /** Books on a shelf, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
 const ICON = { paths: ['M2.75 2.75h2.5v10.5h-2.5z', 'M6.25 2.75h2.5v10.5h-2.5z', 'M9.6 3.4l2.4-.65 2.7 10.1-2.4.65z'] };
@@ -30,8 +31,8 @@ const view = {
 
 export const libraryClient = defineClientFeature({
   id: 'library',
-  // The person's devices and PDF links too (0251): a PDF sent to a device, its marks written back.
-  uses: ['references', 'devices', 'pdfLinks'],
+  // The person's devices and PDF links too (0251, the Devices feature's since 0298): a PDF sent to a device, its marks written back.
+  uses: ['references', 'devices', PDF_LINKS_SERVICE],
   views: [view],
   // A PDF of the workspace (0215): Quote, in the bar above a passage selected in it.
   shown: (ctx) => quoteIn(ctx),

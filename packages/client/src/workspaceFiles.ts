@@ -14,8 +14,6 @@ export const REFERENCES_CHANGED = 'kuraa:references-changed';
 export const VOICES_CHANGED = 'kuraa:voices-changed';
 /** A device paired or its pairing removed (Settings › Components › Devices): what shows it, and what sends to it, look again. */
 export const DEVICES_CHANGED = 'kuraa:devices-changed';
-/** The person's PDF links (0251) made, ended or kept in step from this page: their views look again. */
-export const PDF_LINKS_CHANGED = 'kuraa:pdf-links-changed';
 /** A device paired here says it changed (0181: a tablet synced; the host tells each open document): marks may be others. */
 export const DEVICE_MARKS_CHANGED = 'kuraa:device-marks-changed';
 

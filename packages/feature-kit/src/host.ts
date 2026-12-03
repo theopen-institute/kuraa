@@ -70,7 +70,6 @@ export interface HostFeature {
    * are theirs. What it keeps is kept beside them (a service's `kept`), never in a workspace. Its routes are served on
    * every such host, at the same place as a session's (`/api/features/<id>/<route>`), before it. Closed when the last
    * such host stops, and started again when the host it reaches the person's things through stops while another runs.
-   * @since 3.3
    */
   person?(ctx: PersonContext): PersonSession;
   /**
@@ -530,7 +529,7 @@ export interface RenderOf {
 /** Links resolved for a render (run-kit's RenderLinks): by address, where each goes (null: its words alone), and the text an autolink reads as. */
 export type ResolvedLinks = { [href: string]: { to: string | null; text: string | null } };
 
-/** What a feature's person part is given (0298, step 1). @since 3.3 */
+/** What a feature's person part is given (0298, step 1). */
 export interface PersonContext {
   /**
    * A service it `uses`, the core's of the person: `references` and `devices` (the person's reference libraries and
@@ -544,7 +543,7 @@ export interface PersonContext {
   log(message: string): void;
 }
 
-/** A feature's person part, as started (0298, step 1). @since 3.3 */
+/** A feature's person part, as started (0298, step 1). */
 export interface PersonSession {
   /** Its routes, served at `/api/features/<id>/<route>` on every host that manages its person, before a session's. */
   routes?: FeatureRoute[];

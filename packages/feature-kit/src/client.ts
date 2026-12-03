@@ -106,8 +106,17 @@ export interface ClientFeature {
    * workspace is opened.
    */
   activate?(ctx: FeatureClientContext): (() => void) | void;
-  /** The host's services it uses (CoreHost, 0091): only these are given it. */
-  uses?: CoreService[];
+  /**
+   * The services it uses (0091): the host's own (CoreHost: only these are given it), and other features' client
+   * halves' by name (`ctx.service`, 0298), each under its feature's id ('devices.pdf-links').
+   */
+  uses?: (CoreService | FeatureServiceName)[];
+  /**
+   * Services it offers other features' client halves in the page (0298, step 2), each by a name under its own id
+   * ('devices.pdf-links'), its type published from its `/contract` entry (0146). Each is made once, from this
+   * feature's own context (its routes, its notices), the first time a feature that uses it asks while both are in use.
+   */
+  services?: { [name: FeatureServiceName]: (ctx: FeatureClientContext) => object };
   /** Where navigation goes in the window (0087): one layout is used at a time. */
   layout?: FeatureLayout;
   /** Ways of seeing the workspace's files (0087), drawn wherever the layout in use gives them room. */
@@ -543,6 +552,13 @@ export interface FeatureClientContext {
    * Only those the feature says it uses (`uses`) are given it.
    */
   host: CoreHost;
+  /**
+   * A service another feature's client half offers (`ClientFeature.services`, 0298), or its own, by name: null where
+   * that feature is not in use here (not loaded, off for the workspace, hidden by you) or offers none by that name.
+   * Ask each time it is wanted: a feature may be switched on or off while the page is open. Throws where the feature
+   * does not say it uses it (`uses`).
+   */
+  service<T extends object = object>(name: FeatureServiceName): T | null;
   /** An error in plain words, and what was actually said, as the client says errors everywhere. */
   explain(error: unknown): { text: string; details: string | null };
   /** Keys, as key bindings write them ('Mod-Shift-f'), as this system shows them (⇧⌘F, Ctrl+Shift+F). */
@@ -848,76 +864,6 @@ export interface CoreHost {
   references: ReferenceService;
   /** The person's paired devices (0181: a reMarkable), to send documents to. */
   devices: DeviceService;
-  /** The person's PDFs on their devices linked to their libraries' files, their marks written there (0251). @since 3.1 */
-  pdfLinks: PdfLinkService;
-}
-
-/** A PDF on a device linked to a library's file, as it stands (0251). @since 3.1 */
-export interface PdfLinkView {
-  id: string;
-  device: { id: string; label: string };
-  /** The document on the device, and its name there. */
-  document: string;
-  name: string;
-  source: { id: string; label: string };
-  library: string;
-  /** The library's item (its address) and its file's key. */
-  item: string;
-  file: string;
-  /** in step (`at`, when last; `notWritten`, what was not and why), or stopped (`why`). */
-  state: 'in-step' | 'stopped';
-  why: string[];
-  at: string | null;
-  notWritten: string[];
-  /** Its marks: written to the library, deleted there (not written again), erased here but kept there (worked on there). */
-  marks: { written: number; deletedThere: number; goneHere: number };
-}
-
-/** A library's file a PDF on a device is (the same bytes), and whether marks may be written to it (0251). @since 3.1 */
-export interface PdfLinkMatch {
-  source: string;
-  /** What people call the source: 'Zotero'. */
-  sourceLabel: string;
-  library: string;
-  libraryName: string;
-  item: string;
-  file: string;
-  title: string;
-  /** Why marks may not be written to the library now, in words; null where they may. */
-  mayWrite: string | null;
-}
-
-/** A PDF of a library's and its place on a device: which library, item and file, and which device (and document there). @since 3.1 */
-export interface PdfLinkTarget {
-  device: string;
-  source: string;
-  library: string;
-  item: string;
-  file: string;
-}
-
-/**
- * The person's PDF links (0251): a library's PDF sent clean to a device, or one there already linked, and what is
- * marked on it there written to the library as its own annotations, one way, while Kuraa runs. Each rejects, saying
- * why, where it cannot be (not paired, no key, writing marks to that library off, not the same file). @since 3.1
- */
-export interface PdfLinkService {
-  /** Every link, as it stands. */
-  list(): Promise<PdfLinkView[]>;
-  /** The library's PDF sent to the device as it is, into the device's folder for the library, and linked. */
-  send(target: PdfLinkTarget): Promise<PdfLinkView>;
-  /** A PDF on the device (`document`) linked to the library's file: only where they are the same file. */
-  link(target: PdfLinkTarget & { document: string }): Promise<PdfLinkView>;
-  /** What is marked on a PDF on the device written to the library once, nothing linked (0191's copy). */
-  copy(target: PdfLinkTarget & { document: string }): Promise<{ written: number; notWritten: string[] }>;
-  /** The library's file a PDF on the device is (by its bytes); null where none of the person's libraries has it. */
-  match(device: string, document: string): Promise<PdfLinkMatch | null>;
-  /** A link kept in step now (one stopped tried again). */
-  keep(id: string): Promise<PdfLinkView>;
-  /** A link ended; what was written stays in the library. */
-  unlink(id: string): Promise<void>;
-  /** Be told when links were made or ended here, or kept in step. Returns how to stop. */
-  onChange(fn: () => void): () => void;
 }
 
 /** A device paired here that documents can be sent to (0181). */
@@ -1302,6 +1248,9 @@ export interface ReferenceService {
 
 /** A service of the host's (CoreHost), by name. */
 export type CoreService = keyof CoreHost;
+
+/** A service a feature's client half offers (0298), by name: under its feature's id ('devices.pdf-links'). */
+export type FeatureServiceName = `${string}.${string}`;
 
 /** Documents, whether open or not (0096). */
 export interface DocumentService {

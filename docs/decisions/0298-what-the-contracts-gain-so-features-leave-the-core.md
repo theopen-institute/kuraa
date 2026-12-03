@@ -6,8 +6,10 @@
 > more `CoreHost`), [0206](0206-credentials-and-the-version-timing.md) (credentials are the person's) and
 > [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
 
-**Status: accepted; step 1 built.** The owner, on the review: *"Let's start with the contract additions
-first"*, then *"start with the decision record and step A"*.
+**Status: accepted; step 1 built; step 2's services in the page built, with the PDF links moved onto them (feature
+4.0), the Library's and the Devices' other APIs still the core's.** The owner, on the review: *"Let's start with the
+contract additions first"*, then *"start with the decision record and step A"*, then *"Do C, and follow up with the
+PDF-link move"*.
 
 ## Why
 
@@ -32,7 +34,7 @@ Each is one general addition to a contract, made together with the move that use
 
 ## Step 1: a person's part of a feature
 
-### The contract (feature 3.3)
+### The contract (feature 4.0; made as 3.3, never released as it)
 
 - **`HostFeature.person?(ctx: PersonContext): PersonSession`**. Optional. Started once for the person, on a host
   that manages its person (`managePerson`: the desktop app and the command line's own host, never a server's or a
@@ -76,8 +78,8 @@ session's. The run contract's `ReferencesService` gains what the keeper read fro
   address).
 - **The links kept as before**: in a file of the person's beside their pairings (`devices/pdf-links.json`, through
   `devices.kept`). The core moves 0251's `pdf-links.json` there once, where the new one is not.
-- **The page unchanged**: `CoreHost.pdfLinks` stays, its calls made to the Devices feature's routes, until step 2
-  gives the page services and the Library reaches the links through the Devices feature's contract.
+- **The page unchanged** at first: `CoreHost.pdfLinks` stayed, its calls made to the Devices feature's routes, until
+  step 2 gave the page services and the Library reached the links through the Devices feature's contract (below).
 - **The core drops** `pdf-links.ts`, `pdf-marks.ts`, `pdf-link-host.ts`, `pdf-link-routes.ts`, and the start of the
   keeper in `host.ts`.
 
@@ -86,11 +88,41 @@ sort index. That is the reference source's to decide (step 5), not the Devices'.
 
 ## Step 2: services in the page
 
-`ClientFeature.services` and `ClientFeatureContext.service(name)`, as the host's: a feature's client half offers
-services under its id, and another that `uses` one has it while both are on. The Library's and the Devices' client
-APIs (`ReferenceService`, `DeviceService`, `PdfLinkService`, `hostApi`'s wrappers, the cite and quote registry in
-`workspaceFiles.ts`) become theirs, published from their `/contract` entries (0146). `CoreHost.references`,
-`devices` and `pdfLinks` go: feature 4.0, with the kits' other changes the review lists, as one major.
+`ClientFeature.services` and `FeatureClientContext.service(name)`, as the host's: a feature's client half offers
+services under its id, and another that `uses` one has it while both are in use.
+
+### Built: the mechanism, and the PDF links on it
+
+- **`ClientFeature.services`**: `{ [name]: (ctx) => object }`, each name under the feature's id
+  (`FeatureServiceName`, `` `${string}.${string}` ``). A service is made from its provider's own context, so it asks
+  its provider's own routes (`ctx.request`) and says things as its provider; made once, the first time it is asked
+  for while its provider is in use, and kept while the page is open (the same object for every feature asking).
+- **`ctx.service<T>(name)`**: refused, in words, where the feature does not say it `uses` the name, as on the host;
+  null where the feature the name is under is not in use here (not loaded, off for the workspace, hidden by the
+  person, or a feature it requires not in use) or offers nothing by that name. Asked each time it is wanted, since a
+  feature may go in or out of use while the page is open. `uses` takes these names beside `CoreService`'s.
+- **Tracked like the host's**: a context made for `activate` (`trackedContext`) undoes the `on…` subscriptions made
+  through another feature's service with the rest.
+- **The PDF links are the Devices feature's in the page too.** Its client half offers `devices.pdf-links`
+  (`PDF_LINKS_SERVICE`), a `PdfLinkService` asking its person part's routes (step 1), and saying what is done through
+  it to every view of links in the page (its own listeners, in place of the core's window event). `PdfLinkView`,
+  `PdfLinkMatch`, `PdfLinkTarget` and `PdfLinkService` move from feature-kit into the Devices feature's new
+  `@kuraa/devices/contract` (0146). The Library uses it (`uses: [..., PDF_LINKS_SERVICE]`, depending on the
+  contract alone), and so do the Devices' own pages: one object, so each view hears what another does. With the
+  Devices feature off or hidden, the Library's item page sends nothing to a device and shows no links, as it shows no
+  devices with none paired.
+- **The core drops** `CoreHost.pdfLinks`, `hostApi`'s seven PDF-link calls and `PDF_LINKS_CHANGED`.
+- **Feature 4.0**: a `CoreHost` member gone breaks a feature that used it, so the major goes up (feature-kit 4.0.0;
+  the fixtures, the component template, the component test kit and the README say 4.0). Step 1's person part, made as
+  3.3 and never released, is in 4.0 without a mark.
+
+### Left: the Library's and the Devices' other APIs
+
+`CoreHost.references` and `devices` (`ReferenceService`, `DeviceService`, `hostApi`'s wrappers, the cite and quote
+registry in `workspaceFiles.ts`) become the Library's and the Devices' services the same way. They are bound up with
+the core more than the links were: the editor's cite and quote, Settings' pairings and libraries, and the events the
+core sends when those change, so each is a move of its own. Made before the next release, they are within 4.0;
+after it, they are 5.0.
 
 ## Step 3: credentials declared
 
@@ -124,7 +156,8 @@ references-zotero.
 
 ## Contracts
 
-- **Feature 3.3** (step 1): `HostFeature.person?`, `PersonContext`, `PersonSession`; optional, a minor.
 - **Run 2.3** (step 1): `ReferencesService.library` and `marksOn`; additions.
-- **Feature 4.0** (step 2): page services in, `CoreHost.references`, `devices`, `pdfLinks` out.
+- **Feature 4.0** (steps 1 and 2): `HostFeature.person?`, `PersonContext`, `PersonSession`; `ClientFeature.services`,
+  `FeatureClientContext.service`, `FeatureServiceName`; `CoreHost.pdfLinks` and the `PdfLink…` types out (into
+  `@kuraa/devices/contract`). `CoreHost.references` and `devices` out within 4.0 if before the next release.
 - Steps 3 to 5 say theirs as they are built.

@@ -12,7 +12,8 @@
 // is, and linked: what is marked on it there written to the library as its
 // annotations (0251), how each link stands shown under its file.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type DeviceService, type DeviceView, type FeaturePageContext, type PdfLinkService, type PdfLinkView, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
+import { openIn, type DeviceService, type DeviceView, type FeaturePageContext, type ReferenceItemView, type ReferenceLinkView, type ReferenceNoteView, type ReferenceService } from '@kuraa/feature-kit/client';
+import { PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa/devices/contract';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
 import { editing, lastDocument } from './store.js';
@@ -37,7 +38,8 @@ function service<T>(get: () => T): T | undefined {
   }
 }
 const devices: DeviceService | undefined = service(() => props.ctx.host.devices);
-const pdfLinks: PdfLinkService | undefined = service(() => props.ctx.host.pdfLinks);
+// The Devices feature's (0298), while it is in use: none, and nothing is sent or linked from here.
+const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
 
 const id = String((props.ctx.arg() as { id?: string } | null)?.id ?? '');
 const item = shallowRef<ReferenceItemView | null>(null);

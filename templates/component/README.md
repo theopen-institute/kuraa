@@ -10,7 +10,7 @@ why, is [decision 0196](../../docs/decisions/0196-components-from-elsewhere.md).
 2. In `package.json`, give it your own name, and an id with **your publisher's name** first: `"id": "acme.wordcount"`
    in its `kuraa` manifest, and the same id in `src/host.ts` and `src/client.ts`. Kuraa's own ids are single words;
    a component from elsewhere may not take one.
-3. Replace `workspace:*` with the versions published: `"@kuraa/feature-kit": "^3.0.0"`, and the same for
+3. Replace `workspace:*` with the versions published: `"@kuraa/feature-kit": "^4.0.0"`, and the same for
    `@kuraa/component-test` (not yet published: until it is, build and test inside Kuraa's repository).
 4. `npm install`, then `npm run build` and `npm test`.
 
@@ -22,12 +22,12 @@ A component's manifest says what it is before anything of it runs:
   "label": "Word count",
   "host": "./dist/host.js",
   "client": "./dist/client.js",
-  "contracts": { "feature": "3.0" }
+  "contracts": { "feature": "4.0" }
 }
 ```
 
 `contracts` names each contract it is written for, `major.minor`; its `peerDependencies` name the same packages at
-the same versions (`"@kuraa/feature-kit": "^3.0.0"`), so that npm installs it only against a Kuraa that serves it.
+the same versions (`"@kuraa/feature-kit": "^4.0.0"`), so that npm installs it only against a Kuraa that serves it.
 
 ## Building
 

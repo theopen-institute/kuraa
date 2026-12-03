@@ -1371,6 +1371,9 @@ importers:
 
   packages/library:
     dependencies:
+      '@kuraa/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit

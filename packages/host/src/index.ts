@@ -32,6 +32,11 @@ export async function setKuraaVersion(version: string | null): Promise<void> {
   (await import('./peers/versions.js')).setKuraaVersion(version);
 }
 
+/** Say that this process updates itself to each release (a server with --auto-update, 0284): told to devices (0293). */
+export async function setUpdatesItself(on: boolean): Promise<void> {
+  (await import('./peers/versions.js')).setUpdatesItself(on);
+}
+
 /** A device runs a newer release of kuraa (0099): at most once an hour. */
 export async function onNewerRelease(fn: (version: string) => void): Promise<() => void> {
   const { versionNews } = await import('./peers/versions.js');

@@ -75,14 +75,16 @@ export function safeImageName(name: string, ext: string): string {
   return unportablePath(safe) ? `image-${stem}.${ext}` : safe;
 }
 
-async function readBytes(req: IncomingMessage, max: number): Promise<Buffer> {
+const TOO_LARGE_IMAGE = 'The image is larger than 20 MB, the most an image may be.';
+
+async function readBytes(req: IncomingMessage, max: number, tooLarge = TOO_LARGE_IMAGE): Promise<Buffer> {
   const declared = Number(req.headers['content-length'] ?? 0);
-  if (declared > max) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+  if (declared > max) throw new HttpError(413, tooLarge);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > max) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
+    if (size > max) throw new HttpError(413, tooLarge);
     chunks.push(c as Buffer);
   }
   return Buffer.concat(chunks);
@@ -212,6 +214,77 @@ export async function addImageToFolder(host: Host, folder: string, name: string,
 }
 
 /**
+ * The most a file added to a folder may be (0297): 50 MB, where GitHub starts to warn of a file, since git keeps every
+ * version of it for good, on every device the workspace goes to.
+ */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const TOO_LARGE_FILE = 'The file is larger than 50 MB, the most a file added to a folder may be.';
+
+/** The kinds kept as images, cleaned (0108), when added to a folder: by name, as `createFiles` knows them. */
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|svg)$/i;
+
+/**
+ * The name a file added to a folder is kept under (0297): the name it came with where every computer the workspace
+ * goes to can keep it (`Budget 2026.xlsx`), else a safe one (`budget-2026.xlsx`), its extension kept.
+ */
+export function folderFileName(name: string): string {
+  const kept = name.split(/[\\/]/).pop()!.replace(/\s+/g, ' ').trim().slice(0, 120).trim();
+  if (kept && !kept.startsWith('.') && !unportablePath(kept)) return kept;
+  const ext = /\.([A-Za-z0-9]{1,10})$/.exec(kept)?.[1]?.toLowerCase();
+  const stem = kept
+    .replace(/\.[A-Za-z0-9]{1,10}$/, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  const safe = `${stem || 'file'}${ext ? `.${ext}` : ''}`;
+  return unportablePath(safe) ? `file-${safe}` : safe;
+}
+
+/**
+ * Keep a file of any kind in a folder of the workspace ('' for the top), as it is (0297: dropped on the file list,
+ * or chosen by a folder's Add files…): an image cleaned, as `addImageToFolder` keeps one; anything else byte for byte,
+ * whether the app opens its kind or not. Named as it came where it can be, else a safe name; a name taken numbered
+ * (`Budget 2026 2.xlsx`), the same file already there under it kept once. Made as any new file is (`createFiles`).
+ */
+export async function addFileToFolder(host: Host, folder: string, name: string, bytes: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedFile> {
+  if (IMAGE_NAME.test(name)) return addImageToFolder(host, folder, name, bytes, by);
+  if (bytes.length > MAX_FILE_BYTES) throw new HttpError(413, TOO_LARGE_FILE);
+  const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
+  const base = folderFileName(name);
+  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? '';
+  const stem = base.slice(0, base.length - ext.length);
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const join = stem.includes(' ') ? ' ' : '-';
+  for (let n = 1; n < 1000; n++) {
+    const path = `${dir ? `${dir}/` : ''}${n === 1 ? stem : `${stem}${join}${n}`}${ext}`;
+    // resolvePath refuses the folder or file if it is (or goes through) a link.
+    const abs = host.resolvePath(path);
+    let existing: Buffer | null = null;
+    try {
+      existing = lstatSync(abs).isFile() ? readFileSync(abs) : Buffer.alloc(0);
+    } catch { /* free */ }
+    if (existing !== null) {
+      // The same file already there: kept once.
+      if (lstatSync(abs).isFile() && createHash('sha256').update(existing).digest('hex') === hash) return { path, size: bytes.length, removed: [], existed: true };
+      continue;
+    }
+    try {
+      await host.createFiles([{ path, bytes }], { message: `Add file ${path}`, by: by ?? null });
+    } catch (e) {
+      // Taken meanwhile (another page added one there): the next name.
+      if (e instanceof HttpError && e.status === 409 && existsSync(abs)) continue;
+      throw e;
+    }
+    return { path, size: bytes.length, removed: [], existed: false };
+  }
+  throw new HttpError(409, `Too many files named ${base} in ${dir || 'the top of the workspace'}.`);
+}
+
+/**
  * How much the workspace's git objects take on this computer, in bytes: its
  * history (every version of every file, run outputs, spaces), loose and packed.
  */
@@ -223,6 +296,9 @@ export async function historySize(host: Host): Promise<number> {
 const ImageQuery = z.object({ doc: given('doc'), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
 /** An image added to a folder (0209): the folder ('' for the top), its name, and who added it, if said. */
 const FolderImageQuery = z.object({ folder: z.string().catch(''), name: z.string().catch('image'), by: z.string().optional(), email: z.string().optional() });
+
+/** A file added to a folder (0297): the folder ('' for the top), its name, and who added it, if said. */
+const FolderFileQuery = z.object({ folder: z.string().catch(''), name: z.string().catch('file'), by: z.string().optional(), email: z.string().optional() });
 
 export const writingRoutes: Route[] = [
   {
@@ -261,6 +337,17 @@ export const writingRoutes: Route[] = [
       const { folder, name, by, email } = query(FolderImageQuery, c.q);
       const bytes = await readBytes(c.req, MAX_IMAGE_BYTES);
       const added = await addImageToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
+      send(c, added.existed ? 200 : 201, added);
+    },
+  },
+  {
+    // A file of any kind added to a folder as it is (0297): dropped on the file list, or chosen by Add files….
+    method: 'POST',
+    path: '/api/folder-files',
+    handle: async (c) => {
+      const { folder, name, by, email } = query(FolderFileQuery, c.q);
+      const bytes = await readBytes(c.req, IMAGE_NAME.test(name) ? MAX_IMAGE_BYTES : MAX_FILE_BYTES, IMAGE_NAME.test(name) ? TOO_LARGE_IMAGE : TOO_LARGE_FILE);
+      const added = await addFileToFolder(c.host, folder, name, bytes, by ? personOf({ name: by, email }) : null);
       send(c, added.existed ? 200 : 201, added);
     },
   },

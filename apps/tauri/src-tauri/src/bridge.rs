@@ -76,12 +76,29 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// An update downloaded, if one is, as { version, notes, text } (where its release notes are, and the notes, or null): the page asks when it starts.
+/// An update downloaded, if one is, as { version, notes, text, earlier } (where its release notes are, the notes, or
+/// null, and the notes of the releases since the code running, 0296): the page asks when it starts.
 #[tauri::command]
 pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
-    let updates = &app.state::<Shared>().updates;
-    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes(), "text": updates.text() })))
+    Ok(app.state::<Shared>().updates.ready_about())
+}
+
+/// An update held for servers it would leave behind (0293), if one is, as { version, servers, notes, text, earlier }: the page
+/// asks when it starts.
+#[tauri::command]
+pub fn update_held(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
+    only(&app, &webview, OWN)?;
+    Ok(app.state::<Shared>().updates.held().map(|s| json!({ "version": s["version"], "servers": s["servers"], "notes": s["notes"], "text": s["text"], "earlier": s["earlier"] })))
+}
+
+/// Update Anyway (0293): the update held for servers it would leave behind, downloaded now.
+#[tauri::command]
+pub fn update_anyway(app: AppHandle, webview: Webview) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { app.state::<Shared>().updates.anyway(&app).await });
+    Ok(())
 }
 
 /// Save everything, quit, put the update in place and start again.
@@ -160,6 +177,10 @@ pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Resul
     if choice == "restart" {
         let shell = app.state::<Shared>().inner().clone();
         shell.restart_to_update(&app);
+    } else if choice == "anyway" {
+        // Update Anyway (0293): downloaded now, the window staying open to show how it goes.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { app.state::<Shared>().updates.anyway(&app).await });
     } else if choice == "notes" {
         // Release Notes: in the browser, the window staying open.
         app.state::<Shared>().updates.open_notes(&app);

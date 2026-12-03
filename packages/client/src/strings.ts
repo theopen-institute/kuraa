@@ -154,9 +154,20 @@ export const S = {
     documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
+    /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
+    updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
+      const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
+      const many = servers.length > 1;
+      return `Kuraa ${version} is out, but it would no longer sync with ${named} until ${many ? 'those servers are' : 'that server is'} updated. After a week it updates as usual.`;
+    },
+    updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
     releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
+    /** Several releases' notes at once (0296): those since the version running, up to the update's. */
+    releaseNotesTitleSince: (oldest: string, newest: string) => `What’s new in Kuraa ${oldest} to ${newest}`,
+    /** A release's heading among several. */
+    releaseNotesVersion: (version: string) => `Kuraa ${version}`,
     /** The release's page, in the browser. */
     releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',
@@ -373,6 +384,7 @@ export const S = {
 
   history: {
     title: 'History',
+    close: 'Close History',
     openFile: 'Open a file to see its history.',
     merged: 'Work from elsewhere combined',
     saved: 'Saved',
@@ -393,7 +405,7 @@ export const S = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
-    addImagesMenu: (where: string) => `Add images${where}…`,
+    addFilesMenu: (where: string) => `Add files${where}…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -439,7 +451,8 @@ export const S = {
   },
 
   addFiles: {
-    notImages: (names: string[]) => `Only images are added to a folder, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    tooLarge: 'it is larger than 50 MB, the most a file added to a folder may be.',
+    unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
   },
 

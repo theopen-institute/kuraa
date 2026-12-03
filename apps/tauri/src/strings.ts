@@ -14,6 +14,13 @@ export const D = {
     progress: (done: string, total: string, speed: string | null) => `${done} of ${total}${speed ? ` · ${speed} a second` : ''}`,
     ready: (version: string) => `Kuraa ${version} is ready.`,
     readyDetail: 'Restart now to use it, or it is put in place when Kuraa next starts.',
+    /** A release held for servers it would leave behind (0293). */
+    held: (version: string) => `Kuraa ${version} is out.`,
+    heldDetail: (servers: string, many: boolean) =>
+      `It would no longer sync with ${servers} until ${many ? 'those servers are' : 'that server is'} updated. Update anyway, or wait for ${many ? 'them' : 'it'}: after a week it updates as usual.`,
+    /** A server, as the warning names it: hub (Notes, 0.19.2). */
+    server: (name: string, workspace: string, release: string | null) => `${name} (${workspace}${release ? `, ${release}` : ''})`,
+    anyway: 'Update Anyway',
     failedTitle: 'Could not update Kuraa.',
     off: (why: string) => `This copy of Kuraa does not update itself${why ? ` (${why})` : ''}.`,
     restart: 'Restart Now',
@@ -21,6 +28,8 @@ export const D = {
     notes: 'Release Notes',
     /** The same, where the window shows the notes (0262): their page, on GitHub. */
     notesPage: 'View on GitHub',
+    /** A release's heading where the window shows several releases' notes (0296). */
+    version: (version: string) => `Kuraa ${version}`,
     later: 'Later',
     /** Closes the window; the download goes on, and the page says when it is ready. */
     hide: 'Hide',

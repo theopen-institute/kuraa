@@ -13,6 +13,8 @@
 //   identity   git's name and email, for a folder or in general
 //   join       whether a host takes an access code: an error to show, or null
 //   log        a line from the shell, for the log
+//   leftBehind which servers of the workspaces a release (its `protocol`, `min`) would no longer sync with, and that
+//              do not update themselves (0293): [{ workspace, server, release }], none if the hub is not running
 //   quit       the hub stopped, and this process gone
 //
 // Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `saved`
@@ -253,6 +255,13 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   log: async (r) => {
     console.log(String(r.text ?? ''));
     return null;
+  },
+  leftBehind: async (r) => {
+    const protocol = r.protocol;
+    const min = r.min;
+    if (!Number.isInteger(protocol) || !Number.isInteger(min)) throw new Error('A release says its protocol and the oldest it syncs in.');
+    const h = hub ?? (await hubStarting?.catch(() => null)) ?? null;
+    return h ? h.hub.serversLeftBehind({ protocol: protocol as number, min: min as number }) : [];
   },
   quit: () => quit(),
 };

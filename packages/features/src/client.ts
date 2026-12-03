@@ -2,6 +2,8 @@
 // halves), by id, for the shells to pass the client (mountApp's `features`).
 import type { ClientFeature } from '@kuraa/feature-kit/client';
 import { annotationsClient } from '@kuraa/annotations/client';
+import { commentsClient } from '@kuraa/comments/client';
+import { codingClient } from '@kuraa/coding/client';
 import { codeClient } from '@kuraa/code/client';
 import { filesClient } from '@kuraa/files/client';
 import { compileClient } from '@kuraa/compile/client';
@@ -49,6 +51,8 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   templates: templatesClient,
   onetext: oneTextClient,
   annotations: annotationsClient,
+  comments: commentsClient,
+  coding: codingClient,
   code: codeClient,
   library: libraryClient,
   links: linksClient,

@@ -568,10 +568,17 @@ pub fn update_status(app: &AppHandle, status: &Value) {
     if let Some(w) = app.get_webview_window("updates") {
         let _ = w.eval(format!("window.__kuraaUpdates&&window.__kuraaUpdates({status})"));
     }
+    // A release held for servers it would leave behind (0293): the page says so, with Update Anyway; once for each
+    // release and servers held for (`news`), not at every look.
+    if kind == "held" && status["news"].as_bool() == Some(true) {
+        if let Some(shell) = app.try_state::<Shared>() {
+            shell.emit(app, "update-held", json!({ "version": status["version"], "servers": status["servers"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
+        }
+    }
     if kind == "ready" {
         crate::tray::update_ready(app);
         if let Some(shell) = app.try_state::<Shared>() {
-            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"], "text": status["text"] }));
+            shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
         }
     }
 }
@@ -609,9 +616,14 @@ pub async fn show_updates(app: &AppHandle) {
     if let Some(why) = crate::updates::why_not(app) {
         return update_status(app, &json!({ "kind": "off", "why": why }));
     }
-    // What it stands at now, then looks (unless downloading or ready already: it shows how that goes).
+    // What it stands at now, then looks (unless downloading already: it shows how that goes). With one ready it shows that
+    // one while it looks for a newer, which takes its place once downloaded (0296).
     match shell.updates.status() {
-        Some(s) if matches!(s["kind"].as_str(), Some("downloading" | "ready")) => update_status(app, &s),
+        Some(s) if s["kind"].as_str() == Some("downloading") => update_status(app, &s),
+        Some(s) if s["kind"].as_str() == Some("ready") => {
+            update_status(app, &s);
+            shell.updates.check(app, true).await;
+        }
         _ => shell.updates.check(app, true).await,
     }
 }

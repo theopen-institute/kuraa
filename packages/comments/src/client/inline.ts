@@ -11,6 +11,8 @@
 // kept, so a reply arriving does not take a reply being written away.
 import { browserStorage } from '@kuraa/feature-kit/client';
 import { composer } from './commentbox.js';
+import { LINE_ICON_CSS, lineIcon } from '@kuraa/annotations/contract';
+import { COMMENT_ICON } from './icons.js';
 
 export interface Message {
   id: string;
@@ -208,7 +210,7 @@ export function threadView(o: ThreadOptions): ThreadView {
 
     // Its head: what it is, who is in it, and folding it away.
     const head = make('div', 'kuraa-inline-head');
-    head.append(make('span', 'kuraa-inline-icon', '💬'));
+    head.append(lineIcon(COMMENT_ICON, 'kuraa-inline-icon'));
     if (begun) head.append(make('span', 'kuraa-inline-title', o.newTitle ?? 'New inline comment'));
     else {
       head.append(make('span', 'kuraa-inline-title', `${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`));
@@ -335,7 +337,7 @@ export const INLINE_CSS = `
 .kuraa-inline { --rail: var(--accent, #2f6f5e); position: relative; margin: 0.2em 0 1.1em; padding: 8px 12px 10px 14px; border: 1px solid color-mix(in srgb, var(--rail) 22%, var(--border, #ddd)); border-left: 3px solid var(--rail); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); color: var(--text, inherit); font: 13.5px/1.45 var(--font, system-ui); font-variant-ligatures: normal; cursor: default; user-select: text; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
 .kuraa-inline.kuraa-inline-folded { padding-bottom: 8px; background: transparent; }
 .kuraa-inline-head { display: flex; align-items: center; gap: 8px; color: var(--muted, #666); font-size: 12px; min-width: 0; }
-.kuraa-inline-icon { font-size: 12px; }
+.kuraa-inline-icon { width: 15px; height: 15px; ${LINE_ICON_CSS} }
 .kuraa-inline-title { font-weight: 600; letter-spacing: 0.01em; }
 .kuraa-inline-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .kuraa-inline-fold { margin-left: auto; }

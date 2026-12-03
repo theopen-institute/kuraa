@@ -156,8 +156,8 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 @keyframes nav-show-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .nav-show { transition: none; animation: none; } }
 /* Clear of it: a page's text has room enough (32px); what runs nearer the left edge is moved over. */
-.panes.nav-hidden .folder-view-pane { padding-left: var(--sp-24); }
-.panes.nav-hidden .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: var(--sp-34); }
+.panes.nav-hidden:not(.nav-drawer) .folder-view-pane { padding-left: var(--sp-24); }
+.panes.nav-hidden:not(.nav-drawer) .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: var(--sp-34); }
 /* Clipped at the sides (the window's), so a pane coming in from the right never widens the page. */
 .panes { position: relative; overflow-x: clip; }
 .fallback-nav { position: absolute; top: 6px; left: 4px; z-index: 5; }
@@ -268,7 +268,9 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
   border-bottom: 1px solid var(--border); background: var(--surface);
 }
 .toolbar-spacer { flex: 1; }
-.editor-scroll { flex: 1; overflow: auto; cursor: text; position: relative; }
+/* The scroll bar's room always kept (scrollbar-gutter), so a bar that takes room (a mouse attached, or macOS set to show
+   them always) never narrows the text, and every line wrapped again, as the document grows past the pane while typing. */
+.editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; }
 /* What features put beside the text (0082): marks in the margin at their lines, and actions beside a selection. */
 .feature-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); cursor: pointer; text-align: center; border-radius: var(--r-4); }
 .feature-mark:hover, .feature-mark:focus-visible { background: var(--accent-soft); }
@@ -458,7 +460,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
    its line numbers aside; Markdown's own characters dimmed, a web address too; code in the code face. The markers that
    begin a line (#, -, 1., >) hung in the margin: taken out of the line (absolute, where it would have begun) and moved
    left by their own width, so the text after them starts at the column's edge. */
-.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; }
+.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
 .source-view .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
 .source-view .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
 .source-view .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
@@ -533,6 +535,12 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .release-notes-body li + li { margin-top: var(--sp-4); }
 .release-notes-body a { color: var(--accent); }
 .release-notes-page { margin-right: auto; }
+/* Several releases' notes (0296): each under its version, newest first. */
+.release-notes-release + .release-notes-release { border-top: 1px solid var(--border); margin-top: var(--sp-16); }
+.release-notes-body h2.release-notes-version { font-size: var(--fs-16); margin: var(--sp-16) 0 var(--sp-4); }
+.release-notes-release:first-child h2.release-notes-version { margin-top: 0; }
+.release-notes-version a { color: inherit; text-decoration: none; }
+.release-notes-version a:hover { text-decoration: underline; }
 /* A feature's dialog (0092): the window is the client's, all in it the feature's (its own padding, width and layout). */
 .modal.feature-dialog { padding: 0; width: auto; max-width: 94vw; display: block; }
 .feature-dialog-body { display: contents; }
@@ -540,10 +548,55 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 @media (max-width: 900px) {
   .panes { --nav: 236px; }
   .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open, .panes.inspector-open, .panes.history-open.inspector-open, .panes.side-open.inspector-open, .panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
-  .pane-right { display: none; }
+  /* History, side panels and the inspector (0294): no room for a column of their own, so a sheet over the page's lower
+     part (the page's, not the sidebar's), never hidden; the page's top, its ⋯ among it, stays in view. Several open:
+     the last opened on top. */
+  .pane-right {
+    position: absolute; left: var(--nav); right: 0; bottom: 0; z-index: 25; height: 55%;
+    border-left: 0; border-top: 1px solid var(--border); border-radius: var(--r-10) var(--r-10) 0 0;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14); padding-bottom: env(safe-area-inset-bottom);
+  }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } }
+  .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
   .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
+}
+
+/* A phone's width (0294, as COMPACT_QUERY in navColumn.ts has it): navigation is a drawer over the page, from the
+   left, and the page has the window's whole width. The drawer closed, the quiet button at the lower left opens it,
+   larger and clearer than on a computer; open, the page behind it is dimmed, and pressed, it closes. */
+@media (max-width: 700px) {
+  /* Its own stacking context, so the drawer is above the page but below the menus opened from it (drawn outside). */
+  .panes.nav-drawer { grid-template-columns: minmax(0, 1fr) !important; isolation: isolate; }
+  .panes.nav-drawer .pane-right { left: 0; }
+  .panes.nav-drawer > .layout-area > * {
+    position: absolute; top: 0; bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
+    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-bottom: env(safe-area-inset-bottom);
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+  }
+  .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
+  .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
+  .panes.nav-drawer .nav-show {
+    z-index: 26; width: 44px; height: 44px; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); opacity: 0.9;
+    border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  }
+  .panes.nav-drawer .nav-show svg { width: 20px; height: 20px; }
+  .notice-toast { left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: none; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  .panes.nav-drawer > .layout-area > *, .panes.nav-drawer.nav-hidden > .layout-area > * { transition: none; }
+  .nav-scrim { animation: none; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .pane-right { animation: none; } }
+
+/* A touch screen (0294): what shows on hover is shown, as there is nothing to point with; a text field's text at 16px,
+   so iOS does not zoom the page into it. */
+@media (hover: none) {
+  .tab-close, .pane-close { opacity: 1; }
+}
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, select { font-size: 16px !important; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
@@ -1250,7 +1303,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .editor-compact .prose { font-size: 14px; line-height: 1.5; }
 .editor-compact .prose > :first-child, .editor-compact .prose > .doc-title-block + * { margin-top: 0; }
 .editor-compact .doc-title-block { display: none; }
-.folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; }
+.folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }

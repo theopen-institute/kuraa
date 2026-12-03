@@ -271,7 +271,9 @@ if (values['auto-update'] || values['auto-update-all']) {
   if (!released) console.log('[kuraa] --auto-update: this host runs from the repository; update it with git pull');
   else {
     const { autoUpdate } = await import('./selfupdate.js');
-    const { onNewerVersion, onNewerRelease } = await import('./index.js');
+    const { onNewerVersion, onNewerRelease, setUpdatesItself } = await import('./index.js');
+    // Said in hellos: a device about to update does not warn of this server, which follows (0293).
+    await setUpdatesItself(true);
     autoUpdate({ ...released, log: (m) => console.log(`[kuraa] ${m}`), restart: () => stop('update'), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) });
   }
 }

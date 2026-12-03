@@ -329,9 +329,21 @@ jobs:
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/notes.md"
           fi
+      # Earlier releases' notes, each from its tag as above (0296): a copy several releases behind shows them all. The
+      # merge keeps the older ones, not pre-releases, newest first, 20 at most.
+      - name: Earlier releases' notes, from their tags
+        shell: bash
+        run: |
+          git fetch --quiet --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          mkdir -p "$RUNNER_TEMP/history"
+          git for-each-ref --format='%(objecttype) %(refname:strip=2)' 'refs/tags/v*' | while read -r type tag; do
+            [ "$type" = tag ] && [ "$tag" != "$TAG" ] || continue
+            git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' > "$RUNNER_TEMP/history/$tag.md"
+          done
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
         env:
           KURAA_RELEASE_NOTES_FILE: ${{ runner.temp }}/notes.md
+          KURAA_RELEASE_HISTORY_DIR: ${{ runner.temp }}/history
       - name: Add them to the draft
         env:
           GH_TOKEN: ${{ github.token }}

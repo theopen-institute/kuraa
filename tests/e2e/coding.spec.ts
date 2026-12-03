@@ -40,12 +40,11 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(page.getByTestId('status')).toContainText('Connected');
   const editor = page.getByTestId('editor');
 
-  // Annotations on, and coding with it (its own switch, shown under Annotations once it is on).
+  // Annotations on, comments with it (on unless turned off), and coding, a component on the base of its own (0299).
   await openComponents(page);
-  await expect(page.getByTestId('annotations-coding')).toHaveCount(0);
   await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
-  await expect(page.getByTestId('annotations-comments')).toBeChecked();
-  await settingsSave(page, 'annotations-coding', true, '/api/features/annotations');
+  await expect(page.getByTestId('feature-comments')).toBeChecked();
+  await settingsSave(page, 'feature-coding', true, '/api/features/coding');
   await page.getByTestId('settings-close').click();
   await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
 
@@ -122,7 +121,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   // The passage's tag: every passage with its code.
   await tags.first().click();
   await page.getByTestId('code-retrieve').click();
-  const retrieve = page.getByTestId('feature-panel-annotations-retrieve');
+  const retrieve = page.getByTestId('feature-panel-coding-retrieve');
   await expect(retrieve.getByTestId('retrieve-row')).toHaveCount(1);
   await expect(retrieve.getByTestId('retrieve-row')).toContainText('I never trusted the council');
 
@@ -193,7 +192,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
 
   // Coding off, then annotations: nothing of them shown; the codebook kept.
   await openComponents(page);
-  await settingsSave(page, 'annotations-coding', false, '/api/features/annotations');
+  await settingsSave(page, 'feature-coding', false, '/api/features/coding');
   await settingsSave(page, 'feature-annotations', false, '/api/features/annotations');
   await page.getByTestId('settings-close').click();
   await expect(tags).toHaveCount(0);

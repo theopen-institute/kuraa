@@ -1,6 +1,6 @@
 # 0209 · Images: a format shown as they are, added to a folder, opened from a document
 
-**Status: built** (stage 1: images shown and added; revised: added by a folder's **Add images…**, and put in a
+**Status: built; files of any kind dropped since [0297](0297-any-file-dropped-on-the-file-list.md)** (stage 1: images shown and added; revised: added by a folder's **Add images…**, and put in a
 document by a drop with ⌥, below). **Editing images: not decided** (below). Adds to
 [0198](0198-pdfs-a-format-shown-as-it-is.md) (shown types), [0108](0108-images-in-git.md) (images cleaned and the
 dialog) and [0109](0109-a-documents-own-files.md) (a document's own files). The feature contract is **2.4**

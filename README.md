@@ -317,7 +317,7 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 ([decision 0198](docs/decisions/0198-pdfs-a-format-shown-as-it-is.md)). Where comments are on, text selected in it is
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
-([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the 💬 at its foot opens the Comments panel,
+([decision 0202](docs/decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
 which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
 ([decision 0214](docs/decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long

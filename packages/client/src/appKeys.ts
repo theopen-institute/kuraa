@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 import { dialogOpen } from './focus.js';
 import { APP_KEYS, backspaceGoesBack, keyMatches } from './keys.js';
 import type * as L from './layout.js';
-import type { Shell } from './shell.js';
+import type { ReleaseNotes, Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
 
@@ -21,8 +21,8 @@ export interface AppKeysContext {
   navHidden: Readonly<Ref<boolean>>;
   setNavHidden: (hidden: boolean) => void;
   notice: Ref<Notice | null>;
-  /** Show an update's release notes in the app (0262). */
-  showReleaseNotes: (notes: { version: string; text: string; url: string | null }) => void;
+  /** Show an update's release notes in the app (0262), and those of the releases since the version running, newest first (0296). */
+  showReleaseNotes: (releases: ReleaseNotes[]) => void;
   openSettingsHere: () => void;
   openSettings: () => void;
   toggleHelp: () => void;
@@ -109,15 +109,28 @@ export function useAppKeys(ctx: AppKeysContext) {
     // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
     shell.onNewDocument?.(unlessDialog(() => ctx.newDocument()));
     // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
-    // is in its release notes, shown in the app where the release has them (0262), else its page in the browser (0143).
-    shell.onUpdateReady?.((version, notes, text) => {
+    // is in its release notes, shown in the app where the release has them (0262), else its page in the browser (0143);
+    // with them, those of each release since the version running (0296). A newer one downloaded since says so again.
+    shell.onUpdateReady?.(({ version, url: notes, text, earlier }) => {
       // Restart now last, at the right of the notice's buttons; Release notes, if any, at the left.
       const restart = () => ctx.shell().restartToUpdate?.();
       const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: restart, testid: 'update-restart' }];
       const url = notes && /^https:\/\//i.test(notes) ? notes : null;
-      if (text) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes({ version, text, url }), testid: 'update-notes' });
+      const releases = [...(text ? [{ version, url, text }] : []), ...earlier];
+      if (releases.length) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes(releases), testid: 'update-notes' });
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
       ctx.notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
+    });
+    // An update held, not downloaded, as it would no longer sync with servers that do not update themselves (0293): a
+    // warning, with Update Anyway last, and its notes.
+    shell.onUpdateHeld?.(({ version, servers, notes, text, earlier }) => {
+      const actions: NonNullable<Notice['actions']> = [{ label: S.app.updateAnyway, run: () => ctx.shell().updateAnyway?.(), testid: 'update-anyway' }];
+      const url = notes && /^https:\/\//i.test(notes) ? notes : null;
+      // Its notes and those of each release since the version running (0296), newest first.
+      const releases = [...(text ? [{ version, url, text }] : []), ...earlier];
+      if (releases.length) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes(releases), testid: 'update-notes' });
+      else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
+      ctx.notice.value = { kind: 'warn', text: S.app.updateHeld(version, servers), actions };
     });
   });
   onBeforeUnmount(() => {

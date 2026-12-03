@@ -316,9 +316,6 @@ importers:
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa/search':
-        specifier: workspace:*
-        version: link:../search
       '@kuraa/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -464,6 +461,54 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/coding:
+    dependencies:
+      '@kuraa/annotations':
+        specifier: workspace:*
+        version: link:../annotations
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+      '@kuraa/search':
+        specifier: workspace:*
+        version: link:../search
+      '@kuraa/text-type':
+        specifier: workspace:*
+        version: link:../text-type
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+
+  packages/comments:
+    dependencies:
+      '@kuraa/annotations':
+        specifier: workspace:*
+        version: link:../annotations
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa/search':
+        specifier: workspace:*
+        version: link:../search
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
 
   packages/compile:
     dependencies:
@@ -746,6 +791,12 @@ importers:
       '@kuraa/code':
         specifier: workspace:*
         version: link:../code
+      '@kuraa/coding':
+        specifier: workspace:*
+        version: link:../coding
+      '@kuraa/comments':
+        specifier: workspace:*
+        version: link:../comments
       '@kuraa/compile':
         specifier: workspace:*
         version: link:../compile
@@ -1129,6 +1180,12 @@ importers:
       '@kuraa/annotations':
         specifier: workspace:*
         version: link:../annotations
+      '@kuraa/coding':
+        specifier: workspace:*
+        version: link:../coding
+      '@kuraa/comments':
+        specifier: workspace:*
+        version: link:../comments
       '@kuraa/compile':
         specifier: workspace:*
         version: link:../compile

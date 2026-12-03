@@ -4,6 +4,11 @@
 // it is answered here, with a 429 of our own, so the library fails it at once and the caller says why. After a 429,
 // fewer requests go at once (the library's own limit is for a first listing, 0277's 96), until an hour passes with
 // no 429.
+//
+// The pause is the account's, not the process's: every Kuraa on the computer that holds the pairing (the desktop
+// app, a `pnpm dev`, a server) asks the same cloud, so a pause one of them is asked for is kept where all of them
+// read it (`filePaceStore`, beside the copy of the library's list), and each waits it out.
+import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import type { FetchFunction } from 'rmapi-js/lazy';
 
 export interface PaceLimits {
@@ -33,12 +38,63 @@ export function retryAfter(header: string | null, now: number): number | undefin
   return Number.isFinite(at) ? Math.max(0, at - now) : undefined;
 }
 
+/** What of a pace is shared between the processes that hold one pairing. */
+export interface PaceShared {
+  /** When requests may be made again. */
+  until: number;
+  /** Pauses in a row: what the next is doubled by. */
+  level: number;
+  /** Until when requests go fewer at once. */
+  slowUntil: number;
+}
+
+/** Where a pace is kept for every process: read before each request (cheaply, when unchanged), written as it changes. */
+export interface PaceStore {
+  /** What was kept, where it changed since the last read; null where it did not, or nothing is kept. */
+  read(): PaceShared | null;
+  write(s: PaceShared): void;
+}
+
+/**
+ * A pace kept in a file. Read again only where it changed (another file renamed over it, its time or size): a stat
+ * for each request otherwise. Written whole, to a file beside it and renamed over it, so a reader never sees half of one. Two processes writing at once:
+ * the last one's stands, and both were asked to slow down. A file that cannot be read or written is no pace: each
+ * process eases off on its own, as before.
+ */
+export function filePaceStore(file: string): PaceStore {
+  let seen = '';
+  return {
+    read() {
+      try {
+        const st = statSync(file);
+        const mark = `${st.ino}:${st.mtimeMs}:${st.size}`;
+        if (mark === seen) return null;
+        seen = mark;
+        const j = JSON.parse(readFileSync(file, 'utf8')) as Partial<PaceShared>;
+        const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+        return { until: n(j.until), level: Math.max(0, Math.floor(n(j.level))), slowUntil: n(j.slowUntil) };
+      } catch {
+        return null;
+      }
+    },
+    write(s) {
+      try {
+        const tmp = `${file}.${process.pid}.tmp`;
+        writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+        renameSync(tmp, file);
+      } catch { /* kept by this process alone */ }
+    },
+  };
+}
+
 /** A time of day as people read it in a message: 14:32. */
 export const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export class Pace {
   /** When requests may be made again; at or before now, they may be now. */
   until = 0;
+  /** Where the pace is kept for the other processes holding the pairing; none until a connection opens. */
+  private store: PaceStore | null = null;
   /** Where its one line on each pause goes (the connection's log, once one is open). */
   log: (line: string) => void = () => {};
   /** Pauses in a row, each after the one before ended: what the next is doubled by. */
@@ -57,9 +113,34 @@ export class Pace {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Whether requests are paused now. */
+  /** The pace kept in `store` too, and what is kept there already taken up. */
+  share(store: PaceStore): void {
+    this.store = store;
+    this.sync();
+  }
+
+  /** Whether requests are paused now: by this process, or by another holding the pairing. */
   paused(): boolean {
+    this.sync();
     return this.now() < this.until;
+  }
+
+  /** What another process kept, taken up: its pause, where longer; its count of pauses, the account's. */
+  private sync(): void {
+    const s = this.store?.read();
+    if (!s) return;
+    if (s.until > this.until) {
+      this.until = s.until;
+      // What this process has in flight was sent before it knew: a 429 to it is of the pause, not one more.
+      this.began = this.made;
+      if (this.until > this.now()) this.log(`reMarkable asked another Kuraa on this computer to slow down: nothing is asked of it from here either until ${clock(this.until)}.`);
+    }
+    this.level = s.level;
+    this.slowUntil = Math.max(this.slowUntil, s.slowUntil);
+  }
+
+  private keep(): void {
+    this.store?.write({ until: this.until, level: this.level, slowUntil: this.slowUntil });
   }
 
   /** `send`, paced: what the library is given as its `fetch`. */
@@ -70,7 +151,11 @@ export class Pace {
     try {
       const res = await this.send(url, init);
       if (res.status === 429) this.asked(res, n);
-      else if (n >= this.began) this.level = 0;
+      else if (n >= this.began && this.level > 0) {
+        this.sync();
+        this.level = 0;
+        this.keep();
+      }
       return res;
     } finally {
       this.release();
@@ -79,15 +164,17 @@ export class Pace {
 
   /** A 429 answered to request `n`. */
   private asked(res: Response, n: number): void {
+    this.sync();
     const now = this.now();
-    this.slowUntil = now + this.limits.slowFor;
-    // The rest of a burst already paused for: the pause stands as it is.
+    this.slowUntil = Math.max(this.slowUntil, now + this.limits.slowFor);
+    // The rest of a burst already paused for (here or by another process): the pause stands as it is.
     if (n < this.began) return;
     const ours = Math.min(this.limits.first * 2 ** this.level, this.limits.most);
     const theirs = Math.min(retryAfter(res.headers.get('retry-after'), now) ?? 0, this.limits.mostAsked);
     this.level++;
     this.began = this.made;
     this.until = now + Math.max(ours, theirs);
+    this.keep();
     this.log(`reMarkable asked Kuraa to slow down (429): nothing is asked of it until ${clock(this.until)}, and fewer requests at once for an hour after.`);
   }
 

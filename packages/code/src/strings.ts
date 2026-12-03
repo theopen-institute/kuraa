@@ -1,4 +1,8 @@
 // What Running code says (0092), in the client's voice (0044): moved with it from the client.
+const rules = new Intl.PluralRules('en');
+/** A count with its noun: count(3, 'row', 'rows') → '3 rows'. */
+const count = (n: number, one: string, other: string): string => `${n.toLocaleString()} ${rules.select(n) === 'one' ? one : other}`;
+
 export const S = {
   session: { none: 'not started', starting: 'starting…', ready: 'ready', busy: 'running', stopped: 'stopped', failed: 'failed' } as Record<string, string>,
   notAvailable: (label: string) => `${label}: not available`,
@@ -31,6 +35,29 @@ export const S = {
     keptDetails: 'The list is .kuraa/r-packages.json, saved with the workspace.',
   },
   common: { close: 'Close', remove: 'Remove', details: 'Details', loading: 'Loading…' },
+  /** A chunk's run controls and output (0322, chunks.ts): moved with them from the client. */
+  run: {
+    run: '▶ Run',
+    runTitle: (chunkKeys: string, lineKeys: string) => `Run this chunk (${chunkKeys}). ${lineKeys} runs the current line or selection.`,
+    stop: 'Stop',
+    stopTitle: 'Interrupt R, and drop queued runs',
+    queued: 'Queued…',
+    running: (secs: number) => `Running… ${secs > 0 ? `${secs} s` : ''}`,
+    /** A run on another device of the workspace, waiting or under way there (0062). */
+    queuedOn: (device: string) => `Queued on ${device}…`,
+    runningOn: (device: string, secs: number) => `Running on ${device}… ${secs > 0 ? `${secs} s` : ''}`,
+    codeChanged: 'code changed since',
+    codeChangedTitle: 'The chunk has been edited since this output was produced',
+    clear: 'Clear this output',
+    noOutput: 'No output.',
+    plot: 'Plot',
+    ranPart: 'Ran part · ',
+    /** Where a run from another device of the workspace ran. */
+    onDevice: (device: string) => `on ${device}`,
+    rows: (shown: number, all: number, cols: number) => `${shown < all ? `${shown.toLocaleString()} of ` : ''}${count(all, 'row', 'rows')} · ${count(cols, 'column', 'columns')}`,
+  },
+  /** The shortcuts sheet's lines for a chunk's run keys (moved from the client's with them). */
+  help: { group: 'Code chunks', runChunk: 'Run the chunk', runLine: 'Run the line or selection' },
   /** Whether code ran on the chunks above as they now read (0320, behind.ts): moved with it from the client. */
   behind: {
     chunkLabel: (label: string) => `chunk “${label}”`,

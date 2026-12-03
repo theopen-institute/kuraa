@@ -4,7 +4,9 @@
 > its section 2 ("code chunks' behind logic … to `@kuraa/code`"). Interprets [0092](0092-running-code-is-a-component.md)
 > (running code is a component).
 
-**Status: built.** The owner: *"then do the behind marker"*.
+**Status: built; amended by [0322](0322-a-chunks-run-controls-the-code-components.md)**, which gives the code component
+the whole of a chunk's run controls (`CodeService.drawChunks`) in place of `adviseChunks`. The owner: *"then do the
+behind marker"*.
 
 ## Why
 

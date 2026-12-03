@@ -1,46 +1,37 @@
 // The open document's code session as components see it (0092): the chunk
-// runner (runs.ts) behind the contract's CodeSession. Running a chunk from the
-// document stays the core's; running all, stopping, restarting and the
+// runner (runs.ts) behind the contract's CodeSession, and the component that
+// draws chunks' run controls and outputs (0322). The chunks and their run keys
+// stay the core's; their controls, running all, stopping, restarting and the
 // workspace's packages are a component's (@kuraa/code), through this.
-import type { ChunkAdvice, CodeChunkState, CodeSession } from '@kuraa/feature-kit/client';
+import type { CodeChunkView, CodeSession } from '@kuraa/feature-kit/client';
 import type { ChunkRunner } from './runs.js';
 
-type ChunkAdvisor = (chunk: CodeChunkState) => ChunkAdvice | null;
+type ChunkDrawer = (chunk: CodeChunkView) => () => void;
 
-/** What components say is shown with each chunk (0320: CodeService.adviseChunks), first first. */
-const advisors: ChunkAdvisor[] = [];
-const advisorsChanged = new Set<() => void>();
+/** The components that draw chunks' run controls and outputs (0322: CodeService.drawChunks), first first. */
+const drawers: ChunkDrawer[] = [];
+const drawersChanged = new Set<() => void>();
 
-/** A component's advice on chunks, until stopped. */
-export function addChunkAdvisor(fn: ChunkAdvisor): () => void {
-  advisors.push(fn);
-  for (const f of [...advisorsChanged]) f();
+/** A component's drawing of chunks, until stopped. */
+export function addChunkDrawer(fn: ChunkDrawer): () => void {
+  drawers.push(fn);
+  for (const f of [...drawersChanged]) f();
   return () => {
-    const i = advisors.indexOf(fn);
+    const i = drawers.indexOf(fn);
     if (i < 0) return;
-    advisors.splice(i, 1);
-    for (const f of [...advisorsChanged]) f();
+    drawers.splice(i, 1);
+    for (const f of [...drawersChanged]) f();
   };
 }
 
-/** Be told when components' advice may say otherwise (one came or went). Returns how to stop. */
-export function onChunkAdvisors(fn: () => void): () => void {
-  advisorsChanged.add(fn);
-  return () => void advisorsChanged.delete(fn);
+/** Be told when the component that draws chunks may be another (one came or went). Returns how to stop. */
+export function onChunkDrawers(fn: () => void): () => void {
+  drawersChanged.add(fn);
+  return () => void drawersChanged.delete(fn);
 }
 
-/** What is shown with a chunk: the first component's to say; one that fails says nothing. */
-export function adviseChunk(state: CodeChunkState): ChunkAdvice | null {
-  for (const fn of advisors) {
-    try {
-      const advice = fn(state);
-      if (advice) return advice;
-    } catch (e) {
-      console.error('[kuraa] a component could not say what is shown with a code chunk', e);
-    }
-  }
-  return null;
-}
+/** What draws chunks now: the first component's to say it does, or none. */
+export const chunkDrawer = (): ChunkDrawer | null => drawers[0] ?? null;
 
 const made = new WeakMap<ChunkRunner, CodeSession>();
 

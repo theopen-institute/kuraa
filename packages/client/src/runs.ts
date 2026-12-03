@@ -1,16 +1,16 @@
 // Runnable chunks on the client: which chunks a document has, the runs the host
-// reports for it, which run belongs to which chunk, and how outputs look.
+// reports for it, and which run belongs to which chunk (how they are drawn is a
+// component's: 0322).
 //
 // Chunks have no ids in the file, so runs are matched to chunks in passes: by
 // label, then by code, then by position among unlabelled chunks. A run claimed
 // in an earlier pass is not offered to later ones, so a chunk inserted above
 // another does not take over its output.
 import { hashText, type NodeViewHint } from '@kuraa/kernel';
-import type { ChunkOutput, ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/model';
+import type { ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/model';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { HostApi, RunInfo } from './api.js';
-import type { ChunkAdvice, CodeChunkState } from '@kuraa/feature-kit/client';
-import { adviseChunk } from './code.js';
+import type { CodeChunkState } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
 export interface Chunk {
@@ -251,11 +251,10 @@ export class ChunkRunner {
   }
 
   /**
-   * The chunk at `pos` as components are asked of it (0320): the chunks above it its engine runs, what its output's
-   * session had run before it, and what the session will have run (counting runs already queued), where known here.
+   * The chunk at `pos` as the component drawing it is told (0320, 0322): the chunks above it its engine runs, what its
+   * output's session had run before it, and what the session will have run (counting runs already queued), where known here.
    */
-  chunkState(pos: number): CodeChunkState | null {
-    const c = this.chunkAt(pos);
+  chunkState(pos: number, c: Chunk | undefined = this.chunkAt(pos)): CodeChunkState | null {
     const engine = c && this.engineId(c.engine);
     if (!c || !engine) return null;
     const last = this.state(pos).last;
@@ -267,17 +266,6 @@ export class ChunkRunner {
       // The session known here is another engine's (a document with R and Python chunks): not known.
       session: this.session.id && this.session.engine !== engine ? null : this.stepsOf(engine),
     };
-  }
-
-  /** What components say is shown with the chunk at `pos` (0320: an output out of date, chunks to run first). */
-  advice(pos: number): ChunkAdvice | null {
-    const state = this.chunkState(pos);
-    return state && adviseChunk(state);
-  }
-
-  /** Components' advice may say otherwise now: the chunks drawn again. */
-  adviceChanged(): void {
-    this.emit();
   }
 
   /** What the engine's session will have run once the runs queued for it are done. */
@@ -345,75 +333,4 @@ export class ChunkRunner {
     this.emit();
     await this.api.clearRuns(this.path, s.last.chunk);
   }
-}
-
-// ---------------------------------------------------------------------------
-// Rendering outputs (plain DOM; used inside the chunk's node view)
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  if (text !== undefined) e.textContent = text;
-  return e;
-};
-
-const SHOWN_ROWS = 100;
-
-function renderTable(o: Extract<ChunkOutput, { type: 'table' }>): HTMLElement {
-  const wrap = el('div', 'out-table');
-  const table = el('table');
-  const head = el('tr');
-  if (o.rownames) head.append(el('th', 'rowname'));
-  o.columns.forEach((name, i) => {
-    const th = el('th', undefined, name);
-    th.append(el('span', 'out-type', o.types[i] ?? ''));
-    head.append(th);
-  });
-  const thead = el('thead');
-  thead.append(head);
-  table.append(thead);
-  const body = el('tbody');
-  const rows = Math.min(o.data[0]?.length ?? 0, SHOWN_ROWS);
-  for (let r = 0; r < rows; r++) {
-    const tr = el('tr');
-    if (o.rownames) tr.append(el('th', 'rowname', o.rownames[r] ?? ''));
-    for (const col of o.data) {
-      const v = col[r] ?? '';
-      tr.append(el('td', v === 'NA' ? 'na' : undefined, v));
-    }
-    body.append(tr);
-  }
-  table.append(body);
-  wrap.append(table);
-  wrap.append(el('div', 'out-table-foot', S.code.rows(rows, o.nrow, o.ncol)));
-  return wrap;
-}
-
-export function renderOutputs(outputs: ChunkOutput[]): HTMLElement[] {
-  return outputs.map((o) => {
-    switch (o.type) {
-      case 'image': {
-        const img = el('img', 'out-image');
-        // Raster images only: an SVG from a chunk could carry script.
-        if (/^image\/(png|jpeg|gif|webp)$/.test(o.mime)) img.src = `data:${o.mime};base64,${o.data}`;
-        img.width = o.width;
-        img.alt = S.code.plot;
-        return img;
-      }
-      case 'table':
-        return renderTable(o);
-      default:
-        return el('pre', `out-${o.type}`, o.text.replace(/\n$/, ''));
-    }
-  });
-}
-
-export function describeRun(r: RunRecord, now = new Date()): string {
-  const when = new Date(r.finishedAt ?? r.queuedAt);
-  const time = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  // An output from another day (another device's, often) says which.
-  const at = when.toDateString() === now.toDateString() ? time : `${when.toLocaleDateString([], { day: 'numeric', month: 'short', ...(when.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })} ${time}`;
-  const took = r.ms === null ? '' : r.ms < 1000 ? ` · ${r.ms} ms` : ` · ${(r.ms / 1000).toFixed(1)} s`;
-  const where = r.device ? ` · ${S.code.onDevice(r.device)}` : '';
-  return `${r.chunk.partial ? S.code.ranPart : ''}${r.by.name}${where} · ${at}${took}`;
 }

@@ -21,7 +21,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
-import { addChunkAdvisor } from './code.js';
+import { addChunkDrawer } from './code.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
@@ -252,7 +252,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         codeListeners.add(fn);
         return () => codeListeners.delete(fn);
       },
-      adviseChunks: (fn) => addChunkAdvisor(fn),
+      drawChunks: (fn) => addChunkDrawer(fn),
     },
     tools: {
       list: () => api.value.tools(),

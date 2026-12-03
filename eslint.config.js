@@ -39,7 +39,7 @@ const contractOnly = (f) => ({ 'no-restricted-imports': ['error', { patterns: [{
 const featureCore = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@codemirror/*'], 'Features reach the core only through @kuraa/feature-kit (and the kernel, editor-kit, feature-ui and formats; run-kit for the services it defines).');
 const featureClient = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa/feature-kit/client.');
 // Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
-const CLIENT_EXTRA = { annotations: ['format.ts'] };
+const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
 // The core imports no feature: whoever starts it passes them, as run components. Their contract
 // (@kuraa/feature-kit) and what they draw with (@kuraa/feature-ui) it may.
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };

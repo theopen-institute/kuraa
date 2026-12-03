@@ -59,7 +59,7 @@ export const FEATURE_API_VERSION = 4;
  * 4.2: find's and the link bubble's (0313, 0316): `FeatureEditor.over` and `atCursor`, `FeatureEditorContext.openLink` and
  * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor. Device data (0319):
  * `HostFeature.deviceData` and `FeatureContext.deviceData`, a shelf of each device's own data shared with the others.
- * A code chunk's advice (0320): `CodeService.adviseChunks`.
+ * A code chunk's run controls and output drawn by a component (0320, 0322): `CodeService.drawChunks` and `CODE_RUN_KEYS`.
  */
 export const FEATURE_API_MINOR = 2;
 

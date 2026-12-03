@@ -681,35 +681,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   color: var(--muted); opacity: 0.9; user-select: none; pointer-events: none;
 }
 
-/* Running chunks: controls in the chunk header, the latest output below the code. */
-.chunk-actions { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); font: 12px var(--font); }
+/* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
 .chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
 .chunk-button:hover { color: var(--text); background: var(--selected); }
-.chunk-button.run { color: var(--accent); font-weight: 600; }
-.chunk-button.stop { color: var(--warn); }
-.chunk-status { color: var(--muted); padding: 0 var(--sp-4); }
-.chunk-output { border-top: 1px solid var(--border); background: var(--surface); font-size: var(--fs-13); }
-.chunk-output.pending .chunk-outputs { opacity: 0.45; }
-.chunk-meta { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-3) var(--sp-8); font: 11px var(--font); color: var(--muted); }
-.chunk-meta .clear { margin-left: auto; padding: 0 var(--sp-5); }
-.chunk-stale { color: var(--warn); }
-.chunk-button.rebuild { color: var(--warn); }
-.chunk-output.stale .chunk-outputs { opacity: 0.7; }
-.chunk-outputs { padding: var(--sp-2) var(--sp-10) var(--sp-8); display: grid; gap: var(--sp-6); overflow-x: auto; }
-.chunk-outputs pre { margin: 0; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.out-message { color: var(--muted); }
-.out-warning { color: var(--warn); }
 .out-error { color: var(--tok-deleted); }
-.out-note, .out-none { color: var(--muted); font-style: italic; }
-.out-image { max-width: 100%; height: auto; display: block; background: #fff; border-radius: var(--r-3); }
-.out-table { overflow-x: auto; }
-.out-table table { border-collapse: collapse; font: 12px/1.4 var(--mono); }
-.out-table th, .out-table td { padding: var(--sp-2) var(--sp-10) var(--sp-2) 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
-.out-table thead th { font-weight: 600; vertical-align: bottom; }
-.out-table .rowname { text-align: left; color: var(--muted); font-weight: 400; }
-.out-type { display: block; font-weight: 400; font-size: var(--fs-10_5); color: var(--muted); }
-.out-table td.na { color: var(--muted); font-style: italic; }
-.out-table-foot { font: 11px var(--font); color: var(--muted); padding-top: var(--sp-3); }
 
 /* Notes. References are superscript labels; inline notes are small chips with their text;
    note definitions sit in a block with their label in the margin. */

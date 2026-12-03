@@ -75,15 +75,13 @@ but a copy of the folder elsewhere would not know.
   disk, and for each workspace, by its ID (never its name), whether it is in, its members' devices
   online and known, and when work last came in. Its API is on this computer only, so a monitor runs
   there too, or reaches it through a tunnel.
-- **Updates:** with `--auto-update` (as its service runs it), it looks every six hours and restarts to
-  update at night. A release that changes how devices sync, so that devices on its own release would no
-  longer sync with it, is held until a device of its workspaces
-  runs it (devices of two of its workspaces, where it holds more than one that opens: one whose folder
-  is gone has no devices to say so, [0153](decisions/0153-a-hold-counts-workspaces-that-open.md)), as
-  devices still on the old one would no longer sync with it; one that changes the protocol but still speaks
-  the server's is taken as any other ([0264](decisions/0264-a-protocol-change-that-still-syncs.md)); `--auto-update-all` takes it at once. A
-  release held is kept through a restart. `kuraa-host update` takes the latest now, for the next
-  start. If a new version fails to start three times, it goes back to the last one that ran well, and
+- **Updates:** with `--auto-update` (as its service runs it), it looks every six hours and takes each
+  release as it comes out, restarting to it at night, or at once when a device of its workspaces runs a
+  newer kuraa that no longer syncs with it. A release that changes how devices sync is taken as any
+  other: devices still on an older release update themselves
+  ([0284](decisions/0284-a-server-takes-every-release.md)). To keep a server on one version, install its
+  service with `--no-auto-update` and update it by hand. `kuraa-host update` takes the latest now, for
+  the next start, and says if devices on older releases will not sync with it. If a new version fails to start three times, it goes back to the last one that ran well, and
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
   command did too (`server join`, `status`, …), so a few run while a new version waited for the night
   put it back ([0136](decisions/0136-what-a-review-of-the-whole-application-found.md)).

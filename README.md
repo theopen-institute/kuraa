@@ -1072,19 +1072,28 @@ app, with its data ([0140](docs/decisions/0140-the-tauri-app-is-the-desktop-app.
 ### Releasing
 
 ```sh
-pnpm release 0.2.0              # or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
+pnpm release --candidate 0.2.0  # candidate/v0.2.0 at main's tip here, pushed: CI tests it
+pnpm release 0.2.0              # once it passes; or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
 pnpm release 0.2.0 --at <commit>  # a commit of origin's main other than the newest tested
 ```
 
-It releases a commit of origin's `main` that GitHub has tested, and nothing merged after it
-([0228](docs/decisions/0228-against-a-main-that-moves.md)): the newest on which **Check**, **Tauri**
-and **Browsers** passed since the last release (`--at` names another; `--untested` takes origin's `main`
-as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
+Every release goes out from its candidate branch, `candidate/v0.2.0`
+([0228](docs/decisions/0228-against-a-main-that-moves.md),
+[0272](docs/decisions/0272-every-release-from-its-candidate.md)). `pnpm release --candidate 0.2.0` makes
+it at `main`'s tip here (`--at` names another commit of `main`), in a worktree of its own
+(`.claude/worktrees/candidate-v0.2.0`), and pushes it: **Check**, **Tauri** and **Browsers** run on it, in
+runs that pushes to `main` do not cancel. If something fails, commit the fix there and push it
+([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
+pushed until its fix is; one that passed all three already needs no candidate.
+
+`pnpm release 0.2.0` then releases the candidate's tip, once all three passed on it; with no candidate, the
+newest commit of origin's `main` they passed on since the last release (`--at` names another; `--untested`
+takes it as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
 (`apps/tauri/package.json`) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
-`release/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
-next. Then it merges the release commit into `main` here, for the version (`pnpm release --into-main`
-does it later, if the main checkout had uncommitted changes then). Nothing is made in a working tree,
-so it can be run from any checkout while other work is merged.
+`candidate/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
+next. Tauri and Browsers skip that commit (`scripts/version-only.mjs`): its parent passed them. The
+candidate branch here is moved to it (or made at it, in its worktree), and `merge-to-main` there brings the
+version, and any fix, into `main`.
 
 Its notes are written first ([0261](docs/decisions/0261-release-notes-written-before-releasing.md)). The
 first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
@@ -1097,13 +1106,6 @@ installed copies show them with the update ([0262](docs/decisions/0262-release-n
 once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
 (`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts
 the release once it passes.
-
-A candidate that failed CI can be fixed without what `main` has had since
-([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md)): `pnpm release --fix 0.2.0 --at <commit>`
-makes the branch `candidate/v0.2.0` at that commit, in a worktree of its own. Commit the fix there and
-push it; Check, Tauri and Browsers run on it. Once they pass, `pnpm release 0.2.0 --at candidate/v0.2.0`
-releases that commit and its fix alone, and `merge-to-main` in the worktree brings the fix and the
-version into `main`.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with the notes from the tag's message (a pre-release for

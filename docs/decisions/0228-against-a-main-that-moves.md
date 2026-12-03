@@ -3,7 +3,9 @@
 Interprets [0051](0051-the-app-updates-itself.md) (how a release is made) and
 [0193](0193-tests-for-the-change.md) (which tests a merge runs).
 
-**Status: built.** A release is made of a commit of main that GitHub has tested, and of nothing
+**Status: built; where the release commit goes, and how main gets it, changed by
+[0272](0272-every-release-from-its-candidate.md)** (to `candidate/v<version>`, merged by merge-to-main).
+A release is made of a commit of main that GitHub has tested, and of nothing
 merged after it. Merges into main take turns, and one whose tests and main's new commits share
 nothing is not tested again.
 

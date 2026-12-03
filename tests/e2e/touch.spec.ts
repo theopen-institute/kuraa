@@ -113,3 +113,49 @@ test('Move to… (0312): a file and a folder moved by a folder chosen from a lis
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId(`file:${to}/c.md`)).toBeVisible();
 });
+
+test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its top bar still there, the caret scrolled into view; gone, the page whole again', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `keys-${id}.md`;
+  const lines = Array.from({ length: 60 }, (_, i) => `Line ${i} of the tide.`).join('\n\n');
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `${lines}\n\nThe last line.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('The last line.');
+
+  // The caret at the end of the text, scrolled to, at the screen's foot.
+  const last = editor.locator('p', { hasText: 'The last line.' });
+  await last.scrollIntoViewIfNeeded();
+  await last.tap();
+  await page.keyboard.press('End');
+  const height = await page.evaluate(() => innerHeight);
+  const caret = () => page.evaluate(() => document.getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
+
+  // A keyboard covering its lower 320 pixels, as iOS has the visual viewport say it: the caret, now, where it will be.
+  const covered = 320;
+  expect(await caret()).toBeGreaterThan(height - covered);
+  await page.evaluate((covered) => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'height', { configurable: true, get: () => innerHeight - covered });
+    view.dispatchEvent(new Event('resize'));
+  }, covered);
+  await expect(page.locator('html')).toHaveClass(/\bkeyboard\b/);
+  await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height - covered);
+  // The top bar still there; the drawer's button above the keyboard; the caret where it can be seen.
+  const menuButton = (await page.getByTestId('document-menu-button').boundingBox())!;
+  expect(menuButton.y).toBeGreaterThanOrEqual(0);
+  const show = (await page.getByTestId('show-navigation').boundingBox())!;
+  expect(show.y + show.height).toBeLessThanOrEqual(height - covered);
+  await expect.poll(caret).toBeLessThanOrEqual(height - covered);
+
+  // Gone: the page whole again.
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    delete (view as unknown as { height?: number }).height;
+    view.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('html')).not.toHaveClass(/\bkeyboard\b/);
+  await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
+});

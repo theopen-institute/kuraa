@@ -43,6 +43,7 @@ afterEach(async () => {
   for (const c of clients.splice(0)) c.destroy();
   for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  allDevices.splice(0);
 });
 
 /** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long). */
@@ -146,6 +147,7 @@ async function start(net: Net, dir: string, timings: Partial<HostTimings> = {}):
   me = h.host.peers!.node.myKey;
   const d = device(h, dir);
   net.devices.push(d);
+  allDevices.push(d);
   return d;
 }
 
@@ -184,7 +186,8 @@ class Someone {
   c!: HeadlessClient;
   constructor(readonly d: Device, readonly user = ADA) {}
   async open(): Promise<this> {
-    const { room } = (await (await api(this.d.host, '/api/rooms?path=notes.md')).json()) as { room: string };
+    await heard(this.d);
+    const { room } =(await (await api(this.d.host, '/api/rooms?path=notes.md')).json()) as { room: string };
     this.c = connectHeadless({ url: this.d.host.url.replace(/^http/, 'ws') + '/collab', room, token: this.d.host.token, user: this.user, schema: pandocMarkdown.schema });
     clients.push(this.c);
     await this.c.ready;
@@ -207,6 +210,26 @@ class Someone {
   }
 }
 const person = (d: Device, user = ADA) => new Someone(d, user).open();
+
+/** Every device of the tests so far in this one: whose sessions a device opening the document waits to have heard of. */
+const allDevices: Device[] = [];
+
+/**
+ * A device has heard what each device linked to it says of its session of the document (a while, at most): as when
+ * people open it one after another. Opened before, on a busy computer, it starts a session of its own, the two meet,
+ * and the one kept (the lower id) need not be the first opened's, so tests that say who leads could not.
+ */
+async function heard(d: Device): Promise<void> {
+  const end = Date.now() + 10_000 * SLOW;
+  const rooms = d.host.host.peers!.rooms as unknown as { remote: Map<string, Map<string, { session: string }>> };
+  const told = () =>
+    allDevices.every((o) => {
+      const r = o.host.host.liveRooms()[0];
+      if (o === d || !r?.session || !d.node.links.get(o.key)?.accepted || d.node.links.get(o.key)?.closed) return true;
+      return rooms.remote.get(o.key)?.get(r.key)?.session === r.session;
+    });
+  while (!told() && Date.now() < end) await sleep(50);
+}
 
 function insertAt(doc: PMNode, anchor: string, text: string): PMNode {
   let pos = -1;

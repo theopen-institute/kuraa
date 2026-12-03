@@ -39,7 +39,8 @@ What the shell is made from, as the fingerprint now takes it in:
 - **what it carries, built**: `build/` (its pages and the bridges put in its windows);
 - **what it carries, fetched**: the Node program, and **everything staged that is not the code**
   (git, the native addons, and anything else put in `staged/` later: what is left out is the code,
-  as `code-package.mjs` defines it, the host folder but its native addons).
+  as `code-package.mjs` defines it, the host folder but its native addons). *Since
+  [0280](0280-a-smaller-code-update-and-a-steadier-shell.md) the native addons are the code's: the host folder whole.*
 
 Left out now: `src/host.ts`, `packages/client/src/shell.ts`, `apps/web/src/shell.ts`, and the scripts
 whose parts of the shell are each hashed as made: `stage.mjs`, `fetch-node.mjs`, `fetch-git.mjs`,

@@ -2206,7 +2206,8 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "block2",
- "flate2",
+ "brotli",
+ "brotli-decompressor",
  "getrandom 0.3.4",
  "libloading",
  "minisign-verify",

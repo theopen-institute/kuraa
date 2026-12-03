@@ -2,7 +2,8 @@
 // (dugite-native), made to run from any folder. One per platform and processor,
 // into vendor/git/<os>-<arch> (os as electron-builder names it: mac, win, linux).
 // Each download is checked against its checksum below, and Git Credential Manager
-// and git-lfs, which the app does not use, are left out (most of the size), as are git's translations.
+// and git-lfs, which the app does not use, are left out (most of the size), as are git's translations,
+// the programs of git's the app never runs, and (on a Mac and Linux) the second copy of git (0280).
 //
 //   node scripts/fetch-git.mjs                 this computer's
 //   node scripts/fetch-git.mjs mac-arm64 mac-x64 win-x64
@@ -12,7 +13,7 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { arch, argv, platform, stdout } from 'node:process';
@@ -34,26 +35,47 @@ const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 
 /** Git Credential Manager (a .NET program, with its runtime) and git-lfs. */
 const UNUSED = /^(git-credential-manager|git-lfs|gcmcore|Atlassian\.|Avalonia|GitHub\.dll|GitLab\.dll|HarfBuzzSharp|libHarfBuzzSharp|SkiaSharp|libSkiaSharp|MicroCom|Microsoft\.|System\.|Tmds\.|WindowsBase|mscorlib|netstandard|libclr|libcoreclr|libhost|libmscord|libSystem\.|libAvaloniaNative|msalruntime|av_libglesv2|createdump|uninstall\.sh|git-update-git-for-windows)/;
+/**
+ * Git's own programs the app never runs (0280), 2 MB each: Scalar (for very large repositories), the daemon (git://),
+ * git-shell (a login shell for servers), imap-send, and git's dumb HTTP (http-fetch, http-push; the host and GitHub
+ * talk smart HTTP). Not http-backend, which the host serves workspaces' repositories with.
+ */
+const NEVER_RUN = /^(scalar|git-daemon|git-shell|git-imap-send|git-http-fetch|git-http-push)(\.exe)?$/;
 /** The credential manager's translations, beside it in git-core. */
 const LOCALES = /^(cs|de|es|fr|it|ja|ko|pl|pt-BR|ru|tr|zh-Hans|zh-Hant)$/;
+/** What is pruned, and how: a fetched git pruned by an older rule is fetched again. */
+const PRUNED = 2;
+const STAMP = `${BUILD} pruned ${PRUNED}`;
 
-function prune(dir) {
+/** Leaves out of a fetched git what the app does not use. */
+export function prune(dir) {
   // Git's own translations: the app shows git's messages rarely, and in English.
   for (const sub of ['share/locale', 'ucrt64/share/locale']) rmSync(join(dir, sub), { recursive: true, force: true });
-  for (const sub of ['libexec/git-core', 'ucrt64/bin', 'ucrt64/libexec/git-core']) {
+  for (const sub of ['bin', 'libexec/git-core', 'ucrt64/bin', 'ucrt64/libexec/git-core']) {
     const d = join(dir, sub);
     if (!existsSync(d)) continue;
     for (const name of readdirSync(d)) {
-      if (UNUSED.test(name) || (sub === 'libexec/git-core' && LOCALES.test(name))) rmSync(join(d, name), { recursive: true, force: true });
+      if (UNUSED.test(name) || NEVER_RUN.test(name) || (sub === 'libexec/git-core' && LOCALES.test(name))) rmSync(join(d, name), { recursive: true, force: true });
     }
+  }
+  // A Mac's and Linux's git is there twice, bin/git and libexec/git-core/git (3.5 MB each), for what runs `git` with
+  // git-core first on its PATH; the second becomes a script running the first. (Windows's are .exe files, which a
+  // script cannot stand for; they are left.)
+  const second = join(dir, 'libexec/git-core/git');
+  if (existsSync(join(dir, 'bin/git')) && lstatSync(second, { throwIfNoEntry: false })?.isFile()) {
+    rmSync(second);
+    writeFileSync(second, '#!/bin/sh\nexec "$(dirname "$0")/../../bin/git" "$@"\n', { mode: 0o755 });
   }
 }
 
-/** Whether `dir` holds the build of git pinned above, as its stamp says: fetched again when that changes. */
+/** Whether `dir` holds the build of git pinned above, pruned as now, as its stamp says: fetched again when that changes. */
 export function fetched(dir) {
   const stamp = join(dir, '.kuraa-git');
-  return existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === BUILD;
+  return existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === STAMP;
 }
+
+/** The stamp a git fetched and pruned as now has. */
+export const fetchedStamp = () => STAMP;
 
 async function fetchGit(target) {
   const known = TARGETS[target];
@@ -78,7 +100,7 @@ async function fetchGit(target) {
     rmSync(archive, { force: true });
   }
   prune(dir);
-  writeFileSync(join(dir, '.kuraa-git'), `${BUILD}\n`);
+  writeFileSync(join(dir, '.kuraa-git'), `${STAMP}\n`);
 }
 
 if (argv[1] && import.meta.url === pathToFileURL(resolve(argv[1])).href) {

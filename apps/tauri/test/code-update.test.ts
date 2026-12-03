@@ -1,19 +1,20 @@
 // Code-only updates (decision 0145): the shell's fingerprint (scripts/shell-fingerprint.mjs),
 // which code downloaded on its own must have been made for, changes with what the shell is
 // made from and not with the code, the code's side of its edges with the shell, or the version
-// (0223); a release's code (scripts/code-package.mjs) is the host's files without the shell's
-// native addons, each with its size and sha256; and a release says whether copies of the last
+// (0223); a release's code (scripts/code-package.mjs) is the host's files, its native addons too
+// (0280), each with its size and sha256, packed with Brotli; and a release says whether copies of the last
 // can take its code alone, and if not what in the shell changed (scripts/shell-changes.mjs).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a script, not typed
 import { shellFingerprint } from '../scripts/shell-fingerprint.mjs';
 // @ts-expect-error: a script, not typed
-import { codeFiles, codeManifest } from '../scripts/code-package.mjs';
+import { codeFiles, codeManifest, packBrotli } from '../scripts/code-package.mjs';
 // @ts-expect-error: a script, not typed
 import { compareShells, namePaths, report } from '../scripts/shell-changes.mjs';
 
@@ -69,6 +70,8 @@ describe("the shell's fingerprint", () => {
       'packages/client/src/shell.ts': 'export interface ShellBridge { more?(): void }\n',
       'apps/web/src/shell.ts': '// the web shell, signed in\n',
       'apps/tauri/scripts/stage.mjs': '// stages the host, laid out anew\n',
+      // The native addons, the code's since 0280: a new build of one is not a new shell.
+      'apps/tauri/src-tauri/staged/host/native/darwin-arm64/sodium-native.node': 'sodium, newer',
     });
     expect(fp()).toBe(first);
     // Each part of the shell, in turn.
@@ -77,7 +80,6 @@ describe("the shell's fingerprint", () => {
       { 'apps/tauri/build/bridge.js': '// the bridge, changed\n' },
       { 'apps/tauri/src-tauri/binaries/node-aarch64-apple-darwin': 'node 24.21.0' },
       { 'apps/tauri/src-tauri/staged/git/bin/git': 'git, newer' },
-      { 'apps/tauri/src-tauri/staged/host/native/darwin-arm64/sodium-native.node': 'sodium, newer' },
       { 'apps/tauri/scripts/build.mjs': '// builds the app another way\n' },
       // Anything staged that is not the code: a new resource of the shell's.
       { 'apps/tauri/src-tauri/staged/tools/tool': 'a tool' },
@@ -118,27 +120,45 @@ describe("the shell's fingerprint", () => {
     expect(shellFingerprint('linux-x64', root)).toBe(linux);
   });
 
-  it('is for one platform: another has its own Node, git and native addons', () => {
+  it('is for one platform: another has its own Node and git', () => {
     const root = checkout();
     expect(() => shellFingerprint('win-x64', root)).toThrow(/No Node for win-x64/);
   });
 });
 
 describe("a release's code", () => {
-  it("is the host's files without the shell's native addons, each with its size and sha256", () => {
+  it("is the host's files, its native addons too (0280), each with its size and sha256", () => {
     const root = checkout();
     const host = join(root, 'apps/tauri/src-tauri/staged/host');
     const files = codeFiles(host) as [string, string][];
-    expect(files.map(([rel]) => rel)).toEqual(['kuraa-desktop.mjs', 'web/index.html']);
+    expect(files.map(([rel]) => rel)).toEqual(['kuraa-desktop.mjs', 'native/darwin-arm64/sodium-native.node', 'web/index.html']);
     const sha = (s: string) => createHash('sha256').update(s).digest('hex');
     expect(codeManifest(files, 'the-shell', '0.14.2')).toEqual({
       version: '0.14.2',
       shell: 'the-shell',
       files: [
         { path: 'kuraa-desktop.mjs', size: 12, sha256: sha('// the code\n') },
+        { path: 'native/darwin-arm64/sodium-native.node', size: 6, sha256: sha('sodium') },
         { path: 'web/index.html', size: 16, sha256: sha('<!doctype html>\n') },
       ],
     });
+  });
+
+  it('is packed as a tar compressed with Brotli, holding the files listed and nothing else (0280)', () => {
+    const root = checkout();
+    const host = join(root, 'apps/tauri/src-tauri/staged/host');
+    const files = codeFiles(host) as [string, string][];
+    const archive = join(mkdtempSync(join(tmpdir(), 'kuraa-code-')), 'code.tar.br');
+    packBrotli(host, files, archive);
+    const tar = brotliDecompressSync(readFileSync(archive));
+    // A tar's entries: a 512-byte header (its name first), then the file in 512-byte blocks.
+    const names: string[] = [];
+    for (let at = 0; at + 512 <= tar.length && tar[at] !== 0; ) {
+      names.push(tar.subarray(at, at + 100).toString('utf8').replace(/\0.*$/s, ''));
+      const size = parseInt(tar.subarray(at + 124, at + 136).toString('utf8').replace(/\0.*$/s, '').trim() || '0', 8);
+      at += 512 + Math.ceil(size / 512) * 512;
+    }
+    expect(names).toEqual(files.map(([rel]) => rel));
   });
 
   it('is files alone, and has the host', () => {

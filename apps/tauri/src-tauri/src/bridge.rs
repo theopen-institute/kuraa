@@ -119,10 +119,16 @@ pub fn learn_word(app: AppHandle, webview: Webview, word: String) -> Result<(), 
 }
 
 /// The system's voices, for reading aloud (0254): each as { id, name, language, quality }; none where there are none.
+/// Listed on the main thread, as spelling is (0280).
 #[tauri::command]
 pub async fn system_voices(app: AppHandle, webview: Webview) -> Result<Vec<Value>, String> {
     only(&app, &webview, ANY)?;
-    tauri::async_runtime::spawn_blocking(speech::voices).await.map_err(|e| e.to_string())
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(speech::voices());
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await.map_err(|e| e.to_string())
 }
 
 /// A passage said by a system voice (0254), rendered: { sampleRate, audio, marks }. On a thread of its own, as it waits

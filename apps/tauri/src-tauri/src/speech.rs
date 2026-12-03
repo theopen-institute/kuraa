@@ -8,6 +8,10 @@
 // only while the main thread's run loop runs (the app's always does). So a
 // render waits on another thread, and the main thread only takes its buffers
 // as they come: the window stays responsive while a cold voice loads.
+//
+// An Objective-C exception from AVFAudio is caught where it is called and said as
+// an error (0280): uncaught, it unwound into Rust, which aborts (the app ended
+// as a workspace opened and its page asked for the voices, now and then, in CI).
 
 use serde_json::Value;
 
@@ -51,12 +55,20 @@ mod mac {
         available!(macos = 14.0)
     }
 
-    /// The installed voices, without the novelty voices (Bells, Bubbles…) and Personal Voice (which needs the person's leave).
+    /// What AVFAudio is asked, its Objective-C exception (if it throws one) an error.
+    fn guarded<R>(what: &str, f: impl FnOnce() -> R) -> Result<R, String> {
+        #[allow(unused_unsafe)]
+        let caught = unsafe { objc2::exception::catch(std::panic::AssertUnwindSafe(f)) };
+        caught.map_err(|e| format!("The system's voices failed ({what}): {}", e.map(|e| e.to_string()).unwrap_or_else(|| "no reason given".into())))
+    }
+
+    /// The installed voices, without the novelty voices (Bells, Bubbles…) and Personal Voice (which needs the person's
+    /// leave). Asked on the main thread (bridge.rs), as spelling is; none if AVFAudio fails.
     pub fn voices() -> Vec<Value> {
         if !can_render() {
             return Vec::new();
         }
-        autoreleasepool(|_| {
+        let listed = guarded("listing them", || autoreleasepool(|_| {
             let all = unsafe { AVSpeechSynthesisVoice::speechVoices() };
             let left_out = AVSpeechSynthesisVoiceTraits::IsNoveltyVoice | AVSpeechSynthesisVoiceTraits::IsPersonalVoice;
             all.iter()
@@ -75,6 +87,10 @@ mod mac {
                     })
                 })
                 .collect()
+        }));
+        listed.unwrap_or_else(|e| {
+            eprintln!("[speech] {e}");
+            Vec::new()
         })
     }
 
@@ -201,7 +217,7 @@ mod mac {
         let heard = Arc::new(Mutex::new(Heard::default()));
         let (tx, rx) = mpsc::channel();
         // Kept until the render ends: the synthesizer stops when it goes, and its delegate is weak.
-        let (synthesizer, _finished) = autoreleasepool(|_| -> Result<_, String> {
+        let (synthesizer, _finished) = guarded("starting", || autoreleasepool(|_| -> Result<_, String> {
             let found = unsafe { AVSpeechSynthesisVoice::voiceWithIdentifier(&NSString::from_str(voice)) };
             let found = found.ok_or("There is no such voice.")?;
             let utterance = unsafe { AVSpeechUtterance::speechUtteranceWithString(&NSString::from_str(text)) };
@@ -226,15 +242,18 @@ mod mac {
             // The synthesizer copies the blocks: ours can go.
             unsafe { synthesizer.writeUtterance_toBufferCallback_toMarkerCallback(&utterance, RcBlock::as_ptr(&on_buffer), RcBlock::as_ptr(&on_markers)) };
             Ok((synthesizer, finished))
-        })?;
+        }))??;
         // Generous: a cold premium voice takes seconds to load before it renders anything.
         let ended = rx.recv_timeout(Duration::from_secs_f64(60.0 + 0.2 * units as f64));
-        autoreleasepool(|_| {
+        let stopped = guarded("stopping", || autoreleasepool(|_| {
             if ended.is_err() {
                 unsafe { synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary::Immediate) };
             }
             drop(synthesizer);
-        });
+        }));
+        if let Err(e) = stopped {
+            eprintln!("[speech] {e}");
+        }
         if ended.is_err() {
             return Err("The voice took too long.".into());
         }

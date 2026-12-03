@@ -4,6 +4,10 @@
 > app's code "for later, if that is not small enough", [0127](0127-a-tauri-shell.md) (the Tauri app's
 > updater) and [0143](0143-an-updates-release-notes.md).
 
+*Changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md): the native addons are the code's, in its
+package and loaded from beside the bundle (no more `KURAA_NATIVE_DIR`), and the code is a tar compressed with Brotli
+(`.tar.br`).*
+
 **Status: built.** The owner, updating to 0.14.1, saw a 40 MB download, where the Electron app's
 updates had been a few: electron-updater fetched only the blocks of its archive that had changed (a code
 change in a 134 MB build was 5.5 MB, 0051), and Tauri's updater has no such thing: every update is the

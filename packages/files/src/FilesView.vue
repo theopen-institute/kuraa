@@ -360,7 +360,7 @@ onMounted(() => {
     autoScrollForElements({ element: scroller.value!, canScroll: ({ source }) => draggedPath(source.data) !== null }),
     attachRow(scroller.value!, () => ({ folder: '' })),
     // Files from the computer (0209): into the folder they are over (a file's, the one it is in; else the top), the
-    // images among them asked about and added by the app.
+    // images among them asked about, the others added as they are, by the app (0297).
     dropTargetForExternal({
       element: scroller.value!,
       canDrop: containsFiles,

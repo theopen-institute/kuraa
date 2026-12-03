@@ -37,6 +37,10 @@
     #whatsnew p, #whatsnew ul, #whatsnew ol { margin: 6px 0; }
     #whatsnew ul, #whatsnew ol { padding-left: 1.3em; }
     #whatsnew a { color: var(--accent); }
+    /* Several releases' notes (0296): each under its version, newest first. */
+    #whatsnew h2.version { font-size: 14px; margin: 14px 0 2px; }
+    #whatsnew h2.version a { color: inherit; text-decoration: none; }
+    #whatsnew .release + .release { border-top: 1px solid var(--border); margin-top: 12px; }
     button { font: inherit; border-radius: 6px; padding: 5px 14px; cursor: pointer; border: 1px solid var(--border); background: none; color: var(--text); }
     button.default { border-color: var(--accent); background: var(--accent); color: var(--bg); }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

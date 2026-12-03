@@ -32,7 +32,7 @@ import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
 import { useListedFiles } from './listedFiles.js';
-import { webShell } from './shell.js';
+import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
@@ -148,7 +148,7 @@ const historyOpen = ref(false);
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 const helpOpen = ref(false);
 /** An update's release notes, shown from the notice that says it is ready (0262). */
-const releaseNotes = ref<{ version: string; text: string; url: string | null } | null>(null);
+const releaseNotes = ref<ReleaseNotes[] | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
 const addingWorkspace = ref(false);
@@ -517,7 +517,7 @@ useAppKeys({
   navHidden,
   setNavHidden,
   notice,
-  showReleaseNotes: (n) => (releaseNotes.value = n),
+  showReleaseNotes: (releases) => (releaseNotes.value = releases),
   openSettingsHere: () => openSettingsHere(),
   openSettings: () => openSettings(),
   toggleHelp,
@@ -542,8 +542,8 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 });
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
-// open; images dropped or chosen, added as files of their own (0209) (newFiles.ts).
-const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickImages, imagesPicked } = useNewFiles({
+// open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
+const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -1093,13 +1093,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
-      @add-images="pickImages"
+      @add-files="pickFiles"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
-    <input ref="imagesPicker" type="file" accept="image/*" multiple hidden data-testid="add-images-file" @change="imagesPicked" />
+    <input ref="filesPicker" type="file" multiple hidden data-testid="add-files-file" @change="filesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
 
@@ -1125,7 +1125,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
-    <ReleaseNotesDialog v-if="releaseNotes" v-bind="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
+    <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <PublishDialog v-if="publishFor" :api="api" :path="publishFor.path" :name="publishFor.name" @close="publishFor = null" @done="(what) => (notice = { kind: 'info', text: what })" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />

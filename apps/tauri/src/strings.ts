@@ -28,6 +28,8 @@ export const D = {
     notes: 'Release Notes',
     /** The same, where the window shows the notes (0262): their page, on GitHub. */
     notesPage: 'View on GitHub',
+    /** A release's heading where the window shows several releases' notes (0296). */
+    version: (version: string) => `Kuraa ${version}`,
     later: 'Later',
     /** Closes the window; the download goes on, and the page says when it is ready. */
     hide: 'Hide',

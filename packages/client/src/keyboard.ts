@@ -29,13 +29,17 @@ function caretInView(view: VisualViewport) {
   const selection = document.getSelection();
   const rect = active.isContentEditable && selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : active.getBoundingClientRect();
   if (!rect.height && !rect.width) return;
-  // In the pinned root's terms: what is seen runs from 0 to the visual viewport's height.
-  const top = rect.top - (document.documentElement.classList.contains('keyboard') ? view.offsetTop : 0);
+  // In the pinned root's terms: what is seen runs from 0 to the visual viewport's height, and of the part that scrolls,
+  // to its foot, if that is higher (a bar under it: the formatting bar, 0315).
+  const shift = document.documentElement.classList.contains('keyboard') ? view.offsetTop : 0;
+  const top = rect.top - shift;
+  const box = scroller(active.isContentEditable && selection?.rangeCount ? selection.getRangeAt(0).startContainer.parentElement : active);
+  const foot = Math.min(view.height, box ? box.getBoundingClientRect().bottom - shift : Infinity);
   const margin = 24;
-  const below = top + rect.height - (view.height - margin);
+  const below = top + rect.height - (foot - margin);
   const above = margin - top;
   const by = below > 0 ? below : above > 0 ? -above : 0;
-  if (by) scroller(active.isContentEditable && selection?.rangeCount ? selection.getRangeAt(0).startContainer.parentElement : active)?.scrollBy({ top: by });
+  if (by) box?.scrollBy({ top: by });
 }
 
 /** The page fitted to what the on-screen keyboard leaves seen, from now on; the function given stops it. */

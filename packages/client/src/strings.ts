@@ -342,6 +342,8 @@ export const S = {
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
     /** Beside the link the cursor is in (0250). */
     linkBubble: 'Link',
+    /** The formatting bar on a touch screen (0315). */
+    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away' },
     openLink: 'Open',
     openLinkKeys: (keys: string) => `Open the link (${keys})`,
     editLink: 'Edit',

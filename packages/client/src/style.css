@@ -299,6 +299,24 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
 .selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
+/* The formatting bar (0315): on a touch screen, at the editor's foot (the keyboard's top, 0314) while the text is edited.
+   Its buttons a finger's size, in a row that scrolls sideways where they do not fit; the keyboard put away at its end. */
+.format-bar { flex: none; display: flex; align-items: center; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.keyboard .format-bar { padding-bottom: 0; }
+.format-bar-items { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 0 var(--sp-2); }
+.format-bar-items::-webkit-scrollbar { display: none; }
+.format-bar-button { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: 18px var(--font); cursor: pointer; }
+.format-bar-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.format-bar-button.on { background: var(--accent-soft); }
+.format-bar-button:disabled { opacity: 0.35; cursor: default; }
+.format-bar-bold { font-weight: 700; }
+.format-bar-italic { font-style: italic; font-family: Georgia, serif; }
+.format-bar-strike { text-decoration: line-through; }
+.format-bar-mono { font: 14px var(--mono); }
+.format-bar-divider { flex: none; width: 1px; height: 24px; margin: 0 var(--sp-2); background: var(--border); }
+.format-bar-done { border-left: 1px solid var(--border); border-radius: 0; padding: 0 var(--sp-6); }
+/* While it is shown, the drawer's button is not, over the text being written; the keyboard put away, it is back. */
+.panes.nav-drawer:has(.format-bar) .nav-show { display: none; }
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .link-bubble { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
 .link-bubble.above { transform: translateY(-100%); }

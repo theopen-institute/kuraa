@@ -26,11 +26,12 @@ import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FindBar from './FindBar.vue';
+import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { findPlugin } from './find.js';
 import { editableChanged } from './nodeviews.js';
 import { dialogOpen } from './focus.js';
-import type { FormatCommands } from '@kuraa/editor-kit';
+import type { FormatBarItem, FormatCommands } from '@kuraa/editor-kit';
 import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
@@ -151,6 +152,17 @@ const focusTick = ref(0);
 const featuresHere = ref('');
 /** Commands the format offers by name (insert a table, the next conflict). */
 let commands: FormatCommands = {};
+/** The formatting bar's (0315): the format's buttons, and the document's undo and redo. */
+const bar = shallowRef<{ items: FormatBarItem[]; undo: Command; redo: Command } | null>(null);
+/** A touch screen (its pointer a finger): the formatting bar is shown there alone (0008 has none on a keyboard). */
+const coarse = ref(false);
+/** The text touched since it last had the focus: the keyboard up (focus the page gives, opening a document, raises none). */
+const touchedText = ref(false);
+const coarseQuery = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
+const coarseChanged = () => (coarse.value = !!coarseQuery?.matches);
+coarseChanged();
+coarseQuery?.addEventListener('change', coarseChanged);
+onBeforeUnmount(() => coarseQuery?.removeEventListener('change', coarseChanged));
 let connection: RoomConnection | null = null;
 
 const fresh = (): EditorStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null, runner: null });
@@ -574,6 +586,14 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     const references = citer?.feature.citing?.(citer.ctx);
     const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
     commands = formatEditor?.commands?.(ctx) ?? {};
+    // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
+    let barItems: FormatBarItem[] = [];
+    try {
+      barItems = layout ? [] : (formatEditor?.bar?.(ctx) ?? []);
+    } catch (e) {
+      console.error(`[kuraa] the format ${type.id} could not say its formatting bar's buttons`, e);
+    }
+    bar.value = markRaw({ items: barItems, ...history });
     // Features (0082): each given the room's state for it, and their plugins, each guarded (roomFeatures.ts).
     const opened = openRoomFeatures({
       features: props.features ?? [],
@@ -625,7 +645,17 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
           return false;
         },
         blur: () => {
+          touchedText.value = false;
           focusTick.value++;
+          return false;
+        },
+        // A finger in the text (0315): what raises a touch screen's keyboard, which focus given by the page does not.
+        touchstart: () => {
+          touchedText.value = true;
+          return false;
+        },
+        pointerdown: (_v, e) => {
+          if (e.pointerType !== 'mouse') touchedText.value = true;
           return false;
         },
         click: (v, e) => {
@@ -938,6 +968,15 @@ function drawFeatures() {
 }
 watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
 
+// The formatting bar (0315): on a touch screen, while the text is edited (touched, so the keyboard is up), where it may
+// be changed. Not
+// in a part of a page of several (a composition's), whose foot is not the window's.
+const barShown = computed(() => {
+  void focusTick.value;
+  const v = view.value;
+  return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !props.readOnly && !props.showSource && !props.embedded && v.hasFocus();
+});
+
 // The link the cursor is in (0250): beside it, where it goes and Open, as a plain click in a link puts the cursor there
 // to edit it (⌘-click opens it straight away). Not where the document may not be changed: a plain click opens it there.
 const linkBubble = shallowRef<{ top: number; left: number; above: boolean; href: string; text: string; editable: boolean } | null>(null);
@@ -1145,5 +1184,6 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />
+    <FormatBar v-if="barShown && view && bar" :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" />
   </div>
 </template>

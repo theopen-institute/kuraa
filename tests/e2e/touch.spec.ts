@@ -143,12 +143,12 @@ test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its
   }, covered);
   await expect(page.locator('html')).toHaveClass(/\bkeyboard\b/);
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height - covered);
-  // The top bar still there; the drawer's button above the keyboard; the caret where it can be seen.
+  // The top bar still there; the formatting bar (0315) on the keyboard's top; the caret where it can be seen, above it.
   const menuButton = (await page.getByTestId('document-menu-button').boundingBox())!;
   expect(menuButton.y).toBeGreaterThanOrEqual(0);
-  const show = (await page.getByTestId('show-navigation').boundingBox())!;
-  expect(show.y + show.height).toBeLessThanOrEqual(height - covered);
-  await expect.poll(caret).toBeLessThanOrEqual(height - covered);
+  const bar = page.getByTestId('format-bar');
+  await expect.poll(async () => Math.round(((b) => b.y + b.height)((await bar.boundingBox())!))).toBe(height - covered);
+  await expect.poll(caret).toBeLessThanOrEqual(height - covered - 44);
 
   // Gone: the page whole again.
   await page.evaluate(() => {
@@ -158,4 +158,82 @@ test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its
   });
   await expect(page.locator('html')).not.toHaveClass(/\bkeyboard\b/);
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
+});
+
+test('the formatting bar (0315): on a touch screen while the text is edited, what the keys do a tap away; the keyboard put away, gone, and the drawer\'s button back', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `bar-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Tidewater rising.\n' }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  const editor = page.getByTestId('editor');
+  const bar = page.getByTestId('format-bar');
+  const button = (b: string) => bar.getByTestId(`format-bar:${b}`);
+  await expect(editor).toContainText('Tidewater rising.');
+  // Not edited yet: no bar.
+  await expect(bar).toHaveCount(0);
+
+  // The cursor in the text: the bar, its buttons a finger's size; the drawer's button not over the text.
+  await editor.locator('p', { hasText: 'Tidewater' }).tap();
+  await expect(bar).toBeVisible();
+  await expect(page.getByTestId('show-navigation')).toBeHidden();
+  for (const b of ['undo', 'bold', 'heading', 'bullets', 'table', 'done']) expect((await button(b).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Nothing selected: Link has nothing to link, and is dimmed.
+  await expect(button('link')).toBeDisabled();
+
+  // A word selected, Bold: bold, the button pressed; the text keeps the focus (the keyboard stays up).
+  // (Selected as a finger's handles select it: the page's selection, which the editor follows.)
+  await page.evaluate(() => {
+    const text = [...document.querySelectorAll('[data-testid=editor] p')].find((p) => p.textContent?.startsWith('Tidewater'))!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(text, 0, text, 'Tidewater'.length);
+  });
+  expect(await page.evaluate(() => document.getSelection()!.toString())).toBe('Tidewater');
+  await expect(button('link')).toBeEnabled();
+  await button('bold').tap();
+  await expect(editor.locator('strong')).toHaveText('Tidewater');
+  await expect(button('bold')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid=editor]') !== null)).toBe(true);
+
+  // A heading, a level smaller at each tap, then a paragraph again.
+  await button('heading').tap();
+  await expect(editor.locator('h1', { hasText: 'rising' })).toHaveCount(1);
+  await button('heading').tap();
+  await expect(editor.locator('h2', { hasText: 'rising' })).toHaveCount(1);
+  await button('heading').tap();
+  await button('heading').tap();
+  await expect(editor.locator('h1, h2, h3', { hasText: 'rising' })).toHaveCount(0);
+  await expect(button('heading')).toHaveAttribute('aria-pressed', 'false');
+
+  // A bullet list, and off again.
+  await button('bullets').tap();
+  await expect(editor.locator('ul li')).toContainText('rising');
+  // Its first item: out a level, but not in one (nothing above to go under).
+  await expect(button('outdent')).toBeEnabled();
+  await expect(button('indent')).toBeDisabled();
+  // (A moment between, so taking it off is a step of its own to undo: undo takes back what was done close together.)
+  await page.waitForTimeout(700);
+  await button('bullets').tap();
+  await expect(editor.locator('ul')).toHaveCount(0);
+
+  // Undo: the list back.
+  await button('undo').tap();
+  await expect(editor.locator('ul li')).toContainText('rising');
+  await button('bullets').tap();
+
+  // A table; in one, its rows and columns.
+  await button('table').tap();
+  await expect(editor.locator('table')).toHaveCount(1);
+  await editor.locator('table td, table th').first().tap();
+  await expect(button('table')).toHaveAttribute('aria-pressed', 'true');
+  await button('table').tap();
+  await expect(page.getByTestId('table:row-below')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The keyboard put away: the text no longer edited, the bar gone, the drawer's button back.
+  await editor.locator('p', { hasText: 'rising' }).tap();
+  await expect(bar).toBeVisible();
+  await button('done').tap();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
 });

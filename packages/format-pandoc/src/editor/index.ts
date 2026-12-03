@@ -23,6 +23,7 @@ import { columnBackspace, columnDelete, columnsOnEnter, columnsPlugin, divViews 
 import { citationPlugins, citationRules, citationViews } from './citations.js';
 import { imagePlacement, imagePlugins, imageRules, imageViews, insertFile } from './images.js';
 import { insertTable, tableEnter, tableKeys, tablePlugins } from './tables.js';
+import { pandocBar } from './bar.js';
 import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 
@@ -365,6 +366,8 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     // The header in Document settings (0064): as fields, or as YAML.
     headerForm: (element, ctx) => mountHeaderForm(spec, element, ctx),
     commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path) }),
+    // The formatting bar on a touch screen (0315): its buttons do what the keys do.
+    bar: (ctx) => (ctx.readOnly ? [] : pandocBar(ctx.schema, pandocKeys(ctx.schema, ctx, ext))),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],
   };
 }

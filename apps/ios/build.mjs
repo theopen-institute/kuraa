@@ -20,6 +20,9 @@
 //   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER  an App Store Connect API key (the .p8's path, its ID, its
 //                      issuer), as notarizing the desktop app takes them: how xcodebuild signs in to make profiles and
 //                      to upload. Without them, the account signed in to Xcode (not enough to upload).
+//   KURAA_IOS_PROFILE  the name of an App Store provisioning profile on this Mac, for --archive: signed with it and
+//                      the Apple Distribution certificate in the keychain, in place of Xcode's own (which makes profiles
+//                      and uses Apple's cloud-managed certificate, as an API key of the Developer role may not)
 //   KURAA_IOS_BUILD    the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //
 // Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
@@ -204,7 +207,9 @@ if (mode === 'archive') {
     method: 'app-store-connect',
     destination: upload ? 'upload' : 'export',
     teamID: team,
-    signingStyle: 'automatic',
+    ...(env.KURAA_IOS_PROFILE
+      ? { signingStyle: 'manual', signingCertificate: 'Apple Distribution', provisioningProfiles: { 'org.kuraa.ios': env.KURAA_IOS_PROFILE } }
+      : { signingStyle: 'automatic' }),
     uploadSymbols: true,
     manageAppVersionAndBuildNumber: false,
   }));
@@ -250,10 +255,10 @@ function install(app) {
   say('started: its log in Console.app (subsystem org.kuraa.ios), its page in Safari › Develop');
 }
 
-/** A property list of strings, booleans and numbers (ExportOptions.plist). */
+/** A property list of strings, booleans, numbers and dictionaries of them (ExportOptions.plist). */
 function plist(o) {
   const escape = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const value = (v) => (typeof v === 'boolean' ? `<${v}/>` : typeof v === 'number' ? `<integer>${v}</integer>` : `<string>${escape(v)}</string>`);
-  const entries = Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => `  <key>${escape(k)}</key>\n  ${value(v)}`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${entries.join('\n')}\n</dict>\n</plist>\n`;
+  const dict = (d) => `<dict>${Object.entries(d).filter(([, v]) => v !== undefined).map(([k, v]) => `<key>${escape(k)}</key>${value(v)}`).join('')}</dict>`;
+  const value = (v) => (typeof v === 'boolean' ? `<${v}/>` : typeof v === 'number' ? `<integer>${v}</integer>` : typeof v === 'object' ? dict(v) : `<string>${escape(v)}</string>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${dict(o)}\n</plist>\n`;
 }

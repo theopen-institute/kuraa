@@ -1,0 +1,131 @@
+# ONNX Runtime for Kokoro in the desktop app (decision 0271), published as a release of its own
+# (onnxruntime-v<version>-kuraa, not a version of Kuraa: release.yml looks only at v* tags), whose
+# checksums src/sources.json then pins (onnxruntime-release.mjs --pin): onnxruntime-node's binding
+# and library for each platform the app is released for, a Mac's signed with the Developer ID and
+# notarized (the app's Node runs under the hardened runtime, which loads no library of another
+# team's), each Brotli-compressed (packages/voice-kokoro/build/onnxruntime-release.mjs).
+#
+# Before it publishes, each platform's files are tried on a runner of that platform, loaded as the
+# app's bundle loads them and run on a small model; a Mac's also under the hardened runtime.
+#
+# Run by hand when onnxruntime-node's version changes (with sources.json's onnxruntime). The release
+# is published once: the repository's releases are immutable (0136). It is a pre-release, never the
+# latest: servers and the apps ask GitHub for the latest release to update from.
+name: ONNX Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onnxruntime
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: macos-latest
+    # The Developer ID and notarizing's key are the release environment's secrets.
+    environment:
+      name: release
+      deployment: false
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The Developer ID, in a keychain of the job's own, which codesign is let use without asking (release.yml's).
+      - name: The Developer ID certificate, in a keychain
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          set -eu
+          kc="$RUNNER_TEMP/kuraa.keychain-db"
+          pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$MAC_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$kc" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
+          if [ -z "$id" ]; then echo "::error::No Developer ID Application certificate in MAC_CERTIFICATE_P12"; exit 1; fi
+          echo "KURAA_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
+      - name: Apple's API key, as the file notarizing reads
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
+      - name: Pack, sign, notarize (and try a Mac's under the hardened runtime)
+        env:
+          APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: node packages/voice-kokoro/build/onnxruntime-release.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: onnxruntime
+          path: packages/voice-kokoro/build/out/
+          retention-days: 7
+
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        # As the app is released: Ubuntu 22.04, the oldest glibc its Linux builds need.
+        os: [macos-latest, windows-latest, ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: onnxruntime
+          path: packed
+      - run: node packages/voice-kokoro/build/onnxruntime-release.mjs --try packed
+
+  publish:
+    needs: [pack, try]
+    concurrency: onnxruntime-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: onnxruntime
+          path: packed
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(node -p "require('./packages/voice-kokoro/src/sources.json').onnxruntime.release")
+          v=$(node -p "require('./packages/voice-kokoro/src/sources.json').onnxruntime.version")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "$tag is published, and a published release does not change. Give sources.json's release a new name (…-kuraa.<n>) to publish another."
+              exit 1
+            fi
+          else
+            gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "ONNX Runtime $v for Kokoro's voices" \
+              --notes "ONNX Runtime $v (onnxruntime-node's binding and library, as npm has them) for each platform Kuraa's desktop app is released for, fetched with Kokoro's model when its voices are first wanted (decision 0271). A Mac's signed with Kuraa's Developer ID and notarized; each file Brotli-compressed. Made by packages/voice-kokoro/build/onnxruntime-release.mjs. Not a release of Kuraa. ONNX Runtime is Microsoft's, under the MIT License (LICENSE), its third parties under theirs (ThirdPartyNotices.txt). Pin onnxruntime.json's checksums in packages/voice-kokoro/src/sources.json (onnxruntime-release.mjs --pin)."
+          fi
+          gh release upload "$tag" packed/* --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+          cat packed/SHA256SUMS

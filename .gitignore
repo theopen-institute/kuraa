@@ -26,3 +26,5 @@ packages/git-native/native/
 packages/component-test/assets/
 # What pnpm release drafts (0261): the notes, written here before releasing, then done with
 release-notes/
+# ONNX Runtime packed for its release of its own (packages/voice-kokoro/build/onnxruntime-release.mjs)
+packages/voice-kokoro/build/out/

@@ -4,8 +4,9 @@
 // thing the shell is made from:
 //
 //   its sources               every file git has in src-tauri/ (the Rust program, its configuration,
-//                             capabilities, icons, entitlements) and linux/, and the scripts that make
-//                             the app from them (build.mjs, package-mac.mjs) and this one
+//                             capabilities, icons, entitlements) but its tests and their fixtures, and
+//                             the scripts that make the app from them (build.mjs; package-mac.mjs, a
+//                             Mac's alone) and this one
 //   what it carries, built    build/: the app's own pages and the bridges put in its windows
 //   what it carries, fetched  the Node program (by pinned hashes), and everything staged that is not
 //                             the code: git, the native addons, and whatever else is put there
@@ -40,11 +41,19 @@ const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 /** The shell's sources, as git has them (read as they are on disk). */
 export const SOURCES = [
   'apps/tauri/src-tauri',
-  'apps/tauri/linux',
   'apps/tauri/scripts/build.mjs',
-  'apps/tauri/scripts/package-mac.mjs',
   'apps/tauri/scripts/shell-fingerprint.mjs',
 ];
+
+/** A Mac's alone: what makes its app (signing, the disk image). */
+const MAC_SOURCES = ['apps/tauri/scripts/package-mac.mjs'];
+
+/**
+ * What is in src-tauri but never in an app: the Rust tests (cargo builds them only for `cargo test`) and their
+ * fixtures (read only in `#[cfg(test)]` code). A test changed is not a shell changed (0271). linux/ (the container
+ * scripts/test-linux.mjs tests in) is not among the sources at all.
+ */
+export const NOT_THE_SHELL = ['apps/tauri/src-tauri/tests', 'apps/tauri/src-tauri/test-keys'];
 
 /** The code, in what is staged (code-package.mjs's): the host folder but its native addons. Everything else staged is the shell's. */
 const isCode = (staged) => staged.startsWith('host/') && !staged.startsWith('host/native/');
@@ -73,7 +82,8 @@ export function shellFiles(target = hereTarget(), root = ROOT) {
   const entry = TARGETS[target];
   if (!entry) throw new Error(`No shell for ${target}: ${Object.keys(TARGETS).join(', ')}`);
   // What git has, and new files not yet committed (not those it ignores: build output, staged files).
-  const sources = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...SOURCES], { cwd: root, encoding: 'utf8' })
+  const pathspecs = [...SOURCES, ...(target.startsWith('mac-') ? MAC_SOURCES : []), ...NOT_THE_SHELL.map((p) => `:(exclude)${p}`)];
+  const sources = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...pathspecs], { cwd: root, encoding: 'utf8' })
     .split('\0')
     .filter(Boolean)
     .map((f) => [f, join(root, f)]);

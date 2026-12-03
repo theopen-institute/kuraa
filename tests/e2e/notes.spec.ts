@@ -88,8 +88,10 @@ test('footnotes display, link both ways, and can be made by typing', async ({ pa
   );
 
   // A footnote inserted before the others takes its place in the notes, in order.
+  // At the document's start, the first paragraph's: it wraps in the column of 64 characters (0274), so the start of
+  // the line the caret is on may be the middle of the paragraph.
   await endOf(page, 'Cores were taken at low tide.');
-  await page.keyboard.press(KEYS.lineStart);
+  await page.keyboard.press(KEYS.docStart);
   await page.keyboard.type('Early[^early]', { delay: 10 });
   await page.keyboard.type('An early note.');
   await expect(editor.locator('aside.note .note-label')).toHaveText(['1', '2', '4', '6']);

@@ -29,3 +29,6 @@ packages/component-test/assets/
 release-notes/
 # ONNX Runtime packed for its release of its own (packages/voice-kokoro/build/onnxruntime-release.mjs)
 packages/voice-kokoro/build/out/
+
+# The iOS app's build (apps/ios/build.mjs): the Xcode project, its resources and XcodeGen
+apps/ios/build/

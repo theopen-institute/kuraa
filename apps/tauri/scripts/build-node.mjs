@@ -49,13 +49,14 @@ if (!existsSync(src)) run('tar', ['-xf', tarball, '-C', WORK]);
 
 let binary;
 if (win) {
-  // Node's small-icu rule for Windows leaves out genccode's `-c <cpu>`, which
-  // ClangCL (what Node 24 builds with on Windows) needs and its full-icu rule
-  // passes: without it, "genccode: CPU architecture must be set for Clang-CL".
+  // Node's small-icu rule for Windows left out genccode's `-c <cpu>` before 24.23 (which passes it itself), which
+  // ClangCL (what Node 24 builds with on Windows) needs and its full-icu rule passes: without it, "genccode: CPU
+  // architecture must be set for Clang-CL". Added only where it is not there, however the rule is laid out: twice,
+  // genccode stops at "error in command line argument -c".
   const gyp = join(src, 'tools', 'icu', 'icu-generic.gyp');
   const rule = "'-e', 'icusmdt<(icu_ver_major)',";
   const text = readFileSync(gyp, 'utf8');
-  if (!text.includes(`'-c', '<(target_arch)', ${rule}`)) {
+  if (!/'action': \[[^\]]*'-c', '<\(target_arch\)',[^\]]*'-e', 'icusmdt<\(icu_ver_major\)',/.test(text)) {
     if (text.split(rule).length !== 2) throw new Error(`${gyp}: its small-icu genccode rule has changed; look again at this fix`);
     writeFileSync(gyp, text.replace(rule, `'-c', '<(target_arch)', ${rule}`));
   }

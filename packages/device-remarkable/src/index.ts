@@ -140,39 +140,40 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
     fetch: pace.fetch, ...(o.connect ? { connect: o.connect } : {}),
     requestTimeoutMs: limits.requestMs, maxTransientRetries: limits.retries, concurrency: limits.concurrency,
   });
+  /** Pair with a one-time code: the device's token to keep, and whose account it reaches. */
+  async function pair(secret: string) {
+    const words = (e: unknown, what: string) => inWords(e, what, pace.until);
+    const code = secret.trim().toLowerCase();
+    if (!CODE.test(code)) throw new Error(`A one-time code is eight letters, as ${CONNECT_AT} shows it.`);
+    await loadCore();
+    let device: DeviceToken;
+    try {
+      device = await DeviceToken.register(code, { ...options(), description: deviceDesc() });
+    } catch (e) {
+      if (e instanceof ConnectCodeError || (e instanceof ResponseError && e.status === 400)) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
+      throw words(e, 'when pairing');
+    }
+    let session: SessionToken;
+    try {
+      session = await SessionToken.fetch(device, options());
+    } catch (e) {
+      throw words(e, 'when pairing');
+    }
+    return { credential: device.toString(), account: accountOf(session.toString()) };
+  }
   return {
     id: 'remarkable',
     label: 'reMarkable',
-    // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
-    // it travels only where its person allows it first (0206: one computer for now, to be tried).
-    travels: 'if-allowed',
     description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
-    pairing: {
+    credential: {
       label: 'One-time code',
       placeholder: 'abcdefgh',
       help: `Get a code at ${CONNECT_AT} (signed in to your reMarkable account). It lasts a few minutes and works once.`,
-    },
-    reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on editing pages from Kuraa, and then only the pages you edit there. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
-
-    async pair(secret: string, _ctx: DeviceContext) {
-      const words = (e: unknown, what: string) => inWords(e, what, pace.until);
-      const code = secret.trim().toLowerCase();
-      if (!CODE.test(code)) throw new Error(`A one-time code is eight letters, as ${CONNECT_AT} shows it.`);
-      await loadCore();
-      let device: DeviceToken;
-      try {
-        device = await DeviceToken.register(code, { ...options(), description: deviceDesc() });
-      } catch (e) {
-        if (e instanceof ConnectCodeError || (e instanceof ResponseError && e.status === 400)) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
-        throw words(e, 'when pairing');
-      }
-      let session: SessionToken;
-      try {
-        session = await SessionToken.fetch(device, options());
-      } catch (e) {
-        throw words(e, 'when pairing');
-      }
-      return { credential: device.toString(), account: accountOf(session.toString()) };
+      // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
+      // it travels only where its person allows it first (0206: one computer for now, to be tried).
+      travels: 'if-allowed',
+      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on editing pages from Kuraa, and then only the pages you edit there. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
+      check: ({ secret }) => pair(secret),
     },
 
     open(credential: string, ctx: DeviceContext): DeviceConnection {

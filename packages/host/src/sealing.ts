@@ -39,23 +39,35 @@ export async function keepSealKey(text: string): Promise<boolean> {
   return true;
 }
 
-/** What is sealed, as text: `v1.<iv>.<tag>.<sealed>`, each base64url. */
-export function seal(key: Buffer, value: unknown): string {
+/**
+ * What is sealed, as text: `v2.<iv>.<tag>.<sealed>`, each base64url, bound to its `name` (AES-GCM's associated data,
+ * 0298): opened only as what it was sealed as, so that what is sealed for one thing (a Zotero key) cannot be put in
+ * another's place (a site's token) by whoever holds the store.
+ */
+export function seal(key: Buffer, value: unknown, name: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(name, 'utf8'));
   const sealed = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
-  return ['v1', iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), sealed.toString('base64url')].join('.');
+  return ['v2', iv.toString('base64url'), cipher.getAuthTag().toString('base64url'), sealed.toString('base64url')].join('.');
 }
 
-/** What was sealed, or null where it cannot be opened with this key (another's, or changed). */
-export function unseal(key: Buffer, text: string): unknown {
+/**
+ * What was sealed as `name`, or null where it cannot be opened with this key (another's, changed, sealed as something
+ * else, or sealed before 0298 bound it to its name: `v1`, sealed again by the computer it was given to).
+ */
+export function unseal(key: Buffer, text: string, name: string): unknown {
   const [v, iv, tag, sealed] = text.split('.');
-  if (v !== 'v1' || !iv || !tag || sealed === undefined) return null;
+  if (v !== 'v2' || !iv || !tag || sealed === undefined) return null;
   try {
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
+    decipher.setAAD(Buffer.from(name, 'utf8'));
     decipher.setAuthTag(Buffer.from(tag, 'base64url'));
     return JSON.parse(Buffer.concat([decipher.update(Buffer.from(sealed, 'base64url')), decipher.final()]).toString('utf8')) as unknown;
   } catch {
     return null;
   }
 }
+
+/** Whether what is sealed was sealed before 0298, unbound to its name: to be sealed again. */
+export const sealedBefore = (text: string): boolean => text.startsWith('v1.');

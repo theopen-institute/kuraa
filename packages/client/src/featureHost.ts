@@ -23,7 +23,7 @@ import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loa
 import { explain } from './errors.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
-import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, DEVICES_CHANGED, REFERENCES_CHANGED } from './workspaceFiles.js';
+import { citeInOpenDocument, lastClosedForQuoting, quoteInOpenDocument, DEVICE_MARKS_CHANGED, CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 
@@ -302,8 +302,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       noteKey: (item) => api.value.referenceNoteKey(item),
       linkDocument: (id, path) => api.value.linkDocumentToNote(id, path, o.person()),
       onChange: (fn) => {
-        window.addEventListener(REFERENCES_CHANGED, fn);
-        return () => window.removeEventListener(REFERENCES_CHANGED, fn);
+        window.addEventListener(CREDENTIALS_CHANGED, fn);
+        return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);
       },
     },
     // The person's paired devices (0181), through the host, with their own pairing.
@@ -327,8 +327,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return () => window.removeEventListener(DEVICE_MARKS_CHANGED, fn);
       },
       onChange: (fn) => {
-        window.addEventListener(DEVICES_CHANGED, fn);
-        return () => window.removeEventListener(DEVICES_CHANGED, fn);
+        window.addEventListener(CREDENTIALS_CHANGED, fn);
+        return () => window.removeEventListener(CREDENTIALS_CHANGED, fn);
       },
     },
     tools: {

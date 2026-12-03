@@ -110,11 +110,14 @@ describe('the reader’s voices on a host', () => {
       version: 'cloud',
       sendsTo: 'Test Cloud',
       privacy: 'Test Cloud keeps nothing.',
-      credential: { label: 'API key', placeholder: 'tc_…' },
-      travels: true,
-      async connect(key) {
-        if (key !== 'tc_good') throw new Error('Test Cloud did not accept your key.');
-        return { name: 'Free plan' };
+      credential: {
+        label: 'API key',
+        placeholder: 'tc_…',
+        travels: true,
+        async check({ secret }) {
+          if (secret !== 'tc_good') throw new Error('Test Cloud did not accept your key.');
+          return { credential: secret, account: { name: 'Free plan' } };
+        },
       },
       voices: (o) => (o?.credential === 'tc_good' ? [{ id: 'nova', name: 'Nova', language: 'en-US', quality: 'premium', languages: ['fr'] }] : []),
       async say(_voice, text, o) {
@@ -124,15 +127,19 @@ describe('the reader’s voices on a host', () => {
     };
     running = await startHost({ dir, timings: FAST, managePerson: true, features: [readAloudFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-cloud', voices: [cloud] })] } });
 
-    // Settings › Components › Voices: no key yet; a key refused, in the service's words; then one kept.
-    const listed = async () => (await (await api('/api/voices')).json()) as { canConnect: boolean; sources: { id: string; account: { name: string } | null; privacy: string; sharing: { travels: boolean } | null }[] };
-    expect(await listed()).toMatchObject({ canConnect: true, sources: [{ id: 'test-cloud', account: null, privacy: 'Test Cloud keeps nothing.', credential: { label: 'API key', placeholder: 'tc_…' } }] });
-    const refused = await api('/api/voices/key', { method: 'POST', body: JSON.stringify({ source: 'test-cloud', key: 'tc_bad' }) });
+    // Settings › Components › Voices: no key yet; a key refused, in the service's words; then one kept (0298: as every
+    // credential is, by its name).
+    type Listed = { canConnect: boolean; credentials: { name: string; kind: string; account: { name: string } | null; credential: { label: string; placeholder: string | null }; sharing: { travels: boolean } | null }[] };
+    const listed = async () => ((await (await api('/api/credentials')).json()) as Listed);
+    const voice = async () => (await listed()).credentials.find((c) => c.kind === 'voices')!;
+    expect(await listed()).toMatchObject({ canConnect: true });
+    expect(await voice()).toMatchObject({ name: 'voices/test-cloud', account: null, credential: { label: 'API key', placeholder: 'tc_…' } });
+    const refused = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'voices/test-cloud', secret: 'tc_bad' }) });
     expect(refused.status).toBe(422);
     expect(((await refused.json()) as { error: string }).error).toBe('Test Cloud did not accept your key.');
-    const ok = await api('/api/voices/key', { method: 'POST', body: JSON.stringify({ source: 'test-cloud', key: ' tc_good ' }) });
-    expect(await ok.json()).toEqual({ account: { name: 'Free plan' } });
-    expect((await listed()).sources[0]).toMatchObject({ account: { name: 'Free plan' }, sharing: { travels: true } });
+    const ok = await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'voices/test-cloud', secret: ' tc_good ' }) });
+    expect(await ok.json()).toMatchObject({ account: { name: 'Free plan' } });
+    expect(await voice()).toMatchObject({ account: { name: 'Free plan' }, sharing: { travels: true } });
     // Never shown again.
     expect(JSON.stringify(await listed())).not.toContain('tc_good');
 
@@ -154,8 +161,8 @@ describe('the reader’s voices on a host', () => {
     // No again: refused again. The key removed: its voices gone.
     await post('/api/features/read-aloud/consent', { source: 'test-cloud', yes: false });
     expect((await post('/api/features/read-aloud/say', { source: 'test-cloud', voice: 'nova', text: 'Again.' })).status).toBe(403);
-    expect((await api('/api/voices/key?source=test-cloud', { method: 'DELETE' })).status).toBe(200);
-    expect((await listed()).sources[0]!.account).toBeNull();
+    expect((await api('/api/credentials?name=voices%2Ftest-cloud', { method: 'DELETE' })).status).toBe(200);
+    expect((await voice()).account).toBeNull();
     expect(((await (await api('/api/features/read-aloud/voices')).json()) as { voices: unknown[] }).voices).toEqual([]);
   });
 

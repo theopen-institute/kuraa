@@ -257,27 +257,41 @@ export interface CredentialSharing {
 
 export interface PairedDevicesInfo {
   canPair: boolean;
-  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null; sharing: CredentialSharing | null; /** Its pages may be written from Kuraa (0252); null where they cannot be. */ writes: boolean | null }[];
+  devices: { id: string; label: string; description: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null; /** Its pages may be written from Kuraa (0252); null where they cannot be. */ writes: boolean | null }[];
 }
 
 export interface ReferencesInfo {
   /** Keys are added here: the host manages its person (0047). */
   canConnect: boolean;
-  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; account: { name: string; libraries: YourReferenceLibrary[] } | null; sharing: CredentialSharing | null }[];
+  sources: { id: string; label: string; description: string; account: { name: string; libraries: YourReferenceLibrary[] } | null }[];
 }
 
-/** Cloud voices (0254, step 4): the services that read aloud with your own key, and whose key each has. */
-/** Your token for an online copy's site (0285): `user` the name it is given with, null where none is kept. */
-export interface OnlineLogin {
-  site: string;
-  user: string | null;
+/**
+ * A credential a component asks for (0298), as Settings shows it: what it is for, what is entered, whose account it
+ * reaches (never the credential), and how it stands for sharing (0206).
+ */
+export interface CredentialView {
+  /** What it is kept and named by: `references/zotero`, `online/github.com`. */
+  name: string;
+  kind: 'references' | 'devices' | 'voices' | 'syncs';
+  /** Its component's id and name, and what it is called here (for one by site, with the site). */
+  component: string;
+  componentLabel: string;
+  label: string;
+  description: string;
+  /** For one by site (an online copy's token): the site, as people read it. */
+  site?: string;
+  credential: { label: string; placeholder: string | null; help: string | null; reach: string | null; user: { label: string; placeholder?: string } | null };
+  account: { name: string; limits?: string } | null;
   sharing: CredentialSharing | null;
 }
 
-export interface VoiceKeysInfo {
-  /** Keys are added here: the host manages its person (0047). */
+export interface CredentialsInfo {
+  /** Credentials are added here: the host manages its person (0047). */
   canConnect: boolean;
-  sources: { id: string; label: string; description: string; credential: { label: string; placeholder?: string; help?: string }; privacy: string | null; sendsTo: string | null; account: { name: string } | null; sharing: CredentialSharing | null }[];
+  credentials: CredentialView[];
+  /** Asked with an address: the names kept for that address's site (one for each component that keeps one by site). */
+  forUrl?: string[];
 }
 
 /** A place this workspace keeps a copy on and syncs with: an online copy's git server (a sync's target, decision 0059). */

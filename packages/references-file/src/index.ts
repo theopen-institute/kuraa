@@ -101,11 +101,12 @@ export const fileSource: ReferenceSource = {
     label: 'File',
     placeholder: '/Users/you/Documents/library.json',
     help: 'The whole path of a CSL JSON file on this computer. It is read again when you update it, and never changed.',
-  },
-  async connect(credential) {
-    const entries = await entriesOf(credential.trim());
-    const name = basename(credential.trim());
-    return { name, libraries: [{ id: 'file', name: `${name} (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'})`, read: true, notes: false, write: false }] };
+    async check({ secret }) {
+      const path = secret.trim();
+      const entries = await entriesOf(path);
+      const name = basename(path);
+      return { credential: path, account: { name, libraries: [{ id: 'file', name: `${name} (${entries.length} ${entries.length === 1 ? 'entry' : 'entries'})`, read: true, notes: false, write: false }] } };
+    },
   },
   open: (credential) => library(credential.trim()),
 };

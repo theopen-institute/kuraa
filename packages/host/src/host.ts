@@ -13,7 +13,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
-import { loginFor } from './online-logins.js';
+import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
@@ -473,7 +473,6 @@ export class Host {
       log: (m) => this.log(m),
       // What the person said yes to (a voice sending text away) holds for the workspace in every copy of it.
       workspace: async () => (await (await import('./devices.js')).workspaceOrigin(this)) ?? this.dir,
-      keysChanged: (id) => void import('./shared-credentials.js').then((m) => m.keptChanged(this, 'voices', id)).catch((e: Error) => this.log(`voices: ${id}'s key could not be kept in step: ${e.message}`)),
     })) : null));
     // The workspace's documents linked outside it (0191), for the features that keep links.
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
@@ -491,7 +490,7 @@ export class Host {
     for (const sync of components.syncs.values()) {
       const session = sync.open({
         // The person's token for an online copy's site, where the host keeps its person's credentials (0285).
-        git: syncGitOf(this.git, this.options.managePerson ? (url) => loginFor(url) : undefined),
+        git: syncGitOf(this.git, this.options.managePerson ? (url) => siteSignIn(this, sync.id, url) : undefined),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
         everyMs: this.timings.onlineSyncMs,

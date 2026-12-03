@@ -42,7 +42,7 @@ describe('components named by package', () => {
       expect(both.features.map((f) => f.label)).toEqual(['Cloud']);
       expect(both.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.cloud', false], ['acme.copy', true]]);
       // Against what the host has loaded already: a feature's file type, an engine, a component of the same id.
-      const loaded = loadedIds({ features: [{ apiVersion: 4, id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ apiVersion: 2, name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
+      const loaded = loadedIds({ features: [{ apiVersion: 4, id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ apiVersion: 3, name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
       const typed = pkg('typed', 'acme.typed', "{ apiVersion: 2, type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }");
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
@@ -192,11 +192,11 @@ describe('components named by package', () => {
     expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.6' } }, null)).toBeNull();
     expect(manifestProblem({ id: 'acme.large', theme: './theme.json', contracts: { theme: '1.7' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Contracts: the same major, a minor no newer than this host's.
-    expect(manifestProblem({ ...ok, contracts: { feature: '4.0', run: '2.0' } }, null)).toBeNull();
+    expect(manifestProblem({ ...ok, contracts: { feature: '4.0', run: '3.0' } }, null)).toBeNull();
     // Built against the feature contract 3.x, before 0298's 4.0: refused.
     expect(manifestProblem({ ...ok, contracts: { feature: '3.3' } }, null)).toMatch(new RegExp(`version 3\\.3 of the feature API; this host speaks version 4\\.${FEATURE_API_MINOR}$`));
     // Built against the run contract 1.x, before 0242's 2.0: refused.
-    expect(manifestProblem({ ...ok, contracts: { run: '1.7' } }, null)).toMatch(new RegExp(`version 1\\.7 of the run component API; this host speaks version 2\\.${RUN_API_MINOR}$`));
+    expect(manifestProblem({ ...ok, contracts: { run: '2.3' } }, null)).toMatch(new RegExp(`version 2\\.3 of the run component API; this host speaks version 3\\.${RUN_API_MINOR}$`));
     expect(manifestProblem({ ...ok, contracts: { feature: '4.99' } }, null)).toMatch(new RegExp(`written for version 4\\.99 of the feature API; this host speaks version 4\\.${FEATURE_API_MINOR}: it needs a newer Kuraa`));
     expect(manifestProblem({ ...ok, contracts: { feature: '5.0' } }, null)).toMatch(new RegExp(`version 5\\.0 of the feature API; this host speaks version 4\\.${FEATURE_API_MINOR}$`));
     expect(manifestProblem({ ...ok, contracts: { feature: '2' } }, null)).toMatch(/major\.minor/);

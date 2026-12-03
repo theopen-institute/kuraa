@@ -8,12 +8,11 @@ import { ApiError, type HostApi } from './api.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
 
-/** Told on the window when the person's reference keys or libraries change (Settings), to whatever shows them. */
-export const REFERENCES_CHANGED = 'kuraa:references-changed';
-/** A key to a cloud voice added or removed (Settings › Components › Voices, 0254). */
-export const VOICES_CHANGED = 'kuraa:voices-changed';
-/** A device paired or its pairing removed (Settings › Components › Devices): what shows it, and what sends to it, look again. */
-export const DEVICES_CHANGED = 'kuraa:devices-changed';
+/**
+ * Told on the window when the person's credentials change (0298: a key, a pairing, a token added or removed in
+ * Settings), or what is kept beside them (a library switched on): whatever shows something of them looks again.
+ */
+export const CREDENTIALS_CHANGED = 'kuraa:credentials-changed';
 /** A device paired here says it changed (0181: a tablet synced; the host tells each open document): marks may be others. */
 export const DEVICE_MARKS_CHANGED = 'kuraa:device-marks-changed';
 

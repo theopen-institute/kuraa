@@ -40,6 +40,9 @@ const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyl
 /** Names as words: "Ada", "Ada and Bo", "Ada, Bo and Cy". */
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
+/** A component's word for a credential, inside a sentence: 'One-time code' → 'one-time code', but 'API key' kept. */
+const lowered = (w: string) => (/^[A-Z]{2}/.test(w) ? w : w.charAt(0).toLowerCase() + w.slice(1));
+
 export const S = {
   common: messages('core', {
     cancel: 'Cancel',
@@ -857,20 +860,10 @@ export const S = {
     add: 'Add',
     none: 'None yet.',
     setUpThere: 'Added and removed on the computer running this host, with its git sign-in.',
-    tokenFor: (site: string) => `Your token for ${site}`,
-    tokenKept: (user: string) => `Kept on this computer, given as ${user}.`,
-    tokenPlaceholder: 'A token the site made for you',
-    userPlaceholder: 'User name, if the site asks for one',
-    tokenAbout: 'Kuraa signs in with it wherever it uses its own git: on a phone, or on a computer without the git program. Where the git program is, your own git sign-in is tried first. Never shown again, and never in a workspace. On GitHub, make one under Settings › Developer settings › Personal access tokens, with access to this repository’s contents.',
-    removeToken: 'Remove token',
-    removeTokenAsk: (site: string) => `Remove your token for ${site} from this computer?`,
   },
 
   /** Reference libraries (0177): your key for each, and what the workspace cites from. */
   references: {
-    yourKey: (label: string) => `Your ${label} key`,
-    keyAbout: 'Kept on this computer alone: never in a workspace, and never shown again. Others in a workspace cite with their own.',
-    connectedAs: (name: string) => `Added: the key of ${name}.`,
     libraries: 'Searched when you type @',
     librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
     writes: (source: string) => `Written back to ${source}`,
@@ -878,11 +871,6 @@ export const S = {
     marks: (source: string) => `Write what you mark on its PDFs on your devices to ${source}, as their annotations`,
     access: (l: { notes: boolean; write: boolean }) => (l.write ? 'can read and change it' : l.notes ? 'can read it, notes too' : 'can read it'),
     cannotRead: 'your key cannot read it',
-    removeKey: 'Remove key',
-    removeAsk: (label: string) => `Remove your ${label} key from this computer? The copies of your libraries kept with it go too. What your documents already cite stays.`,
-    add: 'Add',
-    adding: 'Checking…',
-    notHere: 'Keys are added on the computer running this host, while it is not open to the network.',
     copy: (n: number, when: string) => `${n.toLocaleString()} ${n === 1 ? 'item' : 'items'} on this computer, up to date ${when}`,
     copying: 'being copied to this computer…',
     update: 'Update now',
@@ -890,11 +878,17 @@ export const S = {
   },
 
   /** Your keys to cloud voices (0254, step 4). */
-  voiceKeys: {
-    yourKey: (label: string, key: string) => `Your ${label} ${key}`,
-    added: (name: string) => `Added: ${name}.`,
-    keyAbout: (to: string) => `Kept on this computer alone: never in a workspace, and never shown again. What you read with it is sent to ${to}, and only once you say yes to that, for each workspace.`,
-    removeAsk: (label: string) => `Remove your ${label} key from this computer? Its voices are no longer offered here.`,
+
+  /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
+  credentials: {
+    yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
+    kept: (name: string) => `Added: ${name}.`,
+    remove: (credential: string) => `Remove ${lowered(credential)}`,
+    removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? What was kept with it here goes too. What your workspaces already hold stays.`,
+    add: 'Add',
+    adding: 'Checking…',
+    about: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others add their own.',
+    notHere: 'Added on the computer running this host, while it is not open to the network.',
   },
 
   /** A key or a pairing on all your computers (0206). */
@@ -905,17 +899,9 @@ export const S = {
     allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
   },
   pairedDevices: {
-    pairYour: (label: string) => `Pair your ${label}`,
-    pairingAbout: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others pair their own.',
-    pairedAs: (name: string) => `Paired with ${name}.`,
-    pair: 'Pair',
-    pairingNow: 'Pairing…',
-    remove: 'Remove pairing',
     writes: 'Edit its pages from Kuraa',
     writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
-    removeAsk: (label: string) => `Remove the pairing with your ${label} from this computer? What was sent stays on the ${label}.`,
     removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
-    notHere: 'Devices are paired on the computer running this host, while it is not open to the network.',
     sendTo: (label: string) => `Send to ${label}`,
     sendToTitle: (label: string) => `Render the document as a PDF, and send it to your ${label}`,
     sending: (label: string) => `Sending to ${label}…`,
@@ -1108,12 +1094,8 @@ export const S = {
       devices: 'What you read and write on away from Kuraa, paired with your own account. Documents are sent there; nothing of the device comes into the workspace unless you keep it.',
       voices: 'Services that read aloud, with your own key: what is read is sent to them, for each workspace only once you say yes there.',
     },
-    referencesYours: (name: string, on: number, all: number) => `Your key: ${name}; ${on} of ${all} ${all === 1 ? 'library' : 'libraries'} searched.`,
-    referencesNoKey: 'Your key: not added.',
-    devicesYours: (name: string) => `Paired: ${name}.`,
-    devicesNone: 'Not paired.',
-    voicesYours: (name: string) => `Your key: ${name}.`,
-    voicesNoKey: 'Your key: not added.',
+    credentialYours: (name: string) => `Added: ${name}.`,
+    credentialNone: 'Not added yet.',
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,

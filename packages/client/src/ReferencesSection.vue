@@ -1,17 +1,14 @@
 <script setup lang="ts">
-// Reference libraries (decision 0177), in a source's subpanel under Settings ›
-// Components, You column (0095): your key, and the libraries it reaches, each
-// switched on (searched when you type @) or off. All of it is yours, kept on this
-// computer by the host: the key is never shown again (the page is told only
-// whose it is and what it reaches), and nothing of it is in a workspace. What a
-// document needs is what citing copies into its bibliography.
+// Reference libraries (decision 0177), in a source's subpanel under Settings › Components, You column (0095), below
+// its key (CredentialRow, 0298): the libraries the key reaches, each switched on (searched when you type @) or off,
+// and what may be written back to them. All of it is yours, kept on this computer by the host, and nothing of it is in
+// a workspace. What a document needs is what citing copies into its bibliography.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, ReferencesInfo, YourReferenceLibrary } from './api.js';
-import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { time } from './labels.js';
 import { S } from './strings.js';
-import { REFERENCES_CHANGED } from './workspaceFiles.js';
+import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -20,7 +17,6 @@ const props = defineProps<{
 }>();
 
 const info = shallowRef<ReferencesInfo | null>(null);
-const key = ref<Record<string, string>>({});
 const busy = ref<string | null>(null);
 const error = shallowRef<{ id: string; error: unknown } | null>(null);
 
@@ -39,8 +35,8 @@ async function load() {
   if (poll) clearTimeout(poll);
   poll = !gone && copying(info.value) ? setTimeout(() => void load(), 2000) : null;
 }
-// The component's row under Settings › Components says whose key is here: it hears of a change by this event.
-const CHANGED = REFERENCES_CHANGED;
+// A key added or removed (its row above) changes what is reached.
+const CHANGED = CREDENTIALS_CHANGED;
 const reload = () => void load();
 onMounted(() => {
   void load();
@@ -64,20 +60,10 @@ async function act(id: string, what: string, fn: () => Promise<unknown>) {
   } finally {
     busy.value = null;
     await load();
+    // What a feature's views show hears of it (the Library's libraries, the Devices' writes), by the event the core
+    // passes on to features, until these settings are the features' own (0298, step 2).
     window.dispatchEvent(new Event(CHANGED));
   }
-}
-
-async function connect(id: string) {
-  const k = key.value[id]?.trim();
-  if (!k) return;
-  await act(id, 'connect', () => props.api.connectReferences(id, k));
-  if (!error.value) key.value = { ...key.value, [id]: '' };
-}
-
-async function disconnect(id: string, label: string) {
-  if (!(await askConfirm(S.references.removeAsk(label), S.references.removeKey, true))) return;
-  await act(id, 'disconnect', () => props.api.disconnectReferences(id));
 }
 
 /** The libraries switched on that the key may change: what may be written back to them is asked apart. */
@@ -96,43 +82,7 @@ function state(l: YourReferenceLibrary): string {
 <template>
   <section v-for="s in sources" :key="s.id" class="components-group" :data-testid="`references:${s.id}`">
     <h3 v-if="!only">{{ s.label }}</h3>
-    <p v-if="s.description" class="muted components-note">{{ s.description }}</p>
-
     <template v-if="info?.canConnect">
-      <h4>{{ S.references.yourKey(s.label) }}</h4>
-      <template v-if="s.account">
-        <p data-testid="references-account">{{ S.references.connectedAs(s.account.name) }}</p>
-        <button type="button" :disabled="!!busy" data-testid="references-remove" @click="disconnect(s.id, s.label)">{{ S.references.removeKey }}</button>
-        <!-- On all your computers (0206): sealed in your settings for your own computers alone. -->
-        <template v-if="s.sharing?.travels">
-          <label class="pref-check">
-            <input
-              type="checkbox"
-              :checked="s.sharing.shared"
-              :disabled="!!busy || !!s.sharing.why"
-              data-testid="references-share"
-              @change="act(s.id, 'share', () => api.shareReferences(s.id, ($event.target as HTMLInputElement).checked))"
-            >
-            <span>{{ S.sharing.onAll }}</span>
-          </label>
-          <p class="muted components-note" data-testid="references-share-about">{{ s.sharing.why ?? S.sharing.about }}</p>
-        </template>
-      </template>
-      <form v-else class="person-row" @submit.prevent="connect(s.id)">
-        <input
-          v-model="key[s.id]"
-          type="password"
-          autocomplete="off"
-          spellcheck="false"
-          :placeholder="s.credential.placeholder"
-          :aria-label="S.references.yourKey(s.label)"
-          data-testid="references-key"
-        >
-        <button type="submit" :disabled="!!busy" data-testid="references-connect">{{ busy === 'connect' ? S.references.adding : S.references.add }}</button>
-      </form>
-      <p v-if="!s.account && s.credential.help" class="muted components-note">{{ s.credential.help }}</p>
-      <p class="muted components-note">{{ S.references.keyAbout }}</p>
-
       <!-- The libraries it reaches: each searched when you type @, unless switched off. -->
       <template v-if="s.account">
         <h4>{{ S.references.libraries }}</h4>
@@ -189,7 +139,6 @@ function state(l: YourReferenceLibrary): string {
         </template>
       </template>
     </template>
-    <p v-else class="muted components-note">{{ S.references.notHere }}</p>
     <ErrorBanner v-if="error?.id === s.id" :error="error.error" inline />
   </section>
 </template>

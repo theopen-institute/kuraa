@@ -7,24 +7,12 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { RendererDownload, VoiceSource, VoiceSourceState, VoicesService } from '@kuraa/run-kit';
-import { PersonCredentials } from './credentials.js';
+import type { CredentialKeeper } from './credentials.js';
+import { plainAt } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 import { downloadInfo, startDownload } from './render-downloads.js';
-
-/** A key kept for a voice source, and whose account it is. */
-export interface KeptVoiceKey {
-  credential: string;
-  account: { name: string };
-  /** Taken from the person's settings' store (0206), not entered here. */
-  fromStore?: boolean;
-}
-
-/** The person's keys for voices (`voices/<id>.json` beside their key), as reference libraries' are. */
-export function voiceKeys(dir: string = join(dirname(personFile()), 'voices')): PersonCredentials<KeptVoiceKey> {
-  return new PersonCredentials<KeptVoiceKey>(dir, (v) => !!v.account && typeof v.account.name === 'string');
-}
 
 /**
  * What the person has said yes to, for one workspace: which sources may have its text sent to them. Kept on this
@@ -61,13 +49,12 @@ export class Consents {
 export function voicesService(o: {
   sources: () => Map<string, VoiceSource>;
   log: (m: string) => void;
-  keys?: PersonCredentials<KeptVoiceKey>;
+  /** Where the person's keys are kept (credentialed.ts: kept, removed and shared as every credential is, 0298). */
+  keys?: CredentialKeeper;
   /** What names this workspace, for what the person said yes to here: its first commit, else its folder. */
   workspace: () => Promise<string>;
-  /** Told when a key is kept or forgotten (to keep it in step on the person's other computers, 0206). */
-  keysChanged?: (source: string) => void;
 }): VoicesService {
-  const keys = o.keys ?? voiceKeys();
+  const keys = o.keys ?? plainAt('voices');
   const consents = new Consents(join(dirname(personFile()), 'voices'), o.workspace);
   const source = (id: string): VoiceSource => {
     const s = o.sources().get(id);
@@ -150,24 +137,6 @@ export function voicesService(o: {
           if (!here) startDownload(d, o.log);
         });
       }
-    },
-    async connect(id, credential) {
-      const s = source(id);
-      if (!s.credential || !s.connect) throw new HttpError(400, `${s.label} needs no key.`);
-      let account: { name: string };
-      try {
-        account = await s.connect(credential.trim());
-      } catch (e) {
-        throw new HttpError(422, (e as Error).message);
-      }
-      await keys.keep(s.id, { credential: credential.trim(), account: { name: account.name } });
-      o.keysChanged?.(s.id);
-      return account;
-    },
-    async disconnect(id) {
-      const s = source(id);
-      await keys.remove(s.id);
-      o.keysChanged?.(s.id);
     },
     async consent(id, yes) {
       const s = source(id);

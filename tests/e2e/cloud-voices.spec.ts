@@ -62,7 +62,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await fetch(`${host.url}/api/voices/key?source=acme`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=voices%2Facme`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
 });
 
@@ -104,16 +104,16 @@ test('a cloud voice: its key added under Components, then its text sent only onc
 
   // Settings › Components › Voices: what the service says it does with what it is sent; a key refused, then kept.
   await openComponents(page, 'voices', 'you');
-  await expect(page.getByTestId('component-voices:acme')).toContainText('Your key: not added.');
+  await expect(page.getByTestId('component-voices:acme')).toContainText('Not added yet.');
   await page.getByTestId('voices-settings:acme').click();
   const sub = page.getByTestId('subpanel-voices:acme');
-  await expect(sub.getByTestId('voices-privacy')).toHaveText('Acme Voices keeps what it is sent for thirty days.');
-  await sub.getByTestId('voices-key').fill('ak_bad');
-  await sub.getByTestId('voices-connect').click();
+  await expect(sub.getByTestId('credential-reach')).toContainText('Acme Voices keeps what it is sent for thirty days.');
+  await sub.getByTestId('credential-secret').fill('ak_bad');
+  await sub.getByTestId('credential-keep').click();
   await expect(sub).toContainText('Acme Voices did not accept your key.');
-  await sub.getByTestId('voices-key').fill('ak_good');
-  await sub.getByTestId('voices-connect').click();
-  await expect(sub.getByTestId('voices-account')).toHaveText('Added: Free plan.');
+  await sub.getByTestId('credential-secret').fill('ak_good');
+  await sub.getByTestId('credential-keep').click();
+  await expect(sub.getByTestId('credential-account')).toHaveText('Added: Free plan.');
   await expect(page.getByTestId('settings-window')).not.toContainText('ak_good');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();

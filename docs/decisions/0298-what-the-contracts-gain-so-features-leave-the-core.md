@@ -7,7 +7,7 @@
 > [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
 
 **Status: accepted; step 1 built; step 2's services in the page built, with the PDF links moved onto them (feature
-4.0), the Library's and the Devices' other APIs still the core's.** The owner, on the review: *"Let's start with the
+4.0), the Library's and the Devices' other APIs still the core's; step 3 built (run 3.0).** The owner, on the review: *"Let's start with the
 contract additions first"*, then *"start with the decision record and step A"*, then *"Do C, and follow up with the
 PDF-link move"*.
 
@@ -146,6 +146,31 @@ associated data), which today it is not. The online copy's sign-ins move to sync
 contract gets a credential*. What is not a credential (a library switched on, marks and writes allowed) is each
 feature's own Settings panel.
 
+### Built (run 3.0)
+
+- **The contract.** `CredentialDeclaration { label, placeholder?, help?, reach?, user?, travels?, perSite?, check }`,
+  `check({ secret, user?, site? }, { cacheDir, log }) → { credential, account }`, on `ReferenceSource.credential`,
+  `Device.credential`, `VoiceSource.credential?` and `Sync.credential?`. What each kind declared apart goes:
+  `ReferenceSource.connect` and `travels`, `Device.pairing`, `reach`, `pair` and `travels`, `VoiceSource.connect` and
+  `travels`, `VoiceCredential`, and `VoicesService.connect` and `disconnect` (a key is kept as every credential is).
+  A removal, so a new major: components built for run 2 are refused.
+- **The core.** `credentialed.ts` lists every component that asks (an *asker*: its kind, the folder it keeps in, its
+  declaration and a keeper) and names each credential `<folder>/<id>`, or `<folder>/<site>` for one by site; the files
+  are where they were (`references/zotero.json`, `devices/remarkable.json`, `voices/elevenlabs.json`,
+  `online/github.com.json`), so nothing is moved. A reference library's keeper keeps its switches beside the key, a
+  device's its writes and cache folder. `shared-credentials.ts` takes a name, never a kind; one family of routes
+  (`/api/credentials`: list, keep, remove, share) replaces the four (`/api/references/key` and `share`,
+  `/api/devices/pair` and `share`, `/api/voices` and its key, `/api/logins` and `share`). Sealing is `v2`, bound to the name; a `v1`
+  value is not opened, and the computer that holds the credential (not from the store) seals it again as `v2` the next
+  time it takes what is shared, so each person's shared credentials move over by themselves.
+- **The page.** One row (`CredentialRow.vue`) for every kind in Settings › Components, and under an online copy for its
+  site's token; one event (`CREDENTIALS_CHANGED`) for the three it replaces. The row in the components table says only
+  whose account it reaches (*Added: ana.*), no longer how many libraries are searched: that is the Library's.
+- **Left for step 2's rest.** The libraries switched on, edits and marks allowed, and a device's writes are still the
+  core's routes (`/api/references/library`, `edits`, `marks`, `update`; `/api/devices/writes`), shown below the
+  credential in its subpanel (`ReferencesSection`, `PairedDevicesSection`, now only these). They become the Library's
+  and the Devices' own settings with their services.
+
 ## Step 4: what a format says of itself
 
 Optional members, each a minor, each made with the move it serves:
@@ -172,4 +197,6 @@ references-zotero.
 - **Feature 4.0** (steps 1 and 2): `HostFeature.person?`, `PersonContext`, `PersonSession`; `ClientFeature.services`,
   `FeatureClientContext.service`, `FeatureServiceName`; `CoreHost.pdfLinks` and the `PdfLink…` types out (into
   `@kuraa/devices/contract`). `CoreHost.references` and `devices` out within 4.0 if before the next release.
-- Steps 3 to 5 say theirs as they are built.
+- **Run 3.0** (step 3): `CredentialDeclaration`, `CredentialAccount`, `CredentialContext`; `credential` on reference
+  sources, devices, voices and syncs; the per-kind credential members out (above).
+- Steps 4 and 5 say theirs as they are built.

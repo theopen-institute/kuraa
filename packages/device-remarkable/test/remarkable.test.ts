@@ -28,7 +28,7 @@ describe('reMarkable, as a device (0181)', () => {
   const opened: DeviceConnection[] = [];
   const open = async (): Promise<DeviceConnection> => {
     const d = device();
-    const { credential } = await d.pair('abcdefgh', ctx);
+    const { credential } = await d.credential.check({ secret: 'abcdefgh' }, ctx);
     const c = d.open(credential, ctx);
     opened.push(c);
     return c;
@@ -72,17 +72,17 @@ describe('reMarkable, as a device (0181)', () => {
 
   it('pairs with a one-time code, saying whose account it is, and refuses a code in words', async () => {
     const d = device();
-    await expect(d.pair('abc', ctx)).rejects.toThrow(/eight letters/);
-    await expect(d.pair('zzzzzzzz', ctx)).rejects.toThrow(/did not accept this code.*works once/);
-    const { credential, account } = await d.pair('ABCDEFGH', ctx);
+    await expect(d.credential.check({ secret: 'abc' }, ctx)).rejects.toThrow(/eight letters/);
+    await expect(d.credential.check({ secret: 'zzzzzzzz' }, ctx)).rejects.toThrow(/did not accept this code.*works once/);
+    const { credential, account } = await d.credential.check({ secret: 'ABCDEFGH' }, ctx);
     expect(credential.split('.')).toHaveLength(3);
     expect(account).toEqual({ name: 'ana@example.org' });
     // A code works once.
-    await expect(d.pair('abcdefgh', ctx)).rejects.toThrow(/did not accept/);
+    await expect(d.credential.check({ secret: 'abcdefgh' }, ctx)).rejects.toThrow(/did not accept/);
     // An account not on Connect is told what that may mean.
     cloud.account.level = 'free';
     cloud.codes.add('ijklmnop');
-    expect((await d.pair('ijklmnop', ctx)).account.limits).toMatch(/not on Connect/);
+    expect((await d.credential.check({ secret: 'ijklmnop' }, ctx)).account.limits).toMatch(/not on Connect/);
   });
 
   it('accepts a pairing made with rmapi-js 14: a device token is a device token', async () => {
@@ -163,7 +163,7 @@ describe('reMarkable, as a device (0181)', () => {
     expect(byName(listed)).toEqual([['Field Note', ORIGIN], ['Field Note (with comments)', ORIGIN], ['Field Note bare', null]]);
     const octx = { ...ctx, cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-rm-other-')) };
     cloud.codes.add('qrstuvwx');
-    const other = device().open((await device().pair('qrstuvwx', octx)).credential, octx);
+    const other = device().open((await device().credential.check({ secret: 'qrstuvwx' }, octx)).credential, octx);
     opened.push(other);
     expect(byName(await other.send!.sent())).toEqual(byName(listed));
   });
@@ -183,7 +183,7 @@ describe('reMarkable, as a device (0181)', () => {
     for (let i = 0; i < 5; i++) seeding.pdf(cloud.cloud.newItemId(), `Mine ${i}`, PDF);
     seeding.put();
     const d = device();
-    const { credential } = await d.pair('abcdefgh', ctx);
+    const { credential } = await d.credential.check({ secret: 'abcdefgh' }, ctx);
     const first = d.open(credential, ctx);
     opened.push(first);
     await first.send!.send(PDF, 'pdf', 'One', []);
@@ -212,7 +212,7 @@ describe('reMarkable, as a device (0181)', () => {
     try {
       const octx = { cacheDir: other, log: () => {}, pdfText };
       cloud.codes.add('qrstuvwx');
-      const fresh = device().open((await device().pair('qrstuvwx', octx)).credential, octx);
+      const fresh = device().open((await device().credential.check({ secret: 'qrstuvwx' }, octx)).credential, octx);
       opened.push(fresh);
       cloud.peak = 0;
       cloud.stallFile = '.metadata';
@@ -629,7 +629,7 @@ describe('reMarkable, as a device (0181)', () => {
 
   it('says in words when the cloud cannot be reached, and when a pairing is no longer accepted', async () => {
     const d = device();
-    const { credential } = await d.pair('abcdefgh', ctx);
+    const { credential } = await d.credential.check({ secret: 'abcdefgh' }, ctx);
     cloud.cloud.setOffline(true);
     const c = d.open(credential, ctx);
     opened.push(c);

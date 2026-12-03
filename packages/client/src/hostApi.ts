@@ -8,7 +8,7 @@ import type { LanguagePack } from '@kuraa/feature-kit/language';
 import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
-import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, VoiceKeysInfo, OnlineLogin, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
+import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceMatchInfo, CredentialsInfo, CredentialView, PairedDevicesInfo, ReferencesInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
 /**
@@ -188,14 +188,20 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  /**
+   * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the
+   * credential), and how it stands for sharing; with an address, the one by site for its site too (an online copy's).
+   */
+  credentials(url?: string) { return this.json<CredentialsInfo>(`/api/credentials${url ? `?url=${encodeURIComponent(url)}` : ''}`); }
+  /** What was entered, checked by its component and kept on this computer. */
+  keepCredential(name: string, secret: string, user?: string) { return this.json<CredentialView>('/api/credentials', { method: 'POST', body: JSON.stringify({ name, secret, ...(user ? { user } : {}) }) }); }
+  removeCredential(name: string) { return this.json<CredentialView>(`/api/credentials?name=${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */
+  shareCredential(name: string, change: { on?: boolean; allow?: boolean }) { return this.json<CredentialView>('/api/credentials/share', { method: 'POST', body: JSON.stringify({ name, ...change }) }); }
   /** Devices (0181): whose account each reaches here (never the pairing), and what each can be sent. */
   pairedDevices() { return this.json<PairedDevicesInfo>('/api/devices'); }
-  pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
-  /** A pairing on all your computers or not, or allowed to be (0206). */
-  shareDevice(device: string, change: { on?: boolean; allow?: boolean }) { return this.json<{ sharing: CredentialSharing }>('/api/devices/share', { method: 'POST', body: JSON.stringify({ device, ...change }) }); }
   /** A device's pages written from Kuraa, or not (0252). */
   setDeviceWrites(device: string, on: boolean) { return this.json<{ writes: boolean }>('/api/devices/writes', { method: 'POST', body: JSON.stringify({ device, on }) }); }
-  unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** What can be brought in from the devices paired here (0181, step 5). */
   deviceCaptures() { return this.json<{ captures: CaptureView[] }>(`${DEVICES}/captures`); }
@@ -235,20 +241,7 @@ export class HostApi {
   }
   /** Reference libraries (0177): the sources, whose key each has here (never the key), its libraries and which are on. */
   references() { return this.json<ReferencesInfo>('/api/references'); }
-  connectReferences(source: string, key: string) { return this.json<{ account: ReferenceAccountInfo }>('/api/references/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
-  /** A key on all your computers or not (0206). */
-  shareReferences(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/references/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
-  disconnectReferences(source: string) { return this.json<{ ok: boolean }>(`/api/references/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
   // ── Cloud voices (0254, step 4): your keys to them, kept by the host as references' are ──
-  voiceKeys() { return this.json<VoiceKeysInfo>('/api/voices'); }
-  /** Your token for an online copy's site (0285): whether one is kept (never the token), and its sharing. */
-  login(url: string) { return this.json<OnlineLogin>(`/api/logins?url=${encodeURIComponent(url)}`); }
-  keepLogin(url: string, token: string, user?: string) { return this.json<OnlineLogin>('/api/logins', { method: 'POST', body: JSON.stringify({ url, token, ...(user ? { user } : {}) }) }); }
-  removeLogin(url: string) { return this.json<OnlineLogin>(`/api/logins?url=${encodeURIComponent(url)}`, { method: 'DELETE' }); }
-  shareLogin(url: string, on: boolean) { return this.json<OnlineLogin>('/api/logins/share', { method: 'POST', body: JSON.stringify({ url, on }) }); }
-  connectVoices(source: string, key: string) { return this.json<{ account: { name: string } }>('/api/voices/key', { method: 'POST', body: JSON.stringify({ source, key }) }); }
-  shareVoices(source: string, on: boolean) { return this.json<{ sharing: CredentialSharing }>('/api/voices/share', { method: 'POST', body: JSON.stringify({ source, on }) }); }
-  disconnectVoices(source: string) { return this.json<{ ok: boolean }>(`/api/voices/key?source=${encodeURIComponent(source)}`, { method: 'DELETE' }); }
   /** A library your key reaches switched on (searched when you type @) or off. */
   setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
   /** Whether a library's notes may be edited in place from Kuraa (0191). */

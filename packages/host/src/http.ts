@@ -25,8 +25,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { referenceRoutes } from './reference-routes.js';
-import { voiceRoutes } from './voice-routes.js';
-import { onlineRoutes } from './online-routes.js';
+import { credentialRoutes } from './credential-routes.js';
 import { keepSealKey } from './sealing.js';
 import { deviceRoutes } from './device-routes.js';
 import { personRoute } from './person-parts.js';
@@ -1223,7 +1222,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...voiceRoutes, ...onlineRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...writingRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {

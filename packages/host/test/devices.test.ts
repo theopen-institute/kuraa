@@ -39,12 +39,14 @@ function testDevice(): Device {
   return {
     id: 'tablet',
     label: 'Tablet',
-    pairing: { label: 'One-time code' },
-    reach: 'Pairing lets Kuraa change everything on the tablet.',
-    async pair(secret, ctx) {
-      cacheSeen = ctx.cacheDir;
-      if (secret !== CODE) throw new Error('Tablet did not accept this code.');
-      return { credential: TOKEN, account: { name: 'ana@example.org', limits: 'Kept for a month.' } };
+    credential: {
+      label: 'One-time code',
+      reach: 'Pairing lets Kuraa change everything on the tablet.',
+      async check({ secret }, ctx) {
+        cacheSeen = ctx.cacheDir;
+        if (secret !== CODE) throw new Error('Tablet did not accept this code.');
+        return { credential: TOKEN, account: { name: 'ana@example.org', limits: 'Kept for a month.' } };
+      },
     },
     open(credential, ctx: DeviceContext) {
       if (credential !== TOKEN) throw new Error('not paired');
@@ -176,7 +178,7 @@ describe('devices on a host', () => {
   });
 
   afterEach(async () => {
-    await api('/api/devices/pair?device=tablet', { method: 'DELETE' }).catch(() => undefined);
+    await api('/api/credentials?name=devices%2Ftablet', { method: 'DELETE' }).catch(() => undefined);
     await running?.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
   });
@@ -185,9 +187,12 @@ describe('devices on a host', () => {
     await start();
     const before = await (await api('/api/devices')).json() as Listed;
     expect(before.canPair).toBe(true);
-    expect(before.devices).toEqual([expect.objectContaining({ id: 'tablet', account: null, send: null, reach: expect.stringContaining('everything') })]);
-    expect((await post('/api/devices/pair', { device: 'tablet', code: 'wrong' })).status).toBe(422);
-    const r = await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    expect(before.devices).toEqual([expect.objectContaining({ id: 'tablet', account: null, send: null })]);
+    // What a pairing reaches, said before it is made (0298: by the credential the device declares).
+    const credentials = (await (await api('/api/credentials')).json()) as { credentials: { name: string; credential: { reach: string } }[] };
+    expect(credentials.credentials.find((c) => c.name === 'devices/tablet')!.credential.reach).toContain('everything');
+    expect((await post('/api/credentials', { name: 'devices/tablet', secret: 'wrong' })).status).toBe(422);
+    const r = await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     expect(r.status).toBe(200);
     const after = await (await api('/api/devices')).json() as Listed;
     expect(after.devices[0]!.account).toEqual({ name: 'ana@example.org', limits: 'Kept for a month.' });
@@ -201,7 +206,7 @@ describe('devices on a host', () => {
     expect(git(dir, 'log', '-p', '--all')).not.toContain(TOKEN);
     expect(git(dir, 'status', '--porcelain')).toBe('');
 
-    expect((await api('/api/devices/pair?device=tablet', { method: 'DELETE' })).status).toBe(200);
+    expect((await api('/api/credentials?name=devices%2Ftablet', { method: 'DELETE' })).status).toBe(200);
     expect(existsSync(file)).toBe(false);
     expect(existsSync(cacheSeen!)).toBe(false);
   }, 30_000);
@@ -209,13 +214,13 @@ describe('devices on a host', () => {
   it('pairs and sends nothing on a host open to the network', async () => {
     await start({ managePerson: false });
     expect(((await (await api('/api/devices')).json()) as Listed).canPair).toBe(false);
-    expect((await post('/api/devices/pair', { device: 'tablet', code: CODE })).status).toBe(404);
+    expect((await post('/api/credentials', { name: 'devices/tablet', secret: CODE })).status).toBe(404);
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(404);
   }, 30_000);
 
   it('sends the latest PDF, named by its title and when, saying in it where it came from, and writes nothing to the workspace', async () => {
     await start();
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     // Nothing rendered yet.
     const early = await post('/api/devices/send', { device: 'tablet', path: 'paper.md' });
     expect(early.status).toBe(422);
@@ -247,7 +252,7 @@ describe('devices on a host', () => {
 
   it('reads the marks made on what was sent of a document, each placed in its text now, and writes nothing', async () => {
     await start();
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: A Field Note\n---\n\nAfter the "flood", the *first* thing.\n');
     git(dir, 'commit', '-qam', 'Words');
     expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
@@ -292,7 +297,7 @@ describe('devices on a host', () => {
     try {
       // Not paired: nothing to hear. Paired: one subscription for both.
       expect(subscriptions).toBe(0);
-      await post('/api/devices/pair', { device: 'tablet', code: CODE });
+      await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
       await expect.poll(() => subscriptions).toBe(1);
       expect(HEARING.size).toBe(1);
 
@@ -324,9 +329,9 @@ describe('devices on a host', () => {
     await start();
     type Overview = { devices: { id: string; account: string | null; browse: boolean; sent: { id: string; name: string; path: string; highlights: number; drawings: number; notKept: number }[]; notebooks: { name: string }[] | null; problems: string[] }[] };
     // Not paired (a test before may have left its pairing, closing its host first): the device by its name alone.
-    await api('/api/devices/pair?device=tablet', { method: 'DELETE' });
+    await api('/api/credentials?name=devices%2Ftablet', { method: 'DELETE' });
     expect(((await (await api('/api/devices/overview')).json()) as Overview).devices).toEqual([{ id: 'tablet', label: 'Tablet', account: null, browse: false, sent: [], notebooks: null, problems: [] }]);
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
     for (let i = 0; i < 100; i++) {
       const info = await (await api('/api/renders?path=paper.md')).json() as { renders: { format: string; state: string }[] };
@@ -354,7 +359,7 @@ describe('devices on a host', () => {
   it('lists a device’s whole library, and gives one document read now: a PDF or an EPUB as it is, a notebook as pages', async () => {
     await start();
     expect((await api('/api/devices/library?device=tablet')).status).toBe(422);
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     const listed = await (await api('/api/devices/library?device=tablet')).json() as { own: string; entries: { id: string; parent: string }[] };
     expect(listed.own).toBe('kuraa');
     expect(listed.entries.map((e) => e.id)).toEqual(['kuraa', 'books', 'lib-pdf', 'lib-nb', 'lib-epub']);
@@ -379,7 +384,7 @@ describe('devices on a host', () => {
   it('brings a notebook in as a new document, its drawings in its own folder, in one commit, credited', async () => {
     await start();
     expect((await api('/api/devices/captures')).status).toBe(200);
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     const listed = await (await api('/api/devices/captures')).json() as { captures: { id: string; name: string; device: { label: string } }[] };
     expect(listed.captures).toEqual([{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [], device: { id: 'tablet', label: 'Tablet' } }]);
     const by = { name: 'Ana Lima', email: 'ana@example.org' };
@@ -404,7 +409,7 @@ describe('devices on a host', () => {
 
   it('links a notebook (0191): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
     await start();
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     const by = { name: 'Ana Lima', email: 'ana@example.org' };
     const doc = () => readFileSync(join(dir, 'field-notebook.md'), 'utf8');
     type View = { path: string; field: string; source: string; what: string; name: string | null; both: boolean; by: { name: string; you: boolean } | null; keptHere: boolean; state: string; why?: string[] };
@@ -462,7 +467,7 @@ describe('devices on a host', () => {
 
   it('brings in and links a notebook anywhere on a device that finds one (0233), kept in step wherever it is, until gone', async () => {
     await start();
-    await post('/api/devices/pair', { device: 'tablet', code: CODE });
+    await post('/api/credentials', { name: 'devices/tablet', secret: CODE });
     const by = { name: 'Ana Lima', email: 'ana@example.org' };
     type View = { state: string; why?: string[] };
     const link = async (path: string) => ((await (await api(`/api/outside-links?path=${path}`)).json()) as { link: View | null }).link;

@@ -31,11 +31,15 @@ const device: Device = {
   id: 'tablet',
   label: 'Tablet',
   description: 'A tablet of the test’s own.',
-  pairing: { label: 'One-time code', placeholder: 'abcdefgh', help: 'Any code the test knows.' },
-  reach: 'Pairing lets Kuraa read and change everything on your tablet. Kuraa only adds documents to a folder named Kuraa.',
-  async pair(secret) {
-    if (secret !== CODE) throw new Error('Tablet did not accept this code.');
-    return { credential: 'tablet-pairing', account: { name: 'ana@example.org' } };
+  credential: {
+    label: 'One-time code',
+    placeholder: 'abcdefgh',
+    help: 'Any code the test knows.',
+    reach: 'Pairing lets Kuraa read and change everything on your tablet. Kuraa only adds documents to a folder named Kuraa.',
+    async check({ secret }) {
+      if (secret !== CODE) throw new Error('Tablet did not accept this code.');
+      return { credential: 'tablet-pairing', account: { name: 'ana@example.org' } };
+    },
   },
   open() {
     return {
@@ -78,10 +82,12 @@ const FIELD: ReferenceItem = {
 const source: ReferenceSource = {
   id: 'refs',
   label: 'Refs',
-  credential: { label: 'API key' },
-  async connect(credential) {
-    if (credential !== KEY) throw new Error('Refs did not accept this key.');
-    return { name: 'ana', libraries: [{ id: 'lib/1', name: 'My Library', read: true, notes: true, write: true }] };
+  credential: {
+    label: 'API key',
+    async check({ secret }) {
+      if (secret !== KEY) throw new Error('Refs did not accept this key.');
+      return { credential: secret, account: { name: 'ana', libraries: [{ id: 'lib/1', name: 'My Library', read: true, notes: true, write: true }] } };
+    },
   },
   open() {
     let updated: string | null = null;
@@ -148,16 +154,16 @@ test.afterAll(async () => {
   for (const l of ((await (await fetch(`${host.url}/api/features/devices/pdf-links`, { headers: auth })).json()) as { links: { id: string }[] }).links) {
     await fetch(`${host.url}/api/features/devices/pdf-links/unlink`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ body: { id: l.id } }) }).catch(() => undefined);
   }
-  await fetch(`${host.url}/api/references/key?source=refs`, { method: 'DELETE', headers: auth }).catch(() => undefined);
-  await fetch(`${host.url}/api/devices/pair?device=tablet`, { method: 'DELETE', headers: auth }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=references%2Frefs`, { method: 'DELETE', headers: auth }).catch(() => undefined);
+  await fetch(`${host.url}/api/credentials?name=devices%2Ftablet`, { method: 'DELETE', headers: auth }).catch(() => undefined);
   await host?.close();
 });
 
 test('a library’s PDF sent to a tablet from its item’s page, what is marked there written back, and the link seen and changed from the Devices view', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const call = (path: string, body: object) => fetch(`${host.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  await call('/api/references/key', { source: 'refs', key: KEY });
-  await call('/api/devices/pair', { device: 'tablet', code: CODE });
+  await call('/api/credentials', { name: 'references/refs', secret: KEY });
+  await call('/api/credentials', { name: 'devices/tablet', secret: CODE });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
 
   // Writing marks to the library: off until the person says so, in its settings.

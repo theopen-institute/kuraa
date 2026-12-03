@@ -23,7 +23,7 @@
 import { dirname, join } from 'node:path';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { CslItem, ReferenceAccount, ReferenceLibrary, ReferenceLibraryInfo, ReferenceSource } from '@kuraa/run-kit';
-import { PersonCredentials } from './credentials.js';
+import { PersonCredentials, type CredentialKeeper } from './credentials.js';
 import { personFile } from './peers/person.js';
 
 /** The bibliography entries cited from a library go into (0195: the workspace's own, read with every document). */
@@ -65,17 +65,30 @@ export class PersonReferences {
     return this.store.read(source);
   }
 
-  /** Check a credential with its source and keep it: who it is and what it reaches. */
-  async connect(source: ReferenceSource, credential: string): Promise<ReferenceAccount> {
-    const account = await source.connect(credential.trim(), { cacheDir: await this.store.cacheDir(source.id), log: this.log });
-    // A key replaced keeps what was switched off, of the libraries it still reaches.
-    const was = await this.credential(source.id);
-    const off = (was?.off ?? []).filter((id) => account.libraries.some((l) => l.id === id));
-    const edits = (was?.edits ?? []).filter((id) => account.libraries.some((l) => l.id === id));
-    const marks = (was?.marks ?? []).filter((id) => account.libraries.some((l) => l.id === id));
-    await this.forget(source.id);
-    await this.keep(source.id, { credential: credential.trim(), account, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}), ...(marks.length ? { marks } : {}) });
-    return account;
+  /**
+   * A credential kept for the source (0298): as its source checked it here, or as taken from your settings' store
+   * (`fromStore`: 0206, sealed there by another computer of yours, so that it is forgotten here when it is taken out
+   * there). Which libraries are switched off, editable and written to stay as they were, of those it still reaches.
+   */
+  async keepChecked(source: string, checked: { credential: string; account: ReferenceAccount }, o: { fromStore?: boolean } = {}): Promise<void> {
+    const { account } = checked;
+    if (!account || !Array.isArray(account.libraries)) throw new Error('What the source said of the key is not an account with libraries.');
+    const was = await this.credential(source);
+    const still = (ids: string[] | undefined) => (ids ?? []).filter((id) => account.libraries.some((l) => l.id === id));
+    const [off, edits, marks] = [still(was?.off), still(was?.edits), still(was?.marks)];
+    await this.forget(source);
+    await this.keep(source, { credential: checked.credential.trim(), account, ...(o.fromStore ? { fromStore: true } : {}), ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}), ...(marks.length ? { marks } : {}) });
+  }
+
+  /** Where the source's credential is kept, as the core keeps every credential (credentialed.ts). */
+  keeper(_source: ReferenceSource): CredentialKeeper {
+    return {
+      read: (id) => this.credential(id),
+      keep: (id, c, o) => this.keepChecked(id, c as { credential: string; account: ReferenceAccount }, o),
+      remove: (id) => this.disconnect(id),
+      ids: () => this.store.ids(),
+      cacheDir: (id) => this.store.cacheDir(id),
+    };
   }
 
   private keep(source: string, k: Kept): Promise<void> {
@@ -131,21 +144,6 @@ export class PersonReferences {
     if (on) marks.add(library);
     else marks.delete(library);
     await this.keep(source, { credential: k.credential, account: k.account, ...(k.fromStore ? { fromStore: true } : {}), ...(k.off?.length ? { off: k.off } : {}), ...(k.edits?.length ? { edits: k.edits } : {}), ...(marks.size ? { marks: [...marks] } : {}) });
-  }
-
-  /**
-   * A credential taken from your settings' store (0206), sealed there by another computer of yours: kept as if it had
-   * been given here (which libraries are switched off and editable here staying as they were), marked as the store's,
-   * so that it is forgotten here when it is taken out there. Nothing is asked of the source: the computer that sealed
-   * it checked it.
-   */
-  async adopt(source: string, travelled: { credential: string; account: ReferenceAccount }): Promise<void> {
-    const was = await this.credential(source);
-    const off = (was?.off ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
-    const edits = (was?.edits ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
-    const marks = (was?.marks ?? []).filter((id) => travelled.account.libraries.some((l) => l.id === id));
-    await this.forget(source);
-    await this.keep(source, { credential: travelled.credential, account: travelled.account, fromStore: true, ...(off.length ? { off } : {}), ...(edits.length ? { edits } : {}), ...(marks.length ? { marks } : {}) });
   }
 
   /** The credential removed from this computer, with the copies kept with it. */

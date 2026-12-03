@@ -10,15 +10,14 @@
 // and linked) is the Devices feature's (0196, step 10: @kuraa/devices), given them
 // as the core's `devices` service (devices-service.ts).
 //
+// The pairing itself is kept, removed and shared as every credential is (credential-routes.ts, 0298).
+//
 //   GET    /api/devices          the devices, whose account each reaches (never the pairing), and what each can do
-//   POST   /api/devices/pair     { device, code }: paired, and kept on this computer
-//   DELETE /api/devices/pair     ?device=: the pairing removed, with what the component remembered
 //   POST   /api/devices/writes   { device, on }: its pages may be written from Kuraa (0252), or not
 import type { Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { z } from 'zod';
 import { body, given } from './input.js';
-import { keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { personDevices } from './devices.js';
@@ -50,41 +49,14 @@ export const deviceRoutes: Route[] = [
         id: d.id,
         label: d.label,
         description: d.description ?? '',
-        pairing: d.pairing,
-        reach: d.reach,
         account: k ? { name: k.account.name, ...(k.account.limits ? { limits: k.account.limits } : {}) } : null,
         // What it can do, once paired: the formats it may be sent.
         send: c?.send ? { formats: c.send.formats } : null,
-        // Whether its pairing is on all your computers, and may be (0206).
-        sharing: manage ? await sharingOf(host, 'devices', d.id) : null,
         // Whether its pages may be written from Kuraa (0252), where they can be: null where the device cannot.
         writes: c?.pages?.edit ? await devices(host).writes(d.id) : null,
       };
     }));
     send(res, 200, { canPair: manage, devices: list });
-  }),
-
-  route('POST', '/api/devices/pair', async ({ host, req, res }) => {
-    personal(host);
-    const b = await readChecked(req, body({ device: given('device'), code: given('code') }));
-    const device = deviceOf(host, b.device);
-    try {
-      const account = await devices(host).pair(device, b.code);
-      // On all your computers: the new pairing goes to them too (0206).
-      await keptChanged(host, 'devices', device.id).catch((e: Error) => host.log(`${device.label}: not shared again: ${e.message}`));
-      send(res, 200, { account });
-    } catch (e) {
-      throw new HttpError(422, (e as Error).message);
-    }
-  }),
-
-  route('DELETE', '/api/devices/pair', async ({ host, res, q }) => {
-    personal(host);
-    const device = deviceOf(host, q.get('device'));
-    await devices(host).unpair(device.id);
-    // Removed here: off your other computers too, where it was on them (0206).
-    await keptChanged(host, 'devices', device.id).catch((e: Error) => host.log(`${device.label}: not taken off your other computers: ${e.message}`));
-    send(res, 200, { ok: true });
   }),
 
   // Its pages written from Kuraa, or not (0252): the person's switch, kept with the pairing here.
@@ -98,16 +70,6 @@ export const deviceRoutes: Route[] = [
       throw new HttpError(422, (e as Error).message);
     }
     send(res, 200, { writes: b.on });
-  }),
-
-  // A pairing put on all your computers, or taken off them (0206); where its device asks first, allowed or not.
-  route('POST', '/api/devices/share', async ({ host, req, res }) => {
-    personal(host);
-    const b = await readChecked(req, body({ device: given('device'), on: z.boolean({ error: '“on” is true or false' }).optional(), allow: z.boolean({ error: '“allow” is true or false' }).optional() }));
-    const device = deviceOf(host, b.device);
-    if (b.allow !== undefined) await setAllowed(host, 'devices', device.id, b.allow);
-    if (b.on !== undefined) await setShared(host, 'devices', device.id, b.on);
-    send(res, 200, { sharing: await sharingOf(host, 'devices', device.id) });
   }),
 
 ];

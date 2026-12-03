@@ -60,10 +60,11 @@ export function cloudVoices(provider: CloudProvider, o: { fetchImpl?: typeof fet
     version: 'cloud',
     sendsTo: provider.label,
     privacy: provider.privacy,
-    credential: provider.key,
-    ...(provider.travels !== undefined ? { travels: provider.travels } : {}),
-    async connect(credential) {
-      return { name: await provider.account(http(provider.label, o), credential.trim()) };
+    credential: {
+      ...provider.key,
+      reach: `Reading with ${provider.label} sends the passages read to ${provider.label}, from a workspace only once you say yes there. ${provider.privacy}`,
+      ...(provider.travels !== undefined ? { travels: provider.travels } : {}),
+      check: async ({ secret }) => ({ credential: secret.trim(), account: { name: await provider.account(http(provider.label, o), secret.trim()) } }),
     },
     voices(v) {
       if (!v?.credential) return [];

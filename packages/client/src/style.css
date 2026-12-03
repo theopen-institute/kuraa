@@ -268,7 +268,9 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
   border-bottom: 1px solid var(--border); background: var(--surface);
 }
 .toolbar-spacer { flex: 1; }
-.editor-scroll { flex: 1; overflow: auto; cursor: text; position: relative; }
+/* The scroll bar's room always kept (scrollbar-gutter), so a bar that takes room (a mouse attached, or macOS set to show
+   them always) never narrows the text, and every line wrapped again, as the document grows past the pane while typing. */
+.editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; }
 /* What features put beside the text (0082): marks in the margin at their lines, and actions beside a selection. */
 .feature-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); cursor: pointer; text-align: center; border-radius: var(--r-4); }
 .feature-mark:hover, .feature-mark:focus-visible { background: var(--accent-soft); }
@@ -458,7 +460,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
    its line numbers aside; Markdown's own characters dimmed, a web address too; code in the code face. The markers that
    begin a line (#, -, 1., >) hung in the margin: taken out of the line (absolute, where it would have begun) and moved
    left by their own width, so the text after them starts at the column's edge. */
-.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; }
+.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
 .source-view .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
 .source-view .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
 .source-view .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
@@ -1295,7 +1297,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .editor-compact .prose { font-size: 14px; line-height: 1.5; }
 .editor-compact .prose > :first-child, .editor-compact .prose > .doc-title-block + * { margin-top: 0; }
 .editor-compact .doc-title-block { display: none; }
-.folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; }
+.folder-view-pane > .folder-view { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 /* A file shown as it is (0198: a PDF), by its format's view: the whole pane, the view scrolling itself. */
 .shown-file-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .shown-file-pane > .shown-file { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }

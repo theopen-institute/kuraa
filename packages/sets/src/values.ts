@@ -222,6 +222,42 @@ export function filtered(items: readonly SetItem[], filters: readonly Filter[], 
   return items.filter((i) => filters.every((f) => holds(i, f, properties, titleOf)));
 }
 
+/**
+ * The fields a new document of a set is given so that it is shown where it was added (0278): for each condition on
+ * one of the set's properties that names a value it holds for (`checked`, `unchecked`, `is`, `contains`, `le`, `ge`),
+ * that value, where the document would not already hold to it by default (a default is never written). A condition
+ * that names no one value (`is-not`, `lt`, `empty`…), or is on the title or the text, or on a column from history,
+ * is left as it is: the document may not be shown until someone sets what it asks for.
+ */
+export function fieldsFor(filters: readonly Filter[], properties: readonly Property[], title = ''): Record<string, Value> {
+  const fields: Record<string, Value> = {};
+  const item = (): SetItem => ({ path: '', title, fields, body: '' });
+  const titleOf = () => title;
+  for (const f of filters) {
+    const p = properties.find((x) => x.key === f.key);
+    if (!p || isInnate(p.key) || holds(item(), f, properties, titleOf)) continue;
+    let value: Value = null;
+    if (f.op === 'checked' || f.op === 'unchecked') value = f.op === 'checked';
+    else if (f.op === 'is' || f.op === 'le' || f.op === 'ge') value = coerce(f.value, p.type);
+    else if (f.op === 'contains') {
+      const want = coerce(f.value, p.type);
+      // A tag added to those it has (its default's too, which writing the field would otherwise take away).
+      const had = valueOf(item(), p).value;
+      value = p.type === 'tags' && Array.isArray(want) ? [...new Set([...(Array.isArray(had) ? had : []), ...want])] : want;
+    }
+    if (isEmpty(value)) continue;
+    const held = filters.filter((g) => g !== f && holds(item(), g, properties, titleOf));
+    const was = fields[p.key];
+    fields[p.key] = value;
+    // Only what makes it hold and undoes none that held: of two conditions at odds, the first is kept.
+    if (!holds(item(), f, properties, titleOf) || !held.every((g) => holds(item(), g, properties, titleOf))) {
+      if (was === undefined) delete fields[p.key];
+      else fields[p.key] = was;
+    }
+  }
+  return fields;
+}
+
 /** In a sort's order (those without a value last, whichever way), else as they came (the folder's order). */
 export function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
   if (!sort) return [...items];

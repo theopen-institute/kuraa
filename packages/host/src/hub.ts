@@ -1602,11 +1602,23 @@ export class Hub {
   }
 
   /** Pass a request to a workspace's host, as if it had come to it. */
-  private proxy(req: IncomingMessage, res: ServerResponse, id: string, path: string): void {
+  private proxy(req: IncomingMessage, res: ServerResponse, id: string, path: string, held?: Buffer): void {
     const h = this.hosts.get(id);
-    // Still opening (0103): passed on once the workspace has opened, or told why it could not.
+    // Still opening (0103): passed on once the workspace has opened, or told why it could not. Its body read meanwhile
+    // and passed on whole: under Bare (a phone's host, 0275) a request no one reads is let go of, and one piped once it
+    // has ended never ends the request it is piped into.
     const opening = this.opening.get(id);
-    if (!h && opening) return void opening.then(() => this.proxy(req, res, id, path));
+    if (!h && opening) {
+      const parts: Buffer[] = [];
+      req.on('data', (b: Buffer) => parts.push(b));
+      const body = new Promise<Buffer>((done) => {
+        req.once('end', () => done(Buffer.concat(parts)));
+        req.once('close', () => done(Buffer.concat(parts)));
+      });
+      return void Promise.all([opening, body]).then(([, b]) => {
+        if (!res.destroyed) this.proxy(req, res, id, path, b);
+      });
+    }
     if (!h) return send(res, this.entries.some((e) => e.id === id) ? 503 : 404, { error: this.errors.get(id) ?? `No workspace ${id}` });
     const target = new URL(h.url);
     const out = request({ host: target.hostname, port: target.port, method: req.method, path, headers: req.headers }, (answer) => {
@@ -1627,7 +1639,8 @@ export class Hub {
       if (!res.writableFinished) out.destroy();
     });
     req.on('aborted', () => out.destroy());
-    req.pipe(out);
+    if (held) out.end(held);
+    else req.pipe(out);
   }
 
   /** WebSockets (a workspace's rooms): the upgrade request, rewritten, then the bytes both ways. */
@@ -1652,7 +1665,10 @@ export class Hub {
     const target = new URL(h.url);
     const upstream = connect(Number(target.port), target.hostname, () => {
       const lines = [`${req.method} ${w[2]}${url.search} HTTP/${req.httpVersion}`];
-      for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+      // As sent, where Node keeps them (rawHeaders); under Bare (a phone's host, 0275), whose requests have no
+      // rawHeaders, from its headers, each value of a repeated one on a line of its own.
+      if (req.rawHeaders) for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+      else for (const [k, v] of Object.entries(req.headers)) for (const one of [v ?? []].flat()) lines.push(`${k}: ${one}`);
       upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
       if (head.length) upstream.write(head);
       upstream.pipe(socket);

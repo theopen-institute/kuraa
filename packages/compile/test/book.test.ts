@@ -19,8 +19,8 @@ describe('a folder’s book', () => {
     { path: 'elsewhere.md', title: 'Elsewhere', book: true },
   ];
 
-  it('is in the tree’s order: by name (folders first, then titles), or as arranged', () => {
-    expect(documentsInOrder('novel', entries, new Map(), [])).toEqual(['novel/coast/beach.Rmd', 'novel/coast/cliffs.md', 'novel/research/sources.md', 'novel/a.md', 'novel/b.md', 'novel/notes.md']);
+  it('is in the tree’s order: by name (folders first, then the untitled, then titles: 0270), or as arranged', () => {
+    expect(documentsInOrder('novel', entries, new Map(), [])).toEqual(['novel/coast/beach.Rmd', 'novel/coast/cliffs.md', 'novel/research/sources.md', 'novel/notes.md', 'novel/a.md', 'novel/b.md']);
     const orders = new Map([['novel', ['b.md', 'coast', 'a.md']], ['novel/coast', ['cliffs.md']]]);
     expect(documentsInOrder('novel', entries, orders, [])).toEqual(['novel/b.md', 'novel/coast/cliffs.md', 'novel/coast/beach.Rmd', 'novel/a.md', 'novel/research/sources.md', 'novel/notes.md']);
   });

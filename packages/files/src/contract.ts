@@ -4,6 +4,7 @@
 // them (0093), for a corkboard, a set's list, a book. A component imports
 // another only through its /contract.
 import { extensionPoint } from '@kuraa/feature-kit';
+import { createdAt, untitledName } from '@kuraa/kernel';
 import { FILE_DRAG, type NavigationFile } from '@kuraa/feature-kit/client';
 
 type TreeFile = NavigationFile;
@@ -17,12 +18,30 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
  */
 export const DRAGGED = FILE_DRAG;
 
-/** What the sidebar shows for a file: a document's title, or its filename (a document without a title, or not a document). */
-export const shownName = (f: { path: string; title?: string | null }): string => f.title || nameOf(f.path);
+/** A document with no title yet (not a file that is not a document, which has none to give). */
+const untitled = (f: { title?: string | null }) => f.title === null || f.title === '';
 
-/** Files in the order people read them: by title (or filename), numbers in order, ignoring case; then by path. */
-export const byShownName = (a: { path: string; title?: string | null }, b: { path: string; title?: string | null }): number =>
-  shownName(a).localeCompare(shownName(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+/**
+ * What the sidebar shows for a file: a document's title; for one without a title yet, when it was made, where its
+ * name says so (0270: one New file made), else its filename; and a file that is not a document, its filename.
+ */
+export const shownName = (f: { path: string; title?: string | null }): string =>
+  f.title || (untitled(f) && untitledName(f.path)) || nameOf(f.path);
+
+/**
+ * Files in the order people read them: documents without a title first (0270), the newest made first; then by title
+ * (or filename), numbers in order, ignoring case; then by path.
+ */
+export const byShownName = (a: { path: string; title?: string | null }, b: { path: string; title?: string | null }): number => {
+  const ua = untitled(a);
+  if (ua !== untitled(b)) return ua ? -1 : 1;
+  if (ua) {
+    const ta = createdAt(a.path)?.getTime() ?? -Infinity;
+    const tb = createdAt(b.path)?.getTime() ?? -Infinity;
+    if (ta !== tb) return tb > ta ? 1 : -1;
+  }
+  return shownName(a).localeCompare(shownName(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+};
 
 /**
  * What is in a folder in the order shown (0093): where it has an order (the

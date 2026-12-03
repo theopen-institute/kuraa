@@ -1,6 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
-import { buildTree, choose, nudgeName, placeName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+import { createdAt, createdStamp, spokenDate } from '@kuraa/kernel';
+import { buildTree, choose, nudgeName, placeName, shownName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+
+describe('documents without a title (0270)', () => {
+  const doc = (path: string, title: string | null = null): TreeFile => ({ path, type: 'pandoc-markdown', title });
+  const names = (files: TreeFile[]) => buildTree(files).children.map((c) => c.file?.path);
+
+  it('come first, the newest made first, those whose name says nothing of when after them', () => {
+    const files = [doc('alpha.md', 'Alpha'), doc('untitled-ab12c.md'), doc('untitled-20261203t0900z-aaaaa.md'), { path: 'aaa.bin', type: null }, doc('untitled-20261203t1623z-bbbbb.md'), doc('zeta.md', 'Zeta')];
+    expect(names(files)).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'untitled-ab12c.md', 'aaa.bin', 'alpha.md', 'zeta.md']);
+  });
+
+  it('are shown by when they were made, where their name says so; else by their filename', () => {
+    const at = new Date(Date.UTC(2026, 11, 3, 16, 23));
+    expect(shownName(doc('notes/untitled-20261203t1623z-bbbbb.md'))).toBe(spokenDate(at));
+    expect(shownName(doc('untitled-ab12c.md'))).toBe('untitled-ab12c.md');
+    expect(shownName(doc('untitled-20261203t1623z-bbbbb.md', 'Harbour'))).toBe('Harbour');
+    expect(shownName({ path: 'untitled-20261203t1623z-bbbbb.png' })).toBe('untitled-20261203t1623z-bbbbb.png');
+  });
+});
+
+describe('when a new document was made, in its name (0270)', () => {
+  it('is stamped in UTC to the minute and read back', () => {
+    const at = new Date(Date.UTC(2026, 5, 23, 16, 23, 45));
+    expect(createdStamp(at)).toBe('20260623t1623z');
+    expect(createdAt(`notes/untitled-${createdStamp(at)}-ab12c.md`)?.toISOString()).toBe('2026-06-23T16:23:00.000Z');
+    expect(createdAt(`untitled-${createdStamp(at)}-ab12c-2.md`)?.toISOString()).toBe('2026-06-23T16:23:00.000Z');
+    expect(createdAt('untitled-ab12c.md')).toBeNull();
+    expect(createdAt('untitled-20261340t1623z-ab12c.md')).toBeNull();
+    expect(createdAt('harbour-20260623t1623z-ab12c.md')).toBeNull();
+  });
+
+  it('is said in words, in local time', () => {
+    expect(spokenDate(new Date(2026, 5, 23, 16, 23))).toBe('Tuesday, June 23rd, 2026, 4:23pm');
+    expect(spokenDate(new Date(2026, 0, 1, 0, 5))).toBe('Thursday, January 1st, 2026, 12:05am');
+    expect(spokenDate(new Date(2026, 1, 12, 12, 0))).toBe('Thursday, February 12th, 2026, 12:00pm');
+    expect(spokenDate(new Date(2026, 2, 22, 9, 30))).toBe('Sunday, March 22nd, 2026, 9:30am');
+  });
+});
 
 describe('rows chosen together (0150)', () => {
   const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];

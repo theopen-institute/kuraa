@@ -83,3 +83,43 @@ export function folderName(title: string, taken: Iterable<string> = []): string 
   for (let n = 2; used.has(name.toLowerCase()); n++) name = `${s} ${n}`;
   return name;
 }
+
+/**
+ * When a new document was made, in the name New file gives it until it has a title (0270):
+ * `untitled-20261203t1623z-ab12c.md`, the moment in UTC, to the minute (ISO 8601's basic form, lowercase, as
+ * filenames are). Read back on every device the file reaches, and gone with the name once the title names the file.
+ */
+export function createdStamp(at: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${at.getUTCFullYear()}${two(at.getUTCMonth() + 1)}${two(at.getUTCDate())}t${two(at.getUTCHours())}${two(at.getUTCMinutes())}z`;
+}
+
+const STAMPED = /^untitled-(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})z-[a-z0-9]{5}(?:-\d+)?\.[^./]+$/;
+
+/** When a document was made, if its name is one New file gave it with the moment in it (0270); else null. */
+export function createdAt(path: string): Date | null {
+  const m = STAMPED.exec(path.slice(path.lastIndexOf('/') + 1));
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const at = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  return at.getUTCMonth() === mo - 1 && at.getUTCDate() === d && h < 24 && mi < 60 ? at : null;
+}
+
+const ORDINAL = new Intl.PluralRules('en-US', { type: 'ordinal' });
+const SUFFIX: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const NAMES = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long' });
+
+/** A moment as it is read out, in local time: 'Saturday, June 23rd, 2026, 4:23pm'. */
+export function spokenDate(at: Date): string {
+  const parts = Object.fromEntries(NAMES.formatToParts(at).map((p) => [p.type, p.value]));
+  const day = at.getDate();
+  const h = at.getHours();
+  const time = `${h % 12 || 12}:${String(at.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+  return `${parts.weekday}, ${parts.month} ${day}${SUFFIX[ORDINAL.select(day)] ?? 'th'}, ${at.getFullYear()}, ${time}`;
+}
+
+/** What a document without a title is called until it has one (0270): when it was made, where its name says so. */
+export const untitledName = (path: string): string | null => {
+  const at = createdAt(path);
+  return at ? spokenDate(at) : null;
+};

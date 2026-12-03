@@ -1429,9 +1429,13 @@ export class Host {
       liveText: (p) => this.liveTextOf(p),
       shownText: (p) => this.shownText(p),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
+      // About a document: the pages with it open, through its rooms. About none: every page, through the change feed
+      // (0305), a document open or not (a set's list, the corkboard, nothing at all); the rooms only where there is no
+      // feed (a host not serving).
       tell: (feature, message, path) => {
         const m: RoomMessage = { type: 'feature', feature, message, path };
         if (path) this.broadcastPath(path, m);
+        else if (this.changes) this.changes.feature(feature, message);
         else for (const rec of this.records.values()) this.broadcast(rec, m);
       },
       roomOpen: (p) => this.records.ofPath(p).some((r) => !!this.relay && this.relay.isOpen(r.room)),

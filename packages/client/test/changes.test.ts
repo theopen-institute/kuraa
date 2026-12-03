@@ -45,6 +45,15 @@ describe('following the change feed', () => {
     sockets[2]!.say({ type: 'device-marks' });
     expect(devices).toEqual(['device']);
     hearing();
+    // A component's word to its client halves about no document (0305): its id and its message; one with neither, passed over.
+    const words: [string, unknown][] = [];
+    const components = followChanges(open, { files: () => undefined, ready: () => undefined, feature: (f, m) => words.push([f, m]) });
+    sockets[3]!.say({ type: 'ready' });
+    sockets[3]!.say({ type: 'feature', feature: 'sets', message: { changed: true } });
+    sockets[3]!.say({ type: 'feature', message: { changed: true } });
+    sockets[3]!.say({ type: 'feature', feature: 'sets' });
+    expect(words).toEqual([['sets', { changed: true }]]);
+    components();
   });
 
   it('passes on what changed, and comes again after the host was away, told anything may have changed', () => {

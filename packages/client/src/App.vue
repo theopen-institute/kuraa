@@ -590,6 +590,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
   shownAt: (p) => shownAt(p),
   loadFeatures: () => fh.load(),
   loadYou: () => you.load(),
+  featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
 });
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu

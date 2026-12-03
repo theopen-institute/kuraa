@@ -1408,24 +1408,10 @@ export const S = {
     edit: 'Edit…',
     editCopy: 'Edit a copy…',
     copyOf: message('{label} (copy)', 'label'),
+    /** Light or dark, whatever the theme (0302). */
+    scheme: 'Appearance',
+    schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Document font (0274): the face a document's text is drawn in, for this person in this browser. */
-  face: messages('core', {
-    legend: 'Document font',
-    about: 'The font your documents’ text is drawn in, in this browser, for you alone. These come with Kuraa, each known for being clear to read or to write in; below them, the fonts your own themes bring (add one in the theme editor: WOFF2, TTF or OTF). Letters one does not have, such as Hebrew, Arabic or Chinese, are drawn in your system’s fonts. “As the theme has it” uses your theme’s font.',
-    theme: 'As the theme has it',
-    kinds: { mono: 'For writing: each letter the same width', serif: 'For reading: serif', sans: 'For reading: sans serif', own: 'Your fonts, from your themes' },
-    from: message('from {theme}', 'theme'),
-    system: 'Your system’s serif',
-    sample: 'The quick brown fox jumps over the lazy dog.',
-  }, 'face'),
-  /** Settings › You › Title font (0274, step 8): the face a document's title and headings are drawn in, for this person in this browser. */
-  titleFace: messages('core', {
-    legend: 'Title font',
-    about: 'The font your documents’ titles and headings are drawn in, in this browser, for you alone; their text stays in the Document font. “As the theme has it” uses your theme’s title font, or, where it has none, the text’s.',
-    theme: 'As the theme has it',
-    sample: 'Chapter One: The Harbour at Night',
-  }, 'titleFace'),
   /** Settings › You › Typing (0274, step 4): smart punctuation, for this person in this browser. */
   smart: messages('core', {
     legend: 'Typing',

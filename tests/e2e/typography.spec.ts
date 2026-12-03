@@ -177,6 +177,36 @@ test('smart punctuation (0274, step 4): quotation marks by the document’s lang
   await chooseSmart(page, true);
 });
 
+test('fine detail (0274, step 5): old-style figures in text, lining in headings, tables and code; punctuation hung where the engine can', async ({ page }) => {
+  const opening = '“The tide came in at 10:45,” she wrote in 1888, “and by noon the harbour was full to its wall, the boats lifted one after another and the lights coming on along the shore.”';
+  await openDocument(page, 'fine-detail', `---\ntitle: Tides\nlang: en\n---\n\n## The year 1888\n\n${opening}\n\n| Year | Height |\n|------|--------|\n| 1888 | 4.25 |\n\nRun \`tide 1888\` to see it.\n`);
+  const editor = page.getByTestId('editor');
+  await expect(editor.locator('table')).toBeVisible();
+
+  const figures = await editor.evaluate((e) => {
+    const numeric = (sel: string) => getComputedStyle(e.querySelector(sel)!).fontVariantNumeric;
+    return { text: numeric('p'), heading: numeric('h2'), cell: numeric('td'), code: numeric('p code') };
+  });
+  expect(figures).toEqual({ text: 'oldstyle-nums', heading: 'lining-nums', cell: 'lining-nums tabular-nums', code: 'lining-nums' });
+
+  // The opening quote before the column's edge where the engine hangs punctuation (WebKit, the desktop app on macOS);
+  // at it elsewhere.
+  const hung = await editor.locator('p', { hasText: 'The tide came in' }).evaluate((p) => {
+    const text = p.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    const quote = range.getBoundingClientRect();
+    const box = p.getBoundingClientRect();
+    return { supported: CSS.supports('hanging-punctuation', 'first'), by: box.left - quote.left, width: quote.width };
+  });
+  if (hung.supported) {
+    expect(hung.by).toBeGreaterThan(hung.width * 0.8);
+  } else {
+    expect(Math.abs(hung.by)).toBeLessThan(0.5);
+  }
+});
+
 async function chooseSmart(page: Page, on: boolean): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();

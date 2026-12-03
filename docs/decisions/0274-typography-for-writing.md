@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 4 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings; a document's language and direction; smart punctuation).
+**Status: going ahead; steps 1 to 5 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings; a document's language and direction; smart punctuation; old-style figures and hanging punctuation).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -167,6 +167,23 @@ document's PDF or web page shows them alike either way; the file holds what was 
   already, so tables line up without `tnum`.
 - **No small caps**: Iosevka has none, and none are faked.
 - **Ligatures and contextual alternates stay off while writing** (0080). The cursor is drawn wrongly inside them.
+
+As built (`style.css`, the `.prose` rules after a document's language):
+
+- **Figures**: `oldstyle-nums` on the document's text; `lining-nums` in headings (the title too), code and tables,
+  tables also `tabular-nums`. Etoile, Aile and Iosevka keep `onum` and `lnum` through the cut (step 1), and each of
+  their figures, lining or old-style, is 600 units wide, so their columns line up either way; the system's serif's
+  may not, hence `tabular-nums`. A face without old-style figures shows its own.
+- **Hanging punctuation**: `hanging-punctuation: first allow-end last` on the text: an opening quote or bracket
+  before a paragraph's first line, a closing one after its last, a stop or comma past a line's end. Not in code, nor
+  in a table's cells, where it would cross the cell's rule. Only WebKit has it; elsewhere the text is as before.
+- **Small caps**: `font-synthesis-small-caps: none`. Nothing in a document asks for them now (Pandoc's
+  `[…]{.smallcaps}` is a span with a class); a theme's style that did would get none faked.
+- **Contextual alternates** are cut out of Kuraa's faces (step 1), not turned off by CSS: the system's fonts for
+  Arabic or Indic scripts may need theirs to join letters rightly. Ligatures stay off as 0080 has them.
+
+`typography.spec.ts` checks the figures each element is set with, and that an opening quote hangs before the column's
+edge where the engine has hanging punctuation and sits at it where it has not.
 
 ### 6. Markup, shown when wanted
 

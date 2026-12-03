@@ -16,6 +16,7 @@
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
 import { createHash, randomBytes } from 'node:crypto';
+import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
@@ -123,6 +124,8 @@ export interface RunningServer {
   key: string;
   /** Its folder. */
   data: string;
+  /** Let go of the copies of workspaces it is out of, as it does each minute (hub-server.ts); `now` for a test's later. */
+  sweep(now?: number): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -186,11 +189,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     bootstrap: o.bootstrap,
     relays: o.relays,
   }).filter(([, v]) => v !== undefined));
+  // Its own part of the hub (0310): its routes, and letting go of what it is out of.
+  const part = new ServerPart(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {});
   let hub: RunningHub;
   try {
     hub = await startHub({
-    server: true,
-    ...(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {}),
+    server: part,
     // Each workspace's device key, apart from its folder: a join tried again is the same device (0099).
     deviceKeyFor: (workspace) => {
       if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
@@ -257,6 +261,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   }
   return {
     hub, key, data, ...(web ? { web } : {}),
+    sweep: (now) => part.sweep(now),
     close: async () => {
       try {
         // The web side first: no one signed in, every seat stopped (each its edits written and committed), then the server.

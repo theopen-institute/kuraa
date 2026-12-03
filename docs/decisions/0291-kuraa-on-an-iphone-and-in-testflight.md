@@ -4,7 +4,7 @@
 [0221](0221-a-host-on-phones.md)'s step 8 still lacked for the owner to try it on their own phone, and step 10's
 build for TestFlight, made by `apps/ios/build.mjs` on this Mac (not yet a job in `release.yml`).
 
-**Status: built; tried in the Simulator, not yet on an iPhone or uploaded.** The owner (2026-12-03), shown what remained
+**Status: built; starts on the owner's iPhone, not yet uploaded.** The owner (2026-12-03), shown what remained
 for a working iOS app in TestFlight, asked for the first group: what it takes to have the app on their phone through
 TestFlight. The rest (invite links opening the app, renders in the page, the page for touch, a phone's credentials, CI
 for the app's build, Beta App Review for testers outside the team) follows in decisions of its own.
@@ -89,7 +89,12 @@ come back to a phone in the page (0221's step 5), carried by the app.
 - **Devices across the background** (`peers.test.ts`, with the git program and with libgit2 alone): a device suspended
   goes offline on the other, work done on each meanwhile stays there, and once it resumes both are online again and
   have each other's work.
-- **Not tried:** an iPhone (signing, how fast V8 is there without a JIT, memory against its limit, data protection on a
+- **The owner's iPhone** (2026-12-03, signed with their team over the network): the first build ended as the host
+  started, in V8's setup (`js_create_platform`). V8 reserves more virtual memory than iOS allows an app by default, as
+  bare-kit-swift's README says; the Simulator does not hold an app to it. The app now asks for **extended virtual
+  addressing** (`Kuraa.entitlements`, written by the build; automatic signing adds the capability to the App ID), and
+  the host starts and serves on the phone.
+- **Not tried:** on the iPhone, beyond starting (how fast V8 is there without a JIT, memory against its limit, data protection on a
   locked phone), the host started again after iOS took its socket, an upload to App Store Connect.
 
 ## Not decided here

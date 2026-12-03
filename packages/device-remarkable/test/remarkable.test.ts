@@ -603,6 +603,22 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
   });
 
+  it('eases off when the cloud asks (0287): a 429 said in words and logged once, and nothing asked of the cloud until the pause ends', async () => {
+    const lines: string[] = [];
+    ctx = { ...ctx, log: (l) => lines.push(l) };
+    const c = await open();
+    await c.send!.sent();
+    cloud.tooMany = 1000;
+    await expect(c.send!.sent()).rejects.toThrow(/asked Kuraa to slow down \(when listing what was sent\): it is asked again after \d/);
+    expect(lines.filter((l) => /slow down \(429\)/.test(l))).toHaveLength(1);
+    // Meanwhile, every call fails at once in the same words, and nothing reaches the cloud.
+    const reached = cloud.asked;
+    await expect(c.captures!.list()).rejects.toThrow(/asked Kuraa to slow down/);
+    await expect(c.send!.find!('nothing')).rejects.toThrow(/asked Kuraa to slow down/);
+    expect(cloud.asked).toBe(reached);
+    expect(lines.filter((l) => /slow down \(429\)/.test(l))).toHaveLength(1);
+  });
+
   it('tries a request again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();
     cloud.stall = 1;

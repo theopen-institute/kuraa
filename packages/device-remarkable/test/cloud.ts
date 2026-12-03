@@ -8,6 +8,7 @@
 //   say it;
 // - requests left unanswered, as a request to the real cloud sometimes is (0181's
 //   spike): until the library's time limit gives them up;
+// - requests to the library refused with a 429, as the real cloud asks a client to slow down (0287);
 // - how many reads of the library are in flight at once;
 // - documents put in the library as a tablet leaves them, from recorded files.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -33,11 +34,20 @@ export class TestCloud {
   /** Reads of the library under way now, and the most at once. */
   inflight = 0;
   peak = 0;
+  /** Requests to the library to refuse with a 429 ("Too Many Requests"): how many more. */
+  tooMany = 0;
+  /** Every request that reached the cloud. */
+  asked = 0;
 
   /** The cloud's http, with codes, the account's claims and stalls, as the component's `fetch`. */
   readonly fetch = async (url: string | URL, init: RequestInit = {}): Promise<Response> => {
     const u = new URL(String(url));
     const method = (init.method ?? 'GET').toUpperCase();
+    this.asked++;
+    if (this.tooMany > 0 && u.pathname.startsWith('/sync/')) {
+      this.tooMany--;
+      return new Response('{"message":"Too Many Requests"}', { status: 429, headers: { 'content-type': 'application/json' } });
+    }
     if (method === 'POST' && u.pathname === '/token/json/2/device/new') {
       // The library sends its bodies as bytes.
       const body = init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : String(init.body ?? '{}');

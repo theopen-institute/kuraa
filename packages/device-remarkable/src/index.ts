@@ -27,24 +27,26 @@ import {
   UnansweredError, UnauthorizedError, type ClientOptions, type FetchFunction, type Platform,
 } from 'rmapi-js/lazy';
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa/run-kit';
-import { clientCloud, clientWriter } from './cloud.js';
+import { clientCloud, clientWriter, sharedRefresh } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
 import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
+import { clock, Pace, PACE, type PaceLimits } from './pace.js';
 
 export { DPI, hexOf, inkMarks, strokesOf, svgOf, type Stroke } from './ink.js';
 export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { blankPage, drawnPage, typedText } from './pages.js';
 export { authorsOf, blankScene, editedPage, KURAA_AUTHOR, orderedRuns, pageForm } from './edit.js';
 export { KuraaFolder, TOP, LIMITS, joined, pagesOf, type Limits } from './folder.js';
-export { clientCloud, clientWriter, type Cloud, type PageWriter } from './cloud.js';
+export { clientCloud, clientWriter, sharedRefresh, type Cloud, type PageWriter } from './cloud.js';
 export { Scene, key, textUnits } from './scene.js';
 export { corePath, loadCore } from './core.js';
 export { drawable, withComments } from './comments.js';
 export { ORIGIN_KEY, originOf, withOrigin } from './origin.js';
 export { lineText, placeInk } from './place.js';
+export { Pace, PACE, retryAfter, type PaceLimits } from './pace.js';
 
 export interface RemarkableHosts {
   /** Where pairing and sessions are asked for (reMarkable's own, unless a test's). */
@@ -62,6 +64,8 @@ export interface DeviceOptions extends RemarkableHosts {
   fetch?: FetchFunction;
   /** What opens the socket that tells of syncs (the library's own, unless a test's cloud). */
   connect?: Platform['connect'];
+  /** How it eases off when the cloud asks (0287): PACE, unless a test's. */
+  pace?: PaceLimits;
 }
 
 /** A one-time code as my.remarkable.com shows it: eight letters. */
@@ -98,6 +102,9 @@ function accountOf(session: string): DeviceAccount {
   };
 }
 
+/** How long a fresh listing of the library stands for the calls after it, unless the device says it changed (0287): a round's, not the next round's. */
+const REFRESH_MS = 10_000;
+
 /** How many of the PDFs sent are read at once to learn where each came from (a first listing; each a whole file). */
 const ORIGIN_READS = 8;
 
@@ -107,9 +114,13 @@ function gaveUp(e: unknown): boolean {
   return false;
 }
 
-/** A failure said in words: rmapi-js's own errors are classes, and name status codes. */
-function inWords(e: unknown, what: string): Error {
+/** A failure said in words: rmapi-js's own errors are classes, and name status codes. `until`: when a pause ends (0287). */
+function inWords(e: unknown, what: string, until = 0): Error {
   const m = e instanceof Error ? e.message : String(e);
+  if (e instanceof ResponseError && e.status === 429) {
+    const again = until > Date.now() ? `after ${clock(until)}` : 'in a while';
+    return new Error(`reMarkable asked Kuraa to slow down (${what}): it is asked again ${again}.`, { cause: e });
+  }
   if (e instanceof UnauthorizedError || e instanceof TokenError || e instanceof OtherDeviceError || e instanceof SignedOutError || (e instanceof ResponseError && e.status === 403)) {
     return new Error(`reMarkable no longer accepts this pairing (${what}). Remove it, and pair again with a new code.`, { cause: e });
   }
@@ -121,10 +132,12 @@ function inWords(e: unknown, what: string): Error {
 export function remarkableDevice(o: DeviceOptions = {}): Device {
   const { authHost, rawHost, uploadHost } = o;
   const limits = o.limits ?? LIMITS;
+  // Every request of the component, whichever connection or round asks, paced as one (0287): a 429 pauses them all.
+  const pace = new Pace((url, init) => (o.fetch ?? globalThis.fetch)(url, init), o.pace ?? PACE);
   /** What every client and request of the component is made with. */
   const options = (): ClientOptions => ({
     ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}),
-    ...(o.fetch ? { fetch: o.fetch } : {}), ...(o.connect ? { connect: o.connect } : {}),
+    fetch: pace.fetch, ...(o.connect ? { connect: o.connect } : {}),
     requestTimeoutMs: limits.requestMs, maxTransientRetries: limits.retries, concurrency: limits.concurrency,
   });
   return {
@@ -142,6 +155,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
     reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on editing pages from Kuraa, and then only the pages you edit there. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
 
     async pair(secret: string, _ctx: DeviceContext) {
+      const words = (e: unknown, what: string) => inWords(e, what, pace.until);
       const code = secret.trim().toLowerCase();
       if (!CODE.test(code)) throw new Error(`A one-time code is eight letters, as ${CONNECT_AT} shows it.`);
       await loadCore();
@@ -150,18 +164,20 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         device = await DeviceToken.register(code, { ...options(), description: deviceDesc() });
       } catch (e) {
         if (e instanceof ConnectCodeError || (e instanceof ResponseError && e.status === 400)) throw new Error(`reMarkable did not accept this code: a code lasts a few minutes and works once. Get a new one at ${CONNECT_AT}.`, { cause: e });
-        throw inWords(e, 'when pairing');
+        throw words(e, 'when pairing');
       }
       let session: SessionToken;
       try {
         session = await SessionToken.fetch(device, options());
       } catch (e) {
-        throw inWords(e, 'when pairing');
+        throw words(e, 'when pairing');
       }
       return { credential: device.toString(), account: accountOf(session.toString()) };
     },
 
     open(credential: string, ctx: DeviceContext): DeviceConnection {
+      pace.log = ctx.log;
+      const words = (e: unknown, what: string) => inWords(e, what, pace.until);
       // One client for the connection: it asks for a session when a call first needs one, and again as each expires.
       let made: Client | null = null;
       // The library's copy of the library's small files (each by its hash), kept in the component's own folder on this
@@ -180,7 +196,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
         try {
           c = new Client(DeviceToken.parse(credential), options());
         } catch (e) {
-          throw inWords(e, 'when signing in');
+          throw words(e, 'when signing in');
         }
         if (kept) {
           try {
@@ -207,7 +223,9 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       };
       // Documents found anywhere (0251: a PDF linked, wherever the person keeps it), whose file and marks may be read.
       const found = new Set<string>();
-      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log), ctx.cacheDir, limits, o.dpi, found);
+      // What changed asked of the cloud once for the calls of a round, not once for each (0287).
+      const refresh = sharedRefresh(client, limits.fresh ?? REFRESH_MS);
+      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log, refresh), ctx.cacheDir, limits, o.dpi, found);
       const stops = new Set<() => void>();
       // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
       // in the component's own folder on this computer across restarts.
@@ -253,7 +271,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               void keepOrigins(known);
               return { ...item, ...(drawn ?? {}) };
             } catch (e) {
-              throw inWords(e, `when sending ${name}`);
+              throw words(e, `when sending ${name}`);
             } finally {
               void keep();
             }
@@ -289,7 +307,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               if (read) await keepOrigins(known);
               return out;
             } catch (e) {
-              throw inWords(e, 'when listing what was sent');
+              throw words(e, 'when listing what was sent');
             } finally {
               void keep();
             }
@@ -298,7 +316,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return await (await folder()).file(item);
             } catch (e) {
-              throw inWords(e, `when reading ${item.name}`);
+              throw words(e, `when reading ${item.name}`);
             }
           },
           async find(id) {
@@ -308,7 +326,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               const { format: _f, ...item } = d;
               return item;
             } catch (e) {
-              throw inWords(e, 'when looking for a document in your library');
+              throw words(e, 'when looking for a document in your library');
             } finally {
               void keep();
             }
@@ -319,7 +337,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return await (await folder()).marks(item, textOf(item.id));
             } catch (e) {
-              throw inWords(e, `when reading the marks on ${item.name}`);
+              throw words(e, `when reading the marks on ${item.name}`);
             } finally {
               void keep();
             }
@@ -332,7 +350,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return (await (await folder()).documents()).filter((d) => d.format === 'notebook').map(({ format: _f, ...d }) => d);
             } catch (e) {
-              throw inWords(e, 'when listing the notebooks in the Kuraa folder');
+              throw words(e, 'when listing the notebooks in the Kuraa folder');
             } finally {
               void keep();
             }
@@ -341,7 +359,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return await (await folder()).findNotebook(id);
             } catch (e) {
-              throw inWords(e, 'when looking for a notebook in your library');
+              throw words(e, 'when looking for a notebook in your library');
             } finally {
               void keep();
             }
@@ -350,7 +368,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return notebookMarkdown(await (await folder()).notebook(capture), filesDir);
             } catch (e) {
-              throw inWords(e, `when reading ${capture.name}`);
+              throw words(e, `when reading ${capture.name}`);
             }
           },
         },
@@ -360,7 +378,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return await (await folder()).library();
             } catch (e) {
-              throw inWords(e, 'when listing your library');
+              throw words(e, 'when listing your library');
             } finally {
               void keep();
             }
@@ -369,7 +387,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return await (await folder()).open(id);
             } catch (e) {
-              throw inWords(e, 'when opening the document');
+              throw words(e, 'when opening the document');
             }
           },
         },
@@ -380,14 +398,14 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
             try {
               return await (await folder()).pages(id);
             } catch (e) {
-              throw inWords(e, 'when reading the document’s pages');
+              throw words(e, 'when reading the document’s pages');
             }
           },
           async edit(id, edits) {
             try {
               return await (await folder()).edit(id, edits, clientWriter(await client()));
             } catch (e) {
-              throw inWords(e, 'when writing to the document');
+              throw words(e, 'when writing to the document');
             } finally {
               void keep();
             }
@@ -410,7 +428,10 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
                 for await (const note of n) {
                   if (stopped) break;
                   wait = 5_000;
-                  if (note.kind === 'reconnected' || !note.event.isFrom(c.deviceId)) onChange();
+                  if (note.kind === 'reconnected' || !note.event.isFrom(c.deviceId)) {
+                    refresh.stale();
+                    onChange();
+                  }
                 }
               } catch (e) {
                 if (!stopped) ctx.log(`reMarkable: the news of syncs dropped: ${(e as Error).message}`);

@@ -28,8 +28,6 @@ import { personFile } from './peers/person.js';
 
 /** The bibliography entries cited from a library go into (0195: the workspace's own, read with every document). */
 export const DEFAULT_BIBLIOGRAPHY = WORKSPACE_BIBLIOGRAPHY;
-/** Where it was kept before 0195, at the workspace's top and named in headers: moved into .kuraa where found (bibliography.ts). */
-export const TOP_BIBLIOGRAPHY = 'references.json';
 
 // ---------------------------------------------------------------------------
 // The person's credentials and copies, one for every workspace this process serves

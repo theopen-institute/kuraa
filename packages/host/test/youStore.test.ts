@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa/formats';
-import { createPerson, exportPerson, youOfLine, type Person } from '../src/peers/person.js';
+import { createPerson, exportPerson, readPerson, youOfLine, type Person } from '../src/peers/person.js';
 import { takeLock, YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from '../src/index.js';
 import { Git } from '../src/git.js';
@@ -135,7 +135,7 @@ describe('your settings’ workspace (0205)', () => {
     expect((await laptop.read())?.editorsOff).toEqual(['text']);
   });
 
-  it('is kept by a hub that is given its folder, and answered at /hub/api/you; not on its list', async () => {
+  it('is kept by a hub that is given its folder, and answered at /hub/api/you; not on its list; its name your identity’s', async () => {
     const home = temp('kuraa-you-hub-');
     const before = process.env.KURAA_PERSON;
     process.env.KURAA_PERSON = join(home, 'person.json');
@@ -153,6 +153,12 @@ describe('your settings’ workspace (0205)', () => {
       expect((await call('/hub/api/you', { method: 'PATCH', body: '{}' })).status).toBe(400);
       expect(((await (await call('/hub/api/workspaces')).json()) as { workspaces: unknown[] }).workspaces).toEqual([]);
       expect(existsSync(join(youDir, 'settings.json'))).toBe(true);
+      // Your name changed: your identity's too (0292), its keys as they were.
+      expect((await readPerson(process.env.KURAA_PERSON))?.name).toBe('Ada');
+      const id = (await readPerson(process.env.KURAA_PERSON))!.id;
+      await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Ada Lovelace' } }) });
+      await until(async () => (await readPerson(process.env.KURAA_PERSON))?.name === 'Ada Lovelace', 10_000, 'the identity renamed');
+      expect((await readPerson(process.env.KURAA_PERSON))!.id).toBe(id);
     } finally {
       if (before === undefined) delete process.env.KURAA_PERSON;
       else process.env.KURAA_PERSON = before;

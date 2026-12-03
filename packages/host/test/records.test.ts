@@ -9,7 +9,7 @@ import crypto from 'hypercore-crypto';
 import { HELD_HERE, Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
-import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
+import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { KNOWN_RULES, makeOp } from '../src/peers/policy.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
@@ -189,6 +189,30 @@ describe('records a device makes about itself', () => {
     expect(await id.personOf(me)).toEqual({ key: made.id, name: 'Ada Lovelace' });
     expect((await id.records()).filter((r) => r.kind === 'vouch')).toHaveLength(1);
     expect((await id.records()).filter((r) => r.kind === 'key-event')).toHaveLength(1);
+  });
+
+  it('an identity renamed (0292): its file keeps its keys, and every key of theirs goes by the latest name said for any', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
+    const made = await createPerson('Peter', file);
+    const { id } = repo();
+    await id.found();
+    const [laptop, desk] = [crypto.keyPair(), crypto.keyPair()];
+    await id.vouch(made, laptop);
+    await id.vouch(made, desk);
+    await expect(renamePerson('  ', file)).rejects.toThrow('needs a name');
+    await new Promise((r) => setTimeout(r, 5));
+    const renamed = (await renamePerson(' Peter Graif ', file))!;
+    expect(renamed.name).toBe('Peter Graif');
+    const read = (await readPerson(file))!;
+    expect(read.name).toBe('Peter Graif');
+    expect(read.secretKey.equals(made.secretKey) && read.id === made.id && read.events.length === made.events.length).toBe(true);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readdirSync(dirname(file)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    // Said again by one computer alone: the other's key, last vouched for with the old name, goes by the new one too.
+    await id.vouch(renamed, laptop);
+    expect(await id.personOf(hex(laptop))).toEqual({ key: made.id, name: 'Peter Graif' });
+    expect(await id.personOf(hex(desk))).toEqual({ key: made.id, name: 'Peter Graif' });
+    expect((await id.people()).map((p) => p.name)).toEqual(['Peter Graif']);
   });
 });
 

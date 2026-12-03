@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { register, remarkable } from 'rmapi-js';
 import { pdfFile } from '@kuraa/format-pdf';
 import type { DeviceConnection, DeviceContext, DeviceHighlight, DeviceInk, MarkedPage } from '@kuraa/run-kit';
-import { originOf, remarkableDevice, TOP, type Remarkable } from '../src/index.js';
+import { KURAA_AUTHOR, originOf, pageForm, remarkableDevice, TOP, type Remarkable } from '../src/index.js';
 import { pdfSummary } from './pdf-summary.js';
 import { COMMENTS, ORIGIN } from './sent-fixture.js';
 import { FakeCloud } from './fake-cloud.js';
@@ -38,6 +38,26 @@ describe('reMarkable, as a device (0181)', () => {
     const c = d.open(credential, ctx);
     opened.push(c);
     return c;
+  };
+  /**
+   * The field note in `parent`, its .content in the older layout, as rmapi-js writes one (and the tablet keeps once it
+   * has marked it): its page ids in order, and the PDF's page each shows (−1: added on the tablet).
+   */
+  const seedOlder = (parent: string): { doc: string; ids: string[] } => {
+    const older = mkdtempSync(join(tmpdir(), 'kuraa-rm-older-'));
+    try {
+      cpSync(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), older, { recursive: true });
+      const name = readdirSync(older).find((f) => f.endsWith('.content'))!;
+      const content = JSON.parse(readFileSync(join(older, name), 'utf8')) as { cPages: { pages: { id: string; redir?: { value: number } }[] } } & Record<string, unknown>;
+      const ids = content.cPages.pages.map((p) => p.id);
+      const map = content.cPages.pages.map((p) => p.redir?.value ?? -1);
+      expect(map).toEqual([0, -1, 1]);
+      const { cPages: _, ...rest } = content;
+      writeFileSync(join(older, name), JSON.stringify({ ...rest, formatVersion: 1, pages: ids, redirectionPageMap: map }));
+      return { doc: cloud.seed(older, parent), ids };
+    } finally {
+      rmSync(older, { recursive: true, force: true });
+    }
   };
 
   beforeEach(async () => {
@@ -353,32 +373,54 @@ describe('reMarkable, as a device (0181)', () => {
     const c = await open();
     await c.send!.send(PDF, 'pdf', 'Ours', []);
     const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
-    // The field note, its .content as rmapi-js writes one: its page ids in order, and the PDF page each shows (−1: added).
-    const from = fileURLToPath(new URL('./fixtures/field-note', import.meta.url));
-    const older = mkdtempSync(join(tmpdir(), 'kuraa-rm-older-'));
-    try {
-      cpSync(from, older, { recursive: true });
-      const name = readdirSync(older).find((f) => f.endsWith('.content'))!;
-      const content = JSON.parse(readFileSync(join(older, name), 'utf8')) as { cPages: { pages: { id: string; redir?: { value: number } }[] } } & Record<string, unknown>;
-      const ids = content.cPages.pages.map((p) => p.id);
-      const map = content.cPages.pages.map((p) => p.redir?.value ?? -1);
-      expect(map).toEqual([0, -1, 1]);
-      const { cPages: _, ...rest } = content;
-      writeFileSync(join(older, name), JSON.stringify({ ...rest, formatVersion: 1, pages: ids, redirectionPageMap: map }));
-      const doc = cloud.seed(older, top);
+    const { doc, ids } = seedOlder(top);
 
-      // The marks on the PDF's first page and on the page added on the tablet, as in the tablet's own layout.
-      const drawn = await c.pages!.read(doc);
-      expect(drawn.pages.map((p) => [p.id, p.pdfPage])).toEqual([[ids[0], 0], [ids[1], null], [ids[2], 1]]);
-      // Drawn, a highlight a line (five); as marks, a passage over two lines one (four).
-      expect(drawn.pages[0]!.highlights).toHaveLength(5);
-      expect(drawn.pages[0]!.strokes.length).toBeGreaterThan(0);
-      const marked = await c.marks!.marks((await c.send!.sent()).find((x) => x.id === doc)!);
-      expect(marked.map((p) => p.page)).toEqual([0, null]);
-      expect(marked[0]!.marks.filter((m) => m.kind === 'highlight')).toHaveLength(4);
-    } finally {
-      rmSync(older, { recursive: true, force: true });
+    // The marks on the PDF's first page and on the page added on the tablet, as in the tablet's own layout.
+    const drawn = await c.pages!.read(doc);
+    expect(drawn.pages.map((p) => [p.id, p.pdfPage])).toEqual([[ids[0], 0], [ids[1], null], [ids[2], 1]]);
+    // Drawn, a highlight a line (five); as marks, a passage over two lines one (four).
+    expect(drawn.pages[0]!.highlights).toHaveLength(5);
+    expect(drawn.pages[0]!.strokes.length).toBeGreaterThan(0);
+    const marked = await c.marks!.marks((await c.send!.sent()).find((x) => x.id === doc)!);
+    expect(marked.map((p) => p.page)).toEqual([0, null]);
+    expect(marked[0]!.marks.filter((m) => m.kind === 'highlight')).toHaveLength(4);
+  });
+
+  it('writes edits to a document in the older layout as the tablet does: Kuraa named in the pages alone, the .content left as it is', async () => {
+    const me = await person();
+    const books = await me.putFolder('Books');
+    const c = await open();
+    const { doc, ids } = seedOlder(books.id);
+    const contentNow = async () => me.getContent({ id: doc, hash: (await me.listRefs(true)).find((r) => r.id === doc)!.hash });
+    const before = await contentNow();
+
+    // A stroke and a highlight on the PDF's first page (which the tablet has written, as author 1), a stroke on its
+    // second (no file yet).
+    const done = await c.pages!.edit!(doc, [
+      { kind: 'stroke', page: ids[0]!, pen: 'ballpoint', colour: '#000000', width: 2, points: [-300, 1500, -100, 1500] },
+      { kind: 'highlight', page: ids[0]!, text: 'Three themes', colour: '#3faa4f', rects: [{ x: -400, y: 900, w: 200, h: 30 }] },
+      { kind: 'stroke', page: ids[2]!, pen: 'fineliner', colour: '#d63a2f', width: 4, points: [0, 200, 100, 200] },
+    ]);
+    expect(done.added.map((id) => Number(id.split(':')[0]))).toEqual([2, 2, 2]);
+    // The .content as it was: still the older layout, no authors added.
+    expect(await contentNow()).toEqual(before);
+    // Kuraa named in each page it wrote, by the number it wrote as.
+    const files = await me.getRmPages({ id: doc, hash: done.version });
+    for (const id of [ids[0]!, ids[2]!]) {
+      const page = files.get(id) as unknown as { version: 6; blocks: { type: string; authors?: Map<number, string> }[] };
+      expect(page.version).toBe(6);
+      expect(page.blocks.find((b) => b.type === 'authorIds')!.authors!.get(2)).toBe(pageForm(KURAA_AUTHOR));
     }
+    // Read back: each where it was written.
+    const after = await c.pages!.read(doc);
+    expect(after.pages[0]!.strokes.map((s) => s.id)).toContain(done.added[0]);
+    expect(after.pages[0]!.highlights.map((h) => [h.id, h.text])).toContainEqual([done.added[1], 'Three themes']);
+    expect(after.pages[2]!.strokes.map((s) => [s.id, s.pen])).toEqual([[done.added[2], 'fineliner']]);
+
+    // Again: Kuraa's number found in the pages, kept.
+    const again = await c.pages!.edit!(doc, [{ kind: 'stroke', page: ids[1]!, pen: 'ballpoint', colour: '#000000', width: 2, points: [0, 100, 50, 100] }]);
+    expect(Number(again.added[0]!.split(':')[0])).toBe(2);
+    expect(await contentNow()).toEqual(before);
   });
 
   it('reads a document’s pages as the tablet draws them (0252, step 2): each stroke, highlight and line of typed text where it is, writing nothing', async () => {

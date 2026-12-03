@@ -22,7 +22,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crdtKey, GenerationError, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
 import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa/run-kit';
-import { blankScene, editedPage, KURAA_AUTHOR } from './edit.js';
+import { blankScene, editedPage, KURAA_AUTHOR, pageForm } from './edit.js';
 import { placeInk } from './place.js';
 import { DPI, hexOf, inkMarks, strokesOf } from './ink.js';
 
@@ -74,6 +74,22 @@ export function pagesOf(content: PagedContent): ContentPage[] {
     const to = map ? map[i] : document ? i : undefined;
     return [{ id, ...(typeof to === 'number' && to >= 0 ? { redir: { value: to } } : {}) }];
   });
+}
+
+/**
+ * The authors a document's pages name (the older layout keeps them there alone), as `.content`'s `cPages.uuids` gives
+ * them: each UUID in `.content`'s form (`pageForm` turns it either way), with its number.
+ */
+function pageAuthors(files: Map<string, { version: number }>): { first: string; second: number }[] {
+  const out = new Map<number, string>();
+  for (const f of files.values()) {
+    if (f.version !== 6) continue;
+    for (const b of (f as RmScene).blocks) {
+      if (b.type !== 'authorIds') continue;
+      for (const [n, uuid] of b.authors) if (!out.has(n)) out.set(n, pageForm(uuid));
+    }
+  }
+  return [...out].map(([second, first]) => ({ first, second }));
 }
 
 /** How many copies of a page, as it was before Kuraa wrote to it, are kept on this computer. */
@@ -428,19 +444,21 @@ export class KuraaFolder {
       if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
       let ref: ItemRef = { id: item.id, hash: item.hash };
       const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
-      // The older layout names no authors: Kuraa would have to rewrite its page list to be one. Read, not written.
-      if (!content.cPages && Array.isArray(content.pages)) throw new Error('This document’s pages are in an older layout Kuraa does not write yet.');
+      // The older layout (as a PDF rmapi-js sent keeps it, the tablet too once it has marked it): no authors in its
+      // `.content`, each page naming its own; Kuraa named in the pages alone, the `.content` left as it is.
+      const older = !content.cPages && Array.isArray(content.pages);
       const pages = new Set(pagesOf(content).map((p) => p.id));
       const byPage = new Map<string, PageEdit[]>();
       for (const e of edits) {
         if (!pages.has(e.page)) throw new Error('That page is no longer in the document on your reMarkable.');
         byPage.set(e.page, [...(byPage.get(e.page) ?? []), e]);
       }
-      // Kuraa's number among the document's authors: its own where it has one, else the next.
-      const uuids = content.cPages?.uuids ?? [];
+      const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
+      // Kuraa's number among the document's authors: its own where it has one, else the next. In the older layout, as
+      // its pages name them: the one a page gives Kuraa, else one above every page's.
+      const uuids = older ? pageAuthors(files) : content.cPages?.uuids ?? [];
       const known = uuids.find((u) => u.first === KURAA_AUTHOR);
       const author = known?.second ?? Math.max(1, ...uuids.map((u) => u.second)) + 1;
-      const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
       const skeleton = [...files.values()].find((f): f is RmScene => f.version === 6)?.blocks ?? null;
       const written = new Map<string, RmScene>();
       const added: string[] = [];
@@ -454,7 +472,7 @@ export class KuraaFolder {
       }
       await this.keepBefore(ref, [...byPage.keys()], writer);
       try {
-        if (!known) ref = await within(this.limits.callMs, `with ${item.name}`, writer.updateDocument(ref, { cPages: { ...content.cPages, uuids: [...uuids, { first: KURAA_AUTHOR, second: author }] } } as never, true));
+        if (!known && !older) ref = await within(this.limits.callMs, `with ${item.name}`, writer.updateDocument(ref, { cPages: { ...content.cPages, uuids: [...uuids, { first: KURAA_AUTHOR, second: author }] } } as never, true));
         ref = await within(this.limits.callMs, `when writing to ${item.name}`, writer.putRmPages(ref, written, true));
         // In the order the edits were given: each page's strokes and highlights in its turn, as they were given.
         const adds = (e: PageEdit) => e.kind === 'stroke' || e.kind === 'highlight';

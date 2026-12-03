@@ -44,7 +44,7 @@ const emit = defineEmits<{
   documentSettings: [path: string];
   /** Open this file to the side of the one open, in another pane (0178). */
   side: [path: string];
-  /** A new document was made by New file: it opens with the cursor in its title. */
+  /** A new document was made by New file: it opens with the cursor in its text (0301). */
   created: [path: string];
   /** A new document opened with no file yet (0097): made when there is first something in it. */
   draft: [path: string];

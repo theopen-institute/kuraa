@@ -26,7 +26,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   })).status).toBe(201);
   await openApp(page);
 
-  // ＋, no menu: an untitled Markdown document, open, with the cursor in its title; no file yet (0097).
+  // ＋, no menu: an untitled Markdown document, open, with the cursor in its text (0301); no file yet (0097).
   // Counted once the sidebar has its files: before then it has none, and untitled files other tests left would be counted late.
   const untitledRows = page.locator('[role="treeitem"][data-path^="untitled-"]');
   await expect(page.getByTestId(`file:${other}`)).toBeVisible();
@@ -34,11 +34,12 @@ test('New file makes an untitled document at once: its title is typed in the pag
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const current = page.locator('[role="treeitem"][aria-current="page"]');
   const title = page.getByTestId('editor').locator('h1.doc-title');
-  await expect(title).toBeFocused();
+  await expect(page.getByTestId('editor')).toBeFocused();
   await expect(current).toHaveCount(0);
   await expect(untitledRows).toHaveCount(before);
 
-  // The title, typed in the page: now the file is made, the header has it, and the sidebar shows it.
+  // The title, clicked and typed in the page: now the file is made, the header has it, and the sidebar shows it.
+  await title.click();
   await page.keyboard.type(`Tidal notes: Café ${stamp}`);
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const untitled = (await current.getAttribute('data-path'))!;
@@ -58,7 +59,8 @@ test('New file makes an untitled document at once: its title is typed in the pag
   // Given its title, then the app closed and opened again (it forgets what it made): still named after its title when left.
   // This one by its keys, ⌥⌘N (Ctrl+Alt+N), as ＋ (0156).
   await page.keyboard.press('ControlOrMeta+Alt+n');
-  await expect(title).toBeFocused();
+  await expect(page.getByTestId('editor')).toBeFocused();
+  await title.click();
   await page.keyboard.type(`Ebb tables ${stamp}`);
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const second = (await current.getAttribute('data-path'))!;
@@ -110,7 +112,7 @@ test('a new document without a title is called by when it was made, in the page 
   await openApp(page);
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const title = page.getByTestId('editor').locator('h1.doc-title');
-  await expect(title).toBeFocused();
+  await expect(page.getByTestId('editor')).toBeFocused();
   // 'Today, 4:23pm' (0273): the placeholder, while the title is empty.
   const spoken = /^Today, \d{1,2}(:\d{2})?(am|pm)$/;
   await expect(title).toHaveAttribute('data-placeholder', spoken);
@@ -118,7 +120,6 @@ test('a new document without a title is called by when it was made, in the page 
   const when = (await title.getAttribute('data-placeholder'))!;
 
   // Written in, with no title: the sidebar calls it so too, among the untitled at the top, above every folder and titled one.
-  await page.keyboard.press('Enter');
   await page.keyboard.type('Words before a title.');
   const current = page.locator('[role="treeitem"][aria-current="page"]');
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
@@ -380,11 +381,12 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   const title = page.getByTestId('editor').locator('h1.doc-title');
   const current = page.locator('[role="treeitem"][aria-current="page"]');
 
-  // Nothing open: a blank document, the cursor in its title; no file, nothing in the tree.
-  await expect(title).toBeFocused();
+  // Nothing open: a blank document, the cursor in its text (0301); no file, nothing in the tree.
+  await expect(page.getByTestId('editor')).toBeFocused();
   await expect(current).toHaveCount(0);
 
   // Written in: its file made, in the tree, open.
+  await title.click();
   await page.keyboard.type(`Blank page ${stamp}`);
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const made = (await current.getAttribute('data-path'))!;
@@ -409,7 +411,7 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   await expect(current).toHaveCount(0);
   await expect(title).toHaveText('');
   await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await expect(title).toBeFocused();
+  await expect(page.getByTestId('editor')).toBeFocused();
   await done;
   // What the page kept of its panes, said with the test's results: what a reload finds, if it does not find the tab.
   const kept = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.includes('kuraa:layout'))));
@@ -463,7 +465,8 @@ test('a new document still shown beside the one worked in is not left: named aft
   await openApp(page);
   await expect(page.getByTestId(`file:${other}`)).toBeVisible();
   await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  await expect(page.getByTestId('editor')).toBeFocused();
+  await page.getByTestId('editor').locator('h1.doc-title').click();
   await page.keyboard.type(`Beside notes ${stamp}`);
   const current = page.locator('[role="treeitem"][aria-current="page"]');
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);

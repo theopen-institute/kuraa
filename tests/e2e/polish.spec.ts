@@ -41,8 +41,8 @@ test('an empty document says how to start; ⌘/ lists the cues and keys, from th
   await create(path, '');
   await openApp(page);
 
-  // Nothing open: a blank document (no file until something is written in it), the cursor in its title (0097).
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+  // Nothing open: a blank document (no file until something is written in it, 0097), the cursor in its text (0301).
+  await expect(page.getByTestId('editor')).toBeFocused();
 
   await openFile(page, path);
   const placeholder = page.getByTestId('editor').locator('.empty-placeholder');

@@ -62,7 +62,7 @@ export interface PaneGroupApp {
   readonly shownDrawn: Map<string, number>;
   readonly docMenu: { anchor: HTMLElement } | null;
   readonly conflictJump: string | null;
-  readonly titleFocus: string | null;
+  readonly textFocus: string | null;
   readonly drafts: Set<string>;
   readonly carriedEdits: { path: string; edits: CarriedEdits } | null;
   readonly features: FeatureHost['features']['value'];
@@ -99,7 +99,7 @@ export interface PaneGroupApp {
   keepPlace: (key: string, place: { editor: Place }) => void;
   placeKey: (tab: string, t: L.TabTarget) => string;
   jumped: () => void;
-  titleFocused: () => void;
+  textFocused: () => void;
   setStatus: (pane: Pane, s: EditorStatus | null) => void;
   setLiveTitle: (p: string, t: string | null) => void;
   setLiveConflicts: (p: string, n: number) => void;
@@ -254,10 +254,10 @@ defineProps<{
             @place="(p, at, tab) => tab && app.keepPlace(app.placeKey(tab, { kind: 'file', path: at }), { editor: p })"
             :jump-to-conflict="v.active && app.conflictJump === v.path"
             @jumped="app.jumped()"
-            :focus-title="v.active && app.titleFocus === v.path"
+            :focus-text="v.active && app.textFocus === v.path"
             :draft="app.drafts.has(v.path)"
             :carried="app.carriedEdits?.path === v.path ? app.carriedEdits.edits : null"
-            @title-focused="app.titleFocused()"
+            @text-focused="app.textFocused()"
             @status="(s) => app.setStatus(v.pane, s)"
             @title="(t) => app.setLiveTitle(v.path!, t)"
             @conflicts="(n) => app.setLiveConflicts(v.path!, n)"

@@ -543,7 +543,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
-const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
+const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -890,7 +890,7 @@ const paneApp: PaneGroupApp = {
   get shownDrawn() { return shownDrawn.value; },
   get docMenu() { return docMenu.value; },
   get conflictJump() { return conflictJump.value; },
-  get titleFocus() { return titleFocus.value; },
+  get textFocus() { return textFocus.value; },
   get drafts() { return drafts.value; },
   get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
@@ -927,7 +927,7 @@ const paneApp: PaneGroupApp = {
   keepPlace,
   placeKey,
   jumped: () => (conflictJump.value = null),
-  titleFocused: () => (titleFocus.value = null),
+  textFocused: () => (textFocus.value = null),
   setStatus: (pane, s) => (pane.status = s),
   setLiveTitle,
   setLiveConflicts,

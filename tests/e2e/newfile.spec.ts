@@ -124,13 +124,17 @@ test('a new document without a title is called by when it was made, in the page 
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   await expect(current).toHaveText(when);
   const path = (await current.getAttribute('data-path'))!;
-  const rows = await page.locator('[role="treeitem"][aria-level="1"]').evaluateAll((els) => els.map((e) => ({ path: e.getAttribute('data-path'), untitled: e.classList.contains('tree-file') && e.classList.contains('untitled') })));
+  // Drafts (0273): untitled and dated in their name by New file. Other untitled documents (other tests', named otherwise)
+  // stay where 0270 put them, among the files.
+  const rows = await page.locator('[role="treeitem"][aria-level="1"]').evaluateAll((els) =>
+    els.map((e) => ({ path: e.getAttribute('data-path'), draft: e.classList.contains('tree-file') && e.classList.contains('untitled') && /^untitled-\d{8}t\d{4}z-/.test(e.getAttribute('data-path') ?? '') })),
+  );
   const ours = rows.findIndex((r) => r.path === path);
-  const other = rows.findIndex((r) => !r.untitled);
+  const other = rows.findIndex((r) => !r.draft);
   expect(ours).toBeGreaterThanOrEqual(0);
   if (other !== -1) {
     expect(ours).toBeLessThan(other);
-    expect(rows.slice(other).every((r) => !r.untitled)).toBe(true);
+    expect(rows.slice(other).every((r) => !r.draft)).toBe(true);
   }
 });
 

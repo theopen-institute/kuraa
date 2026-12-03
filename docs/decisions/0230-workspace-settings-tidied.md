@@ -15,7 +15,10 @@ is plainly about the button being disabled.
 - **Its first line**: *Applies to everyone in "…". Settings kept in the workspace.* "Kept in the
   workspace" alone could be read as the workspace's files; it is its settings.
 - **Groups and Permissions divided** by a line, as the window's other parts are: they are two
-  things, one section only because one component (the rules) shows both.
+  things, one section only because one component (the rules) shows both. *Later, at the owner's
+  asking, once parts were cards ([0240](0240-settings-parts-as-cards.md)): a card each, Groups then
+  Permissions, and the clashes between rule changes ([0078](0078-restrictive-wins.md)) a
+  third while there are any; an error said in the card whose button it came from.*
 - **No Details.** The workspace's branch and latest version are no longer in Settings. Branches are
   not a word the app uses elsewhere, and the history shows the versions; whoever needs the branch has
   git.

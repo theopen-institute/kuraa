@@ -189,6 +189,22 @@ edge where the engine has hanging punctuation and sits at it where it has not.
 
 - **The Source view**: Markdown's syntax dimmed, never hidden or uneditable; `#` and list markers hung in the left
   margin, so the text's edge stays straight; the face and column of the rich view.
+As built (`packages/client/src/sourceMarkup.ts`, the Source view's CodeMirror):
+
+- **The face, size, spacing and column of the rich view**: the document's face at `--doc-size` and `--doc-leading`,
+  the text `--doc-column` wide and centred, its line numbers at the pane's edge in the interface's face, small and
+  muted. Code (inline and fenced) in the code face. Old-style figures as in the rich view, lining in headings.
+- **The header read as YAML** (`yamlFrontmatter`), not as Markdown, which took its closing `---` for a heading's
+  underline and showed the line above it as a heading.
+- **Markdown's own characters dimmed** (`#`, `*`, `` ` ``, brackets, `>`, list markers, a code block's language, a
+  link's label, a rule) and a link's address: the muted colour, never hidden, every one editable as text.
+- **Line markers hung**: a heading's `#`s, a list's `-` or `1.`, a quotation's `>`, each with its space, when it begins
+  its line: taken out of the line where it would have begun (`position: absolute`) and moved left by its own width,
+  so its text starts at the column's edge. The cursor passes through them as through any text, and one that no
+  longer begins a line (typed before) is no longer hung.
+- **Each line's direction its own** (`perLineTextDirection`), and the document's language on the editor, for spell
+  checking.
+
 - **The rich view, an option to show its marks** (the owner's answer 2): emphasis, links and headings with their
   Markdown around them, dimmed and editable, while the text stays laid out as text. Its design is its own step, as
   it is the largest of these.

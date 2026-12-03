@@ -1073,7 +1073,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
   (props.draft ? Promise.resolve('') : api.fileText(path).catch(() => '')).then((onDisk) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly);
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!props.readOnly, shownLanguage);
     source.focus();
   });
   onCleanup(() => {

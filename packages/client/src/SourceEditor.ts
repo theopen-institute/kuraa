@@ -31,9 +31,9 @@ import { Annotation, Compartment, EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, drawSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
-import { markdown } from '@codemirror/lang-markdown';
 import { search, searchKeymap } from '@codemirror/search';
 import { highlighter } from './languages.js';
+import { sourceMarkup } from './sourceMarkup.js';
 
 /** Marks document transactions made from the source view, so they are not echoed back. */
 export const FROM_SOURCE = 'kuraa-from-source';
@@ -95,8 +95,11 @@ export class SourceEditor {
 
   private readonly readOnly = new Compartment();
 
-  /** `readOnly`: this person may not change the document (0066): the source is shown, not editable. */
-  constructor(parent: HTMLElement, private readonly view: PMView, private readonly type: DocumentType, initial: string, readOnly = false) {
+  /**
+   * `readOnly`: this person may not change the document (0066): the source is shown, not editable. `language`: the
+   * document's (0274), or null where it is not known.
+   */
+  constructor(parent: HTMLElement, private readonly view: PMView, private readonly type: DocumentType, initial: string, readOnly = false, language: string | null = null) {
     this.base = initial;
     this.cm = new EditorView({
       parent,
@@ -109,11 +112,13 @@ export class SourceEditor {
           // ⌘F: find and replace in the source, with CodeMirror's own bar; replacing is ordinary editing.
           search({ top: true }),
           keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
-          markdown(),
+          // The markup dimmed and its line markers hung (0274, step 6), then the tokens' colours as everywhere.
+          sourceMarkup(),
           syntaxHighlighting(highlighter),
           EditorView.lineWrapping,
           this.readOnly.of(SourceEditor.editableAs(readOnly)),
-          EditorView.contentAttributes.of({ 'data-testid': 'source-editor', spellcheck: 'true' }),
+          // The document's language (0274, step 3), for spell checking: its header's or its words', as the rich view has it.
+          EditorView.contentAttributes.of({ 'data-testid': 'source-editor', spellcheck: 'true', lang: language ?? '' }),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged || u.transactions.every((t) => t.annotation(fromDocument))) return;
             if (this.incoming) this.pendingLocal = true;

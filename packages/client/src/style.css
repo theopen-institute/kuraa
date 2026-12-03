@@ -364,9 +364,20 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
 .atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
 
-.source-view { height: 100%; font-size: var(--fs-13); }
+.source-view { height: 100%; }
 .source-view .cm-editor { height: 100%; }
-.source-view .cm-scroller { font-family: var(--mono); }
+/* The Source view's markup (0274, step 6): the document's face, size, spacing and column, as the rich view has them,
+   its line numbers aside; Markdown's own characters dimmed, a web address too; code in the code face. The markers that
+   begin a line (#, -, 1., >) hung in the margin: taken out of the line (absolute, where it would have begun) and moved
+   left by their own width, so the text after them starts at the column's edge. */
+.source-view .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; }
+.source-view .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
+.source-view .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
+.source-view .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
+.source-view .tok-mark, .source-view .tok-url { color: var(--muted); font-weight: 400; font-style: normal; text-decoration: none; }
+.source-view .tok-code { font-family: var(--mono); font-size: 0.92em; font-variant-numeric: lining-nums; }
+.source-view .tok-heading { font-variant-numeric: lining-nums; }
+.source-view .cm-hung { position: absolute; transform: translateX(-100%); white-space: pre; }
 
 /* Collaborators' cursors, from y-prosemirror. */
 .ProseMirror-yjs-cursor {

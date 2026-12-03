@@ -207,6 +207,52 @@ test('fine detail (0274, step 5): old-style figures in text, lining in headings,
   }
 });
 
+test('the Source view’s markup (0274, step 6): the rich view’s face and column, Markdown dimmed, line markers hung in the margin', async ({ page }) => {
+  await openDocument(page, 'source-markup', `---\ntitle: Tides\nlang: en\n---\n\n## The year 1888\n\nThe tide came in **slowly** over the harbour wall, and the boats rose with it, one after another, until the evening came and the lights along the shore came on, one by one.\n\n- First item\n- Second item\n\n> A quotation.\n`);
+  const columnOf = (sel: string) => page.locator(sel).evaluate((e) => {
+    const style = getComputedStyle(e);
+    return { width: e.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), font: style.fontFamily };
+  });
+  await expect(page.locator('.prose > p').first()).toBeVisible();
+  const rich = await columnOf('.editor-mount');
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  const source = page.getByTestId('source-editor');
+  await expect(source).toContainText('## The year 1888');
+
+  // The document's face, and its column within a few characters.
+  const shown = await columnOf('.source-view .cm-content');
+  expect(shown.font).toContain('Kuraa Etoile');
+  expect(Math.abs(shown.width - rich.width)).toBeLessThan(40);
+
+  // Markdown's own characters dimmed: the muted colour, not the text's.
+  const colours = await source.evaluate((e) => {
+    const strongMark = [...e.querySelectorAll('.tok-mark')].find((m) => m.textContent === '**')!;
+    return { mark: getComputedStyle(strongMark).color, text: getComputedStyle(e).color };
+  });
+  expect(colours.mark).not.toBe(colours.text);
+
+  // A heading's #s, a list's - and a quotation's > hung: each ends at the edge where its line's text begins.
+  const hung = await source.evaluate((e) => [...e.querySelectorAll('.cm-line')].flatMap((line) => {
+    const marker = line.querySelector('.cm-hung');
+    if (!marker) return [];
+    const edge = line.getBoundingClientRect().left + parseFloat(getComputedStyle(line).paddingLeft);
+    return [{ marker: marker.textContent, right: marker.getBoundingClientRect().right - edge, left: marker.getBoundingClientRect().left - edge }];
+  }));
+  expect(hung.map((h) => h.marker)).toEqual(['## ', '- ', '- ', '> ']);
+  for (const h of hung) {
+    expect(Math.abs(h.right), h.marker!).toBeLessThan(1);
+    expect(h.left, h.marker!).toBeLessThan(-4);
+  }
+
+  // Still text: typed before a marker, the heading is a paragraph, its marker no longer hung.
+  await source.locator('.cm-line', { hasText: 'The year 1888' }).click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('X');
+  await expect(source.locator('.cm-line', { hasText: 'The year 1888' })).toHaveText('X## The year 1888');
+  await expect(source.locator('.cm-hung')).toHaveCount(3);
+});
+
 async function chooseSmart(page: Page, on: boolean): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();

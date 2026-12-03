@@ -15,5 +15,8 @@ export const S = {
   starting: 'Starting…',
   quality: { premium: 'Premium', enhanced: 'Enhanced', default: '' } as Record<string, string>,
   noVoice: 'There is no voice to read with here.',
+  /** The offer of a host's voices not yet fetched (Kokoro): what they are, and how much comes. */
+  fetch: (label: string, mb: number) => `${label} voices: download (${mb} MB)`,
+  fetching: (label: string) => `Downloading ${label}…`,
   failed: (why: string) => `The voice could not read this: ${why}`,
 };

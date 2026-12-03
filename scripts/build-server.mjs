@@ -64,6 +64,9 @@ const nativeAddons = {
       const pkg = NATIVE.find((n) => args.path.includes(n));
       return { loader: 'js', contents: `module.exports = require(require('node:path').join(__dirname, 'native', process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
     });
+    // Not ONNX Runtime, which runs Kokoro's voices (0254): a server reads aloud for nobody it serves, and its library
+    // for every platform is some 250 MB. Kokoro says it cannot run here.
+    b.onLoad({ filter: /[\\/]onnxruntime-node[\\/]dist[\\/]binding\.js$/ }, () => ({ loader: 'js', contents: "throw new Error('this build of Kuraa has no ONNX Runtime');" }));
   },
 };
 

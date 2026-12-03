@@ -62,12 +62,14 @@ export const RUN_API_VERSION = 2;
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
- * document found anywhere on it, and annotations on a reference library's PDFs (0251).
+ * document found anywhere on it, and annotations on a reference library's PDFs (0251). 2: voices, a kind of their own,
+ * and the core's `voices` service (0254).
  */
-export const RUN_API_MINOR = 1;
+export const RUN_API_MINOR = 2;
 
 /**
- * The id of a tool, a sync, a renderer, a reference source or a device: it names folders, files and the API's paths.
+ * The id of a tool, a sync, a renderer, a reference source, a device or a voice source: it names folders, files and
+ * the API's paths.
  * One of Kuraa's own is lower-case letters, digits and dashes ('zotero'); one from elsewhere is its publisher's, a
  * dot, and its own (0196: 'acme.mendeley'), so that components nobody coordinated do not take each other's ids.
  */
@@ -1772,6 +1774,97 @@ export interface DevicesService {
 }
 
 // ---------------------------------------------------------------------------
+// Voices (decision 0254): what reads a passage aloud, and when each of its words is said, so that the page marks the
+// word being said as it plays. A voice source says one passage at a time (a sentence or a few); the reader in the
+// page asks for the next while one plays.
+
+/** One of a voice source's voices. @since 2.2 */
+export interface VoiceInfo {
+  /** Its id in its source: 'af_heart'. */
+  id: string;
+  /** What people call it: 'Heart'. */
+  name: string;
+  /** What it speaks, BCP 47: 'en-US'. */
+  language: string;
+  /** How good it sounds, beside the system's voices: 'premium' the best. */
+  quality: 'default' | 'enhanced' | 'premium';
+}
+
+/**
+ * A passage said: its audio, 16-bit mono PCM, and when its words (and, where the voice says, its sentences) are said:
+ * each mark a range of the passage as given (UTF-16 units), at seconds from the audio's start, in order. A word the
+ * voice says that is not in the passage as written (a number or an address spelled out) is marked as the passage's
+ * stretch it was said for. @since 2.2
+ */
+export interface SaidPassage {
+  sampleRate: number;
+  pcm: Int16Array;
+  marks: { from: number; to: number; at: number; kind: 'word' | 'sentence' }[];
+}
+
+/**
+ * Voices that say text (0254), in the host: on this computer (Kokoro, its model fetched when first wanted), or by a
+ * service the text is sent to. @since 2.2
+ */
+export interface VoiceSource {
+  /** Its id ('kokoro'), as RUN_ID. */
+  id: string;
+  /** What people call it: 'Kokoro'. */
+  label: string;
+  /** A sentence on what it is (the Components panel, the player). */
+  description: string;
+  /**
+   * What it says with now, as a short id (its model and version), so that a passage kept from another is not reused:
+   * the host keeps what was said, on this computer, by source, this, voice and text.
+   */
+  version: string;
+  /** Where the text goes to be said, named ('ElevenLabs'): absent, nowhere; it is said on this computer. */
+  sendsTo?: string;
+  /** What it fetches before it can speak (a model), kept once per computer: listed with the tools. */
+  downloads?: RendererDownload[];
+  /** Why it cannot speak on this computer at all (no runtime built for it), in words; null where it can, once fetched. */
+  unusable?(): Promise<string | null>;
+  /** Its voices, whether or not what they need is fetched yet. */
+  voices(): VoiceInfo[];
+  /** Say a passage with one of its voices. Rejects, in words for people, where it cannot (not fetched, say). */
+  say(voice: string, text: string, o?: { signal?: AbortSignal }): Promise<SaidPassage>;
+}
+
+/**
+ * The core's `voices` service (0254): the host's voices, for the reader (a feature that `uses` it), only on a host
+ * that is its person's own (null elsewhere: a server says nothing aloud for those it serves). @since 2.2
+ */
+export const VOICES_SERVICE = 'voices';
+
+/** A voice source as the reader shows it: whether it can speak, and what it would fetch first. @since 2.2 */
+export interface VoiceSourceState {
+  id: string;
+  label: string;
+  description: string;
+  sendsTo?: string;
+  /** The languages its voices speak (BCP 47), whether or not they can be said yet: what it would be offered for. */
+  languages: string[];
+  /** Whether its voices can be said now. */
+  ready: boolean;
+  /** Why it cannot be used here at all, in words: null where it can. */
+  unusable: string | null;
+  /** What it fetches before it can speak, as it stands; null where it fetches nothing. */
+  download: { bytes: number; state: 'absent' | 'downloading' | 'ready' | 'removing'; progress?: string; error?: string } | null;
+}
+
+/** @since 2.2 */
+export interface VoicesService {
+  /** The voice sources, as they stand. */
+  sources(): Promise<VoiceSourceState[]>;
+  /** The voices that can be said now, each with its source's id. */
+  voices(): Promise<(VoiceInfo & { source: string })[]>;
+  /** Say a passage, or give it as kept from before (on this computer). */
+  say(source: string, voice: string, text: string, o?: { signal?: AbortSignal }): Promise<SaidPassage>;
+  /** Fetch what a source needs before it can speak (joining a fetch under way); `sources()` says how far it has come. */
+  fetch(source: string): void;
+}
+
+// ---------------------------------------------------------------------------
 // Format services (decision 0219)
 
 /**
@@ -1871,6 +1964,8 @@ export interface RunComponent {
   devices?: Device[];
   /** What the host does for shown types beyond serving their bytes (decision 0219: office documents). @since 1.2 */
   formats?: FormatService[];
+  /** Voices that read aloud (decision 0254). @since 2.2 */
+  voices?: VoiceSource[];
 }
 
 export function defineRunComponent(component: Omit<RunComponent, 'apiVersion' | 'apiMinor'>): RunComponent {

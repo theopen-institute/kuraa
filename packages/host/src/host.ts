@@ -25,6 +25,7 @@ import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
 import { devicesService } from './devices-service.js';
+import { voicesService } from './voices-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import { loadRunComponents } from './components.js';
@@ -57,7 +58,7 @@ import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -229,6 +230,8 @@ export class Host {
   readonly referenceSources = new Map<string, ReferenceSource>();
   /** Devices people send documents to (0181), by id: those the run components bring (reMarkable). */
   readonly devices = new Map<string, Device>();
+  /** Voices that read aloud (0254), by id: those the run components bring (Kokoro). */
+  readonly voiceSources = new Map<string, VoiceSource>();
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -455,6 +458,10 @@ export class Host {
     this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
     // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as their pairing is.
     this.coreServices.set(DEVICES_SERVICE, () => (this.options.managePerson ? devicesService(this) : null));
+    // And the voices that read aloud (0254), for the reader: only where it is theirs, as a server reads aloud for nobody
+    // it serves. Its sources come with the run components, below: asked for lazily.
+    let voices: VoicesService | null = null;
+    this.coreServices.set(VOICES_SERVICE, () => (this.options.managePerson ? (voices ??= voicesService({ sources: () => this.voiceSources, log: (m) => this.log(m) })) : null));
     // The workspace's documents linked outside it (0191), for the features that keep links.
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
@@ -464,6 +471,7 @@ export class Host {
     const components = await loadRunComponents(run?.components);
     for (const [id, source] of components.references) this.referenceSources.set(id, source);
     for (const [id, device] of components.devices) this.devices.set(id, device);
+    for (const [id, voice] of components.voices) this.voiceSources.set(id, voice);
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents).
     this.formatServices = new FormatServices(this, components.formats);
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.

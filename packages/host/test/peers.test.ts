@@ -1,7 +1,7 @@
 // Devices of one workspace, on a local DHT: joining by invite link, git between
 // them both ways, work done apart merged the same way on each, people on two
 // devices editing one document live, and every member with the same say (0038).
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -15,6 +15,7 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { standardTypes } from '@kuraa/formats';
 import { mergeLines, type DocumentType, type FormatType } from '@kuraa/kernel';
 import { searchFeature } from '@kuraa/search';
+import { codeFeature, outputTimings } from '@kuraa/code';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { commitSigner } from '../src/signing.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
@@ -147,7 +148,7 @@ async function joinWorkspace(o: Parameters<typeof joinWorkspaceAs>[0]) {
   return joinWorkspaceAs({ ...o, person, signing: o.signing ?? signingKeyFor(o.dir) });
 }
 
-type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort' | 'outputsPublishMs'>;
+type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort'>;
 
 async function start(dir: string, extra: { types?: FormatType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[] } = {}): Promise<RunningHost> {
   const { person, node, dialMs, lookupsMs, bootstrap, net, timings, ...rest } = extra;
@@ -500,10 +501,12 @@ describe('a personal backup (0115)', () => {
 describe('run outputs between devices (0058)', () => {
   const ECHO = join(import.meta.dirname, 'fixtures/echo-engine.mjs');
   const ENVS = join(import.meta.dirname, 'fixtures/environments.mjs');
+  // Runs are shared by the code component (0319), with search as every device here has it.
+  const SHARING = [searchFeature, codeFeature];
   const runsOn = async (h: RunningHost) => ((await (await api(h, '/api/runs?path=notes.md')).json()) as { runs: RunRecord[] }).runs;
 
   it('show a chunk run on one device on the other, outside the branches, and clear it on both from either', async () => {
-    const { a, b, dirA, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] } });
+    const { a, b, dirA, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, features: SHARING }, { features: SHARING });
     const res = await api(a, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: ADA }) });
     expect(res.status).toBe(202);
     const { id } = (await res.json()) as RunRecord;
@@ -518,8 +521,8 @@ describe('run outputs between devices (0058)', () => {
     await until(() => told.some((m) => m.type === 'run' && m.run.id === id), 5000, 'Bo told of the run');
     // Its own ref on each device: not a branch, never checked out, and the working trees untouched.
     const adaKey = (await a.host.peers!.status()).device.key;
-    expect(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/outputs/')).toBe(`refs/kuraa/outputs/${adaKey}`);
-    expect(git(dirB, 'rev-parse', `refs/kuraa/outputs/${adaKey}`)).toBe(git(dirA, 'rev-parse', `refs/kuraa/outputs/${adaKey}`));
+    expect(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/data/code/')).toBe(`refs/kuraa/data/code/${adaKey}`);
+    expect(git(dirB, 'rev-parse', `refs/kuraa/data/code/${adaKey}`)).toBe(git(dirA, 'rev-parse', `refs/kuraa/data/code/${adaKey}`));
     expect(git(dirB, 'branch', '-a', '--format=%(refname)').split('\n').every((r) => r.startsWith('refs/heads/') || r.startsWith('refs/remotes/'))).toBe(true);
     expect(git(dirA, 'status', '--porcelain')).toBe('');
     expect(git(dirB, 'status', '--porcelain')).toBe('');
@@ -532,7 +535,9 @@ describe('run outputs between devices (0058)', () => {
 
   it('show a run on a device with its document open as it goes, before any publish, and clear it there at once (0062)', async () => {
     // Ada's device publishes nothing by git within the test: whatever reaches Bo's comes as it happened.
-    const { a, b, dirA } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, net: { outputsPublishMs: 600_000 } });
+    outputTimings.publishMs = 600_000;
+    onTestFinished(() => void delete outputTimings.publishMs);
+    const { a, b, dirA } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, features: SHARING }, { features: SHARING });
     const bo = await connect(b, BO);
     await until(() => a.host.peers!.rooms.devicesWith('notes.md').length === 1, 15_000, 'Ada’s device to know Bo’s has the document open');
     const res = await api(a, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'gulls', chunk: { label: 'birds', index: 0, codeHash: hashText('gulls') }, by: ADA }) });
@@ -544,7 +549,7 @@ describe('run outputs between devices (0058)', () => {
     expect(told('done')!.run).toMatchObject({ device: expect.any(String), chunk: { label: 'birds' } });
     expect(told('done')!.run.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo gulls') });
     expect((await runsOn(b)).find((r) => r.id === id)).toMatchObject({ state: 'done' });
-    expect(git(dirA, 'for-each-ref', 'refs/kuraa/outputs/')).toBe('');
+    expect(git(dirA, 'for-each-ref', 'refs/kuraa/data/code/')).toBe('');
     // Cleared on Ada's device: gone from Bo's at once, with nothing published.
     expect((await api(a, '/api/runs/clear', { method: 'POST', body: JSON.stringify({ path: 'notes.md', chunk: told('done')!.run.chunk }) })).status).toBe(200);
     await until(() => bo.messages.some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
@@ -1390,7 +1395,7 @@ describe('what a device says to whoever connects', () => {
     const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
     expect(hello.workspace).toBe(ws);
     expect(hello.digest).toBe('');
-    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'outputs', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
     // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
     await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');

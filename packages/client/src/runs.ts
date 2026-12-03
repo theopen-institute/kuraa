@@ -9,7 +9,8 @@ import { hashText, type NodeViewHint } from '@kuraa/kernel';
 import type { ChunkOutput, ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/model';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { HostApi, RunInfo } from './api.js';
-import { behind, type Behind } from './upstream.js';
+import type { ChunkAdvice, CodeChunkState } from '@kuraa/feature-kit/client';
+import { adviseChunk } from './code.js';
 import { S } from './strings.js';
 
 export interface Chunk {
@@ -70,18 +71,11 @@ export interface ChunkState {
   pending: RunRecord | null;
   /** The chunk's code has changed since `last` ran. */
   stale: boolean;
-  /** A chunk above that `last` ran without as it is now (changed since, say), if any. */
-  upstream: Behind<Chunk> | null;
 }
 
-const EMPTY: ChunkState = { last: null, pending: null, stale: false, upstream: null };
+const EMPTY: ChunkState = { last: null, pending: null, stale: false };
 
-/** The chunks above one that would need to run again before it, starting with the first that is behind. */
-export interface Rebuild extends Behind<Chunk> {
-  chunks: Chunk[];
-  /** The session has run nothing yet (there is none, say). */
-  fresh: boolean;
-}
+const key = (c: Chunk) => ({ label: c.label, index: c.index, codeHash: c.codeHash });
 
 export class ChunkRunner {
   private readonly runs = new Map<string, RunRecord>();
@@ -237,8 +231,7 @@ export class ChunkRunner {
       const list = (mine.get(c.pos) ?? []).sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
       const last = [...list].reverse().find((r) => FINISHED.has(r.state)) ?? null;
       const pending = [...list].reverse().find((r) => !r.device && PENDING.has(r.state)) ?? [...list].reverse().find((r) => PENDING.has(r.state)) ?? null;
-      const upstream = last?.basis && last.engine ? behind(this.above(c, last.engine), last.basis.steps) : null;
-      this.states.set(c.pos, { last, pending, stale: !!last && !last.chunk.partial && last.chunk.codeHash !== c.codeHash, upstream });
+      this.states.set(c.pos, { last, pending, stale: !!last && !last.chunk.partial && last.chunk.codeHash !== c.codeHash });
     }
   }
 
@@ -258,20 +251,33 @@ export class ChunkRunner {
   }
 
   /**
-   * What would need to run before the chunk at `pos` for it to see the chunks
-   * above as they are now: null if the session has every one of them, run in
-   * full as it now reads (counting runs already queued).
+   * The chunk at `pos` as components are asked of it (0320): the chunks above it its engine runs, what its output's
+   * session had run before it, and what the session will have run (counting runs already queued), where known here.
    */
-  rebuild(pos: number): Rebuild | null {
+  chunkState(pos: number): CodeChunkState | null {
     const c = this.chunkAt(pos);
     const engine = c && this.engineId(c.engine);
     if (!c || !engine) return null;
-    // The session known here is another engine's (a document with R and Python chunks): no way to tell.
-    if (this.session.id && this.session.engine !== engine) return null;
-    const steps = this.stepsOf(engine);
-    const above = this.above(c, engine);
-    const b = behind(above, steps);
-    return b && { ...b, chunks: above.slice(above.indexOf(b.chunk)), fresh: steps.length === 0 };
+    const last = this.state(pos).last;
+    const ran = last?.basis && last.engine ? last : null;
+    return {
+      chunk: { ...key(c), engine },
+      above: this.above(c, engine).map(key),
+      outputAfter: ran ? ran.basis!.steps : null,
+      // The session known here is another engine's (a document with R and Python chunks): not known.
+      session: this.session.id && this.session.engine !== engine ? null : this.stepsOf(engine),
+    };
+  }
+
+  /** What components say is shown with the chunk at `pos` (0320: an output out of date, chunks to run first). */
+  advice(pos: number): ChunkAdvice | null {
+    const state = this.chunkState(pos);
+    return state && adviseChunk(state);
+  }
+
+  /** Components' advice may say otherwise now: the chunks drawn again. */
+  adviceChanged(): void {
+    this.emit();
   }
 
   /** What the engine's session will have run once the runs queued for it are done. */
@@ -289,9 +295,16 @@ export class ChunkRunner {
     return steps;
   }
 
-  /** Run the chunks above `pos` again, from the first the session does not have as it now reads. */
-  async rebuildAbove(pos: number): Promise<void> {
-    for (const c of this.rebuild(pos)?.chunks ?? []) await this.run(c);
+  /** Run the chunks above `pos` with these places (CodeChunkKey.index), in order: those a component said to run first. */
+  async runFirst(pos: number, indexes: number[]): Promise<void> {
+    const c = this.chunkAt(pos);
+    const engine = c && this.engineId(c.engine);
+    if (!c || !engine) return;
+    const above = this.above(c, engine);
+    for (const i of indexes) {
+      const a = above.find((x) => x.index === i);
+      if (a) await this.run(a);
+    }
   }
 
   async runAll(): Promise<void> {

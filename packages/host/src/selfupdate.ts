@@ -222,12 +222,33 @@ function nodeNeeded(dir: string): number | null {
  */
 /** How a release's devices speak to each other (its PROTOCOL file, 0112); null for one from before that says none. */
 export function protocolOf(dir: string): number | null {
+  return numberIn(dir, 'PROTOCOL');
+}
+
+/** The oldest protocol a release's devices still sync with (its MIN_PROTOCOL file, 0264); null for one from before that says none. */
+export function minProtocolOf(dir: string): number | null {
+  return numberIn(dir, 'MIN_PROTOCOL');
+}
+
+function numberIn(dir: string, file: string): number | null {
   try {
-    const n = Number(readFileSync(join(dir, 'PROTOCOL'), 'utf8').trim());
+    const n = Number(readFileSync(join(dir, file), 'utf8').trim());
     return Number.isInteger(n) && n > 0 ? n : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a release leaves behind devices on this one's protocol (0112, 0264): another protocol, unless a newer one
+ * that still speaks this one (its MIN_PROTOCOL at or below it), with which they sync as before, in the older (0121).
+ * One that does not say its oldest (before 0264): taken to leave them behind.
+ */
+export function leavesDevicesBehind(dir: string): boolean {
+  const protocol = protocolOf(dir);
+  if (protocol === PROTOCOL) return false;
+  const min = minProtocolOf(dir);
+  return !(protocol !== null && protocol > PROTOCOL && min !== null && min <= PROTOCOL);
 }
 
 /**
@@ -318,9 +339,9 @@ export async function updateFrom(o: {
   if (why) throw new Error(`Not updating to ${r.version}: ${why}`);
   await installArchive(o.root, archive, r.version, !o.hold, o.build.version);
   if (o.hold) {
-    const protocol = protocolOf(join(o.root, 'versions', r.version));
-    if (protocol !== PROTOCOL) {
-      o.hold(r.version, protocol);
+    const dir = join(o.root, 'versions', r.version);
+    if (leavesDevicesBehind(dir)) {
+      o.hold(r.version, protocolOf(dir));
       return null;
     }
     placeVersion(o.root, r.version, o.build.version);

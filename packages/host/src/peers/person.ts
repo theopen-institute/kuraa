@@ -337,16 +337,35 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
 
 /** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
 export function readVouched(v: unknown, key: string): Vouched | null {
+  const r = checkVouched(v, key);
+  return 'vouched' in r ? r.vouched : null;
+}
+
+/**
+ * A vouch for `key`, checked as readVouched does; if it is not one, which check it failed, in words for the person
+ * whose approval it was (a server says it to them).
+ */
+export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { why: string } {
   const x = v as Partial<Vouched> | null;
-  if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)) return null;
-  if (!/^[0-9a-f]{64}$/.test(x.personKey) || !/^[0-9a-f]{128}$/.test(x.proof)) return null;
+  if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)
+    || !/^[0-9a-f]{64}$/.test(x.personKey) || !/^[0-9a-f]{128}$/.test(x.proof)) {
+    return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
+  }
   const events = x.events.map(readEvent);
-  if (events.some((e) => !e)) return null;
+  if (events.some((e) => !e)) return { why: 'Your identity’s log has a change this release does not read: the app may be newer than this one (update it)' };
   const state = resolve(events as KeyEvent[]);
-  if (!state || state.disputed || state.id !== x.id || state.current !== x.personKey) return null;
+  if (!state) return { why: 'Your identity’s log, as the app sent it, does not hold together' };
+  if (state.disputed) return { why: 'Your identity is in dispute (two different changes were made to it): recover it with your recovery key' };
+  if (state.id !== x.id) return { why: 'The approval names an identity its log is not' };
+  if (state.current !== x.personKey) return { why: 'The approval was signed with a key your identity no longer uses: approve again from a computer that has it as it is now' };
   const held = x.held === true;
-  if (!crypto.verify(vouchMessage(key, x.id, x.name, held), Buffer.from(x.proof, 'hex'), Buffer.from(x.personKey, 'hex'))) return null;
-  return { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}) };
+  const signed = (h: boolean) => crypto.verify(vouchMessage(key, x.id!, x.name!, h), Buffer.from(x.proof!, 'hex'), Buffer.from(x.personKey!, 'hex'));
+  if (!signed(held)) {
+    // Signed, but as held (0174) where this release reads it as not, or the other way: two releases apart.
+    if (signed(!held)) return { why: 'The approval is signed as for a key held by a server, which this release reads differently: the app and this one are releases apart (update the older)' };
+    return { why: 'The approval is not signed for this seat’s key: start again in the browser, for a new code' };
+  }
+  return { vouched: { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}) } };
 }
 
 /** An identity's log as given whole (0174: made in a browser), each event checked, resolved; null if it is not one. */

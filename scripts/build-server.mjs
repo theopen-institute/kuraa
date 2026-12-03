@@ -116,11 +116,15 @@ cpSync(await fetchPandoc(), join(dir, 'render', 'pandoc'), { recursive: true, fi
 cpSync(await fetchFonts(), join(dir, 'render', 'typst-fonts'), { recursive: true, filter: fetched });
 cpSync(typstCompiler(), join(dir, 'render', 'typst'), { recursive: true, filter: (p) => !/\.d\.ts$|wasm-pack-shim/.test(p) });
 writeFileSync(join(dir, 'VERSION'), `${version}\n`);
-// How its devices speak to each other (link.ts, PROTOCOL): a server waits to take a release that changes it until a
-// device of its workspaces runs it (selfupdate.ts, 0112), as one that changes it no longer syncs with older devices.
-const protocol = /export const PROTOCOL = (\d+);/.exec(readFileSync(join(ROOT, 'packages/host/src/peers/link.ts'), 'utf8'))?.[1];
-if (!protocol) throw new Error('No PROTOCOL in packages/host/src/peers/link.ts');
-writeFileSync(join(dir, 'PROTOCOL'), `${protocol}\n`);
+// How its devices speak to each other (link.ts, PROTOCOL), and the oldest they still sync with (MIN_PROTOCOL): a server
+// waits to take a release that would no longer sync with its devices until a device of its workspaces runs it
+// (selfupdate.ts, 0112); one that changes the protocol but still speaks the server's, it takes at once (0264).
+const link = readFileSync(join(ROOT, 'packages/host/src/peers/link.ts'), 'utf8');
+for (const name of ['PROTOCOL', 'MIN_PROTOCOL']) {
+  const n = new RegExp(`export const ${name} = (\\d+);`).exec(link)?.[1];
+  if (!n) throw new Error(`No ${name} in packages/host/src/peers/link.ts`);
+  writeFileSync(join(dir, name), `${n}\n`);
+}
 // The Node it needs: a server does not switch to a release its Node cannot run (selfupdate.ts).
 writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: 'kuraa-server', version, type: 'module', private: true, engines: { node: '>=24' } }, null, 2)}\n`);
 

@@ -899,6 +899,8 @@ export const S = {
     serverContinue: 'Continue',
     serverConfirm: (server: string, domain: string, you: string) => `${server} (${domain}) asks to sign you in there as ${you}.`,
     serverKey: 'Its key: ',
+    serverRelease: (release: string, yours: string | null) => `It runs Kuraa ${release}${yours ? `; this app, ${yours}` : ''}.`,
+    serverOlder: (release: string, yours: string) => `This server runs Kuraa ${release}, older than this app (${yours}). If signing in is refused, ask whoever runs it to update it (kuraa-host update), then start again.`,
     serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a code you see in a browser you are using yourself, now: never one someone gave you.`,
     serverTrust: 'Approve only a server you trust. It keeps a key that signs as you there, so whoever runs it could make changes in your name. You can block it any time under your computers.',
     serverApprove: 'Approve',

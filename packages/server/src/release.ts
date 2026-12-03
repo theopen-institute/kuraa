@@ -19,7 +19,7 @@
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROTOCOL, currentVersion, defaultServerRoot, installServer, installedRoot, protocolOf, setKuraaVersion, updateFrom, type ServerBuild } from '@kuraa/host';
+import { PROTOCOL, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, setKuraaVersion, updateFrom, type ServerBuild } from '@kuraa/host';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
 
@@ -50,9 +50,9 @@ try {
     if (!root) throw new Error('This copy is not installed: run kuraa-host install first');
     if (!build.repo) throw new Error('This server was built without a place to look for releases');
     const v = await updateFrom({ root, build });
-    // Asked for: put in place, whatever protocol it speaks (0112), and said if it changes how devices sync.
-    const protocol = v ? protocolOf(join(root, 'versions', v)) : null;
-    const changes = v && protocol !== PROTOCOL ? [`It changes how devices sync (protocol ${PROTOCOL} → ${protocol ?? 'unsaid'}): devices on older versions will not sync with it until they update.`] : [];
+    // Asked for: put in place, whatever protocol it speaks (0112), and said if devices on this one no longer sync with it (0264).
+    const dir = v ? join(root, 'versions', v) : null;
+    const changes = dir && leavesDevicesBehind(dir) ? [`It changes how devices sync (protocol ${PROTOCOL} → ${protocolOf(dir) ?? 'unsaid'}): devices on older versions will not sync with it until they update.`] : [];
     done(v ? [`kuraa ${v} is in place: restart the server to use it.`, ...changes] : [`kuraa ${currentVersion(root)} is the latest.`]);
   }
 } catch (e) {

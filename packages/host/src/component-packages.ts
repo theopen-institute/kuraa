@@ -4,8 +4,9 @@
 //   "kuraa": { "id": "acme.cloud", "host": "./dist/host.js", "client": "./dist/client.js",
 //              "contracts": { "feature": "2.0" } }
 //
-// A component with no code says so: only a `theme` (a JSON file of the page's colours and fonts, step 4), read as
-// data and checked, never run. It is safe to add; one with a `host` or `client` has the host's rights.
+// A component with no code says so: only a `theme` (a JSON file of the page's colours and fonts, step 4) or
+// `languages` (language packs, JSON files of messages: 0269), read as data and checked, never run. It is safe to add;
+// one with a `host` or `client` has the host's rights.
 //
 // Its `host` module's default export is a run component (defineRunComponent), a feature's host half
 // (defineFeature), or a list of them. A component from elsewhere (a package not published as @kuraa/…) has ids
@@ -21,6 +22,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { pathToFileURL } from 'node:url';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
 import { FONT_FILE_LIMITS, isWoff2, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { LANGUAGE_API_MINOR, LANGUAGE_API_VERSION, LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
 import { RUN_API_MINOR, RUN_API_VERSION, type RunComponent } from '@kuraa/run-kit';
 import { BLOCK_API_MINOR, BLOCK_API_VERSION, FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
@@ -42,6 +44,11 @@ export interface ComponentManifest {
    * the page. Shown only to those who choose it.
    */
   style?: string;
+  /**
+   * Its language packs (0269): JSON files of messages, relative to the package, each a language (`./fr.json`). Data,
+   * never run: shown to those who choose the language, in Settings › You.
+   */
+  languages?: string[];
   /** The contracts it was written for, as `major.minor`: { feature: '2.0', run: '1.0' }. */
   contracts?: { [contract: string]: string };
   /** What people call it (0196, §7), up to 60 characters: Settings shows it, loaded or not. Absent, its package's name. */
@@ -68,7 +75,7 @@ export interface ComponentInfo {
   /** Its folder. */
   path: string;
   /** What it brings, by kind. */
-  brings: ('feature' | 'format' | 'theme' | 'style' | 'run' | 'client')[];
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'run' | 'client')[];
   /** Why it is not in use (it could not be loaded, or is not what it says), or null where it is. */
   problem: string | null;
   /** Taken out of the Components folder: in use until the app starts again. */
@@ -86,6 +93,8 @@ export interface LoadedComponents {
   themes: HostTheme[];
   /** Styles (0212, step 4), each by its component's id. */
   styles: HostStyle[];
+  /** Language packs (0269), each by its component's id. */
+  languages: HostLanguage[];
   /** Client halves, for the page to load (0196, step 6). */
   clients: ComponentClient[];
   /** Formats' types (0196, step 7), for the host's types after its own. */
@@ -98,6 +107,9 @@ export interface LoadedComponents {
 export interface HostStyle extends NamedStyle {
   css: string;
 }
+
+/** A language pack as the host has it (0269): by the id of the component that brings it, checked as the host started. */
+export type HostLanguage = NamedLanguagePack;
 
 /** A theme as the host has it: and the bytes of the fonts it brings (0212, step 3), in its `fontFiles`' order, checked. */
 export interface HostTheme extends NamedTheme {
@@ -128,6 +140,7 @@ const CONTRACTS: { [contract: string]: { major: number; minor: number; label: st
   block: { major: BLOCK_API_VERSION, minor: BLOCK_API_MINOR, label: 'block renderer API' },
   theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
   style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
+  language: { major: LANGUAGE_API_VERSION, minor: LANGUAGE_API_MINOR, label: 'language pack format' },
 };
 
 const RUN_KINDS = ['engines', 'environments', 'tools', 'syncs', 'renderers', 'references', 'devices', 'voices'] as const;
@@ -189,7 +202,8 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   for (const part of ['host', 'client', 'theme', 'style'] as const) {
     if (m[part] !== undefined && (typeof m[part] !== 'string' || !m[part])) return `its "${part}" is the path of a file in its package`;
   }
-  if (m.host === undefined && m.client === undefined && m.theme === undefined && m.style === undefined) return 'it names nothing it brings: "host", "client", "theme", "style"';
+  if (m.languages !== undefined && (!Array.isArray(m.languages) || !m.languages.length || m.languages.some((f) => typeof f !== 'string' || !f))) return 'its "languages" are the paths of files in its package: ["./fr.json"]';
+  if (m.host === undefined && m.client === undefined && m.theme === undefined && m.style === undefined && m.languages === undefined) return 'it names nothing it brings: "host", "client", "theme", "style", "languages"';
   if (m.label !== undefined && (typeof m.label !== 'string' || !m.label.trim() || m.label.length > 60)) return 'its "label" is its name for people, up to 60 characters';
   if (m.contracts !== undefined) {
     if (!isObject(m.contracts)) return 'its "contracts" are an object, each a version: { "feature": "2.0" }';
@@ -266,6 +280,7 @@ export function loadedIds(o: ComponentOptions): LoadedIds {
   // Each component in use: one taken out of the Components folder still is (a module once loaded stays), until the app starts again.
   for (const c of o.components ?? []) if (c.id && !c.problem) claim(ids, 'component', c.id, `the component ${c.label}`);
   for (const [kind, list] of [['theme', o.themes], ['style', o.styles], ['client', o.clients]] as const) for (const x of list ?? []) claim(ids, kind, x.id, here);
+  for (const l of o.languages ?? []) claim(ids, 'language', `${l.id} ${l.pack.locale}`, here);
   return ids;
 }
 
@@ -319,6 +334,26 @@ async function themeFile(spec: string, dir: string, path: string): Promise<{ the
     fontBytes.push(bytes);
   }
   return { theme, fontBytes };
+}
+
+/** A package's language pack, by its manifest (0269): read as JSON, checked, never run. */
+async function languageFile(spec: string, dir: string, path: string): Promise<LanguagePack> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await readFile(inPackage(spec, dir, 'languages', path));
+  } catch (e) {
+    throw new Error(`The component ${spec}: its language pack ${path} could not be read: ${(e as Error).message}`, { cause: e });
+  }
+  if (bytes.byteLength > LANGUAGE_LIMITS.bytes) throw new Error(`The component ${spec}: its language pack ${path} is larger than a language pack may be (${LANGUAGE_LIMITS.bytes / 1e6} MB).`);
+  let v: unknown;
+  try {
+    v = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch (e) {
+    throw new Error(`The component ${spec}: its language pack ${path} could not be read as JSON: ${(e as Error).message}`, { cause: e });
+  }
+  const problem = languagePackProblem(v);
+  if (problem) throw new Error(`The component ${spec}: its language pack ${path}: ${problem}.`);
+  return v as LanguagePack;
 }
 
 /** A package's style, by its manifest (0212, step 4): CSS, as text, no larger than a style may be. */
@@ -378,7 +413,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   };
 }
 
-const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], clients: [], formats: [], components: [] });
+const empty = (): LoadedComponents => ({ run: [], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
@@ -398,6 +433,12 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     const description = info.description && info.description.length <= 200 ? info.description : undefined;
     into.styles.push({ id: m.id, label: info.label, ...(description ? { description } : {}), css: await styleFile(entry, found.dir, m.style) });
     brings.add('style');
+  }
+  for (const path of m.languages ?? []) {
+    const pack = await languageFile(entry, found.dir, path);
+    claimNew(ids, mine, entry, 'language', `${m.id} ${pack.locale}`, `The component ${entry} brings two language packs for ${pack.locale}: one component, one pack for each language.`);
+    into.languages.push({ id: m.id, pack });
+    brings.add('language');
   }
   if (m.client) {
     const file = inPackage(entry, found.dir, 'client', m.client);
@@ -478,7 +519,7 @@ export async function loadComponents(entries: readonly (RunComponent | HostFeatu
       continue;
     }
     for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
-    for (const k of ['run', 'features', 'themes', 'styles', 'clients', 'formats'] as const) (out[k] as unknown[]).push(...one[k]);
+    for (const k of ['run', 'features', 'themes', 'styles', 'languages', 'clients', 'formats'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
   return out;
@@ -520,6 +561,8 @@ export interface ComponentOptions {
   features?: HostFeature[];
   themes?: HostTheme[];
   styles?: HostStyle[];
+  /** Language packs (0269): Kuraa's own English (given by the program starting the host), then those components bring. */
+  languages?: HostLanguage[];
   clients?: ComponentClient[];
   types?: FormatType[];
   /** Each package named, as Settings shows it (0196, step 8). */
@@ -534,6 +577,7 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
     features: [...(o.features ?? []), ...loaded.features],
     themes: [...(o.themes ?? []), ...loaded.themes],
     styles: [...(o.styles ?? []), ...loaded.styles],
+    languages: [...(o.languages ?? []), ...loaded.languages],
     clients: [...(o.clients ?? []), ...loaded.clients],
     ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
     components: [...(o.components ?? []), ...loaded.components],
@@ -556,7 +600,7 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   const named = await loadComponents(given, { loaded: loadedIds(o) });
   const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named, named.run)) });
   const both = empty();
-  for (const k of ['features', 'themes', 'styles', 'clients', 'formats', 'components'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
+  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'components'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(o, both, [...named.run, ...folder.run]);
 }
 

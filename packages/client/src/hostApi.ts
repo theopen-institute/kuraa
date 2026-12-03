@@ -4,6 +4,8 @@ import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
+import type { LanguagePack } from '@kuraa/feature-kit/language';
+import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { PdfLinkMatch, PdfLinkTarget, PdfLinkView } from '@kuraa/feature-kit/client';
 import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
@@ -399,6 +401,10 @@ export class HostApi {
   styles() { return this.json<{ styles: NamedStyle[] }>('/api/styles').then((r) => r.styles); }
   /** A style's CSS. */
   async styleCss(id: string): Promise<string> { return (await this.req(`/api/styles/${encodeURIComponent(id)}`)).text(); }
+  /** The language packs the host offers (0269), by language: Kuraa's own English, and those its owner added. */
+  languages() { return this.json<{ languages: OfferedLanguage[] }>('/api/languages').then((r) => r.languages); }
+  /** One of them, whole: its messages, checked again by the page as it uses them. */
+  languagePack(id: string, locale: string) { return this.json<LanguagePack>(`/api/languages/${encodeURIComponent(id)}/${encodeURIComponent(locale)}`); }
   /** A font file one of them brings (0212, step 3), by its place in its `fontFiles`: its bytes, checked by the host. */
   async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.req(`/api/themes/${encodeURIComponent(id)}/fonts/${n}`)).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */

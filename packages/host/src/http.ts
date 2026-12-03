@@ -1112,6 +1112,16 @@ const featureRoutes: Route[] = [
     res.writeHead(200, { 'content-type': 'font/woff2', 'content-length': bytes.byteLength, 'cache-control': 'no-cache' });
     res.end(bytes);
   }),
+  // The language packs (0269): Kuraa's own English and those the host's owner added, for each person to choose among.
+  // Listed by language; each pack had by itself, as only the chosen language's are needed.
+  route('GET', '/api/languages', async ({ host, res }) => send(res, 200, {
+    languages: (host.options.languages ?? []).map(({ id, pack }) => ({ id, locale: pack.locale, label: pack.label, ...(pack.description ? { description: pack.description } : {}) })),
+  })),
+  route('GET', /^\/api\/languages\/([a-z0-9.-]{1,90})\/([A-Za-z0-9-]{1,35})$/, async ({ host, res, params }) => {
+    const found = host.options.languages?.find((l) => l.id === params[0] && l.pack.locale === params[1]);
+    if (!found) throw new HttpError(404, 'No such language pack');
+    send(res, 200, found.pack);
+  }),
   // Components' client halves (0196, step 6): where the page loads each from (this origin, under /components/).
   route('GET', '/api/component-clients', async ({ host, res }) => send(res, 200, { clients: (host.options.clients ?? []).map((c) => ({ id: c.id, url: clientUrl(c) })) })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).

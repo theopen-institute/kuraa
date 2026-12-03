@@ -18,6 +18,7 @@
     "merge-history": "tsx scripts/merge-history.ts",
     "flaky": "node scripts/flaky.mjs",
     "dev": "tsx scripts/dev.ts",
+    "english": "tsx scripts/english-pack.ts",
     "try": "tsx scripts/try.ts",
     "host": "tsx packages/host/src/cli.ts",
     "server": "tsx packages/server/src/main.ts",

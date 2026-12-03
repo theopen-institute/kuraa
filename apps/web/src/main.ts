@@ -3,6 +3,8 @@
 // and Kuraa's own block renderer (Mermaid: 0242, passed in as the rest are).
 // First: whose storage in this browser the app and its components use (0173), before any of them loads.
 import './scope.js';
+// Then the person's language (0269), before anything reads a word: the app's, and every component's.
+import '@kuraa/client/language-start';
 import '@kuraa/client/style.css';
 import { mountApp, type ClientFeature } from '@kuraa/client';
 import { standardTypes } from '@kuraa/formats';

@@ -12,6 +12,7 @@
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/features": "workspace:*",
+    "@kuraa/language-en": "workspace:*",
     "@kuraa/formats": "workspace:*",
     "@kuraa/git-native": "workspace:*",
     "@kuraa/kernel": "workspace:*",

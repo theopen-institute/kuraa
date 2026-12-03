@@ -73,6 +73,7 @@ import { mountTextEditor as mountText } from './textEditor.js';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
 import { startTheme } from './theme.js';
+import { refreshLanguage } from './language.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
 // The shell's block renderers (0242), taken as a component's are, before any component's.
@@ -659,6 +660,8 @@ const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, 
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
 // A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.
 watch(api, (a) => void startTheme(() => a.themes(), (id, n) => a.themeFont(id, n)), { immediate: true });
+// The chosen language's packs brought up to date from the host (0269), for the next time the page opens.
+watch(api, (a) => void refreshLanguage(a), { immediate: true });
 // A host's style (0212, step 4), where this person chose one.
 watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { immediate: true });
 // Another workspace (however it came to be shown): a dialog about the one before, its permissions or an invitation

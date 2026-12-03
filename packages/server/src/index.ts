@@ -23,6 +23,7 @@ import { createServer as createTcpServer } from 'node:net';
 import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
+import { standardLanguages } from '@kuraa/language-en';
 import { standardRunComponents } from '@kuraa/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
 import { Seats } from './seats.js';
@@ -193,7 +194,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     token: o.token,
     // Formats and features to read with; no code run on a server yet (0099: running code for a device that cannot is to come).
     // No backup either: syncs are a person's, with their credentials (0059, 0115); a server has no person.
-    hosts: { features: standardFeatures, run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+    hosts: { features: standardFeatures, languages: standardLanguages, run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
     peers,
     log: o.log,
     });

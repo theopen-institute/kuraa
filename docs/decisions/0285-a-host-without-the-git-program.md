@@ -5,7 +5,7 @@ libgit2 is the host's git, and the git program, where there is one, does beside 
 is what a host with **libgit2 alone** does about each thing the program did: a phone (0260), a computer with no git
 program, or one whose owner turned it off (0283's *Use the git program too*).
 
-**Status: built**, but whether the desktop app still brings its own git program (below). The owner (2026-12-03), on the gaps: online copies over https by *a token Kuraa keeps*;
+**Status: built.** The owner (2026-12-03), on the gaps: online copies over https by *a token Kuraa keeps*;
 serving `/git` *only where git is* for now, with Kuraa serving clones itself written up as a decision for later
 ([0286](0286-kuraa-serving-clones.md)). *"We want to be moving to libgit2 as much as possible wherever performant."*
 
@@ -61,9 +61,6 @@ The owner's workspaces (2026-12-03), months of daily use on several devices, by 
 Hundreds of kilobytes at most: a prune would save little, and taking objects away is where a mistake loses work
 (0248). Measured again if a workspace with large files (images, PDFs replaced often) shows otherwise.
 
-## Not decided: the desktop app's own git program
+## The desktop app's own git program
 
-The desktop app brings a git program of its own (9.8 MB, `scripts/fetch-git.mjs`). With libgit2 its git, the program
-does only what is above. Whether the app keeps bringing one, or uses the computer's own where there is one (and libgit2
-alone where not, which the host now does by itself), is the owner's to decide.
-
+Decided after: the app brings none ([0288](0288-the-desktop-app-brings-no-git-program.md)).

@@ -92,7 +92,7 @@ export function shellFiles(target = hereTarget(), root = ROOT) {
   if (!existsSync(node)) throw new Error(`No Node for ${target}: node apps/tauri/scripts/fetch-node.mjs ${target}`);
   const staged = join(app, 'src-tauri/staged');
   // What every shell carries, there before anything is hashed: a fingerprint without it would be another shell's.
-  if (!existsSync(join(staged, 'git'))) throw new Error('apps/tauri/src-tauri/staged/git is not there: stage the app first (pnpm --filter @kuraa/tauri gather)');
+  if (!existsSync(join(staged, 'host'))) throw new Error('apps/tauri/src-tauri/staged/host is not there: stage the app first (pnpm --filter @kuraa/tauri gather)');
   const files = [
     ...sources,
     ...walk(join(app, 'build'), root),

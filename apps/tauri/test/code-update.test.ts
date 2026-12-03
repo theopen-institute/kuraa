@@ -40,7 +40,6 @@ function checkout(): string {
     'apps/tauri/build/bridge.js': '// the bridge\n',
     'apps/tauri/build/pages/updates.html': '<!doctype html>\n',
     'apps/tauri/src-tauri/binaries/node-aarch64-apple-darwin': 'node 24.20.0',
-    'apps/tauri/src-tauri/staged/git/bin/git': 'git',
     'apps/tauri/src-tauri/staged/host/native/darwin-arm64/sodium-native.node': 'sodium',
     'apps/tauri/src-tauri/staged/host/kuraa-desktop.mjs': '// the code\n',
     'apps/tauri/src-tauri/staged/host/web/index.html': '<!doctype html>\n',
@@ -79,7 +78,6 @@ describe("the shell's fingerprint", () => {
       { 'apps/tauri/src-tauri/src/main.rs': 'fn main() { run() }\n' },
       { 'apps/tauri/build/bridge.js': '// the bridge, changed\n' },
       { 'apps/tauri/src-tauri/binaries/node-aarch64-apple-darwin': 'node 24.21.0' },
-      { 'apps/tauri/src-tauri/staged/git/bin/git': 'git, newer' },
       { 'apps/tauri/scripts/build.mjs': '// builds the app another way\n' },
       // Anything staged that is not the code: a new resource of the shell's.
       { 'apps/tauri/src-tauri/staged/tools/tool': 'a tool' },

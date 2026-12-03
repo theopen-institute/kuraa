@@ -43,14 +43,13 @@
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
 // A flag only, for now (0136: not yet a setting):
 //   --max-sessions N                   the most code sessions at once (default 8)
-//
-// KURAA_GIT_DIR names a git a shell ships (scripts/fetch-git.mjs's layout), run instead of the computer's.
+
 import { parseArgs } from 'node:util';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
+import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { runsAsService } from './selfupdate.js';
 import { personFile } from './peers/person.js';
@@ -181,8 +180,6 @@ for (const [flag, given] of [['--format', values.format], ['--feature', values.f
 const settingsFile = resolve(values.settings ?? join(defaultDataDir(), 'settings.json'));
 const settings = new SettingsStore(settingsFile, flags);
 
-// A shell that ships its own git says where it is (the Tauri app; the Electron app calls useGitFolder itself).
-if (process.env.KURAA_GIT_DIR) useGitFolder(process.env.KURAA_GIT_DIR);
 
 // Every server is a hub (docs/decisions/0030-one-kind-of-server.md): of one folder (--dir), or of
 // your workspaces, in --workspaces or the settings' folder.

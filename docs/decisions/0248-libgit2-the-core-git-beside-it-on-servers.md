@@ -27,7 +27,7 @@ Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-h
 | Host | libgit2 | The git program |
 |---|---|---|
 | Server | the core | always there (Linux): `/git`, housekeeping |
-| Desktop | the core | where installed: `/git` and housekeeping as on a server; where not, Kuraa's own housekeeping, and no `/git` |
+| Desktop | the core | the computer's own, where installed (the app brings none since [0288](0288-the-desktop-app-brings-no-git-program.md)): `/git` and housekeeping as on a server; where not, Kuraa's own housekeeping, and no `/git` |
 | Phone | the core | never: Kuraa's own housekeeping (0227: to come) |
 
 As with the runtime (Bare on devices, Node on servers, 0221), but not the same split: Bare and Node run the same
@@ -61,4 +61,4 @@ server's `/git` is served without git, is decided later, on how it does and on w
 4. libgit2 carried by the desktop app and the server, built once for each platform and pinned: begun
    ([0281](0281-libgit2-carried-by-the-app-and-the-server.md); its first release still to be published).
 5. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper
-   above: done ([0283](0283-libgit2-and-packs-the-default.md), devices from 0.20 on); whether the desktop app still bundles git, decided then.
+   above: done ([0283](0283-libgit2-and-packs-the-default.md), devices from 0.20 on); the desktop app brings no git program ([0288](0288-the-desktop-app-brings-no-git-program.md)).

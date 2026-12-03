@@ -5,7 +5,7 @@ libgit2 is the host's git, and the git program, where there is one, does beside 
 is what a host with **libgit2 alone** does about each thing the program did: a phone (0260), a computer with no git
 program, or one whose owner turned it off (0283's *Use the git program too*).
 
-**Status: being built.** The owner (2026-12-03), on the gaps: online copies over https by *a token Kuraa keeps*;
+**Status: built**, but whether the desktop app still brings its own git program (below). The owner (2026-12-03), on the gaps: online copies over https by *a token Kuraa keeps*;
 serving `/git` *only where git is* for now, with Kuraa serving clones itself written up as a decision for later
 ([0286](0286-kuraa-serving-clones.md)). *"We want to be moving to libgit2 as much as possible wherever performant."*
 
@@ -26,8 +26,9 @@ not the program's version alone.
 | `git fetch <device>` from the command line | Gone with it, as serving `upload-pack` is. |
 | GPG-signed commits (`commit.gpgsign`) | **Not signed, said once** for each repository (the host's log): nothing here can sign as git does. Kuraa's own signing is untouched. |
 | Online copies over https: the person's credential helper | **A token Kuraa keeps** (below). SSH: the agent, else `~/.ssh`'s key, as before (0257). |
-| Pruning what nothing reaches (`gc`) | Kuraa's own housekeeping, its safe half (0256): never takes anything away. A prune of Kuraa's own waits on measuring how much builds up. |
+| Pruning what nothing reaches (`gc`) | Kuraa's own housekeeping, its safe half (0256): never takes anything away. No prune of Kuraa's own for now: measured (below), too little builds up to be worth the risk. |
 | People's own scripts calling `git` | Need a git program on the computer. |
+| The component test kit (`@kuraa/component-test`) made its workspace with `git` | By the host's own git (`repositoryAt`): a component's tests need no program. |
 
 ## Online copies over https: a token Kuraa keeps
 
@@ -46,3 +47,23 @@ reference library's key is (0177, 0181): never in a workspace, a commit, a log o
   give one.
 - **On all the person's computers** where they choose (0206): a site's token always may travel, as it is no
   component's; taken off the others when removed here.
+
+## Pruning: measured
+
+The owner's workspaces (2026-12-03), months of daily use on several devices, by `git fsck --unreachable --no-reflogs`:
+
+| Workspace | Commits | Stored | Unreachable objects | Their size, uncompressed |
+|---|---|---|---|---|
+| field-notes | 325 | 966 KB | 224 | 383 KB |
+| kuraakhani | 92 | 1.3 MB | 0 | 0 |
+| shared-workspace | 366 | 3.1 MB | 201 | 86 KB |
+
+Hundreds of kilobytes at most: a prune would save little, and taking objects away is where a mistake loses work
+(0248). Measured again if a workspace with large files (images, PDFs replaced often) shows otherwise.
+
+## Not decided: the desktop app's own git program
+
+The desktop app brings a git program of its own (9.8 MB, `scripts/fetch-git.mjs`). With libgit2 its git, the program
+does only what is above. Whether the app keeps bringing one, or uses the computer's own where there is one (and libgit2
+alone where not, which the host now does by itself), is the owner's to decide.
+

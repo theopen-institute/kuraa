@@ -3,12 +3,12 @@
 // host's owner added (components, offered to everyone using the host) and their own, added here from a file or made in
 // a theme editor, which never leave this browser. A theme is data, checked (themeProblem) before it is shown or kept:
 // colours, font names, sizes and fonts it brings as files, nothing that runs or fetches. Shown by setting the page's
-// tokens on the document (`--bg`, `--serif`…), for the scheme the system is in now, again when it changes.
+// tokens on the document (`--bg`, `--serif`…), for the scheme chosen in Settings › You (0302): light, dark, or the
+// system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
-import { chosenFace, facesWith, keepFace, type Face, type FaceId, type FaceRole } from './faces.js';
 import { measureDocChar } from './docMeasure.js';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
@@ -33,6 +33,10 @@ export type Refused = { problem: string };
 
 const CHOSEN_KEY = 'kuraa:theme';
 const OWN_KEY = 'kuraa:themes';
+const SCHEME_KEY = 'kuraa:scheme';
+
+/** Light or dark, or the system's (0302): chosen in Settings › You, kept in this browser for this person alone. */
+export type SchemeChoice = 'light' | 'dark' | 'system';
 
 const parse = (text: string | null): unknown => {
   try {
@@ -172,30 +176,12 @@ interface FontSlot {
   faces: FontFace[];
   asked: number;
 }
-/** The theme's shown (or being edited); and a document's font of one's own (0274, step 8), whatever theme is shown. */
+/** The theme's shown (or being edited). */
 const themeSlot: FontSlot = { faces: [], asked: 0 };
-const faceSlot: FontSlot = { faces: [], asked: 0 };
 
 /** The fonts of the theme shown (or being edited) loaded, those of the one before let go. */
 function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayBuffer>): Promise<void> {
   return loadInto(themeSlot, (theme?.fontFiles ?? []).map((file, n) => ({ file, n })), get);
-}
-
-/** A document's fonts of one's own (0274, step 8), its text's and its title's, from the themes that bring them. */
-function loadFaceFonts(): Promise<void> {
-  const own = ownThemes();
-  const files = [chosenFace(own, 'text'), chosenFace(own, 'title')].flatMap((f) => (f?.own ? f.own.files.map((x) => ({ ...x, theme: f.own!.theme })) : []));
-  return loadInto(faceSlot, files.map(({ file }, i) => ({ file, n: i })), (i) => ownFont(files[i]!.theme, files[i]!.n));
-}
-
-const listSlot: FontSlot = { faces: [], asked: 0 };
-/**
- * The fonts of one's own in a list of them (Settings › You › Document font), so each is shown in itself: loaded while
- * it is open (null: let go).
- */
-export function loadListedFaces(faces: Face[] | null): Promise<void> {
-  const files = (faces ?? []).flatMap((f) => (f.own ? f.own.files.map((x) => ({ ...x, theme: f.own!.theme })) : []));
-  return loadInto(listSlot, files.map(({ file }, i) => ({ file, n: i })), (i) => ownFont(files[i]!.theme, files[i]!.n));
 }
 
 /** Font files loaded into a slot from their bytes, those it had let go. */
@@ -232,6 +218,26 @@ const listeners = new Set<() => void>();
 
 const systemScheme = (): 'light' | 'dark' => (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
+/** The scheme chosen in this browser (0302): light, dark, or the system's (none kept). */
+export function chosenScheme(): SchemeChoice {
+  const v = browserStorage().local.get(SCHEME_KEY);
+  return v === 'light' || v === 'dark' ? v : 'system';
+}
+
+/** Choose light, dark or the system's (0302), kept in this browser and shown now. */
+export function chooseScheme(choice: SchemeChoice): void {
+  if (choice === 'system') browserStorage().local.remove(SCHEME_KEY);
+  else browserStorage().local.set(SCHEME_KEY, choice);
+  watch();
+  paint();
+}
+
+/** The scheme the page is in: the one chosen, else the system's now. */
+const pageScheme = (): 'light' | 'dark' => {
+  const c = chosenScheme();
+  return c === 'system' ? systemScheme() : c;
+};
+
 /** Every token a theme makes in a scheme, the app's own among them, and the scheme itself: nothing of the system's shows through. */
 function allTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string> {
   const out: Record<string, string> = { 'color-scheme': scheme };
@@ -241,17 +247,25 @@ function allTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, strin
   return out;
 }
 
+/**
+ * The tokens of the theme shown (null: the app's own) in the page's scheme. Following the system's, style.css has the
+ * app's own colours for it, and the theme's are set over them; a scheme chosen (0302), every colour is set, and the
+ * scheme itself, so the system's never shows through.
+ */
+function schemeTokens(theme: Theme | null): Record<string, string> {
+  const scheme = pageScheme();
+  const own = theme ? themeTokens(theme, scheme) : {};
+  if (chosenScheme() === 'system') return own;
+  const out: Record<string, string> = { 'color-scheme': scheme };
+  for (const [k, value] of Object.entries(coloursOf(theme ?? { label: '' }, scheme))) out[`--${k}`] = value;
+  return { ...out, ...own };
+}
+
 function paint(): void {
   const root = document.documentElement;
   for (const name of set) root.style.removeProperty(name);
   set = [];
-  const tokens = previewing ? allTokens(previewing.theme, previewing.scheme) : shown ? themeTokens(shown.theme, systemScheme()) : {};
-  // A document's font, and its title's (step 8), where the person chose one (0274), over the theme's; not while a theme
-  // is edited, which shows its own.
-  const face = previewing ? null : chosenFace(ownThemes());
-  if (face) tokens['--serif'] = face.stack;
-  const titleFace = previewing ? null : chosenFace(ownThemes(), 'title');
-  if (titleFace) tokens['--title'] = titleFace.stack;
+  const tokens = previewing ? allTokens(previewing.theme, previewing.scheme) : schemeTokens(shown?.theme ?? null);
   for (const [name, value] of Object.entries(tokens)) {
     root.style.setProperty(name, value);
     set.push(name);
@@ -272,25 +286,12 @@ function paint(): void {
 export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: string]: string } } {
   // A theme being edited (0212), as the page shows it, in the scheme being edited.
   const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
-  const scheme = previewing?.scheme ?? systemScheme();
-  const face = previewing ? null : chosenFace(ownThemes());
-  const titleFace = previewing ? null : chosenFace(ownThemes(), 'title');
-  const fonts = { ...DEFAULT_FONTS, ...(theme.fonts ?? {}), ...(face ? { serif: face.stack } : {}) };
-  // The title's, the text's where neither the theme nor the person names one: a list, never the page's var().
-  fonts.title = titleFace?.stack ?? theme.fonts?.title ?? fonts.serif;
+  const scheme = previewing?.scheme ?? pageScheme();
+  const fonts = { ...DEFAULT_FONTS, ...(theme.fonts ?? {}) };
+  // The title's, the text's where the theme names none: a list, never the page's var().
+  fonts.title = theme.fonts?.title ?? fonts.serif;
   return { scheme, tokens: { ...coloursOf(theme, scheme), ...fonts } };
 }
-
-/** A document's font chosen (0274; null: the theme's), or its title's (step 8), kept in this browser and shown at once. */
-export function chooseFace(id: FaceId | null, role: FaceRole = 'text'): void {
-  keepFace(id, role);
-  watch();
-  paint();
-  void loadFaceFonts();
-}
-
-/** The fonts a document may be drawn in: Kuraa's, the system's serif, and those this person's own themes bring (0274, step 8). */
-export const documentFaces = (): Face[] => facesWith(ownThemes());
 
 /** Kuraa's own light theme, the same for everyone: what drawings kept for renders are drawn with. */
 export function keptTheme(): { scheme: 'light'; tokens: { [name: string]: string } } {
@@ -333,7 +334,7 @@ function previewable(theme: Theme): Theme {
  * made; but only colours, font names and sizes within bounds reach the page, each as one token's value. Null: the
  * theme chosen, again.
  */
-export function previewTheme(theme: Theme | null, scheme: 'light' | 'dark' = systemScheme(), fonts: ArrayBuffer[] = []): void {
+export function previewTheme(theme: Theme | null, scheme: 'light' | 'dark' = pageScheme(), fonts: ArrayBuffer[] = []): void {
   const before = previewing;
   previewing = theme ? { theme: previewable(theme), scheme, fonts } : null;
   watch();
@@ -345,15 +346,13 @@ export function previewTheme(theme: Theme | null, scheme: 'light' | 'dark' = sys
   else void loadFonts(shown?.theme ?? null, (n) => fontSource(shown!.from, shown!.id, n));
 }
 
-/** Show a theme (null: the app's own) on this page, following the system's light or dark as it changes; its fonts loaded. */
+/** Show a theme (null: the app's own) on this page, in the scheme chosen (or the system's, as it changes); its fonts loaded. */
 export function applyTheme(choice: ThemeChoice | null): void {
   shown = choice && themeProblem(choice.theme) === null ? choice : null;
   watch();
   paint();
   const now = shown;
   if (!previewing) void loadFonts(now?.theme ?? null, (n) => fontSource(now!.from, now!.id, n));
-  // A document's font of one's own, loaded again, as one's own themes may have changed with the theme chosen.
-  void loadFaceFonts();
 }
 
 /**

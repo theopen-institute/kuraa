@@ -10,14 +10,17 @@ export default defineConfig({
   plugins: [vue(), sharedModules()],
   // Relative asset paths, so the same build loads from a host, a static server or a file:// URL (desktop).
   base: './',
-  // Two pages: the app, and signing in to a server (auth.html, 0170), which the server serves before anyone is signed in.
-  build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 2000, rollupOptions: { input: { main: 'index.html', auth: 'auth.html' } } },
+  // Three pages: the app, signing in to a server (auth.html, 0170), which the server serves before anyone is signed in,
+  // and the render page (render.html, 0300), which an iPhone's app opens hidden to run renders' programs.
+  build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 2000, rollupOptions: { input: { main: 'index.html', auth: 'auth.html', render: 'render.html' } } },
+  // The render page's worker, a module, named render-worker-… (the hub serves it with the page's policy: RENDER_PAGE_CSP).
+  worker: { format: 'es' },
   server: {
     port: 5173,
     // The server is a hub: its list of workspaces, and each workspace (HTTP and its rooms' WebSockets).
     proxy: devHost
       ? {
-          '/hub': devHost,
+          '/hub': { target: devHost, ws: true },
           '/w': { target: devHost, ws: true },
         }
       : undefined,

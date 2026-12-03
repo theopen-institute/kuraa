@@ -378,10 +378,12 @@ export interface NavigationContext extends FeatureClientContext {
   /**
    * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
    * their own (0209, 0297): the images among them asked about as images pasted into a document are (their size, what is
-   * removed from them, what they add to the workspace) and added, any other file added as it is; the first opened.
-   * Their paths once added (none: cancelled, or none could be). @since 2.4
+   * removed from them, what they add to the workspace) and added, any other file added as it is, large ones or many
+   * asked about first (0301); the first opened. `paths`, a dropped folder's files' paths in it, the folder's name
+   * first (`Notes/2026/a.md`), one for each file, '' (or none) for a file dropped on its own (@since 3.3). Their paths
+   * once added (none: cancelled, or none could be). @since 2.4
    */
-  addFiles(folder: string, files: File[]): Promise<string[]>;
+  addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /** Delete a file, once the person says so. */

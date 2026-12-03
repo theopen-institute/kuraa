@@ -1,0 +1,86 @@
+// A workspace file opened in this computer's own app for its kind (0301): what the page offers for a file Kuraa does
+// not open. Only where the host opens files (`opensFiles`: a hub listening on this computer alone, not a server's,
+// 0047), as the person using it is at this computer; elsewhere the page downloads the file.
+//
+// A file that would run as a program when opened (an .exe, a .command, a script with its executable bit set) is never
+// opened: its folder is shown, with the file chosen, for the person to do with it what they will. Files come into a
+// workspace from other people's devices, and a click on Open is not a choice to run what one of them sent.
+//
+//   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files
+//   POST /api/open-file?path=   opened so
+import { execFile } from 'node:child_process';
+import { statSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { z } from 'zod';
+import { HttpError } from './errors.js';
+import type { Context, Route } from './http.js';
+import { given, query } from './input.js';
+import { workspaceFile } from './writing.js';
+
+const NOT_HERE = 'Files are opened in their own apps only on the computer running this host, while it is not open to the network.';
+
+/**
+ * The kinds a computer runs, installs or follows somewhere else when one is opened, by extension (macOS, Windows,
+ * Linux): shown in their folder, never opened.
+ */
+const RUNS = new Set([
+  // macOS
+  'app', 'command', 'tool', 'terminal', 'workflow', 'action', 'scpt', 'scptd', 'applescript', 'osax', 'pkg', 'mpkg',
+  'dmg', 'prefpane', 'kext', 'plugin', 'service', 'webloc', 'inetloc', 'fileloc', 'afploc', 'mobileconfig', 'jar',
+  // Windows
+  'exe', 'com', 'bat', 'cmd', 'ps1', 'psm1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'hta', 'msi', 'msp', 'mst',
+  'scr', 'pif', 'reg', 'cpl', 'inf', 'lnk', 'url', 'appref-ms', 'application', 'gadget', 'msc', 'sct', 'ws',
+  'library-ms', 'settingcontent-ms', 'diagcab', 'appx', 'appxbundle', 'msix', 'msixbundle', 'chm', 'iqy', 'slk',
+  // Linux, and scripts anywhere
+  'desktop', 'sh', 'bash', 'zsh', 'csh', 'ksh', 'fish', 'run', 'bin', 'appimage', 'deb', 'rpm', 'py', 'pyw', 'pl',
+  'rb', 'php', 'lua', 'tcl', 'xpi', 'crx', 'apk', 'ipa',
+]);
+
+/** Whether opening the file would run it: a kind that runs (RUNS), or a file whose executable bit is set. */
+export function runsWhenOpened(name: string, mode: number): boolean {
+  const ext = /\.([^./\\]+)$/.exec(name)?.[1]?.toLowerCase();
+  return (ext !== undefined && RUNS.has(ext)) || (process.platform !== 'win32' && (mode & 0o111) !== 0);
+}
+
+/** How the file at a workspace path would be opened: in its app, or its folder shown. */
+function howToOpen(c: Context): { abs: string; how: 'app' | 'folder' } {
+  if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
+  const { abs, rel } = workspaceFile(c.host, query(z.object({ path: given('path') }), c.q).path);
+  return { abs, how: runsWhenOpened(rel, statSync(abs).mode) ? 'folder' : 'app' };
+}
+
+/** The system's opener, given the file (or, for its folder, told to show it chosen there): no shell between. */
+function opener(abs: string, how: 'app' | 'folder'): [string, string[]] {
+  if (process.platform === 'darwin') return ['open', how === 'app' ? [abs] : ['-R', abs]];
+  if (process.platform === 'win32') return ['explorer.exe', how === 'app' ? [abs] : [`/select,${abs}`]];
+  return ['xdg-open', [how === 'app' ? abs : dirname(abs)]];
+}
+
+export const openFileRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/api/open-file',
+    handle: (c) => {
+      const { how } = howToOpen(c);
+      c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      c.res.end(JSON.stringify({ how }));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/open-file',
+    handle: async (c) => {
+      const { abs, how } = howToOpen(c);
+      const [program, args] = opener(abs, how);
+      await new Promise<void>((resolve, reject) => {
+        // Explorer says 1 when it has done what it was asked; the others 0.
+        execFile(program, args, { timeout: 15_000, windowsHide: true }, (err) => {
+          if (err && !(process.platform === 'win32' && err.code === 1)) reject(new HttpError(500, `The file could not be opened: ${err.message}`));
+          else resolve();
+        });
+      });
+      c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      c.res.end(JSON.stringify({ how }));
+    },
+  },
+];

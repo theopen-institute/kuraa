@@ -1,6 +1,6 @@
 # 0297 · Any file dropped on the file list is added as it is
 
-**Status: built.** Revises [0209](0209-images-a-format-shown-as-they-are.md) (images dropped on the file list, the only
+**Status: built; its open questions settled by [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md).** Revises [0209](0209-images-a-format-shown-as-they-are.md) (images dropped on the file list, the only
 files it took) and follows [0116](0116-importing.md) (importing). No contract changes: the feature contract's
 `NavigationContext.addFiles(folder, files)` (2.4) already gave the app every file dropped.
 

@@ -324,7 +324,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
-  addFiles: (folder, dropped) => addFiles(folder, dropped),
+  addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
   rename: (p) => fileActions.value?.rename(p),
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
@@ -591,6 +591,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
   shownAt: (p) => shownAt(p),
   loadFeatures: () => fh.load(),
   loadYou: () => you.load(),
+  featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
 });
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu

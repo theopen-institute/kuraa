@@ -26,6 +26,7 @@ export { PANDOC_VERSION, TYPST_VERSION, cacheDir, pandocWasm, typstParts } from 
 export { fetchPandoc, fetchTypst, fetchTypstCompiler, fetchFonts, untar, sources } from './fetch.js';
 export { sealGlue } from './typst.js';
 export { pandocJob, typstJob, type TypstGlue } from './jobs.js';
+export { renderPageTool, type RenderPageTool } from './page-tools.js';
 export { headerOf, headerOptions } from './header.js';
 
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;

@@ -1,5 +1,5 @@
 // Typography for writing (docs/decisions/0274-typography-for-writing.md), step 2: a document's column holds about 64
-// characters of the face it is drawn in, in each face Settings › You offers, at a theme's smallest and largest text;
+// characters of the face it is drawn in, in each face the theme editor offers, at a theme's smallest and largest text;
 // its headings are in the face of its text. On a real document of some 7,400 words (fixtures/long-document.md: decisions
 // 0269 and 0254 as they were written, with their lists, quotes, links and code), never filler text.
 import { expect, test, type Page } from '@playwright/test';
@@ -47,13 +47,20 @@ const lineLengths = (page: Page) => page.evaluate(() => {
   return counts;
 });
 
-async function chooseFace(page: Page, face: string): Promise<void> {
-  await openSettings(page);
-  await page.getByTestId('settings-tab-you').click();
-  await page.getByTestId(`face-${face}`).check();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+/**
+ * A theme of one's own with these fonts shown (a document's fonts are its theme's, 0302), as the theme editor keeps
+ * one: written where the page keeps the theme chosen, the page opened again, and the document with it.
+ */
+async function showFonts(page: Page, path: string, fonts: Record<string, string>): Promise<void> {
+  await page.evaluate((f) => localStorage.setItem('kuraa:theme', JSON.stringify({ from: 'own', id: 'fonts', theme: { label: 'Fonts', fonts: f } })), fonts);
+  await page.reload();
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
 }
+
+const stackOf = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
+/** The system's serif, which a theme may name too. */
+const SYSTEM_SERIF = "'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 
 test('a document’s column (0274): about 64 characters in each face, at the smallest and largest text; headings in the text’s face', async ({ page }) => {
   const path = `runs/typography-${Date.now().toString(36)}.md`;
@@ -80,7 +87,8 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
 
   // Each face Kuraa bundles (step 8's too), and the system's serif.
   for (const face of [...BUNDLED_FACES.map((f) => f.id), 'system']) {
-    await chooseFace(page, face);
+    await showFonts(page, path, { serif: face === 'system' ? SYSTEM_SERIF : stackOf(face) });
+    await expect(page.locator('.prose > p').nth(20)).toBeVisible();
     for (const px of [13, 28]) {
       await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
       await page.evaluate(() => document.fonts.ready);
@@ -102,8 +110,8 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
   }
 });
 
-/** A document written to the workspace, then opened. */
-async function openDocument(page: Page, name: string, content: string): Promise<void> {
+/** A document written to the workspace, then opened: its path. */
+async function openDocument(page: Page, name: string, content: string): Promise<string> {
   const path = `runs/${name}-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -114,6 +122,7 @@ async function openDocument(page: Page, name: string, content: string): Promise<
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
+  return path;
 }
 
 const GERMAN = 'Die Flut kam langsam über die Hafenmauer, und die Boote hoben sich mit ihr, eines nach dem anderen, bis der Abend kam und die Lichter am Ufer angingen.';
@@ -310,8 +319,8 @@ test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the 
   await expect(prose.locator('p', { hasText: 'The tide came in' })).toHaveText('The tide came in slowly, one after another; see the almanac or run tide. More.');
 });
 
-test('a title font (0274, step 8): a document’s title and headings in a face of their own, chosen in Settings › You; the text’s where none is', async ({ page }) => {
-  await openDocument(page, 'title-font', `---\ntitle: Tides\n---\n\n## The year 1888\n\n${ENGLISH}\n`);
+test('a title font (0274, step 8): a document’s title and headings in a face of their own, the theme’s; the text’s where it has none', async ({ page }) => {
+  const path = await openDocument(page, 'title-font', `---\ntitle: Tides\n---\n\n## The year 1888\n\n${ENGLISH}\n`);
   const prose = page.getByTestId('editor');
   await expect(prose.locator('h2')).toHaveText('The year 1888');
   const fonts = () => prose.evaluate((e) => {
@@ -323,24 +332,18 @@ test('a title font (0274, step 8): a document’s title and headings in a face o
   expect(now.heading).toBe(now.text);
   expect(now.title).toBe(now.text);
 
-  // A title font chosen: the title and headings in it, the text as it was.
-  await openSettings(page);
-  await page.getByTestId('settings-tab-you').click();
-  await page.getByTestId('title-settings-face').getByTestId('title-face-inter').check();
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+  // A title font in the theme: the title and headings in it, the text as it was.
+  await showFonts(page, path, { title: stackOf('inter') });
   await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
   now = await fonts();
   expect(now.title).toBe(now.heading);
   expect(now.text).toMatch(/^Kuraa Face Plex Mono, /);
 
-  // The text's font changed: the headings stay in the title's; the title's let go, they follow the text again.
-  await openSettings(page);
-  await page.getByTestId('settings-tab-you').click();
-  await page.getByTestId('settings-face').getByTestId('face-literata').check();
+  // The text's font changed: the headings stay in the title's; with none, they follow the text again.
+  await showFonts(page, path, { serif: stackOf('literata'), title: stackOf('inter') });
   await expect.poll(async () => (await fonts()).text).toMatch(/^Kuraa Face Literata, /);
   expect((await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
-  await page.getByTestId('title-settings-face').getByTestId('title-face-theme').check();
+  await showFonts(page, path, { serif: stackOf('literata') });
   await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Literata, /);
 });
 

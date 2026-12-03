@@ -32,6 +32,7 @@ import { deviceRoutes } from './device-routes.js';
 import { pdfLinkRoutes } from './pdf-link-routes.js';
 import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
+import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
@@ -223,6 +224,8 @@ const workspaceRoutes: Route[] = [
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
     run: await host.runner.describe(),
+    // Whether a file may be opened in this computer's own app for its kind (0301).
+    opensFiles: !!host.options.opensFiles,
   })),
 
   // Rename the workspace for everyone (0061): a commit, synced to every device.
@@ -1219,7 +1222,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...voiceRoutes, ...onlineRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...pdfLinkRoutes, ...writingRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...syncRoutes, ...referenceRoutes, ...voiceRoutes, ...onlineRoutes, ...outsideLinkRoutes, ...deviceRoutes, ...pdfLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string): { route: Route; params: string[] } | null {
@@ -1448,7 +1451,15 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
 /** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
 function cacheFor(res: ServerResponse, pathname: string): void {
   res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
+  if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
 }
+
+/**
+ * The render page's policy (0300; render.html says the same): WebAssembly compiled, workers of its own, its host to
+ * connect to and nothing else.
+ */
+export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** sirv's server for each folder, made from its files as they were when its index.html was last written. */
 const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();

@@ -1,0 +1,94 @@
+// Typography for writing (docs/decisions/0274-typography-for-writing.md), step 2: a document's column holds about 64
+// characters of the face it is drawn in, in each face Settings › You offers, at a theme's smallest and largest text;
+// its headings are in the face of its text. On a real document of some 7,400 words (fixtures/long-document.md: decisions
+// 0269 and 0254 as they were written, with their lists, quotes, links and code), never filler text.
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { E2E } from './env.js';
+import { openSettings } from './settings.js';
+
+const LONG = readFileSync(new URL('./fixtures/long-document.md', import.meta.url), 'utf8');
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+/**
+ * How many characters each full line of the document's paragraphs holds (a paragraph's last line left out, as it
+ * ends where its text does): each character's line found by where it is drawn.
+ */
+const lineLengths = (page: Page) => page.evaluate(() => {
+  const counts: number[] = [];
+  const paragraphs = [...document.querySelectorAll('.prose > p')].filter((p) => (p.textContent ?? '').length > 300).slice(0, 12);
+  for (const p of paragraphs) {
+    const lines: number[] = [];
+    let top: number | null = null;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? '';
+      for (let i = 0; i < text.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.height) continue;
+        if (top === null || r.top > top + r.height / 2) {
+          lines.push(0);
+          top = r.top;
+        }
+        lines[lines.length - 1]! += 1;
+      }
+    }
+    counts.push(...lines.slice(0, -1));
+  }
+  return counts;
+});
+
+async function chooseFace(page: Page, face: string): Promise<void> {
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId(`face-${face}`).check();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+}
+
+test('a document’s column (0274): about 64 characters in each face, at the smallest and largest text; headings in the text’s face', async ({ page }) => {
+  const path = `runs/typography-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: LONG }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await expect(page.locator('.prose > p').nth(20)).toBeVisible();
+
+  // Headings in the face of the text, a step above it.
+  const fonts = await page.evaluate(() => {
+    const family = (sel: string) => getComputedStyle(document.querySelector(sel)!).fontFamily;
+    const size = (sel: string) => parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize);
+    return { text: family('.prose > p'), heading: family('.prose > h3'), ratio: size('.prose > h3') / size('.prose > p') };
+  });
+  expect(fonts.heading).toBe(fonts.text);
+  expect(fonts.ratio).toBeGreaterThan(1);
+  expect(fonts.ratio).toBeLessThan(1.4);
+
+  for (const face of ['etoile', 'aile', 'mono', 'system']) {
+    await chooseFace(page, face);
+    for (const px of [13, 28]) {
+      await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
+      await page.evaluate(() => document.fonts.ready);
+      // The column holds about 64 characters: a full line, broken where a word would not fit, a few fewer. So its
+      // fuller lines (the 90th percentile) hold 58 to 70, and none more than 75: a fully proportional face fits more of a
+      // text's narrow letters (the system's serif, 69 and 73 at 13px, its average measured on other prose); most hold
+      // fewer, as lines break between
+      // words, and as this document's code is set apart. The face measured once it has loaded: the column settles.
+      const p90 = (counts: number[]) => [...counts].sort((a, b) => a - b)[Math.floor(counts.length * 0.9)]!;
+      await expect.poll(async () => p90(await lineLengths(page)), { message: `${face} at ${px}px` }).toBeGreaterThanOrEqual(58);
+      const counts = await lineLengths(page);
+      expect(counts.length, `${face} at ${px}px`).toBeGreaterThan(20);
+      expect(p90(counts), `${face} at ${px}px`).toBeLessThanOrEqual(70);
+      expect(Math.max(...counts), `${face} at ${px}px`).toBeLessThanOrEqual(75);
+    }
+  }
+});

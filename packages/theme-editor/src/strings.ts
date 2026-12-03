@@ -62,10 +62,10 @@ export const S = messages('theme-editor', {
   tooMany: message('a theme brings at most {n, number} font files', 'n'),
   fontsMissing: 'The fonts this theme brings could not be had here: it is shown, and kept, without them.',
   sizesLegend: 'Sizes',
-  sizesAbout: 'A document’s text and headings, and the interface’s text, corners and spacing: the same in light and dark.',
-  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-width': 'Width', 'doc-headings': 'Headings', 'ui-text': 'Interface text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
+  sizesAbout: 'A document’s text, its line length (in characters, on average) and headings, and the interface’s text, corners and spacing: the same in light and dark.',
+  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-headings': 'Headings', 'ui-text': 'Interface text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
   sizeShown: {
-    'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-width': message('{n, number} rem', 'n'),
+    'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-measure': message('{n, number} characters', 'n'),
     // Factors, as a share of the app's own.
     'doc-headings': message('{n, number, ::percent}', 'n'), 'ui-text': message('{n, number, ::percent}', 'n'),
     radius: message('{n, plural, =0 {square} other {{n, number, ::percent}}}', 'n'), density: message('{n, number, ::percent}', 'n'),

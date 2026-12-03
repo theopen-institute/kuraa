@@ -41,7 +41,7 @@ describe('the theme editor', () => {
     const draft = draftOf({ label: 'Large print', sizes: { 'doc-text': 21 } });
     expect(draft.sizes).toEqual({ 'doc-text': 21 });
     draft.sizes['doc-leading'] = 1.8;
-    draft.sizes['doc-width'] = 500;
+    draft.sizes['doc-measure'] = 500;
     expect(themeOf(draft)).toEqual({ label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8 } });
     expect(themeProblem(themeOf(draft))).toBeNull();
     expect(draftOf({ label: 'Odd', sizes: { 'doc-text': 99, radius: 3 } } as unknown as Theme).sizes).toEqual({});

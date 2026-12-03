@@ -55,7 +55,13 @@ describe('sizes (0212, theme 1.1)', () => {
   it('take a document’s text size, line spacing and width, set with their units in either scheme', () => {
     const theme = { label: 'Large print', sizes: { 'doc-text': 21, 'doc-leading': 1.8, 'doc-width': 38 } };
     expect(themeProblem(theme)).toBeNull();
-    expect(themeTokens(theme, 'dark')).toEqual({ '--doc-text': '21px', '--doc-leading': '1.8', '--doc-width': '38rem' });
+    // The text in rem, as so many px at the browser's own size (0274); 1.1's width still read, in rem.
+    expect(themeTokens(theme, 'dark')).toEqual({ '--doc-text': 'calc(21rem / 16)', '--doc-leading': '1.8', '--doc-width': '38rem' });
+  });
+
+  it('take a document’s line length in characters (0274, theme 1.4), within what can be read', () => {
+    expect(themeTokens({ label: 'Narrow', sizes: { 'doc-measure': 56 } }, 'light')).toEqual({ '--doc-measure': '56' });
+    expect(themeProblem({ label: 'X', sizes: { 'doc-measure': 120 } })).toMatch(/"doc-measure" is a number from 50 to 80, not 120/);
   });
 
   it('refuse a size out of its bounds, not a number, or one the page does not have', () => {

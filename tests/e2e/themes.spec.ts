@@ -133,7 +133,7 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     // A document's text (0212, step 2): its size, the same in either scheme, shown as it is moved.
     const range = editor.getByTestId('theme-editor-range-doc-text');
     await range.fill('20');
-    await expect.poll(() => token(page, '--doc-text')).toBe('20px');
+    await expect.poll(() => token(page, '--doc-text')).toBe('calc(20rem / 16)');
     await expect(editor.getByTestId('theme-editor-size-doc-text')).toContainText('20 px');
 
 
@@ -144,7 +144,7 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     expect(await token(page, '--bg')).toBe('#fbfaf8');
-    expect(await token(page, '--doc-text')).toBe('20px');
+    expect(await token(page, '--doc-text')).toBe('calc(20rem / 16)');
 
     // Edit…: its own values to start from; left without saving, the page back in the theme chosen.
     await theme.getByTestId('theme-edit').click();
@@ -296,7 +296,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     // A font: first in a document's fonts, and the page drawn in it at once.
     await editor.getByTestId('theme-editor-font-file').setInputFiles(join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
     await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
-    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
+    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Not for the app's own words.
     await editor.getByTestId('theme-editor-font-font').fill('KaTeX Fraktur, sans-serif');

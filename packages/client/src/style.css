@@ -5,7 +5,7 @@
 :root {
   --bg: #fbfaf8;
   --panel: #f3f1ed;
-  --surface: #ffffff;
+  --surface: #fefdfa;
   --text: #1d1c1a;
   /* Muted text is at least 4.5:1 on every background it sits on, the selected row's included (0044). */
   --muted: #635f58;
@@ -35,10 +35,11 @@
   /* A document's text and its code, in the faces Kuraa bundles (0274); what they lack drawn by the system's. */
   --serif: 'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --mono: 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  /* A document's text: its size, line spacing and width (a theme's sizes, 0212). */
-  --doc-text: 17px;
+  /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
+     average (0274). Its size in rem, as so many px at the browser's own text size, so a reader's larger text is larger. */
+  --doc-text: calc(17rem / 16);
   --doc-leading: 1.65;
-  --doc-width: 46rem;
+  --doc-measure: 64;
   /* A document's headings: how much larger than its text (0196, step 13): 0 the text's size, 1 the app's own. */
   --doc-headings: 1;
   /* The interface's text, corners and inner spacing, each a factor of the page's scale (0196, step 13; 0212 had held
@@ -48,6 +49,18 @@
   --density: 1;
   color-scheme: light;
 }
+
+/* What a document's column is made from (0274), not a theme's to give. Its text's size, by kind of device: as a tablet
+   is held further than a phone, and a large screen across a desk. The average width of its face's letters, as a share
+   of its size: measured as the page draws it (docMeasure.ts), Iosevka Etoile's until then. Its column, so many of them. */
+:root {
+  --doc-scale: 1;
+  --doc-size: calc(var(--doc-text) * var(--doc-scale));
+  --doc-char: 0.534;
+  --doc-column: calc(var(--doc-measure) * var(--doc-char) * var(--doc-size));
+}
+@media (pointer: coarse) and (min-width: 700px) { :root { --doc-scale: 1.06; } }
+@media (pointer: fine) and (min-width: 1800px) { :root { --doc-scale: 1.1; } }
 
 @media (prefers-color-scheme: dark) {
   :root {
@@ -199,7 +212,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* A narrow pane: the page's margins and the title made smaller, so the words fit. */
 @container (max-width: 480px) {
   .editor-mount:not(.editor-mount-lines) { padding-left: var(--sp-18); padding-right: var(--sp-18); }
-  .prose h1.doc-title { font-size: calc(1em + 0.6em * var(--doc-headings)); }
+  .prose h1.doc-title { font-size: calc(1em + 0.45em * var(--doc-headings)); }
 }
 .pane-body { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .pane-empty { padding: 0 var(--sp-24); text-align: center; font-size: var(--fs-14); }
@@ -268,7 +281,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 }
 .feature-mark.feature-tag:hover, .feature-mark.feature-tag:focus-visible, .feature-mark.feature-tag.active { background: color-mix(in srgb, var(--mark-color) 26%, transparent); }
 /* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
-.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width)) / 2 - 7rem)); margin-right: auto; }
+.editor-scroll.margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 7rem)); margin-right: auto; }
 .selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
 .selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
@@ -281,16 +294,19 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
 .chunk-output, .code-node-header { cursor: default; }
-.editor-mount { max-width: var(--doc-width); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh; }
+/* The column (0274): so many characters of the document's face, its margins growing with the pane; a theme's width in rem (1.1) where it gives one. */
+.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh; }
 .past-version .toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters. */
-.prose { font: var(--doc-text)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
-.prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--font); line-height: 1.25; margin: 1.4em 0 0.5em; }
+.prose { font: var(--doc-size)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
+/* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size. */
+.prose h1, .prose h2, .prose h3, .prose h4 { font-family: inherit; font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
 /* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13). */
-.prose h1 { font-size: calc(1em + 1em * var(--doc-headings)); }
-.prose h2 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
-.prose h3 { font-size: calc(1em + 0.17em * var(--doc-headings)); }
+.prose h1 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
+.prose h2 { font-size: calc(1em + 0.3em * var(--doc-headings)); }
+.prose h3 { font-size: calc(1em + 0.12em * var(--doc-headings)); }
+.prose h4 { font-size: 1em; }
 .prose p { margin: 0 0 0.9em; }
 .prose li > p { margin: 0 0 0.2em; }
 .prose blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 3px solid var(--border); color: var(--muted); }
@@ -530,7 +546,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .doc-title-block { cursor: default; }
-.prose h1.doc-title { margin: 0 0 0.6em; font-size: calc(1em + 1em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
+.prose h1.doc-title { margin: 0 0 0.6em; font-size: calc(1em + 0.75em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
 /* The words drawn in an empty title or document are not text: hidden from screen readers and apps that read the screen ("/ ''", with a fallback for a browser without it), which get them as a label or placeholder instead (0118). */
 .prose h1.doc-title:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ''; color: var(--muted); pointer-events: none; }
 

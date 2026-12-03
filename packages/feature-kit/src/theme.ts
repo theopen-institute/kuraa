@@ -13,9 +13,11 @@
 /**
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
  * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
+ * 1.3 (0196, step 13): sizes as factors. 1.4 (0274, step 2): `doc-measure`, a document's column in characters, in place
+ * of `doc-width`, which is still read.
  */
 export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 3;
+export const THEME_API_MINOR = 4;
 
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
 export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
@@ -28,7 +30,7 @@ export type Fonts = Record<ThemeFont, string>;
 
 /** The app's own colours (style.css). */
 export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
-  light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#ffffff', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318' },
+  light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#fefdfa', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318' },
   dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f' },
 };
 /** The app's own fonts (style.css). */
@@ -41,8 +43,12 @@ export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI
 export const BUNDLED_FONTS = ['Kuraa Etoile', 'Kuraa Aile', 'Kuraa Mono'] as const;
 
 /**
- * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px;
- * its line spacing, a multiple of the text's size; its width, in rem. Each between bounds it can be read in.
+ * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px
+ * at the browser's own text size (16 px), so it grows with a reader's setting; its line spacing, a multiple of the
+ * text's size. Each between bounds it can be read in.
+ *
+ * And (0274, step 2; theme 1.4) its column, in characters of the face it is drawn in: how many of its letters, on
+ * average, a line holds (`doc-measure`). It takes the place of 1.1's width in rem (`doc-width`, LEGACY_SIZES).
  *
  * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
  * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
@@ -51,7 +57,7 @@ export const BUNDLED_FONTS = ['Kuraa Etoile', 'Kuraa Aile', 'Kuraa Mono'] as con
 export const THEME_SIZES = {
   'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5 },
   'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05 },
-  'doc-width': { unit: 'rem', least: 30, most: 80, step: 1 },
+  'doc-measure': { unit: '', least: 50, most: 80, step: 1 },
   'doc-headings': { unit: '', least: 0, most: 1.6, step: 0.05 },
   'ui-text': { unit: '', least: 0.85, most: 1.4, step: 0.05 },
   radius: { unit: '', least: 0, most: 2, step: 0.1 },
@@ -60,7 +66,14 @@ export const THEME_SIZES = {
 export type ThemeSize = keyof typeof THEME_SIZES;
 export type Sizes = Record<ThemeSize, number>;
 /** The app's own sizes (style.css). */
-export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-width': 46, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
+export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-measure': 64, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
+/**
+ * Sizes a theme may still give, though no editor offers them: 1.1's width of a document's text, in rem (0212), which
+ * `doc-measure` replaced (0274). A theme that gives it has its text that wide, whatever its measure.
+ */
+export const LEGACY_SIZES = { 'doc-width': { unit: 'rem', least: 30, most: 80, step: 1 } } as const;
+export type LegacySize = keyof typeof LEGACY_SIZES;
+const SIZE_BOUNDS: Record<string, { unit: string; least: number; most: number }> = { ...THEME_SIZES, ...LEGACY_SIZES };
 
 /** A theme: its name for people, and the values it gives (the app's own for the rest). */
 export interface Theme {
@@ -71,7 +84,7 @@ export interface Theme {
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
   /** @since 1.1 (`doc-headings`, `ui-text`, `radius`, `density` @since 1.3) */
-  sizes?: Partial<Sizes>;
+  sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
   /** @since 1.2 */
   fontFiles?: FontFile[];
 }
@@ -108,8 +121,11 @@ const reserved = (name: string): boolean => RESERVED.test(name) && !BUNDLED.has(
 /** The fonts a list names, without their quotes: `Literata, 'Iowan Old Style', serif` is three. */
 export const fontNames = (list: string): string[] => list.split(',').map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2').trim()).filter(Boolean);
 
-/** A size as the page has it: its number and its unit (`17px`, `1.65`, `46rem`). */
-export const sizeValue = (size: ThemeSize, n: number): string => `${n}${THEME_SIZES[size].unit}`;
+/**
+ * A size as the page has it: its number and its unit (`1.65`, `46rem`); a document's text in rem, as so many px at the
+ * browser's own text size (`calc(17rem / 16)`), so a reader's larger text makes it larger too.
+ */
+export const sizeValue = (size: ThemeSize | LegacySize, n: number): string => (size === 'doc-text' ? `calc(${n}rem / 16)` : `${n}${SIZE_BOUNDS[size]!.unit}`);
 
 /** A theme, and the id it is known by: its component's (`acme.sepia`), or one a person gave it on this browser. */
 export interface NamedTheme {
@@ -183,7 +199,7 @@ export function themeProblem(v: unknown): string | null {
   if (v.sizes !== undefined) {
     if (!isObject(v.sizes)) return 'its sizes are an object: { "doc-text": 18 }';
     for (const [k, value] of Object.entries(v.sizes)) {
-      const size = Object.hasOwn(THEME_SIZES, k) ? THEME_SIZES[k as ThemeSize] : null;
+      const size = Object.hasOwn(SIZE_BOUNDS, k) ? SIZE_BOUNDS[k]! : null;
       if (!size) return `"${k}" is not one of the page's sizes (${Object.keys(THEME_SIZES).join(', ')})`;
       if (typeof value !== 'number' || !Number.isFinite(value) || value < size.least || value > size.most) return `its size "${k}" is a number from ${size.least} to ${size.most}${size.unit ? ` (${size.unit})` : ''}, not ${JSON.stringify(value)}`;
     }
@@ -239,7 +255,7 @@ export function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<stri
   const out: Record<string, string> = {};
   for (const [k, value] of Object.entries(theme[scheme] ?? {})) out[`--${k}`] = value;
   for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
-  for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize, value);
+  for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize | LegacySize, value);
   return out;
 }
 

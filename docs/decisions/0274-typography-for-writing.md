@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; step 1 built** (the faces: Iosevka Etoile the default, Document font in Settings › You).
+**Status: going ahead; steps 1 and 2 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -82,14 +82,32 @@ iA allows for personal use, can still write in them: a theme names a font the co
 
 ### 2. The column, sizes and headings
 
-- **A measure in characters**: the column is about 64 characters of the face in use (`ch`), not 46 rem, centred,
-  its margins growing with the window. A theme's `doc-width` (rem, 0212) gives way to a **`doc-measure`** in
-  characters (50 to 80, Kuraa's 64), theme 1.3; a theme 1.1 or 1.2 that gives only `doc-width` is still read as it was.
-- **A text size by kind of device**, as a phone is held closer than a laptop and a laptop than a screen across a
-  desk; always following the system's text size where the platform gives one.
-- **Headings in the face of the text**, a few modest steps, not the interface's sans.
-- **Ink and paper softened**, never pure black on pure white, checked by 0212's contrast check (4.5:1 for text,
-  light and dark).
+- **A measure in characters**: the column holds about 64 characters of the face it is drawn in, centred, its
+  margins growing with the pane; not 46 rem, which held some 88 characters of Iowan at 17 px.
+- **Characters as the face has them, measured.** CSS's `ch`, the width of a "0", misjudges a line in most faces: 64ch
+  holds some 72 characters of Iosevka Etoile (its "0" 0.600 em, its letters 0.534 em on average), 74 of Aile and 90
+  of Georgia; only a monospaced face's "0" is its average. So the page measures the face it shows
+  (`docMeasure.ts`): a paragraph of ordinary English prose drawn on a canvas once the face has loaded, its average
+  letter as a share of the text's size, set as `--doc-char`; again when the theme or the person's font changes, and
+  when a font loads. `--doc-column` is the measure times that times the text's size, and the editor's column (content,
+  its padding outside it) and One Text's follow it. Until the first measure, Etoile's share. Any font a theme names is
+  measured the same way.
+- **`doc-measure`, theme 1.4**: a theme gives the column in characters (50 to 80, Kuraa's 64), and a theme editor
+  offers it as *Line length*. 1.1's `doc-width` in rem is no longer offered or Kuraa's own, but a theme that gives it
+  still has its text that wide (`LEGACY_SIZES`).
+- **The text's size follows the reader's**: a theme's `doc-text` stays a number of px, now as so many px at the
+  browser's own text size (`calc(17rem / 16)`), so a larger default text in the browser, or a webview's text zoom,
+  makes a document's text larger too. iOS's Dynamic Type, which a webview gives only through its own fonts, waits for
+  the phone app's steps (0221).
+- **A size by kind of device** (`--doc-scale`), as a tablet is held further than a phone and a large screen sits
+  across a desk: 1 on a phone and a laptop; 1.06 on a tablet (a coarse pointer, 700 px or wider); 1.1 in a window
+  1,800 px or wider with a fine pointer. A first judgement from what CSS can tell, to be tried by eye.
+- **Headings in the face of the text**, bold, a few modest steps above it (1.5, 1.3 and 1.12 times the text, a
+  fourth level its size; the title 1.75), each scaled as before by a theme's `doc-headings`; set apart more by weight
+  and space than by size. The interface's sans is no longer a document's.
+- **Ink and paper softened**: the ink was already (`#1d1c1a` on light, `#e8e6e1` on dark), the dark paper too; the
+  light paper, the page under a document, pure white until now, is `#fefdfa`. The contrast check (0212) passes, light
+  and dark.
 
 ### 3. A document's language
 
@@ -136,14 +154,23 @@ iA allows for personal use, can still write in them: a theme names a font the co
 
 1. **Faces**: the script, the cut files with their licence, Etoile the default, Document font in Settings › You,
    Acknowledgments, the page of faces.
-2. **The column, sizes and headings** (theme 1.3's `doc-measure`).
+2. **The column, sizes and headings** (theme 1.4's `doc-measure`).
 3. **A document's language**: `lang`, `dir`, hyphenation, wrapping.
 4. **Smart punctuation.**
 5. **Fine detail.**
 6. **The Source view's markup.**
 7. **The rich view's marks, shown**, designed first.
 
-The 2,000-word fixture comes with step 2 and is used by every step after.
+The long document came with step 2 (`tests/e2e/fixtures/long-document.md`: decisions 0269 and 0254 as written, some
+7,400 words with their lists, links and code, each paragraph one line in its file as a writer types it, where the
+records are wrapped by hand and Kuraa keeps a file's line breaks). It is used by every step after.
+
+`typography.spec.ts` opens it, checks its headings are in the text's face, and counts the characters on each line of
+its paragraphs, in each of the four faces at a theme's smallest and largest text (13 and 28 px): its fuller lines (the
+90th percentile) hold 58 to 70, none over 75 (the brief's upper bound). The measure is what a full line could hold:
+set lines hold a few fewer, as a line breaks where the next word would not fit. A fully proportional face fits more
+of a text's narrow letters than the prose it was measured on: the system's serif sets 69 on its fuller lines and 73
+on its fullest at 13 px, where the quasi-proportional faces stay nearer 64.
 
 ## Not decided here
 

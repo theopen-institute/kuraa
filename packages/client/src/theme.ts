@@ -9,6 +9,7 @@ import { browserStorage } from '@kuraa/feature-kit/storage';
 import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isWoff2, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { chosenFace, keepFace, type FaceId } from './faces.js';
+import { measureDocChar } from './docMeasure.js';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
 export interface ThemeChoice {
@@ -225,6 +226,8 @@ function paint(): void {
     set.push(name);
   }
   for (const fn of [...listeners]) fn();
+  // The column in characters of the face now shown (0274).
+  measureDocChar();
 }
 
 /**
@@ -262,6 +265,8 @@ function watch(): void {
   if (!watching && typeof matchMedia === 'function') {
     watching = true;
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+    // A face loaded after the page was painted (Etoile's file, a theme's font): the column measured in it.
+    if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener('loadingdone', measureDocChar);
   }
 }
 

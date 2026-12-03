@@ -217,17 +217,17 @@ function onKey(e: KeyboardEvent) {
 /* Between one document and the next: a quiet rule, the width of the page. */
 .onetext-document + .onetext-document { margin-top: 18px; padding-top: var(--sp-22); }
 .onetext-document + .onetext-document::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(44rem, calc(100% - 64px)); border-top: 1px dashed var(--border); }
-.onetext-folder { box-sizing: content-box; max-width: var(--doc-width, 46rem); margin: 28px auto 6px; padding: 0 var(--sp-32); font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.onetext-folder { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 28px auto 6px; padding: 0 var(--sp-32); font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 /* The seam's actions (0192): on the rule between two documents, at its middle, as it is pointed at. */
 .onetext-seam { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: var(--sp-4); opacity: 0; transition: opacity 0.15s; }
 .onetext-section:hover > .onetext-seam, .onetext-seam:focus-within { opacity: 1; }
 .onetext-seam button { padding: var(--sp-1) var(--sp-10); font-size: var(--fs-12); border-radius: var(--r-10); background: var(--surface); color: var(--muted); }
 .onetext-seam button:hover, .onetext-seam button:focus-visible { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .onetext-seam { transition: none; } }
-.onetext-open { position: absolute; right: max(8px, calc((100% - var(--doc-width, 46rem)) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: var(--fs-13); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); opacity: 0; }
+.onetext-open { position: absolute; right: max(8px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: var(--fs-13); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); opacity: 0; }
 .onetext-section:hover .onetext-open, .onetext-open:focus-visible { opacity: 1; }
 .onetext-open:hover { background: var(--accent-soft); color: var(--text); }
-.onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, 46rem); margin: 0 auto; padding: 0 var(--sp-32); min-height: 9rem; display: flex; flex-direction: column; gap: var(--sp-6); }
+.onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: 0 var(--sp-32); min-height: 9rem; display: flex; flex-direction: column; gap: var(--sp-6); }
 .onetext-waiting-title { font-size: 2em; font-weight: 700; }
 .onetext-waiting-note { color: var(--muted); font-size: var(--fs-13); }
 </style>

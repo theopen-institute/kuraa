@@ -439,6 +439,7 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 
 .code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: var(--fs-13); }
 .code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
+.code-node-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
 .code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
 .code-node .cm-editor { background: transparent; }
 /* A block drawn by a block renderer (0196, step 12): its drawing, its code shown only while it is being changed or cannot be drawn.

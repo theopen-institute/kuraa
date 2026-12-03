@@ -77,7 +77,7 @@ const state = () => {
 .pdf-link-linked .bar-menu-button { color: var(--accent); }
 .pdf-link-stopped .bar-menu-button { color: var(--warn, #b45309); }
 .pdf-link-available .bar-menu-button { color: var(--muted, currentColor); }
-.pdf-link-badge { position: absolute; right: 1px; top: 0; font-size: 9px; font-weight: 700; line-height: 1; }
+.pdf-link-badge { position: absolute; right: 1px; top: 0; font-size: var(--fs-9); font-weight: 700; line-height: 1; }
 .pdf-link-warn { color: var(--warn, #b45309); }
 .pdf-link-said { margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-6); white-space: normal; overflow-wrap: anywhere; }
 </style>

@@ -92,7 +92,6 @@ export const S = {
     inStepWith: (source: string, at: string) => (at ? `In step with ${source} · ${at}` : `Linked to ${source}`),
     stoppedShort: (source: string) => `Not in step with ${source}`,
     inSource: (source: string) => `In ${source}`,
-    more: (source: string) => `${source}: its marks, linking`,
     copyTo: (source: string) => `Copy marks to ${source}`,
     linkTo: (source: string) => `Link to ${source}`,
   },

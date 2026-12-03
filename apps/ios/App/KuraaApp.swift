@@ -28,8 +28,11 @@ struct KuraaApp: App {
             if let renders = host.renderPage {
               RenderPage(url: renders).id(renders).frame(width: 1, height: 1).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
             }
-            // A page of its own for each start of the host (a new address and code).
-            Page(url: page).id(page).ignoresSafeArea(.container, edges: .bottom)
+            // A page of its own for each start of the host (a new address and code), drawn to the screen's edges,
+            // under the status bar and the home indicator: the page keeps clear of the notch and the corners itself
+            // (viewport-fit=cover and the safe area's insets, 0314). The keyboard's area is not ignored: the page is made
+            // smaller above it, as the page does for itself in a browser.
+            Page(url: page).id(page).ignoresSafeArea(.container, edges: .all)
           }
         } else if let failed = host.failed {
           VStack(spacing: 12) {
@@ -253,6 +256,9 @@ struct Page: UIViewRepresentable {
     let view = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
     view.navigationDelegate = context.coordinator
     view.allowsBackForwardNavigationGestures = false
+    // The safe area is the page's to keep clear of (env(safe-area-inset-*), 0314): no insets of the scroll view's own
+    // besides, which would let the whole page scroll under the status bar.
+    view.scrollView.contentInsetAdjustmentBehavior = .never
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
     #if DEBUG
     view.isInspectable = true

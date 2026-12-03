@@ -270,7 +270,7 @@ as jobs to a sealed render page of the app's; computers and servers keep `node:w
 0201's open *layout by screen size*, and touch as a first way in, not an afterthought (begun by
 [0294](0294-the-page-at-a-phones-width.md): the sidebar a drawer, panels as sheets, hover controls and 16px fields on
 touch screens; [0309](0309-a-long-press-for-a-right-click.md): a long press for a right-click, menus for a finger;
-[0312](0312-move-to.md): Move to…):
+[0312](0312-move-to.md): Move to…; [0314](0314-the-keyboard-and-the-notch.md): the keyboard and the notch):
 
 - **Layout:** below a phone's width, one pane, the sidebar a drawer, side panels and the inspector as
   sheets over the page (never hidden), no tabs or *beside*; safe areas and the on-screen keyboard

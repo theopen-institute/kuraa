@@ -2,6 +2,7 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import { longPress } from './longPress.js';
+import { keyboardFit } from './keyboard.js';
 import type { AppProps } from './types.js';
 
 export { App };
@@ -18,8 +19,11 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   app.mount(element);
   // A long press on a touch screen does what a right-click does (0309).
   const stopLongPress = longPress(element.ownerDocument);
+  // The page fitted above the on-screen keyboard (0314).
+  const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);
   return () => {
     stopLongPress();
+    stopKeyboard();
     app.unmount();
   };
 }

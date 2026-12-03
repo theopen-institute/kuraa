@@ -778,8 +778,7 @@ const personRoutes: Route[] = [
     const answer = await askServer(address, code, `?person=${p.id}`);
     // The server's release beside this app's, and whether it is older: an approval an older server cannot read is
     // refused once signed, so said before it is (none from a server that does not say, or not a release).
-    const { kuraaVersion } = await import('./peers/versions.js');
-    const { compareVersions, isVersion } = await import('./selfupdate.js');
+    const { compareVersions, isVersion, kuraaVersion } = await import('./peers/versions.js');
     const release = typeof answer.release === 'string' && isVersion(answer.release) ? answer.release : null;
     const yours = kuraaVersion();
     send(res, 200, { ...answer, release, yours, older: !!(release && yours && compareVersions(release, yours) < 0), you: p.name });

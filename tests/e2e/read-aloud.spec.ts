@@ -313,7 +313,8 @@ test('Kokoro’s voices: offered in the player, downloaded there, then read with
   await expect(player.getByTestId('read-aloud-fetching:kokoro')).toBeHidden({ timeout: 10_000 });
   await expect(offer).toBeHidden();
   const voice = player.getByTestId('read-aloud-voice');
-  await expect(voice.locator('option:checked')).toHaveText('Heart · Kokoro · Premium · en-US');
+  await expect(voice.locator('option:checked')).toHaveText('Heart · Premium · en-US');
+  await expect(voice.locator('optgroup:has(option:checked)')).toHaveAttribute('label', 'Kokoro');
   await expect.poll(() => host.said.length).toBeGreaterThan(0);
   expect(host.said[0]!.voice).toBe('kokoro:af_heart');
   await expect.poll(() => marked(page), { timeout: 10_000 }).toContain('another');

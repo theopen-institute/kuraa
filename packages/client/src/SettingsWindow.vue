@@ -8,11 +8,13 @@
 // - Host (SettingsHost): the host's, for everyone using it.
 // - Components (SettingsComponents, 0095): every component, with a column for
 //   each of those it is switched at: the host, the workspace and you.
+// - Acknowledgments (SettingsAcknowledgments, 0267): the open-source projects
+//   Kuraa is built on. Nothing to set there.
 //
 // Each place that opens it opens it at one (`section`); the list on the left
 // goes to the others. Each section says first who it applies to. A section that
 // does not apply now (no document open, say) says why, and stays in the list,
-// so the window is always the same five. All four stay as they are while
+// so the window is always the same six. All four stay as they are while
 // another is shown, so going between them loses nothing.
 //
 // Nothing changed here is lost by closing it (Done, Escape, a click outside, all
@@ -35,6 +37,7 @@ import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
+import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
@@ -117,6 +120,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
     : id === 'document' ? props.docName ?? S.sections.noDocumentOpen
     : id === 'workspace' ? props.workspace?.name ?? ''
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : S.sections.elsewhere)
+    : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
     : available.value ? S.sections.componentsAvailable(available.value.n, available.value.level) : '',
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings),
@@ -130,6 +134,7 @@ const heading = computed((): { title: string; scope: string; help?: string } => 
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
     case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
+    case 'acknowledgments': return { title: S.sections.acknowledgments, scope: S.sections.acknowledgmentsScope, help: S.sections.acknowledgmentsHelp };
     default: return { title: props.canChangeSettings ? S.preferences.host : S.sections.host, scope: props.canChangeSettings ? S.sections.hostScope : S.sections.hostElsewhere };
   }
 });
@@ -261,6 +266,7 @@ function onEscape() {
             @available="(a) => (available = a)"
             @tier="(t) => (componentsTier = t)"
           />
+          <SettingsAcknowledgments v-if="section === 'acknowledgments'" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; in the Host tab (0201, step 1b). -->
           <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsTier === 'host'" :hub="hub" :shell="shell" :form="hostForm" />
         </div>

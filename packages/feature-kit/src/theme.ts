@@ -14,10 +14,19 @@
  * The theme contract's version (0196): a manifest's `"contracts": { "theme": "1.2" }`. 1.1 (0212, step 2): `sizes`, a
  * document's text size, line spacing and width. 1.2 (0212, step 3): `fontFiles`, fonts a theme brings for a document.
  * 1.3 (0196, step 13): sizes as factors. 1.4 (0274, step 2): `doc-measure`, a document's column in characters, in place
- * of `doc-width`, which is still read.
+ * of `doc-width`, which is still read. 1.5 (0274, step 7): `marks`, a document's Markdown marks shown around what they
+ * make in the rich view.
  */
 export const THEME_API_VERSION = 1;
-export const THEME_API_MINOR = 4;
+export const THEME_API_MINOR = 5;
+
+/**
+ * Whether a document's Markdown marks (`**`, `*`, `[…](…)`, `#`…) are shown around what they make in the rich view
+ * (0274, step 7): drawn by the page's own CSS, dimmed, not text (they are not selected, copied or typed into); hidden,
+ * Kuraa's own, where a theme says nothing.
+ */
+export const THEME_MARKS = ['hidden', 'shown'] as const;
+export type ThemeMarks = (typeof THEME_MARKS)[number];
 
 /** The page's colours a theme may give, light and dark (the client's style.css, which a test keeps the same). */
 export const THEME_COLOURS = ['bg', 'panel', 'surface', 'text', 'muted', 'border', 'accent', 'accent-soft', 'warn', 'warn-soft', 'code-bg', 'selected', 'tok-comment', 'tok-keyword', 'tok-string', 'tok-number', 'tok-atom', 'tok-function', 'tok-definition', 'tok-builtin', 'tok-property', 'tok-type', 'tok-operator', 'tok-meta', 'tok-inserted', 'tok-deleted'] as const;
@@ -87,6 +96,8 @@ export interface Theme {
   sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
   /** @since 1.2 */
   fontFiles?: FontFile[];
+  /** @since 1.5 */
+  marks?: ThemeMarks;
 }
 
 /**
@@ -191,11 +202,12 @@ export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCh
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
-  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles'].includes(k));
-  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes and font files; not ${extra.map((k) => `"${k}"`).join(', ')}`;
+  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles', 'marks'].includes(k));
+  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes, font files and marks; not ${extra.map((k) => `"${k}"`).join(', ')}`;
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a theme needs a label (its name, up to 60 characters)';
   if (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 200)) return 'its description is a phrase, up to 200 characters';
-  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined) return 'it gives nothing: light colours, dark colours, fonts or sizes';
+  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined && v.marks === undefined) return 'it gives nothing: light colours, dark colours, fonts, sizes or marks';
+  if (v.marks !== undefined && !(THEME_MARKS as readonly unknown[]).includes(v.marks)) return `its marks are "shown" or "hidden", not ${JSON.stringify(v.marks)}`;
   if (v.sizes !== undefined) {
     if (!isObject(v.sizes)) return 'its sizes are an object: { "doc-text": 18 }';
     for (const [k, value] of Object.entries(v.sizes)) {

@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 6 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document's language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view's markup).
+**Status: going ahead; steps 1 to 7 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -218,6 +218,26 @@ As built (`packages/client/src/sourceMarkup.ts`, the Source view's CodeMirror):
 - **The rich view, an option to show its marks** (the owner's answer 2): emphasis, links and headings with their
   Markdown around them, dimmed and editable, while the text stays laid out as text. Its design is its own step, as
   it is the largest of these.
+
+As built: a theme's choice, drawn by the page's CSS, as the owner asked, not a mode of the editor.
+
+- **Theme 1.5's `marks`**: `"shown"` or `"hidden"` (the default). A theme still gives values only; `theme.ts` puts
+  `data-doc-marks="shown"` on the page's root while the theme chosen, or the one being edited, says so, and the
+  theme editor has it as a box, *Show Markdown's marks*. A host that knows theme 1.4 refuses a 1.5 theme, as ever.
+- **Drawn, not typed**: `style.css` draws each mark as the content of a `::before` and `::after` around the element
+  it makes: `**` around bold, `*` around italic, `` ` `` around inline code, `~~`, `~` and `^` around struck,
+  subscript and superscript text, `[` and `](address)` around a link (its `href`, so the address is the one in the
+  file), `<` and `>` around a bare address (the link's `data-auto`, now in its DOM). Muted, in the text's weight and
+  slant, never selected, copied or typed into, nor read by a screen reader where the engine takes alt text (`/ ''`): ProseMirror's
+  document and the file are what they were, and formatting changes as ever (⌘B, or the marks typed again). Each
+  mark's characters a custom property (`--mark-strong` and the rest), which a style sheet may change.
+- **Inline, so a mark never leaves its word**: a box of its own (`inline-block`) kept a link's underline and a struck
+  text's line off its marks, but let a line break before `]` or a closing `~~`. So a struck text's marks are struck
+  with it, and a link is not underlined while its brackets show it. A link's address breaks anywhere where it would
+  not fit.
+- **Line markers hung**, as in the Source view: a heading's `#`s and a quotation's `>` in the margin (its rule given
+  up while they show it), a bullet list's items marked `-`, a numbered list's numbers muted. Not the document's title,
+  which is the header's, nor code blocks, notes, citations, images or tasks, drawn as they are.
 
 ### 7. Checks
 

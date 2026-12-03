@@ -15,6 +15,9 @@ describe('the theme editor', () => {
   it('makes the theme it started from again, untouched', () => {
     const sepia: Theme = { label: 'Sepia', description: 'Warm paper.', light: { bg: '#f4ecd8', text: '#3b2f1e' }, fonts: { serif: 'Literata, serif' } };
     expect(themeOf(draftOf(sepia))).toEqual(sepia);
+    // A document's marks shown (0274, step 7), kept as the theme says; none where it says nothing.
+    expect(themeOf(draftOf({ ...sepia, marks: 'shown' }))).toEqual({ ...sepia, marks: 'shown' });
+    expect(draftOf(sepia).marks).toBe(false);
   });
 
   it('writes only what it gives: a scheme left as Kuraa’s, an empty description, a blank font are left out', () => {

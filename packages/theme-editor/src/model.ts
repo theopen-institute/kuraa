@@ -20,6 +20,8 @@ export interface Draft {
   sizes: Partial<Sizes>;
   /** The fonts it brings as files (0212, step 3); their bytes are kept beside the draft, in the same order. */
   fontFiles: FontFile[];
+  /** A document's Markdown marks shown in the rich view (0274, step 7; theme 1.5). */
+  marks: boolean;
 }
 
 const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -35,7 +37,7 @@ export function draftOf(theme: Theme): Draft {
   const colours = (c: Partial<Colours> | undefined) => Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => (THEME_COLOURS as readonly string[]).includes(k))) as Partial<Colours>;
   const fonts = Object.fromEntries(Object.entries(theme.fonts ?? {}).filter(([k]) => (THEME_FONTS as readonly string[]).includes(k))) as Partial<Fonts>;
   const sizes = Object.fromEntries(Object.entries(theme.sizes ?? {}).filter(([k, n]) => isSize(k, n))) as Partial<Sizes>;
-  return { label: theme.label, description: theme.description ?? '', light: colours(theme.light), dark: colours(theme.dark), fonts, sizes, fontFiles: (theme.fontFiles ?? []).map((f) => ({ ...f })) };
+  return { label: theme.label, description: theme.description ?? '', light: colours(theme.light), dark: colours(theme.dark), fonts, sizes, fontFiles: (theme.fontFiles ?? []).map((f) => ({ ...f })), marks: theme.marks === 'shown' };
 }
 
 /**
@@ -56,6 +58,7 @@ export function themeOf(draft: Draft): Theme {
   const sizes = Object.entries(draft.sizes).filter(([k, n]) => isSize(k, n));
   if (sizes.length) theme.sizes = Object.fromEntries(sizes);
   if (draft.fontFiles.length) theme.fontFiles = draft.fontFiles.map((f) => ({ ...f }));
+  if (draft.marks) theme.marks = 'shown';
   return theme;
 }
 

@@ -257,6 +257,55 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
   await expect(source.locator('.cm-hung')).toHaveCount(3);
 });
 
+test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the page’s CSS around what they make; still the same text', async ({ page }) => {
+  await openDocument(page, 'marks', `---\ntitle: Tides\nlang: en\n---\n\n## The year 1888\n\nThe tide came in **slowly**, *one after another*; see [the almanac](https://example.org/almanac) or run \`tide\`.\n\n> A quotation.\n`);
+  const prose = page.getByTestId('editor');
+  await expect(prose.locator('strong')).toHaveText('slowly');
+  // A mark as the page draws it, else none.
+  const mark = (sel: string, which: '::before' | '::after') => prose.locator(sel).first().evaluate((e, w) => getComputedStyle(e, w).content, which);
+  expect(await mark('strong', '::before')).toBe('none');
+
+  // A theme of one's own with the marks shown: shown as soon as ticked, in the editor.
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+  const editor = page.getByTestId('theme-editor');
+  await editor.getByTestId('theme-editor-name').fill('Marked');
+  await editor.getByTestId('theme-editor-marks-shown').check();
+  await expect(page.locator('html')).toHaveAttribute('data-doc-marks', 'shown');
+  await editor.getByTestId('theme-editor-save').click();
+  await expect(editor).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+
+  // Each mark around what it makes; a link's address after it; the title (the header's) unmarked.
+  expect(await mark('strong', '::before')).toContain('**');
+  expect(await mark('strong', '::after')).toContain('**');
+  expect(await mark('em', '::before')).toContain('*');
+  expect(await mark('code', '::after')).toContain('`');
+  expect(await mark('a', '::before')).toContain('[');
+  expect(await mark('a', '::after')).toContain('https://example.org/almanac');
+  expect(await mark('h2', '::before')).toContain('##');
+  expect(await mark('.doc-title', '::before')).toBe('none');
+
+  // A heading's #s hung in the margin: its text begins at the column's edge.
+  const hung = await prose.locator('h2').evaluate((h) => {
+    const text = document.createRange();
+    text.selectNodeContents(h);
+    return { text: text.getBoundingClientRect().left, edge: h.getBoundingClientRect().left, position: getComputedStyle(h, '::before').position };
+  });
+  expect(hung.position).toBe('absolute');
+  expect(Math.abs(hung.text - hung.edge)).toBeLessThan(1);
+
+  // Drawn, not text: the document's text is as it was, and typing goes on in it.
+  await expect(prose.locator('strong')).toHaveText('slowly');
+  // (On its last line: it wraps, and the key goes to a line's end.)
+  await prose.locator('p code').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' More.');
+  await expect(prose.locator('p', { hasText: 'The tide came in' })).toHaveText('The tide came in slowly, one after another; see the almanac or run tide. More.');
+});
+
 async function chooseSmart(page: Page, on: boolean): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();

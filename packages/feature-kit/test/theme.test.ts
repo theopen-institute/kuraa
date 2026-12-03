@@ -140,6 +140,15 @@ describe('sizes as factors (0196, step 13; theme 1.3)', () => {
     expect(themeProblem({ label: 'X', sizes: { density: 3 } })).toMatch(/"density" is a number from 0\.75 to 1\.4, not 3/);
   });
 
+  it('show a document’s marks, or not (0274, step 7; theme 1.5): only "shown" or "hidden", and a theme may give that alone', () => {
+    expect(themeProblem({ label: 'Marked', marks: 'shown' })).toBeNull();
+    expect(themeProblem({ label: 'Plain', marks: 'hidden', light: { bg: '#ffffff' } })).toBeNull();
+    expect(themeProblem({ label: 'X', marks: 'yes' })).toMatch(/its marks are "shown" or "hidden", not "yes"/);
+    expect(themeProblem({ label: 'X', marks: true })).toMatch(/its marks are "shown" or "hidden"/);
+    // Nothing of CSS: no token, the page's own rules draw them.
+    expect(themeTokens({ label: 'Marked', marks: 'shown' }, 'light')).toEqual({});
+  });
+
   it('scale every interface size of the page: none is written as a number outside a document’s own styles', () => {
     // scripts/theme-scale.mjs --check: each text size, radius and inner spacing from the page's scale (`--fs-12`…).
     expect(() => execFileSync(process.execPath, [join(import.meta.dirname, '../../../scripts/theme-scale.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow();

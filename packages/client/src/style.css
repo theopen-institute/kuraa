@@ -325,6 +325,86 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre, .prose .code-node { font-variant-numeric: lining-nums; }
 .prose table { font-variant-numeric: lining-nums tabular-nums; }
 .prose code, .prose pre, .prose .code-node, .prose table { hanging-punctuation: none; }
+
+/* A document's Markdown marks, shown around what they make (0274, step 7), where the theme says so (`"marks": "shown"`,
+   theme 1.5: theme.ts sets data-doc-marks on the root). Drawn here, not typed: dimmed, never selected, copied or typed
+   into; formatting is changed as ever (⌘B, or the text typed again). Each mark's characters a token, so a style may
+   draw them otherwise. Inline, so a mark never breaks from its word (a box of its own would let a line break before
+   it), in the text's weight and slant; a struck text's marks are struck with it, and a link is not underlined while
+   its brackets show it. A heading's #s and a quotation's > hung in the margin, as the Source view hangs them (step 6); a list's
+   items marked with -. Not the document's title (the header's), code blocks, notes, citations or images, which are
+   drawn as they are. Read by no screen reader, where the engine lets alt text say so. */
+:root {
+  --mark-strong: '**';
+  --mark-em: '*';
+  --mark-code: '`';
+  --mark-strike: '~~';
+  --mark-sub: '~';
+  --mark-sup: '^';
+  --mark-link-open: '[';
+  --mark-link-close: '](';
+  --mark-link-end: ')';
+  --mark-auto-open: '<';
+  --mark-auto-close: '>';
+  --mark-quote: '> ';
+  --mark-bullet: '- ';
+}
+:root[data-doc-marks="shown"] .prose :is(strong, em, :not(pre) > code, s, sub, sup, a)::before,
+:root[data-doc-marks="shown"] .prose :is(strong, em, :not(pre) > code, s, sub, sup, a)::after,
+:root[data-doc-marks="shown"] .prose :is(h1:not(.doc-title), h2, h3, h4, h5, h6, blockquote > p)::before {
+  color: var(--muted);
+  font-family: var(--serif);
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: normal;
+  text-decoration: none;
+  user-select: none;
+}
+:root[data-doc-marks="shown"] .prose strong::before, :root[data-doc-marks="shown"] .prose strong::after { content: var(--mark-strong); }
+:root[data-doc-marks="shown"] .prose em::before, :root[data-doc-marks="shown"] .prose em::after { content: var(--mark-em); }
+:root[data-doc-marks="shown"] .prose :not(pre) > code::before, :root[data-doc-marks="shown"] .prose :not(pre) > code::after { content: var(--mark-code); font-family: var(--mono); }
+:root[data-doc-marks="shown"] .prose s::before, :root[data-doc-marks="shown"] .prose s::after { content: var(--mark-strike); }
+:root[data-doc-marks="shown"] .prose sub::before, :root[data-doc-marks="shown"] .prose sub::after { content: var(--mark-sub); }
+:root[data-doc-marks="shown"] .prose sup::before, :root[data-doc-marks="shown"] .prose sup::after { content: var(--mark-sup); }
+:root[data-doc-marks="shown"] .prose a::before { content: var(--mark-link-open); }
+/* A link's address after it, broken anywhere where it would not fit. */
+:root[data-doc-marks="shown"] .prose a { text-decoration: none; }
+:root[data-doc-marks="shown"] .prose a::after { content: var(--mark-link-close) attr(href) var(--mark-link-end); overflow-wrap: anywhere; }
+:root[data-doc-marks="shown"] .prose a[data-auto]::before { content: var(--mark-auto-open); }
+:root[data-doc-marks="shown"] .prose a[data-auto]::after { content: var(--mark-auto-close); }
+/* The line markers hung: taken out of the line where it begins and moved left by their own width (as sourceMarkup.ts's). */
+:root[data-doc-marks="shown"] .prose :is(h1:not(.doc-title), h2, h3, h4, h5, h6, blockquote > p)::before { position: absolute; transform: translateX(-100%); white-space: pre; }
+:root[data-doc-marks="shown"] .prose h1:not(.doc-title)::before { content: '# '; }
+:root[data-doc-marks="shown"] .prose h2::before { content: '## '; }
+:root[data-doc-marks="shown"] .prose h3::before { content: '### '; }
+:root[data-doc-marks="shown"] .prose h4::before { content: '#### '; }
+:root[data-doc-marks="shown"] .prose h5::before { content: '##### '; }
+:root[data-doc-marks="shown"] .prose h6::before { content: '###### '; }
+:root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote); }
+/* The quotation's > in place of its rule, as in its Markdown. */
+:root[data-doc-marks="shown"] .prose blockquote { border-left-color: transparent; }
+:root[data-doc-marks="shown"] .prose ul > li:not(.task)::marker { content: var(--mark-bullet); color: var(--muted); }
+:root[data-doc-marks="shown"] .prose ol > li::marker { color: var(--muted); }
+/* No screen reader reads them, where the engine has alt text for generated content. */
+@supports (content: '' / '') {
+  :root[data-doc-marks="shown"] .prose strong::before, :root[data-doc-marks="shown"] .prose strong::after { content: var(--mark-strong) / ''; }
+  :root[data-doc-marks="shown"] .prose em::before, :root[data-doc-marks="shown"] .prose em::after { content: var(--mark-em) / ''; }
+  :root[data-doc-marks="shown"] .prose :not(pre) > code::before, :root[data-doc-marks="shown"] .prose :not(pre) > code::after { content: var(--mark-code) / ''; }
+  :root[data-doc-marks="shown"] .prose s::before, :root[data-doc-marks="shown"] .prose s::after { content: var(--mark-strike) / ''; }
+  :root[data-doc-marks="shown"] .prose sub::before, :root[data-doc-marks="shown"] .prose sub::after { content: var(--mark-sub) / ''; }
+  :root[data-doc-marks="shown"] .prose sup::before, :root[data-doc-marks="shown"] .prose sup::after { content: var(--mark-sup) / ''; }
+  :root[data-doc-marks="shown"] .prose a::before { content: var(--mark-link-open) / ''; }
+  :root[data-doc-marks="shown"] .prose a::after { content: var(--mark-link-close) attr(href) var(--mark-link-end) / ''; }
+  :root[data-doc-marks="shown"] .prose a[data-auto]::before { content: var(--mark-auto-open) / ''; }
+  :root[data-doc-marks="shown"] .prose a[data-auto]::after { content: var(--mark-auto-close) / ''; }
+  :root[data-doc-marks="shown"] .prose h1:not(.doc-title)::before { content: '# ' / ''; }
+  :root[data-doc-marks="shown"] .prose h2::before { content: '## ' / ''; }
+  :root[data-doc-marks="shown"] .prose h3::before { content: '### ' / ''; }
+  :root[data-doc-marks="shown"] .prose h4::before { content: '#### ' / ''; }
+  :root[data-doc-marks="shown"] .prose h5::before { content: '##### ' / ''; }
+  :root[data-doc-marks="shown"] .prose h6::before { content: '###### ' / ''; }
+  :root[data-doc-marks="shown"] .prose blockquote > p::before { content: var(--mark-quote) / ''; }
+}
 /* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size. */
 .prose h1, .prose h2, .prose h3, .prose h4 { font-family: inherit; font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
 /* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13). */

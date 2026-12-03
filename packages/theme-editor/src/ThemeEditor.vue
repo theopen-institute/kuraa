@@ -276,6 +276,16 @@ function saveFile() {
       </div>
     </fieldset>
 
+    <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so. -->
+    <fieldset class="pref-group te-group" data-testid="theme-editor-marks">
+      <legend>{{ S.marksLegend }}</legend>
+      <label class="check">
+        <input v-model="draft.marks" type="checkbox" data-testid="theme-editor-marks-shown" />
+        <span>{{ S.marks }}</span>
+      </label>
+      <p class="menu-facts">{{ S.marksAbout }}</p>
+    </fieldset>
+
     <fieldset class="pref-group te-group" data-testid="theme-editor-readable">
       <legend>{{ S.readable }}</legend>
       <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>

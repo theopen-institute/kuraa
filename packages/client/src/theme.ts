@@ -225,6 +225,10 @@ function paint(): void {
     root.style.setProperty(name, value);
     set.push(name);
   }
+  // A document's Markdown marks shown, where the theme (or the one being edited) says so (0274, step 7): drawn by
+  // style.css under this attribute.
+  if ((previewing?.theme ?? shown?.theme)?.marks === 'shown') root.dataset.docMarks = 'shown';
+  else delete root.dataset.docMarks;
   for (const fn of [...listeners]) fn();
   // The column in characters of the face now shown (0274).
   measureDocChar();
@@ -281,6 +285,7 @@ function previewable(theme: Theme): Theme {
   const pick = (o: Record<string, unknown> | undefined, ok: RegExp) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => typeof v === 'string' && ok.test(v)));
   const sizes = Object.fromEntries(Object.entries(theme.sizes ?? {}).filter(([k, n]) => Object.hasOwn(THEME_SIZES, k) && typeof n === 'number' && n >= THEME_SIZES[k as ThemeSize].least && n <= THEME_SIZES[k as ThemeSize].most));
   const out: Theme = { label: theme.label, light: pick(theme.light, COLOUR), dark: pick(theme.dark, COLOUR), fonts: pick(theme.fonts, FONT), sizes };
+  if (theme.marks === 'shown') out.marks = 'shown';
   if (theme.fontFiles?.length && themeProblem({ label: 'x', fonts: out.fonts, fontFiles: theme.fontFiles }) === null) out.fontFiles = theme.fontFiles;
   return out;
 }

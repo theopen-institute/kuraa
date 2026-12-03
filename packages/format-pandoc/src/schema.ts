@@ -249,7 +249,8 @@ export const pandocMarks: Record<string, MarkSpec> = {
     parseDOM: [{ tag: 'a[href]', getAttrs: (dom) => ({ href: (dom as HTMLElement).getAttribute('href'), title: (dom as HTMLElement).getAttribute('title') }) }],
     toDOM: (mark) => {
       const href = safeUrl(mark.attrs.href, 'link');
-      return ['a', { ...(href ? { href } : { 'data-unsafe-href': '' }), title: mark.attrs.title }, 0];
+      // An autolink (`<https://…>`) said so, for a theme that shows a document's marks (0274, step 7).
+      return ['a', { ...(href ? { href } : { 'data-unsafe-href': '' }), title: mark.attrs.title, ...(mark.attrs.auto ? { 'data-auto': '' } : {}) }, 0];
     },
   },
   span: {

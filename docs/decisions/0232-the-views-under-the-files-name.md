@@ -1,6 +1,6 @@
 # 0232 · The sidebar's views under the files' name
 
-**Status: built.** The word *Files* in the quiet bar above the files is a menu: every view of the
+**Status: built; ‹ gone from the other views, peers of the files, by [0276](0276-the-sidebars-views-as-peers.md).** The word *Files* in the quiet bar above the files is a menu: every view of the
 sidebar, the files first, then the Library, Devices and what other components add, the one shown
 checked. The views are no longer in the workspaces' menu, which has the workspaces alone. This revises
 *The other views in the workspaces' menu* in [0190](0190-the-sidebar-without-its-strip.md).
@@ -40,5 +40,4 @@ as every other one does. `workspaceMenu(at, more?)` keeps its `more` for a layou
 
 ## What is not decided here
 
-Whether the menu should show each view's icon and keys. Whether ‹ should go now that the menu has the
-files.
+Whether the menu should show each view's icon and keys. (Whether ‹ should go: it went, 0276.)

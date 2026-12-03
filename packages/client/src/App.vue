@@ -325,6 +325,7 @@ const navApp: NavigationApp = {
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
   addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
   rename: (p) => fileActions.value?.rename(p),
+  renameInPlace: async (p, name) => (await fileActions.value?.renameInPlace(p, name)) ?? null,
   remove: (p) => void fileActions.value?.remove(p),
   move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
   order: (folder) => orders.value[folder.replace(/\/+$/, '')] ?? null,
@@ -695,7 +696,7 @@ watch(() => api.value.baseUrl, () => {
 
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
-const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, fileAt, nameOf, fileName } = useListedFiles({ files, path, drafts, workspace });
+const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, fileAt, nameOf, fileName } = useListedFiles({ files, path, drafts, workspace, shown: shownPaths });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch } = useShownFiles({
   api: () => api.value,

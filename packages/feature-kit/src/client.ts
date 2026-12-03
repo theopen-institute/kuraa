@@ -401,6 +401,12 @@ export interface NavigationContext extends FeatureClientContext {
   addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
+  /**
+   * Name a file as typed in its row (0310: a double-click): a document's title, its filename following it where it
+   * followed it before; any other file's name, its folder kept. Its path then (the same if only its title changed, or
+   * nothing did); null where it cannot be (no title, a name taken), the core having said why. @since 4.1
+   */
+  renameInPlace(path: string, name: string): Promise<string | null>;
   /** Delete a file, once the person says so. */
   remove(path: string): void;
   /** Move a file or folder into a folder ('' for the top). */

@@ -4,7 +4,8 @@
 // 0269 and 0254 as they were written, with their lists, quotes, links and code), never filler text.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { E2E } from './env.js';
+import { join } from 'node:path';
+import { E2E, KEYS } from './env.js';
 import { openSettings } from './settings.js';
 
 const LONG = readFileSync(new URL('./fixtures/long-document.md', import.meta.url), 'utf8');
@@ -141,3 +142,45 @@ test('a document’s language (0274, step 3): its header’s, else its words’;
   expect((await editorLanguage(page)).dir).toBe('ltr');
   expect(await direction(page, 'ارتفع المد')).toBe('rtl');
 });
+
+test('smart punctuation (0274, step 4): quotation marks by the document’s language, dashes and the ellipsis, in the file as typed; Undo gives back what was typed; off in Settings › You', async ({ page }) => {
+  const path = `runs/smart-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: '---\ntitle: Gezeiten\nlang: de\n---\n\nAnfang.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await expect(editor).toHaveAttribute('lang', 'de');
+  const onDisk = () => readFileSync(join(E2E.dir, path), 'utf8');
+
+  await editor.locator('p', { hasText: 'Anfang.' }).click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Er sagte "geht\'s?" -- und ging...');
+  await expect.poll(onDisk, { timeout: 10_000 }).toContain('Anfang. Er sagte „geht’s?“ – und ging…\n');
+
+  // Undo straight after one: the mark as it was typed.
+  await page.keyboard.type(' "');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(onDisk, { timeout: 10_000 }).toContain('und ging… "\n');
+
+  // Off: typed as typed.
+  await chooseSmart(page, false);
+  await editor.locator('p', { hasText: 'Anfang.' }).click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type('x" -- ...');
+  await expect.poll(onDisk, { timeout: 10_000 }).toContain('und ging… "x" -- ...\n');
+  await chooseSmart(page, true);
+});
+
+async function chooseSmart(page: Page, on: boolean): Promise<void> {
+  await openSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('smart-punctuation').setChecked(on);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
+}

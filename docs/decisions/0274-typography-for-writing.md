@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 3 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings; a document's language and direction).
+**Status: going ahead; steps 1 to 4 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings; a document's language and direction; smart punctuation).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -135,6 +135,29 @@ iA allows for personal use, can still write in them: a theme names a font the co
   and em dashes, the ellipsis, written into the file as those characters (the owner's answer 3). The Source view
   shows them as they are. Undo just after one gives back what was typed.
 - **A person's setting, on by default**, in Settings › You.
+
+As built (`packages/client/src/smartPunctuation.ts`, in the document editor and the text editor of 0177, after the
+format's own typing rules):
+
+- **Quotation marks by language**, the language step 3 gives the editor: Unicode CLDR's marks (its `delimiters`), a
+  region's where it differs (`de-CH` and `fr-CH` « », `pt-PT` « », `zh-TW` and `zh-Hant` 「」), Arabic and Persian
+  « » as they are written rather than CLDR's ” “; English's where the language is unknown. French sets a narrow
+  no-break space inside its guillemets. A mark opens at a paragraph's start and after a space, a bracket, a dash or
+  an opening mark, and closes after anything else; after Chinese, Japanese or Korean, which set no space before a
+  quotation, it opens unless one is open. A single mark after a letter is an apostrophe (’), unless it closes an
+  inner quotation the language closes with another mark (German's ‚…‘).
+- **Dashes and the ellipsis**: `--` an en dash, a third hyphen an em dash, `...` an ellipsis. Never where a
+  paragraph starts, where `---` is Markdown's line across the page, nor after `|`, `:` or `+` (a table's rule).
+- **Never in code** (a code block, inline code), **nor in Markdown still being typed** in the text before it is made
+  what it is: inline code or math not yet closed, an attribute (`{width="50%"}`), a tag, a link's address, a web
+  address. A price (`$5`) is not math.
+- **Undo (or Backspace) straight after one** gives back what was typed, through ProseMirror's undoing of a typing
+  rule; any other Undo is the editor's as before.
+- **Kept in this browser** (`kuraa:smart-punctuation`), as the document's font is; each editor asks at each
+  character typed, so turning it off applies at once.
+
+Pandoc's `smart` extension reads the straight forms typed with this off (`--`, `"…"`) as the same characters, so a
+document's PDF or web page shows them alike either way; the file holds what was typed.
 
 ### 5. Fine detail
 

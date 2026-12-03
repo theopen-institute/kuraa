@@ -41,6 +41,7 @@ import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
+import { smartPunctuation } from './smartPunctuation.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -589,7 +590,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     // A feature's plugins come after the format's, before the client's generic ones.
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
+      : [...(formatEditor?.plugins?.(ctx) ?? []), ...featurePlugins, ...smartPunctuation({ language: () => shownLanguage }), historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });

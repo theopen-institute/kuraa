@@ -449,6 +449,16 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(existsSync(join(nd, '.git', 'index.lock'))).toBe(false);
   });
 
+  it('reads the person’s settings where there is no repository, as git config does there (who they are, as a desktop app joins)', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));
+    dirs.push(d);
+    const [p, n] = [ProgramRepository.at(d), new LibgitRepository(lg!, d)];
+    opened.push(p, n);
+    const reads = async (r: Repository) => ({ name: await r.setting('user.name'), email: await r.setting('user.email'), none: await r.setting('kuraa.none') });
+    expect(await n.isRepoTop()).toBe(false);
+    expect(await reads(n)).toEqual(await reads(p));
+  });
+
   it('reads and writes settings as git config does', async () => {
     const { p, n, pd, nd } = twins(history());
     // Several values of one, one in a section of its own, one with no value, one the person's own git has too.

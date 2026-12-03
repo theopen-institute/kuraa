@@ -672,6 +672,9 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     // The highlighter in green, the words of a line selected: highlighted here, and on the tablet as a highlight of its own.
     await bar.getByTestId('ink-highlighter').click();
     await bar.getByTestId('ink-marker:#3faa4f').click();
+    // Chosen, it still shows its colour.
+    await expect(bar.getByTestId('ink-marker:#3faa4f')).toHaveAttribute('aria-pressed', 'true');
+    await expect(bar.getByTestId('ink-marker:#3faa4f')).toHaveCSS('background-color', 'rgb(63, 170, 79)');
     const line = first.locator('.textLayer span').filter({ hasText: 'Three themes run through every interview' }).first();
     const b = (await line.boundingBox())!;
     await page.mouse.move(b.x + 1, b.y + b.height / 2);

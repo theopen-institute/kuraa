@@ -92,7 +92,8 @@ const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w:
 .ink-modes, .ink-colours, .ink-widths { display: inline-flex; gap: var(--sp-2); }
 .ink-bar button[aria-pressed='true'] { background: var(--accent-soft, var(--hover)); border-color: var(--accent); }
 .ink-colour { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--ink); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--border); }
-.ink-colour[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent); }
+/* Pressed, it keeps its own colour (the bar's pressed background is for its words' buttons), ringed. */
+.ink-bar .ink-colour[aria-pressed='true'] { background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
 .ink-widths button { width: 28px; display: inline-flex; align-items: center; justify-content: center; }
 .ink-width { display: block; width: 14px; background: currentColor; border-radius: var(--r-2); }
 .ink-said { min-width: 0; }

@@ -43,16 +43,22 @@ function frame(value: unknown): Buffer {
 class Reader {
   private buffered = Buffer.alloc(0);
   private readonly it: AsyncIterator<Buffer>;
+  /**
+   * The stream's readable side ended, as its 'end' says: under Bare (0263) a duplex's iterator goes on until its
+   * writable side is done too, and the asking end never ends that (a pack taken whole, then waited past for ever).
+   */
+  private readonly ended: Promise<IteratorResult<Buffer>>;
   private done = false;
 
   /** `heard`: called as each piece comes (to know the stream is not idle). */
   constructor(stream: Duplex, private readonly heard: () => void = () => undefined) {
     this.it = stream[Symbol.asyncIterator]();
+    this.ended = new Promise((r) => stream.once('end', () => r({ done: true, value: undefined })));
   }
 
   private async more(): Promise<boolean> {
     if (this.done) return false;
-    const r = await this.it.next();
+    const r = await Promise.race([this.it.next(), this.ended]);
     if (r.done) {
       this.done = true;
       return false;

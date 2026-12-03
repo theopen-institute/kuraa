@@ -13,6 +13,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryProgram.js';
 import { syncGitOf } from './syncGit.js';
+import { loginFor } from './online-logins.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
@@ -489,7 +490,8 @@ export class Host {
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
-        git: syncGitOf(this.git),
+        // The person's token for an online copy's site, where the host keeps its person's credentials (0285).
+        git: syncGitOf(this.git, this.options.managePerson ? (url) => loginFor(url) : undefined),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
         everyMs: this.timings.onlineSyncMs,

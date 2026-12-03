@@ -9,12 +9,11 @@
 //                            themes and client halves served, as in the app
 //
 // The host is Kuraa's own, the same as the desktop app's and a server's.
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
-import { loadComponents, manifestProblem, startHost, type RunningHost } from '@kuraa/host';
+import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa/host';
 
 /** Each contract a manifest names, and the package that is it: what a component's `peerDependencies` should name. */
 const CONTRACT_PACKAGES: { [contract: string]: string } = {
@@ -99,17 +98,21 @@ const PERSON = { name: 'Test', email: 'test@example.org', color: '#2f6f5e' };
  */
 export async function startTestHost(o: { components: string[]; files?: { [path: string]: string } }): Promise<TestHost> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-component-test-'));
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
-  git('init', '-q', '-b', 'main');
-  git('config', 'user.name', PERSON.name);
-  git('config', 'user.email', PERSON.email);
+  // Made by the host's own git (libgit2 where it loads, 0283): a component's tests need no git program (0285).
+  const repo = repositoryAt(dir);
+  await repo.init('main');
+  await repo.setSetting('user.name', PERSON.name);
+  await repo.setSetting('user.email', PERSON.email);
   const files = { 'README.md': '# A test workspace\n', ...o.files };
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  git('add', '-A');
-  git('commit', '-q', '-m', 'A test workspace');
+  try {
+    await repo.commitAll('A test workspace');
+  } finally {
+    repo.close();
+  }
   let running: RunningHost;
   try {
     running = await startHost({ dir, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });

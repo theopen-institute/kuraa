@@ -6,7 +6,7 @@
 // (`<kind>/cache/<id>/`), removed with it. Keeping them in step across a person's
 // computers is a problem of its own (0181), not this one.
 import { join } from 'node:path';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { writePrivate } from './keys.js';
 
 export class PersonCredentials<T extends { credential: string }> {
@@ -40,6 +40,12 @@ export class PersonCredentials<T extends { credential: string }> {
       this.kept.set(id, k);
     }
     return k;
+  }
+
+  /** The ids something is kept for here. */
+  async ids(): Promise<string[]> {
+    const names = await readdir(this.dir).catch(() => [] as string[]);
+    return names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -'.json'.length));
   }
 
   /** Keep it, readable only by this computer's owner. */

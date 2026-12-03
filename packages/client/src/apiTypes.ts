@@ -263,6 +263,13 @@ export interface ReferencesInfo {
 }
 
 /** Cloud voices (0254, step 4): the services that read aloud with your own key, and whose key each has. */
+/** Your token for an online copy's site (0285): `user` the name it is given with, null where none is kept. */
+export interface OnlineLogin {
+  site: string;
+  user: string | null;
+  sharing: CredentialSharing | null;
+}
+
 export interface VoiceKeysInfo {
   /** Keys are added here: the host manages its person (0047). */
   canConnect: boolean;

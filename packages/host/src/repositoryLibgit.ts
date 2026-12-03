@@ -26,7 +26,7 @@ import type { Duplex } from 'node:stream';
 import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
 import {
   NotHere, parseCommit,
-  type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
+  type Change, type Commit, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { ProgramRepository } from './repositoryProgram.js';
@@ -124,6 +124,8 @@ export function hasGitProgram(repo: Repository): boolean {
 
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
+  /** Whether git's commit.gpgsign was looked at, where no program signs (writeCommit). */
+  private gpgAsked = false;
   /** Whether its settings were seen to say files are as they are stored (worktreeRepo). */
   private asStored = false;
   /** Who commits are by where not said: the environment's (GIT_AUTHOR_NAME and the like), or setAuthor's. */
@@ -661,6 +663,13 @@ export class LibgitRepository implements Repository {
     // Signed by git's own settings (commit.gpgSign): only the git program does that.
     if (!o.sign && o.gitSigns !== false && this.program && (await this.program.setting('commit.gpgsign'))?.toLowerCase() === 'true') {
       return this.program.writeCommit(o);
+    }
+    // Where there is none, said once (0285): the person asked git to sign, and nothing here can.
+    if (!o.sign && o.gitSigns !== false && !this.program && !this.gpgAsked) {
+      this.gpgAsked = true;
+      if ((await this.setting('commit.gpgsign'))?.toLowerCase() === 'true') {
+        console.warn(`[kuraa] ${this.dir}: commit.gpgsign is set, but GPG signing needs the git program, which this host does not use: its commits are not GPG-signed`);
+      }
     }
     const author = o.author ?? (await this.identity('AUTHOR'));
     const committer = o.committer ?? (await this.identity('COMMITTER'));
@@ -1319,7 +1328,7 @@ export class LibgitRepository implements Repository {
     return this.network(o, async (signal, callbacks) => {
       // As `git fetch --prune --no-write-fetch-head`: refs the remote no longer has taken away where the refspecs put
       // them, FETCH_HEAD not written (two fetches at once would contend for it).
-      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url()), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true } } }, signal);
+      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true } } }, signal);
       return '';
     });
   }
@@ -1333,7 +1342,7 @@ export class LibgitRepository implements Repository {
     const result = await this.network(o, async (signal, callbacks) => {
       await r.push(refspecs, {
         callbacks: { ...callbacks, pushUpdateReference: (ref, status) => answers.set(ref, status) },
-        credential: credentialFor(r.url()),
+        credential: credentialFor(r.url(), o.login),
         proxy: { auto: true },
       }, signal);
       return '';
@@ -1487,7 +1496,9 @@ const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/
  * Over SSH: the SSH agent where one runs, else the person's own key (as ssh would try it). Over https: nothing
  * offered here; a user and password (a token) in the remote's address is used by libgit2 itself.
  */
-export function credentialFor(url: string): Credential | undefined {
+export function credentialFor(url: string, login?: Login): Credential | undefined {
+  // Over https, the token the person gave Kuraa for the site (0285); else what the address carries, as git takes it.
+  if (/^https?:\/\//i.test(url)) return login ? { type: 'Plain', username: login.username, password: login.password } : undefined;
   const ssh = /^ssh:\/\//i.exec(url) ? /^ssh:\/\/(?:([^@/]+)@)?/i.exec(url) : /^(?:([^@/:]+)@)?[^/:]+:(?!\/\/)/.exec(url);
   if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;
   const username = ssh[1] ?? 'git';

@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BUNDLED_FACES } from '../../packages/feature-kit/src/theme.js';
 import { E2E, KEYS } from './env.js';
 import { openSettings } from './settings.js';
 
@@ -77,7 +78,8 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
   expect(fonts.ratio).toBeGreaterThan(1);
   expect(fonts.ratio).toBeLessThan(1.4);
 
-  for (const face of ['mono', 'serif', 'sans', 'system']) {
+  // Each face Kuraa bundles (step 8's too), and the system's serif.
+  for (const face of [...BUNDLED_FACES.map((f) => f.id), 'system']) {
     await chooseFace(page, face);
     for (const px of [13, 28]) {
       await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
@@ -226,7 +228,7 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
 
   // The document's face, and its column within a few characters.
   const shown = await columnOf('.source-view .cm-content');
-  expect(shown.font).toContain('Kuraa Mono');
+  expect(shown.font).toContain('Kuraa Face Plex Mono');
   expect(Math.abs(shown.width - rich.width)).toBeLessThan(40);
 
   // Markdown's own characters dimmed: the muted colour, not the text's.

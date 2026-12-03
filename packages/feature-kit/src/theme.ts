@@ -42,14 +42,58 @@ export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
   light: { 'bg': '#fbfaf8', 'panel': '#f3f1ed', 'surface': '#fefdfa', 'text': '#1d1c1a', 'muted': '#635f58', 'border': '#e2ded6', 'accent': '#2f6f5e', 'accent-soft': '#e3efe9', 'warn': '#9a3412', 'warn-soft': '#fdeee4', 'code-bg': '#f1eee8', 'selected': '#e9e5dd', 'tok-comment': '#69645a', 'tok-keyword': '#8b3a8f', 'tok-string': '#2f7a3a', 'tok-number': '#a14d14', 'tok-atom': '#1f6fb2', 'tok-function': '#2457a6', 'tok-definition': '#6d4bb3', 'tok-builtin': '#0b6e7b', 'tok-property': '#8a5a00', 'tok-type': '#a63f1f', 'tok-operator': '#6b675f', 'tok-meta': '#8a5a00', 'tok-inserted': '#2f7a3a', 'tok-deleted': '#b42318' },
   dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f' },
 };
-/** The app's own fonts (style.css). */
-export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace", mono: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
+/** The kinds of face Kuraa bundles: monospaced, for writing and code; serif and sans serif, for reading. */
+export type FaceKind = 'mono' | 'serif' | 'sans';
+
+/** A face Kuraa bundles (0274): its name for people, the family the page loads it as, and its list of fonts. */
+export interface BundledFace {
+  /** Kept in a browser as a person's choice (Settings › You › Document font). */
+  id: string;
+  /** Its own name: `IBM Plex Mono`. */
+  label: string;
+  /** The family the page loads it as: `Kuraa Face Plex Mono`. */
+  family: string;
+  kind: FaceKind;
+  /** The page's font list for it: the face, then the system's of its kind for what it lacks. */
+  stack: string;
+}
+
+/** What each kind falls back to: the system's own, for the letters a face lacks. */
+const FALLBACK: Record<FaceKind, string> = {
+  mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+  serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif",
+  sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+};
+
+const face = (id: string, label: string, name: string, kind: FaceKind): BundledFace =>
+  ({ id, label, family: `Kuraa Face ${name}`, kind, stack: `'Kuraa Face ${name}', ${FALLBACK[kind]}` });
 
 /**
- * The faces Kuraa bundles (0274): IBM Plex Mono, Serif and Sans, under names of the app's own. A theme may
- * name them, as any font; a font it brings may not be loaded under one of their names.
+ * The faces Kuraa bundles (0274): IBM Plex Mono, a document's default, and its code's; faces for writing and reading
+ * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
+ * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
+ * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
+ * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
  */
-export const BUNDLED_FONTS = ['Kuraa Mono', 'Kuraa Serif', 'Kuraa Sans'] as const;
+export const BUNDLED_FACES: readonly BundledFace[] = [
+  face('mono', 'IBM Plex Mono', 'Plex Mono', 'mono'),
+  face('atkinson-mono', 'Atkinson Hyperlegible Mono', 'Atkinson Mono', 'mono'),
+  face('courier-prime', 'Courier Prime', 'Courier Prime', 'mono'),
+  face('serif', 'IBM Plex Serif', 'Plex Serif', 'serif'),
+  face('literata', 'Literata', 'Literata', 'serif'),
+  face('source-serif', 'Source Serif 4', 'Source Serif', 'serif'),
+  face('charis', 'Charis SIL', 'Charis', 'serif'),
+  face('newsreader', 'Newsreader', 'Newsreader', 'serif'),
+  face('sans', 'IBM Plex Sans', 'Plex Sans', 'sans'),
+  face('atkinson-next', 'Atkinson Hyperlegible Next', 'Atkinson Next', 'sans'),
+  face('inter', 'Inter', 'Inter', 'sans'),
+];
+
+/** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
+export const BUNDLED_FONTS: readonly string[] = BUNDLED_FACES.map((f) => f.family);
+
+/** The app's own fonts (style.css): a document's text and its code in IBM Plex Mono. */
+export const DEFAULT_FONTS: Fonts = { font: FALLBACK.sans, serif: BUNDLED_FACES[0]!.stack, mono: BUNDLED_FACES[0]!.stack };
 
 /**
  * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px

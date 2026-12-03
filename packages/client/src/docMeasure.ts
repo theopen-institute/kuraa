@@ -2,7 +2,11 @@
 // misjudges a line in most faces (64ch holds some 72 letters of a quasi-proportional face, and 90 of Georgia), so the page measures
 // the face it is showing: the average width of the letters of a paragraph of ordinary English prose, as a share of the
 // text's size, set as `--doc-char`, which style.css's `--doc-column` multiplies by the measure (`--doc-measure`).
-// Measured again whenever the theme or the person's font changes (theme.ts's paint) and whenever a font has loaded.
+//
+// Measured as the page draws a document's text: a line of the sample, unseen, in the document's face at its size
+// (`--serif`, `--doc-size`), so a face with optical sizes (Source Serif, Literata, Newsreader, Inter: step 8) is
+// measured in the cut its text is drawn in, wider at small sizes than at large. Measured again whenever that line's
+// width changes (a ResizeObserver): a theme or a person's font changed, the text's size changed, a font loaded.
 
 /** Ordinary prose, its letters, spaces and punctuation in the proportions writing has them. */
 const SAMPLE = 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want '
@@ -15,23 +19,30 @@ const SAMPLE = 'It is a truth universally acknowledged, that a single man in pos
 const LEAST = 0.3;
 const MOST = 0.9;
 
-let canvas: HTMLCanvasElement | null = null;
-let asked = 0;
+let probe: HTMLSpanElement | null = null;
 
-/** The page's `--doc-char` set from the face a document's text is drawn in now, once that face has loaded. */
+function measure(): void {
+  if (!probe) return;
+  const size = parseFloat(getComputedStyle(probe).fontSize);
+  const width = probe.getBoundingClientRect().width;
+  if (!size || !width) return;
+  const share = width / SAMPLE.length / size;
+  if (share > LEAST && share < MOST) document.documentElement.style.setProperty('--doc-char', share.toFixed(3));
+}
+
+/** The page's `--doc-char` measured now, from the face and size a document's text is drawn in; and again as they change. */
 export function measureDocChar(): void {
-  if (typeof document === 'undefined' || !document.fonts || typeof getComputedStyle !== 'function') return;
-  const root = document.documentElement;
-  const stack = getComputedStyle(root).getPropertyValue('--serif').trim();
-  if (!stack) return;
-  const font = `100px ${stack}`;
-  const n = ++asked;
-  void document.fonts.load(font, SAMPLE).catch(() => []).then(() => {
-    if (n !== asked) return;
-    const ctx = (canvas ??= document.createElement('canvas')).getContext('2d');
-    if (!ctx) return;
-    ctx.font = font;
-    const share = ctx.measureText(SAMPLE).width / SAMPLE.length / 100;
-    if (share > LEAST && share < MOST) root.style.setProperty('--doc-char', share.toFixed(3));
-  });
+  if (typeof document === 'undefined' || !document.body || typeof getComputedStyle !== 'function') return;
+  if (!probe) {
+    probe = document.createElement('span');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.dataset.docMeasure = '';
+    // As a document's text is drawn (style.css's .prose): its face, size and figures; never seen, never wrapped.
+    probe.style.cssText = 'position: fixed; left: -100000px; top: 0; visibility: hidden; pointer-events: none; white-space: pre; '
+      + 'font-family: var(--serif); font-size: var(--doc-size); font-variant-numeric: oldstyle-nums; font-variant-ligatures: no-common-ligatures; letter-spacing: normal;';
+    probe.textContent = SAMPLE;
+    document.body.append(probe);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(probe);
+  }
+  measure();
 }

@@ -34,8 +34,8 @@
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* A document's text and its code, in the faces Kuraa bundles (0274): IBM Plex Mono for both, a writing app's
      typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
-  --serif: 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --mono: 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --serif: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
      average (0274). Its size in rem, as so many px at the browser's own text size, so a reader's larger text is larger. */
   --doc-text: calc(17rem / 16);

@@ -1,6 +1,6 @@
 // The theme editor's words (0212), in English: the language chosen in Settings › You where a pack gives them (0269).
 import { message, messages, type Template } from '@kuraa/feature-kit/language';
-import type { ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
+import type { FaceKind, ThemeColour, ThemeFont, ThemeSize } from '@kuraa/feature-kit/theme';
 
 export const S = messages('theme-editor', {
   label: 'Theme editor',
@@ -47,9 +47,12 @@ export const S = messages('theme-editor', {
     'tok-deleted': 'Deleted',
   } as Record<ThemeColour, string>,
   fontsLegend: 'Fonts',
-  fontsAbout: 'Fonts by name, as this computer has them, the first it has used; a list, separated by commas, ending in serif, sans-serif or monospace.',
+  fontsAbout: 'One of Kuraa’s own fonts, or fonts by name, as this computer has them, the first it has used; a list, separated by commas, ending in serif, sans-serif or monospace.',
   fonts: { font: 'The app’s', serif: 'A document’s text', mono: 'Code' } as Record<ThemeFont, string>,
   sample: { font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,
+  faceOf: message('Kuraa’s fonts for {what}', 'what'),
+  faceOther: 'Another, named below',
+  faceKinds: { mono: 'Monospaced', serif: 'Serif', sans: 'Sans serif' } as Record<FaceKind, string>,
   addFont: 'Add a font file…',
   addFontAbout: 'A WOFF2 font for a document’s text or its code, brought with the theme. The app’s own words stay in its own font.',
   fontBrought: message('{family} · {weight}{italic, select, true { italic} other {}}', 'family', 'weight', 'italic'),

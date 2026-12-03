@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 7 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice).
+**Status: going ahead; steps 1 to 8 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice; eight more faces for writing and reading, in Settings › You and the theme editor).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -18,7 +18,10 @@ Asked three questions, the owner answered:
 3. Curly quotes in the file: *"show curly characters as typed."*
 
 Then, told what iA asks (below): *"Go with Iosevka Etoile."* Then, having written in it: *"What about the IBM
-Plex family?"*: Plex Mono the default (section 1).
+Plex family?"*: Plex Mono the default (section 1). Then: *"I would like to offer multiple fonts that can be chosen
+in the theme picker. Can you please select a diverse set that are all known for excellent typography and clarity,
+either for reading or writing?"*: offered eight, the owner took all eight, Plex Serif and Sans kept, chosen both in
+Settings › You and in the theme editor (section 1, *More faces*).
 
 ## Why not iA Writer's fonts
 
@@ -57,8 +60,8 @@ README suggests to other editors, and iA Writer's Duo, the owner's first choice,
   Chosen in Settings › You as **Document font**, whose first value is *As the theme has it*, each shown in itself.
   Kept in this browser, as a theme is. A person's choice wins over their theme's `serif`, except while a theme is
   being edited, which shows its own; a document's code stays in the theme's `mono`. A theme still names any font, as
-  0212 has it, the bundled ones among them. No longer list: a few chosen faces beat a menu of them. A choice of an
-  Iosevka face kept from before is no longer one, and the theme's is shown.
+  0212 has it, the bundled ones among them. A choice of an Iosevka face kept from before is no longer one, and the
+  theme's is shown. (A short list at first; then the owner asked for more, below.)
 - **Four styles of each**: regular, italic, bold, bold italic; all true italics.
 - **IBM's own files, unchanged.** Plex's licence, the SIL Open Font License 1.1, reserves the name "Plex": a version
   changed (cut down, say) could not be called Plex. So nothing is cut here: IBM publishes each style in parts by
@@ -73,14 +76,57 @@ README suggests to other editors, and iA Writer's Duo, the owner's first choice,
   the four styles' parts and the licence (checked too) into `packages/client/src/fonts/`, and writes `faces.css`
   from IBM's own rules; committed there, so a build needs no network. A new release of Plex is new values in the
   script, a run of it, and a commit.
-- **Under names of Kuraa's own** (`Kuraa Mono`, `Kuraa Serif`, `Kuraa Sans`), as 0212 names a theme's fonts, and
-  without IBM's `local()` sources, so a Plex installed on the computer, perhaps another version, is never mixed with
-  ours. A theme may name these three (`BUNDLED_FONTS`), though no other font beginning "Kuraa"; a font a theme brings
-  may not be called Mono, Serif or Sans, as it would be loaded under one of their names.
+- **Under names of Kuraa's own**, `Kuraa Face …` (`Kuraa Face Plex Mono`…), and without IBM's `local()` sources,
+  so a Plex installed on the computer, perhaps another version, is never mixed with ours. A theme may name them
+  (`BUNDLED_FONTS`), though no other font beginning "Kuraa". `Face` keeps them apart from the fonts a theme brings,
+  which 0212 loads as `Kuraa <family>`: a theme that brings its own Literata is loaded as `Kuraa Literata`, as before,
+  never as Kuraa's; only a family named `Face Literata` is refused. (First `Kuraa Mono`, `Kuraa Serif` and `Kuraa
+  Sans`, which would have refused a theme's font called Mono, Serif or Sans; renamed with step 8, before a merge.)
 - **Credited** in Settings › Acknowledgments (0267), with its licence; the OFL's text shipped beside the files.
 - **Scripts the faces lack** (Hebrew, Arabic, the Indic scripts, CJK) **fall back to the system's fonts**, by the
   stack after each face: every script written, the best face where there is one. IBM's Plex Sans Arabic, Hebrew,
   Devanagari, Thai and its CJK families would cover them in Plex's own hand: a later step, if wanted.
+
+**More faces (step 8)**, for writing and for reading, each known for its clarity, all under the SIL Open Font
+License 1.1. The owner was offered eight and took all eight:
+
+| Kind | Face | Why it | From |
+|---|---|---|---|
+| For writing, monospaced | IBM Plex Mono | the default (above) | IBM's parts |
+| | Atkinson Hyperlegible Mono | the Braille Institute's, each letter made hard to take for another (l, 1, I; 0, O) | Fontsource's parts |
+| | Courier Prime | Courier redrawn with care for screenplays and manuscripts: the typewriter, properly made | Fontsource's parts |
+| For reading, serif | IBM Plex Serif | Plex's | IBM's parts |
+| | Literata | TypeTogether's for Google Play Books, made for long reading on screens; optical sizes | Fontsource's, variable |
+| | Source Serif 4 | Adobe's text face; optical sizes, so small and large text are each drawn for their size | Adobe's own, variable |
+| | Charis SIL | SIL's, after Bitstream Charter, known for its clarity at screen resolutions; wide Latin and Cyrillic | Fontsource's parts |
+| | Newsreader | Production Type's, for reading on screens; optical sizes | Fontsource's, variable |
+| | the system's serif | the page as it was | the computer's |
+| For reading, sans serif | IBM Plex Sans | Plex's | IBM's parts |
+| | Atkinson Hyperlegible Next | the Braille Institute's legible sans, for low vision | Fontsource's parts |
+| | Inter | Rasmus Andersson's, the most widely used interface sans, very clear on screens; optical sizes | Fontsource's, variable |
+
+- **Where each comes from, by its licence**: a face whose licence reserves its name may not be changed and keep it,
+  so it is taken as its makers made it: Plex from IBM's packages, Source Serif from Adobe's (`source-serif` on npm,
+  its licence reserving "Source"), its two variable files, every weight and optical size. The others reserve none,
+  and come from Fontsource (`@fontsource/…`, `@fontsource-variable/…`), which packages what Google Fonts serves: each
+  in parts by writing system (Latin, Latin Extended, Cyrillic, Greek, Vietnamese, as the face has them) with
+  `unicode-range` rules; four styles each, or variable with every weight and optical size where the face has them
+  (Literata, Newsreader, Inter), so a heading is drawn in its display cut. `scripts/fonts.mjs` takes all three kinds,
+  each package checked against its checksum, and refuses one from Fontsource whose licence reserves a name.
+- **Some 4.5 MB in the app**, of which a browser fetches only the parts of the face shown whose letters the page
+  has: a Latin document in Literata, two files.
+- **Chosen in Settings › You › Document font**, grouped: for writing, then for reading, serif and sans serif, each
+  shown in itself. **And in the theme editor**: beside each font a list of Kuraa's, which puts the face's list in the
+  field (after the fonts the theme brings for it, which stay first) and shows the page in it at once: any face for a
+  document's text, the monospaced for its code, the sans serifs for the app's own words. A list typed by hand is
+  still a list: the field is the theme's, the list only fills it.
+- **Credited** in Settings › Acknowledgments, each face and Fontsource; each licence beside the files
+  (`LICENSE-<face>.txt`).
+- **The column holds** about 64 characters in each (section 2's test runs through all twelve), as the measure takes
+  each face's own width.
+
+Fonts of one's own were already a theme's (0212, step 3): WOFF2 files added in the theme editor, kept in the browser,
+saved with the theme as a .zip.
 
 **First built with Iosevka**, the owner's choice once iA's request was known (*"Go with Iosevka Etoile"*): Etoile, a
 quasi-proportional slab, the default; Aile and Iosevka beside it; cut from its release with fontTools into parts by
@@ -94,9 +140,11 @@ merged; what the steps after built on it (the measure, the figures, the hanging)
 - **Characters as the face has them, measured.** CSS's `ch`, the width of a "0", misjudges a line in most faces: 64ch
   holds some 72 characters of Iosevka Etoile (its "0" 0.600 em, its letters 0.534 em on average) and 90 of Georgia;
   only a monospaced face's "0" is its average, as Plex Mono's is (every letter 0.6 em). So the page measures the face it shows
-  (`docMeasure.ts`): a paragraph of ordinary English prose drawn on a canvas once the face has loaded, its average
-  letter as a share of the text's size, set as `--doc-char`; again when the theme or the person's font changes, and
-  when a font loads. `--doc-column` is the measure times that times the text's size, and the editor's column (content,
+  (`docMeasure.ts`): a paragraph of ordinary English prose drawn on one unseen line in the document's face at its
+  size, its average letter as a share of the text's size, set as `--doc-char`; again whenever that line's width
+  changes (the theme or the person's font, the text's size, a font loaded). At its size, not at one of its own: a face
+  with optical sizes (step 8) draws small text wider than large, and measured at 100 px on a canvas, as first built,
+  Source Serif set 52 characters to a line at 13 px. `--doc-column` is the measure times that times the text's size, and the editor's column (content,
   its padding outside it) and One Text's follow it. Until the first measure, Plex Mono's share. Any font a theme names is
   measured the same way.
 - **`doc-measure`, theme 1.4**: a theme gives the column in characters (50 to 80, Kuraa's 64), and a theme editor
@@ -259,6 +307,7 @@ As built: a theme's choice, drawn by the page's CSS, as the owner asked, not a m
 5. **Fine detail.**
 6. **The Source view's markup.**
 7. **The rich view's marks, shown**, designed first.
+8. **More faces**, for writing and reading, in Settings › You and the theme editor.
 
 The long document came with step 2 (`tests/e2e/fixtures/long-document.md`: decisions 0269 and 0254 as written, some
 7,400 words with their lists, links and code, each paragraph one line in its file as a writer types it, where the

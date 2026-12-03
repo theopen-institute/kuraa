@@ -1,8 +1,9 @@
 // Kuraa's bundled faces, every face in every style (decision 0274): the development build's /faces.html. Each face is
-// shown in its four styles with text from every part IBM splits Plex into (Latin1, Latin2, Latin3, Greek, Cyrillic, Pi),
-// so every file is asked for; then each file is listed with whether it loaded. Not built into the app.
+// shown in its four styles with text from every part its files are split into (Latin, Latin Extended, Vietnamese,
+// Greek, Cyrillic, IBM's Pi), so every file a face has is asked for; then each file is listed with whether it loaded.
+// Not built into the app.
 import '@kuraa/client/style.css';
-import { BUNDLED_FONTS } from '@kuraa/feature-kit/theme';
+import { BUNDLED_FACES, BUNDLED_FONTS } from '@kuraa/feature-kit/theme';
 
 const STYLES = [
   { label: 'Regular', weight: '400', style: 'normal' },
@@ -32,8 +33,9 @@ const heading = (level: 'h1' | 'h2', text: string) => {
 };
 
 main.append(heading('h1', 'Kuraa’s bundled faces'));
-for (const family of BUNDLED_FONTS) {
-  main.append(heading('h2', family));
+for (const face of BUNDLED_FACES) {
+  const family = face.family;
+  main.append(heading('h2', `${face.label} (${family})`));
   for (const s of STYLES) {
     const block = document.createElement('section');
     block.style.cssText = `margin: 0 0 16px; font: ${s.style} ${s.weight} 18px/1.5 '${family}', monospace;`;

@@ -94,8 +94,10 @@ describe('font files (0212, theme 1.2)', () => {
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa Literata, serif' } })).toMatch(/names a font beginning "Kuraa"/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa X, serif' }, fontFiles: [{ family: 'Kuraa X', file: 'l.woff2' }] })).toMatch(/beginning "Kuraa"/);
     // Kuraa's bundled faces (0274) a theme may name, as any font; a font it brings may not take one's name.
-    expect(themeProblem({ label: 'X', fonts: { serif: "'Kuraa Sans', sans-serif", mono: 'Kuraa Mono, monospace', font: 'Kuraa Serif, serif' } })).toBeNull();
-    expect(themeProblem({ label: 'X', fonts: { serif: 'Serif, serif' }, fontFiles: [{ family: 'Serif', file: 'fonts/Serif.woff2' }] })).toMatch(/one of Kuraa's own fonts/);
+    expect(themeProblem({ label: 'X', fonts: { serif: "'Kuraa Face Plex Sans', sans-serif", mono: 'Kuraa Face Plex Mono, monospace', font: 'Kuraa Face Plex Serif, serif' } })).toBeNull();
+    expect(themeProblem({ label: 'X', fonts: { serif: "'Face Literata', serif" }, fontFiles: [{ family: 'Face Literata', file: 'fonts/Literata.woff2' }] })).toMatch(/one of Kuraa's own fonts/);
+    // One that brings its own Literata stays as it was (loaded as Kuraa Literata): Kuraa's is Kuraa Face Literata.
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'fonts/Literata.woff2' }] })).toBeNull();
   });
 
   it('refuse a file not beside the theme, not WOFF2, or more than a theme may bring', () => {

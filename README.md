@@ -850,8 +850,8 @@ from elsewhere has ids with its publisher's name (`acme.cloud`); Kuraa's own are
 ```
 
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
-colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own `Kuraa Mono`, `Kuraa Serif` and `Kuraa
-Sans`, IBM Plex's, among them), a document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274) and
+colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among them: `Kuraa Face Plex Mono`, `Kuraa Face Literata` and the others of
+0274, offered in the theme editor), a document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274) and
 WOFF2 fonts it brings beside it for a document's text and code (`fontFiles`). It is checked to be
 only that, and legible, before it is offered; everyone using the host chooses their own in Settings › You › Theme,
 where anyone can also add a theme of their own from a file (its JSON, or a .zip with its fonts), or make one there

@@ -176,8 +176,6 @@ export interface ShellBridge {
   config(): ShellConfig | null;
   /** Open a folder from the start screen (the launcher), with the app's own workspaces. */
   openFolder(): Promise<void>;
-  /** Resolves to an error message, or null once the client is loading. */
-  join(url: string, token: string): Promise<string | null>;
   leave(): Promise<void>;
   /** Back to this app's own workspaces (from the launcher); also how the client reconnects. */
   home(): Promise<void>;

@@ -50,7 +50,7 @@ the host's default list of formats). These are the rest of the audit's §6, none
 - **`GET /api/companions`** (core code serving the annotations' history) as a feature route over `ctx.history`.
 - **Highlighting languages** (`languages.ts`, about 30 modes and BibTeX) through an `editor.language@1` contribution
   point.
-- **The desktop bridge's `join`** (`apps/tauri/src/bridge.ts`, `allow-join`): nothing calls it. A component's client
+- **The desktop bridge's `join`** (`apps/tauri/src/bridge.ts`, `allow-join`): nothing calls it. *(Gone: [0310](0310-small-moves-out-of-the-core.md).)* A component's client
   half can reach it, so it should go.
 - **A `Transport` interface** for DHT, relay, TCP, LAN and tunnels, internal until phones (0221) need another; the core
   keeps the handshake, admission and every limit.

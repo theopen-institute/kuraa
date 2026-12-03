@@ -89,14 +89,24 @@ function sweep(css, file) {
   return changed ? root.toString() : null;
 }
 
+const MARK = '/* The page\'s scale';
+/** A stylesheet around the scale's block: what is before it, the block (to its closing brace), and what follows it. */
+function aroundScale(text) {
+  const at = text.indexOf(MARK);
+  if (at < 0) return [text, '', ''];
+  const close = text.indexOf('\n}\n', at);
+  const end = close < 0 ? text.length : close + 3;
+  return [text.slice(0, at), text.slice(at, end), text.slice(end)];
+}
+
 for (const file of sources()) {
   const text = readFileSync(file, 'utf8');
   if (file.endsWith('.css')) {
-    // The scale's own tokens are written below, from what is used: never swept.
-    const at = text.indexOf('/* The page\'s scale');
-    const body = at >= 0 ? text.slice(0, at) : text;
-    const next = sweep(body, file);
-    if (next !== null) writeFileSync(file, next + (at >= 0 ? text.slice(at) : ''));
+    // The scale's own tokens are written below, from what is used: never swept. What comes before and after them is.
+    const [head, scale, tail] = aroundScale(text);
+    const sweptHead = sweep(head, file);
+    const sweptTail = tail ? sweep(tail, file) : null;
+    if (sweptHead !== null || sweptTail !== null) writeFileSync(file, (sweptHead ?? head) + scale + (sweptTail ?? tail));
     continue;
   }
   let changed = false;
@@ -119,9 +129,9 @@ if (check) {
 
 // The scale's tokens, from those the sweep used and those there were: each its number times its factor.
 const style = readFileSync(STYLE, 'utf8');
-const MARK = '/* The page\'s scale';
-const before = style.indexOf(MARK) >= 0 ? style.slice(0, style.indexOf(MARK)).replace(/\s+$/, '\n') : style.replace(/\s+$/, '\n');
-const had = style.indexOf(MARK) >= 0 ? style.slice(style.indexOf(MARK)) : '';
+// What follows the block (rules added below it since) stays where it is.
+const [head, had, after] = aroundScale(style);
+const before = head.replace(/\s+$/, '\n');
 for (const m of had.matchAll(/--(fs|r|sp)-(\d+(?:_\d+)?):/g)) used[m[1]].add(Number(m[2].replace('_', '.')));
 const lines = [];
 for (const [kind, k] of Object.entries(KINDS)) {
@@ -133,5 +143,5 @@ writeFileSync(STYLE, `${before}
 :root {
 ${lines.join('\n')}
 }
-`);
+${after}`);
 console.log(`swept: ${used.fs.size} text sizes, ${used.r.size} radii, ${used.sp.size} spacings`);

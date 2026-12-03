@@ -105,8 +105,8 @@ async function copy(link: string) {
 <style scoped>
 .publish-page { margin: 12px 0; }
 .publish-page h3 { font-size: 0.95em; margin: 0 0 6px; }
-.publish-link { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.publish-link { display: flex; gap: var(--sp-6); align-items: center; margin-bottom: 6px; }
 .publish-link input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 0.9em; }
-.publish-actions, .publish-sure { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.publish-actions, .publish-sure { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; margin-top: 6px; }
 .publish-sure p { flex-basis: 100%; margin: 0; }
 </style>

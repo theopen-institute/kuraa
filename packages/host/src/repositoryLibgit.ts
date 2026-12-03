@@ -1,5 +1,5 @@
 // The repository through libgit2 in the host's own process (0221, step 3): es-git's Node-API module with
-// Kuraa's additions (@kuraa/git-native). Chosen by KURAA_GIT=libgit2.
+// Kuraa's additions (@kuraa/git-native). The host's git where it loads (0282; KURAA_GIT, repositoryProgram.ts).
 //
 // What it answers itself: objects (read, listed, written: blobs, trees and commits made by Kuraa, through the
 // object database), refs (set where they are what is expected, several at once in one transaction), history

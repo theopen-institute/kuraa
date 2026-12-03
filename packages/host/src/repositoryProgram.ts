@@ -862,29 +862,51 @@ export class ProgramRepository implements Repository {
 }
 
 /**
+ * Which git the host's repositories are had through (KURAA_GIT): libgit2 by default, with the git program beside it
+ * for what only the program does (0248, 0282), or the program alone where libgit2 is not here (a build that carries
+ * none, or one that does not load); `libgit2` asks for libgit2 and fails without it, `libgit2-alone` has no program
+ * beside it (a phone's, 0260), `program` asks for the program alone.
+ */
+type GitMode = { git: 'libgit2' | 'libgit2-alone' | 'program'; why?: string };
+
+function gitMode(): GitMode {
+  const asked = process.env.KURAA_GIT ?? '';
+  if (asked === 'program') return { git: 'program' };
+  if (asked === 'libgit2' || asked === 'libgit2-alone') {
+    if (!libgit()) throw new Error(`KURAA_GIT=${asked}, but libgit2 is not here: ${libgitError()}`);
+    return { git: asked };
+  }
+  if (asked !== '') throw new Error(`KURAA_GIT=${asked}: it is libgit2, libgit2-alone or program (or not set: libgit2 where it is here)`);
+  return libgit() ? { git: 'libgit2' } : { git: 'program', why: `libgit2 is not here: ${libgitError()}` };
+}
+
+/**
  * Which git the host's repositories are had through (repositoryAt), in words, for its log: the desktop app's and the
  * server's say it as they start (and the release's smoke test reads it, 0136).
  */
 export function gitInUse(): string {
-  const mode = process.env.KURAA_GIT;
-  if (mode !== 'libgit2' && mode !== 'libgit2-alone') return 'the git program';
-  if (!libgit()) return `libgit2 asked for (KURAA_GIT=${mode}), but not here: ${libgitError()}`;
-  const beside = mode === 'libgit2-alone' ? 'alone' : 'the git program beside it';
+  let mode: GitMode;
+  try {
+    mode = gitMode();
+  } catch (e) {
+    return (e as Error).message;
+  }
+  if (mode.git === 'program') return `the git program${mode.why ? ` (${mode.why})` : ''}`;
+  const beside = mode.git === 'libgit2-alone' ? 'alone' : 'the git program beside it';
   return `libgit2, ${beside}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
 }
 
 /**
  * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
- * the git program, or libgit2 in this process where KURAA_GIT=libgit2 (0221, step 3), the git program then asked
- * for what libgit2 is not.
+ * libgit2 in this process (0221's step 3, the default since 0282), the git program beside it asked for what libgit2
+ * is not; or through the git program alone (gitMode).
  */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  const mode = process.env.KURAA_GIT;
-  if (mode !== 'libgit2' && mode !== 'libgit2-alone') return ProgramRepository.at(dir, env);
-  const lg = libgit();
-  if (!lg) throw new Error(`KURAA_GIT=${mode}, but libgit2 is not here: ${libgitError()}`);
+  const { git } = gitMode();
+  if (git === 'program') return ProgramRepository.at(dir, env);
+  const lg = libgit()!;
   // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
-  const program = mode === 'libgit2-alone' ? null : ProgramRepository.at(dir, env);
+  const program = git === 'libgit2-alone' ? null : ProgramRepository.at(dir, env);
   // On libgit2's own threads, so it never holds the host's (0266); in place where no worker can start here.
   if (libgitThreads()) return ThreadedRepository.at(dir, env, program);
   return new LibgitRepository(lg, dir, env, program);

@@ -9,15 +9,18 @@ import { join } from 'node:path';
 import { libgit } from '@kuraa/git-native';
 import { gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { rm } from 'node:fs/promises';
+import { whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();
 const dirs: string[] = [];
 const opened: LibgitRepository[] = [];
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
-afterEach(() => {
+afterEach(async () => {
   for (const r of opened.splice(0)) r.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // On Windows a repository's files are held a while after it closes (heldFiles.ts): let go of, and tried again.
+  for (const d of dirs.splice(0)) await whenLetGo(() => rm(d, { recursive: true, force: true }));
 });
 
 /** A repository with a few commits, and a libgit2 one on it with no git program beside it. */

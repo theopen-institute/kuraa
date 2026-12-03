@@ -279,7 +279,8 @@ const navApp: NavigationApp = {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: items.map((m): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}) })) };
   },
-  settings: () => openSettings(ready.value ? 'workspace' : 'you'),
+  // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
+  settings: () => openSettings('you'),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
@@ -543,7 +544,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
-const { titleFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
+const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -891,7 +892,7 @@ const paneApp: PaneGroupApp = {
   get shownDrawn() { return shownDrawn.value; },
   get docMenu() { return docMenu.value; },
   get conflictJump() { return conflictJump.value; },
-  get titleFocus() { return titleFocus.value; },
+  get textFocus() { return textFocus.value; },
   get drafts() { return drafts.value; },
   get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
@@ -928,7 +929,7 @@ const paneApp: PaneGroupApp = {
   keepPlace,
   placeKey,
   jumped: () => (conflictJump.value = null),
-  titleFocused: () => (titleFocus.value = null),
+  textFocused: () => (textFocus.value = null),
   setStatus: (pane, s) => (pane.status = s),
   setLiveTitle,
   setLiveConflicts,
@@ -1003,7 +1004,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
         :open="ready"
         @new-file="fileActions?.create()"
         @files="listingFiles = true"
-        @settings="openSettings(ready ? 'workspace' : 'you')"
+        @settings="openSettings('you')"
       />
 
       <main class="pane pane-centre">

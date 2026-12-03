@@ -132,7 +132,8 @@ test('a feature turned on while someone is writing leaves them where they were (
   const turn = async (on: boolean) => {
     const res = await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Bo', email: 'bo@example.org', color: '#123456' } }) });
     await bo.getByRole('button', { name: 'New document', exact: true }).click();
-    await expect(bo.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
+    await expect(bo.getByTestId('editor')).toBeFocused();
+    await bo.getByTestId('editor').locator('h1.doc-title').click();
     await bo.keyboard.type(`Elsewhere ${id}`);
     return res;
   };

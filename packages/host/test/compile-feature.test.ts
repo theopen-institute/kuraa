@@ -174,8 +174,9 @@ describe('Compile', () => {
     expect(((await r.json()) as { items: unknown[] }).items).toEqual([
       { kind: 'folder', path: 'novel/research', title: 'research', depth: 1 },
       { kind: 'document', path: 'novel/research/sources.md', title: 'sources.md', depth: 2, words: 1 },
-      { kind: 'document', path: 'novel/arrival.md', title: 'Arrival', depth: 1, words: 2 },
+      // A document without a title before the titled (0266).
       { kind: 'document', path: 'novel/notes.md', title: 'notes.md', depth: 1, words: 1 },
+      { kind: 'document', path: 'novel/arrival.md', title: 'Arrival', depth: 1, words: 2 },
     ]);
     expect((await contents('novel/arrival.md')).status).toBe(404);
     expect((await contents('nowhere')).status).toBe(404);

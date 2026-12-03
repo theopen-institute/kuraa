@@ -8,6 +8,11 @@
 // and installed apps update to it within hours. Then the release commit is merged into main here, so
 // main has the version; main goes to origin when it is next pushed.
 //
+// Its notes are written before it is released (0261). The first run drafts them from what changed since the
+// last release (scripts/release-notes.mjs) into release-notes/v<version>.md in the main checkout, and stops.
+// Write them for the people who will install it, delete the draft's first line, and run the same command
+// again: the notes go in the tag's message, and the Release workflow publishes them as the release's.
+//
 //   pnpm release 0.2.0                the newest commit of origin's main that passed Check, Tauri and Browsers
 //   pnpm release 0.2.0 --at <commit>  that commit, of origin's main (which must have passed them too)
 //   pnpm release 0.3.0-beta.1         a pre-release: installed apps do not update to it
@@ -33,15 +38,15 @@
 // it has uncommitted changes or a merge of its own (then --into-main, later).
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
-import { mkdtempSync, readlinkSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import semver from 'semver';
+import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const APP = 'apps/tauri/package.json';
-const LINK = 'packages/host/src/peers/link.ts';
 // What a release waits for on GitHub (release.yml starts once Check passes on the release commit).
 const WORKFLOWS = ['Check', 'Tauri', 'Browsers'];
 
@@ -356,21 +361,51 @@ if (after.length) {
   if (after.length > 10) console.log(`  … and ${after.length - 10} more`);
 }
 
-// What devices say to each other changed since the last release: every device must be updated to keep syncing.
-const protocol = (src) => /export const PROTOCOL = (\d+);/.exec(src)?.[1] ?? null;
-if (last) {
-  const of = (ref) => {
-    try {
-      return protocol(git('show', `${ref}:${LINK}`));
-    } catch {
-      return null; // not there then
-    }
-  };
-  const [before, now] = [of(last), of(commit)];
-  if (before !== now) console.log(`release: the protocol devices speak changed since ${last} (${before ?? 'none'} → ${now}): say in the release notes that every device must be updated to go on syncing.`);
+// The notes (0261): drafted on the first run, for you to write; released with on the next, once the draft's first
+// line is gone. In the main checkout, whichever checkout this runs in, and not in git (.gitignore).
+const notesFile = join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), 'release-notes', `${tag}.md`);
+const again = `pnpm release ${args.join(' ')}`;
+// The commit they were drafted for, beside them: a later run may release a newer one, that more passed CI on.
+const draftedFor = notesFile.replace(/\.md$/, '.commit');
+if (!existsSync(notesFile)) {
+  if (!last) fail('there is no release before this one to draft its notes from');
+  const draft = draftNotes({ git, last, commit, tag, repo });
+  if (dry) {
+    console.log(`release: would draft the notes in ${notesFile}, to be written before releasing:\n`);
+    console.log(draft);
+    process.exit(0);
+  }
+  mkdirSync(join(notesFile, '..'), { recursive: true });
+  writeFileSync(notesFile, draft);
+  writeFileSync(draftedFor, `${commit}\n`);
+  console.log(
+    [
+      `release: nothing released yet. The notes are drafted in ${notesFile}, from what changed since ${last}:`,
+      '  write them for the people who will install it (what is new, what to do: the draft lists every merge), delete',
+      `  the draft's first line, and run ${again} again.`,
+    ].join('\n'),
+  );
+  process.exit(0);
+}
+const notes = readFileSync(notesFile, 'utf8').trim();
+if (notes.includes(DRAFT_MARK)) fail(`the notes in ${notesFile} are still the draft: write them, delete its first line, and run ${again} again`);
+if (!notes) fail(`the notes in ${notesFile} are empty: write them (or delete the file for a new draft), and run ${again} again`);
+const drafted = existsSync(draftedFor) ? readFileSync(draftedFor, 'utf8').trim() : commit;
+if (drafted !== commit) {
+  // Said once: the next run releases with the notes as they are then.
+  if (!dry) writeFileSync(draftedFor, `${commit}\n`);
+  const more = ok('merge-base', '--is-ancestor', drafted, commit) ? git('log', '--first-parent', '--format=%h %s', `${drafted}..${commit}`).split('\n').filter(Boolean) : [];
+  fail(
+    [
+      `the notes were drafted for ${short(drafted)}, and this releases ${short(commit)} ${subject(commit)}.`,
+      ...(more.length ? [`  What it has besides (${more.length}):`, ...more.map((l) => `    ${l.slice(0, 110)}`)] : ['  It is not a commit after that one: read the notes against what it has.']),
+      `  Put what matters of it in ${notesFile}, and run ${again} again.`,
+    ].join('\n'),
+  );
 }
 
 const steps = [
+  `release it with the notes in ${notesFile} (${notes.split('\n').length} lines)`,
   `make a commit on ${short(commit)} that sets apps/tauri/package.json's version ${current} → ${version}, and tag it ${tag}`,
   `push it to origin's release/${tag}, and ${tag}, alone: Check runs on it, then, once it passes, the Release workflow`,
   candidate ? `move ${candidate} here to it, for merge-to-main to bring the fix and the version into main` : `merge it into main here, for the version`,
@@ -381,7 +416,9 @@ if (dry) {
 }
 
 const released = git('commit-tree', treeWith(commit, APP, setVersion(text, version)), '-p', commit, '-m', `Release ${tag}`);
-git('tag', '-a', tag, '-m', `Kuraa ${version}`, released);
+// The notes in the tag's message, below its first line: where the Release workflow takes them from. Verbatim, so a
+// Markdown heading (a line that starts with #) is not taken for a comment and dropped.
+run(['tag', '-a', tag, '--cleanup=verbatim', '-F', '-', released], { input: `Kuraa ${version}\n\n${notes}\n` });
 // Both or neither: a tag without its commit on origin, or the other way round, is no release.
 try {
   git('push', '--atomic', 'origin', `${released}:refs/heads/release/${tag}`, `refs/tags/${tag}`);
@@ -397,6 +434,9 @@ try {
   );
 }
 console.log(`release: pushed ${tag} (${short(released)}: ${short(commit)} with the version). Check tests it, then the Release workflow builds and publishes it (Actions on GitHub shows how it is going).`);
+// The notes are in the tag now, and will be on the release's page: the file is done with.
+rmSync(notesFile, { force: true });
+rmSync(draftedFor, { force: true });
 if (candidate) {
   // The branch here moves to the release commit (where it is the commit released), so merging it brings both.
   const here = ok('rev-parse', '-q', '--verify', `refs/heads/${candidate}`) ? git('rev-parse', `refs/heads/${candidate}`) : null;

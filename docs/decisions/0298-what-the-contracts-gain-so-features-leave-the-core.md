@@ -1,0 +1,127 @@
+# 0298 · What the contracts gain so that features leave the core
+
+> Follows the second review of the core (3 December 2026: *what should leave the core, and what a library should do*,
+> kept outside the repository like the first audit's report) and [0242](0242-what-leaves-the-core-for-components.md) /
+> [0249](0249-what-the-audit-leaves-open.md). Interprets [0196](0196-components-from-elsewhere.md) §5 (services, not
+> more `CoreHost`), [0206](0206-credentials-and-the-version-timing.md) (credentials are the person's) and
+> [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
+
+**Status: accepted; step 1 being built.** The owner, on the review: *"Let's start with the contract additions
+first"*, then *"start with the decision record and step A"*.
+
+## Why
+
+The review found the core mostly framework already. What it found wrong is less a matter of lines than of what a
+component written elsewhere cannot do, because the contracts lack a place for it:
+
+- **A part of a feature that is the person's, not a workspace's.** Feature sessions open per workspace. What the
+  person keeps beside their keys and pairings, and what runs for them while Kuraa runs, has nowhere to go: so the
+  PDF links (0251) are the core's (`pdf-links.ts`, `pdf-marks.ts`, `pdf-link-host.ts`, `pdf-link-routes.ts`, about
+  900 lines), kept by a keeper of the core's own, one for the person in a process.
+- **A credential a component declares.** The core knows four kinds of credential by name (references, devices,
+  voices, the online copy) in `shared-credentials.ts`, in four route files and in four Settings sections. A fifth kind
+  cannot be added from elsewhere.
+- **Services in the page.** The host side has had them since 0196 §5 (`services`, `uses`, `ctx.service`); the page
+  has a fixed `CoreHost` instead, whose `references`, `devices` and `pdfLinks` (about 460 lines of types in
+  feature-kit) are the Library's and the Devices' own.
+- **What a format says of itself.** The client and the kernel know Pandoc's Markdown in about a dozen places: the
+  header form and a second writer of YAML headers, the source view's highlighting, smart punctuation, knitr's chunk
+  headers, BibTeX, `readable()`, the default type for New file.
+
+Each is one general addition to a contract, made together with the move that uses it, never ahead of one.
+
+## Step 1: a person's part of a feature
+
+### The contract (feature 3.3)
+
+- **`HostFeature.person?(ctx: PersonContext): PersonSession`**. Optional. Started once for the person, on a host
+  that manages its person (`managePerson`: the desktop app and the command line's own host, never a server's or a
+  host open to the network), and kept running while any such host in the process runs. Not a workspace's: a workspace
+  turning the feature off does not stop it, as it does not stop the person's keys or pairings. A host that does not
+  manage its person never starts one.
+- **`PersonContext`**: what the part is given.
+  - `service(name)`: a service it `uses`, as `FeatureContext.service` gives, the core's person services alone:
+    `references` and `devices`. A member that is a workspace's (`DevicesService.rendered`, `workspace`, `kept` for
+    one workspace) is refused there, in words: no workspace is the person part's.
+  - `shownType(name)`: the shown type a file of that name is (`ShownType`), for what a format reads (a PDF's glyphs,
+    `ShownType.glyphs`), where it is on.
+  - `log(message)`.
+- **`PersonSession`**: `routes?` and `close?()`.
+  - Its routes are served at `/api/features/<id>/<route>`, as a session's are, on every host that manages its person,
+    before that workspace's session is asked. They answer whether or not the feature is on in that workspace: they
+    are the person's.
+  - `close()` is called when the last host managing the person stops, or when the part is started again (below).
+- **Started again, not kept across hosts.** Several hosts in one process may manage the same person (a hub's open
+  workspaces). The part reaches the person's devices and libraries through one of them, the last started. When it
+  stops, the part is closed and started again through the one now last. That is what 0251's keeper did by hand.
+
+### Where it runs (the core)
+
+`person-parts.ts`, one for each person (by their settings' folder, as their keys are), so that a server's seats, each
+its own person in one process, never share one. A host that manages its person joins at start and leaves at close;
+the parts are started with the first and closed with the last. Its routes, in http.ts, come before a feature
+session's. The run contract's `ReferencesService` gains what the keeper read from the core's own modules (run 2.3):
+
+- `library(source, library)`: one library opened (`OpenedLibrary`), or null where the key does not reach it;
+- `marksOn(l)`: whether the person lets their devices' marks be written to it (Settings: theirs to switch on), beside
+  `editsOn`.
+
+### The PDF links into the Devices feature
+
+- **Devices' person part** keeps the links: `pdf-links.ts` and `pdf-marks.ts` move into `packages/devices`, unchanged
+  but for what they reach (`PdfLinkWorld` made from the person context), and its routes are the Devices feature's:
+  `GET`/`DELETE pdf-links`, `POST pdf-links/send`, `link`, `copy`, `keep`, `GET pdf-links/match`.
+- **The links kept as before**: in a file of the person's beside their pairings (`devices/pdf-links.json`, through
+  `devices.kept`). The core moves 0251's `pdf-links.json` there once, where the new one is not.
+- **The page unchanged**: `CoreHost.pdfLinks` stays, its calls made to the Devices feature's routes, until step 2
+  gives the page services and the Library reaches the links through the Devices feature's contract.
+- **The core drops** `pdf-links.ts`, `pdf-marks.ts`, `pdf-link-host.ts`, `pdf-link-routes.ts`, and the start of the
+  keeper in `host.ts`.
+
+Left for later, said here: `pdf-marks.ts` draws marks *as Zotero draws one*, and `PdfAnnotationWrite.order` is Zotero's
+sort index. That is the reference source's to decide (step 5), not the Devices'.
+
+## Step 2: services in the page
+
+`ClientFeature.services` and `ClientFeatureContext.service(name)`, as the host's: a feature's client half offers
+services under its id, and another that `uses` one has it while both are on. The Library's and the Devices' client
+APIs (`ReferenceService`, `DeviceService`, `PdfLinkService`, `hostApi`'s wrappers, the cite and quote registry in
+`workspaceFiles.ts`) become theirs, published from their `/contract` entries (0146). `CoreHost.references`,
+`devices` and `pdfLinks` go: feature 4.0, with the kits' other changes the review lists, as one major.
+
+## Step 3: credentials declared
+
+A component of any kind may declare its credential: what it is called, how to get one, whether it may go to the
+person's other computers (0206), and `check(input) → { credential, account }` (a key checked, a pairing code
+exchanged for a token). The core keeps sealing, the store and sharing, and serves one family of routes and one row in
+Settings for every kind; `shared-credentials.ts` names no kind. A sealed value is bound to its name (AES-GCM's
+associated data), which today it is not. The online copy's sign-ins move to sync-git, answering 0249's *the sync
+contract gets a credential*. What is not a credential (a library switched on, marks and writes allowed) is each
+feature's own Settings panel.
+
+## Step 4: what a format says of itself
+
+Optional members, each a minor, each made with the move it serves:
+
+- `FormatEditor.headerForm?(el, …)`: the header form, Pandoc's, into format-pandoc's editor (one writer of headers);
+- `FormatEditor.source?()`: the source view's highlighting;
+- `FormatEditor.languages?`: highlighting languages a format names (BibTeX, for format-text), beside
+  `@codemirror/language-data` for the rest (0249's `editor.language@1` not made);
+- `NodeViewHint.run.parseHeader?`: knitr's chunk header, format-rmarkdown's;
+- smart punctuation into format-pandoc's editor, with the document's language given (`EditorContext.language?()`);
+- `DocumentType.outline?` / `links?`: in place of Pandoc's node names in the workspace index and commit messages;
+- `readable()` made from `type.parse()` and its source map, for any format (0242 kept it "for now");
+- a type that is the default for New file, in place of `'pandoc-markdown'` in the client.
+
+## Step 5: marks drawn by the library they go to
+
+The reference source draws a device's marks as its own reader would (`ReferenceLibrary` given a mark in the device's
+terms and the page's glyphs), and `PdfAnnotationWrite` loses what is Zotero's. With it `pdf-marks.ts` goes to
+references-zotero.
+
+## Contracts
+
+- **Feature 3.3** (step 1): `HostFeature.person?`, `PersonContext`, `PersonSession`; optional, a minor.
+- **Run 2.3** (step 1): `ReferencesService.library` and `marksOn`; additions.
+- **Feature 4.0** (step 2): page services in, `CoreHost.references`, `devices`, `pdfLinks` out.
+- Steps 3 to 5 say theirs as they are built.

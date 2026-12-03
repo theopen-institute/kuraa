@@ -156,8 +156,8 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 @keyframes nav-show-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .nav-show { transition: none; animation: none; } }
 /* Clear of it: a page's text has room enough (32px); what runs nearer the left edge is moved over. */
-.panes.nav-hidden .folder-view-pane { padding-left: var(--sp-24); }
-.panes.nav-hidden .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: var(--sp-34); }
+.panes.nav-hidden:not(.nav-drawer) .folder-view-pane { padding-left: var(--sp-24); }
+.panes.nav-hidden:not(.nav-drawer) .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: var(--sp-34); }
 /* Clipped at the sides (the window's), so a pane coming in from the right never widens the page. */
 .panes { position: relative; overflow-x: clip; }
 .fallback-nav { position: absolute; top: 6px; left: 4px; z-index: 5; }
@@ -540,10 +540,55 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 @media (max-width: 900px) {
   .panes { --nav: 236px; }
   .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open, .panes.inspector-open, .panes.history-open.inspector-open, .panes.side-open.inspector-open, .panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
-  .pane-right { display: none; }
+  /* History, side panels and the inspector (0294): no room for a column of their own, so a sheet over the page's lower
+     part (the page's, not the sidebar's), never hidden; the page's top, its ⋯ among it, stays in view. Several open:
+     the last opened on top. */
+  .pane-right {
+    position: absolute; left: var(--nav); right: 0; bottom: 0; z-index: 25; height: 55%;
+    border-left: 0; border-top: 1px solid var(--border); border-radius: var(--r-10) var(--r-10) 0 0;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14); padding-bottom: env(safe-area-inset-bottom);
+  }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } }
+  .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
   .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
+}
+
+/* A phone's width (0294, as COMPACT_QUERY in navColumn.ts has it): navigation is a drawer over the page, from the
+   left, and the page has the window's whole width. The drawer closed, the quiet button at the lower left opens it,
+   larger and clearer than on a computer; open, the page behind it is dimmed, and pressed, it closes. */
+@media (max-width: 700px) {
+  /* Its own stacking context, so the drawer is above the page but below the menus opened from it (drawn outside). */
+  .panes.nav-drawer { grid-template-columns: minmax(0, 1fr) !important; isolation: isolate; }
+  .panes.nav-drawer .pane-right { left: 0; }
+  .panes.nav-drawer > .layout-area > * {
+    position: absolute; top: 0; bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
+    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-bottom: env(safe-area-inset-bottom);
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+  }
+  .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
+  .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
+  .panes.nav-drawer .nav-show {
+    z-index: 26; width: 44px; height: 44px; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); opacity: 0.9;
+    border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  }
+  .panes.nav-drawer .nav-show svg { width: 20px; height: 20px; }
+  .notice-toast { left: 12px; right: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: none; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  .panes.nav-drawer > .layout-area > *, .panes.nav-drawer.nav-hidden > .layout-area > * { transition: none; }
+  .nav-scrim { animation: none; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .pane-right { animation: none; } }
+
+/* A touch screen (0294): what shows on hover is shown, as there is nothing to point with; a text field's text at 16px,
+   so iOS does not zoom the page into it. */
+@media (hover: none) {
+  .tab-close, .pane-close { opacity: 1; }
+}
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, select { font-size: 16px !important; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
@@ -803,6 +848,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .device-dot.through { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .device-tag { font-size: var(--fs-11); padding: 0 var(--sp-5); border-radius: var(--r-3); background: var(--selected); color: var(--muted); }
 .device-tag.warn { background: var(--warn-soft); color: var(--warn); }
+/* The start of an identity ID beside a name another person here has too (0292). */
+.device-tag.id-tag { font-family: var(--mono); }
 .device-state { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
 .menu-devices button { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
 .menu-people { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); font-size: var(--fs-13); }
@@ -1345,6 +1392,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
  * at or focused (always where nothing points), and once set, a quiet note beneath it with the way back.
  */
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); min-height: 1.4em; }
+/* Your name changed, waiting for Change name (0292). */
+.name-confirm { margin-top: var(--sp-6); }
+.name-confirm .menu-facts { margin: 0 0 var(--sp-6); }
+.name-confirm-buttons { display: flex; gap: var(--sp-6); }
 .device-set { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12); cursor: pointer; opacity: 0; transition: opacity 0.12s; }
 .device-set:hover { text-decoration: underline; text-underline-offset: 2px; }
 .you-setting:hover .device-set, .you-setting:focus-within .device-set, .component-kind-intro:hover .device-set, .component-kind-intro:focus-within .device-set, .device-set:focus-visible { opacity: 1; }

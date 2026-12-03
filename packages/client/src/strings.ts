@@ -154,6 +154,13 @@ export const S = {
     documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
+    /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
+    updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
+      const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
+      const many = servers.length > 1;
+      return `Kuraa ${version} is out, but it would no longer sync with ${named} until ${many ? 'those servers are' : 'that server is'} updated. After a week it updates as usual.`;
+    },
+    updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
     releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
@@ -266,6 +273,9 @@ export const S = {
     welcomeQuestion: 'What should we call you?',
     welcomeAbout: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
     name: 'Your name',
+    /** Your name changed in Settings, before it is saved (0292). */
+    nameChangeAbout: 'Everyone in your workspaces will see the new name; for a while, People shows the one before beside it.',
+    changeName: 'Change name',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
     /**
@@ -810,6 +820,11 @@ export const S = {
     member: 'member',
     you: ' (you)',
     unknown: 'Someone not yet known here',
+    /** Someone who changed their name lately (0292): what it was. */
+    formerly: (name: string) => `formerly ${name}`,
+    formerlyTitle: 'They changed their name lately; this is what it was.',
+    /** The start of someone's identity ID, beside their name where another here has the same one (0292). */
+    tagTitle: 'Someone else here goes by the same name: this, the start of their identity’s ID, tells them apart.',
     roleOf: (name: string) => `${name}’s role`,
     /** The choices in a person's role menu: the owner's hands the role over, so it asks first. */
     roleChoice: { member: 'Member', admin: 'Admin', owner: 'Owner…' } as Record<'member' | 'admin' | 'owner', string>,

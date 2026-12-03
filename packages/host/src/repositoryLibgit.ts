@@ -232,9 +232,22 @@ export class LibgitRepository implements Repository {
   // As `git config` reads them (the computer's, the person's, the repository's own, and what they include) and
   // writes them (to the repository's own).
 
+  /**
+   * The settings read here: the repository's, with the person's and the computer's; where this is no repository (a
+   * home folder, asked who the person is), the person's and the computer's alone, as `git config` reads them outside
+   * one. Without this, libgit2 knew no name outside a repository, and a desktop app joining a host suggested none.
+   */
+  private async readConfig(): Promise<EsConfig> {
+    try {
+      return (await this.repo()).config();
+    } catch {
+      return this.lg.openDefaultConfig();
+    }
+  }
+
   async setting(key: string): Promise<string | null> {
     try {
-      const e = (await this.repo()).config().findEntry(key);
+      const e = (await this.readConfig()).findEntry(key);
       return e ? (e.value ?? '') : null;
     } catch {
       return null;
@@ -243,7 +256,7 @@ export class LibgitRepository implements Repository {
 
   async settings(key: string): Promise<string[]> {
     try {
-      return [...(await this.repo()).config().multivar(key)].map((e) => e.value ?? '').filter(Boolean);
+      return [...(await this.readConfig()).multivar(key)].map((e) => e.value ?? '').filter(Boolean);
     } catch {
       return [];
     }
@@ -251,7 +264,7 @@ export class LibgitRepository implements Repository {
 
   async settingsMatching(pattern: string): Promise<[string, string][]> {
     try {
-      return [...(await this.repo()).config().entries(pattern)].map((e) => [e.name, e.value ?? '']);
+      return [...(await this.readConfig()).entries(pattern)].map((e) => [e.name, e.value ?? '']);
     } catch {
       return [];
     }
@@ -1345,6 +1358,11 @@ export class LibgitRepository implements Repository {
         credential: credentialFor(r.url(), o.login),
         proxy: { auto: true },
       }, signal);
+      // What the remote said of each ref reaches this thread queued (es-git's callbacks do not wait to be run), and
+      // may come after the push itself has: a ref pushed then looked refused, now and then on a busy computer. Said
+      // before the push ended, so here after a turn or two of the event loop; not waited for long where none comes.
+      const dsts = refspecs.map((spec) => spec.slice(spec.lastIndexOf(':') + 1));
+      for (let turn = 0; turn < 40 && dsts.some((d) => !answers.has(d)); turn++) await new Promise((next) => setTimeout(next, turn < 20 ? 0 : 10));
       return '';
     });
     // libgit2 refuses a push that is not a fast-forward before sending anything (where it knows what the remote has),

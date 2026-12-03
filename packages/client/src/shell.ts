@@ -12,6 +12,16 @@ import type { Spelling } from '@kuraa/editor-kit';
 import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
 
 /** What the client needs to know about its shell. A plain web page has none of the optional parts. */
+/** An update the desktop app holds, not downloaded, as it would no longer sync with these servers (0293). */
+export interface HeldUpdate {
+  version: string;
+  /** Each server: its name, its workspace's, the release it last said it runs. */
+  servers: { server: string; workspace: string; release: string | null }[];
+  /** Where its release notes are (an https address), and the notes, Markdown (0143, 0262). */
+  notes: string | null;
+  text: string | null;
+}
+
 export interface Shell {
   /**
    * The shell started this host and supplies its address and token, so Settings
@@ -41,6 +51,10 @@ export interface Shell {
   onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
+  /** Be told when the shell (the desktop app) holds an update, not downloaded, as it would leave servers behind (0293). */
+  onUpdateHeld?(show: (held: HeldUpdate) => void): void;
+  /** Update Anyway (0293): the update held, downloaded now. */
+  updateAnyway?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
   spelling?: Spelling;
   /** The system's voices, for reading aloud (0254): the desktop app's, on a Mac. */
@@ -161,6 +175,10 @@ export interface ShellBridge {
   onUpdateReady?(show: (version: string, notes: string | null, text?: string | null) => void): void;
   /** Save everything, quit, put the update in place and start again. */
   restartToUpdate?(): void;
+  /** Called when the desktop app holds an update, as it would leave servers behind (0293). */
+  onUpdateHeld?(show: (held: HeldUpdate) => void): void;
+  /** Update Anyway (0293). */
+  updateAnyway?(): void;
   /** A misspelled word's suggestions (perhaps none), or null if it is spelled right: of the app's spell checker, at once (Electron's) or once it answers (the system's, in the Tauri app). */
   spellingSuggestions?(word: string): string[] | null | Promise<string[] | null>;
   /** Add a word to the spell checker's dictionary. */

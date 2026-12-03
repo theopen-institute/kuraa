@@ -16,6 +16,16 @@ interface Busy {
 
 const busy = new Map<string, Busy>();
 const failed = new Map<string, string>();
+/** Why none is fetched in this process, if none is (refuseDownloads). */
+let refused: string | null = null;
+
+/**
+ * None fetched in this process, each saying why: a phone's (0221's step 8), as the App Store takes no app that fetches
+ * code to run (its rule 2.5.2), and pandoc's, Typst's and LibreOffice's WebAssembly and ONNX Runtime are code.
+ */
+export function refuseDownloads(why: string): void {
+  refused = why;
+}
 
 /** One, as the app is told about it (the tools' shape). */
 export async function downloadInfo(d: RendererDownload): Promise<ToolInfo> {
@@ -32,7 +42,7 @@ export async function downloadInfo(d: RendererDownload): Promise<ToolInfo> {
     error: failed.get(d.id) ?? null,
     size: here?.size || null,
     installedAt: here?.at || null,
-    unavailable: null,
+    unavailable: here ? null : refused,
     note: null,
     parts: null,
     always: true,
@@ -41,6 +51,7 @@ export async function downloadInfo(d: RendererDownload): Promise<ToolInfo> {
 
 /** Start downloading one (or join its download). */
 export function startDownload(d: RendererDownload, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+  if (refused) return { ok: false, message: refused, done: Promise.resolve({ ok: false, message: refused, log: '' }) };
   const under = busy.get(d.id);
   if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
   if (under) return { ok: false, message: `${d.label} is being removed.`, done: under.done };

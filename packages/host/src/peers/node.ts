@@ -805,6 +805,25 @@ export class PeerNode {
     return this.access.isServerDevice(device);
   }
 
+  /**
+   * The servers of this workspace that a release speaking `release` would no longer sync with, and that will not follow
+   * it on their own (0293): each a server still, as the workspace's records say, that last said it does not update
+   * itself, and whose protocols do not meet the release's (by this workspace's rules, 0121). A server never heard
+   * from since this release is not known, and not listed.
+   */
+  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
+    const rules = this.access.policy?.rulesVersion ?? 12;
+    const members = await this.identity.members();
+    const out: { key: string; name: string; release: string | null }[] = [];
+    for (const [key, s] of Object.entries(this.hints.servers)) {
+      const member = members.find((m) => m.key === key);
+      if (!member || this.removedKeys.has(key) || !this.isServerDevice(key) || s.updatesItself) continue;
+      if (protocolsMeet(release, { protocol: s.protocol, min: s.min }, rules)) continue;
+      out.push({ key, name: member.name, release: s.release });
+    }
+    return out;
+  }
+
   /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
   can(device: string, cap: Capability): boolean {
     return this.access.can(device, cap);
@@ -853,9 +872,10 @@ export class PeerNode {
     // What is remembered of removed devices: let go of.
     let pruned = false;
     for (const k of this.removedKeys) {
-      if (k in this.hints.seen || k in this.hints.tcp) pruned = true;
+      if (k in this.hints.seen || k in this.hints.tcp || k in this.hints.servers) pruned = true;
       delete this.hints.seen[k];
       delete this.hints.tcp[k];
+      delete this.hints.servers[k];
     }
     if (pruned) this.hintsStore.save();
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
@@ -1060,6 +1080,12 @@ export class PeerNode {
     if (inWorkspace) heardRelease(h.version);
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
+    // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device
+    // that would leave it behind is warned of (serversLeftBehind).
+    if (inWorkspace && h.workspace === this.ws.id && this.isServerDevice(link.key)) {
+      const release = typeof h.version === 'string' && isVersion(h.version) ? h.version : null;
+      this.hintsStore.noteServer(link.key, { protocol: theirs, min: theirMin, release, updatesItself: h.updatesItself === true });
+    }
     // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
     const rules = this.access.policy?.rulesVersion ?? 12;
     if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin }, rules)) {
@@ -1344,6 +1370,32 @@ export class PeerNode {
   /** Tell every connected device something. */
   broadcast(m: ControlMessage): void {
     for (const link of this.links.values()) if (link.accepted) link.send(m);
+  }
+
+  /** Whether the app is away (suspend): no links, its DHT node quiet, until it is back. */
+  private suspended = false;
+
+  /**
+   * The app going to the background (a phone's, 0221's step 8): every link closed, and Hyperswarm's connections, its
+   * discovery and the DHT node suspended (as it asks, before the system stops the process): nothing is left seeming
+   * open that the other end has already given up on. resume undoes it.
+   */
+  async suspend(): Promise<void> {
+    if (this.closing || this.suspended) return;
+    this.suspended = true;
+    for (const link of this.links.values()) link.close();
+    await this.swarm?.suspend();
+  }
+
+  /** Back from the background: the DHT node and discovery again, the workspace's devices dialled as at the start. */
+  async resume(): Promise<void> {
+    if (this.closing || !this.suspended) return;
+    this.suspended = false;
+    await this.swarm?.resume();
+    if (this.closing) return;
+    for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
+    await this.connections.dialKnown();
+    this.lookAgain();
   }
 
   async close(): Promise<void> {

@@ -80,8 +80,8 @@ through the hub, edited live through its tunnel, and found again with its edit o
 ## Not yet
 
 - On an iPhone (signing), and a phone syncing with a computer from the app (0263 tried the host under Bare, not the
-  app).
-- Going to the background saves and commits; coming back connects again; invite links open the app; keys under iOS's
-  data protection (step 8's rest).
+  app). Signing built in [0291](0291-kuraa-on-an-iphone-and-in-testflight.md).
+- Going to the background saves and commits; coming back connects again; keys under iOS's data protection: built in
+  [0291](0291-kuraa-on-an-iphone-and-in-testflight.md). Invite links open the app (step 8's rest).
 - A page for touch and small screens (step 6).
 - CI for a phone's build (libgit2 alone has its CI job since [0281](0281-libgit2-carried-by-the-app-and-the-server.md)).

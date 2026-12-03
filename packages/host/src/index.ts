@@ -8,6 +8,7 @@ export { HttpError } from './errors.js';
 export { gitProblem, gitVersion, useGit } from './git.js';
 export { gitInUse, gitProgramFlag, gitWarning, repositoryAt, useGitProgram } from './repositoryProgram.js';
 export { lastResort, type LastResortOptions } from './lastresort.js';
+export { refuseDownloads } from './render-downloads.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
@@ -29,6 +30,11 @@ export type { PeerOptions, PeersStatus, DeviceInfo, LinkInfo } from './peers/pee
 /** Say which version of kuraa this process runs, as released (0099): devices on an older one learn a newer is out. */
 export async function setKuraaVersion(version: string | null): Promise<void> {
   (await import('./peers/versions.js')).setKuraaVersion(version);
+}
+
+/** Say that this process updates itself to each release (a server with --auto-update, 0284): told to devices (0293). */
+export async function setUpdatesItself(on: boolean): Promise<void> {
+  (await import('./peers/versions.js')).setUpdatesItself(on);
 }
 
 /** A device runs a newer release of kuraa (0099): at most once an hour. */

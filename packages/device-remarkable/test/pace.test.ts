@@ -1,9 +1,12 @@
 // Easing off when reMarkable's cloud asks (0287): a 429 pauses every request, for the cloud's Retry-After or a
 // minute doubling to fifteen; requests asked for meanwhile not made; fewer at once for an hour after. And a fresh
 // listing shared by the calls of a round, made stale by the device's news.
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Client } from 'rmapi-js/lazy';
-import { Pace, retryAfter, sharedRefresh, type PaceLimits } from '../src/index.js';
+import { filePaceStore, Pace, retryAfter, sharedRefresh, type PaceLimits } from '../src/index.js';
 
 const LIMITS: PaceLimits = { first: 60_000, most: 15 * 60_000, mostAsked: 60 * 60_000, slowFor: 60 * 60_000, slow: 2 };
 const MIN = 60_000;
@@ -125,6 +128,108 @@ describe('pacing requests to reMarkable’s cloud (0287)', () => {
     await expect(waiting).rejects.toThrow(/timed out/);
     await Promise.all(going);
     expect(r.reached).not.toContain('w');
+  });
+});
+
+describe('one pause for every Kuraa on the computer holding the pairing', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  /** Two processes' paces, kept in one file, on one clock; each request answered as `answer` says when it is. */
+  function two() {
+    const dir = mkdtempSync(join(tmpdir(), 'pace-'));
+    dirs.push(dir);
+    const file = join(dir, 'pace.json');
+    let t = 1_000_000;
+    let answer: () => Response = () => new Response('ok');
+    const reached: string[] = [];
+    let gate: (() => void) | null = null;
+    const held = new Set<string>();
+    const send = async (url: string) => {
+      reached.push(url);
+      if (held.has(url)) await new Promise<void>((r) => (gate = r));
+      else await new Promise((r) => setTimeout(r, 1));
+      return answer();
+    };
+    const make = () => {
+      const pace = new Pace(send, LIMITS, () => t);
+      const lines: string[] = [];
+      pace.log = (l) => lines.push(l);
+      pace.share(filePaceStore(file));
+      return { pace, lines, ask: (url: string) => pace.fetch(url, {}) };
+    };
+    return {
+      a: make(), b: make(), file, reached,
+      answers: (f: () => Response) => void (answer = f),
+      hold: (url: string) => void held.add(url),
+      release: () => { gate?.(); gate = null; },
+      later: (ms: number) => void (t += ms),
+      now: () => t,
+    };
+  }
+
+  it('pauses the others when one is asked to slow down, and they say so once', async () => {
+    const r = two();
+    r.answers(tooMany());
+    await r.a.ask('a1');
+    r.answers(() => new Response('ok'));
+    const b = await r.b.ask('b1');
+    expect(b.status).toBe(429);
+    expect(await b.text()).toMatch(/not sent/);
+    expect(r.reached).toEqual(['a1']);
+    expect(r.b.pace.until).toBe(r.a.pace.until);
+    expect(r.b.lines).toEqual([expect.stringMatching(/another Kuraa on this computer/)]);
+    await r.b.ask('b2');
+    expect(r.b.lines).toHaveLength(1);
+    // After it, both ask again.
+    r.later(MIN);
+    expect((await r.b.ask('b3')).status).toBe(200);
+    expect((await r.a.ask('a2')).status).toBe(200);
+  });
+
+  it('counts a 429 to a request sent before the other was paused as of its pause, not one more', async () => {
+    const r = two();
+    r.hold('b1');
+    const b1 = r.b.ask('b1');
+    await new Promise((res) => setTimeout(res, 5));
+    r.answers(tooMany());
+    await r.a.ask('a1');
+    const until = r.a.pace.until;
+    r.release();
+    expect((await b1).status).toBe(429);
+    expect(r.b.pace.until).toBe(until);
+    expect(r.b.lines.some((l) => /asked Kuraa to slow down \(429\)/.test(l))).toBe(false);
+  });
+
+  it('doubles the pause across them, and starts again after an answer to any', async () => {
+    const r = two();
+    r.answers(tooMany());
+    await r.a.ask('a1');
+    r.later(MIN);
+    await r.b.ask('b1');
+    expect(r.b.pace.until - r.now()).toBe(2 * MIN);
+    r.later(2 * MIN);
+    await r.a.ask('a2');
+    expect(r.a.pace.until - r.now()).toBe(4 * MIN);
+    r.later(4 * MIN);
+    r.answers(() => new Response('ok'));
+    await r.b.ask('b2');
+    r.answers(tooMany());
+    await r.a.ask('a3');
+    expect(r.a.pace.until - r.now()).toBe(MIN);
+  });
+
+  it('eases off on its own where what is kept cannot be read', async () => {
+    const r = two();
+    writeFileSync(r.file, 'not json');
+    r.answers(tooMany());
+    await r.a.ask('a1');
+    expect(r.a.pace.until - r.now()).toBe(MIN);
+    const store = filePaceStore(join(r.file, 'nowhere', 'pace.json'));
+    expect(store.read()).toBeNull();
+    expect(() => store.write({ until: 1, level: 1, slowUntil: 1 })).not.toThrow();
   });
 });
 

@@ -61,7 +61,7 @@ export const RUN_API_VERSION = 2;
 /**
  * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
- * minor is older. 1: a device's pages as it draws them (0252); a device's highlights and ink where they lie, a
+ * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
  * document found anywhere on it, and annotations on a reference library's PDFs (0251).
  */
 export const RUN_API_MINOR = 1;
@@ -1602,8 +1602,12 @@ export interface DrawnPage {
   /** Strokes kept relative to its typed text. */
   groups: PageGroup[];
   highlights: PageHighlight[];
-  /** Its typed text, where it has some: where its block is, how wide, and its paragraphs. */
-  text: { x: number; y: number; width: number; paragraphs: PageParagraph[] } | null;
+  /**
+   * Its typed text, where it has some: where its block is, how wide, and its paragraphs; and (to edit it: 0252, step 5)
+   * its characters as the device keeps them, the paragraphs' text with the newlines between and after them, each with
+   * its id there (`ids[i]` is `chars[i]`'s).
+   */
+  text: { x: number; y: number; width: number; paragraphs: PageParagraph[]; chars?: string; ids?: string[] } | null;
 }
 
 /** A document of a device's library, its pages as they are drawn (0252). @since 2.1 */
@@ -1618,12 +1622,46 @@ export interface DrawnDocument {
 }
 
 /**
- * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; step 3 adds writing them.
+ * An edit of a device's page, made in Kuraa (0252, steps 3 and 4): a stroke drawn (in the page's units, on the page
+ * itself: `x` from its middle, `y` from its top; a pen and colour the device has, as `DrawnPage` names them, and how
+ * wide); a highlight made on a PDF's page (its words, its colour, a rectangle for each line of them, in the same
+ * units); or a mark (a stroke, a highlight) deleted by its id. @since 2.1
+ */
+export type PageEdit =
+  | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
+  | { kind: 'delete'; page: string; id: string }
+  | PageTextEdit;
+
+/**
+ * Typed text edited (0252, step 5), by the ids its characters had when read (`DrawnPage.text.ids`), so that it is
+ * written beside whatever the device's person typed meanwhile: words inserted after a character (`after`, or the
+ * text's start: null), characters deleted (one gone meanwhile let be), and paragraphs' styles set (a paragraph named by
+ * the newline before it: `0:0` for the first; a newline this edit inserts, as `new:<insert>:<character>`, counted from
+ * 0). Inserts are written in the order given, and one after another at one place stay in that order. @since 2.1
+ */
+export interface PageTextEdit {
+  kind: 'text';
+  page: string;
+  inserts: { after: string | null; text: string }[];
+  deletes: string[];
+  styles: { paragraph: string; style: PageParagraph['style'] }[];
+}
+
+/**
+ * A document's pages read as they are drawn (0252, step 2): each mark where it is, to show; and written (step 3).
  * @since 2.1
  */
 export interface DevicePages {
   /** One document of the library, by its id. Throws, in words, where it is gone or cannot be read. */
   read(id: string): Promise<DrawnDocument>;
+  /**
+   * Edits made to a document's pages, written to the device as edits of their own (never a page replaced): to the
+   * document as the device has it now, whatever changed there meanwhile, so a mark gone meanwhile is not deleted again.
+   * Its new version, and the id each stroke or highlight added has there (in the order given). Throws, in words, where it cannot.
+   * Absent where the device cannot be written; the core gives it only while the person allows it (0252).
+   */
+  edit?(id: string, edits: PageEdit[]): Promise<{ version: string; added: string[] }>;
 }
 
 /** A device opened with a credential: the abilities it has. */

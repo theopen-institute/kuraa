@@ -6,7 +6,7 @@ import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
 import type { PdfLinkMatch, PdfLinkTarget, PdfLinkView } from '@kuraa/feature-kit/client';
-import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
@@ -200,6 +200,8 @@ export class HostApi {
   pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
   /** A pairing on all your computers or not, or allowed to be (0206). */
   shareDevice(device: string, change: { on?: boolean; allow?: boolean }) { return this.json<{ sharing: CredentialSharing }>('/api/devices/share', { method: 'POST', body: JSON.stringify({ device, ...change }) }); }
+  /** A device's pages written from Kuraa, or not (0252). */
+  setDeviceWrites(device: string, on: boolean) { return this.json<{ writes: boolean }>('/api/devices/writes', { method: 'POST', body: JSON.stringify({ device, on }) }); }
   unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** What can be brought in from the devices paired here (0181, step 5). */
@@ -228,6 +230,10 @@ export class HostApi {
   /** One document of a device's library, its pages as the device draws them (0252, step 2); null where it cannot say. */
   devicePages(device: string, id: string, o: { signal?: AbortSignal } = {}) {
     return this.json<DevicePages | null>(`${DEVICES}/pages?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
+  }
+  /** Edits made here written to a device's document's pages (0252, step 3). */
+  editDevicePages(device: string, id: string, edits: DevicePageEdit[]) {
+    return this.json<{ version: string; added: string[] }>(`${DEVICES}/edit`, { method: 'POST', body: JSON.stringify({ body: { device, id, edits } }) });
   }
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
   deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`${DEVICES}/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }

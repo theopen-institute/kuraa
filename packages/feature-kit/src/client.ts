@@ -1006,7 +1006,7 @@ export interface DevicePage {
   strokes: DevicePageStroke[];
   groups: DevicePageGroup[];
   highlights: DevicePageHighlight[];
-  text: { x: number; y: number; width: number; paragraphs: { style: Extract<DeviceNotebookBlock, { kind: 'text' }>['style']; text: string; number?: number }[] } | null;
+  text: { x: number; y: number; width: number; paragraphs: { style: Extract<DeviceNotebookBlock, { kind: 'text' }>['style']; text: string; number?: number }[]; chars?: string; ids?: string[] } | null;
 }
 /** A document of a device's library, its pages as the device draws them (0252, step 2). */
 export interface DevicePages {
@@ -1018,7 +1018,19 @@ export interface DevicePages {
   pages: DevicePage[];
   /** The document linked to it in this workspace (0191), if one is (a notebook). */
   linked: string | null;
+  /** Whether its pages may be written from here now (0252): the device can, and the person allows it. */
+  editable: boolean;
 }
+
+/**
+ * An edit of a device's page made here (0252, steps 3 and 4): a stroke drawn, in the page's units on the page itself; a
+ * highlight made on a PDF's page (its words, a rectangle a line); or a mark deleted.
+ */
+export type DevicePageEdit =
+  | { kind: 'stroke'; page: string; pen: string; colour: string; width: number; points: number[] }
+  | { kind: 'highlight'; page: string; colour: string; text: string; rects: { x: number; y: number; w: number; h: number }[] }
+  | { kind: 'delete'; page: string; id: string }
+  | { kind: 'text'; page: string; inserts: { after: string | null; text: string }[]; deletes: string[]; styles: { paragraph: string; style: string }[] };
 
 /** Something made on a device, to bring in (0181, step 5: a notebook in the Kuraa folder). */
 export interface CaptureView {
@@ -1092,9 +1104,14 @@ export interface DeviceService {
   open(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DeviceDocument>;
   /**
    * One document of a device's library, its pages as the device draws them (0252, step 2): each stroke, highlight and
-   * line of typed text where it is. Null where the device cannot say. Stopped by `signal`.
+   * line of typed text where it is. Null where the device cannot say. Stopped by `signal`. @since 3.1
    */
   pages(device: string, id: string, o?: { signal?: AbortSignal }): Promise<DevicePages | null>;
+  /**
+   * Edits made here written to a document's pages (0252, steps 3 and 4): its new version, and the id each stroke or
+   * highlight added has there. Rejects, saying why (writing to the device is off, the document is gone). @since 3.2
+   */
+  edit(device: string, id: string, edits: DevicePageEdit[]): Promise<{ version: string; added: string[] }>;
   /** Be told when a device paired here says its marks may be others (0181: a tablet synced). Returns how to stop. */
   onMarks(fn: () => void): () => void;
   /** Be told when a device is paired or its pairing removed. Returns how to stop. */

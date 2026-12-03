@@ -337,6 +337,8 @@ export const S = {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
+    /** The formatting bar on a touch screen (0315). */
+    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away' },
     opening: (name: string) => `Opening ${name}…`,
     couldNotOpen: (name: string) => `Could not open ${name}.`,
     outsideMerged: 'A change made outside the app was combined with this document.',

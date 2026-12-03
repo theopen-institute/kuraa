@@ -429,4 +429,15 @@ onBeforeUnmount(() => stopDrop());
 .sidebar-search-view { padding-top: var(--sp-4); }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pane-left .pane-header.drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
+/* A touch screen (0318): the header's and foot's controls a finger's size, 44px, the search field as tall. */
+@media (pointer: coarse) {
+  .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button, .pane-header .sidebar-icon-button { width: 44px; height: 44px; }
+  .sidebar-bar .sidebar-bar-views { height: 44px; }
+  .new-split { height: 44px; }
+  .pane-header .new-split .new-main { width: 44px; }
+  .pane-header .new-split .new-more { width: 32px; }
+  .sidebar-search { height: 44px; }
+  .sidebar-search input { min-height: 0; }
+  .sidebar-title { min-height: 44px; }
+}
 </style>

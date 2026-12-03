@@ -11,7 +11,7 @@
 // running chunks, plain chips, the source-file layout, where clicks go.
 import type { FormatType } from '@kuraa/kernel';
 import type { Schema } from 'prosemirror-model';
-import type { Command, Plugin, Transaction } from 'prosemirror-state';
+import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView, NodeViewConstructor } from 'prosemirror-view';
 
 /** Dialogs, drawn by the client in its own style. */
@@ -195,6 +195,28 @@ export interface FormatCommands {
   editLink?: Command;
 }
 
+/**
+ * A button of the formatting bar a touch screen shows above its keyboard (0315), where there are no keys to press and
+ * typing markdown is slow: what the format's keys do, a finger's tap away. On a keyboard the bar is not shown (0008).
+ * @since 2.4 (the format contract)
+ */
+export interface FormatBarItem {
+  /** Its id among the format's (`bold`), for tests (`format-bar:bold`). */
+  id: string;
+  /** What it does, in words: its button's name to a screen reader, and its tooltip. */
+  label: string;
+  /** What the button shows: a few characters (`B`), or an icon on a 16 by 16 grid (thin strokes, as a file's). */
+  glyph: string | { paths: string[] };
+  /** The glyph's style, for a mark shown as itself: bold `B`, italic `I`. */
+  style?: 'bold' | 'italic' | 'strike' | 'mono';
+  /** What a tap does; asked without dispatch, whether it can be done here (the button dimmed where not). */
+  run: Command;
+  /** Whether what it makes is where the cursor is (bold text, a heading): the button shown pressed. */
+  active?(state: EditorState): boolean;
+  /** A line before it, between kinds of items. */
+  divided?: boolean;
+}
+
 export interface FormatEditor {
   /** What it is called where people turn it on or off (the Components panel): 'Markdown editing'. */
   label?: string;
@@ -224,6 +246,11 @@ export interface FormatEditor {
   headerForm?(element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
   /** Commands the client may offer by name (FormatCommands). */
   commands?(ctx: EditorContext): FormatCommands;
+  /**
+   * The formatting bar's buttons, in order (0315): shown on a touch screen above its keyboard while the text is edited.
+   * Without it, the bar has the client's own alone (undo, redo, the keyboard put away). @since 2.4 (the format contract)
+   */
+  bar?(ctx: EditorContext): FormatBarItem[];
   /**
    * What people can type and press in documents of this type, for the client's
    * Markdown and shortcuts sheet. Listed from the same data that makes the key
@@ -494,9 +521,10 @@ export interface PassageMark {
 export const FORMAT_API_VERSION = 2;
 /**
  * The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251); 2: a
- * view's places' `speech()` and `onPoint` (0254); 3: what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316).
+ * view's places' `speech()` and `onPoint` (0254); 3: what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 4: the formatting
+ * bar's buttons (0315: `bar`).
  */
-export const FORMAT_API_MINOR = 3;
+export const FORMAT_API_MINOR = 4;
 
 /** A format, as a component gives it. */
 export interface Format {

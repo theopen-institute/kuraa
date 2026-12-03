@@ -299,6 +299,24 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
 .selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
+/* The formatting bar (0315): on a touch screen, at the editor's foot (the keyboard's top, 0314) while the text is edited.
+   Its buttons a finger's size, in a row that scrolls sideways where they do not fit; the keyboard put away at its end. */
+.format-bar { flex: none; display: flex; align-items: center; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.keyboard .format-bar { padding-bottom: 0; }
+.format-bar-items { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 0 var(--sp-2); }
+.format-bar-items::-webkit-scrollbar { display: none; }
+.format-bar-button { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: 18px var(--font); cursor: pointer; }
+.format-bar-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.format-bar-button.on { background: var(--accent-soft); }
+.format-bar-button:disabled { opacity: 0.35; cursor: default; }
+.format-bar-bold { font-weight: 700; }
+.format-bar-italic { font-style: italic; font-family: Georgia, serif; }
+.format-bar-strike { text-decoration: line-through; }
+.format-bar-mono { font: 14px var(--mono); }
+.format-bar-divider { flex: none; width: 1px; height: 24px; margin: 0 var(--sp-2); background: var(--border); }
+.format-bar-done { border-left: 1px solid var(--border); border-radius: 0; padding: 0 var(--sp-6); }
+/* While it is shown, the drawer's button is not, over the text being written; the keyboard put away, it is back. */
+.panes.nav-drawer:has(.format-bar) .nav-show { display: none; }
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
 .at-cursor.above { transform: translateY(-100%); }
@@ -610,6 +628,22 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   /* A menu's items a finger's height (0309), as Apple and Google ask: 44px. */
   .context-menu button { min-height: 44px; font-size: var(--fs-15); }
   .context-menu .context-divider { margin: 6px; }
+  /* Everything a finger must hit at least 44px each way (0318), whoever draws it, a component's controls too: a
+     baseline of no weight (:where), which what a part sizes for a touch screen itself overrides. Not in the text, where
+     what a format draws keeps the line's height, nor the formatting bar, which is sized already. */
+  :where(button, [role='button'], select, summary):where(:not(.ProseMirror *, .format-bar *, .help-tip-button)) { min-height: 44px; min-width: 44px; }
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden'])):where(:not(.ProseMirror *)) { min-height: 44px; }
+  :where(input[type='checkbox'], input[type='radio']) { width: 22px; height: 22px; }
+  :where(input[type='color']) { min-width: 44px; min-height: 44px; }
+  /* (WebKit gives a select no minimum height: a height.) */
+  :where(select):where(:not(.ProseMirror *)) { height: 44px; }
+  /* The document's menu as a phone's: its lines as the context menu's. */
+  .document-menu .menu-item { font-size: var(--fs-15); }
+  .document-menu-button { top: 2px; right: 4px; }
+  .settings-nav .settings-tab { min-width: 44px; }
+  /* A small round (?) drawn as it is, its target a finger's: the press reaches it from around. */
+  .help-tip-button { position: relative; }
+  .help-tip-button::after { content: ''; position: absolute; inset: -14px; }
 }
 /* What opens a menu on a long press (0309): the system shows no callout of its own (a link's preview) there, and the
    press selects none of its words. A set's row holds fields, which must stay editable: the callout alone. */
@@ -1143,6 +1177,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: var(--sp-8); border-radius: var(--r-10) var(--r-10) 0 0; }
   .settings-nav h2, .settings-tab-about { display: none; }
+  /* Each tab its whole name, the row scrolling where they do not fit (not squeezed over each other). */
+  .settings-nav .settings-tab { flex: none; }
   .settings-content { border-radius: 0; }
 }
 .settings-done { align-items: center; }
@@ -1184,8 +1220,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .component-row > td.component-text > span + span { margin-top: 1px; }
 .component-row:hover > td { background: var(--selected); }
 .component-cell { text-align: center; }
-.component-cell > input[type='checkbox'] { margin: 3px 0 0; cursor: pointer; }
-.component-cell > input[type='checkbox']:disabled { cursor: default; }
+/* Its box in a label as large as the cell (0318), so the cell takes a click or a finger, not the box alone. */
+.component-check { display: grid; place-items: center; min-height: 28px; cursor: pointer; }
+.component-check > input[type='checkbox'] { margin: 0; cursor: pointer; }
+.component-check > input[type='checkbox']:disabled { cursor: default; }
+@media (pointer: coarse) { .component-check { min-height: 44px; } }
 .component-none { color: var(--muted); opacity: 0.6; cursor: default; }
 .component-action { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
 .component-links { display: flex !important; flex-wrap: wrap; gap: var(--sp-2) var(--sp-12); margin-top: 3px !important; }

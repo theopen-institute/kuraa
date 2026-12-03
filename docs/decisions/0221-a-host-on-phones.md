@@ -267,10 +267,12 @@ as jobs to a sealed render page of the app's; computers and servers keep `node:w
 
 ### Step 6 · A page for touch and small screens
 
+Done (the owner, 2026-12-03, after 0318: *"the core stuff is there"*; a redesign for touch to follow, of its own).
+
 0201's open *layout by screen size*, and touch as a first way in, not an afterthought (begun by
 [0294](0294-the-page-at-a-phones-width.md): the sidebar a drawer, panels as sheets, hover controls and 16px fields on
 touch screens; [0309](0309-a-long-press-for-a-right-click.md): a long press for a right-click, menus for a finger;
-[0312](0312-move-to.md): Move to…; [0314](0314-the-keyboard-and-the-notch.md): the keyboard and the notch):
+[0312](0312-move-to.md): Move to…; [0314](0314-the-keyboard-and-the-notch.md): the keyboard and the notch; [0315](0315-a-formatting-bar-on-touch-screens.md): the formatting bar; [0318](0318-a-fingers-targets.md): a finger's targets):
 
 - **Layout:** below a phone's width, one pane, the sidebar a drawer, side panels and the inspector as
   sheets over the page (never hidden), no tabs or *beside*; safe areas and the on-screen keyboard
@@ -354,5 +356,4 @@ paths are to be one.
 
 - isomorphic-git or another in-process git (step 0).
 - When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
-- A formatting bar on touch screens (step 6), against 0008.
 - How App Review treats components' page halves loaded at run time (0196).

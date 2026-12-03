@@ -492,15 +492,16 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                     <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
                   </td>
                   <td v-if="tier === 'you'" class="component-cell">
-                    <input
-                      v-if="editors[t.id] && edits(editors[t.id]!)"
-                      type="checkbox"
-                      :checked="!editorsOff.includes(t.id)"
-                      :aria-label="editors[t.id]!.label ?? t.label"
-                      :title="S.components.editorTitle(editors[t.id]!.label ?? t.label, editors[t.id]!.description ?? '')"
-                      :data-testid="`editor-${t.id}`"
-                      @change="toggleEditor(t.id, checked($event))"
-                    >
+                    <label v-if="editors[t.id] && edits(editors[t.id]!)" class="component-check">
+                      <input
+                        type="checkbox"
+                        :checked="!editorsOff.includes(t.id)"
+                        :aria-label="editors[t.id]!.label ?? t.label"
+                        :title="S.components.editorTitle(editors[t.id]!.label ?? t.label, editors[t.id]!.description ?? '')"
+                        :data-testid="`editor-${t.id}`"
+                        @change="toggleEditor(t.id, checked($event))"
+                      >
+                    </label>
                     <span v-else class="component-none" :title="L.notHere">–</span>
                   </td>
                 </tr>
@@ -549,29 +550,31 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                       </span>
                     </td>
                     <td v-if="tier === 'workspace'" class="component-cell">
-                      <input
-                        v-if="x.status && workspaceName"
-                        type="checkbox"
-                        :checked="x.status.workspace"
-                        :disabled="!x.status.mayChange || featureBusy !== null"
-                        :aria-label="S.components.forLevel(x.label, L.workspace)"
-                        :title="x.status.mayChange ? undefined : S.components.workspaceMayNot"
-                        :data-testid="`feature-${x.id}`"
-                        @change="setFeature(x, checked($event))"
-                      >
+                      <label v-if="x.status && workspaceName" class="component-check">
+                        <input
+                          type="checkbox"
+                          :checked="x.status.workspace"
+                          :disabled="!x.status.mayChange || featureBusy !== null"
+                          :aria-label="S.components.forLevel(x.label, L.workspace)"
+                          :title="x.status.mayChange ? undefined : S.components.workspaceMayNot"
+                          :data-testid="`feature-${x.id}`"
+                          @change="setFeature(x, checked($event))"
+                        >
+                      </label>
                       <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
                     </td>
                     <td v-else-if="tier === 'you'" class="component-cell">
-                      <input
-                        v-if="x.status && workspaceName"
-                        type="checkbox"
-                        :checked="!hiddenFeatures.includes(x.id)"
-                        :disabled="!x.part"
-                        :aria-label="S.components.forLevel(x.label, L.you)"
-                        :title="x.part ? undefined : S.components.shownWhenOn"
-                        :data-testid="`feature-shown-${x.id}`"
-                        @change="toggleShown(x.id, checked($event))"
-                      >
+                      <label v-if="x.status && workspaceName" class="component-check">
+                        <input
+                          type="checkbox"
+                          :checked="!hiddenFeatures.includes(x.id)"
+                          :disabled="!x.part"
+                          :aria-label="S.components.forLevel(x.label, L.you)"
+                          :title="x.part ? undefined : S.components.shownWhenOn"
+                          :data-testid="`feature-shown-${x.id}`"
+                          @change="toggleShown(x.id, checked($event))"
+                        >
+                      </label>
                       <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
                     </td>
                   </tr>

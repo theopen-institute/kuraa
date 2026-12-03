@@ -326,7 +326,8 @@ is a decision of its own, the same for every device: a computer, a server or a p
 ### Step 10 · TestFlight and the App Store
 
 Begun: [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), archived and uploaded from a Mac (`apps/ios/build.mjs
---archive --upload`), its icon and privacy manifest; the job in `release.yml` not yet.
+--archive --upload`), its icon and privacy manifest; the job in `release.yml`: [0308](0308-testflight-from-the-release.md),
+each release sent to TestFlight.
 
 A job in `release.yml` on a macOS runner: an App ID of its own (not `org.kuraa.desktop`), the
 distribution certificate and profiles, the App Store Connect key already used for notarizing, a build

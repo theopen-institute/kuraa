@@ -40,6 +40,8 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
    */
   const link = shallowRef<WorkspaceLink | null>(null);
   let linkTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The workspace whose online copies were fetched from as it opened (0279): once each time it is opened. */
+  let fetchedOn: HostApi | null = null;
   async function loadLink() {
     clearTimeout(linkTimer);
     const asked = api.value;
@@ -47,10 +49,17 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     if (asked !== api.value) return;
     link.value = next;
     linkTimer = setTimeout(() => void loadLink(), document.hidden ? 30_000 : 5_000);
+    // Opened, it is synced with its online copies at once, not up to five minutes later (0279). Its devices need not:
+    // they bring their work as they save it.
+    if (fetchedOn !== asked && next.reachable) {
+      fetchedOn = asked;
+      if (next.online) void syncNow(true);
+    }
   }
   watch([api, ready], () => {
     link.value = null;
     clearTimeout(linkTimer);
+    fetchedOn = null;
     if (ready.value) void loadLink();
   }, { immediate: true });
   onBeforeUnmount(() => clearTimeout(linkTimer));
@@ -129,20 +138,23 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     }
   }
 
-  /** Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. */
+  /**
+   * Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. Quiet, as a
+   * workspace opens (0279): said only where its merges kept conflicts; a sync that failed shows on its icon.
+   */
   const syncing = ref(false);
-  async function syncNow() {
+  async function syncNow(quiet = false) {
     if (syncing.value) return;
     syncing.value = true;
     const asked = api.value;
     try {
       const r = await asked.sync();
-      if (asked === api.value) notice.value = { kind: r.ok ? 'info' : 'warn', text: r.message };
-      await ctx.refreshTree();
+      if (asked === api.value && (!quiet || r.conflicts)) notice.value = { kind: r.ok && !quiet ? 'info' : 'warn', text: r.message };
+      if (!quiet || r.brought) await ctx.refreshTree();
     } catch (e) {
       // Refused (409): it says why, as a sync that did not go through.
       const said = e instanceof ApiError && (e.body as { message?: string } | undefined)?.message;
-      if (asked === api.value) notice.value = { kind: 'warn', text: said || (e as Error).message };
+      if (asked === api.value && !quiet) notice.value = { kind: 'warn', text: said || (e as Error).message };
     } finally {
       syncing.value = false;
       if (asked === api.value) void loadLink();

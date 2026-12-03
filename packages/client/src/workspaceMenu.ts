@@ -1,9 +1,10 @@
 // The menu of the host's workspaces (0087): the core's, opened by a layout (from
 // the workspace's name) or by the core's own menu at the upper left. The
-// workspaces to switch between, each with its icons at the right: sync, where
-// it syncs with other devices or an online copy (with how many saves the online
-// copy lacks, and how it stands when pointed at), for any of them, open or not
-// (0101). Workspace settings are not here but at the foot of ＋'s menu (0156).
+// workspaces to switch between, each with its icons at the right: sync, for any
+// of them, open or not (0101), where there is something to say of how it syncs
+// (0279): saves its online copy lacks (how many), a last sync that failed, or a
+// sync going on now; how it stands when pointed at. In step, it has none: it
+// syncs on its own. Workspace settings are not here but at the foot of ＋'s menu (0156).
 // Apart below them, where the host allows it, Add a workspace… (a new one, one
 // joined from an invite link, or a folder opened); with none open, Settings….
 // A layout's own items (`more`, 0190) are added below these, apart, where it is
@@ -48,10 +49,10 @@ export interface WorkspaceMenuActions {
 
 export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActions): ContextItem[] {
   const label = (w: HubWorkspace) => (w.id === s.current ? s.name : w.name);
-  // Sync, on the row of any workspace that syncs: how it stands when pointed at.
+  // Sync, on the row of a workspace whose sync has something to say (0279): how it stands when pointed at.
   const syncIcon = (w: HubWorkspace): ContextIcon[] => {
     const sync = s.syncs[w.id];
-    if (!sync) return [];
+    if (!sync || !(sync.busy || sync.pending || sync.failed)) return [];
     const action = sync.busy ? S.workspaceSwitcher.syncing : sync.pending ? S.workspaceSwitcher.syncPending(sync.pending) : S.workspaceSwitcher.syncNow;
     return [{
       icon: 'sync',

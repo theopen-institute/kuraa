@@ -384,6 +384,16 @@ dialog.modal-backdrop:focus { outline: none; }
 .ask-message { font-size: var(--fs-14); color: var(--text); }
 button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--sp-8); margin-top: 4px; }
+/* An update's release notes (0262): the notes scroll, the buttons stay in view; the release's page at the left. */
+.modal.release-notes { width: min(560px, 92vw); max-height: min(640px, 85vh); grid-template-rows: auto minmax(0, 1fr) auto; }
+.release-notes-body { overflow: auto; line-height: 1.5; user-select: text; padding-right: var(--sp-6); }
+.release-notes-body > :first-child { margin-top: 0; }
+.release-notes-body h2 { font-size: var(--fs-14); margin: var(--sp-16) 0 var(--sp-6); }
+.release-notes-body h3 { font-size: var(--fs-14); margin: var(--sp-12) 0 var(--sp-4); }
+.release-notes-body ul, .release-notes-body ol { padding-left: 1.3em; }
+.release-notes-body li + li { margin-top: var(--sp-4); }
+.release-notes-body a { color: var(--accent); }
+.release-notes-page { margin-right: auto; }
 /* A feature's dialog (0092): the window is the client's, all in it the feature's (its own padding, width and layout). */
 .modal.feature-dialog { padding: 0; width: auto; max-width: 94vw; display: block; }
 .feature-dialog-body { display: contents; }

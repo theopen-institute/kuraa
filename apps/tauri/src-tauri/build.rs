@@ -16,7 +16,7 @@ fn main() {
 }
 
 /// Every command; the last is the tests' alone.
-const WITH_TESTS: [&str; 17] = [
+const WITH_TESTS: [&str; 18] = [
     "open_folder",
     "join",
     "leave",
@@ -30,6 +30,7 @@ const WITH_TESTS: [&str; 17] = [
     "system_speak",
     "updates_ready",
     "updates_choose",
+    "updates_open",
     "updates_size",
     "closing_saved",
     "quit_now",

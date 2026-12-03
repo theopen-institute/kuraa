@@ -21,6 +21,8 @@ export interface AppKeysContext {
   navHidden: Readonly<Ref<boolean>>;
   setNavHidden: (hidden: boolean) => void;
   notice: Ref<Notice | null>;
+  /** Show an update's release notes in the app (0262). */
+  showReleaseNotes: (notes: { version: string; text: string; url: string | null }) => void;
   openSettingsHere: () => void;
   openSettings: () => void;
   toggleHelp: () => void;
@@ -107,11 +109,14 @@ export function useAppKeys(ctx: AppKeysContext) {
     // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
     shell.onNewDocument?.(unlessDialog(() => ctx.newDocument()));
     // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
-    // is in its release notes, which open in the browser (0143).
-    shell.onUpdateReady?.((version, notes) => {
+    // is in its release notes, shown in the app where the release has them (0262), else its page in the browser (0143).
+    shell.onUpdateReady?.((version, notes, text) => {
       // Restart now last, at the right of the notice's buttons; Release notes, if any, at the left.
-      const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: () => ctx.shell().restartToUpdate?.(), testid: 'update-restart' }];
-      if (notes && /^https:\/\//i.test(notes)) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(notes, '_blank', 'noopener'), testid: 'update-notes' });
+      const restart = () => ctx.shell().restartToUpdate?.();
+      const actions: NonNullable<Notice['actions']> = [{ label: S.app.restartToUpdate, run: restart, testid: 'update-restart' }];
+      const url = notes && /^https:\/\//i.test(notes) ? notes : null;
+      if (text) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes({ version, text, url }), testid: 'update-notes' });
+      else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
       ctx.notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
     });
   });

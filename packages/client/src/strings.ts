@@ -148,8 +148,11 @@ export const S = {
     documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
-    /** Opens the update's release notes in the browser (0143). */
+    /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
+    releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
+    /** The release's page, in the browser. */
+    releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',
     noWorkspaces: 'No workspaces yet',
     workspaceIs: 'A workspace is a folder of documents, with every version kept. Make a new one, or join one someone shared with you with their invite link.',

@@ -1,6 +1,7 @@
 // What the updates window shows (update-window.ts), from how updating stands
 // (updates.ts): a pure function, so the words and the bar are worked out in one
 // place, tested without Electron, and the window's page only draws them.
+import { releaseNotesHtml } from '@kuraa/client/release-notes';
 import { D } from './strings.js';
 
 /** How far a download has come (electron-updater's ProgressInfo). */
@@ -15,9 +16,9 @@ export interface UpdateProgress {
 export type UpdateStatus =
   | { kind: 'checking' }
   | { kind: 'none' }
-  /** notes: where the release's notes are (an https address), if it says (0143). */
-  | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null }
-  | { kind: 'ready'; version: string; notes?: string | null }
+  /** notes: where the release's notes are (an https address), if it says (0143); text: the notes, Markdown, if it has them (0262). */
+  | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null; text?: string | null }
+  | { kind: 'ready'; version: string; notes?: string | null; text?: string | null }
   | { kind: 'failed'; message: string }
   /** This copy does not update itself, and why. */
   | { kind: 'off'; why: string };
@@ -35,6 +36,8 @@ export interface UpdateView {
   buttons: { choice: UpdateChoice; label: string }[];
   /** Release Notes (choice 'notes'), apart from the buttons: the release being downloaded, or downloaded, has notes. */
   notes?: string;
+  /** The notes themselves, as HTML safe to show (releaseNotes.ts), where the release has them (0262). */
+  whatsNew?: string;
 }
 
 /** A number of bytes as people read it: 840 KB, 12.4 MB. */
@@ -51,7 +54,13 @@ export function bytes(n: number): string {
 }
 
 export function updateView(s: UpdateStatus, current: string): UpdateView {
-  const notes = (s.kind === 'downloading' || s.kind === 'ready') && s.notes ? { notes: D.updates.notes } : {};
+  const coming = s.kind === 'downloading' || s.kind === 'ready';
+  const text = coming && s.text ? s.text : null;
+  // The notes shown in the window where the release has them, its page then a link beside them; else the page alone.
+  const notes = {
+    ...(coming && s.notes ? { notes: text ? D.updates.notesPage : D.updates.notes } : {}),
+    ...(text ? { whatsNew: releaseNotesHtml(text) } : {}),
+  };
   const ok = [{ choice: 'ok' as const, label: D.updates.ok }];
   switch (s.kind) {
     case 'checking':

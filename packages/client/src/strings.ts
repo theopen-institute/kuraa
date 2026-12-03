@@ -393,7 +393,7 @@ export const S = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
-    addImagesMenu: (where: string) => `Add images${where}…`,
+    addFilesMenu: (where: string) => `Add files${where}…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -439,7 +439,8 @@ export const S = {
   },
 
   addFiles: {
-    notImages: (names: string[]) => `Only images are added to a folder, so ${listOf(names)} ${names.length === 1 ? 'was' : 'were'} left out. Import… brings in documents.`,
+    tooLarge: 'it is larger than 50 MB, the most a file added to a folder may be.',
+    unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
   },
 

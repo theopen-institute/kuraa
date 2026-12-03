@@ -3,7 +3,7 @@
 // the passkey seals opens with that passkey's secret alone.
 import { describe, expect, it } from 'vitest';
 import { identityId as hostIdentityId, readEvent, resolve } from '../../../packages/host/src/peers/kel.js';
-import { readVouched } from '../../../packages/host/src/peers/person.js';
+import { checkVouched, readVouched } from '../../../packages/host/src/peers/person.js';
 import { readRecord, signRecord } from '../../../packages/host/src/peers/records.js';
 import { identityId, incept, keyFromSecret, newKey, rotate, seal, sealingKey, unseal, vouchFor, vouchPresent, type Inception, type KeyHex } from '../src/identity.js';
 
@@ -43,6 +43,11 @@ describe('an identity made in the browser (0174)', () => {
     // The mark is in what was signed: without it, not a vouch.
     const { held: _held, ...unmarked } = v;
     expect(readVouched(unmarked, seat)).toBeNull();
+    // Which check failed, said: the mark read differently (two releases apart), or another key's approval.
+    expect(checkVouched(unmarked, seat)).toEqual({ why: expect.stringContaining('releases apart') });
+    expect(checkVouched(v, (await newKey()).publicKey)).toEqual({ why: expect.stringContaining('not signed for this seat') });
+    expect(checkVouched({ ...v, personKey: (await newKey()).publicKey }, seat)).toEqual({ why: expect.stringContaining('no longer uses') });
+    expect(checkVouched({ ...v, events: [{ t: 'later' }] }, seat)).toEqual({ why: expect.stringContaining('does not read') });
     // The present key: unmarked, with its own signature too, as a vouch record carries both.
     const present = await newKey();
     const p = await vouchPresent(identity, id, [icp], 'Bo', present);

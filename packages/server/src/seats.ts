@@ -219,11 +219,12 @@ export class Seats {
    * started again, to say so in each workspace.
    */
   async approve(v: Vouched, pending: KeyPair): Promise<SeatEntry> {
-    const { readVouched } = await personKeys();
+    const { checkVouched } = await personKeys();
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
       const key = e ? await this.key(e.id) : pending;
-      if (!readVouched(v, key.publicKey.toString('hex'))) throw new Error('This approval is not signed for this seat’s key');
+      const checked = checkVouched(v, key.publicKey.toString('hex'));
+      if ('why' in checked) throw new Error(checked.why);
       if (e?.kind === 'held') throw new Error('This server keeps your identity: sign in with your passkey, or your recovery key');
       if (e?.kind === 'browser') throw new Error('Your identity here is in your browser: sign in with your passkey, or your recovery key');
       if (!e) {

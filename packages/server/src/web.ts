@@ -687,8 +687,9 @@ export class Web {
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
     const { vouched, present } = await readJson(req);
     const keys = await personKeys();
-    const v = keys.readVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
-    if (!v) return send(res, 400, { error: 'This approval is not signed for this seat' });
+    const checked = keys.checkVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
+    if ('why' in checked) return send(res, 400, { error: checked.why });
+    const v = checked.vouched;
     // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
     if (p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)

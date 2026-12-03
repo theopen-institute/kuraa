@@ -1,0 +1,151 @@
+# libgit2 for the desktop app and the server (0221 step 3, 0248), published as a release of its own (sources.json's
+# release.tag, es-git-<commit>-kuraa.<n>: not a version of Kuraa, release.yml looks only at v* tags), whose checksums
+# packages/git-native/build/sources.json then pins (release.mjs --pin): es-git with Kuraa's additions
+# (build-es-git.mjs), built on a runner of each platform the app and the server are released for, each build with
+# the licences of what is in it, Brotli-compressed (packages/git-native/build/release.mjs). The app's and the server's
+# builds carry the pinned builds (carry.mjs): the same bytes from release to release.
+#
+# A Mac's is not signed here: the desktop app signs every library it carries as it is packed (package-mac.mjs), and
+# the release's smoke test starts the signed app with libgit2 as its git (smoke.mjs).
+#
+# Before it publishes, each platform's build is tried on a runner of that platform: loaded as the host loads it, then
+# the host's libgit2 tests run against it (the repository through libgit2 against the git program, packs between
+# devices, housekeeping).
+#
+# Run by hand when es-git's commit or es-git.patch changes, with a new release.tag in sources.json: the release is
+# published once (the repository's releases are immutable, 0136). A pre-release, never the latest: servers and the
+# apps ask GitHub for the latest release to update from.
+name: "Dependency: libgit2"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: git-native
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            platform: darwin-arm64
+          - os: macos-15-intel
+            platform: darwin-x64
+          - os: windows-latest
+            platform: win32-x64
+          - os: windows-11-arm
+            platform: win32-arm64
+          # As the app is released: Ubuntu 22.04, the oldest glibc its Linux builds need.
+          - os: ubuntu-22.04
+            platform: linux-x64
+          - os: ubuntu-22.04-arm
+            platform: linux-arm64
+    runs-on: ${{ matrix.os }}
+    name: build (${{ matrix.platform }})
+    timeout-minutes: 60
+    steps:
+      # Files as committed (es-git.patch is applied to es-git's as they are: .gitattributes keeps it unconverted too).
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # es-git's rust-toolchain.toml picks Rust's version (rustup, which the runners have); corepack, its Yarn.
+      - run: node packages/git-native/build/build-es-git.mjs
+      - run: node packages/git-native/build/release.mjs --collect collected
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: es-git-${{ matrix.platform }}
+          path: collected/
+          if-no-files-found: error
+          retention-days: 7
+
+  pack:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: es-git-*
+          path: collected
+          merge-multiple: true
+      - run: node packages/git-native/build/release.mjs --pack collected
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: git-native
+          path: packages/git-native/build/out/
+          retention-days: 7
+
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, windows-latest, windows-11-arm, ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: git-native
+          path: packed
+      # Unpacked, checked and loaded; KURAA_GIT_NATIVE set to it for the steps after.
+      - run: node packages/git-native/build/release.mjs --try packed --into "${{ runner.temp }}/git-native"
+        shell: bash
+      - name: The host's libgit2 tests, against this build
+        run: pnpm exec vitest run packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
+        env:
+          KURAA_GIT: libgit2
+          KURAA_PEER_PACKS: '1'
+          KURAA_TEST_SLOW: '2'
+
+  publish:
+    needs: [pack, try]
+    concurrency: git-native-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: git-native
+          path: packed
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(node -p "require('./packages/git-native/build/sources.json').release.tag")
+          commit=$(node -p "require('./packages/git-native/build/sources.json').esGit.commit")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ "$(gh release view "$tag" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "$tag is published, and a published release does not change. Give sources.json's release.tag a new name (…-kuraa.<n>) to publish another."
+              exit 1
+            fi
+          else
+            gh release create "$tag" --draft --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "libgit2 (es-git ${commit:0:7} with Kuraa's additions)" \
+              --notes "libgit2, through es-git (toss/es-git, MIT) at ${commit} with Kuraa's additions (packages/git-native/build/es-git.patch), built for each platform Kuraa's desktop app and server are released for, which carry it (decisions 0227, 0248). Each file Brotli-compressed; each platform's LICENSES.txt has the licences of everything built into it (libgit2 is GPLv2 with its linking exception; OpenSSL, libssh2, zlib and the Rust crates under theirs). Made by packages/git-native/build/release.mjs. Not a release of Kuraa. Pin git-native.json's checksums in packages/git-native/build/sources.json (release.mjs --pin)."
+          fi
+          gh release upload "$tag" packed/* --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+          cat packed/SHA256SUMS

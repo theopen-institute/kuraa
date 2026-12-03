@@ -50,7 +50,7 @@ import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { defaultDataDir, EMPTY_TOKEN, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
+import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { runsAsService } from './selfupdate.js';
 import { personFile } from './peers/person.js';
@@ -229,6 +229,7 @@ else console.log(`[kuraa] workspace: ${hub.hub.root}`);
 console.log(`[kuraa] settings:  ${settingsFile}`);
 if (!hub.hub.owner) console.log(`[kuraa] ${OWNER_OFF}`);
 console.log(`[kuraa] url:       ${hub.url}`);
+console.log(`[kuraa] git:       ${gitInUse()}`);
 // Said, not refused (0151): with an older git, everything but merging works.
 const gitSays = gitProblem();
 if (gitSays) console.log(`[kuraa] warning:   ${gitSays}`);

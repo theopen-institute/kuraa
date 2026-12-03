@@ -1,7 +1,8 @@
 // Builds the server as released (decision 0052): kuraa-host (packages/server/src/
 // release.ts: one program, a host or, with `server`, a server, 0099) bundled into
 // one file, with the web client beside it, pandoc.wasm and Typst's (0107, 0113), and
-// Hyperswarm's native parts for every platform it ships on, in one folder that
+// Hyperswarm's native parts for every platform it ships on (and libgit2's, where its
+// release is pinned: packages/git-native/build/carry.mjs), in one folder that
 // needs only Node 24 and git; then that folder as an archive and, with the
 // release key, its signature. (Its checksum is the one GitHub lists for it.)
 //
@@ -21,7 +22,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
-import { buildHostShared, sharedExternal, writeHostEntry } from './host-shared.mjs';
+import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from './host-shared.mjs';
+import { carryGitNative } from '../packages/git-native/build/carry.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const NATIVE = ['sodium-native', 'udx-native'];
@@ -96,6 +98,10 @@ await build({
   },
 });
 await buildHostShared(dir);
+// libgit2 (0248), each platform's from the release sources.json pins, in native/ with the other addons, and its
+// thread's module beside the bundle (0266). Asked for only where KURAA_GIT says, until it is the default.
+const gitNative = await carryGitNative(dir, PLATFORMS, (m) => process.stdout.write(`server: ${m}\n`));
+if (gitNative.length) await bundleGitWorker(dir);
 writeHostEntry(dir, 'kuraa-host.mjs', 'kuraa-host-main.mjs');
 for (const pkg of NATIVE) {
   for (const p of PLATFORMS) {

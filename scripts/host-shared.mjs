@@ -7,6 +7,9 @@
 //   shared-hook.mjs       Node's resolve hook that gives each by its name (packages/host/src/shared-hook.mjs)
 //   <entry>.mjs           the entry: the hook registered, then the bundle, which leaves them out too (HOST_SHARED
 //                         its externals) and imports them by name, as components do: one copy of each
+//
+// And libgit2's thread (0266): kuraa-git-worker.mjs, beside the bundle, which the entry names (KURAA_GIT_WORKER); the
+// module itself in native/<platform>/ (packages/git-native/build/carry.mjs).
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -95,16 +98,44 @@ export async function buildHostShared(dir) {
   }
 }
 
+/** libgit2's thread's module, by the name the entry gives it. */
+export const GIT_WORKER = 'kuraa-git-worker.mjs';
+
+/**
+ * libgit2's thread (packages/host/src/libgitWorker.ts, 0266) bundled beside a host's bundle, in `dir`: where libgit2 is
+ * the host's git, every call of it is made there. Whole: it shares nothing with components.
+ */
+export async function bundleGitWorker(dir) {
+  await build({
+    entryPoints: [join(HOST, 'src/libgitWorker.ts')],
+    outfile: join(dir, GIT_WORKER),
+    bundle: true,
+    platform: 'node',
+    target: 'node24',
+    format: 'esm',
+    logLevel: 'warning',
+    minifyWhitespace: true,
+    minifySyntax: true,
+    banner: { js: NODE_BANNER },
+  });
+}
+
 /** The entry that gives components the host's own shared modules, then runs the bundle (beside it, by its name). */
 export function writeHostEntry(dir, entry, bundle) {
   copyFileSync(join(HOST, 'src/shared-hook.mjs'), join(dir, 'shared-hook.mjs'));
   const map = Object.fromEntries(HOST_SHARED.map((n) => [n, `./shared/${sharedFile(n)}`]));
+  // libgit2's thread, where the build put it beside the bundle (bundleGitWorker).
+  const worker = existsSync(join(dir, GIT_WORKER))
+    ? `// libgit2's thread (0266), beside the bundle: where libgit2 is the host's git, its calls are made there.
+process.env.KURAA_GIT_WORKER ||= fileURLToPath(new URL(${JSON.stringify(`./${GIT_WORKER}`)}, import.meta.url));
+`
+    : '';
   writeFileSync(join(dir, entry), `// The host's entry (docs/decisions/0196-components-from-elsewhere.md, step 6): the modules it shares with
 // components' host halves given by their names (shared-hook.mjs), to the bundle and to every component alike; then the bundle.
 import { register } from 'node:module';
-const shared = Object.fromEntries(Object.entries(${JSON.stringify(map)}).map(([name, file]) => [name, new URL(file, import.meta.url).href]));
+${worker ? "import { fileURLToPath } from 'node:url';\n" : ''}const shared = Object.fromEntries(Object.entries(${JSON.stringify(map)}).map(([name, file]) => [name, new URL(file, import.meta.url).href]));
 globalThis[Symbol.for('kuraa.sharedModules')] = true;
 register(new URL('./shared-hook.mjs', import.meta.url), { data: { shared } });
-await import(${JSON.stringify(`./${bundle}`)});
+${worker}await import(${JSON.stringify(`./${bundle}`)});
 `);
 }

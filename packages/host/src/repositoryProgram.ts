@@ -2,7 +2,7 @@
 // question asked as the host asked it before, the same commands with the same flags,
 // so nothing changes but where they are said. Objects named by id are read through
 // one git that keeps running (`cat-file --batch`), not a git started for each.
-import { libgit, libgitError } from '@kuraa/git-native';
+import { libgit, libgitError, libgitPath } from '@kuraa/git-native';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -859,6 +859,18 @@ export class ProgramRepository implements Repository {
     const child = this.git.spawn(['-c', 'http.receivepack=true', '-c', 'http.uploadpack=true', '-c', `core.hooksPath=${o.hooks}`, 'http-backend'], env);
     return Object.assign(child, { stop: () => killGroup(child) }) as unknown as Served;
   }
+}
+
+/**
+ * Which git the host's repositories are had through (repositoryAt), in words, for its log: the desktop app's and the
+ * server's say it as they start (and the release's smoke test reads it, 0136).
+ */
+export function gitInUse(): string {
+  const mode = process.env.KURAA_GIT;
+  if (mode !== 'libgit2' && mode !== 'libgit2-alone') return 'the git program';
+  if (!libgit()) return `libgit2 asked for (KURAA_GIT=${mode}), but not here: ${libgitError()}`;
+  const beside = mode === 'libgit2-alone' ? 'alone' : 'the git program beside it';
+  return `libgit2, ${beside}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
 }
 
 /**

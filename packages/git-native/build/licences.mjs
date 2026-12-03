@@ -1,0 +1,79 @@
+// The licences of what a build of es-git has in it, for the desktop app and the server to carry beside it: es-git's,
+// each Rust crate's that the build links (cargo's own account of it: `cargo metadata` for the target, its normal
+// dependencies followed from es-git), and the C libraries the -sys crates build from source (libgit2, OpenSSL,
+// libssh2, zlib), whose licences are in the folders they vendor. libgit2 is GPLv2 with its linking exception;
+// OpenSSL Apache 2.0 and libssh2 BSD ask for their notices to go with a build.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+const LICENCE = /^(licen[cs]e|copying|notice|copyright|unlicense)([-._].*)?$/i;
+
+/** Licence files in a folder (not below it). */
+function licenceFiles(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => LICENCE.test(f) && statSync(join(dir, f)).isFile())
+    .sort()
+    .map((f) => join(dir, f));
+}
+
+/** The target cargo builds for here: the one given, else this computer's. */
+function hostTriple(src, env) {
+  const said = execFileSync('rustc', ['-vV'], { cwd: src, env, encoding: 'utf8' });
+  const host = /^host: (\S+)$/m.exec(said)?.[1];
+  if (!host) throw new Error(`rustc -vV said no host:\n${said}`);
+  return host;
+}
+
+/**
+ * Every licence of es-git's build in `src` for `target` (this computer's where not given), as one text: each package
+ * by name, version and licence, then its licence files.
+ */
+export function licences(src, env, target) {
+  const triple = target ?? hostTriple(src, env);
+  const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--filter-platform', triple, '--locked'], { cwd: src, env, encoding: 'utf8', maxBuffer: 64 << 20 }));
+  const packages = new Map(meta.packages.map((p) => [p.id, p]));
+  const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
+  // What the build links: es-git's normal dependencies, and theirs (not what only builds it, nor its tests'); and a
+  // -src crate a -sys crate builds with (openssl-src: OpenSSL's source, built into the library).
+  const linked = new Set();
+  const visit = (id) => {
+    if (linked.has(id)) return;
+    linked.add(id);
+    for (const d of nodes.get(id)?.deps ?? []) {
+      const normal = d.dep_kinds.some((k) => k.kind === null);
+      const source = d.dep_kinds.some((k) => k.kind === 'build') && /-src$/.test(packages.get(d.pkg)?.name ?? '');
+      if (normal || source) visit(d.pkg);
+    }
+  };
+  visit(meta.resolve.root);
+  const parts = [];
+  /** Each licence text given already, by itself: where it was first (most crates carry the same MIT and Apache texts). */
+  const given = new Map();
+  for (const id of [...linked].sort((a, b) => packages.get(a).name.localeCompare(packages.get(b).name))) {
+    const p = packages.get(id);
+    const dir = dirname(p.manifest_path);
+    const files = licenceFiles(dir);
+    // A -sys or -src crate: the C library it builds, in a folder of its own (libgit2/, openssl/, libssh2/, src/zlib/).
+    if (/-(sys|src)$/.test(p.name)) {
+      for (const sub of readdirSync(dir)) {
+        const at = join(dir, sub);
+        if (!statSync(at).isDirectory() || sub === 'target') continue;
+        files.push(...licenceFiles(at));
+        if (sub === 'src') for (const deeper of readdirSync(at)) if (statSync(join(at, deeper)).isDirectory()) files.push(...licenceFiles(join(at, deeper)));
+      }
+    }
+    const head = `${p.name} ${p.version}${p.license ? ` (${p.license})` : ''}${p.repository ? `, ${p.repository}` : ''}`;
+    const texts = files.map((f) => {
+      const name = f.slice(dir.length + 1).replace(/\\/g, '/');
+      const text = readFileSync(f, 'utf8').trim();
+      const first = given.get(text);
+      if (first) return `--- ${name}: the same text as ${first}\n`;
+      given.set(text, `${p.name}'s ${name}`);
+      return `--- ${name}\n\n${text}\n`;
+    });
+    parts.push(`${'='.repeat(78)}\n${head}\n${'='.repeat(78)}\n\n${texts.length ? texts.join('\n') : `(no licence file in the package; its licence: ${p.license ?? 'not said'})\n`}`);
+  }
+  return `The licences of es-git (toss/es-git, with Kuraa's additions) as built for ${triple}, and of everything built into it.\n\n${parts.join('\n')}`;
+}

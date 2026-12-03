@@ -66,8 +66,8 @@ jobs:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-${{ runner.os }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch') }}
-          restore-keys: es-git-${{ runner.os }}-
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - run: node packages/git-native/build/build-es-git.mjs
       - run: pnpm test
         env:
@@ -78,6 +78,7 @@ jobs:
   # libgit2 on a Mac and on Windows, which the app carries it to (0281): es-git built on each, and the tests that hold
   # it against the git program (the repository through both: the same answers, the same objects by the same ids), packs
   # between devices, and housekeeping. Not the whole suite: the host's tests run on Linux alone, with either git.
+  # Windows on Arm too: its C runtime compares names unlike x64's (0290), found only as 0.22.0 was released.
   libgit2-platforms:
     strategy:
       fail-fast: false
@@ -87,6 +88,8 @@ jobs:
             name: macos
           - os: windows-latest
             name: windows
+          - os: windows-11-arm
+            name: windows-arm
     name: libgit2 (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -105,8 +108,8 @@ jobs:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-${{ runner.os }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch') }}
-          restore-keys: es-git-${{ runner.os }}-
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - run: node packages/git-native/build/build-es-git.mjs
       - run: pnpm exec vitest run packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
         env:

@@ -641,6 +641,10 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
 
   packages/editor-kit:
     dependencies:

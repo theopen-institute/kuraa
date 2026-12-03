@@ -14,5 +14,8 @@
     "@kuraa/run-kit": "workspace:*",
     "approx-string-match": "2.0.3",
     "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa/format-pdf": "workspace:*"
   }
 }

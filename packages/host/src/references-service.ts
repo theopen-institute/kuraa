@@ -47,6 +47,21 @@ function keptFile(host: Host, name: string, workspace: boolean): KeptFile {
   };
 }
 
+/** A workspace's member, asked of the service as a person part has it (0298): no workspace is its. */
+export const notAWorkspace = (what: string) => new Error(`${what} is a workspace's, and a person part has none.`);
+
+/** The service as a feature's person part has it (0298, step 1): the person's, with nothing kept for one workspace. */
+export function personReferencesService(host: Host): ReferencesService {
+  const s = referencesService(host);
+  return {
+    ...s,
+    kept: (name, o) => {
+      if (o?.workspace) throw notAWorkspace('A file kept for one workspace');
+      return s.kept(name);
+    },
+  };
+}
+
 /** The service, for one host: given (Host.coreServices) only where it manages its person. */
 export function referencesService(host: Host): ReferencesService {
   return {
@@ -59,6 +74,17 @@ export function referencesService(host: Host): ReferencesService {
     problem: (l) => refs(host).problem(l.source.id, l.info.id),
     whyNone: () => whyNone(host),
     editsOn: (l) => refs(host).editsOn(l.source.id, l.info.id),
+    library: async (sourceId, library) => {
+      const source = host.referenceSources.get(sourceId);
+      const k = source ? await refs(host).credential(source.id) : null;
+      const info = k?.account.libraries.find((l) => l.id === library);
+      const lib = source && info ? await refs(host).library(source, library) : null;
+      if (!source || !info || !lib) return null;
+      // Its copy as it is now, once it is old: made first where it never was.
+      await refs(host).refresh(source, lib, library);
+      return { source: { id: source.id, label: source.label }, info, library: lib };
+    },
+    marksOn: (l) => refs(host).marksOn(l.source.id, l.info.id),
     // Each source that can tell, watched with the person's key, and again with another as it changes.
     watch: (onChange) => {
       const watchers = new Map<string, { credential: string; stop: () => void }>();

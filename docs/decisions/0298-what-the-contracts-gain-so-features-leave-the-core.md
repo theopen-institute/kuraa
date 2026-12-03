@@ -6,7 +6,7 @@
 > more `CoreHost`), [0206](0206-credentials-and-the-version-timing.md) (credentials are the person's) and
 > [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
 
-**Status: accepted; step 1 being built.** The owner, on the review: *"Let's start with the contract additions
+**Status: accepted; step 1 built.** The owner, on the review: *"Let's start with the contract additions
 first"*, then *"start with the decision record and step A"*.
 
 ## Why
@@ -52,8 +52,9 @@ Each is one general addition to a contract, made together with the move that use
     are the person's.
   - `close()` is called when the last host managing the person stops, or when the part is started again (below).
 - **Started again, not kept across hosts.** Several hosts in one process may manage the same person (a hub's open
-  workspaces). The part reaches the person's devices and libraries through one of them, the last started. When it
-  stops, the part is closed and started again through the one now last. That is what 0251's keeper did by hand.
+  workspaces). The part reaches the person's devices and libraries through one of them, the first to start. When that
+  one stops while others run, the part is closed and started again through another. 0251's keeper did this by hand,
+  and moved to each host as it started; the part moves only when it must.
 
 ### Where it runs (the core)
 
@@ -70,7 +71,9 @@ session's. The run contract's `ReferencesService` gains what the keeper read fro
 
 - **Devices' person part** keeps the links: `pdf-links.ts` and `pdf-marks.ts` move into `packages/devices`, unchanged
   but for what they reach (`PdfLinkWorld` made from the person context), and its routes are the Devices feature's:
-  `GET`/`DELETE pdf-links`, `POST pdf-links/send`, `link`, `copy`, `keep`, `GET pdf-links/match`.
+  `GET pdf-links`, `POST pdf-links/send`, `link`, `copy`, `keep`, `unlink`, `GET pdf-links/match` (a feature's
+  routes take what they are given in a body, so ending a link is a `POST`, not 0251's `DELETE` with its id in the
+  address).
 - **The links kept as before**: in a file of the person's beside their pairings (`devices/pdf-links.json`, through
   `devices.kept`). The core moves 0251's `pdf-links.json` there once, where the new one is not.
 - **The page unchanged**: `CoreHost.pdfLinks` stays, its calls made to the Devices feature's routes, until step 2

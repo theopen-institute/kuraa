@@ -63,9 +63,9 @@ export const RUN_API_VERSION = 2;
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
  * document found anywhere on it, and annotations on a reference library's PDFs (0251). 2: voices, a kind of their own,
- * and the core's `voices` service (0254).
+ * and the core's `voices` service (0254). 3: the `references` service's `library` and `marksOn` (0298).
  */
-export const RUN_API_MINOR = 2;
+export const RUN_API_MINOR = 3;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source, a device or a voice source: it names folders, files and
@@ -1296,6 +1296,14 @@ export interface ReferencesService {
   whyNone(): Promise<string>;
   /** Whether the person lets Kuraa change a library's notes as they edit them (Settings: theirs to switch on). */
   editsOn(l: OpenedLibrary): Promise<boolean>;
+  /**
+   * One library the person's key reaches, switched on or not, opened, its copy made first where it never was (and
+   * brought up to date in the background where it is old); null where the key does not reach it, or there is none.
+   * `info.write` says whether the key may change it. @since 2.3
+   */
+  library(source: string, library: string): Promise<OpenedLibrary | null>;
+  /** Whether the person lets their devices' marks be written to a library (0251; Settings: theirs to switch on). @since 2.3 */
+  marksOn(l: OpenedLibrary): Promise<boolean>;
   /**
    * Be told, as it happens, that one of the person's libraries changed, where a source can tell (ReferenceSource.watch,
    * with their key, watched again as their keys change); else nothing is said. Returns how to stop.

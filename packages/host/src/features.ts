@@ -151,6 +151,7 @@ export const FeatureShape = z.looseObject({
   requires: z.array(z.string(requiresIs).regex(FEATURE_ID, requiresIs), requiresIs).optional(),
   workspaceFormat: z.array(z.string(formatIs).regex(FORMAT_NAME, formatIs), formatIs).optional(),
   uses: z.array(z.string(usesIs).regex(SERVICE_NAME, usesIs), usesIs).optional(),
+  person: fn(': its part for the person (person) is a function of their context.').optional(),
   services: z.record(z.string(servicesAre).regex(SERVICE_NAME, servicesAre), z.custom<object>((v) => !!v && typeof v === 'object', servicesAre), servicesAre).optional(),
 }, notFeature).superRefine((f, ctx) => {
   // A service it provides is named under its own id (0196 §5), as its extension points are.

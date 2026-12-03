@@ -13,6 +13,7 @@ import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 import { personDevices, titleOf, workspaceOrigin } from './devices.js';
 import { HttpError } from './errors.js';
+import { notAWorkspace } from './references-service.js';
 
 const devicesOf = (host: Host) => personDevices((m) => host.log(m), () => host.shown);
 
@@ -78,5 +79,19 @@ export function devicesService(host: Host): DevicesService {
     },
     workspace: () => workspaceOrigin(host),
     kept: (name, o) => keptFile(host, name, !!o?.workspace),
+  };
+}
+
+/** The service as a feature's person part has it (0298, step 1): the person's devices, nothing of a workspace's. */
+export function personDevicesService(host: Host): DevicesService {
+  const s = devicesService(host);
+  return {
+    ...s,
+    rendered: () => Promise.reject(notAWorkspace('A document rendered')),
+    workspace: () => Promise.reject(notAWorkspace('Where a PDF came from')),
+    kept: (name, o) => {
+      if (o?.workspace) throw notAWorkspace('A file kept for one workspace');
+      return s.kept(name);
+    },
   };
 }

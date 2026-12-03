@@ -5,6 +5,11 @@
 > [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md) (reMarkable) as they are, each given a
 > little more.
 
+> **Since [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md):** the links and their keeper are the
+> Devices feature's part for the person (`packages/devices/src/pdf-links.ts`, `pdf-marks.ts`, `pdf-link-part.ts`), no
+> longer the core's; their routes `/api/features/devices/pdf-links…`, not `/api/pdf-links`; their file
+> `devices/pdf-links.json` beside the person's pairings, moved there once. What they do is as below.
+
 **Status: built, steps 1 to 4** (the contracts and the components; the link and its keeper; what is seen; ink: see
 *Step 1, as built* and *Steps 2 to 4, as built*); step 5 tried on the owner's library, reading only (*Step 5, as
 tried*), writing to it from their tablet theirs to try. After a spike run

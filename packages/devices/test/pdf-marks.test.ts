@@ -9,8 +9,8 @@ import type { ShownGlyphPage } from '@kuraa/kernel';
 import type { DeviceHighlight, DeviceInk } from '@kuraa/run-kit';
 import { highlightAsDrawn, inkAsDrawn } from '../src/pdf-marks.js';
 
-const pdf = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));
-const marks = JSON.parse(readFileSync(new URL('./fixtures/field-note-marks.json', import.meta.url), 'utf8')) as (DeviceHighlight | DeviceInk)[];
+const pdf = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));
+const marks = JSON.parse(readFileSync(new URL('../../host/test/fixtures/field-note-marks.json', import.meta.url), 'utf8')) as (DeviceHighlight | DeviceInk)[];
 const highlight = (text: string) => marks.find((m): m is DeviceHighlight => m.kind === 'highlight' && m.text.startsWith(text))!;
 const inks = marks.filter((m): m is DeviceInk => m.kind === 'ink');
 

@@ -10,9 +10,9 @@ import { pdfFile } from '@kuraa/format-pdf';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, PdfAnnotation, PdfAnnotationWrite, PdfAnnotationWritten, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
 import { markUrn, PdfLinks, type PdfLinkWorld } from '../src/pdf-links.js';
 
-const PDF = new Uint8Array(readFileSync(new URL('./fixtures/field-note.pdf', import.meta.url)));
+const PDF = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));
 const MD5 = createHash('md5').update(PDF).digest('hex');
-const MARKS = JSON.parse(readFileSync(new URL('./fixtures/field-note-marks.json', import.meta.url), 'utf8')) as (DeviceHighlight | DeviceInk)[];
+const MARKS = JSON.parse(readFileSync(new URL('../../host/test/fixtures/field-note-marks.json', import.meta.url), 'utf8')) as (DeviceHighlight | DeviceInk)[];
 const PAGE_ID = MARKS[0]!.id.split(':')[0]!;
 const ITEM = 'http://zotero.org/users/4242/items/ITEM0001';
 

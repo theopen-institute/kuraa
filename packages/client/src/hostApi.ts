@@ -189,20 +189,20 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
-  /** The person's PDF links (0251): every link, as it stands. */
-  pdfLinks() { return this.json<{ links: PdfLinkView[] }>('/api/pdf-links'); }
+  /** The person's PDF links (0251), the Devices feature's since 0298 (its part for the person): every link, as it stands. */
+  pdfLinks() { return this.json<{ links: PdfLinkView[] }>(`${DEVICES}/pdf-links`); }
   /** A library's PDF sent to a device as it is, and linked. */
-  sendPdfLink(t: PdfLinkTarget) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/send', { method: 'POST', body: JSON.stringify(t) }); }
+  sendPdfLink(t: PdfLinkTarget) { return this.json<{ link: PdfLinkView }>(`${DEVICES}/pdf-links/send`, { method: 'POST', body: JSON.stringify({ body: t }) }); }
   /** A PDF on a device linked to a library's file (the same file). */
-  linkPdf(t: PdfLinkTarget & { document: string }) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/link', { method: 'POST', body: JSON.stringify(t) }); }
+  linkPdf(t: PdfLinkTarget & { document: string }) { return this.json<{ link: PdfLinkView }>(`${DEVICES}/pdf-links/link`, { method: 'POST', body: JSON.stringify({ body: t }) }); }
   /** What is marked on a PDF on a device written to the library once. */
-  copyPdfMarks(t: PdfLinkTarget & { document: string }) { return this.json<{ written: number; notWritten: string[] }>('/api/pdf-links/copy', { method: 'POST', body: JSON.stringify(t) }); }
+  copyPdfMarks(t: PdfLinkTarget & { document: string }) { return this.json<{ written: number; notWritten: string[] }>(`${DEVICES}/pdf-links/copy`, { method: 'POST', body: JSON.stringify({ body: t }) }); }
   /** The library's file a PDF on a device is, by its bytes. */
-  matchPdf(device: string, document: string) { return this.json<{ match: PdfLinkMatch | null }>(`/api/pdf-links/match?device=${encodeURIComponent(device)}&document=${encodeURIComponent(document)}`); }
+  matchPdf(device: string, document: string) { return this.json<{ match: PdfLinkMatch | null }>(`${DEVICES}/pdf-links/match?device=${encodeURIComponent(device)}&document=${encodeURIComponent(document)}`); }
   /** A link kept in step now. */
-  keepPdfLink(id: string) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/keep', { method: 'POST', body: JSON.stringify({ id }) }); }
+  keepPdfLink(id: string) { return this.json<{ link: PdfLinkView }>(`${DEVICES}/pdf-links/keep`, { method: 'POST', body: JSON.stringify({ body: { id } }) }); }
   /** A link ended. */
-  unlinkPdf(id: string) { return this.json<{ ok: boolean }>(`/api/pdf-links?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  unlinkPdf(id: string) { return this.json<{ ok: boolean }>(`${DEVICES}/pdf-links/unlink`, { method: 'POST', body: JSON.stringify({ body: { id } }) }); }
   /** Devices (0181): whose account each reaches here (never the pairing), and what each can be sent. */
   pairedDevices() { return this.json<PairedDevicesInfo>('/api/devices'); }
   pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }

@@ -391,7 +391,7 @@ export class Host {
   /** Documents linked to notes in a reference library kept in step (0177), while the host manages its person. */
   /** Paired devices listened to for their changes (0181: a tablet synced), while the host manages its person. */
   private deviceWatch: (() => void) | undefined;
-  private pdfLinksStop: (() => void) | undefined;
+  private leavePersonParts: (() => Promise<void>) | undefined;
 
   constructor(readonly options: HostOptions) {
     this.dir = resolve(options.dir);
@@ -602,10 +602,10 @@ export class Host {
       const { watchDevices } = await import('./devices.js');
       this.deviceWatch = watchDevices(this);
     }
-    if (this.options.managePerson && this.devices.size && this.referenceSources.size) {
-      // The person's PDFs on their devices linked to their libraries' (0251): their marks written there while it runs.
-      const { startPdfLinks } = await import('./pdf-link-host.js');
-      this.pdfLinksStop = startPdfLinks(this);
+    if (this.options.managePerson) {
+      // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs.
+      const { joinPersonParts } = await import('./person-parts.js');
+      this.leavePersonParts = await joinPersonParts(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
@@ -633,7 +633,7 @@ export class Host {
     await this.formatServices?.close();
     clearInterval(this.gitPoll);
     this.deviceWatch?.();
-    this.pdfLinksStop?.();
+    await this.leavePersonParts?.().catch((e: Error) => this.log(`the parts of features that are yours did not close cleanly: ${e.message}`));
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).

@@ -40,6 +40,10 @@ declare module 'hyperswarm' {
     leavePeer(publicKey: Buffer): void;
     flush(): Promise<void>;
     destroy(): Promise<void>;
+    /** Its connections closed, its discovery and the DHT node suspended: an app going to the background. */
+    suspend(): Promise<void>;
+    /** The DHT node and discovery again, and connecting to peers. */
+    resume(): Promise<void>;
     on(event: 'connection', fn: (conn: SwarmConnection, info: PeerInfo) => void): this;
   }
 }

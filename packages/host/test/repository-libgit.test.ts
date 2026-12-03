@@ -36,6 +36,9 @@ function history(): string {
   run('init', '-q', '-b', 'main');
   run('config', 'user.name', 'Ada');
   run('config', 'user.email', 'ada@example.org');
+  // No maintenance started by a commit (detached, since git 2.5x): it changes .git/objects while twins copies it.
+  run('config', 'maintenance.auto', 'false');
+  run('config', 'gc.auto', '0');
   writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe tide was out.\n');
   mkdirSync(join(dir, 'chapter one'));
   writeFileSync(join(dir, 'chapter one', 'scene.md'), 'A scene.\n');

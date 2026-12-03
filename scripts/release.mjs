@@ -44,8 +44,10 @@ import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const APP = 'apps/tauri/package.json';
-// What a release waits for on GitHub (release.yml starts once Check passes on the release commit).
-const WORKFLOWS = ['Check', 'Tauri', 'Browsers'];
+// What a release waits for on GitHub (release.yml starts once Check passes on the release commit): CI's workflows, by
+// the file each is (a run's path), so that their names on GitHub ("CI: Check") can change; said by their short names.
+const CI = { Check: 'check.yml', Tauri: 'tauri.yml', Browsers: 'browsers.yml' };
+const WORKFLOWS = Object.keys(CI);
 
 const run = (args, opts = {}) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', ...opts }).trim();
 const git = (...args) => run(args);
@@ -186,7 +188,7 @@ function problems(runs, s) {
   const out = [];
   for (const name of WORKFLOWS) {
     // The latest run of each (a re-run is a later attempt of the same run).
-    const r = runs.filter((x) => x.name === name && x.head_sha === s).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    const r = runs.filter((x) => x.path === `.github/workflows/${CI[name]}` && x.head_sha === s).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!r) out.push(`${name} has not run on it (push it, and wait for its workflows)`);
     else if (r.status !== 'completed') out.push(`${name} is still running on it (${r.html_url})`);
     else if (r.conclusion !== 'success') out.push(`${name} ${r.conclusion === 'failure' ? 'failed' : `ended ${r.conclusion}`} on it (${r.html_url}): fix it, or re-run it if it was flaky`);

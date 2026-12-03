@@ -6,7 +6,7 @@
 # of Check: pnpm release releases only a commit it passed on (0228), while the
 # Release workflow itself waits for Check alone. The desktop app's tests run in
 # the Tauri workflow; the dev tests are not run here.
-name: Browsers
+name: "CI: Browsers"
 
 on:
   push:

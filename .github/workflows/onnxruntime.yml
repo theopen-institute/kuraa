@@ -11,7 +11,7 @@
 # Run by hand when onnxruntime-node's version changes (with sources.json's onnxruntime). The release
 # is published once: the repository's releases are immutable (0136). It is a pre-release, never the
 # latest: servers and the apps ask GitHub for the latest release to update from.
-name: ONNX Runtime
+name: "Dependency: ONNX Runtime"
 
 on:
   workflow_dispatch:

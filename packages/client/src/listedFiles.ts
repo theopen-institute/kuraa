@@ -4,6 +4,7 @@
 import { computed, shallowRef, watchEffect, type Ref } from 'vue';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { S } from './strings.js';
+import { untitledName } from './filenames.js';
 
 export interface ListedFilesContext {
   /** The host's list. */
@@ -44,8 +45,8 @@ export function useListedFiles(ctx: ListedFilesContext) {
 
   /** A file of the list, as shown (with its live title), by path. */
   const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
-  /** What a file is called: its title, or its filename. */
-  const nameOf = (p: string) => fileAt(p)?.title || p.slice(p.lastIndexOf('/') + 1);
+  /** What a file is called: its title; else when it was made, where its name says so (0266); else its filename. */
+  const nameOf = (p: string) => fileAt(p)?.title || untitledName(p) || p.slice(p.lastIndexOf('/') + 1);
   /** What the open file is called: its title, or its filename. */
   const fileName = computed(() => (path.value ? nameOf(path.value) : null));
 

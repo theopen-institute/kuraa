@@ -11,7 +11,7 @@ import type { FeatureMenuItem } from '@kuraa/feature-kit/client';
 import type { HostApi, TreeFile } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { fileTypeChoices } from './tree.js';
-import { pathForTitle, slugify } from './filenames.js';
+import { createdStamp, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
 import NewFileDialog from './NewFileDialog.vue';
 import RenameDialog from './RenameDialog.vue';
@@ -94,8 +94,11 @@ const typeChoices = computed(() => fileTypeChoices(props.registry));
 const typeOf = (p: string) => props.registry.resolve(p)?.id ?? null;
 /** The kind of document New file makes. */
 const NEW_TYPE = 'pandoc-markdown';
-/** A name New file gives (`untitled-` and five letters or digits, a number added if taken), whatever the extension. */
-const madeName = new RegExp(`^${slugify(S.tree.untitledName)}-[a-z0-9]{5}(?:-\\d+)?\\.[^./]+$`);
+/**
+ * A name New file gives (`untitled-`, the moment it was made since 0266, and five letters or digits, a number added if
+ * taken), whatever the extension.
+ */
+const madeName = new RegExp(`^${slugify(S.tree.untitledName)}-(?:\\d{8}t\\d{4}z-)?[a-z0-9]{5}(?:-\\d+)?\\.[^./]+$`);
 const named = (p: string) => madeName.test(p.slice(p.lastIndexOf('/') + 1));
 /** The document open, while it has a name New file gave it: its title as last seen, and the workspace it is in. */
 let open: { path: string; title: string | null; api: HostApi } | null = null;
@@ -122,14 +125,15 @@ const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)),
  * unasked: a folder's own New file is for that). Named `untitled-` and a few
  * letters no file had before, never plain `untitled.md` again and again: a name
  * given back to a new file could meet the session another device still has of
- * the file that had it last.
+ * the file that had it last. The moment it is made is in the name too (0266):
+ * the title's placeholder and the sidebar show it until there is a title.
  */
 async function create(folder = ''): Promise<string | null> {
   folder = folder.replace(/\/+$/, '');
   const dir = folder ? `${folder}/` : '';
   const type = typeChoices.value.find((t) => t.id === NEW_TYPE) ?? typeChoices.value.find((t) => t.titled) ?? typeChoices.value[0];
   if (!type) return null;
-  const path = pathForTitle(`${S.tree.untitledName} ${freshLetters()}`, type.extension, dir, paths.value);
+  const path = pathForTitle(`${S.tree.untitledName} ${createdStamp(new Date())} ${freshLetters()}`, type.extension, dir, paths.value);
   emit('reveal', path);
   emit('created', path);
   // Nothing written yet (0097): opened as a draft, its file made when there is first something in it.

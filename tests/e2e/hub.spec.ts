@@ -54,7 +54,7 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
     await page.keyboard.type('Day one');
     await expect(page.locator('[data-testid^="file:untitled-"]')).toContainText('Day one');
-    expect(readdirSync(join(root, 'field-notes')).some((f) => /^untitled-[a-z0-9]{5}\.md$/.test(f))).toBe(true);
+    expect(readdirSync(join(root, 'field-notes')).some((f) => /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}\.md$/.test(f))).toBe(true);
 
     // Another, joined from Bo's link.
     await page.getByTestId('workspace-switcher').click();

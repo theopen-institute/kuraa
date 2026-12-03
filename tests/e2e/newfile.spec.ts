@@ -106,7 +106,7 @@ test('New file makes an untitled document at once: its title is typed in the pag
   expect(withoutId(readFileSync(join(E2E.dir, `tides-${stamp}.md`), 'utf8'))).toBe(`---\ntitle: "Tides again ${stamp}"\n---\n\nBody.\n`);
 });
 
-test('a new document without a title is called by when it was made, in the page and the sidebar, above the titled ones (0266)', async ({ page }) => {
+test('a new document without a title is called by when it was made, in the page and the sidebar, above the titled ones (0270)', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const title = page.getByTestId('editor').locator('h1.doc-title');

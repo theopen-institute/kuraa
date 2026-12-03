@@ -3,7 +3,7 @@ import type { NavigationFile as TreeFile } from '@kuraa/feature-kit/client';
 import { createdAt, createdStamp, spokenDate } from '@kuraa/kernel';
 import { buildTree, choose, nudgeName, placeName, shownName, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
-describe('documents without a title (0266)', () => {
+describe('documents without a title (0270)', () => {
   const doc = (path: string, title: string | null = null): TreeFile => ({ path, type: 'pandoc-markdown', title });
   const names = (files: TreeFile[]) => buildTree(files).children.map((c) => c.file?.path);
 
@@ -21,7 +21,7 @@ describe('documents without a title (0266)', () => {
   });
 });
 
-describe('when a new document was made, in its name (0266)', () => {
+describe('when a new document was made, in its name (0270)', () => {
   it('is stamped in UTC to the minute and read back', () => {
     const at = new Date(Date.UTC(2026, 5, 23, 16, 23, 45));
     expect(createdStamp(at)).toBe('20260623t1623z');

@@ -95,7 +95,7 @@ const typeOf = (p: string) => props.registry.resolve(p)?.id ?? null;
 /** The kind of document New file makes. */
 const NEW_TYPE = 'pandoc-markdown';
 /**
- * A name New file gives (`untitled-`, the moment it was made since 0266, and five letters or digits, a number added if
+ * A name New file gives (`untitled-`, the moment it was made since 0270, and five letters or digits, a number added if
  * taken), whatever the extension.
  */
 const madeName = new RegExp(`^${slugify(S.tree.untitledName)}-(?:\\d{8}t\\d{4}z-)?[a-z0-9]{5}(?:-\\d+)?\\.[^./]+$`);
@@ -125,7 +125,7 @@ const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)),
  * unasked: a folder's own New file is for that). Named `untitled-` and a few
  * letters no file had before, never plain `untitled.md` again and again: a name
  * given back to a new file could meet the session another device still has of
- * the file that had it last. The moment it is made is in the name too (0266):
+ * the file that had it last. The moment it is made is in the name too (0270):
  * the title's placeholder and the sidebar show it until there is a title.
  */
 async function create(folder = ''): Promise<string | null> {

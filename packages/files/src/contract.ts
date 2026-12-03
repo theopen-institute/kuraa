@@ -23,13 +23,13 @@ const untitled = (f: { title?: string | null }) => f.title === null || f.title =
 
 /**
  * What the sidebar shows for a file: a document's title; for one without a title yet, when it was made, where its
- * name says so (0266: one New file made), else its filename; and a file that is not a document, its filename.
+ * name says so (0270: one New file made), else its filename; and a file that is not a document, its filename.
  */
 export const shownName = (f: { path: string; title?: string | null }): string =>
   f.title || (untitled(f) && untitledName(f.path)) || nameOf(f.path);
 
 /**
- * Files in the order people read them: documents without a title first (0266), the newest made first; then by title
+ * Files in the order people read them: documents without a title first (0270), the newest made first; then by title
  * (or filename), numbers in order, ignoring case; then by path.
  */
 export const byShownName = (a: { path: string; title?: string | null }, b: { path: string; title?: string | null }): number => {

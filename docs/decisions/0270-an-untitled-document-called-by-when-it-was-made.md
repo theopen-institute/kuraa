@@ -1,4 +1,4 @@
-# 0266 · An untitled document, called by when it was made
+# 0270 · An untitled document, called by when it was made
 
 **Status: built.** Revises [0097](0097-starting-to-write.md)'s new document: what its title says while it is empty,
 and how the sidebar shows and orders documents with no title.

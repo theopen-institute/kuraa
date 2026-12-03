@@ -45,7 +45,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
 
   /** A file of the list, as shown (with its live title), by path. */
   const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
-  /** What a file is called: its title; else when it was made, where its name says so (0266); else its filename. */
+  /** What a file is called: its title; else when it was made, where its name says so (0270); else its filename. */
   const nameOf = (p: string) => fileAt(p)?.title || untitledName(p) || p.slice(p.lastIndexOf('/') + 1);
   /** What the open file is called: its title, or its filename. */
   const fileName = computed(() => (path.value ? nameOf(path.value) : null));

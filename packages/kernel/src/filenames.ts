@@ -85,7 +85,7 @@ export function folderName(title: string, taken: Iterable<string> = []): string 
 }
 
 /**
- * When a new document was made, in the name New file gives it until it has a title (0266):
+ * When a new document was made, in the name New file gives it until it has a title (0270):
  * `untitled-20261203t1623z-ab12c.md`, the moment in UTC, to the minute (ISO 8601's basic form, lowercase, as
  * filenames are). Read back on every device the file reaches, and gone with the name once the title names the file.
  */
@@ -96,7 +96,7 @@ export function createdStamp(at: Date): string {
 
 const STAMPED = /^untitled-(\d{4})(\d{2})(\d{2})t(\d{2})(\d{2})z-[a-z0-9]{5}(?:-\d+)?\.[^./]+$/;
 
-/** When a document was made, if its name is one New file gave it with the moment in it (0266); else null. */
+/** When a document was made, if its name is one New file gave it with the moment in it (0270); else null. */
 export function createdAt(path: string): Date | null {
   const m = STAMPED.exec(path.slice(path.lastIndexOf('/') + 1));
   if (!m) return null;
@@ -118,7 +118,7 @@ export function spokenDate(at: Date): string {
   return `${parts.weekday}, ${parts.month} ${day}${SUFFIX[ORDINAL.select(day)] ?? 'th'}, ${at.getFullYear()}, ${time}`;
 }
 
-/** What a document without a title is called until it has one (0266): when it was made, where its name says so. */
+/** What a document without a title is called until it has one (0270): when it was made, where its name says so. */
 export const untitledName = (path: string): string | null => {
   const at = createdAt(path);
   return at ? spokenDate(at) : null;

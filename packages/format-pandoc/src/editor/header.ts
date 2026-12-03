@@ -104,7 +104,7 @@ export function headerSpec(extra: HeaderField[] = []): HeaderSpec {
 /** What the title is called: its placeholder too, where the document's name says nothing of when it was made. */
 const TITLE_NAME = 'Title';
 /**
- * What the title says while empty: when the document was made, for one New file made (0266: its name says so, until
+ * What the title says while empty: when the document was made, for one New file made (0270: its name says so, until
  * the title names it); else 'Title'.
  */
 const placeholderFor = (path: string | undefined) => (path && untitledName(path)) || TITLE_NAME;

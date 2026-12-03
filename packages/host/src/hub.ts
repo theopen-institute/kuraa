@@ -29,7 +29,7 @@
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
 import { publishedPage, type PublishedPage } from './publications.js';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, open as openFile, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';

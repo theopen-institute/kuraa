@@ -4,7 +4,7 @@
 // all (a temporary file, linked into place), so two hosts starting at once agree
 // on one key, and a file that cannot be read is never replaced: a key lost that
 // way would be a device or a computer no one recognises.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { chmod, link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';

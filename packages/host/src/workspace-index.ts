@@ -4,7 +4,7 @@
 // room, its text there did; it is parsed by its own type, so any format with headings and links is indexed. What the
 // Links feature's Linked from asked of every document, and what blocks that read the workspace (§8) will build on.
 // Kept in this process's memory, never in the workspace.
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
 import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath, type DocumentType } from '@kuraa/kernel';
@@ -51,7 +51,7 @@ export class WorkspaceIndex {
     if (!type?.title || this.host.belongsTo(path) !== null) return null;
     const live = await this.host.liveTextOf(path);
     let stamp: string;
-    if (live !== undefined) stamp = `room:${createHash('sha1').update(live).digest('hex')}`;
+    if (live !== undefined) stamp = `room:${hashing('sha1').update(live).digest('hex')}`;
     else {
       const st = await stat(this.host.resolvePath(path)).catch(() => null);
       if (!st?.isFile()) return null;

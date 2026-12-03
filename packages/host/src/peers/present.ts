@@ -4,7 +4,7 @@
 // (its parents, as any), and signed there: the seat asks, with what each key would sign; the page signs with the
 // key it holds once the person has used their passkey; the seat goes on with that key and its signature, checked.
 // Nothing here can sign with them.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 
 /** Signs with keys held elsewhere: whose (their public keys), and asked for each signature. */

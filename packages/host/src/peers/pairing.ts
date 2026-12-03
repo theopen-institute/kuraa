@@ -17,7 +17,7 @@
 // itself (the record never leaves it), and each computer that connects is a client
 // logging in. A try is spent when the server answers a login, since the client can
 // tell from that answer alone whether its words were right.
-import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { hkdf, keyedHashing, openWith, randomBytes, sameSecret, sealWith } from '../crypto.js';
 import * as opaque from '@serenity-kit/opaque';
 import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
@@ -73,31 +73,21 @@ const passwordOf = (code: PairCode) => `${PAIR_PROTOCOL}\0${code.nameplate}\0${c
 /** The keys the exchange's session key gives: one for the line, one for saying it arrived. */
 function keysOf(sessionKey: string) {
   const ikm = Buffer.from(sessionKey, 'base64url');
-  const key = (info: string) => Buffer.from(hkdfSync('sha256', ikm, Buffer.alloc(0), `${PAIR_PROTOCOL} ${info}`, 32));
+  const key = (info: string) => hkdf('sha256', ikm, Buffer.alloc(0), `${PAIR_PROTOCOL} ${info}`, 32);
   return { box: key('line'), got: key('got') };
 }
 
 function seal(key: Buffer, kind: PairKind, line: string): { nonce: string; box: string } {
   const nonce = randomBytes(12);
-  const cipher = createCipheriv('chacha20-poly1305', key, nonce, { authTagLength: 16 });
-  cipher.setAAD(Buffer.from(`${PAIR_PROTOCOL}\0${kind}`));
-  const box = Buffer.concat([cipher.update(line, 'utf8'), cipher.final(), cipher.getAuthTag()]);
+  const box = sealWith('chacha20-poly1305', key, nonce, line, Buffer.from(`${PAIR_PROTOCOL}\0${kind}`));
   return { nonce: nonce.toString('base64url'), box: box.toString('base64url') };
 }
 
 function open(key: Buffer, kind: PairKind, nonce: string, box: string): string | null {
-  try {
-    const bytes = Buffer.from(box, 'base64url');
-    const decipher = createDecipheriv('chacha20-poly1305', key, Buffer.from(nonce, 'base64url'), { authTagLength: 16 });
-    decipher.setAAD(Buffer.from(`${PAIR_PROTOCOL}\0${kind}`));
-    decipher.setAuthTag(bytes.subarray(bytes.length - 16));
-    return Buffer.concat([decipher.update(bytes.subarray(0, bytes.length - 16)), decipher.final()]).toString('utf8');
-  } catch {
-    return null;
-  }
+  return openWith('chacha20-poly1305', key, Buffer.from(nonce, 'base64url'), Buffer.from(box, 'base64url'), Buffer.from(`${PAIR_PROTOCOL}\0${kind}`))?.toString('utf8') ?? null;
 }
 
-const gotMac = (key: Buffer) => createHmac('sha256', key).update(`${PAIR_PROTOCOL}\0got`).digest();
+const gotMac = (key: Buffer) => keyedHashing('sha256', key).update(`${PAIR_PROTOCOL}\0got`).digest();
 
 /** The messages of an exchange, each one JSON on the pairing channel. */
 type Message =
@@ -195,7 +185,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
           } else if (m?.t === 'got' && keys && typeof m.mac === 'string') {
             const mac = Buffer.from(m.mac, 'base64url');
             const want = gotMac(keys.got);
-            if (mac.length === want.length && timingSafeEqual(mac, want)) void end('paired');
+            if (mac.length === want.length && sameSecret(mac, want)) void end('paired');
             else conn.destroy();
           } else conn.destroy();
         } catch {

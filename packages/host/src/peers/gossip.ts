@@ -3,7 +3,7 @@
 // name (ops), and is sent them; records taken here are judged (records.ts) and passed on to the others with a new
 // hello once the members changed. A link's asks are answered a few at once, then put together. Part of a workspace's
 // node (node.ts), which it reaches through GossipContext.
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
@@ -13,7 +13,7 @@ import { recordKey, shortKey, type MemberRecord } from './records.js';
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
 export function digestOf(records: MemberRecord[]): string {
-  return createHash('sha256').update([...new Set(records.map(recordKey))].sort().join('\n')).digest('hex');
+  return hashing('sha256').update([...new Set(records.map(recordKey))].sort().join('\n')).digest('hex');
 }
 
 /** The most records taken from one message, and the most said to be held in a want (0071): a member cannot make every device do unbounded work. */

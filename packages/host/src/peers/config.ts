@@ -7,7 +7,7 @@
 // - The devices git fetches from: remotes whose URL is `kuraa://<device key>`; devices removed before (0072),
 //   `kuraa.removed`; links revoked or used, `kuraa.revokedlinks`. Identity makes these what the records say.
 // - The link this device joined by: .git/kuraa/joined-link.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';

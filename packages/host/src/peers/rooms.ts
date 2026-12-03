@@ -46,7 +46,7 @@
 // on may change the document, and passed on only where this device's would.
 // Who edited is credited as the devices' records say, not as a message says;
 // and a device sets where people are (awareness) only for those it brought.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
 import { covers, type PresenceUser } from '@kuraa/session/server';

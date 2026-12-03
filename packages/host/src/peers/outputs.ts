@@ -30,7 +30,7 @@
 // live layer) until a commit of its holds it, and runs under way only until
 // they finish or the device goes. Git stays what every device ends up with:
 // for a device that was not connected, or did not have the document open.
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { ChunkOutput, ChunkRef, RunRecord } from '@kuraa/session/server';
@@ -260,7 +260,7 @@ export class SharedOutputs {
     const outputs = run.outputs.map((o, index): ChunkOutput | StoredImage => {
       if (o.type !== 'image') return o;
       const data = Buffer.from(o.data, 'base64');
-      const sha = createHash('sha256').update(data).digest('hex');
+      const sha = hashing('sha256').update(data).digest('hex');
       plots.push({ sha, size: data.length, index });
       return { ...o, data: '', blob: sha };
     });
@@ -380,7 +380,7 @@ export class SharedOutputs {
     const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && ID.test(x)).slice(0, MAX_HIDDEN) : []);
     if (meta.op === 'run') {
       const plots = new Map<string, Buffer>();
-      for (const b of data) if (Buffer.isBuffer(b)) plots.set(createHash('sha256').update(b).digest('hex'), b);
+      for (const b of data) if (Buffer.isBuffer(b)) plots.set(hashing('sha256').update(b).digest('hex'), b);
       const run = readRun(meta.run, new Map([...plots.keys()].map((k) => [k, k])), LIVE_STATES);
       if (!run) return;
       if (PENDING.has(run.state)) {
@@ -753,7 +753,7 @@ export function liveRun(run: RunRecord): OutputsFrame | null {
   const outputs = PENDING.has(run.state) || run.state === 'cancelled' ? [] : run.outputs.map((o): ChunkOutput | StoredImage => {
     if (o.type !== 'image') return o;
     const b = Buffer.from(o.data, 'base64');
-    const sha = createHash('sha256').update(b).digest('hex');
+    const sha = hashing('sha256').update(b).digest('hex');
     if (!seen.has(sha)) {
       seen.add(sha);
       data.push(b);
@@ -780,11 +780,11 @@ export async function outputRefs(git: Repository): Promise<Record<string, string
   return refs;
 }
 
-const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
+const sha1 = (s: string) => hashing('sha1').update(s).digest('hex');
 
 /** The id git gives a blob of these bytes (sha1, or sha256 in a repository that uses it: by the length of its ids). */
 function blobId(bytes: Buffer, length: number): string {
-  return createHash(length === 64 ? 'sha256' : 'sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  return hashing(length === 64 ? 'sha256' : 'sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
 
 /** Keep a set of ids to the newest MAX_HIDDEN (a set keeps the order they were added in). */

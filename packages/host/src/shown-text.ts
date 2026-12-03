@@ -7,7 +7,7 @@
 // a rename, or a branch switched back; which content a path holds is remembered by its size and time, so a file
 // unchanged is not even hashed again. A file that could not be read is remembered as such (in memory alone where
 // it took too long: tried again another time).
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { constants } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -72,7 +72,7 @@ export class ShownTexts {
       if (known && known.size === st.size && known.mtimeMs === st.mtimeMs && known.ino === st.ino) key = known.key;
       else {
         bytes = await fh.readFile();
-        key = `${type.id}-${type.version}-${createHash('sha256').update(bytes).digest('hex').slice(0, 40)}`;
+        key = `${type.id}-${type.version}-${hashing('sha256').update(bytes).digest('hex').slice(0, 40)}`;
         this.contentOf.set(path, { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, key });
       }
       if (this.slow.has(key)) return null;

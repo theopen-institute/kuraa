@@ -6,7 +6,7 @@ import { libgit, libgitError, libgitPath } from '@kuraa/git-native';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';

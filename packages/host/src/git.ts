@@ -1,6 +1,6 @@
 // Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { delimiter, join, resolve } from 'node:path';
@@ -188,7 +188,7 @@ export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.Proc
 /** A text's (or a file's bytes') git blob id, as `git hash-object` gives it. */
 export function blobId(text: string | Buffer): string {
   const bytes = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
-  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  return hashing('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
 
 export const NON_INTERACTIVE: Record<string, string> = {

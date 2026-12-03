@@ -31,10 +31,12 @@ days (not hours, so 11pm yesterday is *Yesterday* at 1am); a locale of Kuraa's o
 calendar plugin does what date-fns does, with a global plugin to register; date-fns is the most used, and imported a
 function at a time.
 
-**Drafts come first in a folder, above its folders too.** A document without a title stands before the folders, the
-newest made first (`arranged`, `@kuraa/files/contract`); then the folders, then the other files, as before. In a folder
-with an order of its own (0093), a draft the order does not name comes first too, not last; one it names (dragged
-there) stays where it was put. A book and the subdocuments follow the tree's order, as 0270 had them.
+**Drafts come first in a folder, above its folders too.** A draft (a document New file made, not yet titled: its name
+says when) stands before the folders, the newest made first (`arranged`, `@kuraa/files/contract`); then the folders,
+then the other files, as before. Other documents without a title (made before 0270, imported, or a section a book runs
+on untitled between its chapters) keep 0270's place, first among the files: a book's untitled section moved to its
+start would change the book. In a folder with an order of its own (0093), a draft the order does not name comes first
+too, not last; one it names (dragged there) stays where it was put. A book and the subdocuments follow the tree's order, as 0270 had them.
 
 ## Left as it is
 

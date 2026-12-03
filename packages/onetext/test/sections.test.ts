@@ -25,7 +25,8 @@ const shown = (folder: string, orders: Record<string, string[]> = {}) =>
 describe('a folder as one text', () => {
   it('are its documents all through it, in the tree’s order: its own text first, folders with text by it, without by a heading', () => {
     expect(shown('novel')).toEqual(['The novel', '[notes]', 'Dunes', 'Part Two', 'Cliffs', 'Arrival', 'Boats']);
-    expect(shown('novel', { novel: ['b.md', 'part', 'a.md'] })).toEqual(['The novel', 'Boats', 'Part Two', 'Cliffs', 'Arrival', '[notes]', 'Dunes']);
+    // What the folder's order does not name comes first (0306: what is new in an arranged folder goes at the top).
+    expect(shown('novel', { novel: ['b.md', 'part', 'a.md'] })).toEqual(['The novel', '[notes]', 'Dunes', 'Boats', 'Part Two', 'Cliffs', 'Arrival']);
     // A folder with nothing to write in is not shown at all.
     expect(shown('novel')).not.toContain('[pictures]');
     expect(shown('novel/part')).toEqual(['Part Two', 'Cliffs']);

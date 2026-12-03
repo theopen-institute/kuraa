@@ -13,6 +13,8 @@ export const S = {
   stop: 'Stop reading',
   follow: 'Back to the reading',
   starting: 'Starting…',
+  /** The providers of the voices that name none of their own, as the voice list groups them. */
+  own: { system: 'System', browser: 'Browser' },
   quality: { premium: 'Premium', enhanced: 'Enhanced', default: '' } as Record<string, string>,
   noVoice: 'There is no voice to read with here.',
   /** The offer of a host's voices not yet fetched (Kokoro): what they are, and how much comes. */

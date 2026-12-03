@@ -369,3 +369,35 @@ export function hostSpeech(request: HostRequest): RenderedSpeech {
     },
   };
 }
+
+// ——— As the player lists them ———
+
+/** Voices of one provider, as the player lists them under its name. */
+export interface VoiceGroup {
+  /** The provider: a host source's label ('Kokoro', a cloud service), else the system's or the browser's. */
+  provider: string;
+  voices: Voice[];
+}
+
+const base = (language: string) => language.toLowerCase().split('-')[0]!;
+
+/**
+ * The voices grouped by provider, as the player's list shows them: the groups that speak the document's language
+ * first, else in the order their voices come (the host's first); within each, the language's voices first, then by
+ * language and name. `own` names the system's and the browser's, which carry no provider of their own.
+ */
+export function voiceGroups(voices: Voice[], language: string, own: { system: string; browser: string }): VoiceGroup[] {
+  const here = base(language);
+  const same = (v: Voice) => base(v.language) === here;
+  const groups = new Map<string, Voice[]>();
+  for (const v of voices) {
+    const provider = v.from ?? (v.id.startsWith('browser:') ? own.browser : own.system);
+    let g = groups.get(provider);
+    if (!g) groups.set(provider, (g = []));
+    g.push(v);
+  }
+  const order = (a: Voice, b: Voice) => Number(same(b)) - Number(same(a)) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name);
+  return [...groups]
+    .map(([provider, vs]) => ({ provider, voices: vs.sort(order) }))
+    .sort((a, b) => Number(b.voices.some(same)) - Number(a.voices.some(same)));
+}

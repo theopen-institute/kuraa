@@ -5,6 +5,7 @@ import { Schema, type Node as PMNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt } from '../src/text.js';
 import { pickVoice } from '../src/reader.js';
+import { voiceGroups } from '../src/voices.js';
 
 const schema = new Schema({
   nodes: {
@@ -130,5 +131,36 @@ describe('pickVoice', () => {
 
   it('keeps the voice chosen for the language before', () => {
     expect(pickVoice(voices, 'en-US', { en: 'a' })?.id).toBe('a');
+  });
+});
+
+describe('voiceGroups', () => {
+  const own = { system: 'System', browser: 'Browser' };
+  const v = (id: string, name: string, language: string, from?: string) => ({ id, name, language, quality: 'default' as const, ...(from ? { from } : {}) });
+  const voices = [
+    v('host:kokoro:af', 'Heart', 'en-US', 'Kokoro'),
+    v('host:acme:x', 'Xaver', 'de-DE', 'Acme Voices'),
+    v('host:kokoro:ff', 'Siwis', 'fr-FR', 'Kokoro'),
+    v('system:2', 'Zoe', 'en-US'),
+    v('system:1', 'Anna', 'de-DE'),
+    v('system:3', 'Daniel', 'en-GB'),
+  ];
+  const shown = (language: string) => voiceGroups(voices, language, own).map((g) => [g.provider, g.voices.map((x) => x.name)]);
+
+  it('lists each provider’s voices under it, the providers and voices of the document’s language first', () => {
+    expect(shown('en-US')).toEqual([
+      ['Kokoro', ['Heart', 'Siwis']],
+      ['System', ['Daniel', 'Zoe', 'Anna']],
+      ['Acme Voices', ['Xaver']],
+    ]);
+    expect(shown('de')).toEqual([
+      ['Acme Voices', ['Xaver']],
+      ['System', ['Anna', 'Daniel', 'Zoe']],
+      ['Kokoro', ['Heart', 'Siwis']],
+    ]);
+  });
+
+  it('names the browser’s voices as the browser’s', () => {
+    expect(voiceGroups([v('browser:x', 'Stand-in', 'en-US')], 'en', own).map((g) => g.provider)).toEqual(['Browser']);
   });
 });

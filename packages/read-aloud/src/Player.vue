@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { reader, type Shown } from './reader.js';
 import { SPEEDS } from './prefs.js';
+import { voiceGroups, type Voice } from './voices.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
@@ -12,13 +13,16 @@ const shown = ref<Shown>(reader.state());
 const stop = reader.onChange((s) => (shown.value = s));
 onBeforeUnmount(stop);
 
-/** The voices, those of the document's language first, each named with its quality. */
-const voices = computed(() => {
-  const base = reader.language().toLowerCase().split('-')[0]!;
-  const same = (l: string) => l.toLowerCase().split('-')[0] === base;
-  return [...shown.value.voices].sort((a, b) => Number(same(b.language)) - Number(same(a.language)) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name));
+/** The voices by provider, those of the document's language first; each named under its provider with its quality. */
+const groups = computed(() => voiceGroups(shown.value.voices, reader.language(), S.own));
+const voiceLabel = (v: Voice) => [v.name, S.quality[v.quality], v.language, v.sends && !v.sends.consented ? S.sendsTo(v.sends.to) : ''].filter(Boolean).join(' · ');
+/** The voice chosen, with its provider: a closed list shows only its option. */
+const chosenTitle = computed(() => {
+  const id = shown.value.voice?.id;
+  const g = groups.value.find((x) => x.voices.some((v) => v.id === id));
+  const v = g?.voices.find((x) => x.id === id);
+  return v && g ? `${v.name} · ${g.provider}` : S.voice;
 });
-const voiceLabel = (v: Shown['voices'][number]) => [v.name, v.from, S.quality[v.quality], v.language, v.sends && !v.sends.consented ? S.sendsTo(v.sends.to) : ''].filter(Boolean).join(' · ');
 /** The host's voices that could be fetched (Kokoro, not yet on this computer) and speak what is read, each offered. */
 const offers = computed(() => {
   const base = (l: string) => l.toLowerCase().split('-')[0]!;
@@ -79,10 +83,12 @@ function chooseSpeed(e: Event) {
         <option v-for="s in SPEEDS" :key="s" :value="s">{{ s }}×</option>
       </select>
     </label>
-    <label v-if="voices.length" class="ra-field">
+    <label v-if="groups.length" class="ra-field">
       <span class="ra-label">{{ S.voice }}</span>
-      <select :value="shown.voice?.id" class="ra-voice" data-testid="read-aloud-voice" @change="chooseVoice">
-        <option v-for="v in voices" :key="v.id" :value="v.id">{{ voiceLabel(v) }}</option>
+      <select :value="shown.voice?.id" :title="chosenTitle" class="ra-voice" data-testid="read-aloud-voice" @change="chooseVoice">
+        <optgroup v-for="g in groups" :key="g.provider" :label="g.provider" :data-testid="`read-aloud-voices:${g.provider}`">
+          <option v-for="v in g.voices" :key="v.id" :value="v.id">{{ voiceLabel(v) }}</option>
+        </optgroup>
       </select>
     </label>
     <template v-for="s in offers" :key="s.id">

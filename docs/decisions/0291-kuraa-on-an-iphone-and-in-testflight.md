@@ -80,6 +80,14 @@ has not been unlocked since it started, readable after, so the host can save and
 It is the class iOS gives an app's files by default; said here so it does not depend on that. A stricter class
 (*complete*) would leave the host unable to read its keys or write a save a few seconds after the phone locks.
 
+## The page at one address
+
+The app's host serves on the same port at each start (47213), not on any the system gives: the page keeps what it
+keeps (your name and colour, the workspace you had open) by its address, as any page does, and the app gives it none
+of these as the desktop app does (its bridge). At a new port each start the page was a new one, and asked your name
+again every time (the owner, 2026-12-03). Taken by another app (apps share the phone's loopback), it serves on any,
+and says so in its log.
+
 ## Nothing fetched to run (App Store rule 2.5.2)
 
 An app may not download code that changes what it does. On a phone the host fetches no renderer or voice

@@ -4,7 +4,9 @@
 //   1. the host for iOS (packages/host-bare/build.mjs --ios): the phone's hub and libgit2's thread as Bare bundles, and
 //      every native addon they load made a framework (bare-link);
 //   2. the page (apps/web's build);
-//   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon;
+//   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon, and render/: pandoc, Typst and
+//      its fonts (scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
+//      app may download no code to run;
 //   4. the Xcode project written (XcodeGen, a pinned release, its checksum checked), the app's Swift and privacy
 //      manifest (App/), BareKit (bare-kit-swift, a Swift package) and the addons' frameworks in it;
 //   5. built (xcodebuild), as asked:
@@ -85,6 +87,8 @@ const ios = join(ROOT, 'packages/host-bare/dist/ios');
 cpSync(join(ios, 'phone.bundle'), join(RES, 'host.bundle'));
 cpSync(join(ios, 'git-worker.bundle'), join(RES, 'git-worker.bundle'));
 cpSync(join(ROOT, 'apps/web/dist'), join(RES, 'web'), { recursive: true });
+// pandoc, Typst and its fonts, with their licences: render/pandoc/, render/typst/, render/typst-fonts/.
+run(execPath, [join(ROOT, 'scripts/fetch-render-tools.mjs'), '--into', join(RES, 'render')]);
 // Its icon (icon/make-ios-icon.py), in an asset catalog of one size, as iOS takes it now.
 const catalog = join(RES, 'Assets.xcassets');
 const icons = join(catalog, 'AppIcon.appiconset');
@@ -172,6 +176,9 @@ const project = [
   '        buildPhase: resources',
   `      - path: ${catalog}`,
   `      - path: ${join(RES, 'web')}`,
+  '        type: folder',
+  '        buildPhase: resources',
+  `      - path: ${join(RES, 'render')}`,
   '        type: folder',
   '        buildPhase: resources',
   '    dependencies:',

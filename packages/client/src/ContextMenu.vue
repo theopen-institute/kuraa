@@ -2,8 +2,9 @@
 // A menu at the pointer, for right-clicks (or by a row, from the keyboard; or
 // under a button): Reka UI's dropdown menu (0160), placed at a point and kept on
 // the screen, its items reached by the arrow keys, Home and End, or by typing
-// their first letters. Closed by choosing, pressing elsewhere, Escape, Tab, or
-// scrolling; not by focus going elsewhere on its own (a document's title taking it
+// their first letters. Closed by choosing, pressing elsewhere, Escape, Tab,
+// scrolling, or a drag starting (a long press held on, on a touch screen: the menu
+// it opened gives way to the drag, 0309); not by focus going elsewhere on its own (a document's title taking it
 // as it opens). Choosing, Escape or Tab gives focus back to what had it (the row it
 // was opened on), before what was chosen runs.
 import { computed, onBeforeUnmount, onMounted } from 'vue';
@@ -82,12 +83,14 @@ onMounted(() => {
   listening = requestAnimationFrame(() => window.addEventListener('scroll', close, true));
   window.addEventListener('blur', close);
   window.addEventListener('resize', close);
+  window.addEventListener('dragstart', close, true);
 });
 onBeforeUnmount(() => {
   cancelAnimationFrame(listening);
   window.removeEventListener('scroll', close, true);
   window.removeEventListener('blur', close);
   window.removeEventListener('resize', close);
+  window.removeEventListener('dragstart', close, true);
 });
 </script>
 

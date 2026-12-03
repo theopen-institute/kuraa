@@ -1,5 +1,5 @@
 // New files from the page (App.vue's): a new document at once, with no file until something is written in it (0097),
-// a blank one where nothing is open, the cursor in its text (0301); and files dropped on the file list or chosen by a
+// a blank one where nothing is open, the cursor in its text (0303); and files dropped on the file list or chosen by a
 // folder's Add files…, added as files of their own (0209, 0297).
 import { ref, useTemplateRef, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
@@ -37,7 +37,7 @@ export interface NewFilesContext {
 export function useNewFiles(ctx: NewFilesContext) {
   const { api, path, notice } = ctx;
 
-  /** A new document, to open with the cursor at the start of its text (0301). */
+  /** A new document, to open with the cursor at the start of its text (0303). */
   const textFocus = ref<string | null>(null);
   /** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
   const madeHere = ref(new Set<string>());
@@ -66,7 +66,7 @@ export function useNewFiles(ctx: NewFilesContext) {
   });
   /** The keys for a new document (0156), the first the one to show: the desktop app's ⌘N (its File menu's), and ⌥⌘N, a browser's. */
   const newDocumentKeys = ctx.shell.onNewDocument ? [DESKTOP_NEW_DOCUMENT, APP_KEYS.newDocument] : [APP_KEYS.newDocument];
-  /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its text (0301). */
+  /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its text (0303). */
   function newDocument() {
     void ctx.fileActions()?.create(ctx.shownFolder() ?? '');
   }

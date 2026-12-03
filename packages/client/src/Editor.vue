@@ -58,7 +58,7 @@ const props = defineProps<{
   formatEditor?: FormatEditor;
   /** Go to the document's first conflict once it is open (its conflict count was clicked). */
   jumpToConflict?: boolean;
-  /** Put the cursor at the start of the document's text once it is open (a new document: 0301), below its title. */
+  /** Put the cursor at the start of the document's text once it is open (a new document: 0303), below its title. */
   focusText?: boolean;
   /** This person may not change the document (0066): shown, not editable (others' edits still arrive live). */
   readOnly?: boolean;
@@ -1022,7 +1022,7 @@ watch([() => props.jumpToConflict, view], ([jump, v]) => {
   emit('jumped');
 }, { immediate: true });
 
-// Asked to start in the text (a new document, 0301), once it is open: unless the person has gone elsewhere
+// Asked to start in the text (a new document, 0303), once it is open: unless the person has gone elsewhere
 // meanwhile (a dialog opened, a field typed in, while the document was still opening), whose typing
 // would then go into the document (0139). At the start of the text: a format with a header keeps the
 // cursor out of it, so the start is below the title (and a template's header).

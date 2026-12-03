@@ -40,7 +40,7 @@ test('a folder with text of its own is one row, its text’s title; New document
   expect(on(`${folder}/scene.md`)).toBe(false);
   await expect(page.getByTestId(`folder-text:${folder}/scene`)).toHaveText('Scene');
   const title = page.getByTestId('editor').locator('h1.doc-title');
-  // The cursor in its text (0301): written first, which makes its file, in the scene's folder (named from its title
+  // The cursor in its text (0303): written first, which makes its file, in the scene's folder (named from its title
   // once it is left, 0056); then the title, once the file is made (the header the host gives it, 0182, replaces the empty title).
   await expect(page.getByTestId('editor')).toBeFocused();
   await page.keyboard.type('Words inside.');

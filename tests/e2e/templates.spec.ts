@@ -54,7 +54,7 @@ test('a templates folder: new documents from its templates, a document saved as 
   await page.getByTestId('context:save-as-template').click();
   await expect.poll(() => readIn(`${kit}/one.md`)).toContain('It began at sea.');
 
-  // The folder's template for new documents (step 2): a new document there begins with it, the cursor in its text (0301), its title to type.
+  // The folder's template for new documents (step 2): a new document there begins with it, the cursor in its text (0303), its title to type.
   await page.getByTestId(`folder:${book}`).click({ button: 'right' });
   await page.getByTestId('context:template-for-new').click();
   await expect(dialog.getByTestId('template:blank')).toBeChecked();

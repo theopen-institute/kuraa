@@ -1,6 +1,6 @@
 # 0056 · New file makes a document at once; Rename… chooses the kind
 
-*Since [0301](0301-a-new-document-starts-in-its-text.md):* a new document opens with the cursor at the start of its text, not in its title.
+*Since [0303](0303-a-new-document-starts-in-its-text.md):* a new document opens with the cursor at the start of its text, not in its title.
 
 *Since [0080](0080-tester-fixes.md):* the sidebar's ＋ makes it at the top level, not beside the open file, and names it `untitled-` and five chance letters, not `untitled.md`.
 

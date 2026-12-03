@@ -1,4 +1,4 @@
-# 0301 · A new document starts in its text
+# 0303 · A new document starts in its text
 
 Revises [0056](0056-new-files-at-once.md) and [0097](0097-starting-to-write.md), which opened a new document
 with the cursor in its title.

@@ -290,7 +290,8 @@ download): where it does as well, the desktop app moves to Bare, its Node child 
 ### Step 8 · The app on iOS
 
 Begun: [0275](0275-kuraa-on-ios-a-first-app.md), a first app tried in the Simulator (a Swift shell for now; the page
-speaking to the hub, not the app to the host). The Tauri app built for iOS from the same crate: `main.rs` split into a `lib.rs` with a mobile entry
+speaking to the hub, not the app to the host); then [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), built
+for an iPhone, going to the background, its log, keys under data protection. The Tauri app built for iOS from the same crate: `main.rs` split into a `lib.rs` with a mobile entry
 point; the desktop's own parts kept to the desktop (the Node child process, bundled git, menus, the
 updater and code-only updates, one instance, `NSSpellChecker`, where WebKit on iOS checks spelling by
 itself).
@@ -311,10 +312,18 @@ itself).
 What a phone cannot do, asked of a server in its workspace: **running code** (R in Podman, for a device
 without Podman; the 0137 items about runs on a server done first: a longest time for a run, R's
 package cache, hidden files in a session), a **personal backup** pushed by a server or a computer of
-yours, and, where a phone holds less, **holding only some spaces** (0121 left a choice for each device
-"for when there are phones"). Each its own decision.
+yours. Each its own decision.
+
+**A phone holds every space, as any device does.** 0121 left a choice for each device to hold only some spaces "for
+when there are phones", and this step once had a phone hold less. The owner (2026-12-03): *"I don't want any kind of
+special treatment for phones holding partial spaces. If that's something we do, we'll do it for everything."* A phone
+holds what its person's other devices hold (every space, for the owner's, 0110). Holding less, if Kuraa ever offers it,
+is a decision of its own, the same for every device: a computer, a server or a phone.
 
 ### Step 10 · TestFlight and the App Store
+
+Begun: [0291](0291-kuraa-on-an-iphone-and-in-testflight.md), archived and uploaded from a Mac (`apps/ios/build.mjs
+--archive --upload`), its icon and privacy manifest; the job in `release.yml` not yet.
 
 A job in `release.yml` on a macOS runner: an App ID of its own (not `org.kuraa.desktop`), the
 distribution certificate and profiles, the App Store Connect key already used for notarizing, a build
@@ -341,5 +350,4 @@ paths are to be one.
 - isomorphic-git or another in-process git (step 0).
 - When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
 - A formatting bar on touch screens (step 6), against 0008.
-- Phones holding only some spaces (step 9).
 - How App Review treats components' page halves loaded at run time (0196).

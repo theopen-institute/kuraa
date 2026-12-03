@@ -17,7 +17,9 @@
 // The patch is made again from a working clone of es-git whose branch has Kuraa's additions on the pinned commit:
 //   node packages/git-native/build/build-es-git.mjs --make-patch <clone>
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { licences } from './licences.mjs';
 import { argv, arch, env, exit, platform, stdout } from 'node:process';
@@ -72,6 +74,44 @@ function visualStudioGenerator() {
   say(`cmake's generator: ${name}`);
   return { CMAKE_GENERATOR: name };
 }
+/**
+ * libgit2 for MSVC with one way of comparing paths that ignore case (0290). In a repository that ignores case
+ * (core.ignorecase, Windows' default) libgit2 sorts the index with strcasecmp, which it makes the C runtime's _stricmp
+ * on MSVC, and walks the working tree with its own git__strcasecmp. On Windows on Arm the two order a name with a
+ * letter beyond ASCII differently (the runtime's before `a`, libgit2's after `z`), and status then has such a file
+ * deleted and new at once, and a checkout refuses to overwrite it. Made libgit2's own, both: libgit2-sys (the crate
+ * that builds libgit2) taken from crates.io as es-git's Cargo.lock pins it, its checksum checked, that one header
+ * changed, and given es-git's build in its place ([patch.crates-io] in es-git's .cargo/config.toml, which the
+ * checkout above resets each build).
+ */
+async function libgit2OneCaseCompare() {
+  const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+  const lock = readFileSync(join(SRC, 'Cargo.lock'), 'utf8');
+  const pinned = /name = "libgit2-sys"\r?\nversion = "([^"]+)"\r?\nsource = "registry\+[^"]+"\r?\nchecksum = "([0-9a-f]{64})"/.exec(lock);
+  if (!pinned) throw new Error("es-git's Cargo.lock names no libgit2-sys from crates.io");
+  const [, version, checksum] = pinned;
+  const name = `libgit2-sys-${version}`;
+  const crate = join(WORK, `${name}.crate`);
+  if (!existsSync(crate) || sha256(readFileSync(crate)) !== checksum) {
+    const res = await globalThis.fetch(`https://static.crates.io/crates/libgit2-sys/${name}.crate`);
+    if (!res.ok) throw new Error(`crates.io answered ${res.status} for ${name}.crate`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (sha256(bytes) !== checksum) throw new Error(`${name}.crate is not the one es-git's Cargo.lock pins (sha256 ${checksum})`);
+    writeFileSync(crate, bytes);
+  }
+  rmSync(join(WORK, name), { recursive: true, force: true });
+  // By a relative name: Git for Windows' tar takes the `C:` of a whole path for a host.
+  run('tar', ['-xzf', `${name}.crate`], { cwd: WORK });
+  const header = join(WORK, name, 'libgit2', 'src', 'util', 'win32', 'msvc-compat.h');
+  const changed = readFileSync(header, 'utf8')
+    .replace('#define strcasecmp(s1, s2) _stricmp(s1, s2)', '#define strcasecmp(s1, s2) git__strcasecmp(s1, s2)')
+    .replace('#define strncasecmp(s1, s2, c) _strnicmp(s1, s2, c)', '#define strncasecmp(s1, s2, c) git__strncasecmp(s1, s2, c)');
+  if ((changed.match(/ git__strn?casecmp\(s1, s2/g) ?? []).length !== 2) throw new Error(`${header} is not as 0290 found it: see whether the change is still wanted`);
+  writeFileSync(header, changed);
+  appendFileSync(join(SRC, '.cargo', 'config.toml'), `\n[patch.crates-io]\nlibgit2-sys = { path = "${join(WORK, name).replace(/\\/g, '/')}" }\n`);
+  say(`libgit2: ${name}, paths compared ignoring case by libgit2's own comparison alone (0290)`);
+}
+
 // corepack is a .cmd on Windows, which Node starts only through the shell (its arguments here need no quoting).
 const viaShell = (cmd) => (platform === 'win32' && cmd === 'corepack' ? { shell: true } : {});
 const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...viaShell(cmd), ...o });
@@ -116,6 +156,7 @@ run('git', ['-C', SRC, 'checkout', '--force', '--detach', esGit.commit]);
 // Left by a build before: the patch's new files, and es-git's generated loader and types.
 run('git', ['-C', SRC, 'clean', '-fdq', '--', 'src', 'tests']);
 run('git', ['-C', SRC, 'apply', '--whitespace=nowarn', PATCH]);
+if (platform === 'win32') await libgit2OneCaseCompare();
 
 // Rust as es-git's rust-toolchain.toml says, called directly: on a Mac with Apple silicon, rustup's own
 // launcher may be an Intel one, and what it starts then runs as Intel too, which the Command Line Tools'

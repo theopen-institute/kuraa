@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { Transform } from 'prosemirror-transform';
-import { libgit, libgitPath } from '@kuraa/git-native';
+import { libgit } from '@kuraa/git-native';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa/host';
@@ -59,7 +59,7 @@ interface BareHost {
 function startBare(settings: Record<string, string>, ms = 30_000): Promise<BareHost> {
   const home = temp('kuraa-bare-');
   const dir = settings.KURAA_HOST_DIR ?? join(home, 'workspace');
-  const all = { KURAA_HOST_DIR: dir, KURAA_PERSON: join(home, 'person.json'), KURAA_GIT: 'libgit2-alone', KURAA_GIT_NATIVE: libgitPath()!, KURAA_HOST_TIMINGS: JSON.stringify(FAST), ...settings };
+  const all = { KURAA_HOST_DIR: dir, KURAA_PERSON: join(home, 'person.json'), KURAA_GIT: 'libgit2-alone', KURAA_HOST_TIMINGS: JSON.stringify(FAST), ...settings };
   const child = spawn(BARE, [BUNDLE, ...Object.entries(all).map(([k, v]) => `${k}=${v}`)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home } });
   running.push(child);
   let out = '';

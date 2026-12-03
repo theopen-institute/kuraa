@@ -50,8 +50,7 @@ step 8).
 
 ## Not yet
 
-- **Each libgit2 call holds the host's thread**: es-git's calls are synchronous, but for the network's. Before
-  libgit2 is the default, the slow ones (status of a large workspace, a pack made, housekeeping) want running off
-  it, in a worker or es-git's async tasks.
+- ~~**Each libgit2 call holds the host's thread**~~: every call is made on a worker now
+  ([0266](0266-libgit2-on-threads-of-its-own.md)).
 - **`KURAA_GIT=libgit2-alone` in CI**: the tests hold there now; a job of its own costs CI's time, the owner's to
   choose.

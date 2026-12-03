@@ -25,15 +25,26 @@ let loaded: { module: Libgit | null; error: string | null } | undefined;
 
 /** libgit2, loaded once; null where it is not here or does not load (`libgitError` says why). */
 export function libgit(): Libgit | null {
+  // Under Bare, this package's own addon (prebuilds/<platform>-<arch>/kuraa__git-native: the build puts it there), asked
+  // for by name, as Bare's packer finds addons: so a bundle carries it, and a sealed one (a worker's) may load it (0266).
+  if (!loaded && isBare() && !process.env.KURAA_GIT_NATIVE) {
+    try {
+      // Literal, for the packer to see: `require` is the bundle's own (CommonJS) under Bare, never reached under Node.
+      loaded = { module: (require as unknown as { addon(s: string): unknown }).addon('@kuraa/git-native') as Libgit, error: null };
+    } catch (e) {
+      loaded = { module: null, error: `this package's addon did not load: ${(e as Error).message}` };
+    }
+  }
   if (!loaded) {
     const path = libgitPath();
     if (!path) loaded = { module: null, error: 'not built for this computer (node packages/git-native/build/build-es-git.mjs)' };
     else {
       try {
-        // Under Bare in an app (iOS: 0263), a framework embedded in it, named as Bare names linked addons
-        // (KURAA_GIT_NATIVE=linked:es-git.framework/es-git), loaded as an addon; elsewhere, a file.
+        // Under Bare, always as an addon (require.addon): a framework embedded in an app, named as Bare names linked
+        // addons (KURAA_GIT_NATIVE=linked:es-git.framework/es-git: iOS, 0263), or a file, which a worker's require
+        // does not find (0266); under Node, a file.
         const r = createRequire(import.meta.url) as NodeJS.Require & { addon?: (s: string) => unknown };
-        loaded = { module: (path.startsWith('linked:') && r.addon ? r.addon(path) : r(path)) as Libgit, error: null };
+        loaded = { module: (isBare() && r.addon ? r.addon(path) : r(path)) as Libgit, error: null };
       } catch (e) {
         loaded = { module: null, error: `${path} did not load: ${(e as Error).message}` };
       }
@@ -46,4 +57,9 @@ export function libgit(): Libgit | null {
 export function libgitError(): string | null {
   libgit();
   return loaded!.error;
+}
+
+/** Whether this runs under Bare (a phone's host, 0221), not Node. */
+function isBare(): boolean {
+  return typeof (globalThis as { Bare?: unknown }).Bare !== 'undefined';
 }

@@ -60,47 +60,59 @@ const fills = {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-say('bundling the host');
-await build({
-  entryPoints: [join(HERE, 'src/main.ts')],
-  outfile: join(OUT, 'host.cjs'),
-  bundle: true,
-  platform: 'node',
-  target: 'es2023',
-  format: 'cjs',
-  external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'bare-*'],
-  // import.meta, as CommonJS has it.
-  define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
-  banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
-  plugins: [fills],
-  logLevel: 'warning',
-});
-writeFileSync(join(OUT, 'entry.cjs'), [
-  '// Bare\'s entry (build.mjs): Node\'s globals, the settings an app gives as NAME=value arguments, then the host.',
-  "require('bare-node-runtime/global')",
-  'for (const a of Bare.argv) {',
-  '  const m = /^([A-Z][A-Z0-9_]*)=([\\s\\S]*)$/.exec(a)',
-  '  if (m) process.env[m[1]] = m[2]',
-  '}',
-  "require('./host.cjs')",
-  '',
-].join('\n'));
-say('packing it for Bare');
 // bare-node-runtime's map, Bare's choice taken in each (`bare`, else the name as it is): the packer is given names alone.
 const map = JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8'));
 const imports = Object.fromEntries(Object.entries(map).map(([name, to]) => [name, typeof to === 'string' ? to : (to.bare ?? to.default)]));
 writeFileSync(join(OUT, 'imports.json'), `${JSON.stringify(imports, null, 2)}\n`);
 // Optional dependencies of ws, tried and done without where they are not there.
 const deferred = ['bufferutil', 'utf-8-validate'];
-execFileSync(execPath, [
-  join(HERE, 'node_modules/bare-pack/bin.js'),
-  '--imports', join(OUT, 'imports.json'),
-  // Every file it packs under one base, the repository's (pnpm keeps what it installs at its root), so that each is
-  // found inside the bundle.
-  '--base', join(HERE, '../..'),
-  '--offload-addons',
-  ...deferred.flatMap((d) => ['--defer', d]),
-  '--out', join(OUT, 'host.bundle'),
-  join(OUT, 'entry.cjs'),
-], { cwd: OUT, stdio: 'inherit' });
-say(`done: ${join(OUT, 'host.bundle')}`);
+
+/** One of the bundles: `source` bundled as `name`.cjs, its entry (`start`: what runs before it), packed as `name`.bundle. */
+async function bundle(name, source, start) {
+  say(`bundling ${name}`);
+  await build({
+    entryPoints: [source],
+    outfile: join(OUT, `${name}.cjs`),
+    bundle: true,
+    platform: 'node',
+    target: 'es2023',
+    format: 'cjs',
+    external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'bare-*'],
+    // import.meta, as CommonJS has it.
+    define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
+    banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
+    plugins: [fills],
+    logLevel: 'warning',
+  });
+  writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));
+  say(`packing ${name} for Bare`);
+  execFileSync(execPath, [
+    join(HERE, 'node_modules/bare-pack/bin.js'),
+    '--imports', join(OUT, 'imports.json'),
+    // Every file it packs under one base, the repository's (pnpm keeps what it installs at its root), so that each is
+    // found inside the bundle.
+    '--base', join(HERE, '../..'),
+    '--offload-addons',
+    ...deferred.flatMap((d) => ['--defer', d]),
+    '--out', join(OUT, `${name}.bundle`),
+    join(OUT, `${name}-entry.cjs`),
+  ], { cwd: OUT, stdio: 'inherit' });
+}
+
+// The host: Node's globals, the settings an app gives as NAME=value arguments, libgit2's thread beside it (where none
+// is named), then the host.
+await bundle('host', join(HERE, 'src/main.ts'), [
+  "// Bare's entry (build.mjs): Node's globals, the settings an app gives as NAME=value arguments, then the host.",
+  "require('bare-node-runtime/global')",
+  'for (const a of Bare.argv) {',
+  '  const m = /^([A-Z][A-Z0-9_]*)=([\\s\\S]*)$/.exec(a)',
+  '  if (m) process.env[m[1]] = m[2]',
+  '}',
+  "if (!process.env.KURAA_GIT_WORKER && Bare.argv[1]) process.env.KURAA_GIT_WORKER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'git-worker.bundle')",
+]);
+// libgit2's thread (repositoryThreaded.ts, 0266): Node's globals, then the worker.
+await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
+  "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
+  "require('bare-node-runtime/global')",
+]);
+say(`done: ${join(OUT, 'host.bundle')}, ${join(OUT, 'git-worker.bundle')}`);

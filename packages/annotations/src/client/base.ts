@@ -16,6 +16,7 @@ import { KINDS, type KindEditor, type RoomAnnotation, type Shown, type Store, ty
 import { el } from '../kit/dom.js';
 import { namesOf } from '../kit/people.js';
 import { KIT_CSS, useStyle } from '../kit/style.js';
+import { LINE_ICON_CSS } from '../kit/view.js';
 
 /** The base's own, for one open document, besides what it gives the types. */
 interface Base extends Store {
@@ -355,5 +356,5 @@ const TOP_CSS = `
 .kuraa-top-action[hidden] { display: none; }
 .kuraa-top-action:hover, .kuraa-top-action:focus-visible { background: color-mix(in srgb, var(--text, #000) 8%, transparent); color: var(--text, inherit); }
 .kuraa-top-action:focus-visible { outline: 2px solid var(--accent, #4a7); outline-offset: -2px; }
-.kuraa-top-icon { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.kuraa-top-icon { width: 14px; height: 14px; ${LINE_ICON_CSS} }
 `;

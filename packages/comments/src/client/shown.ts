@@ -11,6 +11,8 @@ import type { FeatureMenuItem, FeatureShown, FeatureShownContext, FileSelection,
 import { SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type Item } from '@kuraa/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
+import { LINE_ICON_CSS, lineIcon } from '@kuraa/annotations/contract';
+import { COMMENT_ICON } from './icons.js';
 
 /** What it shares with the rest of the client half (client.ts), given it, so neither imports the other. */
 export interface ShownHelpers {
@@ -41,7 +43,7 @@ const T = {
   you: 'You',
   thread: 'A comment on the PDF',
   highlightCard: 'A highlight on the PDF',
-  comments: (n: number) => (n ? `💬 ${n}` : '💬'),
+  comments: (n: number) => (n ? String(n) : ''),
   commentsTitle: 'Comments on this PDF',
   commentsHeading: (n: number) => `${n} ${n === 1 ? 'comment' : 'comments'}`,
   highlightsHeading: (n: number) => `${n} ${n === 1 ? 'highlight' : 'highlights'}`,
@@ -125,8 +127,9 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureSho
       chip.addEventListener('click', () => h.openPanel('comments'));
       ctx.layer.append(chip);
     }
-    chip.textContent = T.comments(n);
+    chip.replaceChildren(lineIcon(COMMENT_ICON, 'kuraa-shown-chip-icon'), T.comments(n));
     chip.title = T.commentsTitle;
+    chip.setAttribute('aria-label', n ? `${T.commentsTitle}: ${n}` : T.commentsTitle);
   }
 
   async function load() {
@@ -456,7 +459,8 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
 /** Its styles (the bar by the selection is the core's, the card the inline comments' own). */
 export const SHOWN_CSS = `
 .kuraa-shown-said { margin: 0 0 6px; font-size: 12px; color: var(--muted, #666); }
-.kuraa-shown-chip { position: absolute; right: 20px; bottom: 14px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+.kuraa-shown-chip { position: absolute; right: 20px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+.kuraa-shown-chip-icon { width: 14px; height: 14px; ${LINE_ICON_CSS} }
 .kuraa-shown-chip:hover, .kuraa-shown-chip:focus-visible { color: inherit; border-color: var(--muted, #888); }
 .kuraa-shown-comments { padding: 4px 12px 12px; }
 .kuraa-shown-heading { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted, #666); }

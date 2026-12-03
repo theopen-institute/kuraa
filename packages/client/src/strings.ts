@@ -380,6 +380,7 @@ export const S = {
 
   history: {
     title: 'History',
+    close: 'Close History',
     openFile: 'Open a file to see its history.',
     merged: 'Work from elsewhere combined',
     saved: 'Saved',

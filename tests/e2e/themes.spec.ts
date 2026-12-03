@@ -202,6 +202,49 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
   }
 });
 
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Iosevka Etoile the default, one chosen over the theme’s, kept', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    // Every face in every style, as the built app serves them: a file missing or not a font loads nothing.
+    const styles = ['400 normal', '400 italic', '700 normal', '700 italic'];
+    for (const family of ['Kuraa Etoile', 'Kuraa Aile', 'Kuraa Mono']) {
+      for (const s of styles) {
+        const [weight, style] = s.split(' ');
+        const loaded = await page.evaluate((font) => document.fonts.load(font, 'Kuraa').then((faces) => faces.filter((f) => f.status === 'loaded').length), `${style} ${weight} 16px '${family}'`);
+        expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
+      }
+    }
+    // A document's text in Etoile, its code in Iosevka, with the system's after each for what they lack.
+    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Etoile, Iowan Old Style, Palatino Linotype, Georgia, serif');
+    expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Mono, ui-monospace/);
+
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const face = page.getByTestId('settings-face');
+    await expect(face.getByTestId('face-theme')).toBeChecked();
+    // Chosen: over the theme's own serif, for a document's text alone (its code as it was).
+    await page.getByTestId('theme-choice').selectOption({ label: 'Sepia' });
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
+    await face.getByTestId('face-aile').check();
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Aile, system-ui/);
+    expect(await token(page, '--bg')).toBe('#f4ecd8');
+    // Kept in this browser: so again as the page opens.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Aile, system-ui/);
+    // As the theme has it: the theme's again.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await expect(face.getByTestId('face-aile')).toBeChecked();
+    await face.getByTestId('face-theme').check();
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
+  } finally {
+    await hub.close();
+  }
+});
+
 /** Whether the page has the font a theme brought, by the app's own name for it, loaded. */
 const fraktur = (page: Page) => page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Kuraa Fraktur' && f.status === 'loaded').length);
 

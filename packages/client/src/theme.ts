@@ -8,6 +8,7 @@ import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isWoff2, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type NamedTheme, type Theme, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
+import { chosenFace, keepFace, type FaceId } from './faces.js';
 
 /** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
 export interface ThemeChoice {
@@ -216,6 +217,9 @@ function paint(): void {
   for (const name of set) root.style.removeProperty(name);
   set = [];
   const tokens = previewing ? allTokens(previewing.theme, previewing.scheme) : shown ? themeTokens(shown.theme, systemScheme()) : {};
+  // A document's font, where the person chose one (0274), over the theme's; not while a theme is edited, which shows its own.
+  const face = previewing ? null : chosenFace();
+  if (face) tokens['--serif'] = face.stack;
   for (const [name, value] of Object.entries(tokens)) {
     root.style.setProperty(name, value);
     set.push(name);
@@ -231,7 +235,15 @@ export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: strin
   // A theme being edited (0212), as the page shows it, in the scheme being edited.
   const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
   const scheme = previewing?.scheme ?? systemScheme();
-  return { scheme, tokens: { ...coloursOf(theme, scheme), ...DEFAULT_FONTS, ...(theme.fonts ?? {}) } };
+  const face = previewing ? null : chosenFace();
+  return { scheme, tokens: { ...coloursOf(theme, scheme), ...DEFAULT_FONTS, ...(theme.fonts ?? {}), ...(face ? { serif: face.stack } : {}) } };
+}
+
+/** A document's font chosen (0274; null: the theme's), kept in this browser and shown at once. */
+export function chooseFace(id: FaceId | null): void {
+  keepFace(id);
+  watch();
+  paint();
 }
 
 /** Kuraa's own light theme, the same for everyone: what drawings kept for renders are drawn with. */

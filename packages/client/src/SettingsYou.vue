@@ -24,6 +24,7 @@ import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
 import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
+import FaceChooser from './FaceChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { EditStart } from './theme.js';
@@ -98,6 +99,10 @@ defineExpose({ pending });
       <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
       <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
+    </section>
+    <!-- A document's font (0274): one Kuraa bundles, or the theme's. -->
+    <section v-show="!sub" class="settings-part">
+      <FaceChooser />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />

@@ -1,4 +1,6 @@
 @import 'prosemirror-view/style/prosemirror.css';
+/* Kuraa's bundled faces (0274): Iosevka Etoile, Aile and Iosevka, written by scripts/fonts.mjs. */
+@import './fonts/faces.css';
 
 :root {
   --bg: #fbfaf8;
@@ -30,8 +32,9 @@
   --tok-inserted: #2f7a3a;
   --tok-deleted: #b42318;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A document's text and its code, in the faces Kuraa bundles (0274); what they lack drawn by the system's. */
+  --serif: 'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --mono: 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* A document's text: its size, line spacing and width (a theme's sizes, 0212). */
   --doc-text: 17px;
   --doc-leading: 1.65;

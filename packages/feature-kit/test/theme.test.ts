@@ -87,6 +87,9 @@ describe('font files (0212, theme 1.2)', () => {
     expect(themeProblem({ label: 'X', fonts: { serif: 'Georgia, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/brings "Literata" but its fonts do not name it/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa Literata, serif' } })).toMatch(/names a font beginning "Kuraa"/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa X, serif' }, fontFiles: [{ family: 'Kuraa X', file: 'l.woff2' }] })).toMatch(/beginning "Kuraa"/);
+    // Kuraa's bundled faces (0274) a theme may name, as any font; a font it brings may not take one's name.
+    expect(themeProblem({ label: 'X', fonts: { serif: "'Kuraa Aile', sans-serif", mono: 'Kuraa Mono, monospace', font: 'Kuraa Etoile, serif' } })).toBeNull();
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Etoile, serif' }, fontFiles: [{ family: 'Etoile', file: 'fonts/Etoile.woff2' }] })).toMatch(/one of Kuraa's own fonts/);
   });
 
   it('refuse a file not beside the theme, not WOFF2, or more than a theme may bring', () => {

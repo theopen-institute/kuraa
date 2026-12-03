@@ -32,7 +32,13 @@ export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
   dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f' },
 };
 /** The app's own fonts (style.css). */
-export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif", mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
+export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif", mono: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
+
+/**
+ * The faces Kuraa bundles (0274): Iosevka Etoile, Aile and Iosevka itself, under names of the app's own. A theme may
+ * name them, as any font; a font it brings may not be loaded under one of their names.
+ */
+export const BUNDLED_FONTS = ['Kuraa Etoile', 'Kuraa Aile', 'Kuraa Mono'] as const;
 
 /**
  * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px;
@@ -95,6 +101,9 @@ export const isWoff2 = (b: Uint8Array): boolean => b.length >= 4 && b[0] === 0x7
 /** The family a font a theme brings is loaded as: a name of the app's own, which no theme may name itself. */
 export const fontFileFamily = (family: string): string => `Kuraa ${family}`;
 const RESERVED = /^kuraa /i;
+const BUNDLED = new Set<string>(BUNDLED_FONTS.map((f) => f.toLowerCase()));
+/** A name a theme may not give a font: the app's own for the fonts themes bring, except its bundled faces. */
+const reserved = (name: string): boolean => RESERVED.test(name) && !BUNDLED.has(name.toLowerCase());
 
 /** The fonts a list names, without their quotes: `Literata, 'Iowan Old Style', serif` is three. */
 export const fontNames = (list: string): string[] => list.split(',').map((f) => f.trim().replace(/^(['"])(.*)\1$/, '$2').trim()).filter(Boolean);
@@ -193,7 +202,7 @@ export function themeProblem(v: unknown): string | null {
     for (const [k, value] of Object.entries(v.fonts)) {
       if (!(THEME_FONTS as readonly string[]).includes(k)) return `"${k}" is not one of the page's fonts (${THEME_FONTS.join(', ')})`;
       if (typeof value !== 'string' || !FONT.test(value)) return `its font "${k}" is a list of fonts by name (letters, digits, spaces, quotes, commas and dashes)`;
-      if (fontNames(value).some((f) => RESERVED.test(f))) return `its font "${k}" names a font beginning "Kuraa", which is the app's own name for the fonts a theme brings`;
+      if (fontNames(value).some(reserved)) return `its font "${k}" names a font beginning "Kuraa", which is the app's own name for the fonts a theme brings`;
     }
   }
   if (v.fontFiles !== undefined) {
@@ -207,6 +216,7 @@ export function themeProblem(v: unknown): string | null {
       const odd = Object.keys(f).filter((k) => !['family', 'file', 'weight', 'style'].includes(k));
       if (odd.length) return `a font file has only a family, a file, a weight and a style; not ${odd.map((k) => `"${k}"`).join(', ')}`;
       if (typeof f.family !== 'string' || !FAMILY.test(f.family) || RESERVED.test(f.family)) return `a font file's family is a name (letters, digits, spaces and dashes, up to 60), not ${JSON.stringify(f.family)}`;
+      if (BUNDLED.has(fontFileFamily(f.family).toLowerCase())) return `"${f.family}" is the name of one of Kuraa's own fonts: give the font it brings another`;
       if (typeof f.file !== 'string' || !FONT_FILE.test(f.file) || f.file.split('/').some((p) => p === '.' || p === '..')) return `the font file of "${f.family}" is a .woff2 file beside the theme (fonts/${f.family}.woff2), not ${JSON.stringify(f.file)}`;
       if (f.weight !== undefined && (typeof f.weight !== 'string' || !WEIGHT.test(f.weight))) return `the weight of "${f.family}" is a weight or two, 100 to 900 (400, or 100 900), not ${JSON.stringify(f.weight)}`;
       if (f.style !== undefined && f.style !== 'normal' && f.style !== 'italic') return `the style of "${f.family}" is normal or italic, not ${JSON.stringify(f.style)}`;

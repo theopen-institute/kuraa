@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; step 1 next.**
+**Status: going ahead; step 1 built** (the faces: Iosevka Etoile the default, Document font in Settings › You).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -50,25 +50,35 @@ iA allows for personal use, can still write in them: a theme names a font the co
   - **Iosevka**, strictly monospaced: code, the Source view, and a typewriter choice for the text;
   - **the system's serif**, the old stack, for those who want the page as it was.
 
-  Chosen in Settings › You as **Document face**, whose first value is *As the theme has it*. A person's choice wins
-  over their theme's `serif`; a theme still names any font, as 0212 has it. No longer list: a few chosen faces
-  beat a menu of them.
+  Chosen in Settings › You as **Document font**, whose first value is *As the theme has it*, each shown in itself.
+  Kept in this browser, as a theme is. A person's choice wins over their theme's `serif`, except while a theme is
+  being edited, which shows its own; a document's code stays in the theme's `mono`. A theme still names any font, as
+  0212 has it, the bundled ones among them. No longer list: a few chosen faces beat a menu of them.
 - **Four styles of each**: regular, italic, bold, bold italic. Etoile's italic is a true italic, not its oblique.
-- **From one pinned release** (Iosevka 34.9.2, its unhinted WOFF2s: hinting is for low-resolution screens, which
+- **From one pinned release** (Iosevka 34.9.2, its unhinted TTFs: hinting is for low-resolution screens, which
   neither WebKit on macOS nor Chromium's DirectWrite at text sizes needs), **cut by script** into WOFF2 files by
-  `unicode-range`: Latin, Latin extended, Greek, Cyrillic, punctuation and symbols, and the rest of what each
-  face covers. A browser fetches only the parts the text uses: a Latin document loads about 185 KB a style, not the
-  whole face's 1.2 MB. Glyphs and OpenType features kept as they are; nothing drawn differently.
-- **Made by a script, kept in the repository**: `scripts/fonts.mjs` fetches the release, checks it against its
-  pinned checksum, and writes the files with fonttools; its output is committed beside the OFL, so a build needs
-  neither the network nor Python. A new release of Iosevka is a run of the script and a commit.
+  `unicode-range`: Latin with its punctuation, Latin extended (Vietnamese among it), Greek, Cyrillic, and the rest of
+  what each face covers (symbols, box drawing, Armenian…). Combining accents are in every part, so a letter and its
+  accent are drawn by one file. A browser fetches only the parts the text uses: a Latin document loads about 30 KB a
+  style.
+- **Glyphs as they are, and the features text needs**: marks, local forms, figures (old-style, lining, tabular),
+  fractions, super- and subscripts, the slashed zero. Not Iosevka's alternate letterforms (its character variants and
+  stylistic sets), which Kuraa never turns on and which are four fifths of each file; nor its `calt` and `dlig`, which
+  join `->` into an arrow and the like: in writing, letters stay as typed (0080's reason, a cursor drawn through a
+  joined form, again).
+- **Made by a script, kept in the repository**: `scripts/fonts.mjs` fetches the release, checks each download against
+  GitHub's checksum of it, and cuts the files with fontTools (`scripts/fonts-subset.py`, in a Python environment of
+  the script's own, at pinned versions); it writes them with their `@font-face` rules (`faces.css`) and Iosevka's
+  licence into `packages/client/src/fonts/`, committed there, so a build needs neither the network nor Python.
+  A new release of Iosevka is new values in the script, a run of it, and a commit.
 - **Under names of Kuraa's own** (`Kuraa Etoile`, `Kuraa Aile`, `Kuraa Mono`), as 0212 names a theme's fonts, so an
   installed Iosevka of another build or version is never mixed with ours. Iosevka's licence reserves no font name,
-  so the cut files may keep its name inside them.
+  so the cut files may keep its name inside them. A theme may name these three (`BUNDLED_FONTS`), though no other
+  font beginning "Kuraa"; a font a theme brings may not be called Etoile, Aile or Mono, as it would be loaded under
+  one of their names.
 - **Credited** in Settings › Acknowledgments (0267), with its licence; the OFL's text shipped beside the files.
 - **Scripts the faces lack** (Hebrew, Arabic, the Indic scripts, CJK) **fall back to the system's fonts**, by the
-  stack after each face: every script written, the best face where
-  there is one.
+  stack after each face: every script written, the best face where there is one.
 
 ### 2. The column, sizes and headings
 
@@ -116,12 +126,15 @@ iA allows for personal use, can still write in them: a theme names a font the co
 
 - **A real document of 2,000 words or more** as a fixture, with headings, lists, links, quotes and code.
 - **A test that the column holds 60 to 70 characters** at the smallest and largest text sizes, in each face.
-- **A page in the development build** showing every face in every style, so a missing file shows at once.
+- **A page in the development build** (`/faces.html` under `pnpm dev`, not built into the app) showing every face in
+  every style with text from each of its parts, and which files loaded, so a missing file shows at once. A test asks
+  the built app for each face in each style, and one keeps the folder whole: every file a rule names there, a WOFF2,
+  none left over.
 - **WebKit for questions of layout** (the desktop app on macOS).
 
 ## Steps, one merge each
 
-1. **Faces**: the script, the cut files with their licence, Etoile the default, Document face in Settings › You,
+1. **Faces**: the script, the cut files with their licence, Etoile the default, Document font in Settings › You,
    Acknowledgments, the page of faces.
 2. **The column, sizes and headings** (theme 1.3's `doc-measure`).
 3. **A document's language**: `lang`, `dir`, hyphenation, wrapping.

@@ -74,7 +74,14 @@ export interface Limits {
   tries: number;
 }
 
-export const LIMITS: Limits = { requestMs: 60_000, retries: 3, concurrency: 32, tries: 3 };
+/**
+ * Measured on the owner's library (406 items, 2026-12-03; 0277): a first listing is two rounds of small reads, each
+ * item's index and then its metadata, each read about half a second whatever else is in flight, so the time is the
+ * rounds' reads over how many go at once: 20 s at 32, 9 s at 96, little less at 128. The time limit applies only to
+ * small reads and downloads (a download's restarts with each piece that arrives; uploads have none), so it bounds what
+ * a read the cloud never answers costs a round, as one now and then does: 15 s, several times the slowest answered.
+ */
+export const LIMITS: Limits = { requestMs: 15_000, retries: 3, concurrency: 96, tries: 3 };
 
 /**
  * Highlight fragments joined into passages: a fragment that starts where the one before it ends (give or take the
@@ -95,7 +102,7 @@ export function joined<T extends { id: string; text: string; colour: string; sta
 }
 
 /** `fn` over `items`, at most `n` at once, in order. */
-async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
   const worker = async () => {

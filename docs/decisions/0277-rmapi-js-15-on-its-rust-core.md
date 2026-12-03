@@ -148,6 +148,15 @@ One branch, built in steps, merged once the owner has tried it on the tablet (it
    The highlight sat a little to the right of its words: the trial's rectangle was a test's, not measured; placed as the
    Devices view places one (the PDF's own text, dpi ÷ 72 from the page's top middle), the owner's own highlight on the
    page is matched within the tablet's margin (284, 520 against its 280, 511).
+   **The first listing, looked into** (the owner asked, the same day). Not 15's: on the same network both versions list
+   the 406 entries in about 20 s, by the same 819 reads (the root, each item's index, then each item's metadata), 32 at
+   once, each about half a second whatever else is in flight. The first "what was sent" adds to that the `.content` of
+   each document in the Kuraa folder, and then, one after another, the whole file of each PDF there whose origin is not
+   yet known (0242): 26 s in all. And a read the cloud never answers, as one now and then does, held its round for the
+   whole time limit, 60 s (a listing at 64 at once took 69 s once). So now: 96 reads at once (listing in 9 s; 128 little
+   less, and less steady), a time limit of 15 s (it bounds only small reads and downloads, a download's restarting with
+   each piece that arrives; uploads have none), and the origins read 8 at once. The first "what was sent" then took
+   11.5 and 12.1 s.
 5. *Merged* (2026-12-03). **Merged.** `spikes/remarkable/mwe` kept as the record of 14.4.3's limits; its drafts of issues not filed, since 15
    answers them.
 

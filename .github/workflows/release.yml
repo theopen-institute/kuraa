@@ -35,11 +35,11 @@
 # that take the environment's signing secrets make none of their own
 # (deployment: false): that environment is where those secrets are, not a
 # deployment each.
-name: Release
+name: "Release: Kuraa"
 
 on:
   workflow_run:
-    workflows: [Check]
+    workflows: ["CI: Check"]
     types: [completed]
     branches: ['candidate/**']
 

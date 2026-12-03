@@ -243,7 +243,8 @@ describe('pnpm release', () => {
     const passed = git(dir, 'rev-parse', 'HEAD');
     const browsersFailed = commit(dir, 'Second', true);
     const running = commit(dir, 'Third', true);
-    const at = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
+    // As GitHub has them: named as the workflow is now, and found by its file.
+    const at = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name: `CI: ${name}`, path: `.github/workflows/${name.toLowerCase()}.yml`, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
     const workflow_runs = [
       ...['Check', 'Tauri', 'Browsers'].map((n) => at(passed, n, 'success')),
       at(browsersFailed, 'Check', 'success'),

@@ -10,6 +10,8 @@ const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'im
 
 /** Told on the window when the person's reference keys or libraries change (Settings), to whatever shows them. */
 export const REFERENCES_CHANGED = 'kuraa:references-changed';
+/** A key to a cloud voice added or removed (Settings › Components › Voices, 0254). */
+export const VOICES_CHANGED = 'kuraa:voices-changed';
 /** A device paired or its pairing removed (Settings › Components › Devices): what shows it, and what sends to it, look again. */
 export const DEVICES_CHANGED = 'kuraa:devices-changed';
 /** The person's PDF links (0251) made, ended or kept in step from this page: their views look again. */

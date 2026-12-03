@@ -17,6 +17,19 @@ export interface Voice {
   quality: 'default' | 'enhanced' | 'premium';
   /** Where it comes from, where that is not the system ('Kokoro'). */
   from?: string;
+  /** The other languages it speaks (a multilingual voice's). */
+  languages?: string[];
+  /**
+   * Where it sends the text it reads (a cloud service), what that service says it does with it, and whether the
+   * person has said yes to that for this workspace: never chosen for them, nor used, until they have.
+   */
+  sends?: { to: string; privacy: string | null; consented: boolean; source: string };
+}
+
+/** The text around a passage, for a voice that keeps its tone across passages. */
+export interface Around {
+  before: string;
+  after: string;
 }
 
 /** Told as a passage is said: the word being said (a range of the passage given), and when it is done. */
@@ -40,9 +53,15 @@ export interface Saying {
 export interface VoiceSource {
   voices(): Promise<Voice[]>;
   /** Get a passage ready ahead (rendered), so that saying it starts at once. */
-  prepare(voice: Voice, text: string): void;
+  prepare(voice: Voice, text: string, around?: Around): void;
   /** Say `text` from its character `from`, at `rate`. */
-  say(voice: Voice, text: string, from: number, rate: number, listener: Listener): Saying;
+  say(voice: Voice, text: string, from: number, rate: number, listener: Listener, around?: Around): Saying;
+}
+
+/** Voices that give a passage whole: the shell's (SystemSpeech), or the host's, which take the text around it too. */
+export interface RenderedSpeech {
+  voices(): Promise<(SystemVoice & { from?: string; sends?: Voice['sends']; languages?: string[] })[]>;
+  speak(voice: string, text: string, around?: Around): Promise<SpokenPassage>;
 }
 
 // ——— The system's, rendered ———
@@ -85,9 +104,9 @@ export const systemSource = (speech: SystemSpeech): VoiceSource => renderedSourc
  * Voices that give a passage's audio and marks whole (the system's through the shell, the host's), played here:
  * each voice's id `<prefix>:<its own>`.
  */
-export function renderedSource(prefix: string, speech: SystemSpeech): VoiceSource {
+export function renderedSource(prefix: string, speech: RenderedSpeech): VoiceSource {
   const clips = new Map<string, Promise<Clip>>();
-  const clip = (voice: Voice, text: string): Promise<Clip> => {
+  const clip = (voice: Voice, text: string, around?: Around): Promise<Clip> => {
     const key = `${voice.id}\n${text}`;
     let c = clips.get(key);
     if (c) {
@@ -95,7 +114,7 @@ export function renderedSource(prefix: string, speech: SystemSpeech): VoiceSourc
       clips.set(key, c);
       return c;
     }
-    c = speech.speak(voice.id.slice(prefix.length + 1), text).then((p) => ({ url: URL.createObjectURL(wav(p)), marks: p.marks.filter((m) => m.kind === 'word') }));
+    c = speech.speak(voice.id.slice(prefix.length + 1), text, around).then((p) => ({ url: URL.createObjectURL(wav(p)), marks: p.marks.filter((m) => m.kind === 'word') }));
     c.catch(() => clips.delete(key));
     clips.set(key, c);
     while (clips.size > KEEP) {
@@ -106,9 +125,9 @@ export function renderedSource(prefix: string, speech: SystemSpeech): VoiceSourc
     return c;
   };
   return {
-    voices: async () => (await speech.voices()).map((v) => ({ id: `${prefix}:${v.id}`, name: v.name, language: v.language, quality: v.quality, ...('from' in v && typeof v.from === 'string' ? { from: v.from } : {}) })),
-    prepare: (voice, text) => void clip(voice, text).catch(() => undefined),
-    say(voice, text, from, rate, listener) {
+    voices: async () => (await speech.voices()).map((v) => ({ id: `${prefix}:${v.id}`, name: v.name, language: v.language, quality: v.quality, ...(v.from ? { from: v.from } : {}), ...(v.sends ? { sends: v.sends } : {}), ...(v.languages ? { languages: v.languages } : {}) })),
+    prepare: (voice, text, around) => void clip(voice, text, around).catch(() => undefined),
+    say(voice, text, from, rate, listener, around) {
       const audio = new Audio();
       audio.preservesPitch = true;
       let stopped = false;
@@ -152,7 +171,7 @@ export function renderedSource(prefix: string, speech: SystemSpeech): VoiceSourc
         cancelAnimationFrame(frame);
         listener.end();
       });
-      void clip(voice, text).then(
+      void clip(voice, text, around).then(
         (c) => {
           if (stopped) return;
           marks = c.marks;
@@ -290,8 +309,8 @@ export function mixedSource(parts: { prefix: string; source: VoiceSource }[]): V
   const of = (voice: Voice) => parts.find((p) => voice.id.startsWith(`${p.prefix}:`))?.source ?? parts[parts.length - 1]!.source;
   return {
     voices: async () => (await Promise.all(parts.map((p) => p.source.voices().catch(() => [] as Voice[])))).flat(),
-    prepare: (voice, text) => of(voice).prepare(voice, text),
-    say: (voice, text, from, rate, listener) => of(voice).say(voice, text, from, rate, listener),
+    prepare: (voice, text, around) => of(voice).prepare(voice, text, around),
+    say: (voice, text, from, rate, listener, around) => of(voice).say(voice, text, from, rate, listener, around),
   };
 }
 
@@ -303,6 +322,12 @@ export interface HostVoiceSource {
   label: string;
   description: string;
   sendsTo?: string;
+  /** What the service says it does with what it is sent; whether the person said yes to it for this workspace. */
+  privacy?: string;
+  consented?: boolean;
+  /** What is entered to use it, and whose, once entered. */
+  credential?: { label: string; placeholder?: string; help?: string };
+  account?: { name: string } | null;
   /** The languages its voices speak (BCP 47). */
   languages: string[];
   ready: boolean;
@@ -314,22 +339,33 @@ export interface HostVoiceSource {
 export type HostRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<unknown>;
 
 /** What the host's voices are, as it says: its sources as they stand, and the voices ready. */
-export async function hostVoices(request: HostRequest): Promise<{ sources: HostVoiceSource[]; voices: (SystemVoice & { source: string })[] }> {
-  const r = (await request('GET', 'voices')) as { sources?: HostVoiceSource[]; voices?: (SystemVoice & { source: string })[] } | null;
+export async function hostVoices(request: HostRequest): Promise<{ sources: HostVoiceSource[]; voices: (SystemVoice & { source: string; languages?: string[] })[] }> {
+  const r = (await request('GET', 'voices')) as { sources?: HostVoiceSource[]; voices?: (SystemVoice & { source: string; languages?: string[] })[] } | null;
   return { sources: r?.sources ?? [], voices: r?.voices ?? [] };
 }
 
 /** The host's voices, as the shell's are: each `<source>:<voice>`, said whole by the host and played here. */
-export function hostSpeech(request: HostRequest): SystemSpeech {
+export function hostSpeech(request: HostRequest): RenderedSpeech {
   return {
     voices: async () => {
       const { sources, voices } = await hostVoices(request);
-      const label = new Map(sources.map((s) => [s.id, s.label]));
-      return voices.map((v) => ({ id: `${v.source}:${v.id}`, name: v.name, language: v.language, quality: v.quality, from: label.get(v.source) ?? v.source }));
+      const by = new Map(sources.map((s) => [s.id, s]));
+      return voices.map((v) => {
+        const s = by.get(v.source);
+        return {
+          id: `${v.source}:${v.id}`,
+          name: v.name,
+          language: v.language,
+          quality: v.quality,
+          from: s?.label ?? v.source,
+          ...(s?.sendsTo ? { sends: { to: s.sendsTo, privacy: s.privacy ?? null, consented: !!s.consented, source: s.id } } : {}),
+          ...(v.languages ? { languages: v.languages } : {}),
+        };
+      });
     },
-    speak: async (voice, text) => {
+    speak: async (voice, text, around) => {
       const i = voice.indexOf(':');
-      return (await request('POST', 'say', { source: voice.slice(0, i), voice: voice.slice(i + 1), text })) as SpokenPassage;
+      return (await request('POST', 'say', { source: voice.slice(0, i), voice: voice.slice(i + 1), text, ...(around ?? {}) })) as SpokenPassage;
     },
   };
 }

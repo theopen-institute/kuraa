@@ -150,7 +150,7 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
  * settings taken away are, so that the later of sealing and taking out wins, whichever computer did it). Never given
  * to a page: read apart from your settings (`readSealed`).
  */
-export const CREDENTIAL_NAME = /^(references|devices)\/[a-z0-9][a-z0-9.-]{0,63}$/;
+export const CREDENTIAL_NAME = /^(references|devices|voices)\/[a-z0-9][a-z0-9.-]{0,63}$/;
 const CREDENTIAL_PREFIX = 'credential:';
 /** Whether a credential may travel where its component lets it only where you allow it (0206: reMarkable's pairing): `travel:<name>`. */
 const TRAVEL_PREFIX = 'travel:';

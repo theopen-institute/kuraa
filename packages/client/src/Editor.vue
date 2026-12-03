@@ -22,6 +22,7 @@ import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { ChunkRunner, collectChunks } from './runs.js';
 import { carryOver } from './carry.js';
+import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FindBar from './FindBar.vue';
@@ -408,8 +409,11 @@ function restorePlace(v: EditorView, place: Place) {
   if (scroller.value) scroller.value.scrollTop = place.scroll;
 }
 
-/** Connect to the file's room and build the editor. Returns how to undo it. `place`: where the person was in it, opened again. */
-function open(carried: Carried | null = null, place: Place | null = null): () => void {
+/**
+ * Connect to the file's room and build the editor. Returns how to undo it. `place`: where the person was in it, opened
+ * again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
+ */
+function open(carried: Carried | null = null, place: Place | null = null, held: (() => HeldKey[]) | null = null): () => void {
   const { api, path, type, formatEditor } = props;
   const token = props.settings.token;
   let cancelled = false;
@@ -680,6 +684,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     const back = place ?? firstPlace;
     firstPlace = null;
     if (back) restorePlace(pmView, back);
+    if (held) typeHeld(pmView, held());
     // The title and conflicts are read from the whole document: after it is on the screen.
     const shown = pmView;
     requestAnimationFrame(() => setTimeout(() => {
@@ -688,6 +693,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
       reportConflicts(shown.state.doc, true);
     }, 0));
   })().catch((err: unknown) => {
+    held?.();
     if (!cancelled) {
       error.value = err;
       loading.value = false;
@@ -696,6 +702,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
   });
 
   return () => {
+    held?.();
     disposeFiles();
     disposeFeatures();
     margin.value = [];
@@ -716,8 +723,10 @@ let close: (() => void) | null = null;
 /** Open the same document again (its room replaced, a feature seeded), the person where they were in it (0136). */
 function reopen(carried: Carried | null = null) {
   const place = placeNow();
+  // What the person types while it opens again (the editor gone for a moment) goes into it once it is there (0307).
+  const held = place?.focus ? holdTyping(() => mount.value) : null;
   close?.();
-  close = open(carried, place);
+  close = open(carried, place, held);
 }
 /** Where the host said this room's file went, when it closed the room (`gone`: renamed or moved there). */
 let wentTo: string | null = null;

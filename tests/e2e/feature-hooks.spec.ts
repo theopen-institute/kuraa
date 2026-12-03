@@ -4,6 +4,8 @@
 // ＋; and a layout of its own, which gives no navigation (the core's menu at the
 // upper left stays).
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
@@ -178,6 +180,60 @@ test('a feature turned on while someone is writing leaves them where they were (
     await expect(bo.locator('[role="treeitem"][aria-current="page"]')).toContainText(`Elsewhere ${id}`);
     await bo.getByTestId(`file:${path}`).click();
     await expect(bo.locator('[role="treeitem"][data-path^="untitled-"]', { hasText: `Elsewhere ${id}` })).toHaveCount(0);
+  }
+});
+
+test('what is typed while the document is opened again goes into it, in the text and in the title (0307)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `runs/held-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Held ${id}\n---\n\nFirst words.\n` }) })).status).toBe(201);
+  // Turned on or off from elsewhere; the page asks which features are on when it hears the files changed.
+  let n = 0;
+  const turn = async (on: boolean) => {
+    const res = await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Bo', email: 'bo@example.org', color: '#123456' } }) });
+    expect(res.status).toBe(200);
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `runs/held-${id}-${++n}.md`, content: '# Elsewhere\n' }) })).status).toBe(201);
+  };
+  // The room asked for again as the document opens again: held back a moment, so the keys come while there is no editor.
+  let holding = false;
+  let asked = () => {};
+  await page.route(/\/api\/rooms\?/, async (route) => {
+    if (holding) {
+      asked();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+    await route.fallback();
+  });
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  const first = editor.locator('p', { hasText: 'First words.' });
+  const typedWhileOpening = async (on: boolean, text: string) => {
+    holding = true;
+    const reopening = new Promise<void>((resolve) => (asked = resolve));
+    await turn(on);
+    await reopening;
+    await page.keyboard.type(text);
+    holding = false;
+    await expect(page.locator('.editor-scroll[data-features="marks"]')).toHaveCount(on ? 1 : 0, { timeout: 15_000 });
+  };
+  try {
+    // In the text.
+    await first.click();
+    await page.keyboard.press(KEYS.lineEnd);
+    await typedWhileOpening(true, ' More.');
+    await expect(first).toHaveText('First words. More.');
+    // In the title.
+    const title = editor.locator('h1.doc-title');
+    await title.click();
+    await page.keyboard.press(KEYS.lineEnd);
+    await typedWhileOpening(false, ' again');
+    await expect(title).toHaveText(`Held ${id} again`);
+    await expect(title).toBeFocused();
+    await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 15_000 }).toContain(`title: Held ${id} again`);
+  } finally {
+    await api('/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: false, by: { name: 'Bo', email: 'bo@example.org', color: '#123456' } }) });
   }
 });
 

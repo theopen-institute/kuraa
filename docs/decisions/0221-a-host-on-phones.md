@@ -159,6 +159,34 @@ Android but not iOS. libgit2 does all of these; the binding does not reach them.
 
 Not yet measured: either on a phone.
 
+**The host under Bare, and on iOS, tried 3 December 2026** (a spike, thrown away, after
+[0253](0253-libgit2-keeps-the-working-tree.md)–[0260](0260-a-host-with-libgit2-alone.md)). The host, started as an
+app would start it (`initWorkspace`, then `startHost`), with libgit2 alone (`KURAA_GIT=libgit2-alone`):
+
+- **Under Bare 1.39 on a Mac**, then **in the iOS Simulator** (iOS 26.5), in a bare-kit worklet (bare-kit-swift 2.5.1,
+  its default engine, V8) in a SwiftUI app of a few lines. In both it made a workspace, took a file made through the
+  API, committed it, read it and its history back, and took live editing: a client joined the document's room over
+  the WebSocket (synced in 18 ms), typed, and the host wrote the file and committed it as it does on a computer. The
+  git program's `fsck --strict` found the repository libgit2 wrote sound. On iOS the host answered within a second of
+  the app's launch (its JavaScript running 0.4–0.65 s after it), the app holding 166 MB.
+- **What it took, Node's side:** Node's builtins come from Bare's own modules through `bare-node-runtime`'s map, which
+  `bare-pack --imports` applies to the whole bundle (the host bundled first by esbuild, as CommonJS, so the packer sees
+  every `require`; a dependency's own `createRequire` given the same map). Of all the host imports from Node's
+  modules, Bare's lack only: `crypto.randomInt`, `hkdfSync` and `createPublicKey`; `zlib.crc32` and
+  `createBrotliDecompress`; `child_process.execFile` and `execFileSync` (no program starts on iOS in any case);
+  `module.register` (components from elsewhere, 0196); `util.parseArgs` (the command line alone); and a file handle's
+  `writeFile` and `readFile`. The last was met at once and filled in, as were `randomInt` and `crc32`; the rest were
+  stubbed, and nothing tried reached them. Step 4's work is so far these few, not the ninety files that import from
+  Node. Two optional dependencies of `ws` (`bufferutil`, `utf-8-validate`) are left out.
+- **Native addons:** the 41 the bundle loads (Bare's modules, `sodium-native`, `udx-native`) all ship builds for iOS
+  and the simulator, made frameworks by `bare-link`. libgit2 (0260's `es-git.xcframework`) loads in the worklet as a
+  linked framework (`require.addon('linked:es-git.framework/es-git')`), its Node-API taken from BareKit as it loads:
+  `@kuraa/git-native` needs that way of loading it under Bare.
+- **Not tried:** devices syncing (Hyperswarm: the spike started no peers), pandoc and Typst (step 5), a real phone
+  (V8 without a JIT, how fast; embedded frameworks signed; data protection), going to the background, and
+  JavaScriptCore in place of V8 (bare-kit-swift offers it). The JavaScript's own output reached neither the console
+  nor the system log: a worklet's logging is to be set up.
+
 ### Step 1 · Kuraa makes its own merges (merge version 8)
 
 Done: [0222](0222-kuraa-makes-its-own-merges.md), which says what was built and measured.

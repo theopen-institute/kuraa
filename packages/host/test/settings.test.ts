@@ -408,9 +408,11 @@ describe('pnpm host', () => {
     mkdirSync(dir);
     const settings = join(base, 'settings.json');
     writeFileSync(settings, JSON.stringify({ runCode: false }));
-    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['packages/host/src/cli.ts', '--dir', dir, '--init', '--settings', settings, '--port', '0', '--static', base], {
+    // Run as a release's service runs it (0311: the server package's release.ts tells the command line, cli-released.ts).
+    const asService = 'data:text/javascript,globalThis.kuraaServer={service:true,updateItself(){}}';
+    const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['--import', asService, 'packages/host/src/cli.ts', '--dir', dir, '--init', '--settings', settings, '--port', '0', '--static', base], {
       cwd: join(import.meta.dirname, '../../..'),
-      env: { ...process.env, KURAA_TOKEN: 'service-secret-token', KURAA_SERVICE: '1' },
+      env: { ...process.env, KURAA_TOKEN: 'service-secret-token' },
     });
     let out = '';
     child.stdout.on('data', (d: Buffer) => (out += d.toString()));

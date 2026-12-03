@@ -433,9 +433,6 @@ importers:
       prosemirror-schema-list:
         specifier: ^1.6.0
         version: 1.6.0
-      prosemirror-search:
-        specifier: 1.1.1
-        version: 1.1.1
       prosemirror-state:
         specifier: ^1.4.4
         version: 1.4.4
@@ -847,6 +844,9 @@ importers:
       '@kuraa/files':
         specifier: workspace:*
         version: link:../files
+      '@kuraa/find':
+        specifier: workspace:*
+        version: link:../find
       '@kuraa/import':
         specifier: workspace:*
         version: link:../import
@@ -925,6 +925,28 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/find:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      prosemirror-search:
+        specifier: 1.1.1
+        version: 1.1.1
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
 
   packages/format-image:
     dependencies:

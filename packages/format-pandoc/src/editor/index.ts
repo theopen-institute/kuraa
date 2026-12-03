@@ -365,7 +365,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     header: spec,
     // The header in Document settings (0064): as fields, or as YAML.
     headerForm: (element, ctx) => mountHeaderForm(spec, element, ctx),
-    commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path) }),
+    commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path), editLink: editLink(ctx.schema, ctx) }),
     // The formatting bar on a touch screen (0315): its buttons do what the keys do.
     bar: (ctx) => (ctx.readOnly ? [] : pandocBar(ctx.schema, pandocKeys(ctx.schema, ctx, ext))),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],

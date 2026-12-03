@@ -24,6 +24,7 @@ import { LINKED_FROM, linkedFromPanel, textsChanged } from './linkedPanel.js';
 import { pickerPlugin, type PickerDeps } from './picker.js';
 import { chooseDocument } from './chooser.js';
 import { dropPlugin } from './drop.js';
+import { linkAtCursor } from './atCursor.js';
 import { OUTSIDE_FILTER, OUTSIDE_FILTER_NAME } from './outsideFilter.js';
 
 /** Link to document… (0182): the selected words a link to a document, or a link at the cursor. */
@@ -265,6 +266,27 @@ export const linksClient = defineClientFeature({
     return {
       plugins: () => [linksPlugin(), pickerPlugin(ctx, deps), dropPlugin(ctx, deps)],
       commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, ctx, deps) },
+      // The link the cursor is in (0250): where it goes, Open (as ⌘-click), and for a format's link Edit (as ⌘K). A
+      // plain click in a link puts the cursor there to edit it; where the document may not be changed it opens it, and
+      // there is no bubble.
+      atCursor: (view) => {
+        const at = linkAtCursor(view);
+        const { openLink } = ctx;
+        if (!at || !openLink) return null;
+        const edit = at.mark ? ctx.format.editLink : undefined;
+        return {
+          pos: at.pos,
+          label: S.bubble,
+          text: at.text,
+          title: at.href,
+          testid: 'link-bubble',
+          textTestid: 'link-bubble-to',
+          items: [
+            { label: S.open, title: S.openKeys(ctx.keyLabel('Mod-Click')), testid: 'link-bubble-open', run: () => openLink(at.href) },
+            ...(edit ? [{ label: S.edit, keys: 'Mod-k', testid: 'link-bubble-edit', run: () => void edit(view.state, view.dispatch, view) }] : []),
+          ],
+        };
+      },
     };
   },
   commands: [{ id: LINK_DOCUMENT, label: S.linkDocument, keys: 'Mod-Shift-l', about: 'editor', help: S.linkDocumentHelp }],

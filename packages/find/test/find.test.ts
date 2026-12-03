@@ -1,4 +1,4 @@
-// Find in the document (prosemirror-search, 0160): matches are where the words are,
+// Find in the document (prosemirror-search, 0160; the find feature's since 0313): matches are where the words are,
 // whatever setting case aside does to the characters before them (0136), never in a
 // code block; what replaces them is inserted as typed.
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,6 @@ import { Schema } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { findCount, findMatches, findPlugin, placeOf, putBack, replaceAll, replaceOne, setQuery, step } from '../src/find.js';
-import { foldCase } from '../src/docActions.js';
 
 const schema = new Schema({
   nodes: {
@@ -31,18 +30,6 @@ function viewOf(d = doc(), editable = true) {
 }
 const found = (view: EditorView) => findMatches(view.state).map((m) => view.state.doc.textBetween(m.from, m.to));
 const selected = (view: EditorView) => view.state.doc.textBetween(view.state.selection.from, view.state.selection.to);
-
-describe('foldCase (finding a Search result in the document)', () => {
-  it('sets case aside with every character where it was', () => {
-    expect(foldCase('The Tide')).toBe('the tide');
-    // İ in lower case is two characters (i and a combining dot): kept as it is.
-    expect('İ'.toLowerCase()).toHaveLength(2);
-    expect(foldCase('İzmir Tide')).toBe('İzmir tide');
-    expect(foldCase('İİ İ TIDE')).toHaveLength('İİ İ TIDE'.length);
-    // Characters outside the first plane keep their two halves.
-    expect(foldCase('𝒜 İ Tide')).toBe('𝒜 İ tide');
-  });
-});
 
 describe('find', () => {
   it('finds a word where it is, after characters whose lower case is longer', () => {

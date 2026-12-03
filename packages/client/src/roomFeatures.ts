@@ -4,6 +4,7 @@
 import type { DocumentType } from '@kuraa/kernel';
 import { sourceMapOf } from '@kuraa/kernel';
 import type { FeatureEditor, FeatureState } from '@kuraa/feature-kit/client';
+import type { FormatCommands } from '@kuraa/editor-kit';
 import type { RoomConnection } from '@kuraa/session/client';
 import type { Plugin } from 'prosemirror-state';
 import type { HostApi } from './api.js';
@@ -25,6 +26,10 @@ export interface RoomFeaturesContext {
   reopen: () => void;
   /** A feature asks to be drawn again, or its state in the room changed. */
   redraw: () => void;
+  /** A link followed from the document, as ⌘-click does. */
+  openLink: (href: string) => void;
+  /** What the document's format offers by name. */
+  format: FormatCommands;
 }
 
 /** What features do in this document, with each one's state in the room (null where the room keeps none for it). */
@@ -47,6 +52,8 @@ export function openRoomFeatures(ctx: RoomFeaturesContext) {
         companions: async (suffix) => (await api.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
         sourceMap: (doc) => sourceMapOf(type, doc, type.parse(type.serialize(doc))),
         redraw: () => ctx.redraw(),
+        openLink: (href) => ctx.openLink(href),
+        format: ctx.format,
       });
       if (state) stops.push(state.observe(() => ctx.redraw()));
       // Seeded later (turned on, or your device came, while the room was open): opened again, with its state.

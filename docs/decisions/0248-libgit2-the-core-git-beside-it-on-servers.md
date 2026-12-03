@@ -61,4 +61,4 @@ server's `/git` is served without git, is decided later, on how it does and on w
 4. libgit2 carried by the desktop app and the server, built once for each platform and pinned: begun
    ([0281](0281-libgit2-carried-by-the-app-and-the-server.md); its first release still to be published).
 5. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper
-   above; whether the desktop app still bundles git, decided then.
+   above: done ([0283](0283-libgit2-and-packs-the-default.md), devices from 0.20 on); whether the desktop app still bundles git, decided then.

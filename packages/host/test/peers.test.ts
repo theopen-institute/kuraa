@@ -275,9 +275,9 @@ describe('devices of one workspace', () => {
     expect(git(dirB, 'status', '--porcelain')).toBe('');
   });
 
-  it('fetch by packs of Kuraa\'s own where both serve them and one asks so: no git upload-pack runs (0227)', async () => {
+  it('fetch by packs of Kuraa\'s own where both serve them, as by default: no git upload-pack runs (0227, 0283)', async () => {
     const before = process.env.KURAA_PEER_PACKS;
-    process.env.KURAA_PEER_PACKS = '1';
+    delete process.env.KURAA_PEER_PACKS;
     const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
     const packed = [vi.spyOn(ProgramRepository.prototype, 'writePack'), vi.spyOn(LibgitRepository.prototype, 'writePack')];
     try {
@@ -303,14 +303,14 @@ describe('devices of one workspace', () => {
   });
 
   it.skipIf(!libgit())('take the work of a device with no git program (a phone), by packs, though this one fetches by git (0263)', async () => {
-    // Bo's device has libgit2 alone, as a phone (0260): it serves no git, and says so; Ada's has the git program, and
-    // packs are not asked for (no KURAA_PEER_PACKS). Joined, each takes the other's file.
+    // Bo's device has libgit2 alone, as a phone (0260): it serves no git, and says so; Ada's has the git program alone,
+    // and fetches by git's protocol where it may (KURAA_PEER_PACKS=0). Joined, each takes the other's file.
     const before = { git: process.env.KURAA_GIT, packs: process.env.KURAA_PEER_PACKS };
-    delete process.env.KURAA_PEER_PACKS;
+    process.env.KURAA_PEER_PACKS = '0';
     const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
     try {
       const dirA = repo();
-      delete process.env.KURAA_GIT;
+      process.env.KURAA_GIT = 'program';
       const a = await start(dirA);
       const invitation = await inviteFrom(a);
       const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-phone-'));

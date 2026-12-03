@@ -117,8 +117,8 @@ await build({
 });
 await buildHostShared(host);
 // libgit2 (0248): this platform's build from the release sources.json pins, in native/ with the other addons (so the
-// code's, 0280, and signed with the app on a Mac), and its thread's module beside the bundle (0266). Asked for only
-// where KURAA_GIT says, until it is the default.
+// code's, 0280, and signed with the app on a Mac), and its thread's module beside the bundle (0266): the host's git
+// wherever it carries it (0283), the git program beside it.
 const gitNative = await carryGitNative(host, [native], (m) => stdout.write(`stage: ${m}\n`));
 if (gitNative.length) await bundleGitWorker(host);
 writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');

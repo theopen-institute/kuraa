@@ -216,7 +216,8 @@ export class GitTransfer {
 
   /**
    * The link to fetch from a device over by packs of Kuraa's own (packs.ts), or null for git's fetch: where the device
-   * serves them, and this one fetches so (KURAA_PEER_PACKS=1), or must (its git cannot fetch: a phone's).
+   * serves them (every device since 0.20 says so in its hello), unless this one is told to fetch by git's
+   * (KURAA_PEER_PACKS=0: packs the default since 0283); or must (its git cannot fetch: a phone's).
    */
   private async packLink(remote: string): Promise<PeerLink | null> {
     const link = await this.ctx.linkTo(remote);
@@ -227,7 +228,7 @@ export class GitTransfer {
     if (!hasGitProgram(this.ctx.git())) return link;
     // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
     if (link.hello?.servesGit === false) return link;
-    return process.env.KURAA_PEER_PACKS === '1' && link.hello?.packs === 1 ? link : null;
+    return process.env.KURAA_PEER_PACKS !== '0' && link.hello?.packs === 1 ? link : null;
   }
 
   /** The node is closing: no more saying how it stands. */

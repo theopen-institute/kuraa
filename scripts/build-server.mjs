@@ -99,7 +99,7 @@ await build({
 });
 await buildHostShared(dir);
 // libgit2 (0248), each platform's from the release sources.json pins, in native/ with the other addons, and its
-// thread's module beside the bundle (0266). Asked for only where KURAA_GIT says, until it is the default.
+// thread's module beside the bundle (0266): the host's git wherever it carries it (0283), the git program beside it.
 const gitNative = await carryGitNative(dir, PLATFORMS, (m) => process.stdout.write(`server: ${m}\n`));
 if (gitNative.length) await bundleGitWorker(dir);
 writeHostEntry(dir, 'kuraa-host.mjs', 'kuraa-host-main.mjs');

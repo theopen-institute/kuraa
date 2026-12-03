@@ -98,9 +98,12 @@ export const PROTOCOL = 16;
  * it can (it reads what they say, and says nothing they would misread), and a
  * workspace moves to later rules only when its owner says (`rules`); two devices
  * sync where each speaks the older one's protocol, and the workspace's rules are
- * no later than it. 13: nothing older.
+ * no later than it. 13: nothing older. 15 since 0283 (0.21): every device from
+ * 0.20 on serves packs of Kuraa's own (0227), which a device with no git program
+ * (a phone) fetches by, and packs are every device's way; an older device fetches
+ * only by git's protocol, and serves only that.
  */
-export const MIN_PROTOCOL = 13;
+export const MIN_PROTOCOL = 15;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those

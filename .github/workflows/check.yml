@@ -28,12 +28,16 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       # The tests across devices wait twice as long here: a runner shared with others is slower than a laptop.
+      # With the git program alone, and devices fetching by git's protocol: as a host where libgit2 does not load, and
+      # a device before 0.20 (libgit2 and packs, the defaults since 0283, are the libgit2 jobs').
       - run: pnpm test
         env:
+          KURAA_GIT: program
+          KURAA_PEER_PACKS: '0'
           KURAA_TEST_SLOW: '2'
 
-  # The same tests with the host asking libgit2 in its own process rather than the git program (0227, step 3 of
-  # 0221), and devices fetching from each other by packs of Kuraa's own (peers/packs.ts): es-git with Kuraa's
+  # The same tests with the host asking libgit2 in its own process (the default since 0283), and devices fetching
+  # from each other by packs of Kuraa's own (peers/packs.ts, the default too): es-git with Kuraa's
   # additions, built here (packages/git-native/build/build-es-git.mjs), its build kept between runs. Twice: with the
   # git program beside libgit2, as computers and servers have it (0248), and with libgit2 alone, as a phone has it
   # (0260: what needs the program says NotHere, and the tests of serving /git to git are skipped).

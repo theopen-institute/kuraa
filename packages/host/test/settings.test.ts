@@ -9,6 +9,8 @@ import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless } from '@kuraa/session/testing';
 import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, writeSettings, type RunningHub } from '../src/index.js';
+import { hasGitProgram } from '../src/repositoryLibgit.js';
+import { libgitHere, repositoryAt, useGitProgram } from '../src/repositoryProgram.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 60_000, maxCommitMs: 120_000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -252,6 +254,24 @@ describe('a hub’s settings', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...DEFAULT_SETTINGS, saveSeconds: 5 });
   });
 
+  // The git program beside libgit2 or not (0283): turned off, every workspace reopens on libgit2 alone, as a phone has it.
+  it.skipIf(!libgitHere() || !!process.env.KURAA_GIT)('can do without the git program, where libgit2 loads (0283)', async () => {
+    try {
+      const { h } = await ownHub();
+      const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { path: string } };
+      const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown>; git: { libgit2: boolean; inUse: string } };
+      expect(view.git).toMatchObject({ libgit2: true, inUse: expect.stringContaining('the git program beside it') });
+      expect(hasGitProgram(repositoryAt(made.workspace.path))).toBe(true);
+      const saved = (await (await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, gitProgram: false }) })).json()) as { git: { inUse: string } };
+      expect(saved.git.inUse).toMatch(/^libgit2, alone,/);
+      expect(hasGitProgram(repositoryAt(made.workspace.path))).toBe(false);
+      // The workspace reopened on it still keeps versions.
+      expect((await call(h, '/w/notes/api/files', { method: 'POST', body: JSON.stringify({ path: 'a.md', content: '# A\n' }) })).ok).toBe(true);
+    } finally {
+      useGitProgram(true);
+    }
+  });
+
   it('apply at once: every workspace reopens with them, at the same address and access code, its edits committed first', async () => {
     const { h, root } = await ownHub();
     const { url, token } = h;
@@ -374,7 +394,8 @@ describe('pnpm host', () => {
       expect(existsSync(join(base, 'app', 'host-workspaces.json'))).toBe(true);
       const view = (await (await fetch(`${url}/hub/api/settings`, { headers: { authorization: 'Bearer cli-token' } })).json()) as { settings: { runCode: boolean }; fromFlags: string[] };
       expect(view.settings.runCode).toBe(false);
-      expect(view.fromFlags).toEqual([]);
+      // KURAA_GIT, where the tests run with it (CI), gives gitProgram as a flag does (0283).
+      expect(view.fromFlags.filter((k) => k !== 'gitProgram')).toEqual([]);
     } finally {
       child.kill('SIGTERM');
       await new Promise((r) => child.once('exit', r));

@@ -50,7 +50,7 @@ import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
+import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProblem, gitProgramFlag, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { runsAsService } from './selfupdate.js';
 import { personFile } from './peers/person.js';
@@ -166,6 +166,8 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   saveSeconds: flushMs !== undefined ? flushMs / 1000 : undefined,
   versionSeconds: commitMs !== undefined ? commitMs / 1000 : undefined,
   workspaces: values.workspaces ? resolve(values.workspaces) : undefined,
+  // KURAA_GIT wins over the setting to have the git program beside libgit2 (0283).
+  ...gitProgramFlag(),
 }).filter(([, v]) => v !== undefined));
 
 // --format and --feature are taken and do nothing (0201): every format and feature a host has is on, each workspace

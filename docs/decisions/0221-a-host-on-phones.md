@@ -262,6 +262,9 @@ the device: the page on a phone, the host elsewhere (0196 foresaw renderers that
   `node:vm` (0113) and pandoc's `node:wasi`.
 - **For phones:** renders at full speed.
 
+Done as [0300](0300-renders-handed-to-where-webassembly-runs.md): on a phone the host hands pandoc's and Typst's steps
+as jobs to a sealed render page of the app's; computers and servers keep `node:wasi` and `node:vm`.
+
 ### Step 6 · A page for touch and small screens
 
 0201's open *layout by screen size*, and touch as a first way in, not an afterthought (begun by

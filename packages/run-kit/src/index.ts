@@ -63,9 +63,10 @@ export const RUN_API_VERSION = 2;
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
  * document found anywhere on it, and annotations on a reference library's PDFs (0251). 2: voices, a kind of their own,
- * and the core's `voices` service (0254).
+ * and the core's `voices` service (0254). 3: WebAssembly run elsewhere where the host runs none (0300), a renderer's
+ * `webAssembly`.
  */
-export const RUN_API_MINOR = 2;
+export const RUN_API_MINOR = 3;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source, a device or a voice source: it names folders, files and
@@ -708,6 +709,50 @@ export interface RendererContext {
   log(message: string): void;
   /** What is happening now, for people waiting. */
   status(message: string): void;
+  /**
+   * Where the host runs no WebAssembly itself (an iPhone's, whose JavaScript has no JIT): somewhere that does, running
+   * the programs it carries on files handed to it (0300). Absent, a renderer runs its WebAssembly itself. @since 2.3
+   */
+  webAssembly?: WebAssemblyJobs;
+}
+
+/** A program's files, by path ('work/a.md', 'out/document.typ'), as bytes (0300). @since 2.3 */
+export type JobFiles = Record<string, Uint8Array>;
+
+/**
+ * One run of a program (0300), given these files and nothing else: its folders are those their paths begin with
+ * (work/, out/), seen by it as /work and /out. @since 2.3
+ */
+export interface ProgramJob {
+  /**
+   * One of `WebAssemblyJobs.programs`:
+   *   'pandoc'  pandoc, with these arguments (its command line, as pandoc.wasm is given it under WASI);
+   *   'typst'   Typst compiling `args[0]` (/out/document.typ) to a PDF beside it (.pdf for .typ), with the fonts it
+   *             comes with, no package, and no file but these.
+   */
+  program: string;
+  args: string[];
+  files: JobFiles;
+}
+
+/** What a job came to (0300). @since 2.3 */
+export interface ProgramRun {
+  /** Its exit status: 0, done. */
+  code: number;
+  /** What it wrote: each file it made or changed, by its path as in the job. */
+  files: JobFiles;
+  /** What it printed. */
+  said: string;
+  /** Why it failed, where it says so other than by printing (Typst's diagnostics). */
+  error?: string;
+}
+
+/** Somewhere WebAssembly runs, for a host that runs none (0300): a sealed page of the app's, its programs carried. @since 2.3 */
+export interface WebAssemblyJobs {
+  /** The programs it has: 'pandoc', 'typst'. */
+  programs: string[];
+  /** A job, run; given up, its program stopped, when `signal` aborts. */
+  run(job: ProgramJob, signal: AbortSignal): Promise<ProgramRun>;
 }
 
 /** Renders documents of some file types to some formats, through the engine's environment. */

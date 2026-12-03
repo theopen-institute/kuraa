@@ -215,5 +215,11 @@
         "bytes": 35149
       }
     }
+  },
+  "onnxruntime": {
+    "$comment": "ONNX Runtime for Kokoro in the desktop app (0271): onnxruntime-node's binding and library for each platform, signed by Kuraa where a Mac's Node asks it (the hardened runtime) and published by the ONNX Runtime workflow as a release of its own, each file Brotli-compressed. version: onnxruntime-node's, as package.json has it. platforms: each published file's sha256 and size (bytes) and its size unpacked (size), pinned once the workflow has published them (build/onnxruntime-release.mjs --pin); a platform not pinned carries its own in the app, as before.",
+    "version": "1.31.1",
+    "release": "onnxruntime-v1.31.1-kuraa",
+    "platforms": {}
   }
 }

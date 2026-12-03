@@ -33,7 +33,9 @@ neither cause nor hide.
 What the shell is made from, as the fingerprint now takes it in:
 
 - **its sources**: what git has in `src-tauri/` and `linux/`, the scripts that make the app from them
-  (`build.mjs`, `package-mac.mjs`) and the fingerprint's own script;
+  (`build.mjs`, `package-mac.mjs`) and the fingerprint's own script (*narrowed by
+  [0271](0271-onnx-runtime-fetched-with-kokoro.md): not `src-tauri/`'s tests and their fixtures, nor `linux/`, the
+  container Linux is tested in; `package-mac.mjs` a Mac's alone*);
 - **what it carries, built**: `build/` (its pages and the bridges put in its windows);
 - **what it carries, fetched**: the Node program, and **everything staged that is not the code**
   (git, the native addons, and anything else put in `staged/` later: what is left out is the code,

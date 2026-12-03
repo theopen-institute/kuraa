@@ -24,6 +24,7 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
 import { buildHostShared, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
+import { binDir, bindingPlugin, runtimeFiles } from '../../../packages/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const APP = resolve(import.meta.dirname, '..');
@@ -73,17 +74,15 @@ const nativeAddons = {
       const pkg = NATIVE.find((n) => args.path.includes(n));
       return { loader: 'js', contents: `const path = require('node:path'); module.exports = require(path.join(process.env.KURAA_NATIVE_DIR || path.join(__dirname, 'native'), process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
     });
-    // ONNX Runtime, which runs Kokoro's voices (0254): its binding from the same folder, its library beside it (the
-    // binding finds it there, @loader_path), signed with the app as its other libraries are: the hardened runtime
-    // lets Node load no library of another's, so it cannot be fetched later as the model is.
-    b.onLoad({ filter: /[\\/]onnxruntime-node[\\/]dist[\\/]binding\.js$/ }, (args) => {
-      const own = readFileSync(args.path, 'utf8');
-      const contents = own.replace(/require\(`\.\.\/bin\/napi-v6\/\$\{process\.platform\}\/\$\{process\.arch\}\/onnxruntime_binding\.node`\)/, "require(require('node:path').join(process.env.KURAA_NATIVE_DIR || require('node:path').join(__dirname, 'native'), process.platform + '-' + process.arch, 'onnxruntime_binding.node'))");
-      if (contents === own) throw new Error('onnxruntime-node loads its binding otherwise than stage.mjs knows: look at its dist/binding.js');
-      return { loader: 'js', contents };
-    });
   },
 };
+// ONNX Runtime, which runs Kokoro's voices: fetched with Kokoro's model where the release of Kuraa's own has this
+// platform's (0271), so not in the app; else carried as before (0254), in native/ with the app's other addons and signed
+// with it (the hardened runtime lets Node load no library of another team's), where onnxruntime-node has a build (not
+// for an Intel Mac: Kokoro says it cannot run there).
+const native = `${NODE_OS[os]}-${cpu}`;
+const ortPinned = Object.keys(JSON.parse(readFileSync(join(ROOT, 'packages/voice-kokoro/src/sources.json'), 'utf8')).onnxruntime.platforms[native] ?? {}).length > 0;
+const ortCarried = !ortPinned && existsSync(join(binDir(native), 'onnxruntime_binding.node'));
 await build({
   entryPoints: [join(APP, 'src/host.ts')],
   outfile: join(host, 'kuraa-desktop-main.mjs'),
@@ -93,7 +92,13 @@ await build({
   format: 'esm',
   logLevel: 'warning',
   // What it shares with components' host halves: beside it, given by name (0196), each by its exact name.
-  plugins: [nativeAddons, sharedExternal],
+  plugins: [
+    nativeAddons,
+    bindingPlugin(ortCarried ? "require('node:path').join(process.env.KURAA_NATIVE_DIR || require('node:path').join(__dirname, 'native'), process.platform + '-' + process.arch)" : null),
+    sharedExternal,
+  ],
+  // Whether Kokoro fetches ONNX Runtime with its model (@kuraa/voice-kokoro's download.ts).
+  ...(ortPinned ? { define: { 'process.env.KURAA_ONNXRUNTIME_FETCHED': '"1"' } } : {}),
   // CommonJS dependencies, in an ES module: require, __dirname and __filename as they expect.
   banner: {
     js: [
@@ -108,23 +113,15 @@ await build({
 });
 await buildHostShared(host);
 writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');
-const native = `${NODE_OS[os]}-${cpu}`;
 for (const pkg of NATIVE) {
   const addon = join(packageDir(pkg), 'prebuilds', native, `${pkg}.node`);
   if (!existsSync(addon)) throw new Error(`${pkg} has no build for ${native}`);
   mkdirSync(join(host, 'native', native), { recursive: true });
   cpSync(addon, join(host, 'native', native, `${pkg}.node`));
 }
-// ONNX Runtime's binding and library (0254), where it has them for this platform (not for an Intel Mac: Kokoro says
-// it cannot run there): all it has there (Windows' DirectML too, which its runtime is built with), its library once by
-// the name the binding asks for (the package has a Mac's twice, the other by its whole version).
-const ortBin = join(dirname(createRequire(join(ROOT, 'packages/voice-kokoro/package.json')).resolve('onnxruntime-node/package.json')), 'bin/napi-v6', NODE_OS[os], cpu);
-if (existsSync(join(ortBin, 'onnxruntime_binding.node'))) {
-  mkdirSync(join(host, 'native', native), { recursive: true });
-  for (const f of readdirSync(ortBin)) {
-    if (!/^libonnxruntime\.\d+\.\d+\.\d+\.dylib$/.test(f)) cpSync(join(ortBin, f), join(host, 'native', native, f), { dereference: true });
-  }
-} else stdout.write(`stage: no ONNX Runtime for ${native}: Kokoro's voices will say they cannot run there\n`);
+if (ortCarried) {
+  for (const f of runtimeFiles(native)) cpSync(join(binDir(native), f), join(host, 'native', native, f), { dereference: true });
+} else if (!ortPinned) stdout.write(`stage: no ONNX Runtime for ${native}: Kokoro's voices will say they cannot run there\n`);
 cpSync(web, join(host, 'web'), { recursive: true });
 // Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
 // draws into PDFs (0181; its own since 0242, the host's before).

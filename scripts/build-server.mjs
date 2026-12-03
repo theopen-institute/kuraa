@@ -109,6 +109,10 @@ cpSync(web, join(dir, 'web'), { recursive: true });
 // Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
 // draws into PDFs (0181; its own since 0242, the host's before).
 cpSync(join(ROOT, 'packages/device-remarkable/assets'), join(dir, 'assets'), { recursive: true });
+// And rmapi-js's core (0277), which the component loads from there too: the package's own loader looks for it by a path
+// relative to itself, which the bundle does not keep.
+mkdirSync(join(dir, 'assets', 'rmapi'), { recursive: true });
+cpSync(createRequire(join(ROOT, 'packages/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(dir, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
 // pandoc.wasm, with its licence, and Typst's (typst.ts) with its fonts, where @kuraa/render-pandoc looks
 // beside the bundle (render/): Markdown rendered without Podman (0107, 0113), the same on every platform.
 const fetched = (p) => !p.endsWith('.kuraa-fetched');

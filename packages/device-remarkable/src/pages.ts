@@ -12,10 +12,9 @@
 // - Highlights (glyph items) have their words and a rectangle per line.
 // - Typed text: its paragraphs in their styles (`typedText`, which bringing a notebook
 //   in reads too), and where its block is.
-import { crdtKey, rmBrushes, rmColors } from 'rmapi-js';
 import type { DrawnPage, PageGroup, PageHighlight, PageParagraph, PageStroke } from '@kuraa/run-kit';
 import { COLOURS, isEraser, strokeWidth } from './ink.js';
-import type { RmScene as Scene } from './folder.js';
+import { colourName, key, penName, pointsOf, type BlockOf, type Scene } from './scene.js';
 
 /** The end of a text, as an anchor names it. */
 export const END = '0:281474976710655';
@@ -43,23 +42,19 @@ export function typedText(scene: Scene): { paragraphs: PageParagraph[]; at: Map<
   if (!text) return { paragraphs, at, chars, ids };
   let current = '';
   let startedBy = '0:0';
-  const end = () => paragraphs.push({ style: STYLE[text.styles.get(startedBy)?.value ?? 1] ?? 'plain', text: current });
-  for (const item of text.items) {
-    if (typeof item.value !== 'string' || item.deletedLength) continue;
-    let k = 0;
-    for (const ch of item.value) {
-      const id = crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k });
-      at.set(id, { paragraph: paragraphs.length, offset: current.length });
-      chars += ch;
-      // One id a UTF-16 unit, as the device counts them (a character outside the BMP is two).
-      for (let u = 0; u < ch.length; u++) ids.push(u ? crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k + u }) : id);
-      if (ch === '\n') {
-        end();
-        current = '';
-        startedBy = id;
-      } else current += ch;
-      k += ch.length;
-    }
+  const end = () => paragraphs.push({ style: STYLE[text.styles.get(startedBy) ?? 1] ?? 'plain', text: current });
+  // One id a UTF-16 unit, as the device counts them (a character outside the BMP is two, its first's id the one placed).
+  for (const u of text.units) {
+    if (u.char === null) continue;
+    const low = u.char.charCodeAt(0) >= 0xdc00 && u.char.charCodeAt(0) <= 0xdfff && ids.length > 0;
+    if (!low) at.set(u.id, { paragraph: paragraphs.length, offset: current.length });
+    chars += u.char;
+    ids.push(u.id);
+    if (u.char === '\n') {
+      end();
+      current = '';
+      startedBy = u.id;
+    } else current += u.char;
   }
   if (current) end();
   let number = 0;
@@ -74,15 +69,12 @@ export function typedText(scene: Scene): { paragraphs: PageParagraph[]; at: Map<
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const hex = (rgba: number) => `#${(rgba & 0xffffff).toString(16).padStart(6, '0')}`;
 
-type Block = Scene['blocks'][number];
-type Id = Parameters<typeof crdtKey>[0];
-
 /** A stroke as it is drawn: its pen, colour and width, and its points. */
-function strokeOf(id: string, v: { tool: number; color: number; thicknessScale: number; colorRgba?: number; points: { x: number; y: number; width: number }[] }): PageStroke | null {
-  if (!v.points.length || isEraser(v.tool)) return null;
-  const pen = String(rmBrushes[v.tool as keyof typeof rmBrushes] ?? 'pen');
+function strokeOf(id: string, v: { pen: number; color: number; thicknessScale: number; colorRgba?: number; points: { x: number; y: number; width: number }[] }): PageStroke | null {
+  if (!v.points.length || isEraser(v.pen)) return null;
+  const pen = penName(v.pen);
   const highlighter = pen === 'highlighter' || pen === 'shader';
-  const colour = v.colorRgba !== undefined ? hex(v.colorRgba) : COLOURS[rmColors[v.color as keyof typeof rmColors] ?? 'black'] ?? '#000000';
+  const colour = v.colorRgba !== undefined ? hex(v.colorRgba) : COLOURS[colourName(v.color) ?? 'black'] ?? '#000000';
   const width = strokeWidth(v);
   return {
     id, pen, colour, width: highlighter ? Math.max(width, 24) : width,
@@ -95,17 +87,20 @@ function strokeOf(id: string, v: { tool: number; color: number; thicknessScale: 
 export function drawnPage(scene: Scene, info: { id: string; pdfPage: number | null; template: string | null }): DrawnPage {
   const { paragraphs, at, chars, ids } = typedText(scene);
   const anchors = new Map<string, { id: string; originX: number }>();
-  for (const b of scene.blocks) {
-    if (b.type === 'treeNode' && b.anchor) anchors.set(crdtKey(b.nodeId), { id: crdtKey(b.anchor.id.value), originX: b.anchor.originX.value });
+  for (const b of scene.of('treeNode')) {
+    const n = b.body.value;
+    if (n.anchor) anchors.set(key(n.nodeId), { id: key(n.anchor.id.value), originX: n.anchor.originX.value });
   }
   const strokes: PageStroke[] = [];
   const groups = new Map<string, PageGroup>();
   const highlights: PageHighlight[] = [];
-  for (const b of scene.blocks as readonly Block[]) {
-    if (b.type === 'sceneLineItem' && b.item.value && !b.item.deletedLength) {
-      const s = strokeOf(crdtKey(b.item.itemId), b.item.value);
+  for (const b of scene.blocks) {
+    if (b.body.type === 'stroke') {
+      const { parentId, item } = (b as BlockOf<'stroke'>).body.value;
+      if (!item.value || item.deletedLength) continue;
+      const s = strokeOf(key(item.itemId), { ...item.value, points: pointsOf(item.value) });
       if (!s) continue;
-      const group = crdtKey(b.parentId as Id);
+      const group = key(parentId);
       const anchor = anchors.get(group);
       if (!anchor) {
         strokes.push(s);
@@ -119,26 +114,30 @@ export function drawnPage(scene: Scene, info: { id: string; pdfPage: number | nu
         groups.set(group, g);
       }
       g.strokes.push(s);
-    } else if (b.type === 'sceneGlyphItem' && b.item.value && !b.item.deletedLength) {
-      const v = b.item.value;
+    } else if (b.body.type === 'highlight') {
+      const { item } = (b as BlockOf<'highlight'>).body.value;
+      if (!item.value || item.deletedLength) continue;
+      const v = item.value;
       if (!v.rectangles.length) continue;
       // By its colour code: a Paper Pro writes a highlight's packed colour as opaque black, whatever its colour (the
       // owner's yellow and green highlights, codes 3 and 4, all `ff000000`). A packed colour that says one, kept.
-      const named = COLOURS[rmColors[v.color as keyof typeof rmColors] ?? 'yellow'] ?? COLOURS.yellow!;
+      const named = COLOURS[colourName(v.color) ?? 'yellow'] ?? COLOURS.yellow!;
       const colour = v.colorRgba !== undefined && (v.colorRgba & 0xffffff) !== 0 ? hex(v.colorRgba) : named;
-      highlights.push({ id: crdtKey(b.item.itemId), text: v.text, colour, rects: v.rectangles.map((r) => ({ x: r1(r.x), y: r1(r.y), w: r1(r.w), h: r1(r.h) })) });
+      highlights.push({ id: key(item.itemId), text: v.text.text, colour, rects: v.rectangles.map((r) => ({ x: r1(r.x), y: r1(r.y), w: r1(r.width), h: r1(r.height) })) });
     }
   }
   const t = scene.text();
+  const size = scene.paperSize;
   return {
     id: info.id,
     pdfPage: info.pdfPage,
-    size: info.pdfPage === null && scene.paperSize ? { width: scene.paperSize[0], height: scene.paperSize[1] } : null,
+    size: info.pdfPage === null && size ? { width: size[0], height: size[1] } : null,
     template: info.pdfPage === null ? info.template : null,
     strokes,
     groups: [...groups.values()],
     highlights,
-    text: t && paragraphs.length ? { x: t.posX, y: t.posY, width: t.width, paragraphs, chars, ids } : null,
+    // Its characters' ids only where Kuraa's order of them is the library's (scene.ts): else read, not edited.
+    text: t && paragraphs.length ? { x: t.x, y: t.y, width: t.width, paragraphs, ...(t.editable ? { chars, ids } : {}) } : null,
   };
 }
 

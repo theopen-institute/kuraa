@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { defineRunComponent, type Device, type DeviceConnection, type DeviceContext, type Renderer, type SentDocument, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { lineText, originOf, remarkableDevice, withComments, withOrigin } from '../../packages/device-remarkable/src/index.js';
-import { FakeCloud } from '../../packages/device-remarkable/test/fake-cloud.js';
+import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openComponents } from './settings.js';
@@ -37,7 +37,7 @@ const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z
 const FIXTURES = new URL('../../packages/device-remarkable/test/fixtures/', import.meta.url);
 const NOTE_PDF = readFileSync(new URL('field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf', FIXTURES));
 const DRAWN = new Map<string, string>();
-let remarkableCloud: FakeCloud;
+let remarkableCloud: TestCloud;
 let remarkableOpened: DeviceConnection;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -194,8 +194,8 @@ test.beforeAll(async () => {
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   // The reMarkable component, against a cloud of the tests' own holding the owner's recorded documents.
-  remarkableCloud = await new FakeCloud().start();
-  const real = remarkableDevice({ authHost: remarkableCloud.url, rawHost: remarkableCloud.url, uploadHost: remarkableCloud.url });
+  remarkableCloud = new TestCloud();
+  const real = remarkableDevice(remarkableCloud.options());
   const ctx: DeviceContext = { cacheDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-remarkable-')), log: () => {}, pdfText: async () => [] };
   remarkableOpened = real.open((await real.pair(CODE, ctx)).credential, ctx);
   remarkableCloud.seed(fileURLToPath(new URL('notebook', FIXTURES)), '');
@@ -218,7 +218,6 @@ test.afterAll(async () => {
   await fetch(`${host.url}/api/devices/pair?device=tablet`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } }).catch(() => undefined);
   await host?.close();
   remarkableOpened?.close();
-  await remarkableCloud?.stop();
 });
 
 test('a device paired under Components, and a document sent to it from Export', async ({ page }) => {

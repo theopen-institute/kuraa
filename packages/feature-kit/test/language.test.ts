@@ -114,9 +114,8 @@ describe('messages', () => {
 
   it('say how much of what is registered a language gives', () => {
     useLanguage('fr', [fr({ 'test-words': { panel: 'Mots' } })]);
-    const { translated, total } = coverage();
-    expect(translated).toBeGreaterThanOrEqual(1);
-    expect(total).toBeGreaterThanOrEqual(6);
+    // Its five messages (code among them is not one), one of them given.
+    expect(coverage()).toEqual({ translated: 1, total: 5 });
   });
 
   it('are written out as the English pack, keys in order, code left out', () => {

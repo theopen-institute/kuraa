@@ -1,5 +1,5 @@
-// What the annotations' client halves draw with (docs/decisions/0290-comments-and-coding-on-one-base.md): the DOM
-// alone, as a feature does not depend on the client's framework. The base's, used by every type of annotation.
+// What the types of annotation draw with (docs/decisions/0290-comments-and-coding-on-one-base.md): the DOM alone, as
+// a feature does not depend on the client's framework. Nothing is drawn as this is loaded: the host loads it too.
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
 
 /** Where on screen, as a range's or an element's box. */

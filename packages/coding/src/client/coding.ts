@@ -9,12 +9,9 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import type { FeatureClientContext, FeaturePanelContext, Json, MarginItem } from '@kuraa/feature-kit/client';
-import { codeOf, type Item } from '../format.js';
-import { collect, injectStyle, key, switchFor, tell, topAction, type ClientKind, type KindEditor, type Shown, type Store } from '../base.js';
-import { button, el, viewLink } from '../dom.js';
-import { authorIn, creator, namesOf, whoMade } from '../people.js';
-import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from './codebook.js';
+import { contribute, defineClientFeature, type FeatureClientContext, type FeatureEditor, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { KINDS, KIT_CSS, authorIn, button, codeOf, creator, el, namesOf, topAction, useStyle, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type Shown, type Store } from '@kuraa/annotations/contract';
+import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
@@ -53,8 +50,16 @@ export interface Codes {
 }
 const codebooks = new WeakMap<object, Codes>();
 
+/** This component's own context, for the workspace open: the codebook's routes, its panels. */
+let ownCtx: FeatureClientContext | null = null;
+/** Its own context; the one given where it has none yet (a page with no workspace activated, as in a test). */
+const own = (fallback: FeatureClientContext): FeatureClientContext => ownCtx ?? fallback;
+/** Each open editor's, by its view: for the commands. */
+const byView = new WeakMap<EditorView, Doc>();
+
 /** The codebook for a feature context (its workspace), loaded once and kept up to date. */
-export function codesOf(ctx: FeatureClientContext): Codes {
+export function codesOf(given: FeatureClientContext): Codes {
+  const ctx = own(given);
   let c = codebooks.get(ctx.request);
   if (c) return c;
   const codes: Codes = {
@@ -81,8 +86,6 @@ export function codesOf(ctx: FeatureClientContext): Codes {
   return c;
 }
 
-/** Whether the workspace codes. */
-const coding = (ctx: FeatureClientContext) => ctx.status().settings.coding === true;
 /** A coding's code, as it is now (merged codes followed), or null: none, or one deleted (shown as no longer in the codebook). */
 const codeFor = (codes: Codes, item: Item): Code | null => {
   const id = codeOf(item);
@@ -93,7 +96,7 @@ const codeFor = (codes: Codes, item: Item): Code | null => {
 /** The document's codings as a whole: one chip for each code, everyone's, by the code's name. */
 function documentGroups(store: Doc, codes: Codes, doc: Node): Group[] {
   const groups = new Map<string, Group>();
-  for (const s of collect(store.base, doc)) {
+  for (const s of store.base.collect(doc)) {
     if (s.kind !== 'coding' || s.about?.kind !== 'document') continue;
     const code = codeFor(codes, s.item);
     const key = `${code?.id ?? codeOf(s.item) ?? ''}@document`;
@@ -110,11 +113,11 @@ function documentGroups(store: Doc, codes: Codes, doc: Node): Group[] {
  */
 function openDocumentCoding(store: Doc, view: EditorView): boolean {
   const { ctx } = store.base;
-  if (!ctx.state || !coding(ctx) || view.isDestroyed) return false;
+  if (!ctx.state || view.isDestroyed) return false;
   store.base.closeOpen();
   const codes = codesOf(ctx);
   store.codingDocument = true;
-  view.dispatch(view.state.tr.setMeta(key, true));
+  store.base.redrawNow();
   const row = store.section;
   const placed = !!row && !row.hidden && row.isConnected;
   if (placed) row.scrollIntoView({ block: 'nearest' });
@@ -122,7 +125,7 @@ function openDocumentCoding(store: Doc, view: EditorView): boolean {
   const closed = () => {
     store.closeBox = null;
     store.codingDocument = false;
-    tell(store.base);
+    store.base.tell();
     if (!view.isDestroyed) view.focus();
   };
   store.closeBox = openCodeBox({
@@ -136,17 +139,17 @@ function openDocumentCoding(store: Doc, view: EditorView): boolean {
         const state = ctx.state;
         if (!id || !state || view.isDestroyed) return;
         const wanted = resolveCode(codes.book, id)?.id ?? id;
-        const had = collect(store.base, view.state.doc).some((s) => s.mine && s.kind === 'coding' && s.about?.kind === 'document' && (codeFor(codes, s.item)?.id ?? codeOf(s.item)) === wanted);
+        const had = store.base.collect(view.state.doc).some((s) => s.mine && s.kind === 'coding' && s.about?.kind === 'document' && (codeFor(codes, s.item)?.id ?? codeOf(s.item)) === wanted);
         if (had) return;
         const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
         const item = newCoding(ctx, state.me, id, `../${name}`);
         state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
-        tell(store.base);
+        store.base.tell();
       });
     },
     cancel: () => closed(),
   });
-  tell(store.base);
+  store.base.tell();
   return true;
 }
 
@@ -168,7 +171,8 @@ function suggestions(book: Codebook): Suggestion[] {
 const inCode = (...at: ResolvedPos[]) => at.some(($p) => !!$p.parent.type.spec.code || $p.marks().some((m) => !!m.type.spec.code));
 
 /** Make a code, by its name: its id, or null (said why) where it could not be made. */
-async function newCode(ctx: FeatureClientContext, codes: Codes, label: string): Promise<string | null> {
+async function newCode(given: FeatureClientContext, codes: Codes, label: string): Promise<string | null> {
+  const ctx = own(given);
   try {
     const r = (await ctx.request('POST', 'codebook', { op: 'add', label })) as unknown as { id: string | null; book: Codebook };
     codes.book = r.book;
@@ -201,7 +205,7 @@ function typeAsText(store: Doc, view: EditorView, text: string) {
 function openCoding(store: Doc, view: EditorView, range?: { from: number; to: number }): boolean {
   const { ctx } = store.base;
   const room = ctx.state;
-  if (!room || !coding(ctx) || view.isDestroyed) return false;
+  if (!room || view.isDestroyed) return false;
   // Where # was typed, as the editor says (its selection may not yet have caught up with a click), else the selection.
   const { from, to } = range ?? view.state.selection;
   const empty = from === to;
@@ -216,7 +220,7 @@ function openCoding(store: Doc, view: EditorView, range?: { from: number; to: nu
   const closed = () => {
     store.closeBox = null;
     store.coding = null;
-    tell(store.base);
+    store.base.tell();
     if (view.isDestroyed) return;
     // Back where # was typed: the passage selected again (to code it again, say), or the caret at the point.
     const a = ctx.state?.positionOf(anchors.from) ?? null;
@@ -241,7 +245,7 @@ function openCoding(store: Doc, view: EditorView, range?: { from: number; to: nu
         const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
         const item = newCoding(ctx, state.me, id, { source: `../${name}`, selector: [{ type: 'TextQuoteSelector', exact: quote }] });
         state.update({ set: { [String(item.id)]: { item, ...anchors } as unknown as Json } });
-        tell(store.base);
+        store.base.tell();
       });
     },
     cancel: (typed) => {
@@ -249,7 +253,7 @@ function openCoding(store: Doc, view: EditorView, range?: { from: number; to: nu
       if (typed && !view.isDestroyed) typeAsText(store, view, typed);
     },
   });
-  tell(store.base);
+  store.base.tell();
   return true;
 }
 
@@ -268,7 +272,7 @@ interface Group {
 /** The document's codings as tags: one for each code at each passage, in the order of the text. */
 function codedGroups(store: Doc, codes: Codes, doc: Node): Group[] {
   const groups = new Map<string, Group>();
-  for (const s of collect(store.base, doc)) {
+  for (const s of store.base.collect(doc)) {
     if (s.kind !== 'coding' || s.from === null || s.to === null) continue;
     const code = codeFor(codes, s.item);
     const key = `${code?.id ?? codeOf(s.item) ?? ''}@${s.from}-${s.to}`;
@@ -299,14 +303,14 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
       ...(mine.length && state ? [{ label: mine.length > 1 ? 'Remove your codings' : 'Remove your coding', testid: 'code-remove', danger: true, run: () => {
         state.update({ remove: mine.map((s) => s.id) });
         store.hoverTag = null;
-        tell(store.base);
+        store.base.tell();
       } }] : []),
       ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => {
         retrieveWanted = { code: g.code!.id, below: true };
         for (const fn of [...retrieveListeners]) fn();
-        ctx.openPanel('retrieve');
+        own(ctx).openPanel('retrieve');
       } }] : []),
-      { label: 'The codebook…', testid: 'code-codebook', run: () => ctx.openPanel('codes') },
+      { label: 'The codebook…', testid: 'code-codebook', run: () => own(ctx).openPanel('codes') },
     ],
   });
 }
@@ -322,7 +326,7 @@ function editor(base: Store): KindEditor {
   const hoverText = (keys: Set<string>) => {
     if (keys.size === store.hoverText.size && [...keys].every((k) => store.hoverText.has(k))) return;
     store.hoverText = keys;
-    tell(base);
+    base.tell();
   };
   /** Where the pointer last was over the text, until it is looked up (at the next frame), and whether a look is due. */
   let pointer: { left: number; top: number } | null = null;
@@ -335,8 +339,6 @@ function editor(base: Store): KindEditor {
   };
   const who = (g: Group) => [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
   return {
-    commands: { code: (view: EditorView) => openCoding(store, view) },
-    selectionActions: () => [{ command: 'code', testid: 'annotations-code' }],
     decorations: (doc) => {
       const size = doc.content.size;
       const decos: Decoration[] = [];
@@ -375,7 +377,7 @@ function editor(base: Store): KindEditor {
         active: store.hoverTag === g.key || store.hoverText.has(g.key),
         hover: (on: boolean) => {
           store.hoverTag = on ? g.key : store.hoverTag === g.key ? null : store.hoverTag;
-          tell(base);
+          base.tell();
         },
         run: (at: HTMLElement) => tagMenu(store, g, at),
       } satisfies MarginItem;
@@ -391,13 +393,13 @@ function editor(base: Store): KindEditor {
         return { action: topAction(CODE_ICON, 'Code', 'Code the document as a whole', 'document-code-add', live((view) => void openDocumentCoding(store, view))), section };
       },
       wants: (doc) => {
-        const groups = coding(ctx) ? documentGroups(store, codes, doc) : [];
-        return { has: coding(ctx) && (groups.length > 0 || store.codingDocument), canBegin: !!ctx.state && coding(ctx) };
+        const groups = documentGroups(store, codes, doc);
+        return { has: groups.length > 0 || store.codingDocument, canBegin: !!ctx.state };
       },
       draw: (_view, doc) => {
         const section = store.section!;
-        const groups = coding(ctx) ? documentGroups(store, codes, doc) : [];
-        const showCodes = coding(ctx) && (groups.length > 0 || store.codingDocument);
+        const groups = documentGroups(store, codes, doc);
+        const showCodes = groups.length > 0 || store.codingDocument;
         const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.code?.label, g.code?.color, who(g)])]);
         if (shown === store.codesShown) return;
         store.codesShown = shown;
@@ -430,7 +432,7 @@ function editor(base: Store): KindEditor {
         pointing = false;
         const where = pointer;
         pointer = null;
-        if (!where || view.isDestroyed || !coding(ctx)) return;
+        if (!where || view.isDestroyed) return;
         hoverText(base.safely('find what is pointed at', new Set<string>(), () => {
           const at = view.posAtCoords(where);
           const keys = new Set<string>();
@@ -450,7 +452,10 @@ function editor(base: Store): KindEditor {
       store.closeMenu?.();
       store.closeMenu = null;
     },
-    mounted: () => codes.listeners.add(redraw),
+    mounted: (view) => {
+      byView.set(view, store);
+      codes.listeners.add(redraw);
+    },
     unmounted: () => codes.listeners.delete(redraw),
   };
 }
@@ -544,10 +549,6 @@ function mountCodes(root: HTMLElement, pctx: FeaturePanelContext): () => void {
     const focusKey = active && body.contains(active) ? active.dataset.key ?? null : null;
     const caret = focusKey ? [active!.selectionStart ?? null, active!.selectionEnd ?? null] as const : null;
     body.replaceChildren();
-    if (!coding(pctx)) {
-      body.append(el('p', { cls: 'kuraa-note', text: 'Coding is off for this workspace. Turn it on in Settings › Components, under Annotations.' }));
-      return;
-    }
     if (focusKey) {
       queueMicrotask(() => {
         const again = body.querySelector<HTMLElement & { setSelectionRange?: (a: number, b: number) => void }>(`[data-key="${CSS.escape(focusKey)}"]`);
@@ -696,10 +697,6 @@ function mountRetrieve(root: HTMLElement, pctx: FeaturePanelContext): () => void
   };
   function draw() {
     body.replaceChildren();
-    if (!coding(pctx)) {
-      body.append(el('p', { cls: 'kuraa-note', text: 'Coding is off for this workspace.' }));
-      return;
-    }
     const tree = codeTree(codes.book);
     const pick = el('select', { testid: 'retrieve-code' }) as HTMLSelectElement;
     const none = el('option', { text: 'Choose a code' });
@@ -785,34 +782,58 @@ function forWorkspace(ctx: FeatureClientContext): () => void {
   return () => afresh(false);
 }
 
-/** Settings › Components, under Annotations: coding on or off for the workspace. */
-const setting = (ctx: FeatureClientContext) => switchFor(ctx, {
-  key: 'coding',
-  name: 'Coding',
-  about: `Select text, or put the caret anywhere, and type # to code it. The codebook is ${codesOf(ctx).path}, everyone’s; each person’s codings are their own.`,
-  on: () => coding(ctx),
-  said: (on) => (on ? 'Coding is on for this workspace.' : 'Coding is off for this workspace. Codings and the codebook are kept.'),
-});
+/** Its styles, once: what the types share, then its own. */
+function injectStyle() {
+  useStyle('annotations', KIT_CSS);
+  useStyle('coding', CODING_CSS);
+}
 
+/** Its own editor half: its command, and what it offers beside a selection, done in the base's document (by its view). */
+function ownEditor(): FeatureEditor {
+  return {
+    commands: {
+      code: (view) => {
+        const d = byView.get(view);
+        return !!d && openCoding(d, view);
+      },
+    },
+    // Where yours can be kept (the base's room).
+    selectionActions: (view) => (byView.get(view)?.base.ctx.state ? [{ command: 'code', testid: 'annotations-code' }] : []),
+  };
+}
+
+/** What it contributes to the base: its drawing in each open document. */
 export const codingKind: ClientKind = {
+  editor: (base) => {
+    injectStyle();
+    return editor(base);
+  },
+};
+
+export const codingClient = defineClientFeature({
   id: 'coding',
-  on: coding,
-  editor,
-  activate: forWorkspace,
+  activate: (ctx) => {
+    ownCtx = ctx;
+    const done = forWorkspace(ctx);
+    return () => {
+      done();
+      if (ownCtx === ctx) ownCtx = null;
+    };
+  },
+  // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
+  contributes: [contribute(KINDS, codingKind)],
+  editor: ownEditor,
+  helpGroup: 'Coding',
   commands: [
-    { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does (where the workspace codes)' },
+    { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does' },
   ],
   panels: [
     { id: 'codes', label: 'Codes', about: 'workspace', mount: mountCodes },
     { id: 'retrieve', label: 'Retrieve', about: 'workspace', mount: mountRetrieve },
   ],
   // The codes' panel, under Show (0192); a code on the document as a whole, under its title.
-  documentMenu: (ctx) => (coding(ctx) ? [{ command: 'panel:codes', testid: 'menu-codes' }] : []),
-  setting,
-  get css() {
-    return CODING_CSS;
-  },
-};
+  documentMenu: () => [{ command: 'panel:codes', testid: 'menu-codes' }],
+});
 
 const CODING_CSS = `
 .kuraa-coded-hover { background: color-mix(in srgb, var(--kuraa-code, #888) 24%, transparent); box-shadow: 0 2px 0 color-mix(in srgb, var(--kuraa-code, #888) 70%, transparent); border-radius: 2px; }

@@ -12,7 +12,9 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
 import { searchFeature, type PropertyList, type SearchResult } from '@kuraa/search';
-import { annotationsFeature, writeCodebook, writePage, type Item } from '@kuraa/annotations';
+import { annotationsFeature, writePage, type Item } from '@kuraa/annotations';
+import { commentsFeature } from '@kuraa/comments';
+import { codingFeature, writeCodebook } from '@kuraa/coding';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
@@ -211,11 +213,12 @@ describe('search', () => {
     expect(paths(await search('tag:shore modified:2001')).sort()).toEqual(['a.md', 'b.md']);
   });
 
-  it('narrows by what other components add (0218): codes and comments, from annotations while it is on', async () => {
+  it('narrows by what other components add (0218): codes and comments, from coding and comments while they are on', async () => {
     await running.close();
-    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, annotationsFeature] });
-    const turn = (on: boolean) => fetch(`${running.url}/api/features/annotations`, { method: 'PATCH', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on, by: ADA }) });
-    expect((await turn(true)).status).toBe(200);
+    running = await startHost({ dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, annotationsFeature, codingFeature, commentsFeature] });
+    const turn = (id: string, on: boolean) => fetch(`${running.url}/api/features/${id}`, { method: 'PATCH', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on, by: ADA }) });
+    // The annotations base, and the types on it (0290).
+    for (const id of ['annotations', 'coding', 'comments']) expect((await turn(id, true)).status).toBe(200);
     // Harbour under Place; codings, comments and a reply by two people on the notes, a comment on the draft.
     mkdirSync(join(dir, '.kuraa'), { recursive: true });
     writeFileSync(join(dir, '.kuraa', 'codebook.jsonld'), writeCodebook({ scheme: 'urn:uuid:s', label: 'Codebook', codes: [{ id: 'urn:uuid:place', label: 'Place' }, { id: 'urn:uuid:harbour', label: 'Harbour', broader: 'urn:uuid:place' }] }));
@@ -242,18 +245,18 @@ describe('search', () => {
     expect(paths(await search('tide -has:comments'))).toEqual(['code.R']);
     const r = await search('tide code:harbour comments:>0');
     expect(r.conditions).toEqual([
-      { key: 'code', op: ':', value: 'harbour', not: false, from: 'annotations' },
-      { key: 'comments', op: '>', value: '0', not: false, from: 'annotations' },
+      { key: 'code', op: ':', value: 'harbour', not: false, from: 'coding' },
+      { key: 'comments', op: '>', value: '0', not: false, from: 'comments' },
     ]);
     expect(r.files[0]!.values).toEqual([{ key: 'code', value: 'Harbour, Place' }, { key: 'comments', value: '2' }]);
     // What it can be narrowed by: theirs too, with what each is and its values in use.
     const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
     expect(list.added).toEqual([
-      { key: 'code', from: 'annotations', about: 'a code on it, or under one', kind: 'tags', count: 1, values: [{ value: 'Harbour', count: 1 }, { value: 'Place', count: 1 }] },
-      { key: 'comments', from: 'annotations', about: 'how many comments are on it', kind: 'number', count: 2, values: [] },
+      { key: 'code', from: 'coding', about: 'a code on it, or under one', kind: 'tags', count: 1, values: [{ value: 'Harbour', count: 1 }, { value: 'Place', count: 1 }] },
+      { key: 'comments', from: 'comments', about: 'how many comments are on it', kind: 'number', count: 2, values: [] },
     ]);
-    // Annotations off: no such property, so the words as typed.
-    expect((await turn(false)).status).toBe(200);
+    // Off: no such property, so the words as typed.
+    for (const id of ['coding', 'comments', 'annotations']) expect((await turn(id, false)).status).toBe(200);
     const off = await search('code:place');
     expect(off.conditions).toBeUndefined();
     expect(paths(off)).toEqual([]);

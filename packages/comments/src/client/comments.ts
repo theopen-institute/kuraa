@@ -25,15 +25,11 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import type { DeviceMark, DeviceView, SentComment, FeatureClientContext, FeatureEditorContext, FeaturePanelContext, Json, MarginItem } from '@kuraa/feature-kit/client';
-import { INLINE_CLASS, creatorColourOf, findPassage, imageOf, isInline, shownText, textOf, type Item } from '../format.js';
-import { collect, injectStyle, key, loadWhose, saveWhose, screenAt, select, stale, stores, switchFor, tell, topAction, type ClientKind, type KindEditor, type Shown, type Store, type Whose } from '../base.js';
-import { button, el, viewLink, when } from '../dom.js';
-import { creator, namesOf, whoMade } from '../people.js';
+import { defineClientFeature, contribute, type DeviceMark, type DeviceView, type SentComment, type FeatureClientContext, type FeatureEditor, type FeatureEditorContext, type FeaturePanelContext, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { INLINE_CLASS, KINDS, KIT_CSS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, useStyle, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa/annotations/contract';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { INLINE_CSS, threadView, type Thread, type ThreadView } from './inline.js';
 import { SHOWN_CSS, mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
-import type { RoomAnnotation } from '../index.js';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
 const INLINE_KEYS = 'Mod-Alt-Shift-m';
@@ -72,9 +68,14 @@ interface Doc {
   loadMarks: (fresh?: boolean) => void;
 }
 
-/** Each open document's, by the base's store: for its panels. */
-const docs = new WeakMap<Store, Doc>();
-const docOf = (s: Store | undefined | null): Doc | null => (s ? docs.get(s) ?? null : null);
+/** Each live document's, by its path: for the panels. Each open editor's, by its view: for the commands. */
+const docs = new Map<string, Doc>();
+const byView = new WeakMap<EditorView, Doc>();
+
+/** This component's own context, for the workspace open (its panels, its uses: devices, renders). */
+let ownCtx: FeatureClientContext | null = null;
+/** Its own context; the base's where it has none yet (a page with no workspace activated, as in a test). */
+const own = (fallback: FeatureClientContext): FeatureClientContext => ownCtx ?? fallback;
 
 /** A device's mark, not kept, where it is in the text. */
 interface Placed { mark: DeviceMark; from: number; to: number }
@@ -91,7 +92,7 @@ const MARK_COLOURS: Record<string, string> = { yellow: '#e8c200', green: '#4caf5
 /** The device's marks not kept, each where it is in the text now (as files' annotations are found: by quote, in the source). */
 function placedMarks(store: Doc, doc: Node): Placed[] {
   if (store.marksPlaced?.doc === doc) return store.marksPlaced.placed;
-  const kept = new Set(collect(store.base, doc).map((s) => s.id));
+  const kept = new Set(store.base.collect(doc).map((s) => s.id));
   const placed: Placed[] = [];
   const marks = store.marks.filter((m) => m.passage && !kept.has(m.id));
   if (marks.length) {
@@ -183,8 +184,6 @@ function drawingEl(item: Item): HTMLElement | null {
   return img;
 }
 
-/** Whether the workspace comments: so unless turned off (it always did, before it could be). */
-const commenting = (ctx: FeatureClientContext) => ctx.status().settings.comments !== false;
 
 /** A comment of yours changed: its text, and when. */
 function editComment(state: NonNullable<FeatureEditorContext['state']>, id: string, text: string) {
@@ -201,7 +200,7 @@ function editComment(state: NonNullable<FeatureEditorContext['state']>, id: stri
 function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to: number }): boolean {
   const { ctx } = store.base;
   const room = ctx.state;
-  if (!room || !commenting(ctx) || view.isDestroyed) return false;
+  if (!room || view.isDestroyed) return false;
   const { from, to } = range ?? view.state.selection;
   const quote = from < to ? view.state.doc.textBetween(from, to, ' ') : '';
   if (!quote.trim()) return false;
@@ -243,7 +242,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
       store.card = null;
       store.cardFor = null;
       store.pending = null;
-      tell(store.base);
+      store.base.tell();
       // Back in the text (not where something else was clicked): the passage selected again, or, saved, the caret after it.
       if (how === 'away' || view.isDestroyed) return;
       const [a, b] = where();
@@ -255,7 +254,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
       view.focus();
     },
   });
-  tell(store.base);
+  store.base.tell();
   return true;
 }
 
@@ -271,7 +270,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
   const draft = (k: string) => `card:${id}:${k}`;
   let editing: string | null = null;
   const thread = () => {
-    const all = collect(store.base, view.state.doc);
+    const all = store.base.collect(view.state.doc);
     const c = all.find((a) => a.id === id && threaded(a.kind));
     if (!c) return null;
     const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id);
@@ -336,7 +335,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
               card.element.querySelector<HTMLTextAreaElement>('textarea[data-testid="thread-edit"]')?.focus();
             }, 'thread-edit-button', 'kuraa-card-link'), button('Delete', () => {
               state.update({ remove: [a.id] });
-              tell(store.base);
+              store.base.tell();
             }, 'thread-delete', 'kuraa-card-link danger')));
           }
         }
@@ -355,15 +354,15 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
             const item = newItem(ctx, state.me, 'replying', text, id);
             store.base.drafts.delete(k);
             state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
-            tell(store.base);
+            store.base.tell();
           },
         }));
       }
       box.append(el('div', { cls: 'kuraa-card-foot' }, button('All comments in the panel', () => {
         card.close('done');
         store.focus = id;
-        ctx.openPanel('comments');
-        tell(store.base);
+        own(ctx).openPanel('comments');
+        store.base.tell();
       }, 'thread-panel', 'kuraa-card-link')));
     },
     closed: (how) => {
@@ -372,7 +371,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
       store.card = null;
       store.cardFor = null;
       if (store.focus === id) store.focus = null;
-      tell(store.base);
+      store.base.tell();
       if (how === 'escape' && !view.isDestroyed) view.focus();
     },
   });
@@ -381,7 +380,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
   store.focus = id;
   // Its thread changing (a reply, an edit, anyone's) drawn again; the text moving, followed.
   store.base.listeners.add(follow);
-  tell(store.base);
+  store.base.tell();
 }
 
 // ---------------------------------------------------------------------------
@@ -414,13 +413,13 @@ function wholeBlock(doc: Node, from: number, to: number): boolean {
 /** An inline comment's thread as it is now: the comment, its replies in the order written, everyone's. */
 function inlineThread(store: Doc, id: string): Thread | null {
   const view = store.base.view;
-  if (!view || view.isDestroyed || !commenting(store.base.ctx)) return null;
+  if (!view || view.isDestroyed) return null;
   const doc = view.state.doc;
   if (id === 'new') {
     const n = store.inlineNew;
     return n ? { quote: n.whole || !n.quote ? null : n.quote, messages: [], canWrite: !!store.base.ctx.state } : null;
   }
-  const all = collect(store.base, doc);
+  const all = store.base.collect(doc);
   const c = all.find((a) => a.id === id && a.kind === 'comment' && isInline(a.item));
   if (!c || c.from === null || c.to === null) return null;
   const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)));
@@ -472,7 +471,7 @@ function threadFor(store: Doc, view: EditorView, id: string): ThreadView {
     const e = ctx.state?.entries()[id] as unknown as RoomAnnotation | undefined;
     if (e?.from !== undefined && e.to !== undefined) return { from: e.from, to: e.to };
     // Someone else's: the caret after its passage, as it is now.
-    const s = collect(store.base, view.state.doc).find((a) => a.id === id);
+    const s = store.base.collect(view.state.doc).find((a) => a.id === id);
     return s && s.to !== null && ctx.state ? { from: ctx.state.anchorAt(s.to, -1), to: ctx.state.anchorAt(s.to, -1) } : null;
   };
   t = threadView({
@@ -490,35 +489,35 @@ function threadFor(store: Doc, view: EditorView, id: string): ThreadView {
         state.update({ set: { [String(item.id)]: { item, from: n.from, to: n.to } as unknown as Json } });
         store.inlineNew = null;
         store.inlineHover = null;
-        tell(store.base);
+        store.base.tell();
         backToText(store, view, n);
         return;
       }
       const item = newItem(ctx, state.me, 'replying', text, id);
       state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
-      tell(store.base);
+      store.base.tell();
     },
     edit: (cid, text) => {
       if (ctx.state) editComment(ctx.state, cid, text);
-      tell(store.base);
+      store.base.tell();
     },
     remove: (cid) => {
       ctx.state?.update({ remove: [cid] });
-      tell(store.base);
+      store.base.tell();
     },
     cancel: () => {
       const n = store.inlineNew;
       for (const k of [...store.base.drafts.keys()]) if (k.startsWith('inline:new:')) store.base.drafts.delete(k);
       store.inlineNew = null;
       store.inlineHover = null;
-      tell(store.base);
+      store.base.tell();
       backToText(store, view, n, true);
     },
     hover: (on) => {
       const now = on ? id : store.inlineHover === id ? null : store.inlineHover;
       if (now === store.inlineHover) return;
       store.inlineHover = now;
-      tell(store.base);
+      store.base.tell();
     },
     leave: () => backToText(store, view, anchorsOf()),
   });
@@ -534,7 +533,7 @@ function threadFor(store: Doc, view: EditorView, id: string): ThreadView {
 function openInline(store: Doc, view: EditorView): boolean {
   const { ctx } = store.base;
   const room = ctx.state;
-  if (!room || !commenting(ctx) || view.isDestroyed) return false;
+  if (!room || view.isDestroyed) return false;
   const sel = view.state.selection;
   let { from, to } = sel;
   if (from === to) {
@@ -556,10 +555,10 @@ function openInline(store: Doc, view: EditorView): boolean {
     whole: wholeBlock(view.state.doc, from, to),
   };
   store.inlineHover = 'new';
-  tell(store.base);
+  store.base.tell();
   // Drawn now, not when the editor is next told, and the box to write in focused at once: what is typed next is
   // the comment's, never the document's (a moment later, it would replace what was selected).
-  view.dispatch(view.state.tr.setMeta(key, true));
+  store.base.redrawNow();
   const t = store.threads.get('new');
   if (t) {
     t.element.scrollIntoView({ block: 'nearest' });
@@ -573,8 +572,7 @@ function openInline(store: Doc, view: EditorView): boolean {
 
 /** The threads at the top of the document, in the order written: its comments on it as a whole (and one being begun). */
 function documentThreads(store: Doc, doc: Node): string[] {
-  if (!commenting(store.base.ctx)) return [];
-  const ids = collect(store.base, doc).filter((a) => threaded(a.kind) && a.about?.kind === 'document')
+  const ids = store.base.collect(doc).filter((a) => threaded(a.kind) && a.about?.kind === 'document')
     .sort((a, b) => String(a.item.created).localeCompare(String(b.item.created))).map((a) => a.id);
   if (store.onDocument && store.base.ctx.state) ids.push(DOC_NEW);
   return ids;
@@ -583,9 +581,9 @@ function documentThreads(store: Doc, doc: Node): string[] {
 /** A comment on the document's thread as it is now (one being begun: no message yet). */
 function documentThread(store: Doc, id: string): Thread | null {
   const view = store.base.view;
-  if (!view || view.isDestroyed || !commenting(store.base.ctx)) return null;
+  if (!view || view.isDestroyed) return null;
   if (id === DOC_NEW) return store.onDocument ? { quote: null, messages: [], canWrite: !!store.base.ctx.state } : null;
-  const all = collect(store.base, view.state.doc);
+  const all = store.base.collect(view.state.doc);
   const c = all.find((a) => a.id === id && threaded(a.kind) && a.about?.kind === 'document');
   if (!c) return null;
   const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created)));
@@ -615,26 +613,26 @@ function documentThreadFor(store: Doc, view: EditorView, id: string): ThreadView
         const item = newItem(ctx, state.me, 'commenting', text, `../${name}`);
         state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
         store.onDocument = false;
-        tell(store.base);
+        store.base.tell();
         back();
         return;
       }
       const item = newItem(ctx, state.me, 'replying', text, id);
       state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
-      tell(store.base);
+      store.base.tell();
     },
     edit: (cid, text) => {
       if (ctx.state) editComment(ctx.state, cid, text);
-      tell(store.base);
+      store.base.tell();
     },
     remove: (cid) => {
       ctx.state?.update({ remove: [cid] });
-      tell(store.base);
+      store.base.tell();
     },
     cancel: () => {
       for (const k of [...store.base.drafts.keys()]) if (k.startsWith(`inline:${DOC_NEW}:`)) store.base.drafts.delete(k);
       store.onDocument = false;
-      tell(store.base);
+      store.base.tell();
       back();
     },
     hover: () => undefined,
@@ -646,16 +644,16 @@ function documentThreadFor(store: Doc, view: EditorView, id: string): ThreadView
 
 /** Begin a comment on the document as a whole, in a thread at its top. False where none can be written. */
 function beginDocumentComment(store: Doc, view: EditorView): boolean {
-  if (!store.base.ctx.state || !commenting(store.base.ctx) || view.isDestroyed) return false;
+  if (!store.base.ctx.state || view.isDestroyed) return false;
   store.base.closeOpen();
   if (!store.onDocument) {
     for (const k of [...store.base.drafts.keys()]) if (k.startsWith(`inline:${DOC_NEW}:`)) store.base.drafts.delete(k);
     store.threads.delete(DOC_NEW);
     store.onDocument = true;
-    tell(store.base);
+    store.base.tell();
   }
   // Drawn now, and the box to write in focused at once.
-  view.dispatch(view.state.tr.setMeta(key, true));
+  store.base.redrawNow();
   const t = store.threads.get(DOC_NEW);
   if (t) {
     t.element.scrollIntoView({ block: 'nearest' });
@@ -670,12 +668,12 @@ const COMMENT_ICON = 'M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5V11.5H3a1 
 function editor(base: Store): KindEditor {
   const { ctx } = base;
   const store: Doc = { base, pending: null, card: null, cardFor: null, onDocument: false, replyTo: null, editing: null, focus: null, threads: new Map(), kept: new Set(), inlineNew: null, inlineHover: null, marks: [], marksNote: null, marksPlaced: null, loadMarks: () => undefined };
-  docs.set(base, store);
+  if (ctx.state) docs.set(ctx.path, store);
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
   let devices: FeatureEditorContext['host']['devices'] | undefined;
   try {
-    devices = ctx.state ? ctx.host.devices : undefined;
+    devices = ctx.state ? own(ctx).host.devices : undefined;
   } catch {
     devices = undefined;
   }
@@ -685,10 +683,10 @@ function editor(base: Store): KindEditor {
       store.marks = r.marks;
       store.marksNote = r.problems.length ? r.problems.join(' ') : null;
       store.marksPlaced = null;
-      tell(base);
+      base.tell();
     }, (e: unknown) => {
       store.marksNote = ctx.explain(e).text;
-      tell(base);
+      base.tell();
     });
   };
   store.loadMarks();
@@ -700,12 +698,14 @@ function editor(base: Store): KindEditor {
     const view = base.view;
     if (view && !view.isDestroyed) fn(view);
   };
+  const stop = () => {
+    stopDevices?.();
+    stopMarks?.();
+  };
   return {
-    commands: { comment: (view: EditorView) => openCommentBox(store, view), inline: (view: EditorView) => openInline(store, view) },
-    selectionActions: () => [{ command: 'comment', testid: 'annotations-comment' }, { command: 'inline', label: 'Inline', testid: 'annotations-inline' }],
     decorations: (doc) => {
       const size = doc.content.size;
-      const shown = collect(base, doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
+      const shown = base.collect(doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
       const decos = shown.filter((s) => threaded(s.kind) && !isInline(s.item)).map((s) =>
         Decoration.inline(s.from!, s.to!, { class: s.id === store.focus ? 'kuraa-commented kuraa-commented-focus' : 'kuraa-commented', 'data-annotation': s.id }));
       // Marks made on a device, not kept: underlined in their colour, yours alone (0181).
@@ -754,7 +754,7 @@ function editor(base: Store): KindEditor {
     },
     // A speech bubble at each comment, in its maker's colour (yours as it is now, for your own), opening its thread below its passage.
     // Not an inline comment's: its thread is in the text (0133).
-    margin: (view) => collect(base, view.state.doc).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
+    margin: (view) => base.collect(view.state.doc).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
       key: s.id,
       pos: s.from!,
       label: '💬',
@@ -772,7 +772,7 @@ function editor(base: Store): KindEditor {
         return { action: topAction(COMMENT_ICON, 'Comment', 'Comment on the document', 'document-comment-add', live((view) => void beginDocumentComment(store, view))), section };
       },
       // What begins one: where yours can be written (the document need not be one you may change).
-      wants: (doc) => ({ has: documentThreads(store, doc).length > 0, canBegin: !!ctx.state && commenting(ctx) }),
+      wants: (doc) => ({ has: documentThreads(store, doc).length > 0, canBegin: !!ctx.state }),
       draw: (view, doc) => {
         const ids = documentThreads(store, doc);
         for (const id of ids) store.kept.add(id);
@@ -786,19 +786,18 @@ function editor(base: Store): KindEditor {
       },
     },
     close: () => store.card?.close('away'),
-    switched: (on) => {
-      if (!on && store.cardFor) store.card?.close('away');
-    },
     // Inline threads drawn again where what they show changed (a reply, an edit, anyone's).
     redrawn: () => {
       for (const t of store.threads.values()) t.update();
     },
+    mounted: (view) => byView.set(view, store),
     update: () => store.card?.move(),
-    unmounted: () => {
-      stopDevices?.();
-      stopMarks?.();
+    unmounted: stop,
+    destroy: () => {
+      stop();
+      store.threads.clear();
+      if (docs.get(ctx.path) === store) docs.delete(ctx.path);
     },
-    destroy: () => store.threads.clear(),
   };
 }
 
@@ -851,7 +850,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   root.append(viewLink(pctx, 'Recent comments in every document →', 'annotations-to-recent', 'recent'), body);
   let store: Doc | null = null;
   const watch = () => {
-    const now = docOf(stores.get(pctx.path() ?? ''));
+    const now = docs.get(pctx.path() ?? '') ?? null;
     if (now === store) return;
     if (store) store.base.listeners.delete(told);
     store = now;
@@ -941,7 +940,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
         state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'pdf') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The PDF could not be made.');
-      const comments = threadsToSend(pctx, collect(s.base, view.state.doc));
+      const comments = threadsToSend(pctx, s.base.collect(view.state.doc));
       sending = `Sending to your ${d.label}…`;
       draw();
       const r = await pctx.host.devices!.send(d.id, path, comments);
@@ -963,7 +962,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     exporting = `Rendering ${name} with its comments…`;
     draw();
     try {
-      const comments = threadsToSend(pctx, collect(s.base, view.state.doc));
+      const comments = threadsToSend(pctx, s.base.collect(view.state.doc));
       let state = await pctx.host.renders.render(path, 'docx', undefined, { comments });
       for (let i = 0; state.state === 'rendering' && i < 600; i++) {
         await new Promise((r) => setTimeout(r, 500));
@@ -985,7 +984,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     draw();
   }
   const sign = (s: Doc, all: readonly Shown[]) => JSON.stringify([
-    pctx.path(), pctx.state()?.me ?? null, commenting(pctx), loadWhose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
+    pctx.path(), s.base.ctx.state?.me ?? null, s.base.whose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(pctx).version,
     all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
     s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending, exporting,
   ]);
@@ -994,10 +993,11 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
   function draw(force = true) {
     watch();
     const s = store;
-    const state = pctx.state();
+    // Written into the base's room, which the document's annotations are kept in.
+    const state = s?.base.ctx.state ?? null;
     const view = pctx.view();
     if (s && view && !force) {
-      if (sign(s, collect(s.base, view.state.doc)) === shownAs) return;
+      if (sign(s, s.base.collect(view.state.doc)) === shownAs) return;
     }
     const active = document.activeElement;
     held = active instanceof HTMLTextAreaElement && body.contains(active) && active.dataset.composer ? { id: active.dataset.composer, start: active.selectionStart, end: active.selectionEnd } : null;
@@ -1005,17 +1005,13 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
     composers = new Set();
     shownAs = '';
     body.replaceChildren();
-    if (!commenting(pctx)) {
-      body.append(el('p', { cls: 'kuraa-note', text: 'Comments are off for this workspace (Settings › Components, under Annotations). Those made are kept.' }));
-      return;
-    }
     if (!s || !view) {
       body.append(el('p', { cls: 'kuraa-note', text: 'Open a document to comment on it.' }));
       return;
     }
     const me = state?.me ?? null;
     const doc = view.state.doc;
-    const all = collect(s.base, doc);
+    const all = s.base.collect(doc);
     shownAs = sign(s, all);
 
     // What can be done here, and whose are shown.
@@ -1025,11 +1021,9 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       o.value = v;
       whose.append(o);
     }
-    whose.value = loadWhose();
+    whose.value = s.base.whose();
     whose.onchange = () => {
-      saveWhose(whose.value as Whose);
-      stale(s.base);
-      tell(s.base);
+      s.base.setWhose(whose.value as Whose);
     };
     body.append(el('div', { cls: 'kuraa-bar' }, state ? button('Comment on the document', () => {
       beginDocumentComment(s, view);
@@ -1070,7 +1064,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
       const bar = el('div', { cls: 'kuraa-bar' });
       if (state && keepable.length > 1) bar.append(button(`Keep all ${keepable.length}`, () => {
         for (const m of keepable) keepMark(s, m);
-        tell(s.base);
+        s.base.tell();
       }, 'annotations-keep-all'));
       bar.append(button('Check again', () => s.loadMarks(true), 'annotations-marks-check'));
       box.append(bar);
@@ -1099,7 +1093,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
         row.append(el('div', { cls: 'kuraa-meta', text: at || m.kind === 'ink' ? `${m.sent}, ${where}` : `${m.sent}, ${where}: not found in the text now` }));
         if ((at || m.kind === 'ink') && state) row.append(el('div', { cls: 'kuraa-actions' }, button(at || m.kind !== 'ink' ? 'Keep' : 'Keep, on the document', () => {
           keepMark(s, m);
-          tell(s.base);
+          s.base.tell();
         }, 'annotations-keep')));
         box.append(row);
       }
@@ -1123,25 +1117,25 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
         wrap.append(composer(`edit:${a.id}`, 'Your comment', (text) => {
           editComment(state, a.id, text);
           s.editing = null;
-          tell(s.base);
+          s.base.tell();
         }, () => {
           s.editing = null;
-          tell(s.base);
+          s.base.tell();
         }, textOf(a.item)));
       } else {
         wrap.append(el('div', { cls: 'kuraa-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
         const actions = el('div', { cls: 'kuraa-actions' });
         if (!isReply && state) actions.append(button('Reply', () => {
           s.replyTo = a.id;
-          tell(s.base);
+          s.base.tell();
         }, 'annotations-reply-button'));
         if (a.mine && state) {
           actions.append(button('Edit', () => {
             s.editing = a.id;
-            tell(s.base);
+            s.base.tell();
           }, 'annotations-edit'), button('Delete', () => {
             state.update({ remove: [a.id] });
-            tell(s.base);
+            s.base.tell();
           }, 'annotations-delete', 'danger'));
         }
         if (actions.childNodes.length) wrap.append(actions);
@@ -1157,7 +1151,7 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
         const q = button(`“${c.about.exact}”`, () => {
           s.focus = c.id;
           select(view, c);
-          tell(s.base);
+          s.base.tell();
         }, 'annotations-quote', 'kuraa-quote');
         q.title = 'Show it in the document';
         thread.append(q);
@@ -1170,10 +1164,10 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
           const item = newItem(pctx, me!, 'replying', text, c.id);
           state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
           s.replyTo = null;
-          tell(s.base);
+          s.base.tell();
         }, () => {
           s.replyTo = null;
-          tell(s.base);
+          s.base.tell();
         }));
       }
       list.append(thread);
@@ -1220,10 +1214,6 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   let rows: { path: string; person?: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] | null = null;
   const draw = async () => {
     rows = null;
-    if (!commenting(pctx)) {
-      body.replaceChildren(el('p', { cls: 'kuraa-note', text: 'Comments are off for this workspace (Settings › Components, under Annotations). Those made are kept.' }));
-      return;
-    }
     body.replaceChildren(el('p', { cls: 'kuraa-note', text: 'Looking…' }));
     try {
       const got = (await pctx.request('GET', 'recent')) as unknown as NonNullable<typeof rows>;
@@ -1261,14 +1251,57 @@ function mountRecent(root: HTMLElement, pctx: FeaturePanelContext): () => void {
   };
 }
 
+/** Its styles, once: what the types share, then its own. */
+function injectStyle() {
+  useStyle('annotations', KIT_CSS);
+  useStyle('comments', COMMENTS_CSS);
+}
+
+/** Its own editor half: its commands, and what it offers beside a selection, done in the base's document (by its view). */
+function ownEditor(): FeatureEditor {
+  return {
+    commands: {
+      comment: (view) => {
+        const d = byView.get(view);
+        return !!d && openCommentBox(d, view);
+      },
+      inline: (view) => {
+        const d = byView.get(view);
+        return !!d && openInline(d, view);
+      },
+    },
+    // Where yours can be kept (the base's room).
+    selectionActions: (view) => (byView.get(view)?.base.ctx.state ? [{ command: 'comment', testid: 'annotations-comment' }, { command: 'inline', label: 'Inline', testid: 'annotations-inline' }] : []),
+  };
+}
+
+/** What it contributes to the base: its drawing in each open document, and on a file shown as it is. */
 export const commentsKind: ClientKind = {
+  editor: (base) => {
+    injectStyle();
+    return editor(base);
+  },
+  // A file shown as it is (0202: a PDF), with the base's context (whose route writes the files there): its passages
+  // highlighted and commented on.
+  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, openPanel: (id) => own(ctx).openPanel(id) }),
+};
+
+export const commentsClient = defineClientFeature({
   id: 'comments',
-  on: commenting,
-  editor,
   // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
   // with its comments (rendered first).
   uses: ['devices', 'renders'],
-  // Done in the open document, by its editor (commands, in editor()), with the focus there.
+  activate: (ctx) => {
+    ownCtx = ctx;
+    return () => {
+      if (ownCtx === ctx) ownCtx = null;
+    };
+  },
+  // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
+  contributes: [contribute(KINDS, commentsKind)],
+  editor: ownEditor,
+  helpGroup: 'Comments',
+  // Done in the open document, by its editor (commands, in ownEditor()), with the focus there.
   commands: [
     { id: 'comment', label: 'Comment', keys: COMMENT_KEYS, about: 'editor', help: 'Comment on the selected text, in a box beside it (↵ saves)' },
     { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text, or the paragraph the caret is in, as a discussion shown in the text after it (↵ saves)' },
@@ -1280,20 +1313,8 @@ export const commentsKind: ClientKind = {
   ],
   // The comments' panel, under Show (0192). An inline comment is made at the selection (its actions, its keys); a
   // comment on the document as a whole, under its title (shown while it is pointed at).
-  documentMenu: (ctx) => (commenting(ctx) ? [{ command: 'panel:comments', testid: 'menu-comments' }] : []),
-  setting: (ctx) => switchFor(ctx, {
-    key: 'comments',
-    name: 'Comments',
-    about: 'Select text and press ⌥⌘M (or Comment) to comment on it; reply to anyone’s.',
-    on: () => commenting(ctx),
-    said: (on) => (on ? 'Comments are on for this workspace.' : 'Comments are off for this workspace. Those made are kept.'),
-  }),
-  // A file shown as it is (0202: a PDF): its passages highlighted and commented on.
-  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, injectStyle, commenting }),
-  get css() {
-    return COMMENTS_CSS;
-  },
-};
+  documentMenu: () => [{ command: 'panel:comments', testid: 'menu-comments' }],
+});
 
 const COMMENTS_CSS = `
 .kuraa-device-mark { text-decoration: underline 2px dashed var(--kuraa-mark, #e8c200); text-underline-offset: 3px; }

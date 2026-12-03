@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { huesFor, ownColours } from '../src/comments/inline.js';
+import { huesFor, ownColours } from '../src/client/inline.js';
 
 describe('people’s colours in an inline thread', () => {
   it('gives each person in a thread a hue of their own, the same for them whatever else is in it', () => {

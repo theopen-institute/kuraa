@@ -9,8 +9,8 @@
 // Esc, Backspace in an empty box, or a click elsewhere close it; at the caret,
 // Esc, a space or another # in an empty box type what was typed as text (`#`,
 // `# `, `##`), so # is still typed as it always was, a heading's say.
-import type { Code } from './codebook.js';
-import { place, type ScreenBox } from '../dom.js';
+import type { Code } from '../codebook.js';
+import { place, type ScreenBox } from '@kuraa/annotations/contract';
 
 export type { ScreenBox };
 

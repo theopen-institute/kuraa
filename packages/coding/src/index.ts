@@ -1,17 +1,17 @@
-// Coding's host half (docs/decisions/0082-annotations.md; a type of annotation on the base,
-// docs/decisions/0290-comments-and-coding-on-one-base.md): the codebook (its file type, where a workspace keeps it, its
-// changes one at a time), how many passages each code has, every passage coded with a code, and what a search can be
-// narrowed by of a document's codes.
+// Coding (docs/decisions/0082-annotations.md, 0133), a type of annotation on the annotations base
+// (docs/decisions/0290-comments-and-coding-on-one-base.md): passages, points and documents coded with a workspace's
+// codebook, each person's codings kept in their own file beside the document (the base's). Off unless a workspace turns
+// it on (comments are for any workspace, coding a method a project chooses). Its host half is here: the codebook (its
+// file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage
+// coded with a code, and what a search can be narrowed by of a document's codes. Its client half is ./client.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import type { FeatureContext, FeatureResponse, FeatureSettings, Json } from '@kuraa/feature-kit/host';
-import type { PropertySource, PropertyValues } from '@kuraa/search/contract';
-import { aboutOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '../format.js';
-import { annotationsOf, type HostKind } from '../host-kind.js';
+import { contributeOpened, defineFeature, type FeatureContext, type FeatureResponse, type FeatureSettings, type Json } from '@kuraa/feature-kit/host';
+import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
+import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa/annotations/contract';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 
-/** Whether a workspace codes (a setting of its own: comments are for any workspace, coding a method a project chooses). */
-export const codingOn = (settings: FeatureSettings) => settings.coding === true;
+export * from './codebook.js';
 /** The codebook a workspace's setting names, if it names one it may (see codebookPath); null for none. */
 const chosenCodebook = (settings: FeatureSettings): string | null =>
   typeof settings.codebook === 'string' && (settings.codebook === CODEBOOK || settings.codebook === TOP_CODEBOOK || /^(?:[^/.\0][^\0]*\/)?[^/\0]+\.codebook\.jsonld$/.test(settings.codebook)) && !settings.codebook.split('/').includes('..') ? settings.codebook : null;
@@ -42,7 +42,7 @@ async function everyonesCodings(ctx: FeatureContext): Promise<{ path: string; pe
   const out: { path: string; person: string; item: Item; docText: string | null }[] = [];
   const texts = new Map<string, string | null>();
   for (const p of await ctx.list()) {
-    const doc = ctx.documentOf(p);
+    const doc = annotationsDocOf(ctx, p);
     if (!doc) continue;
     const items = readPage(await ctx.read(p)).filter((i) => kindOf(i) === 'coding');
     if (!items.length) continue;
@@ -98,13 +98,23 @@ function properties(ctx: FeatureContext): PropertySource {
   };
 }
 
-export const codingHost: HostKind = {
+export const codingFeature = defineFeature({
   id: 'coding',
+  label: 'Coding',
+  description: 'Code passages, points and documents with the workspace’s codebook: select text, or put the caret anywhere, and type #. Each person’s codings are their own, kept beside the document.',
+  requires: ['annotations'],
   types: [codebookType],
   // Where the workspace names none, the one at the top too: to move it into .kuraa.
   files: (settings) => (chosenCodebook(settings) ? [codebookPath(settings)] : [CODEBOOK, TOP_CODEBOOK]),
-  properties,
-  open(ctx, inTurn) {
+  contributes: [contributeOpened(PROPERTIES, properties)],
+  open(ctx) {
+    // The codebook's changes, one at a time: each reads what the last wrote.
+    let queue: Promise<unknown> = Promise.resolve();
+    const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
+      const next = queue.then(fn, fn);
+      queue = next.catch(() => undefined);
+      return next;
+    };
     const where = () => codebookAt(ctx);
     const codebook = async () => readCodebook(await ctx.read(await where()));
     /** The codebook to change: null (refused, never overwritten) where its file is not a codebook as it stands. */
@@ -142,11 +152,11 @@ export const codingHost: HostKind = {
     return {
       routes: [
         {
-          // The codebook, and whether the workspace codes.
+          // The codebook, and where it is.
           method: 'GET',
           path: 'codebook',
           async handle(): Promise<FeatureResponse> {
-            return { body: { path: await where(), coding: codingOn(ctx.settings()), book: (await codebook()) as unknown as Json } };
+            return { body: { path: await where(), book: (await codebook()) as unknown as Json } };
           },
         },
         {
@@ -154,7 +164,6 @@ export const codingHost: HostKind = {
           method: 'POST',
           path: 'codebook',
           handle: ({ body, person }) => inTurn(async (): Promise<FeatureResponse> => {
-            if (!codingOn(ctx.settings())) return { status: 409, body: { error: 'Coding is off for this workspace' } };
             const b = (body ?? {}) as { op?: string; id?: string; into?: string; label?: string; definition?: string | null; color?: string; broader?: string | null };
             const book = await codebookToChange();
             if (!book) return { status: 409, body: { error: `${await where()} is not a codebook as it stands (perhaps an edit by hand went wrong): put it right first, and nothing of it is lost` } };
@@ -255,4 +264,6 @@ export const codingHost: HostKind = {
       ],
     };
   },
-};
+});
+
+export default codingFeature;

@@ -8,7 +8,7 @@
 // selected and draws the marks; this draws the rest: a bar by the selection (Highlight, Comment), and a card at a
 // mark with its thread (the comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
 import type { FeatureMenuItem, FeatureShown, FeatureShownContext, FileSelection, Json, PassageMark } from '@kuraa/feature-kit/client';
-import { SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type Item } from '../format.js';
+import { SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type Item } from '@kuraa/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
 
@@ -22,8 +22,8 @@ export interface ShownHelpers {
   when(iso: string): string;
   /** The half's styles, once. */
   injectStyle(): void;
-  /** Whether the workspace comments. */
-  commenting(ctx: FeatureShownContext): boolean;
+  /** Open one of the component's panels (Comments), by its own context: the context given here is the base's. */
+  openPanel(id: string): void;
 }
 
 /** What it says. */
@@ -63,7 +63,6 @@ export interface Held {
 }
 
 export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureShown | (() => void) {
-  if (!h.commenting(ctx)) return () => undefined;
   h.injectStyle();
   const places = ctx.places;
   const me = () => ctx.status().me;
@@ -123,7 +122,7 @@ export function shownFile(ctx: FeatureShownContext, h: ShownHelpers): FeatureSho
       chip.type = 'button';
       chip.className = 'kuraa-shown-chip';
       chip.dataset.testid = 'pdf-comments-open';
-      chip.addEventListener('click', () => ctx.openPanel('comments'));
+      chip.addEventListener('click', () => h.openPanel('comments'));
       ctx.layer.append(chip);
     }
     chip.textContent = T.comments(n);

@@ -1,37 +1,21 @@
-// Annotations (docs/decisions/0082-annotations.md): coding and comments on
-// documents, kept beside them, never in them. Its host half is here; its client
-// half is ./client; the files' format, which both share, ./format. The base
-// (here) keeps the files and the room; each type of annotation (./comments/host,
-// ./coding/host) its own files, routes and search properties
-// (docs/decisions/0290-comments-and-coding-on-one-base.md).
+// Annotations (docs/decisions/0082-annotations.md): annotations on documents, kept beside them, never in them. The
+// base every type of annotation is built on (docs/decisions/0290-comments-and-coding-on-one-base.md): each person's
+// are their own file, in a folder beside the document, a W3C AnnotationPage; in a room, their own map, by annotation
+// id: { item } (the annotation as JSON-LD), with anchors at its passage's ends ({ from, to }) while it is found, or
+// `lost` once its passage is gone (kept, never dropped). Its host half is here; its client half is ./client; the
+// files' format, which every type shares, ./format.
 //
-// Step 2 of the build: comments and replies, on passages and on documents, on
-// the base coding will share. Each person's are their own file, in a folder
-// beside the document, a W3C AnnotationPage; in a room, their own map, by
-// annotation id: { item } (the annotation as JSON-LD), with anchors at its
-// passage's ends ({ from, to }) while it is found, or `lost` once its passage
-// is gone (kept, never dropped).
+// The types (comments, coding) are components of their own, contributing to the base's point `annotations.kinds`
+// (./kinds): their files, routes and search properties are theirs; the files of annotations, and the room, the base's.
 import { createTextType } from '@kuraa/text-type';
 import { mergeLines } from '@kuraa/kernel';
-import { OWN_NAME, contributeOpened, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
+import { OWN_NAME, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, writePage, type Item } from './format.js';
-import type { HostKind } from './host-kind.js';
-import { codingHost } from './coding/host.js';
-import { commentsHost } from './comments/host.js';
-import type { FeatureContext } from '@kuraa/feature-kit/host';
+import { HOST_KINDS } from './kinds.js';
 
 export * from './format.js';
-export * from './coding/codebook.js';
-export { codebookPath, codingOn } from './coding/host.js';
-
-/** An annotation in a room: the annotation, and while its passage is found, anchors at its ends. */
-export interface RoomAnnotation {
-  item: Item;
-  from?: Json;
-  to?: Json;
-  lost?: boolean;
-}
+export { HOST_KINDS, KINDS, type RoomAnnotation } from './kinds.js';
+import type { RoomAnnotation } from './kinds.js';
 
 /** People's annotation files: shown as JSON-LD text, merged by id (a person's two devices may both write theirs). */
 const pageType = {
@@ -43,38 +27,16 @@ const pageType = {
   conflicts: () => 0,
 };
 
-/** The types of annotation, each built on the base: their files, routes and search properties (0290), in this order. */
-const kinds: HostKind[] = [codingHost, commentsHost];
-
-/** What a search can be narrowed by of a document's annotations (Search's point, 0218): each type's, each asked only for its own. */
-function searchProperties(ctx: FeatureContext): PropertySource {
-  const sources = kinds.flatMap((k) => (k.properties ? [k.properties(ctx)] : []));
-  return {
-    properties: sources.flatMap((s) => s.properties),
-    async values(paths, keys) {
-      const out: PropertyValues = {};
-      for (const s of sources) {
-        const mine = keys.filter((k) => s.properties.some((p) => p.key === k));
-        if (!mine.length) continue;
-        for (const [doc, v] of Object.entries(await s.values(paths, mine))) out[doc] = { ...out[doc], ...v };
-      }
-      return out;
-    },
-  };
-}
-
 /** The document as an annotation's file names it: beside it, one folder up. */
 const sourceOf = (path: string) => `../${path.slice(path.lastIndexOf('/') + 1)}`;
 
 export const annotationsFeature = defineFeature({
   id: 'annotations',
   label: 'Annotations',
-  description: 'Comments and replies, and coding with a codebook: each person’s kept beside the document in a file of their own, never in it.',
-  types: [pageType, ...kinds.flatMap((k) => k.types ?? [])],
+  description: 'Annotations on documents, each person’s kept beside the document in a file of their own, never in it: what Comments and Coding are built on.',
+  types: [pageType],
   companions: [SUFFIX],
-  contributes: [contributeOpened(PROPERTIES, searchProperties)],
-  // Each type's own files (coding: its codebook).
-  files: (settings) => kinds.flatMap((k) => k.files?.(settings) ?? []),
+  provides: [HOST_KINDS],
   room: {
     companion: SUFFIX,
     extension: EXTENSION,
@@ -126,14 +88,13 @@ export const annotationsFeature = defineFeature({
   },
   describe: ({ before, after }) => describePages(before, after),
   open(ctx) {
-    // Changes, one at a time, the base's and every type's (the codebook's): each reads what the last wrote.
+    // Changes, one at a time: each reads what the last wrote.
     let queue: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
       const next = queue.then(fn, fn);
       queue = next.catch(() => undefined);
       return next;
     };
-    const sessions = kinds.map((k) => k.open?.(ctx, inTurn));
     return {
       routes: [
         {
@@ -158,7 +119,7 @@ export const annotationsFeature = defineFeature({
               const item = b.put as Item;
               const id = typeof item.id === 'string' && /^urn:uuid:[0-9a-f-]{36}$/.test(item.id) ? item.id : null;
               // Taken by the type it is of (comments: highlights, comments and replies), where one here takes it there.
-              const said = kinds.map((k) => k.takes?.(item)).find((t) => t !== undefined);
+              const said = ctx.contributions(HOST_KINDS).map((k) => k.value.takes?.(item)).find((t) => t !== undefined);
               if (!id || said === undefined) return { status: 400, body: { error: 'Not an annotation of a type kept on a file shown as it is' } };
               if (said !== null) return { status: 400, body: { error: said } };
               // Named as the file it is beside, from its own file (JSON-LD resolves it there), wherever the page said.
@@ -171,7 +132,6 @@ export const annotationsFeature = defineFeature({
             return { body: { file, items: [...items.values()] as unknown as Json } };
           }),
         },
-        ...sessions.flatMap((s) => s?.routes ?? []),
       ],
     };
   },

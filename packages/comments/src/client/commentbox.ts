@@ -7,7 +7,7 @@
 // A click elsewhere closes it, unless something is typed in it and not yet
 // saved (that stays until saved, or Esc). Esc closes it, wherever the focus is. Enter saves,
 // Shift+Enter is a new line.
-import { place, type ScreenBox } from '../dom.js';
+import { place, type ScreenBox } from '@kuraa/annotations/contract';
 
 export interface CardOptions {
   testid: string;

@@ -1,10 +1,11 @@
-// Comments' host half (docs/decisions/0082-annotations.md; a type of annotation on the base,
-// docs/decisions/0290-comments-and-coding-on-one-base.md): the workspace's newest comments, what a search can be
-// narrowed by of a document's comments, and which annotations it takes on a file shown as it is (0202).
-import { ownerOf, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import type { PropertySource, PropertyValues } from '@kuraa/search/contract';
-import { aboutOf, creatorOf, findPassage, kindOf, readPage, textOf, type Item } from '../format.js';
-import { annotationsOf, type HostKind } from '../host-kind.js';
+// Comments (docs/decisions/0082-annotations.md, 0133), a type of annotation on the annotations base
+// (docs/decisions/0290-comments-and-coding-on-one-base.md): comments and replies on passages and documents, each
+// person's kept in their own file beside the document, never in it. Its host half is here: the workspace's newest
+// comments, what a search can be narrowed by of a document's comments, and which annotations the base keeps for it on a
+// file shown as it is (0202). Its client half is ./client.
+import { contribute, contributeOpened, defineFeature, ownerOf, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
+import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textOf, type Item } from '@kuraa/annotations/contract';
 
 /**
  * What a search can be narrowed by of a document's comments (Search's point, 0218): `comments`, how many comments are on
@@ -33,10 +34,13 @@ function takes(item: Item): string | null | undefined {
   return null;
 }
 
-export const commentsHost: HostKind = {
+export const commentsFeature = defineFeature({
   id: 'comments',
-  properties,
-  takes,
+  label: 'Comments',
+  description: 'Comments and replies on passages and on documents, inline or in the margin: each person’s kept beside the document in a file of their own, never in it.',
+  requires: ['annotations'],
+  onByDefault: true,
+  contributes: [contribute(HOST_KINDS, { takes }), contributeOpened(PROPERTIES, properties)],
   open(ctx) {
     return {
       routes: [
@@ -50,7 +54,7 @@ export const commentsHost: HostKind = {
             // inside, which proves nothing: for the client to show only where it knows nobody by that ID.
             const out: { path: string; person: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] = [];
             for (const p of await ctx.list()) {
-              const doc = ctx.documentOf(p);
+              const doc = annotationsDocOf(ctx, p);
               const person = ownerOf(p);
               if (!doc || !person) continue;
               const items = readPage(await ctx.read(p));
@@ -71,4 +75,6 @@ export const commentsHost: HostKind = {
       ],
     };
   },
-};
+});
+
+export default commentsFeature;

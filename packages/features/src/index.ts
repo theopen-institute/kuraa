@@ -11,7 +11,9 @@
 //   @kuraa/import        a Word document or a Scrivener project made into a folder of documents (0116)
 //   @kuraa/import-notion a Notion export (HTML) made into a folder: pages, databases as sets, links kept (0194; on by default)
 //   @kuraa/import-obsidian an Obsidian vault (or a folder of Markdown) made into a folder: [[links]] and embeds kept (0197; on by default)
-//   @kuraa/annotations   comments and coding on documents, kept beside them
+//   @kuraa/annotations   annotations on documents, kept beside them: the base comments and coding are built on (0290)
+//   @kuraa/comments      comments and replies, inline or in the margin, and highlights (0290; on by default)
+//   @kuraa/coding        passages and documents coded with a workspace's codebook (0290)
 //   @kuraa/preview       the document rendered beside it, and saved (0089; on by default)
 //   @kuraa/search        every file searched (0089; on by default)
 //   @kuraa/outline       the document's headings, over it (0089; on by default)
@@ -32,6 +34,8 @@
 //   @kuraa/read-aloud    a document read aloud, each word marked as it is said, a click moving the reading (0254; on by default)
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { annotationsFeature } from '@kuraa/annotations';
+import { commentsFeature } from '@kuraa/comments';
+import { codingFeature } from '@kuraa/coding';
 import { codeFeature } from '@kuraa/code';
 import { filesFeature } from '@kuraa/files';
 import { compileFeature } from '@kuraa/compile';
@@ -58,4 +62,4 @@ import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
 import { readAloudFeature } from '@kuraa/read-aloud';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature];

@@ -3,7 +3,7 @@
 Changes [0082](0082-annotations.md)'s *coding and comments together, as one component*; builds on
 [0146](0146-components-own-extension-points.md) (components' own extension points, `requires`).
 
-**Status: proposed; step 1 built** (the package split inside: `src/` the base, `src/comments/`, `src/coding/`, behind `ClientKind` in `src/base.ts` and `HostKind` in `src/host-kind.ts`; nothing else changed). Step 2 waits for the owner.
+**Status: accepted; steps 1 and 2 built.** Three components: `@kuraa/annotations` (the base, its point `annotations.kinds` in `src/kinds.ts`, what the types share in `src/kit/`), `@kuraa/comments` and `@kuraa/coding`. Settings are not carried over (below). Step 3 is for later.
 
 The owner, asking whether to split the annotations component into comments and codes with a common
 backend: *"I plan to add significant type-specific complexity to each of comments and codes, and
@@ -77,6 +77,12 @@ A workspace that set `annotations.coding: true`, `comments: false` or a `codeboo
 step 2 carries them to the new components' entries once, or, if the core offers no way for that, says
 in its release notes to turn coding on again (it is the owner's own workspaces that code).
 
+*As built (step 2):* the core offers no way. A component that is off is never opened, so coding cannot
+move its own setting, and the base may write only its own files, not `.kuraa/features.json`. So nothing
+is carried: a workspace that coded turns **Coding** on in Settings › Components (and names its
+codebook again there, if it named one); one that had turned comments off turns **Comments** off. The
+old `annotations` entries (`coding`, `comments`, `codebook`) are left where they are, read by nothing.
+
 ### What else follows
 
 - **Highlights** (a tablet's, 0181; a PDF's, 0202) stay comments' for now, drawn as a comment is. A
@@ -99,6 +105,16 @@ in its release notes to turn coding on again (it is the owner's own workspaces t
    `@kuraa/comments` and `@kuraa/coding` made from `src/comments` and `src/coding`, listed in
    `@kuraa/features`; the settings carried over; the commands' ids theirs (`comments:comment`,
    `coding:code`), keys unchanged.
+
+   *As built:* a type contributes to the point only what is drawn in the base's editor (`editor(store)`,
+   given the base's store: the document's annotations as found, the room, the thing open at the text)
+   and, for comments, what is drawn on a file shown as it is (`shown`); on the host, `takes(item)`, which
+   annotations of a PDF's the base keeps for it. Its commands, selection actions, panels, document menu
+   and keys are its own component's, as any component's, done on the base's document by its view. The
+   base keeps its room and its `shown` route; a type's routes are under its own id
+   (`/api/features/coding/codebook`, `/api/features/comments/recent`), and its search properties are
+   said to be from it (`from: 'coding'`, `'comments'`). The switches under Annotations are gone, and
+   with them the codebook route's `coding` flag and its 409 while coding was off.
 3. **Later, if wanted**: highlights as a type of their own.
 
 ## Not decided here

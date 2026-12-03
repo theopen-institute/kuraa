@@ -27,7 +27,7 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: Acknowledged[] }[]
       { id: 'mermaid', name: 'Mermaid', licence: 'MIT', url: 'https://mermaid.js.org' },
       { id: 'pdfjs', name: 'PDF.js', licence: 'Apache-2.0', url: 'https://mozilla.github.io/pdf.js/' },
       { id: 'pdfLib', name: 'pdf-lib', licence: 'MIT', url: 'https://pdf-lib.js.org' },
-      { id: 'iosevka', name: 'Iosevka', licence: 'OFL-1.1', url: 'https://github.com/be5invis/Iosevka' },
+      { id: 'plex', name: 'IBM Plex', licence: 'OFL-1.1', url: 'https://github.com/IBM/plex' },
     ],
   },
   {

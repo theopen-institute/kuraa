@@ -1,6 +1,6 @@
 // Kuraa's bundled faces, every face in every style (decision 0274): the development build's /faces.html. Each face is
-// shown in its four styles with text from every part it is cut into (Latin, Latin extended, Greek, Cyrillic and the
-// rest), so every file is asked for; then each file is listed with whether it loaded. Not built into the app.
+// shown in its four styles with text from every part IBM splits Plex into (Latin1, Latin2, Latin3, Greek, Cyrillic, Pi),
+// so every file is asked for; then each file is listed with whether it loaded. Not built into the app.
 import '@kuraa/client/style.css';
 import { BUNDLED_FONTS } from '@kuraa/feature-kit/theme';
 
@@ -11,14 +11,15 @@ const STYLES = [
   { label: 'Bold italic', weight: '700', style: 'italic' },
 ];
 
-// A line from each part: Latin with figures and punctuation; Latin extended (Czech, Polish, Vietnamese); Greek;
-// Cyrillic; and the rest (arrows, box drawing, Armenian).
+// A line from each part: Latin1 with figures and punctuation; Latin2 (Czech, Polish); Latin3 (Vietnamese); Greek
+// (Plex Mono has none: the system's); Cyrillic; and Pi (arrows, fractions, box drawing).
 const SAMPLES = [
   '“Typography,” she wrote — in 1,234 words — isn’t decoration… ¶ 0123456789 ½ & @ € ©',
-  'Příliš žluťoučký kůň; Zażółć gęślą jaźń; Tiếng Việt có dấu',
+  'Příliš žluťoučký kůň; Zażółć gęślą jaźń',
+  'Tiếng Việt có dấu',
   'Ταχίστη αλώπηξ βαφής ψημένη γη, δρασκελίζει υπέρ νωθρού κυνός',
   'Съешь же ещё этих мягких французских булок, да выпей чаю',
-  '→ ⇒ ∀x ∈ ℝ ┌─┐ ░▒▓ Բարեւ',
+  '→ ⇒ ∂ ∑ ⅓ ┌─┐ ░▒▓',
 ];
 
 const main = document.getElementById('faces')!;

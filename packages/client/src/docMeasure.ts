@@ -1,5 +1,5 @@
 // A document's column, in characters of the face it is drawn in (decision 0274, step 2). `ch`, the width of a "0",
-// misjudges a line in most faces (64ch holds some 72 letters of Iosevka Etoile, and 90 of Georgia), so the page measures
+// misjudges a line in most faces (64ch holds some 72 letters of a quasi-proportional face, and 90 of Georgia), so the page measures
 // the face it is showing: the average width of the letters of a paragraph of ordinary English prose, as a share of the
 // text's size, set as `--doc-char`, which style.css's `--doc-column` multiplies by the measure (`--doc-measure`).
 // Measured again whenever the theme or the person's font changes (theme.ts's paint) and whenever a font has loaded.

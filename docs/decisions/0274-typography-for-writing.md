@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 5 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings; a document's language and direction; smart punctuation; old-style figures and hanging punctuation).
+**Status: going ahead; steps 1 to 6 built** (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document's language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view's markup).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -17,7 +17,8 @@ Asked three questions, the owner answered:
 2. Markup shown while writing: *"Can we make visible markup be an option?"*
 3. Curly quotes in the file: *"show curly characters as typed."*
 
-Then, told what iA asks (below): *"Go with Iosevka Etoile."*
+Then, told what iA asks (below): *"Go with Iosevka Etoile."* Then, having written in it: *"What about the IBM
+Plex family?"*: Plex Mono the default (section 1).
 
 ## Why not iA Writer's fonts
 
@@ -39,58 +40,64 @@ iA allows for personal use, can still write in them: a theme names a font the co
 
 ## What is decided
 
-### 1. Faces: Iosevka's quasi-proportional families, bundled
+### 1. Faces: IBM Plex, bundled
 
-- **Iosevka Etoile is a document's default face.** A slab serif that is mostly one width, its wide letters wider
-  (*i* and *l* 0.4 em, *n* 0.6, *m* 0.9): the steady rhythm of a typewriter without its clumsiness, which is what
-  the owner wanted of Duo. The same on every platform, where the stack it replaces (`'Iowan Old Style', 'Palatino
-  Linotype', Georgia`) was Iowan on Apple's and something else elsewhere.
-- **A short list, beside it**, one superfamily and one licence, each in the role the brief gave iA's:
-  - **Iosevka Aile**, the sans of the same build, a choice for those who write in a sans;
-  - **Iosevka**, strictly monospaced: code, the Source view, and a typewriter choice for the text;
+First built with Iosevka (below); then, the owner, having written in it: *"I don't think I like that font. What about
+the IBM Plex family?"*, and asked which: **Plex Mono the default, Iosevka's faces replaced.** Plex is what iA's font
+README suggests to other editors, and iA Writer's Duo, the owner's first choice, is made from Plex Mono.
+
+- **IBM Plex Mono is a document's default face**, and its code's: a writing app's typewriter, as iA Writer's. The
+  same on every platform, where the stack it replaced (`'Iowan Old Style', 'Palatino Linotype', Georgia`) was Iowan
+  on Apple's and something else elsewhere.
+- **A short list, beside it**, one superfamily and one licence:
+  - **IBM Plex Serif**, for those who write in a serif;
+  - **IBM Plex Sans**, for those who write in a sans;
   - **the system's serif**, the old stack, for those who want the page as it was.
 
   Chosen in Settings › You as **Document font**, whose first value is *As the theme has it*, each shown in itself.
   Kept in this browser, as a theme is. A person's choice wins over their theme's `serif`, except while a theme is
   being edited, which shows its own; a document's code stays in the theme's `mono`. A theme still names any font, as
-  0212 has it, the bundled ones among them. No longer list: a few chosen faces beat a menu of them.
-- **Four styles of each**: regular, italic, bold, bold italic. Etoile's italic is a true italic, not its oblique.
-- **From one pinned release** (Iosevka 34.9.2, its unhinted TTFs: hinting is for low-resolution screens, which
-  neither WebKit on macOS nor Chromium's DirectWrite at text sizes needs), **cut by script** into WOFF2 files by
-  `unicode-range`: Latin with its punctuation, Latin extended (Vietnamese among it), Greek, Cyrillic, and the rest of
-  what each face covers (symbols, box drawing, Armenian…). Combining accents are in every part, so a letter and its
-  accent are drawn by one file. A browser fetches only the parts the text uses: a Latin document loads about 30 KB a
-  style.
-- **Glyphs as they are, and the features text needs**: marks, local forms, figures (old-style, lining, tabular),
-  fractions, super- and subscripts, the slashed zero. Not Iosevka's alternate letterforms (its character variants and
-  stylistic sets), which Kuraa never turns on and which are four fifths of each file; nor its `calt` and `dlig`, which
-  join `->` into an arrow and the like: in writing, letters stay as typed (0080's reason, a cursor drawn through a
-  joined form, again).
-- **Made by a script, kept in the repository**: `scripts/fonts.mjs` fetches the release, checks each download against
-  GitHub's checksum of it, and cuts the files with fontTools (`scripts/fonts-subset.py`, in a Python environment of
-  the script's own, at pinned versions); it writes them with their `@font-face` rules (`faces.css`) and Iosevka's
-  licence into `packages/client/src/fonts/`, committed there, so a build needs neither the network nor Python.
-  A new release of Iosevka is new values in the script, a run of it, and a commit.
-- **Under names of Kuraa's own** (`Kuraa Etoile`, `Kuraa Aile`, `Kuraa Mono`), as 0212 names a theme's fonts, so an
-  installed Iosevka of another build or version is never mixed with ours. Iosevka's licence reserves no font name,
-  so the cut files may keep its name inside them. A theme may name these three (`BUNDLED_FONTS`), though no other
-  font beginning "Kuraa"; a font a theme brings may not be called Etoile, Aile or Mono, as it would be loaded under
-  one of their names.
+  0212 has it, the bundled ones among them. No longer list: a few chosen faces beat a menu of them. A choice of an
+  Iosevka face kept from before is no longer one, and the theme's is shown.
+- **Four styles of each**: regular, italic, bold, bold italic; all true italics.
+- **IBM's own files, unchanged.** Plex's licence, the SIL Open Font License 1.1, reserves the name "Plex": a version
+  changed (cut down, say) could not be called Plex. So nothing is cut here: IBM publishes each style in parts by
+  writing system (Latin1, Latin2, Latin3, Greek, Cyrillic, Pi: punctuation, arrows, fractions, box drawing), as WOFF2
+  with `unicode-range` rules, and Kuraa uses those parts as they are. A browser fetches only the parts the text uses:
+  a Latin document loads about 20 KB a style. Plex Mono has no Greek part.
+- **Their features**: old-style and lining figures, each one width either way (600 units: tables line up without
+  `tnum`), fractions, super- and subscripts, the slashed zero. No `calt`: letters stay as typed. Plex Serif's and
+  Sans's `liga` (fi, fl) is off while writing, as 0080 has it.
+- **Fetched by a script, kept in the repository**: `scripts/fonts.mjs` fetches IBM's packages from npm
+  (`@ibm/plex-mono` 2.5.0, `@ibm/plex-serif` and `@ibm/plex-sans` 2.0.0), each checked against its checksum, copies
+  the four styles' parts and the licence (checked too) into `packages/client/src/fonts/`, and writes `faces.css`
+  from IBM's own rules; committed there, so a build needs no network. A new release of Plex is new values in the
+  script, a run of it, and a commit.
+- **Under names of Kuraa's own** (`Kuraa Mono`, `Kuraa Serif`, `Kuraa Sans`), as 0212 names a theme's fonts, and
+  without IBM's `local()` sources, so a Plex installed on the computer, perhaps another version, is never mixed with
+  ours. A theme may name these three (`BUNDLED_FONTS`), though no other font beginning "Kuraa"; a font a theme brings
+  may not be called Mono, Serif or Sans, as it would be loaded under one of their names.
 - **Credited** in Settings › Acknowledgments (0267), with its licence; the OFL's text shipped beside the files.
 - **Scripts the faces lack** (Hebrew, Arabic, the Indic scripts, CJK) **fall back to the system's fonts**, by the
-  stack after each face: every script written, the best face where there is one.
+  stack after each face: every script written, the best face where there is one. IBM's Plex Sans Arabic, Hebrew,
+  Devanagari, Thai and its CJK families would cover them in Plex's own hand: a later step, if wanted.
+
+**First built with Iosevka**, the owner's choice once iA's request was known (*"Go with Iosevka Etoile"*): Etoile, a
+quasi-proportional slab, the default; Aile and Iosevka beside it; cut from its release with fontTools into parts by
+script, its alternates and `calt` left out (Iosevka's licence reserves no name). Replaced by Plex before it was
+merged; what the steps after built on it (the measure, the figures, the hanging) holds for any face.
 
 ### 2. The column, sizes and headings
 
 - **A measure in characters**: the column holds about 64 characters of the face it is drawn in, centred, its
   margins growing with the pane; not 46 rem, which held some 88 characters of Iowan at 17 px.
 - **Characters as the face has them, measured.** CSS's `ch`, the width of a "0", misjudges a line in most faces: 64ch
-  holds some 72 characters of Iosevka Etoile (its "0" 0.600 em, its letters 0.534 em on average), 74 of Aile and 90
-  of Georgia; only a monospaced face's "0" is its average. So the page measures the face it shows
+  holds some 72 characters of Iosevka Etoile (its "0" 0.600 em, its letters 0.534 em on average) and 90 of Georgia;
+  only a monospaced face's "0" is its average, as Plex Mono's is (every letter 0.6 em). So the page measures the face it shows
   (`docMeasure.ts`): a paragraph of ordinary English prose drawn on a canvas once the face has loaded, its average
   letter as a share of the text's size, set as `--doc-char`; again when the theme or the person's font changes, and
   when a font loads. `--doc-column` is the measure times that times the text's size, and the editor's column (content,
-  its padding outside it) and One Text's follow it. Until the first measure, Etoile's share. Any font a theme names is
+  its padding outside it) and One Text's follow it. Until the first measure, Plex Mono's share. Any font a theme names is
   measured the same way.
 - **`doc-measure`, theme 1.4**: a theme gives the column in characters (50 to 80, Kuraa's 64), and a theme editor
   offers it as *Line length*. 1.1's `doc-width` in rem is no longer offered or Kuraa's own, but a theme that gives it
@@ -105,6 +112,9 @@ iA allows for personal use, can still write in them: a theme names a font the co
 - **Headings in the face of the text**, bold, a few modest steps above it (1.5, 1.3 and 1.12 times the text, a
   fourth level its size; the title 1.75), each scaled as before by a theme's `doc-headings`; set apart more by weight
   and space than by size. The interface's sans is no longer a document's.
+- **A space where a line breaks hangs at its end** (`white-space: pre-wrap` on a document's text), as set text has
+  it. ProseMirror's own `break-spaces` carried it to the next line's start wherever a line filled the column exactly,
+  which a monospaced face does often: Plex Mono showed lines beginning with a space. The column test fails on one.
 - **Ink and paper softened**: the ink was already (`#1d1c1a` on light, `#e8e6e1` on dark), the dark paper too; the
   light paper, the page under a document, pure white until now, is `#fefdfa`. The contrast check (0212) passes, light
   and dark.
@@ -163,16 +173,16 @@ document's PDF or web page shows them alike either way; the file holds what was 
 
 - **Hanging punctuation** (`hanging-punctuation`), where the engine has it: WebKit, which is the desktop app on macOS;
   elsewhere the text as it is.
-- **Old-style figures** in running text (`onum`), lining in headings and tables. Etoile's digits are one width
+- **Old-style figures** in running text (`onum`), lining in headings and tables. Plex's digits are one width
   already, so tables line up without `tnum`.
-- **No small caps**: Iosevka has none, and none are faked.
+- **No small caps**: Plex has none, and none are faked.
 - **Ligatures and contextual alternates stay off while writing** (0080). The cursor is drawn wrongly inside them.
 
 As built (`style.css`, the `.prose` rules after a document's language):
 
 - **Figures**: `oldstyle-nums` on the document's text; `lining-nums` in headings (the title too), code and tables,
-  tables also `tabular-nums`. Etoile, Aile and Iosevka keep `onum` and `lnum` through the cut (step 1), and each of
-  their figures, lining or old-style, is 600 units wide, so their columns line up either way; the system's serif's
+  tables also `tabular-nums`. Plex Mono, Serif and Sans have `onum` and `lnum` (as Iosevka's cut faces did), and each
+  of their figures, lining or old-style, is 600 units wide, so their columns line up either way; the system's serif's
   may not, hence `tabular-nums`. A face without old-style figures shows its own.
 - **Hanging punctuation**: `hanging-punctuation: first allow-end last` on the text: an opening quote or bracket
   before a paragraph's first line, a closing one after its last, a stop or comma past a line's end. Not in code, nor
@@ -221,7 +231,7 @@ As built (`packages/client/src/sourceMarkup.ts`, the Source view's CodeMirror):
 
 ## Steps, one merge each
 
-1. **Faces**: the script, the cut files with their licence, Etoile the default, Document font in Settings › You,
+1. **Faces**: the script, IBM's files with their licence, Plex Mono the default, Document font in Settings › You,
    Acknowledgments, the page of faces.
 2. **The column, sizes and headings** (theme 1.4's `doc-measure`).
 3. **A document's language**: `lang`, `dir`, hyphenation, wrapping.
@@ -243,5 +253,5 @@ on its fullest at 13 px, where the quasi-proportional faces stay nearer 64.
 
 ## Not decided here
 
-A PDF's or a Word file's faces. Exports keep their own styles (Typst's fonts, 0113), and whether Etoile becomes one
+A PDF's or a Word file's faces. Exports keep their own styles (Typst's fonts, 0113), and whether Plex becomes one
 of them is a question of export styles, not of the editor.

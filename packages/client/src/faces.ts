@@ -1,10 +1,10 @@
-// A document's font (decision 0274): the faces Kuraa bundles (Iosevka Etoile, the default; Iosevka Aile; Iosevka) and
-// the system's serif, a short list chosen in Settings › You, kept in this browser for this person alone, as their theme
+// A document's font (decision 0274): the faces Kuraa bundles (IBM Plex Mono, the default; IBM Plex Serif; IBM Plex
+// Sans) and the system's serif, a short list chosen in Settings › You, kept in this browser for this person alone, as their theme
 // is (0173). A choice wins over the theme's `serif`; none (the first, "as the theme has it") leaves the theme's.
 // The files are in ./fonts/, written by scripts/fonts.mjs with their @font-face rules (faces.css).
 import { browserStorage } from '@kuraa/feature-kit/storage';
 
-export type FaceId = 'etoile' | 'aile' | 'mono' | 'system';
+export type FaceId = 'mono' | 'serif' | 'sans' | 'system';
 
 export interface Face {
   id: FaceId;
@@ -15,9 +15,9 @@ export interface Face {
 }
 
 export const FACES: readonly Face[] = [
-  { id: 'etoile', label: 'Iosevka Etoile', stack: "'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif" },
-  { id: 'aile', label: 'Iosevka Aile', stack: "'Kuraa Aile', system-ui, -apple-system, 'Segoe UI', sans-serif" },
-  { id: 'mono', label: 'Iosevka', stack: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" },
+  { id: 'mono', label: 'IBM Plex Mono', stack: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" },
+  { id: 'serif', label: 'IBM Plex Serif', stack: "'Kuraa Serif', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif" },
+  { id: 'sans', label: 'IBM Plex Sans', stack: "'Kuraa Sans', system-ui, -apple-system, 'Segoe UI', sans-serif" },
   { id: 'system', label: '', stack: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif" },
 ];
 

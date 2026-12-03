@@ -34,13 +34,13 @@ export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
   dark: { 'bg': '#171716', 'panel': '#1e1e1c', 'surface': '#222220', 'text': '#e8e6e1', 'muted': '#a5a198', 'border': '#34332f', 'accent': '#7cc4ad', 'accent-soft': '#23362f', 'warn': '#fdba8c', 'warn-soft': '#3b2418', 'code-bg': '#2a2926', 'selected': '#2e2d29', 'tok-comment': '#a39e93', 'tok-keyword': '#d9a3e0', 'tok-string': '#9fd49a', 'tok-number': '#f0b37e', 'tok-atom': '#8cc4f2', 'tok-function': '#8fb6f5', 'tok-definition': '#c7b3ff', 'tok-builtin': '#7fd3dc', 'tok-property': '#e6c27a', 'tok-type': '#f19b80', 'tok-operator': '#a8a49b', 'tok-meta': '#e6c27a', 'tok-inserted': '#9fd49a', 'tok-deleted': '#ff9b8f' },
 };
 /** The app's own fonts (style.css). */
-export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif", mono: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
+export const DEFAULT_FONTS: Fonts = { font: "system-ui, -apple-system, 'Segoe UI', sans-serif", serif: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace", mono: "'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace" };
 
 /**
- * The faces Kuraa bundles (0274): Iosevka Etoile, Aile and Iosevka itself, under names of the app's own. A theme may
+ * The faces Kuraa bundles (0274): IBM Plex Mono, Serif and Sans, under names of the app's own. A theme may
  * name them, as any font; a font it brings may not be loaded under one of their names.
  */
-export const BUNDLED_FONTS = ['Kuraa Etoile', 'Kuraa Aile', 'Kuraa Mono'] as const;
+export const BUNDLED_FONTS = ['Kuraa Mono', 'Kuraa Serif', 'Kuraa Sans'] as const;
 
 /**
  * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px

@@ -202,22 +202,22 @@ test('a theme made in the theme editor (0212): the app shown in it as it goes, k
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Iosevka Etoile the default, one chosen over the theme’s, kept', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM Plex Mono the default, one chosen over the theme’s, kept', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     // Every face in every style, as the built app serves them: a file missing or not a font loads nothing.
     const styles = ['400 normal', '400 italic', '700 normal', '700 italic'];
-    for (const family of ['Kuraa Etoile', 'Kuraa Aile', 'Kuraa Mono']) {
+    for (const family of ['Kuraa Mono', 'Kuraa Serif', 'Kuraa Sans']) {
       for (const s of styles) {
         const [weight, style] = s.split(' ');
         const loaded = await page.evaluate((font) => document.fonts.load(font, 'Kuraa').then((faces) => faces.filter((f) => f.status === 'loaded').length), `${style} ${weight} 16px '${family}'`);
         expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
       }
     }
-    // A document's text in Etoile, its code in Iosevka, with the system's after each for what they lack.
-    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Etoile, Iowan Old Style, Palatino Linotype, Georgia, serif');
+    // A document's text and its code in Plex Mono, with the system's after it for what it lacks.
+    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Mono, ui-monospace, SF Mono, Menlo, Consolas, monospace');
     expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Mono, ui-monospace/);
 
     await openSettings(page);
@@ -227,17 +227,17 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Ios
     // Chosen: over the theme's own serif, for a document's text alone (its code as it was).
     await page.getByTestId('theme-choice').selectOption({ label: 'Sepia' });
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
-    await face.getByTestId('face-aile').check();
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Aile, system-ui/);
+    await face.getByTestId('face-sans').check();
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Sans, system-ui/);
     expect(await token(page, '--bg')).toBe('#f4ecd8');
     // Kept in this browser: so again as the page opens.
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Aile, system-ui/);
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Sans, system-ui/);
     // As the theme has it: the theme's again.
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await expect(face.getByTestId('face-aile')).toBeChecked();
+    await expect(face.getByTestId('face-sans')).toBeChecked();
     await face.getByTestId('face-theme').check();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
   } finally {
@@ -296,7 +296,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     // A font: first in a document's fonts, and the page drawn in it at once.
     await editor.getByTestId('theme-editor-font-file').setInputFiles(join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
     await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
-    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
+    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace");
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Not for the app's own words.
     await editor.getByTestId('theme-editor-font-font').fill('KaTeX Fraktur, sans-serif');

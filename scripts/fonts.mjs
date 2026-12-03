@@ -1,42 +1,34 @@
-// Makes the faces Kuraa bundles (decision 0274): Iosevka Etoile, a document's default; Iosevka Aile; and Iosevka, the
-// monospace for code. Fetches their release below, checks each download against its checksum, cuts four styles of
-// each into WOFF2 files by script (scripts/fonts-subset.py, with fontTools), and writes them with their @font-face
-// rules (faces.css) and Iosevka's licence into packages/client/src/fonts/, where they are committed: a build needs
-// neither the network nor Python. A new release of Iosevka is new values below, a run of this, and a commit.
+// Fetches the faces Kuraa bundles (decision 0274): IBM Plex Mono, a document's default; IBM Plex Serif; IBM Plex Sans;
+// and Plex Mono for code too. Each from IBM's own package on npm, checked against its checksum; of each, four styles
+// (regular, italic, bold, bold italic) in IBM's own parts by writing system (Latin1, Latin2, Latin3, Greek, Cyrillic,
+// Pi), copied as they are, with @font-face rules (faces.css) made from IBM's own and the licence, into
+// packages/client/src/fonts/, where they are committed: a build needs no network. A new release of Plex is new values
+// below, a run of this, and a commit.
 //
 //   node scripts/fonts.mjs
 //
-// Needs python3 (3.9 or later) and unzip. fontTools and Brotli are installed, at the versions below, into an
-// environment of this script's own in the cache folder, as are the downloads (KURAA_FONTS_CACHE, else the user's
-// cache folder: kuraa/fonts). Iosevka is under the SIL Open Font License 1.1 (https://github.com/be5invis/Iosevka),
-// which reserves no font name; its files are loaded as Kuraa's own names (`Kuraa Etoile`…), so an Iosevka installed on
-// the computer is never mixed with these.
+// Needs tar. The packages are kept in the cache folder (KURAA_FONTS_CACHE, else the user's cache folder: kuraa/fonts).
+// Plex is under the SIL Open Font License 1.1 with the Reserved Font Name "Plex": its files are used as IBM made them,
+// never changed (a version changed could not be called Plex), and loaded as Kuraa's own names (`Kuraa Mono`…), so a
+// Plex installed on the computer, perhaps another version, is never mixed with these.
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { env, pid, platform, stdout } from 'node:process';
+import { env, platform, stdout } from 'node:process';
 
-const VERSION = '34.9.2';
-const RELEASE = `https://github.com/be5invis/Iosevka/releases/download/v${VERSION}`;
-/** Iosevka's licence at the release's tag. */
-const LICENCE = { url: `https://raw.githubusercontent.com/be5invis/Iosevka/v${VERSION}/LICENSE.md`, sha256: '4ba53c7c1cb39279aae5f8d7d22054c485c71169920e5a36ed098b115e2e3c5d' };
-/** The faces, each from its release's unhinted TTFs (hinting is for low-resolution screens; the parts are smaller without). */
+/** The faces: each its package, its family in IBM's files, and the name the page loads it by. */
 const FACES = [
-  { id: 'etoile', family: 'Kuraa Etoile', prefix: 'IosevkaEtoile', sha256: 'd8d6d525cd9c91fef8fcab980df443ed2c065f3972701961cc4506f1cf8a1b48' },
-  { id: 'aile', family: 'Kuraa Aile', prefix: 'IosevkaAile', sha256: 'a51ec2cb858dfbe6733687c79ddaa6d163029a030d6ea112cbfc5aa3bb1297ae' },
-  { id: 'mono', family: 'Kuraa Mono', prefix: 'Iosevka', sha256: '98d75a7d3587c6f981b999ed9229100babe102cb7917018963bca8aed567bbeb' },
+  { id: 'mono', family: 'Kuraa Mono', file: 'IBMPlexMono', pkg: 'plex-mono', version: '2.5.0', sha256: '55b5ffcfcd5e9db36ef2070b2b07a573434ca02c6f3be2b921c0b88fff29acad' },
+  { id: 'serif', family: 'Kuraa Serif', file: 'IBMPlexSerif', pkg: 'plex-serif', version: '2.0.0', sha256: '91725e9b2d2928fa26cced4b64b06791c11b089846d021fb925345ebd461f2a7' },
+  { id: 'sans', family: 'Kuraa Sans', file: 'IBMPlexSans', pkg: 'plex-sans', version: '2.0.0', sha256: '2d3fe0bd0261a1941562bf9b793436ca66d97e334759ca316178d1b84cd2cf59' },
 ];
-/** The four styles of each: Etoile's and Aile's italics are true italics, not their obliques. */
-const STYLES = [
-  { id: 'regular', file: 'Regular', weight: 400, style: 'normal' },
-  { id: 'italic', file: 'Italic', weight: 400, style: 'italic' },
-  { id: 'bold', file: 'Bold', weight: 700, style: 'normal' },
-  { id: 'bold-italic', file: 'BoldItalic', weight: 700, style: 'italic' },
-];
-const PYTHON_PACKAGES = ['fonttools==4.69.1', 'brotli==1.2.1'];
+const STYLES = ['Regular', 'Italic', 'Bold', 'BoldItalic'];
+/** The licence, the same in each package. */
+const LICENCE_SHA256 = '91c25c350d3cac39da2736d74f7ba37ef648f5237a4e330a240615bc8d8c4360';
+const SPLIT = 'package/fonts/split/woff2';
 
 const ROOT = join(import.meta.dirname, '..');
 const OUT = join(ROOT, 'packages', 'client', 'src', 'fonts');
@@ -67,76 +59,66 @@ async function cached(url, expected, path) {
   return path;
 }
 
-/** A Python of this script's own, with fontTools and Brotli at the versions pinned. */
-function python(cache) {
-  const venv = join(cache, `venv-${PYTHON_PACKAGES.join('-')}`);
-  const bin = platform === 'win32' ? join(venv, 'Scripts', 'python.exe') : join(venv, 'bin', 'python');
-  if (!existsSync(bin)) {
-    stdout.write('making a Python environment with fontTools and Brotli\n');
-    execFileSync(platform === 'win32' ? 'python' : 'python3', ['-m', 'venv', venv], { stdio: 'inherit' });
-    execFileSync(bin, ['-m', 'pip', 'install', '--quiet', ...PYTHON_PACKAGES], { stdio: 'inherit' });
-  }
-  return bin;
-}
+/** One file from a package, as bytes. */
+const fromPackage = (tgz, entry) => execFileSync('tar', ['-xzf', tgz, '-O', entry], { maxBuffer: 1 << 26 });
 
-const range = ([a, b]) => (a === b ? `U+${hex(a)}` : `U+${hex(a)}-${hex(b)}`);
-const hex = (n) => n.toString(16).toUpperCase().padStart(4, '0');
+/** IBM's @font-face rules for a style: each part's file, weight, style and letters. */
+function partsOf(css) {
+  return [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, body]) => {
+    const value = (name) => new RegExp(`${name}:\\s*([^;]+?)\\s*(?:;|$)`).exec(body)?.[1];
+    const file = /url\("([^"]+\.woff2)"\)/.exec(body)?.[1];
+    const range = value('unicode-range');
+    if (!file || !range) throw new Error(`a rule without a file or a range: ${body}`);
+    return { file, weight: value('font-weight'), style: value('font-style'), range };
+  });
+}
 
 async function main() {
   const cache = cacheDir();
   mkdirSync(cache, { recursive: true });
-  const py = python(cache);
-  const work = join(cache, `work-${pid}`);
-  mkdirSync(work, { recursive: true });
-  // What was made before goes: a style or part dropped leaves no file behind.
+  // What was there before goes: a style or part dropped leaves no file behind.
   mkdirSync(OUT, { recursive: true });
-  for (const f of readdirSync(OUT)) if (f.endsWith('.woff2')) rmSync(join(OUT, f));
+  for (const f of readdirSync(OUT)) if (f.endsWith('.woff2') || f.startsWith('LICENSE')) rmSync(join(OUT, f));
 
   const rules = [];
-  const sizes = [];
-  try {
-    for (const face of FACES) {
-      const name = `PkgTTF-Unhinted-${face.prefix}-${VERSION}.zip`;
-      const zip = await cached(`${RELEASE}/${name}`, face.sha256, join(cache, name));
-      const entries = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n');
-      for (const style of STYLES) {
-        const wanted = `${face.prefix}-${style.file}.ttf`;
-        const entry = entries.find((e) => e === wanted || e.endsWith(`/${wanted}`));
-        if (!entry) throw new Error(`${name} has no ${wanted}`);
-        const ttf = join(work, wanted);
-        writeFileSync(ttf, execFileSync('unzip', ['-p', zip, entry], { maxBuffer: 1 << 28 }));
-        const parts = JSON.parse(execFileSync(py, ['-I', join(import.meta.dirname, 'fonts-subset.py'), ttf, OUT, `${face.id}-${style.id}`], { encoding: 'utf8', maxBuffer: 1 << 26 }));
-        let total = 0;
-        for (const p of parts) {
-          total += p.bytes;
-          rules.push([
-            '@font-face {',
-            `  font-family: '${face.family}';`,
-            `  font-style: ${style.style};`,
-            `  font-weight: ${style.weight};`,
-            '  font-display: swap;',
-            `  src: url('./${p.file}') format('woff2');`,
-            `  unicode-range: ${p.ranges.map(range).join(', ')};`,
-            '}',
-          ].join('\n'));
-        }
-        sizes.push(`${face.id}-${style.id}: ${parts.map((p) => `${p.part} ${Math.round(p.bytes / 1024)} KB`).join(', ')} (${Math.round(total / 1024)} KB)`);
-        stdout.write(`${sizes.at(-1)}\n`);
+  let licence = null;
+  for (const face of FACES) {
+    const name = `${face.pkg}-${face.version}.tgz`;
+    const tgz = await cached(`https://registry.npmjs.org/@ibm/${face.pkg}/-/${name}`, face.sha256, join(cache, name));
+    for (const style of STYLES) {
+      const parts = partsOf(fromPackage(tgz, `${SPLIT}/${face.file}-${style}.css`).toString('utf8'));
+      let total = 0;
+      for (const p of parts) {
+        const bytes = fromPackage(tgz, `${SPLIT}/${p.file}`);
+        writeFileSync(join(OUT, p.file), bytes);
+        total += bytes.length;
+        rules.push([
+          '@font-face {',
+          `  font-family: '${face.family}';`,
+          `  font-style: ${p.style};`,
+          `  font-weight: ${p.weight};`,
+          '  font-display: swap;',
+          `  src: url('./${p.file}') format('woff2');`,
+          `  unicode-range: ${p.range};`,
+          '}',
+        ].join('\n'));
       }
+      stdout.write(`${face.file}-${style}: ${parts.length} parts, ${Math.round(total / 1024)} KB\n`);
     }
-    const licence = await cached(LICENCE.url, LICENCE.sha256, join(cache, `LICENSE-${VERSION}.md`));
-    writeFileSync(join(OUT, 'LICENSE-Iosevka.md'), readFileSync(licence));
-    writeFileSync(join(OUT, 'faces.css'), [
-      `/* Kuraa's bundled faces (decision 0274): Iosevka ${VERSION}, cut into parts by writing system and style.`,
-      ' * Written by scripts/fonts.mjs: not to be edited by hand. Iosevka is under the SIL Open Font License 1.1',
-      ' * (LICENSE-Iosevka.md, beside this). A browser fetches only the parts whose letters a page shows. */',
-      '',
-      rules.join('\n\n'),
-      '',
-    ].join('\n'));
-  } finally {
-    rmSync(work, { recursive: true, force: true });
+    const text = fromPackage(tgz, `${SPLIT}/license.txt`);
+    if (sha256(text) !== LICENCE_SHA256) throw new Error(`${name}: its licence is not the one checked (${sha256(text)})`);
+    licence = text;
   }
+  writeFileSync(join(OUT, 'LICENSE-Plex.txt'), licence);
+  writeFileSync(join(OUT, 'faces.css'), [
+    `/* Kuraa's bundled faces (decision 0274): IBM Plex ${FACES.map((f) => `${f.pkg.replace('plex-', '')} ${f.version}`).join(', ')}, in IBM's own`,
+    ' * parts by writing system, unchanged. Written by scripts/fonts.mjs from IBM\'s own rules: not to be edited by hand.',
+    ' * Plex is under the SIL Open Font License 1.1, with the Reserved Font Name "Plex" (LICENSE-Plex.txt, beside this).',
+    ' * A browser fetches only the parts whose letters a page shows. */',
+    '',
+    rules.join('\n\n'),
+    '',
+  ].join('\n'));
 }
 
 await main();

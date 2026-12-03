@@ -32,6 +32,9 @@ const lineLengths = (page: Page) => page.evaluate(() => {
         const r = range.getBoundingClientRect();
         if (!r.height) continue;
         if (top === null || r.top > top + r.height / 2) {
+          // A space where a line breaks hangs at its end, never begins the next (ProseMirror's break-spaces did, where a
+          // line filled the column exactly: often in a monospaced face).
+          if (/\s/.test(text[i]!)) return [-1];
           lines.push(0);
           top = r.top;
         }
@@ -74,7 +77,7 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
   expect(fonts.ratio).toBeGreaterThan(1);
   expect(fonts.ratio).toBeLessThan(1.4);
 
-  for (const face of ['etoile', 'aile', 'mono', 'system']) {
+  for (const face of ['mono', 'serif', 'sans', 'system']) {
     await chooseFace(page, face);
     for (const px of [13, 28]) {
       await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
@@ -87,6 +90,7 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
       const p90 = (counts: number[]) => [...counts].sort((a, b) => a - b)[Math.floor(counts.length * 0.9)]!;
       await expect.poll(async () => p90(await lineLengths(page)), { message: `${face} at ${px}px` }).toBeGreaterThanOrEqual(58);
       const counts = await lineLengths(page);
+      expect(counts, `${face} at ${px}px: a line begins with a space`).not.toContain(-1);
       expect(counts.length, `${face} at ${px}px`).toBeGreaterThan(20);
       expect(p90(counts), `${face} at ${px}px`).toBeLessThanOrEqual(70);
       expect(Math.max(...counts), `${face} at ${px}px`).toBeLessThanOrEqual(75);
@@ -222,7 +226,7 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
 
   // The document's face, and its column within a few characters.
   const shown = await columnOf('.source-view .cm-content');
-  expect(shown.font).toContain('Kuraa Etoile');
+  expect(shown.font).toContain('Kuraa Mono');
   expect(Math.abs(shown.width - rich.width)).toBeLessThan(40);
 
   // Markdown's own characters dimmed: the muted colour, not the text's.

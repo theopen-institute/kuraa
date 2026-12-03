@@ -265,7 +265,7 @@ function watch(): void {
   if (!watching && typeof matchMedia === 'function') {
     watching = true;
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
-    // A face loaded after the page was painted (Etoile's file, a theme's font): the column measured in it.
+    // A face loaded after the page was painted (Plex's file, a theme's font): the column measured in it.
     if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener('loadingdone', measureDocChar);
   }
 }

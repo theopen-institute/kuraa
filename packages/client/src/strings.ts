@@ -1286,7 +1286,7 @@ export const S = {
       mermaid: 'Diagrams drawn from text in a document.',
       pdfjs: 'Showing PDFs.',
       pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
-      iosevka: 'The fonts a document is written in: Iosevka Etoile, Iosevka Aile and Iosevka, by Renzhi Li (Belleve Invis).',
+      plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',
       yjs: 'Edits by several people at once, merged without conflicts; y-prosemirror brings them into the editor.',
       hocuspocus: 'Carrying those edits between the app and its host.',
       libgit2: 'Every version of every file, kept as git history, through es-git (MIT).',
@@ -1375,7 +1375,7 @@ export const S = {
   /** Settings › You › Document font (0274): the face a document's text is drawn in, for this person in this browser. */
   face: messages('core', {
     legend: 'Document font',
-    about: 'The font your documents’ text is drawn in, in this browser, for you alone. Iosevka Etoile, Iosevka Aile and Iosevka come with Kuraa; letters they do not have, such as Hebrew, Arabic or Chinese, are drawn in your system’s fonts. “As the theme has it” uses your theme’s font.',
+    about: 'The font your documents’ text is drawn in, in this browser, for you alone. IBM Plex Mono, IBM Plex Serif and IBM Plex Sans come with Kuraa; letters they do not have, such as Hebrew, Arabic or Chinese, are drawn in your system’s fonts. “As the theme has it” uses your theme’s font.',
     theme: 'As the theme has it',
     system: 'Your system’s serif',
     sample: 'The quick brown fox jumps over the lazy dog.',

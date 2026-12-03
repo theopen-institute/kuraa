@@ -22,21 +22,26 @@ describe('the bundled faces', () => {
 
   it('give each face its four styles, each with its Latin part', () => {
     for (const family of BUNDLED_FONTS) {
-      const styles = new Set(rules.filter((r) => r.family === family && r.file.endsWith('-latin.woff2')).map((r) => `${r.weight} ${r.style}`));
+      const styles = new Set(rules.filter((r) => r.family === family && r.file.endsWith('-Latin1.woff2')).map((r) => `${r.weight} ${r.style}`));
       expect([...styles].sort()).toEqual(['400 italic', '400 normal', '700 italic', '700 normal']);
     }
     expect(new Set(rules.map((r) => r.family))).toEqual(new Set(BUNDLED_FONTS));
   });
 
-  it('carry their licence', () => {
-    expect(readFileSync(join(DIR, 'LICENSE-Iosevka.md'), 'utf8')).toContain('SIL Open Font License');
+  it('carry their licence, which reserves the name Plex: the files are IBM’s own, unchanged', () => {
+    const licence = readFileSync(join(DIR, 'LICENSE-Plex.txt'), 'utf8');
+    expect(licence).toContain('SIL Open Font License');
+    expect(licence).toContain('Reserved Font Name "Plex"');
+    // IBM's own file names, as its packages have them: none cut or renamed here.
+    for (const r of rules) expect(r.file).toMatch(/^IBMPlex(Mono|Serif|Sans)-(Regular|Italic|Bold|BoldItalic)-(Latin1|Latin2|Latin3|Greek|Cyrillic|Pi)\.woff2$/);
   });
 
   it('are what the page draws a document and its code in, and what Settings › You offers', () => {
-    expect(fontNames(DEFAULT_FONTS.serif)[0]).toBe('Kuraa Etoile');
+    expect(fontNames(DEFAULT_FONTS.serif)[0]).toBe('Kuraa Mono');
     expect(fontNames(DEFAULT_FONTS.mono)[0]).toBe('Kuraa Mono');
     expect(FACES.map((f) => fontNames(f.stack)[0]).filter((f) => f!.startsWith('Kuraa'))).toEqual([...BUNDLED_FONTS]);
-    // The default face's list is the page's own.
-    expect(FACES.find((f) => f.id === 'etoile')!.stack).toBe(DEFAULT_FONTS.serif);
+    // The default face's list is the page's own: Plex Mono, for a document's text as for its code.
+    expect(FACES.find((f) => f.id === 'mono')!.stack).toBe(DEFAULT_FONTS.serif);
+    expect(DEFAULT_FONTS.serif).toBe(DEFAULT_FONTS.mono);
   });
 });

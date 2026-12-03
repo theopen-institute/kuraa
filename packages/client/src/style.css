@@ -1,5 +1,5 @@
 @import 'prosemirror-view/style/prosemirror.css';
-/* Kuraa's bundled faces (0274): Iosevka Etoile, Aile and Iosevka, written by scripts/fonts.mjs. */
+/* Kuraa's bundled faces (0274): IBM Plex Mono, Serif and Sans, written by scripts/fonts.mjs. */
 @import './fonts/faces.css';
 
 :root {
@@ -32,8 +32,9 @@
   --tok-inserted: #2f7a3a;
   --tok-deleted: #b42318;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* A document's text and its code, in the faces Kuraa bundles (0274); what they lack drawn by the system's. */
-  --serif: 'Kuraa Etoile', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* A document's text and its code, in the faces Kuraa bundles (0274): IBM Plex Mono for both, a writing app's
+     typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
+  --serif: 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --mono: 'Kuraa Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
      average (0274). Its size in rem, as so many px at the browser's own text size, so a reader's larger text is larger. */
@@ -52,11 +53,11 @@
 
 /* What a document's column is made from (0274), not a theme's to give. Its text's size, by kind of device: as a tablet
    is held further than a phone, and a large screen across a desk. The average width of its face's letters, as a share
-   of its size: measured as the page draws it (docMeasure.ts), Iosevka Etoile's until then. Its column, so many of them. */
+   of its size: measured as the page draws it (docMeasure.ts), IBM Plex Mono's until then (every letter 0.6). Its column, so many of them. */
 :root {
   --doc-scale: 1;
   --doc-size: calc(var(--doc-text) * var(--doc-scale));
-  --doc-char: 0.534;
+  --doc-char: 0.6;
   --doc-column: calc(var(--doc-measure) * var(--doc-char) * var(--doc-size));
 }
 @media (pointer: coarse) and (min-width: 700px) { :root { --doc-scale: 1.06; } }
@@ -307,13 +308,16 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
    balanced, where the engine can; a space's width between Chinese or Japanese and Latin letters or digits; Japanese
    broken between phrases. Where its language is not known (lang=""), nothing is hyphenated. */
 .prose { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 6 3 3; text-autospace: normal; }
+/* A space where a line breaks hangs past its end, as set text has it, not carried to the next line's start, which
+   ProseMirror's break-spaces does wherever a line fills the column exactly: often in a monospaced face (0274). */
+.prose { white-space: pre-wrap; }
 .prose p, .prose li { text-wrap: pretty; }
 .prose h1, .prose h2, .prose h3, .prose h4, .prose code, .prose pre { hyphens: manual; -webkit-hyphens: manual; }
 .prose h1, .prose h2, .prose h3, .prose h4 { text-wrap: balance; }
 .prose:lang(ja) { word-break: auto-phrase; }
-/* Fine detail (0274, step 5). Old-style figures in running text, which sit among lowercase letters as they do (Etoile's
-   and Aile's onum; the theme's face's where it has them); lining in headings, tables and code, and in tables one width
-   each, so columns of figures line up (Iosevka's are one width already; the system's serif's may not be). Punctuation
+/* Fine detail (0274, step 5). Old-style figures in running text, which sit among lowercase letters as they do (Plex's
+   onum; the theme's face's where it has them); lining in headings, tables and code, and in tables one width each, so
+   columns of figures line up (Plex's are one width already; the system's serif's may not be). Punctuation
    hung outside the column where the engine can (WebKit: the desktop app on macOS): an opening quote or bracket before a
    paragraph's first line, a closing one after its last, a stop or comma at a line's end; not in code, nor in a table's
    cells, where it would cross the cell's rule. Small caps never faked: the faces have none. */

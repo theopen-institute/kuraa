@@ -43,9 +43,9 @@ line. A device with no git program fetches by packs whatever it is told, as befo
 A release syncs with devices whose protocol is 15 or later (0.20 on), not 13. A device before 0.20 fetches and serves
 only by git's protocol, which a device with no git program (a phone) cannot; with packs every device's way, it is the
 only device left needing git's. From 0.21, a device before 0.20 is refused as any device too old is (node.ts), until
-it is updated. Servers are as [0282](0282-a-server-follows-its-devices-to-a-newer-protocol.md) says: one running 0.20
-or before keeps the rule it was built with, and is updated to 0.21 once by hand; from 0.21 a server takes a release
-that still speaks its protocol at once (0264), and follows its devices to one that does not (0282). A workspace's
+it is updated. Servers are as [0284](0284-a-server-takes-every-release.md) says: one running 0.20 or before keeps the
+rule it was built with, and is updated to 0.21 once by hand; after that, one set to update itself takes each release
+as it comes out. A workspace's
 rules are untouched: rules 13 and 14 still hold between devices of 15 or later.
 
 ## CI

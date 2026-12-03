@@ -14,6 +14,11 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { hashText } from '@kuraa/kernel';
 import { gitIdentity, inspectFolder, startHost, type RunningHost } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
+import { libgit } from '@kuraa/git-native';
+import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { syncGitOf } from '../src/syncGit.js';
+import { ProgramRepository } from '../src/repositoryProgram.js';
+import { NON_INTERACTIVE } from '../src/git.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
@@ -318,6 +323,61 @@ describe('host', () => {
     expect(readFileSync(join(dir, saved!), 'utf8')).toContain('OUTSIDE rain');
     await until(() => file().includes('LIVE Light rain'), 15_000, 'live version on disk');
     expect(a.read().textContent).toContain('LIVE Light rain');
+  });
+
+  // With libgit2 alone (as a phone, 0260), git is not served to git, and the host says why (0285).
+  it.skipIf(SERVES_GIT)('serves no git to git where it has no git program, saying so', async () => {
+    const res = await fetch(`${running.url}/git/info/refs?service=git-upload-pack`, { headers: { authorization: `Basic ${Buffer.from(`kuraa:${running.token}`).toString('base64')}` } });
+    expect(res.status).toBe(501);
+    expect(await res.text()).toContain('no git program');
+    const clone = mkdtempSync(join(tmpdir(), 'kuraa-clone-'));
+    try {
+      const remote = running.url.replace('://', `://kuraa:${running.token}@`) + '/git';
+      await expect(gitAsync(tmpdir(), 'clone', '-q', remote, clone)).rejects.toThrow(/501/);
+    } finally {
+      rmSync(clone, { recursive: true, force: true });
+    }
+  });
+
+  // A token Kuraa keeps for a site (0285): libgit2 alone, as a phone's online copy, signs in with it over http(s); with
+  // none, the site's refusal says how to give one. The site here: this host's /git, which asks for its access code.
+  it.skipIf(!SERVES_GIT || !libgit())('signs in to an online copy with the token kept for its site, libgit2 alone (0285)', async () => {
+    const copy = mkdtempSync(join(tmpdir(), 'kuraa-copy-'));
+    try {
+      git(tmpdir(), 'clone', '-q', dir, copy);
+      git(copy, 'config', 'user.name', 'Copy');
+      git(copy, 'config', 'user.email', 'copy@example.org');
+      const repo = new LibgitRepository(libgit()!, copy, {}, null);
+      try {
+        await repo.addRemote('site', `${running.url}/git`);
+        const spec = ['+refs/heads/*:refs/remotes/site/*'];
+        const refused = await syncGitOf(repo, async () => null).fetch('site', spec);
+        expect(refused.ok).toBe(false);
+        expect(refused.said).toContain('asks for a sign-in: give Kuraa a token for it');
+        const wrong = await syncGitOf(repo, async () => ({ username: 'kuraa', password: 'nope' })).fetch('site', spec);
+        expect(wrong.ok).toBe(false);
+        expect(wrong.said).toContain('refused the token Kuraa has for it');
+        const signed = syncGitOf(repo, async () => ({ username: 'kuraa', password: running.token }));
+        expect((await signed.fetch('site', spec)).ok).toBe(true);
+        writeFileSync(join(copy, 'other.md'), '# Other, from the copy\n');
+        git(copy, 'commit', '-q', '-am', 'From the copy');
+        expect((await signed.push('site', ['refs/heads/main:refs/heads/from-copy'])).ok).toBe(true);
+        expect(git(dir, 'log', '-1', '--format=%s', 'from-copy')).toBe('From the copy');
+      } finally {
+        repo.close();
+      }
+      // The git program takes it too, after the person's own helpers (none here knows this site), never on its command line.
+      const program = ProgramRepository.at(copy);
+      try {
+        const o = { env: NON_INTERACTIVE };
+        expect((await syncGitOf(program, async () => null).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], o)).said).toContain('asks for a sign-in');
+        expect((await syncGitOf(program, async () => ({ username: 'kuraa', password: running.token })).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], o)).ok).toBe(true);
+      } finally {
+        program.close();
+      }
+    } finally {
+      rmSync(copy, { recursive: true, force: true });
+    }
   });
 
   it.skipIf(!SERVES_GIT)('M5 + M9: clone over git HTTP with the token; a push reaches the open room; sync merges back', async () => {

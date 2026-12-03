@@ -14,6 +14,7 @@ import { time } from './labels.js';
 import { usePolling } from './polling.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import OnlineLoginRow from './OnlineLoginRow.vue';
 
 const props = defineProps<{ api: HostApi; /** Only this sync (its subpanel, under Host's components). */ only?: string }>();
 const syncs = shallowRef<SyncInfo[]>([]);
@@ -68,6 +69,8 @@ const state = (c: SyncTargetInfo) => (c.busy ? S.online.syncing : c.error ? S.on
       </li>
     </ul>
     <ErrorBanner v-for="c in s.targets.filter((x) => x.error)" :key="`e-${c.name}`" :error="c.error" inline />
+    <!-- Your token for each copy over https (0285): where Kuraa signs in with its own git. -->
+    <OnlineLoginRow v-for="c in s.targets.filter((x) => /^https?:\/\//i.test(x.url))" :key="`l-${c.name}`" :api="api" :url="c.url" />
     <template v-if="canManage && !s.targets.length">
       <form class="person-row" @submit.prevent="add(s)">
         <input v-model="target[s.id]" :placeholder="s.placeholder" spellcheck="false" :aria-label="S.online.address(s.label)" data-testid="sync-address">

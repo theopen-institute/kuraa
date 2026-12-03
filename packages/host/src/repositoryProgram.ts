@@ -11,7 +11,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { devNull } from 'node:os';
-import { Git, gitEnv, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
+import { Git, gitEnv, gitProblem, gitVersion, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
 import { libgitThreads, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';
 import {
@@ -30,6 +30,9 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a
  * workspace made of such a repository syncs as before.
  */
+/** A credential helper answering git's `get` with the sign-in in KURAA_LOGIN_USER and KURAA_LOGIN_TOKEN (network). */
+const LOGIN_HELPER = '!f() { test "$1" = get && printf \'username=%s\\npassword=%s\\n\' "$KURAA_LOGIN_USER" "$KURAA_LOGIN_TOKEN"; }; f';
+
 const CHECK_OBJECTS = [
   '-c', 'fetch.fsckObjects=true', '-c', 'transfer.fsckObjects=true',
   ...['zeroPaddedFilemode', 'badTimezone', 'missingSpaceBeforeDate'].flatMap((id) => ['-c', `fetch.fsck.${id}=ignore`]),
@@ -758,9 +761,12 @@ export class ProgramRepository implements Repository {
   // —— Other computers ——
 
   private async network(args: string[], o: NetworkOptions): Promise<NetworkResult> {
-    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...args], {
+    // A token the person gave Kuraa for the site (0285): a helper after theirs (git asks each in turn, until one
+    // answers), so their own still comes first. The token goes by the environment, never on a command line.
+    const login = o.login ? ['-c', `credential.helper=${LOGIN_HELPER}`] : [];
+    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...login, ...args], {
       allowFail: true,
-      env: o.env,
+      env: o.login ? { ...o.env, KURAA_LOGIN_USER: o.login.username, KURAA_LOGIN_TOKEN: o.login.password } : o.env,
       ...(o.onProgress
         ? { idleMs: o.idleMs, onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) o.onProgress!(last); } }
         : { timeoutMs: o.timeoutMs, idleMs: o.idleMs }),
@@ -866,7 +872,8 @@ export class ProgramRepository implements Repository {
  * for what only the program does (0248, 0283), or the program alone where libgit2 is not here (a build that carries
  * none, or one that does not load); `libgit2` asks for libgit2 and fails without it, `libgit2-alone` has no program
  * beside it (a phone's, 0260), `program` asks for the program alone. Not set, the owner's setting decides whether the
- * program is beside libgit2 (useGitProgram).
+ * program is beside libgit2 (useGitProgram). Beside libgit2 only where it starts: where this computer has none (a
+ * desktop that brings none, 0285), libgit2 alone, said so.
  */
 type GitMode = { git: 'libgit2' | 'libgit2-alone' | 'program'; why?: string };
 
@@ -892,16 +899,24 @@ export function libgitHere(): boolean {
   return !!libgit();
 }
 
+/** Whether the git program starts here (`git --version`, asked once for each program: useGit). */
+export function gitProgramHere(): boolean {
+  return gitVersion() !== 'unknown';
+}
+
+/** libgit2 with the program beside it where it starts here; alone, saying why, where not. */
+const beside = (): GitMode => (gitProgramHere() ? { git: 'libgit2' } : { git: 'libgit2-alone', why: 'no git program here' });
+
 function gitMode(): GitMode {
   const asked = process.env.KURAA_GIT ?? '';
   if (asked === 'program') return { git: 'program' };
   if (asked === 'libgit2' || asked === 'libgit2-alone') {
     if (!libgit()) throw new Error(`KURAA_GIT=${asked}, but libgit2 is not here: ${libgitError()}`);
-    return { git: asked };
+    return asked === 'libgit2' ? beside() : { git: asked };
   }
   if (asked !== '') throw new Error(`KURAA_GIT=${asked}: it is libgit2, libgit2-alone or program (or not set: libgit2 where it is here)`);
   if (!libgit()) return { git: 'program', why: `libgit2 is not here: ${libgitError()}` };
-  return { git: programWanted ? 'libgit2' : 'libgit2-alone' };
+  return programWanted ? beside() : { git: 'libgit2-alone', why: 'as set' };
 }
 
 /**
@@ -915,9 +930,21 @@ export function gitInUse(): string {
   } catch (e) {
     return (e as Error).message;
   }
-  if (mode.git === 'program') return `the git program${mode.why ? ` (${mode.why})` : ''}`;
-  const beside = mode.git === 'libgit2-alone' ? 'alone' : 'the git program beside it';
-  return `libgit2, ${beside}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
+  if (mode.git === 'program') return `the git program ${gitVersion()}${mode.why ? ` (${mode.why})` : ''}`;
+  const with_ = mode.git === 'libgit2-alone' ? `alone${mode.why ? ` (${mode.why})` : ''}` : `the git program ${gitVersion()} beside it`;
+  return `libgit2, ${with_}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
+}
+
+/**
+ * What is wrong with the host's git, for a host or server to say as it starts (0151): the program's problem where the
+ * program is its git (gitProblem); none where libgit2 is, which needs no program.
+ */
+export function gitWarning(): string | null {
+  try {
+    return gitMode().git === 'program' ? gitProblem() : null;
+  } catch (e) {
+    return (e as Error).message;
+  }
 }
 
 /**

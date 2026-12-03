@@ -20,6 +20,9 @@ const ITEM = 'http://zotero.org/users/4242/items/ITEM0001';
 class Tablet {
   docs = new Map<string, { item: SentItem; bytes: Uint8Array; pages: MarkedPage[] }>();
   sends: { name: string; folder: string[]; bytes: Uint8Array }[] = [];
+  /** Why each call fails, while it does (its cloud asking Kuraa to slow down); how many times its marks were read. */
+  failing: string | null = null;
+  marksRead = 0;
   private n = 0;
   put(id: string, bytes: Uint8Array, pages: MarkedPage[]) {
     this.docs.set(id, { item: { id, version: `v${++this.n}`, name: 'A Field Note', folder: [] }, bytes, pages });
@@ -42,9 +45,17 @@ class Tablet {
         },
         sent: async () => [...this.docs.values()].map((d) => d.item),
         file: async (item) => this.docs.get(item.id)!.bytes,
-        find: async (id) => this.docs.get(id)?.item ?? null,
+        find: async (id) => {
+          if (this.failing) throw new Error(this.failing);
+          return this.docs.get(id)?.item ?? null;
+        },
       },
-      marks: { marks: async (item) => structuredClone(this.docs.get(item.id)?.pages ?? []) },
+      marks: {
+        marks: async (item) => {
+          this.marksRead++;
+          return structuredClone(this.docs.get(item.id)?.pages ?? []);
+        },
+      },
       close: () => undefined,
     };
   }
@@ -295,6 +306,30 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
     await links.unlink(link.id);
     expect(await links.list()).toEqual([]);
     expect(library.annotations.size).toBe(8);
+  });
+
+  it('after a round the device failed, says so once, and is in step again without reading its marks again (0287)', async () => {
+    const lines: string[] = [];
+    links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, { ...world(), log: (l) => lines.push(l) });
+    tablet.put('same', PDF, fieldNote());
+    await links.link({ ...target, document: 'same' });
+    await settled();
+    expect(library.annotations.size).toBe(8);
+    const read = tablet.marksRead;
+    tablet.failing = 'reMarkable asked Kuraa to slow down (when looking for a document in your library): it is asked again after 14:32.';
+    await links.keepAll();
+    await links.keepAll();
+    expect((await links.list())[0]).toMatchObject({ state: 'stopped', why: [tablet.failing] });
+    expect(lines.filter((l) => l.includes('slow down'))).toHaveLength(1);
+    tablet.failing = null;
+    await links.keepAll();
+    expect((await links.list())[0]).toMatchObject({ state: 'in-step', why: [] });
+    expect(tablet.marksRead).toBe(read);
+    // Marked again on the tablet: read again.
+    tablet.mark('same', (pages) => pages.map((p) => ({ ...p, marks: p.marks.slice(1) })));
+    await links.keepAll();
+    expect(tablet.marksRead).toBe(read + 1);
+    expect(library.annotations.size).toBe(7);
   });
 
   it('keeps its links across restarts, from what it wrote', async () => {

@@ -53,13 +53,54 @@ export interface PageWriter {
 const plain = (r: Ref): At => ({ id: r.id, hash: r.hash });
 /** A reference of the cloud's own from one Kuraa keeps; of a document, which every call here is about. */
 const doc = (at: At) => new ItemRef(at.id, at.hash) as DocumentRef;
-/** The library's client as a `Cloud`; `log` told of each item the listing could not read (left out). */
-export function clientCloud(client: Client, log: (line: string) => void = () => {}): Cloud {
+/** A refresh shared by several callers; `stale()`, the next one asked for made whenever the last was. */
+export type SharedRefresh = (() => Promise<void>) & { stale(): void };
+
+/**
+ * A client's `refresh`, shared (0287): one at a time, and none again within `ms` of the last that ended, so that the
+ * calls of one round (each link looking for its document) take one, not one each. Made stale where the device says
+ * it changed, so that the round its news starts sees the change.
+ */
+export function sharedRefresh(client: () => Promise<Client>, ms: number, now: () => number = Date.now): SharedRefresh {
+  /** The refresh going, and how stale things were when it began. */
+  let going: { run: Promise<void>; asOf: number } | null = null;
+  let ended = -Infinity;
+  /** Counted up by each `stale()`. */
+  let asOf = 0;
+  const refresh = (): Promise<void> => {
+    // One going since the device said it changed is the one; one from before, waited for and then one more.
+    if (going) return going.asOf === asOf ? going.run : going.run.catch(() => undefined).then(refresh);
+    if (now() - ended < ms) return Promise.resolve();
+    const mine = asOf;
+    const run = (async () => {
+      try {
+        await (await client()).refresh();
+        if (mine === asOf) ended = now();
+      } finally {
+        going = null;
+      }
+    })();
+    going = { run, asOf: mine };
+    return run;
+  };
+  return Object.assign(refresh, {
+    stale() {
+      asOf++;
+      ended = -Infinity;
+    },
+  });
+}
+
+/**
+ * The library's client as a `Cloud`; `log` told of each item the listing could not read (left out); `refresh`, how
+ * a fresh listing asks the cloud what changed (the client's own, unless one shared).
+ */
+export function clientCloud(client: Client, log: (line: string) => void = () => {}, refresh: () => Promise<unknown> = () => client.refresh()): Cloud {
   const folders = new Map<string, FolderRef>();
   const where = (parent: string) => (parent ? folders.get(parent) ?? (new ItemRef(parent, '') as FolderRef) : 'root');
   return {
     async list(fresh) {
-      if (fresh) await client.refresh();
+      if (fresh) await refresh();
       const listing = await client.listItems();
       for (const [ref, e] of listing.unreadable()) log(`reMarkable: left out of the list, unreadable: ${ref.id} (${e.message})`);
       const out: Item[] = [];

@@ -72,6 +72,8 @@ export interface Limits {
   concurrency: number;
   /** How many times an edit of pages is read and written again, where the document changed meanwhile. */
   tries: number;
+  /** How long a fresh listing stands for the calls after it (ms; 0287): 10 s unless said. */
+  fresh?: number;
 }
 
 /**

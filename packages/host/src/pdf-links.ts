@@ -116,6 +116,11 @@ const GLYPHS_KEPT = 8;
 export const PDF_LINK_ROUND_MS = 60_000;
 /** How long after news of a change its round waits, for more news to come with it. */
 const SETTLE_MS = 3_000;
+/**
+ * After a round where a link failed, how long the rounds of the clock rest (0287): doubled by each such round in a
+ * row, to the longest; a round with no failure ends it. News of a change still starts a round.
+ */
+export const PDF_LINK_REST = { first: 2 * 60_000, most: 15 * 60_000 };
 
 export class PdfLinks {
   private links: PdfLink[] | null = null;
@@ -124,6 +129,9 @@ export class PdfLinks {
   private stopWatch: (() => void) | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private soon: ReturnType<typeof setTimeout> | null = null;
+  /** Rounds in a row where a link failed, and until when the clock's rounds rest (0287). */
+  private failedRounds = 0;
+  private restUntil = 0;
 
   constructor(private readonly store: PdfLinkStore, private world: PdfLinkWorld) {}
 
@@ -321,23 +329,38 @@ export class PdfLinks {
     return this.inTurn(async () => {
       const links = await this.load();
       this.watching(links.length > 0);
-      for (const l of links) await this.keep(l);
+      let failed = false;
+      for (const l of links) if (!(await this.keep(l))) failed = true;
+      // The device or the library failing (reMarkable asking Kuraa to slow down, 0287): the clock's rounds rest a while.
+      this.failedRounds = failed ? this.failedRounds + 1 : 0;
+      this.restUntil = failed ? Date.now() + Math.min(PDF_LINK_REST.first * 2 ** (this.failedRounds - 1), PDF_LINK_REST.most) : 0;
     });
   }
 
-  private async keep(l: PdfLink): Promise<void> {
+  /** A round of the clock: none while they rest. */
+  private readonly tick = () => {
+    if (Date.now() >= this.restUntil) void this.keepAll();
+  };
+
+  /** A link's round; whether it went without failing. */
+  private async keep(l: PdfLink): Promise<boolean> {
+    let ok = true;
     try {
       await this.round(l, { erase: true });
     } catch (e) {
       this.halt(l, (e as Error).message);
+      ok = false;
     }
     await this.save().catch((e: Error) => this.world.log(`could not keep the links between your devices and libraries: ${e.message}`));
+    return ok;
   }
 
   private halt(l: PdfLink, why: string): void {
+    // Said once, not again each round while it is so.
+    const again = l.state === 'stopped' && l.why.length === 1 && l.why[0] === why;
     l.state = 'stopped';
     l.why = [why];
-    this.world.log(`${l.name}: not kept in step: ${why}`);
+    if (!again) this.world.log(`${l.name}: not kept in step: ${why}`);
   }
 
   /** A PDF's glyphs, kept by its MD5 (the same file has the same glyphs). */
@@ -383,7 +406,12 @@ export class PdfLinks {
     const gone = new Set(deleted.ids);
     for (const m of Object.values(l.marks)) if (gone.has(m.key)) m.status = 'deleted-there';
     l.seen.library = deleted.version;
-    if (doc.version === l.seen.version && l.state === 'in-step') {
+    // Nothing new on the device since its marks were last all written: in step, whatever stopped a round between (a
+    // failure of the device or the library, 0287: its marks not read again for it; what stops a link for good is
+    // looked at above).
+    if (doc.version === l.seen.version) {
+      l.state = 'in-step';
+      l.why = [];
       l.at = new Date().toISOString();
       return;
     }
@@ -492,10 +520,10 @@ export class PdfLinks {
     }
   }
 
-  /** Kept in step while it runs: when the device or library says it changed (after a moment), and every minute. */
+  /** Kept in step while it runs: when the device or library says it changed (after a moment), and every minute (less often after rounds that failed: PDF_LINK_REST). */
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.keepAll(), PDF_LINK_ROUND_MS);
+    this.timer = setInterval(this.tick, PDF_LINK_ROUND_MS);
     this.timer.unref?.();
     // Caught up at once: what changed while nothing ran (and told of changes from then on, where there are links).
     this.soonAfter();

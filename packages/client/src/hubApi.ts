@@ -247,6 +247,10 @@ export interface ServerAsk {
   key: string;
   /** Your name, as your identity says it. */
   you: string;
+  /** The release the server runs, and this app's (null: not said, or not a release); `older`: the server's is older than this app's. */
+  release?: string | null;
+  yours?: string | null;
+  older?: boolean;
   /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
   browser?: string;
   asked?: number;

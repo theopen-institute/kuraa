@@ -52,6 +52,8 @@ export interface WebOptions {
    */
   secret?: Buffer;
   name: string;
+  /** The release it runs (none: from the repository), told to a person's app as it approves a code: compared there with its own. */
+  release?: string | null;
   log?: (m: string) => void;
 }
 
@@ -682,7 +684,7 @@ export class Web {
       const person = new URL(req.url ?? '/', this.o.origin).searchParams.get('person') ?? '';
       if (!/^[0-9a-f]{64}$/.test(person)) return send(res, 400, { error: 'Whose seat?' });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), browser: p.browser, asked: p.created, present: p.present ?? null });
+      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
     const { vouched, present } = await readJson(req);

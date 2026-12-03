@@ -155,7 +155,7 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from its magnifier, every view from the menu of the shown one\'s name, none in the workspaces\' menu, the workspace still named; ‹ back to the files; kept on reload', async ({ page }) => {
+test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from its magnifier, every view from the menu of the shown one\'s name, none in the workspaces\' menu, the workspace still named; no ‹ above a view, peers (0276); kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `views-${id}.md`;
@@ -211,9 +211,15 @@ test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from
   await expect(tree).toBeHidden();
   // Which view, in the bar; which workspace, still in the header.
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Library');
-  await expect(back).toHaveAttribute('title', /^Back to Files \(/);
   await expect(name).toHaveText(workspace!);
-  await expect(magnifier).toHaveCount(0);
+  // A peer of the files (0276): no ‹ to them, the magnifier as above them; Search from here, and ‹ back to the Library.
+  await expect(back).toHaveCount(0);
+  await magnifier.click();
+  await expect(page.getByTestId('search-input')).toBeFocused();
+  await expect(back).toHaveAttribute('title', /^Back to Library$/);
+  await back.click();
+  await expect(page.getByTestId('library-view')).toBeVisible();
+  await expect(page.getByTestId('search-input')).toHaveCount(0);
 
   // Kept for this workspace on reload.
   // The file list slow to come after the reload (a busy computer): ⇧⌘E below, before it comes, still puts the focus in the files.
@@ -232,15 +238,15 @@ test('the sidebar\'s views (0190, 0232): the files with a quiet bar, Search from
   await expect(page.locator('.sidebar-files [role="treeitem"][tabindex="0"]')).toBeFocused();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 
-  // Devices from the menu; from there, the menu has Devices checked; ‹ back to the files.
+  // Devices from the menu; from there, the menu has Devices checked, and the files from it.
   await views.click();
   await page.getByTestId('sidebar-view:devices:devices').click();
   await expect(page.getByTestId('devices-view')).toBeVisible();
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Devices');
   await views.click();
   await expect(menu.getByTestId('sidebar-view:devices:devices')).toContainText('✓');
-  await page.keyboard.press('Escape');
-  await back.click();
+  await expect(back).toHaveCount(0);
+  await menu.getByTestId('sidebar-view:files:files').click();
   await expect(tree).toBeVisible();
 });
 

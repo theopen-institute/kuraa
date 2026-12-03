@@ -23,9 +23,9 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { arch, argv, env, platform, stdout } from 'node:process';
 
-export const NODE_VERSION = '24.20.0';
+export const NODE_VERSION = '24.23.0';
 /** nodejs.org's source archive for it (node-v<version>.tar.xz), which build-node.mjs builds from. */
-export const SOURCE_SHA256 = '2732fc3f588dd335cd6779c06864f7cd424bb1b5ff9a1743059a66c54f9ca4a1';
+export const SOURCE_SHA256 = '762120ef4b869f99a4225f6b5c469a6f62e103569b4888ae0f56da82e14b404e';
 
 /** Target → nodejs.org's name for it, Rust's target triple (Tauri's name for the program). */
 export const TARGETS = {
@@ -38,12 +38,12 @@ export const TARGETS = {
 };
 /** nodejs.org's builds, by target: their archives' sha256 (SHASUMS256.txt). */
 const OFFICIAL = {
-  'mac-arm64': 'b7bf7707070b950ba1ec5f1af3bb6de0f2b1962c5033973d94068ab021ef3014',
-  'mac-x64': '26fc30891004603d094eed11de5efcd03bbd2efbc35c177fc72648d5d7a7701b',
-  'linux-x64': '2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2',
-  'linux-arm64': '5f4ddab610c1ab2016b3c227cebdbf6d9495161487e4739c7b90090595f465f7',
-  'win-x64': '6cac9ffbca8f6a47091e4b5c772e0606049c3871cb67d900c0cedde630e545ba',
-  'win-arm64': '31c6799744de8a54601643098040c68c3697e56c94e407d61d0e5fa5f34191d7',
+  'mac-arm64': '4826b81554389e505b393282725544a0dbf3604701d6a1f3701810632200c017',
+  'mac-x64': '8013a7c72370838f725c1bd38ca6929b80c55feec57a0503b0eae0ed979558b0',
+  'linux-x64': '2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369',
+  'linux-arm64': '2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b',
+  'win-x64': '7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772',
+  'win-arm64': 'aae1d7736df4a9ba8d29aa4e15690b067f3444d19c1988ffddc9edfa7e9fc348',
 };
 /**
  * Ours (build-node.mjs), where the Node workflow has published them: the Node

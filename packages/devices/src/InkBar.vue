@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // The tools for drawing on a device's pages in the Devices view (0252, step 3): reading
-// (nothing in hand), a pen, the eraser; the pen's kind, colour and width (the
-// tablet's own, a few of them); Undo; and whether what was done is being written.
+// (nothing in hand), a pen, the highlighter, the eraser, each an icon, and Undo; the pen's kind,
+// colour and width (the tablet's own, a few of them), each a dropdown; and
+// whether what was done is being written.
+import { computed } from 'vue';
+import BarMenu from './BarMenu.vue';
 import type { InkTool } from './PageInk.vue';
 import { S } from './strings.js';
 
-defineProps<{
+const props = defineProps<{
   tool: InkTool;
   /** A PDF's text may be highlighted (step 4). */
   highlights?: boolean;
@@ -21,6 +24,15 @@ const emit = defineEmits<{
   set: [change: Partial<InkTool>];
 }>();
 
+/** What may be in hand, each drawn as an icon (16 units square). */
+const MODES = computed(() => [
+  { mode: 'look' as const, label: S.ink.look, title: S.ink.look, paths: ['M4 2.5v10l2.8-2.6 1.9 4.1 1.8-.8-1.9-4h3.9z'] },
+  { mode: 'pen' as const, label: S.ink.pen, title: S.ink.pen, paths: ['M11.2 2.3l2.5 2.5-8 8-3.3.8.8-3.3z', 'M9.6 3.9l2.5 2.5'] },
+  ...(props.highlights
+    ? [{ mode: 'highlighter' as const, label: S.ink.highlighter, title: S.ink.highlighterTitle, paths: ['M10 2.2l3.8 3.8-5.3 5.3-3.8-3.8z', 'M4.7 7.5l-1.6 3.9 1.5 1.5 3.9-1.6', 'M2 14.3h12'] }]
+    : []),
+  { mode: 'eraser' as const, label: S.ink.eraser, title: S.ink.eraser, paths: ['M9.6 2.6l3.8 3.8-6.8 6.8H3.8l-1.8-1.8z', 'M6 6.2l3.8 3.8', 'M7.5 13.2h6.5'] },
+]);
 /** The pens offered: the tablet's most used. */
 const PENS = [{ id: 'ballpoint', label: S.ink.ballpoint }, { id: 'fineliner', label: S.ink.fineliner }, { id: 'marker', label: S.ink.marker }];
 /** Its colours, as it draws them. */
@@ -32,55 +44,81 @@ const COLOURS = [
 const MARKERS = [{ css: '#f2d300', label: S.ink.yellow }, { css: '#3faa4f', label: S.ink.green }, { css: '#e0408a', label: S.ink.pink }];
 /** How wide, in the page's units (the tablet's ballpoint at its thinnest: 2). */
 const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w: 8, label: S.ink.thick }];
+/** A colour's name, by its CSS. */
+const nameOf = (list: { css: string; label: string }[], css: string) => list.find((c) => c.css === css)?.label ?? css;
+/** A width's line, as drawn in the bar. */
+const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
 </script>
 
 <template>
   <div class="ink-bar" data-testid="ink-bar">
+    <!-- What is in hand, as icons (their names on hovering, and to assistive technology). -->
     <span class="ink-modes" role="group" :aria-label="S.ink.tools">
-      <button type="button" :aria-pressed="tool.mode === 'look'" data-testid="ink-look" @click="emit('set', { mode: 'look' })">{{ S.ink.look }}</button>
-      <button type="button" :aria-pressed="tool.mode === 'pen'" data-testid="ink-pen" @click="emit('set', { mode: 'pen' })">{{ S.ink.pen }}</button>
-      <button v-if="highlights" type="button" :aria-pressed="tool.mode === 'highlighter'" :title="S.ink.highlighterTitle" data-testid="ink-highlighter" @click="emit('set', { mode: 'highlighter' })">{{ S.ink.highlighter }}</button>
-      <button type="button" :aria-pressed="tool.mode === 'eraser'" data-testid="ink-eraser" @click="emit('set', { mode: 'eraser' })">{{ S.ink.eraser }}</button>
-    </span>
-    <span v-if="tool.mode === 'highlighter'" class="ink-colours" role="group" :aria-label="S.ink.colour">
       <button
-        v-for="c in MARKERS"
-        :key="c.css"
+        v-for="m in MODES"
+        :key="m.mode"
         type="button"
-        class="ink-colour"
-        :style="{ '--ink': c.css }"
-        :aria-pressed="tool.marker === c.css"
-        :aria-label="c.label"
-        :title="c.label"
-        :data-testid="`ink-marker:${c.css}`"
-        @click="emit('set', { marker: c.css })"
-      />
+        class="ink-mode"
+        :aria-pressed="tool.mode === m.mode"
+        :aria-label="m.label"
+        :title="m.title"
+        :data-testid="`ink-${m.mode}`"
+        @click="emit('set', { mode: m.mode })"
+      >
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path v-for="(d, i) in m.paths" :key="i" :d="d" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>
+      </button>
     </span>
-    <template v-if="tool.mode === 'pen'">
-      <select :value="tool.pen" :aria-label="S.ink.penKind" data-testid="ink-pen-kind" @change="emit('set', { pen: ($event.target as HTMLSelectElement).value })">
-        <option v-for="p in PENS" :key="p.id" :value="p.id">{{ p.label }}</option>
-      </select>
-      <span class="ink-colours" role="group" :aria-label="S.ink.colour">
+    <!-- The highlighter's colour, or the pen's kind, colour and width: each a dropdown. -->
+    <BarMenu v-if="tool.mode === 'highlighter'" :label="`${S.ink.colour}: ${nameOf(MARKERS, tool.marker)}`" data-testid="ink-marker-menu">
+      <template #button><span class="ink-colour" :style="{ '--ink': tool.marker }" data-testid="ink-marker-now" /></template>
+      <template #default="{ close }">
         <button
-          v-for="c in COLOURS"
+          v-for="c in MARKERS"
           :key="c.css"
           type="button"
-          class="ink-colour"
-          :style="{ '--ink': c.css }"
-          :aria-pressed="tool.colour === c.css"
-          :aria-label="c.label"
-          :title="c.label"
-          :data-testid="`ink-colour:${c.css}`"
-          @click="emit('set', { colour: c.css })"
-        />
-      </span>
-      <span class="ink-widths" role="group" :aria-label="S.ink.width">
-        <button v-for="w in WIDTHS" :key="w.w" type="button" :aria-pressed="tool.width === w.w" :title="w.label" :aria-label="w.label" @click="emit('set', { width: w.w })">
-          <span class="ink-width" :style="{ height: `${Math.max(1, w.w / 2)}px` }" />
-        </button>
-      </span>
+          role="menuitemradio"
+          :aria-checked="tool.marker === c.css"
+          :data-testid="`ink-marker:${c.css}`"
+          @click="emit('set', { marker: c.css }); close()"
+        ><span class="ink-colour" :style="{ '--ink': c.css }" />{{ c.label }}</button>
+      </template>
+    </BarMenu>
+    <template v-if="tool.mode === 'pen'">
+      <select :value="tool.pen" :aria-label="S.ink.penKind" :title="S.ink.penKind" data-testid="ink-pen-kind" @change="emit('set', { pen: ($event.target as HTMLSelectElement).value })">
+        <option v-for="p in PENS" :key="p.id" :value="p.id">{{ p.label }}</option>
+      </select>
+      <BarMenu :label="`${S.ink.colour}: ${nameOf(COLOURS, tool.colour)}`" data-testid="ink-colour-menu">
+        <template #button><span class="ink-colour" :style="{ '--ink': tool.colour }" data-testid="ink-colour-now" /></template>
+        <template #default="{ close }">
+          <button
+            v-for="c in COLOURS"
+            :key="c.css"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="tool.colour === c.css"
+            :data-testid="`ink-colour:${c.css}`"
+            @click="emit('set', { colour: c.css }); close()"
+          ><span class="ink-colour" :style="{ '--ink': c.css }" />{{ c.label }}</button>
+        </template>
+      </BarMenu>
+      <BarMenu :label="`${S.ink.width}: ${WIDTHS.find((w) => w.w === tool.width)?.label ?? tool.width}`" data-testid="ink-width-menu">
+        <template #button><span class="ink-width" :style="lineOf(tool.width)" /></template>
+        <template #default="{ close }">
+          <button
+            v-for="w in WIDTHS"
+            :key="w.w"
+            type="button"
+            role="menuitemradio"
+            :aria-checked="tool.width === w.w"
+            :data-testid="`ink-width:${w.w}`"
+            @click="emit('set', { width: w.w }); close()"
+          ><span class="ink-width" :style="lineOf(w.w)" />{{ w.label }}</button>
+        </template>
+      </BarMenu>
     </template>
-    <button type="button" :disabled="!undoable" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">{{ S.ink.undo }}</button>
+    <button type="button" class="ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3M2.8 6.5h6.7a3.8 3.8 0 0 1 0 7.5H7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>
+    </button>
     <span class="ink-said muted" data-testid="ink-state" aria-live="polite">{{ failed ? '' : writing ? S.ink.writing(label) : '' }}</span>
     <span v-if="failed" class="ink-failed" role="alert" data-testid="ink-failed">{{ S.ink.failed(failed) }}</span>
     <!-- The caller's, at the bar's end (a PDF's link to a library, 0251). -->
@@ -91,13 +129,11 @@ const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w:
 <style>
 .ink-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .ink-bar button, .ink-bar select { font-size: var(--fs-12); }
-.ink-modes, .ink-colours, .ink-widths { display: inline-flex; gap: var(--sp-2); }
+.ink-modes { display: inline-flex; gap: var(--sp-2); }
+.ink-mode { display: inline-flex; align-items: center; justify-content: center; padding: var(--sp-4) var(--sp-6); }
 .ink-bar button[aria-pressed='true'] { background: var(--accent-soft, var(--hover)); border-color: var(--accent); }
-.ink-colour { width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--ink); border: 2px solid var(--bg); box-shadow: 0 0 0 1px var(--border); }
-/* Pressed, it keeps its own colour (the bar's pressed background is for its words' buttons), ringed. */
-.ink-bar .ink-colour[aria-pressed='true'] { background: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
-.ink-widths button { width: 28px; display: inline-flex; align-items: center; justify-content: center; }
-.ink-width { display: block; width: 14px; background: currentColor; border-radius: var(--r-2); }
+.ink-colour { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--border); }
+.ink-width { display: block; flex: none; width: 16px; background: currentColor; border-radius: var(--r-2); }
 .ink-said { min-width: 0; }
 .ink-failed { color: var(--warn, #b45309); }
 </style>

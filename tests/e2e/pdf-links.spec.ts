@@ -200,12 +200,17 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
   await tablet.getByTestId('devices-entry:Refs').locator('button').click();
   await tablet.getByTestId(`devices-entry:${TITLE}`).locator('button').click();
-  // At the end of the tools' bar: how it stands, in a few words; in full, and what may be done, in its ⋯ menu.
+  // At the end of the tools' bar: a link icon, how it stands said by its look and its name; in full, and what may be
+  // done, in the menu it opens.
   const bar = page.getByTestId('device-pdf-link');
   await expect(page.locator('.ink-bar').getByTestId('device-pdf-link')).toBeVisible();
-  await expect(bar.getByTestId('device-pdf-link-state')).toContainText(/In step with Refs|Linked to Refs/);
-  const menu = bar.getByTestId('device-pdf-link-menu');
-  await bar.getByTestId('device-pdf-link-more').click();
+  const icon = bar.getByTestId('bar-menu-button');
+  await expect(bar).toHaveAttribute('data-state', 'linked');
+  await expect(icon).toHaveAttribute('aria-label', /In step with Refs|Linked to Refs/);
+  // Nothing of it in words on the bar itself.
+  await expect(page.locator('.ink-bar')).not.toContainText('Refs');
+  const menu = bar.getByTestId('bar-menu-pop');
+  await icon.click();
   await expect(menu).toContainText('From Refs');
   await expect(menu).toContainText('8 marks written to Refs');
   // Escape closes it.
@@ -213,18 +218,20 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   await expect(menu).toHaveCount(0);
 
   // Unlinked: what was written stays; the PDF then known as the library's file, to copy from or link again.
-  await bar.getByTestId('device-pdf-link-more').click();
+  await icon.click();
   await menu.getByTestId('device-pdf-unlink').click();
-  await expect(bar.getByTestId('device-pdf-link-state')).toHaveText('In Refs');
-  await bar.getByTestId('device-pdf-link-more').click();
+  await expect(bar).toHaveAttribute('data-state', 'available');
+  await expect(icon).toHaveAttribute('aria-label', 'In Refs');
+  await icon.click();
   await expect(menu).toContainText(`The same PDF as ${TITLE} in Refs (My Library)`);
   expect(ANNOTATIONS.size).toBe(8);
   await menu.getByTestId('device-pdf-copy').click();
   await expect(page.getByTestId('device-pdf-link-said')).toHaveText('8 marks written to Refs.');
   expect(ANNOTATIONS.size).toBe(8);
-  await bar.getByTestId('device-pdf-link-more').click();
+  await icon.click();
   await menu.getByTestId('device-pdf-link-it').click();
-  await bar.getByTestId('device-pdf-link-more').click();
+  await expect(bar).toHaveAttribute('data-state', 'linked');
+  await icon.click();
   await expect(menu).toContainText('From Refs');
   await expect(menu).toContainText('8 marks written to Refs');
   expect(ANNOTATIONS.size).toBe(8);

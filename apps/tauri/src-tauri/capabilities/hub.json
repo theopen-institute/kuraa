@@ -11,6 +11,8 @@
     "allow-home",
     "allow-choose-folder",
     "allow-update-ready",
+    "allow-update-held",
+    "allow-update-anyway",
     "allow-restart-to-update",
     "allow-spelling",
     "allow-learn-word",

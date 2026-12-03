@@ -2,7 +2,7 @@
 // what it keeps of a workspace is read afresh as each is opened (activate).
 import { describe, expect, it } from 'vitest';
 import type { FeatureClientContext } from '@kuraa/feature-kit/client';
-import { annotationsClient, codesOf } from '../src/client.js';
+import { codingClient, codesOf } from '../src/client.js';
 
 const book = (label: string, id: string) => ({ scheme: `urn:kuraa:codebook:${label}`, label, codes: [{ id, label: `${label}’s code`, colour: '#aa3355' }] });
 const settled = () => new Promise((r) => setTimeout(r, 0));
@@ -18,7 +18,7 @@ describe('the codebook kept for a page', () => {
       status: () => ({ settings: { coding: true } }),
     } as unknown as FeatureClientContext;
 
-    let stop = annotationsClient.activate!(ctx);
+    let stop = codingClient.activate!(ctx);
     const codes = codesOf(ctx);
     await settled();
     expect(codes.book.codes.map((c) => c.id)).toEqual(['code-a']);
@@ -27,7 +27,7 @@ describe('the codebook kept for a page', () => {
     if (stop) stop();
     expect(codes.book.codes).toEqual([]);
     open = 'b';
-    stop = annotationsClient.activate!(ctx);
+    stop = codingClient.activate!(ctx);
     expect(codesOf(ctx)).toBe(codes);
     expect(codes.book.codes).toEqual([]);
     await settled();

@@ -312,6 +312,8 @@ fn main() {
             bridge::home,
             bridge::choose_folder,
             bridge::update_ready,
+            bridge::update_held,
+            bridge::update_anyway,
             bridge::restart_to_update,
             bridge::spelling,
             bridge::learn_word,

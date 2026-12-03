@@ -7,7 +7,8 @@ import { Schema, type Node } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import type { DecorationSet, EditorView } from 'prosemirror-view';
 import type { FeatureEditorContext, FeatureState, Json } from '@kuraa/feature-kit/client';
-import { annotationsClient } from '../src/client.js';
+import { annotationsClient } from '@kuraa/annotations/client';
+import { commentsKind } from '../src/client.js';
 
 const schema = new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*', toDOM: () => ['p', 0] }, text: {} } });
 const docOf = (...paragraphs: string[]): Node => schema.node('doc', null, paragraphs.map((t) => schema.node('paragraph', null, t ? [schema.text(t)] : [])));
@@ -59,6 +60,9 @@ function open(state: FeatureState, people?: () => Promise<{ [id: string]: string
     onMessage: () => () => undefined,
     companions: async () => [],
     redraw: () => undefined,
+    // The base, with comments the one type in use.
+    contributions: () => [{ from: 'comments', value: commentsKind }],
+    onContributions: () => () => undefined,
   } as unknown as FeatureEditorContext;
   const editor = annotationsClient.editor!(ctx)!;
   const plugin = editor.plugins!()[0] as Plugin;

@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
-import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readCodebook, readPage, textOf, writeCodebook, type Item } from '@kuraa/annotations';
+import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readPage, textOf, type Item } from '@kuraa/annotations';
+import { commentsFeature } from '@kuraa/comments';
+import { codingFeature, readCodebook, writeCodebook } from '@kuraa/coding';
 import type { Json } from '@kuraa/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
@@ -78,7 +80,7 @@ describe('comments', () => {
   const said: string[] = [];
   const start = async () => {
     said.length = 0;
-    running = await startHost({ dir, timings: FAST, features: [annotationsFeature], log: (m: string) => said.push(m) });
+    running = await startHost({ dir, timings: FAST, features: [annotationsFeature, commentsFeature, codingFeature], log: (m: string) => said.push(m) });
   };
   const waitFor = (cond: () => boolean | Promise<boolean>, ms: number, what: string) =>
     until(cond, ms, what).catch((e: Error) => {
@@ -94,7 +96,8 @@ describe('comments', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     await start();
-    expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by: ALICE }) })).status).toBe(200);
+    // The base, and the types on it (0299): comments, on unless turned off, and coding, off unless turned on.
+    for (const id of ['annotations', 'comments', 'coding']) expect((await api(`/api/features/${id}`, { method: 'PATCH', body: JSON.stringify({ on: true, by: ALICE }) })).status).toBe(200);
   });
   afterEach(async () => {
     for (const c of clients.splice(0)) c.destroy();
@@ -151,7 +154,7 @@ describe('comments', () => {
     expect(items.get('urn:uuid:c2')!.target).toBe('../notes.md');
     expect(aboutOf(items.get('urn:uuid:r1')!)).toEqual({ kind: 'annotation', id: 'urn:uuid:c1' });
     await until(() => git(dir, 'status', '--porcelain') === '', 10_000, 'committed');
-    const recent = (await (await api('/api/features/annotations/recent')).json()) as { path: string; id: string; text: string; at: { from: number; to: number } | null }[];
+    const recent = (await (await api('/api/features/comments/recent')).json()) as { path: string; id: string; text: string; at: { from: number; to: number } | null }[];
     expect(recent.map((r) => r.id).sort()).toEqual(['urn:uuid:c1', 'urn:uuid:c2', 'urn:uuid:r1']);
     const rain = recent.find((r) => r.id === 'urn:uuid:c1')!;
     expect(NOTES.slice(rain.at!.from, rain.at!.to)).toBe('Light rain');
@@ -183,12 +186,9 @@ describe('comments', () => {
 
   it('codes: a codebook changed by whoever may, codings in your own file, counted and retrieved, merged and deleted without touching anyone’s', async () => {
     const post = async (body: object) => {
-      const r = await api('/api/features/annotations/codebook', { method: 'POST', body: JSON.stringify({ body, by: ALICE }) });
+      const r = await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ body, by: ALICE }) });
       return { status: r.status, body: (await r.json()) as { id: string; error?: string } };
     };
-    // Off until the workspace codes.
-    expect((await post({ op: 'add', label: 'Trust' })).status).toBe(409);
-    expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ settings: { coding: true }, by: ALICE }) })).status).toBe(200);
     const institutions = (await post({ op: 'add', label: 'Institutions' })).body.id;
     const council = (await post({ op: 'add', label: 'Council', broader: institutions })).body.id;
     const govt = (await post({ op: 'add', label: 'Govt' })).body.id;
@@ -217,18 +217,18 @@ describe('comments', () => {
 
     // Counted, and retrieved with the codes under one.
     const json = async (p: string) => (await (await api(p)).json()) as never;
-    expect(await json('/api/features/annotations/counts')).toEqual({ [council]: 1, [govt]: 1 });
-    const under = (await json(`/api/features/annotations/retrieve?code=${encodeURIComponent(institutions)}&below=1`)) as { id: string; at: { from: number; to: number } }[];
+    expect(await json('/api/features/coding/counts')).toEqual({ [council]: 1, [govt]: 1 });
+    const under = (await json(`/api/features/coding/retrieve?code=${encodeURIComponent(institutions)}&below=1`)) as { id: string; at: { from: number; to: number } }[];
     expect(under.map((r) => r.id)).toEqual(['urn:uuid:k1']);
     expect(NOTES.slice(under[0]!.at.from, under[0]!.at.to)).toBe('the council');
-    expect(await json(`/api/features/annotations/retrieve?code=${encodeURIComponent(institutions)}&below=0`)).toEqual([]);
+    expect(await json(`/api/features/coding/retrieve?code=${encodeURIComponent(institutions)}&below=0`)).toEqual([]);
     // Codings are not comments: the newest comments leave them out.
-    expect(await json('/api/features/annotations/recent')).toEqual([]);
+    expect(await json('/api/features/comments/recent')).toEqual([]);
 
     // Govt merged into Council: its codings count as Council's, and nobody's file is rewritten.
     const before = file(OWN);
     expect((await post({ op: 'merge', id: govt, into: council })).status).toBe(200);
-    expect(await json('/api/features/annotations/counts')).toEqual({ [council]: 2 });
+    expect(await json('/api/features/coding/counts')).toEqual({ [council]: 2 });
     expect(file(OWN)).toBe(before);
     expect(codeOf(readPage(file(OWN)).find((i) => i.id === 'urn:uuid:k2')!)).toBe(govt);
     // Deleting a code keeps it, marked deleted (OWL's deprecated): a coding of it, someone's own, still says what it was.
@@ -253,7 +253,7 @@ describe('comments', () => {
     // One commit, a rename: its history follows it.
     expect(git(dir, 'log', '--follow', '--format=%s', '--', '.kuraa/codebook.jsonld').split('\n')).toContain('A codebook, as 0.6.0 kept it');
     const json = async (p: string) => (await (await api(p)).json()) as { path: string; book: { codes: { label: string }[] } };
-    expect((await json('/api/features/annotations/codebook')).path).toBe('.kuraa/codebook.jsonld');
+    expect((await json('/api/features/coding/codebook')).path).toBe('.kuraa/codebook.jsonld');
 
     // A device on 0.6.0 makes one at the top again: its codes join those in .kuraa.
     await running.close();
@@ -301,11 +301,11 @@ describe('comments', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'A codebook at the top, named in the settings');
     const features = JSON.parse(file('.kuraa/features.json')!);
-    features.annotations = { ...features.annotations, coding: true, codebook: 'codebook.jsonld' };
+    features.coding = { ...features.coding, codebook: 'codebook.jsonld' };
     writeFileSync(join(dir, '.kuraa/features.json'), JSON.stringify(features, null, 2) + '\n');
     git(dir, 'commit', '-qam', 'Named');
     await start();
-    const r = (await (await api('/api/features/annotations/codebook')).json()) as { path: string; book: { codes: { label: string }[] } };
+    const r = (await (await api('/api/features/coding/codebook')).json()) as { path: string; book: { codes: { label: string }[] } };
     expect(r.path).toBe('codebook.jsonld');
     expect(r.book.codes.map((c) => c.label)).toEqual(['Trust']);
     await new Promise((res) => setTimeout(res, 500));

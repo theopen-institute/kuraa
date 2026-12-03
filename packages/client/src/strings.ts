@@ -154,6 +154,13 @@ export const S = {
     documentCrumbs: 'The folders it is in',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
+    /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */
+    updateHeld: (version: string, servers: { server: string; workspace: string; release: string | null }[]) => {
+      const named = servers.map((s) => `${s.server} (${s.workspace}${s.release ? `, ${s.release}` : ''})`).join(', ');
+      const many = servers.length > 1;
+      return `Kuraa ${version} is out, but it would no longer sync with ${named} until ${many ? 'those servers are' : 'that server is'} updated. After a week it updates as usual.`;
+    },
+    updateAnyway: 'Update anyway',
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
     releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
@@ -373,6 +380,7 @@ export const S = {
 
   history: {
     title: 'History',
+    close: 'Close History',
     openFile: 'Open a file to see its history.',
     merged: 'Work from elsewhere combined',
     saved: 'Saved',

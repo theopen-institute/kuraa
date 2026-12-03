@@ -11,6 +11,8 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from '../src/index.js';
+import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
+import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -136,6 +138,34 @@ describe('a server in a workspace (0099)', () => {
     expect(a.host.peers!.node.mayWrite(a.host.peers!.node.myKey, 'notes.md')).toBe(true);
     // No identity was made for it.
     expect((await s.host.peers!.status()).device.person).toBeNull();
+  });
+
+  it('is remembered by what it runs: listed where a release would no longer sync with it, unless it updates itself (0293)', async () => {
+    setKuraaVersion('0.99.1');
+    try {
+      const { a, s, dirA, dirS, serverKey } = await withServer();
+      const node = a.host.peers!.node;
+      // Its device's key, by which a device remembers it (not the key it signs with).
+      const device = s.host.peers!.node.myKey;
+      const beyond = { protocol: PROTOCOL + 1, min: PROTOCOL + 1 };
+      await until(async () => (await node.serversLeftBehind(beyond)).length > 0, 15_000, 'the server heard from');
+      expect(await node.serversLeftBehind(beyond)).toEqual([{ key: device, name: 'srv', release: '0.99.1' }]);
+      // A release that still speaks its protocol leaves it behind no more than this one does.
+      expect(await node.serversLeftBehind({ protocol: PROTOCOL + 1, min: PROTOCOL })).toEqual([]);
+      expect(await node.serversLeftBehind({ protocol: PROTOCOL, min: MIN_PROTOCOL })).toEqual([]);
+      // Kept between runs, in this device's hints.
+      const hints = () => JSON.parse(read(join(dirA, '.git', 'kuraa'), 'hints.json') ?? '{}') as { servers?: Record<string, { protocol: number; updatesItself: boolean }> };
+      await until(() => hints().servers?.[device]?.protocol === PROTOCOL, 5_000, 'the server kept in the hints');
+      // Started again updating itself (--auto-update): said in its hello, and listed no more.
+      await stop(s);
+      setUpdatesItself(true);
+      await start(dirS, null, serverKey);
+      await until(() => hints().servers?.[device]?.updatesItself === true, 20_000, 'the server heard updating itself');
+      expect(await node.serversLeftBehind(beyond)).toEqual([]);
+    } finally {
+      setKuraaVersion(null);
+      setUpdatesItself(false);
+    }
   });
 
   it('holds the members’ work and passes it on while they are never online at once', async () => {

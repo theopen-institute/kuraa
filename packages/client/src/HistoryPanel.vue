@@ -10,7 +10,7 @@ import { when } from './labels.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ api: HostApi; path: string | null; refreshKey: number; viewing: string | null }>();
-const emit = defineEmits<{ view: [commit: CommitInfo | null] }>();
+const emit = defineEmits<{ view: [commit: CommitInfo | null]; close: [] }>();
 
 const commits = shallowRef<CommitInfo[]>([]);
 const error = shallowRef<unknown>(null);
@@ -66,7 +66,12 @@ const summary = (cs: CommitInfo[]) => {
 
 <template>
   <aside class="pane pane-right" :aria-label="S.history.title">
-    <div class="pane-header"><span>{{ S.history.title }}</span></div>
+    <div class="pane-header">
+      <span>{{ S.history.title }}</span>
+      <div class="pane-header-actions">
+        <button type="button" :title="S.history.close" :aria-label="S.history.close" data-testid="history-close" @click="emit('close')">×</button>
+      </div>
+    </div>
     <p v-if="!path" class="muted pad">{{ S.history.openFile }}</p>
     <ErrorBanner v-if="error" :error="error" />
     <ol class="history" data-testid="history">

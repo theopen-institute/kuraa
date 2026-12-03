@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { importFeature } from '@kuraa/import';
 import { annotationsFeature } from '@kuraa/annotations';
+import { commentsFeature } from '@kuraa/comments';
 import pandocComponent, { pandocRenderer, pandocWasm } from '@kuraa/render-pandoc';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
@@ -44,7 +45,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     writeFileSync(join(dir, 'books', 'keep.md'), '# Keep\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, features: [importFeature, annotationsFeature], run: { engines: [], components: [pandocComponent] } });
+    running = await startHost({ dir, features: [importFeature, annotationsFeature, commentsFeature], run: { engines: [], components: [pandocComponent] } });
   });
   afterEach(async () => {
     await running.close().catch(() => undefined);
@@ -120,7 +121,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toContain(`Coast Novel/Draft/arrival.md.annotations/@${me}.jsonld`);
     // The comment, as the app's comments have it (Annotations on): the importing person's, on the words it was on, found there.
     expect((await fetch(`${running.url}/api/features/annotations`, { method: 'PATCH', headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ on: true, by: ADA }) })).status).toBe(200);
-    const recent = (await (await fetch(`${running.url}/api/features/annotations/recent`, { headers: { authorization: `Bearer ${running.token}` } })).json()) as { path: string; text: string; quote: string | null; at: { from: number; to: number } | null; created: string }[];
+    const recent = (await (await fetch(`${running.url}/api/features/comments/recent`, { headers: { authorization: `Bearer ${running.token}` } })).json()) as { path: string; text: string; quote: string | null; at: { from: number; to: number } | null; created: string }[];
     expect(recent).toHaveLength(1);
     expect(recent[0]).toMatchObject({ path: 'Coast Novel/Draft/arrival.md', text: 'Which *harbour*?\n\n— Ada Byron, in Scrivener', quote: 'the harbour', created: '2026-06-15T09:14:00.000Z' });
     const doc = read('Coast Novel/Draft/arrival.md');

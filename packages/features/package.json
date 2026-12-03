@@ -10,6 +10,8 @@
   "dependencies": {
     "@kuraa/annotations": "workspace:*",
     "@kuraa/code": "workspace:*",
+    "@kuraa/coding": "workspace:*",
+    "@kuraa/comments": "workspace:*",
     "@kuraa/compile": "workspace:*",
     "@kuraa/composition": "workspace:*",
     "@kuraa/corkboard": "workspace:*",

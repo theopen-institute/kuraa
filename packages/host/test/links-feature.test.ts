@@ -199,7 +199,8 @@ describe('Links: ids', () => {
     // Moved into a folder, and retitled, outside the app (Finder, an editor).
     renameSync(join(dir, 'the-storm.md'), join(dir, 'part/storm.md'));
     writeFileSync(join(dir, 'part/storm.md'), read('part/storm.md').replace('The Storm', 'The Great Storm'));
-    const moved = await until(lookup, (l) => l.ids.k7f3q2ab === 'part/storm.md' && l.titles['part/storm.md'] === 'The Great Storm', 'the move outside the app followed');
+    // The watcher says the new path and the old one apart, in either order: followed once both are taken.
+    const moved = await until(lookup, (l) => l.ids.k7f3q2ab === 'part/storm.md' && l.titles['part/storm.md'] === 'The Great Storm' && !('the-storm.md' in l.titles), 'the move outside the app followed');
     expect(moved.titles).toEqual({ 'part/storm.md': 'The Great Storm' });
   });
 });

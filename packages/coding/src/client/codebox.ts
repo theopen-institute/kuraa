@@ -9,14 +9,10 @@
 // Esc, Backspace in an empty box, or a click elsewhere close it; at the caret,
 // Esc, a space or another # in an empty box type what was typed as text (`#`,
 // `# `, `##`), so # is still typed as it always was, a heading's say.
-import type { Code } from './codebook.js';
+import type { Code } from '../codebook.js';
+import { place, type ScreenBox } from '@kuraa/annotations/contract';
 
-/** Where on screen, as a range's or an element's box. */
-export interface ScreenBox {
-  left: number;
-  top: number;
-  bottom: number;
-}
+export type { ScreenBox };
 
 /** A code to suggest, with where it is in the codebook's tree (its parents' names). */
 export interface Suggestion {
@@ -46,13 +42,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   if (text !== undefined) e.textContent = text;
   return e;
 };
-
-/** Put a box at a place on screen: below it, or above where there is no room below. */
-export function place(box: HTMLElement, at: ScreenBox) {
-  box.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - box.offsetWidth - 8))}px`;
-  const below = at.bottom + 4;
-  box.style.top = below + box.offsetHeight > window.innerHeight - 8 && at.top - box.offsetHeight - 4 > 8 ? `${at.top - box.offsetHeight - 4}px` : `${below}px`;
-}
 
 /** The codes found by what is typed: its exact name first, then those starting with it, then those with it anywhere. */
 export function findCodes(all: Suggestion[], typed: string): Suggestion[] {

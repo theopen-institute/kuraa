@@ -49,7 +49,8 @@ const OFFICIAL = {
  * Ours (build-node.mjs), where the Node workflow has published them: the Node
  * version they were built from, and each archive's sha256 (its .sha256, as the
  * workflow printed it). A target not here, or NODE_VERSION moved on before the
- * workflow ran for it, gets nodejs.org's.
+ * workflow ran for it, gets nodejs.org's. On hold since 24.23.0 (0280): the
+ * desktop and mobile hosts are to run on Bare, so nodejs.org's is carried meanwhile.
  */
 const SLIM = {
   version: '24.20.0',

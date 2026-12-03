@@ -36,8 +36,7 @@ of `packages/device-remarkable/test/fixtures`):
 And more than Kuraa had:
 
 - **A page editor**: `Page.editAs(install)` adds strokes and highlights, erases, and edits typed text, as an author of
-  its own, written as the tablet takes it: what 0252's `edit.ts` does by hand (ids above every counter on the page,
-  the author named in the page, an erased item kept as the tablet keeps one), in an established library.
+  its own: what 0252's `edit.ts` does by hand. Not yet for Kuraa (*Writing a page*, below).
 - **A cloud of its own for tests** (`rmapi-js/testing`'s `FakeCloud`, the core's own): every request logged, failures
   to switch on (a race lost, a file half written, a request not answered), seeded as another device would.
 - **An offline library** (`Library`): a copy of the account kept on this computer, edited at once, sent on a sync.
@@ -82,8 +81,9 @@ What it costs:
   authors (read from its blocks), not 15's lasting ids (`<install>:<counter>`), though those are better: Kuraa has
   kept them in workspaces (marks kept as comments, 0251's links, 0252's linked notebooks' text), and changing them
   would show every mark kept as a new one.
-- **Kuraa's one author** for all its copies (0252's `KURAA_AUTHOR`): pages edited as that install (`editAs`), not as
-  each computer's.
+- **Kuraa's one author** for all its copies (0252's `KURAA_AUTHOR`), as long as Kuraa's own writer writes (below).
+  One author for several computers could, in principle, number two items alike when two computers edit one page while
+  apart; the library's editor, an author for each install, would end that.
 - **A page's units**: 229 to the inch on a Paper Pro, as 0181 measured against the owner's own marks. 15's types say
   227/72 units to the PDF point, *unverified on Paper Pro*; Kuraa's measure stands.
 
@@ -96,15 +96,30 @@ when read, so Kuraa orders the text's items itself, by the CRDT's rule (each ite
 right, ties by id, as rmscene orders them), and **checks that order against the library's own text on every read**:
 where they differ, the page's text is read but not edited, and says so. Ordering is small; the check keeps it honest.
 
-### Writing a page: the library's editor
+### Writing a page: still Kuraa's own writer, on 15's blocks
 
-0252's edits go through 15's page editor, not `edit.ts`'s own writer: a stroke and a highlight added to the page's
-first layer (`addStroke`, `addHighlight`), a mark erased (`erase`), typed text inserted, erased and styled by offset
-(`TextEditor`), each offset found from the character's id on the page as it is now read. The page is written with the
-document's other pages edited, in one write (`putManyPages`), read again and written again where the cloud changed
-meanwhile, as before; each page edited is kept first on this computer, as before. 0252's findings stay as tests, now
-of the library's output: every id above every counter on the page; Kuraa named among the page's authors and the
-document's; an erased item kept as the tablet keeps one; a page with no file yet given one the tablet takes.
+At first this record had 0252's edits go through 15's page editor. Tried against the library's own cloud (a stroke, a
+highlight and typed text written to the owner's recorded notebook), it is not ready for the owner's notes:
+
+- **It numbers a page's new items from 2^48.** Its Lamport clock takes one more than the highest counter anywhere in
+  the file, and on a page with typed text that is the text's end as an anchor names it (`0:281474976710655`, 2^48 − 1),
+  which is no id. 0252 found the same trap and left that end out (`edit.ts`'s `largestCounter`). What the tablet makes
+  of ids past its own end marker is not known.
+- **It has never been tried on a tablet.** Its own notes on the CRDT (`docs/crdt.md` in its repository, §9, item 2):
+  *No page with a stroke under our own author slot has been opened on a tablet or in the desktop app … This is the
+  first thing to check before relying on page edits.* Kuraa's writer was, in three rounds on the owner's Paper Pro.
+- **It writes as an author slot of its own choosing** (182, 187 here: from a hash of the install's UUID, so two
+  installs rarely share one), and **leaves the document's `.content` without it**, by its reading of 355 real
+  documents (each file's author table its own). 0252 named Kuraa in both, by the next number, as the tablet took it.
+
+So `edit.ts` stays Kuraa's writer, moved onto 15's blocks (`blocks.BlocksPage`, read and written back byte for byte):
+the same rules, tried on the tablet, the same tests. The page goes back to the cloud as the library's `Page` of those
+blocks (`Page.fromBlocks`), with the document's other pages edited, in one write (`putManyPages`); Kuraa named among
+the document's authors through its `.content` (`pageList().authors`); read again and written again where the cloud
+changed meanwhile (`HashChangedError`); each page edited kept first on this computer, as before.
+
+The library's editor is to be taken up once both are settled: its counters kept below the text's end (to report
+upstream, with the owner's leave: Kuraa's spike and this one show it), and a page it wrote opened on a tablet.
 
 ## The build order
 
@@ -118,8 +133,8 @@ One branch, built in steps, merged once the owner has tried it on the tablet (it
    pages, notifications of syncs (a `"reconnected"` one taken as a change too). The readers on 15's blocks, the typed
    text's order checked. The tests on `FakeCloud`, seeded with the recorded pages; `test/fake-cloud.ts` removed. 14's
    `cloud.json` removed when found.
-3. **Writing on 15.** 0252's edits through the library's editor, as above; `edit.ts`'s own writer removed. Its tests
-   kept, against the library's output.
+3. **Writing on 15.** `edit.ts` on 15's blocks, the page written as the library's `Page` of them, Kuraa named in the
+   `.content` through the library's page list. Its tests kept.
 4. **Tried on the owner's tablet**, with their pairing: the pairing made with 14 still accepted; the library listed
    from nothing (against 0181's 20 s) and again; a PDF sent, its highlights and ink read; a notebook brought in; a stroke,
    a highlight and typed text written to a test page, and seen on the tablet.
@@ -127,6 +142,9 @@ One branch, built in steps, merged once the owner has tried it on the tablet (it
    answers them.
 
 ## Not decided
+
+- **The library's page editor**, once its counters keep below the text's end and a page it wrote has been opened on a
+  tablet (above).
 
 - **The offline `Library`**: whether a copy of the account kept here is worth it (the listing across restarts,
   changes as they come), measured once step 4 says how long a listing from nothing takes.

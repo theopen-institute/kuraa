@@ -1,5 +1,9 @@
 # 0191 · Outside data: viewed there, copied, or linked
 
+*Since [0252](0252-a-tablets-pages-written-from-kuraa.md):* a linked notebook is kept in step both ways where its linker
+lets Kuraa write the device's pages (Settings › Components › Devices): its typed text sent from the document, character
+by character, its handwriting still the tablet's; where that is off, from the tablet only and read only here, as below.
+
 *Since 2026-12-02:* the copy commands are both called **Copy**: **Bring in** (a notebook) and **Open in the workspace** (a note, already *Copy into the workspace*) by that one name, and a notebook copied is committed as *Copy ‹name› from ‹device›*.
 
 *Since [0207](0207-metadata-across-formats-and-kuraas-own-fields.md):* the fields below are `kuraa-linked-by`, `kuraa-linked-by-id`, `kuraa-zotero-note` and `kuraa-<device>-notebook`; the names here are still read, and replaced whenever the link is written.

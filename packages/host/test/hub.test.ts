@@ -14,6 +14,9 @@ import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub
 import { isLoopback } from '../src/hub.js';
 import { gateFor, hostAllowed } from '../src/origins.js';
 
+/** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
+const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
+
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
@@ -63,7 +66,7 @@ describe('a hub', () => {
     expect(slugOf('Nul')).toBe('nul-workspace');
   });
 
-  it('makes a new workspace as a git folder, and serves it under /w/<id> like a host of its own', async () => {
+  it.skipIf(!SERVES_GIT)('makes a new workspace as a git folder, and serves it under /w/<id> like a host of its own', async () => {
     const h = await hub();
     expect((await fetch(`${h.url}/hub/api/workspaces`)).status).toBe(401);
     expect(await (await call(h, '/hub/api/workspaces')).json()).toEqual({ workspaces: [], canAdd: true, canInvite: true, canOpenFolder: true, canChangeSettings: false, folder: h.hub.root });

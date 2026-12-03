@@ -16,6 +16,9 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { startHost, type RunningHost, type HostTimings } from '../src/index.js';
 
+/** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
+const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
+
 const NOTES = `---
 title: Field notes
 ---
@@ -199,7 +202,7 @@ describe('what the review of the host found', () => {
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
   });
 
-  it('takes the token as a password only from git, and a body only when it says it is JSON', async () => {
+  it.skipIf(!SERVES_GIT)('takes the token as a password only from git, and a body only when it says it is JSON', async () => {
     await start();
     const basic = `Basic ${Buffer.from(`kuraa:${running.token}`).toString('base64')}`;
     const bearer = `Bearer ${running.token}`;
@@ -223,7 +226,7 @@ describe('what the review of the host found', () => {
     expect((await ask('/api/versions', { authorization: bearer }, { method: 'POST' })).status).toBe(200);
   });
 
-  it('git over HTTP: a backend or a client that leaves early stops nothing and leaves nothing running; a push is told of at once', async () => {
+  it.skipIf(!SERVES_GIT)('git over HTTP: a backend or a client that leaves early stops nothing and leaves nothing running; a push is told of at once', async () => {
     // Enough that git cannot hand it all to the system before the client reads it.
     writeFileSync(join(dir, 'large.bin'), randomBytes(40 * 1024 * 1024));
     git(dir, 'add', '-A');

@@ -69,8 +69,18 @@ const device: Device = {
       // A notebook in the Kuraa folder, to bring in; and one in the person's own folder, found when asked (0233).
       captures: {
         async list() { return [{ id: 'nb-1', version: 'v1', name: 'Field Notebook', folder: [] }]; },
-        async find(id: string) { return id === 'lib-nb' ? { id, version: 'v1', name: 'Thursday', folder: ['Books'] } : null; },
+        async find(id: string) {
+          // The owner's recorded notebook, as the reMarkable component finds it (0252, step 5: linked, both ways).
+          const real = DRAWN.get(id);
+          if (real) {
+            const found = await remarkableOpened.captures!.find!(real);
+            return found ? { ...found, id } : null;
+          }
+          return id === 'lib-nb' ? { id, version: 'v1', name: 'Thursday', folder: ['Books'] } : null;
+        },
         async take(capture, filesDir: string) {
+          const real = DRAWN.get(capture.id);
+          if (real) return remarkableOpened.captures!.take({ ...capture, id: real }, filesDir);
           const body = capture.id === 'lib-nb' ? '# At the bridge\n\n1. The water came up\n' : '# Thursday\n\n1. The bridge\n2. The school\n';
           return { markdown: `${body}\n![Handwriting](<${filesDir}/page-1-1.svg>)\n`, files: [{ name: 'page-1-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
         },
@@ -106,6 +116,12 @@ const device: Device = {
           const real = DRAWN.get(id);
           if (!real) throw new Error('This tablet draws only its recorded documents.');
           return remarkableOpened.pages!.read(real);
+        },
+        // Written to the recorded documents as the reMarkable component writes them (0252, step 3).
+        async edit(id: string, edits) {
+          const real = DRAWN.get(id);
+          if (!real) throw new Error('This tablet writes only its recorded documents.');
+          return remarkableOpened.pages!.edit!(real, edits);
         },
       },
       changes(fn: () => void) {
@@ -506,10 +522,10 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   await expect(drawn.locator('[data-paragraph]')).toHaveText(['One item', 'Item', 'Another', 'Third']);
   await expect(drawn.locator('[data-paragraph="1"]')).toHaveAttribute('data-number', '1');
   await expect(drawn.locator('svg path')).toHaveCount(23);
-  await expect(drawn.locator('svg g')).toHaveCount(2);
-  for (const g of await drawn.locator('svg g').all()) await expect(g).toBeVisible();
+  await expect(drawn.locator('svg g.page-ink-group')).toHaveCount(2);
+  for (const g of await drawn.locator('svg g.page-ink-group').all()) await expect(g).toBeVisible();
   const third = (await drawn.locator('[data-paragraph="3"]').boundingBox())!;
-  for (const g of await drawn.locator('svg g').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
+  for (const g of await drawn.locator('svg g.page-ink-group').all()) expect((await g.boundingBox())!.y).toBeGreaterThan(third.y + third.height / 2);
   // Nothing of the old view: no drawings as images.
   await expect(nb.locator('img.device-notebook-drawing')).toHaveCount(0);
 
@@ -531,4 +547,192 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   await expect(doc.getByTestId('pdf-page:2').locator('canvas')).toBeVisible();
   await expect(doc.getByTestId('pdf-page:2').locator('.pdf-overlay *')).toHaveCount(0);
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+});
+
+test('drawing and erasing on the tablet’s pages from the Devices view (0252, step 3): only once switched on, each edit written to the tablet, Undo taking it back', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await showView(page, 'devices:devices');
+  const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+  await library.getByTestId('devices-entry:Books').locator('button').click();
+  const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
+  const real = (id: string) => remarkableOpened.pages!.read(DRAWN.get(id)!);
+
+  // Off until switched on: no pen, and where to switch it on said.
+  await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+  const nb = page.getByTestId('device-notebook');
+  await expect(nb.getByTestId('ink-off')).toContainText('switch on Edit its pages from Kuraa');
+  await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
+
+  // Switched on in Settings › Components › Devices, under the pairing: the notebook open is read again, with the pen.
+  await openComponents(page, 'devices');
+  await page.getByTestId('devices-settings:tablet').click();
+  const sub = page.getByTestId('subpanel-devices:tablet');
+  await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
+  await expect(sub.getByTestId('devices-writes-about')).toContainText('only the pages you edit there are changed');
+  await sub.getByTestId('devices-writes').check();
+  await expect(sub.getByTestId('devices-writes')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toBeHidden();
+  const bar = nb.getByTestId('ink-bar');
+  await expect(bar).toBeVisible();
+
+  // A stroke drawn with the pen, under the text: shown at once, and written to the tablet as Kuraa's.
+  const sheet = nb.getByTestId('device-page');
+  const paths = sheet.locator('svg path');
+  await expect(paths).toHaveCount(23);
+  await bar.getByTestId('ink-pen').click();
+  await bar.getByTestId('ink-colour:#d63a2f').click();
+  const box = (await sheet.boundingBox())!;
+  const stroke = async (from: number, to: number, y: number) => {
+    await page.mouse.move(box.x + box.width * from, box.y + box.height * y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * to, box.y + box.height * y, { steps: 12 });
+    await page.mouse.up();
+  };
+  await stroke(0.3, 0.6, 0.55);
+  await expect(paths).toHaveCount(24);
+  await expect.poll(async () => (await real('drawn-nb')).pages[0]!.strokes.map((x) => [x.colour, x.id.split(':')[0]])).toEqual([['#d63a2f', '2']]);
+  // Where it was drawn: across the page's middle, a little past half way down (1872 units tall, 1404 wide).
+  const written = (await real('drawn-nb')).pages[0]!.strokes[0]!;
+  expect(written.points[1]).toBeCloseTo(1872 * 0.55, -1);
+  expect(written.points[0]).toBeCloseTo(1404 * (0.3 - 0.5), -1);
+
+  // Erased with the eraser drawn across it: gone here and there.
+  await bar.getByTestId('ink-eraser').click();
+  await stroke(0.45, 0.46, 0.55);
+  await expect(paths).toHaveCount(23);
+  await expect.poll(async () => (await real('drawn-nb')).pages[0]!.strokes).toEqual([]);
+  // Undo: drawn again where it was, and written again.
+  await bar.getByTestId('ink-undo').click();
+  await expect(paths).toHaveCount(24);
+  await expect.poll(async () => (await real('drawn-nb')).pages[0]!.strokes.length).toBe(1);
+  await expect(bar.getByTestId('ink-failed')).toHaveCount(0);
+
+  // On a PDF's page too, over its text: the field note's first page, the owner's fourteen strokes and one more.
+  await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+  const doc = page.getByTestId('device-document');
+  const pdfBar = doc.getByTestId('ink-bar');
+  await expect(pdfBar).toBeVisible();
+  const first = doc.getByTestId('pdf-page:1');
+  await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
+  await pdfBar.getByTestId('ink-pen').click();
+  const pbox = (await first.boundingBox())!;
+  await page.mouse.move(pbox.x + pbox.width * 0.2, pbox.y + pbox.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(pbox.x + pbox.width * 0.5, pbox.y + pbox.height * 0.3, { steps: 12 });
+  await page.mouse.up();
+  await expect(first.locator('.pdf-overlay path')).toHaveCount(15);
+  await expect.poll(async () => (await real('drawn-pdf')).pages.find((x) => x.pdfPage === 0)!.strokes.length).toBe(15);
+  // Reading again (no tool in hand): the text is selected over the marks, as before.
+  await pdfBar.getByTestId('ink-look').click();
+  await expect(first.locator('.pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/page-ink-editing/);
+
+  // Switched off: no pen again.
+  await openComponents(page, 'devices');
+  await page.getByTestId('devices-settings:tablet').click();
+  await page.getByTestId('subpanel-devices:tablet').getByTestId('devices-writes').uncheck();
+  await page.keyboard.press('Escape');
+  await expect(doc.getByTestId('ink-bar')).toHaveCount(0);
+  await expect(doc.getByTestId('ink-off')).toBeVisible();
+  // Nothing of it in the workspace.
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
+});
+
+test('highlighting a PDF’s words from the Devices view (0252, step 4): the words selected highlighted on the tablet, erased again, Undo', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  expect((await writes(true)).ok).toBe(true);
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+    await library.getByTestId('devices-entry:Books').locator('button').click();
+    await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+    const doc = page.getByTestId('device-document');
+    const bar = doc.getByTestId('ink-bar');
+    const first = doc.getByTestId('pdf-page:1');
+    const marks = first.locator('.pdf-overlay rect.page-ink-highlight');
+    await expect(marks).toHaveCount(5);
+    const real = async () => (await remarkableOpened.pages!.read(DRAWN.get('drawn-pdf')!)).pages.find((x) => x.pdfPage === 0)!.highlights;
+
+    // The highlighter in green, the words of a line selected: highlighted here, and on the tablet as a highlight of its own.
+    await bar.getByTestId('ink-highlighter').click();
+    await bar.getByTestId('ink-marker:#3faa4f').click();
+    const line = first.locator('.textLayer span').filter({ hasText: 'Three themes run through every interview' }).first();
+    const b = (await line.boundingBox())!;
+    await page.mouse.move(b.x + 1, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await expect(marks).toHaveCount(6);
+    await expect.poll(async () => (await real()).map((h) => [h.text, h.colour]).at(-1)).toEqual([expect.stringContaining('Three themes run through every interview'), '#3faa4f']);
+    // Over its words: one rectangle, on their line.
+    const lit = (await real()).at(-1)!;
+    expect(lit.rects).toHaveLength(1);
+    const shown = (await marks.last().boundingBox())!;
+    expect(shown.y + shown.height / 2).toBeGreaterThan(b.y);
+    expect(shown.y + shown.height / 2).toBeLessThan(b.y + b.height);
+
+    // The eraser across it: gone, here and on the tablet; Undo: there again.
+    await bar.getByTestId('ink-eraser').click();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 4, b.y + b.height / 2, { steps: 3 });
+    await page.mouse.up();
+    await expect(marks).toHaveCount(5);
+    await expect.poll(async () => (await real()).length).toBe(5);
+    await bar.getByTestId('ink-undo').click();
+    await expect(marks).toHaveCount(6);
+    await expect.poll(async () => (await real()).length).toBe(6);
+    await expect(bar.getByTestId('ink-failed')).toHaveCount(0);
+  } finally {
+    await writes(false);
+  }
+});
+
+test('a linked notebook both ways (0252, step 5): typed in here once its pages may be written, sent to the tablet, what is typed there coming in beside it', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/devices/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  expect((await writes(true)).ok).toBe(true);
+  const real = DRAWN.get('drawn-nb')!;
+  const paragraphs = async () => (await remarkableOpened.pages!.read(real)).pages[0]!.text!.paragraphs.map((p) => p.text);
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+    await library.getByTestId('devices-entry:Books').locator('button').click();
+    await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+    const nb = page.getByTestId('device-notebook');
+    await nb.getByTestId('device-link').click();
+    await expect(nb.getByTestId('device-brought')).toHaveText(/Made notebook-3.*\.md\./);
+    await nb.getByTestId('device-linked').click();
+
+    // Its pages may be written: the document is typed in, said to be kept in step both ways.
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Third');
+    await expect(editor).toHaveAttribute('contenteditable', 'true', { timeout: 20_000 });
+    await expect(page.getByTestId('outside-link').getByTestId('outside-link-read-only')).toHaveCount(0);
+
+    // Typed in here, and committed: sent to the notebook, character by character.
+    await editor.getByText('Third').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and more');
+    await expect.poll(paragraphs, { timeout: 30_000 }).toContain('Third and more');
+    expect(await paragraphs()).toEqual(['One item', 'Item', 'Another', 'Third and more']);
+
+    // Typed on the tablet meanwhile (as its own author would: by the ids it has), and synced: here too, beside what was typed here.
+    const t = (await remarkableOpened.pages!.read(real)).pages[0]!;
+    const at = t.text!.chars!.indexOf('Another');
+    await remarkableOpened.pages!.edit!(real, [{ kind: 'text', page: t.id, inserts: [{ after: t.text!.ids![at - 1]!, text: 'Yet ' }], deletes: [], styles: [] }]);
+    for (const fn of [...HEARING]) fn();
+    await expect(editor).toContainText('Yet Another', { timeout: 30_000 });
+    await expect(editor).toContainText('Third and more');
+    expect(await paragraphs()).toEqual(['One item', 'Item', 'Yet Another', 'Third and more']);
+  } finally {
+    await writes(false);
+  }
 });

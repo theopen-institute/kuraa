@@ -403,6 +403,11 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(`!document.getElementById('notes').hidden && document.getElementById('notes').textContent === 'Release Notes'`, { window: 'updates' });
     // The window fits its page, not scrolled: its buttons all in view (on macOS 27 it was a title bar short).
     await app.waitFor(`innerHeight >= Math.ceil(document.getElementById('main').getBoundingClientRect().height) && scrollY === 0`, { window: 'updates' });
+    // A release with its notes (0262): shown in the window, made safe; the link beside the buttons is to their page.
+    await app.evaluate(`window.__kuraaUpdates({ kind: 'ready', version: '9.9.9', notes: 'https://example.com/notes', text: '## New\\n\\n- Kept in the menu bar\\n\\n<img src=x onerror=alert(1)>' }), true`, 'updates');
+    await app.waitFor(`!document.getElementById('whatsnew').hidden && document.getElementById('whatsnew').querySelector('h2')?.textContent === 'New'`, { window: 'updates' });
+    expect(await app.evaluate(`document.getElementById('whatsnew').querySelector('img') === null && document.getElementById('notes').textContent`, 'updates')).toBe('View on GitHub');
+    await app.waitFor(`innerHeight >= Math.ceil(document.getElementById('main').getBoundingClientRect().height) && scrollY === 0`, { window: 'updates' });
     await app.evaluate(`window.__kuraaUpdates({ kind: 'off', why: '' }), true`, 'updates');
     // OK closes it.
     // Pressed a moment later: the window it closes would not answer.
@@ -413,6 +418,14 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.9 is ready');`));
     expect((await textOf(app, 'update-restart')).trim()).toBe('Restart now');
     expect((await textOf(app, 'update-notes')).trim()).toBe('Release notes');
+    // With its notes (0262): Release notes shows them in the app, with the release's page and Restart now beside them.
+    await app.emit('update-ready', { version: '9.9.10', notes: 'https://example.com/notes', text: '## Update every device\n\n- Kept in the menu bar' });
+    await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Kuraa 9.9.10 is ready');`));
+    await click(app, 'update-notes');
+    await app.waitFor(inPage(`return ($t('release-notes')?.querySelector('h2')?.textContent ?? '') === 'What’s new in Kuraa 9.9.10';`));
+    expect(await app.evaluate<string>(inPage(`return $t('release-notes').querySelector('.release-notes-body h2')?.textContent ?? '';`))).toBe('Update every device');
+    expect((await textOf(app, 'release-notes-page')).trim()).toBe('View on GitHub');
+    expect((await textOf(app, 'release-notes-restart')).trim()).toBe('Restart now');
   } finally {
     await app.quit();
   }

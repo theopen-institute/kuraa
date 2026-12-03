@@ -5,7 +5,10 @@
 // folders, to browse in the Devices view), and read a document when it is opened
 // there or is under `Kuraa`. Nothing that moves, renames, changes or deletes is
 // reachable: `Cloud` is the part of rmapi-js this file is given, and nothing else
-// of the component holds a client.
+// of the component holds a client. One exception, since 0252 (step 3): a document's
+// pages edited from Kuraa (`edit`), given what writes pages (`PageWriter`) only for
+// that, which the core lets happen only while the person allows it: edits added to
+// the pages edited, nothing else of the document or the library touched.
 //
 // Every call has a time limit, and the library is listed here, not by rmapi-js's
 // listItems(): that asks for every item's files at once (530–600 requests for the
@@ -15,10 +18,11 @@
 // at most `concurrency` requests at once (64 at once never stalled there), each
 // with a time limit, tried again where it is not answered. Reading changes
 // nothing, so it is tried again; adding, which might have gone through, is not.
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
-import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PdfPage, SentItem } from '@kuraa/run-kit';
+import { crdtKey, GenerationError, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
+import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa/run-kit';
+import { blankScene, editedPage, KURAA_AUTHOR } from './edit.js';
 import { placeInk } from './place.js';
 import { DPI, hexOf, inkMarks, strokesOf } from './ink.js';
 
@@ -34,6 +38,16 @@ export type RmScene = Extract<Awaited<ReturnType<Remarkable['getRmPages']>> exte
 
 /** What of rmapi-js the folder uses: reading, making a folder, adding a document. No call that changes or removes. */
 export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' | 'getRmPages' | 'putFolder' | 'putPdf' | 'putEpub' | 'getPdf' | 'getEpub'>;
+
+/**
+ * What writes a document's pages (0252, step 3): its pages put (each replaced by the page with Kuraa's edits added),
+ * its `.content` changed (Kuraa named among its authors), and a page file's bytes read as they are (kept before each
+ * write). Given to `edit` alone.
+ */
+export type PageWriter = Pick<Remarkable, 'putRmPages' | 'updateDocument'> & { raw: Pick<Remarkable['raw'], 'getEntries' | 'getHash'> };
+
+/** How many copies of a page, as it was before Kuraa wrote to it, are kept on this computer. */
+const KEPT_BEFORE = 5;
 
 /** The folder at the top of the library Kuraa keeps to. */
 export const TOP = 'Kuraa';
@@ -373,6 +387,76 @@ export class KuraaFolder {
       return scene && scene.version === 6 ? drawnPage(scene, info) : blankPage(info);
     });
     return { name: item.name, format, version: item.hash, dpi: this.dpi, pages };
+  }
+
+  /**
+   * Edits made in Kuraa written to a document's pages (0252, step 3), as edits of their own (edit.ts), to the document
+   * as the cloud has it now: read, edited, and written at the generation read, again where the cloud changed meanwhile.
+   * Each page edited is kept first, as it was, on this computer (`before/<document>/<page>.<time>.rm`, the last few).
+   */
+  async edit(id: string, edits: PageEdit[], writer: PageWriter): Promise<{ version: string; added: string[] }> {
+    if (!edits.length) throw new Error('Nothing to write.');
+    for (let attempt = 1; ; attempt++) {
+      const items = await this.list(true);
+      const item = items.find((x) => x.id === id && !x.folder);
+      if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
+      let ref: ItemRef = { id: item.id, hash: item.hash };
+      const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as {
+        cPages?: { pages?: { id: string; deleted?: { value: number } }[]; uuids?: { first: string; second: number }[] } & Record<string, unknown>;
+      };
+      const pages = new Set((content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => p.id));
+      const byPage = new Map<string, PageEdit[]>();
+      for (const e of edits) {
+        if (!pages.has(e.page)) throw new Error('That page is no longer in the document on your reMarkable.');
+        byPage.set(e.page, [...(byPage.get(e.page) ?? []), e]);
+      }
+      // Kuraa's number among the document's authors: its own where it has one, else the next.
+      const uuids = content.cPages?.uuids ?? [];
+      const known = uuids.find((u) => u.first === KURAA_AUTHOR);
+      const author = known?.second ?? Math.max(1, ...uuids.map((u) => u.second)) + 1;
+      const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
+      const skeleton = [...files.values()].find((f): f is RmScene => f.version === 6)?.blocks ?? null;
+      const written = new Map<string, RmScene>();
+      const added: string[] = [];
+      for (const [page, mine] of byPage) {
+        const now = files.get(page);
+        if (now && now.version !== 6) throw new Error('That page is in an older format Kuraa does not write.');
+        const e = editedPage(now ? now.blocks : blankScene(skeleton), mine, author);
+        // A page is written from its blocks alone (rmapi-js serialises a scene's `blocks`).
+        written.set(page, { version: 6, blocks: e.blocks } as unknown as RmScene);
+        added.push(...e.added);
+      }
+      await this.keepBefore(ref, [...byPage.keys()], writer);
+      try {
+        if (!known) ref = await within(this.limits.callMs, `with ${item.name}`, writer.updateDocument(ref, { cPages: { ...content.cPages, uuids: [...uuids, { first: KURAA_AUTHOR, second: author }] } } as never, true));
+        ref = await within(this.limits.callMs, `when writing to ${item.name}`, writer.putRmPages(ref, written, true));
+        // In the order the edits were given: each page's strokes and highlights in its turn, as they were given.
+        const adds = (e: PageEdit) => e.kind === 'stroke' || e.kind === 'highlight';
+        const order = edits.filter(adds);
+        const byOrder = [...byPage.entries()].flatMap(([page, mine]) => mine.filter(adds).map((e) => ({ page, e })));
+        const ids = order.map((e) => added[byOrder.findIndex((x) => x.e === e)]!);
+        return { version: ref.hash, added: ids };
+      } catch (e) {
+        // The library changed while it was being written: read again and write again, a few times.
+        if (e instanceof GenerationError && attempt < this.limits.tries) continue;
+        throw e;
+      }
+    }
+  }
+
+  /** Each page about to be written, as it is now, kept on this computer (the last few of each). */
+  private async keepBefore(ref: ItemRef, pages: string[], writer: PageWriter): Promise<void> {
+    const { entries } = await within(this.limits.callMs, 'with the document’s files', writer.raw.getEntries(ref));
+    const dir = join(this.cacheDir, 'before', ref.id);
+    await mkdir(dir, { recursive: true });
+    for (const page of pages) {
+      const entry = entries.find((x) => x.id === `${ref.id}/${page}.rm`);
+      if (!entry) continue;
+      const bytes = await within(this.limits.callMs, 'with a page', writer.raw.getHash(entry));
+      await writeFile(join(dir, `${page}.${Date.now()}.rm`), bytes, { mode: 0o600 });
+      const old = (await readdir(dir)).filter((f) => f.startsWith(`${page}.`)).sort().slice(0, -KEPT_BEFORE);
+      for (const f of old) await rm(join(dir, f), { force: true });
+    }
   }
 
   /** A document's file, as sent; only one under the top folder, or found (`findDocument`). */

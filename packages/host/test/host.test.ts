@@ -14,6 +14,9 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { hashText } from '@kuraa/kernel';
 import { gitIdentity, inspectFolder, startHost, type RunningHost } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
+
+/** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
+const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
 /** The online copy is a component (decision 0059): hosts here have it, as every program that starts one gives it. */
 const ONLINE = { engines: [], components: [syncGit] };
 
@@ -317,7 +320,7 @@ describe('host', () => {
     expect(a.read().textContent).toContain('LIVE Light rain');
   });
 
-  it('M5 + M9: clone over git HTTP with the token; a push reaches the open room; sync merges back', async () => {
+  it.skipIf(!SERVES_GIT)('M5 + M9: clone over git HTTP with the token; a push reaches the open room; sync merges back', async () => {
     const a = await connect('notes.md');
     const clone = mkdtempSync(join(tmpdir(), 'kuraa-clone-'));
     try {
@@ -453,7 +456,7 @@ describe('host', () => {
     expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'notes.md', to: 'other.md' }) })).status).toBe(409);
   });
 
-  it('closes a file’s room when it is renamed, here or on another device, and never writes the old path again', async () => {
+  it.skipIf(!SERVES_GIT)('closes a file’s room when it is renamed, here or on another device, and never writes the old path again', async () => {
     const gone = (c: HeadlessClient) => c.messages.find((m) => m.type === 'gone') as { to: string | null } | undefined;
     // Here: whoever has it open is told where it went.
     const a = await connect('notes.md');

@@ -1,7 +1,9 @@
 # 0143 · An update's release notes
 
 > Follows [0051](0051-the-app-updates-itself.md) (the app updates itself) and
-> [0127](0127-a-tauri-shell.md) (the Tauri app's updater).
+> [0127](0127-a-tauri-shell.md) (the Tauri app's updater). Changed by
+> [0262](0262-release-notes-shown-in-the-app.md): where the release has its notes in `latest.json`, the app shows
+> them itself, and the page is a link beside them.
 
 **Status: built.** The owner asked for a way to see the release notes from the notice an update
 brings and from **Check for Updates…**. Until now, Kuraa said only that version 0.15.0 was ready,

@@ -13,6 +13,7 @@
 //   GET    /api/devices          the devices, whose account each reaches (never the pairing), and what each can do
 //   POST   /api/devices/pair     { device, code }: paired, and kept on this computer
 //   DELETE /api/devices/pair     ?device=: the pairing removed, with what the component remembered
+//   POST   /api/devices/writes   { device, on }: its pages may be written from Kuraa (0252), or not
 import type { Route } from './http.js';
 import { readChecked, send } from './http.js';
 import { z } from 'zod';
@@ -56,6 +57,8 @@ export const deviceRoutes: Route[] = [
         send: c?.send ? { formats: c.send.formats } : null,
         // Whether its pairing is on all your computers, and may be (0206).
         sharing: manage ? await sharingOf(host, 'devices', d.id) : null,
+        // Whether its pages may be written from Kuraa (0252), where they can be: null where the device cannot.
+        writes: c?.pages?.edit ? await devices(host).writes(d.id) : null,
       };
     }));
     send(res, 200, { canPair: manage, devices: list });
@@ -82,6 +85,19 @@ export const deviceRoutes: Route[] = [
     // Removed here: off your other computers too, where it was on them (0206).
     await keptChanged(host, 'devices', device.id).catch((e: Error) => host.log(`${device.label}: not taken off your other computers: ${e.message}`));
     send(res, 200, { ok: true });
+  }),
+
+  // Its pages written from Kuraa, or not (0252): the person's switch, kept with the pairing here.
+  route('POST', '/api/devices/writes', async ({ host, req, res }) => {
+    personal(host);
+    const b = await readChecked(req, body({ device: given('device'), on: z.boolean({ error: '“on” is true or false' }) }));
+    const device = deviceOf(host, b.device);
+    try {
+      await devices(host).setWrites(device.id, b.on);
+    } catch (e) {
+      throw new HttpError(422, (e as Error).message);
+    }
+    send(res, 200, { writes: b.on });
   }),
 
   // A pairing put on all your computers, or taken off them (0206); where its device asks first, allowed or not.

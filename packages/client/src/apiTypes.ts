@@ -228,7 +228,7 @@ export interface CredentialSharing {
 
 export interface PairedDevicesInfo {
   canPair: boolean;
-  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null; sharing: CredentialSharing | null }[];
+  devices: { id: string; label: string; description: string; pairing: { label: string; placeholder?: string; help?: string }; reach: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null; sharing: CredentialSharing | null; /** Its pages may be written from Kuraa (0252); null where they cannot be. */ writes: boolean | null }[];
 }
 
 export interface ReferencesInfo {

@@ -3,11 +3,13 @@
 // so nothing changes but where they are said. Objects named by id are read through
 // one git that keeps running (`cat-file --batch`), not a git started for each.
 import { libgit, libgitError } from '@kuraa/git-native';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { Duplex } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { devNull } from 'node:os';
 import { Git, gitEnv, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
 import { LibgitRepository } from './repositoryLibgit.js';
@@ -688,12 +690,12 @@ export class ProgramRepository implements Repository {
 
   // —— Working tree and index ——
 
-  async files(o: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string; index?: string } = {}): Promise<string[]> {
+  async files(o: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string } = {}): Promise<string[]> {
     if (o.paths && !o.paths.length) return [];
     const r = await this.git.run([
       'ls-files', ...(o.tracked !== false ? ['--cached'] : []), ...(o.others ? ['--others', '--exclude-standard'] : []), '-z',
       ...(o.paths ? ['--', ...o.paths] : o.pattern ? ['--', o.pattern] : []),
-    ], { allowFail: true, env: { ...(o.paths ? LITERAL_PATHS : {}), ...(o.index ? { GIT_INDEX_FILE: o.index } : {}) } });
+    ], { allowFail: true, env: o.paths ? LITERAL_PATHS : {} });
     return r.code === 0 ? zList(r.stdout) : [];
   }
 
@@ -703,21 +705,21 @@ export class ProgramRepository implements Repository {
     return zList(r.stdout).map((e) => ({ code: e.slice(0, 2), path: e.slice(3) }));
   }
 
-  stage(paths: string[], o: { index?: string } = {}): Promise<void> {
-    return this.git.stage(paths, o.index ? { env: { GIT_INDEX_FILE: o.index } } : {});
+  stage(paths: string[]): Promise<void> {
+    return this.git.stage(paths);
   }
 
-  async unstage(paths: string[], o: { index?: string } = {}): Promise<void> {
+  async unstage(paths: string[]): Promise<void> {
     if (!paths.length) return;
-    await this.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...paths], { allowFail: true, env: { ...LITERAL_PATHS, ...(o.index ? { GIT_INDEX_FILE: o.index } : {}) } });
+    await this.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...paths], { allowFail: true, env: LITERAL_PATHS });
   }
 
   async staged(paths: string[]): Promise<boolean> {
     return (await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true, env: LITERAL_PATHS })).code !== 0;
   }
 
-  indexTree(o: { index?: string } = {}): Promise<string> {
-    return this.git.out(['write-tree'], o.index ? { env: { GIT_INDEX_FILE: o.index } } : {});
+  indexTree(): Promise<string> {
+    return this.git.out(['write-tree']);
   }
 
   async treeWithFiles(base: string | null, paths: string[], tmpDir: string): Promise<string> {
@@ -776,10 +778,22 @@ export class ProgramRepository implements Repository {
     return this.network(['push', '--porcelain', remote, ...refspecs], o);
   }
 
-  async packFor(want: string[], have: string[]): Promise<Buffer> {
-    // --revs: what the wants reach, less what the haves do; no thin pack (a delta's base always in it).
-    const input = `${[...want, ...have.map((h) => `^${h}`)].join('\n')}\n`;
-    return (await this.git.run(['pack-objects', '--revs', '--stdout', '--delta-base-offset', '-q'], { input })).bytes;
+  async writePack(want: string[], have: string[], file: string): Promise<number> {
+    // --revs: what the wants reach, less what the haves do; no thin pack (a delta's base always in it). Into the file
+    // as git writes it.
+    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', '-q']);
+    let said = '';
+    child.stderr.on('data', (d: Buffer) => (said += d.toString()));
+    const out = createWriteStream(file);
+    const written = pipeline(child.stdout, out);
+    const exited = new Promise<number | null>((ok, fail) => {
+      child.on('error', fail);
+      child.on('close', ok);
+    });
+    child.stdin.end(`${[...want, ...have.map((h) => `^${h}`)].join('\n')}\n`);
+    const [code] = await Promise.all([exited, written]);
+    if (code !== 0) throw new Error(`git pack-objects failed (${code}): ${said.trim()}`);
+    return (await stat(file)).size;
   }
 
   async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {
@@ -852,9 +866,10 @@ export class ProgramRepository implements Repository {
  * for what libgit2 is not.
  */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  const program = ProgramRepository.at(dir, env);
-  if (process.env.KURAA_GIT !== 'libgit2') return program;
+  const mode = process.env.KURAA_GIT;
+  if (mode !== 'libgit2' && mode !== 'libgit2-alone') return ProgramRepository.at(dir, env);
   const lg = libgit();
-  if (!lg) throw new Error(`KURAA_GIT=libgit2, but libgit2 is not here: ${libgitError()}`);
-  return new LibgitRepository(lg, dir, env, program);
+  if (!lg) throw new Error(`KURAA_GIT=${mode}, but libgit2 is not here: ${libgitError()}`);
+  // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
+  return new LibgitRepository(lg, dir, env, mode === 'libgit2-alone' ? null : ProgramRepository.at(dir, env));
 }

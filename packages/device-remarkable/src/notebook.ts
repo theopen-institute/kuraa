@@ -18,16 +18,10 @@
 // - Pages: one after another, a rule between.
 import { crdtKey } from 'rmapi-js';
 import { strokesOf, svgOf, type Stroke } from './ink.js';
+import { END, LISTED, typedText } from './pages.js';
 import type { NotebookBlock } from '@kuraa/run-kit';
 import type { RmScene as Scene } from './folder.js';
 
-/** The end of a text, as an anchor names it. */
-const END = '0:281474976710655';
-
-/** A paragraph's style, by the number the tablet keeps (any other: plain). */
-const STYLE: Record<number, Exclude<NotebookBlock, { kind: 'drawing' }>['style']> = {
-  1: 'plain', 2: 'heading', 3: 'bold', 4: 'bullet', 5: 'bullet2', 6: 'check', 7: 'checked', 10: 'numbered',
-};
 /** A paragraph as Markdown, by its style. */
 const MARKDOWN: Record<string, (text: string, n: number) => string> = {
   heading: (t) => `# ${t}`,
@@ -38,8 +32,6 @@ const MARKDOWN: Record<string, (text: string, n: number) => string> = {
   checked: (t) => `- [x] ${t}`,
   numbered: (t, n) => `${n}. ${t}`,
 };
-/** Styles whose paragraphs are items of a list: written one under another, with no blank line between. */
-const LISTED = new Set(['bullet', 'bullet2', 'check', 'checked', 'numbered']);
 
 /** Typed text as Markdown reads it literally: its marks escaped, and a line's opening that would begin a block. */
 export function escaped(text: string): string {
@@ -59,28 +51,8 @@ type Placed = Exclude<NotebookBlock, { kind: 'drawing' }> | (Extract<NotebookBlo
 /** One page's blocks: its paragraphs in order, each followed by the drawings anchored in it; the rest of the ink after. */
 function pageBlocks(scene: Scene): Placed[] {
   // Paragraphs, each with its style, and which paragraph each character is in.
-  const text = scene.text();
-  const paragraphs: { text: string; style: number; drawings: Placed[] }[] = [];
-  const paragraphOf = new Map<string, number>();
-  if (text) {
-    let current = '';
-    let startedBy = '0:0';
-    for (const item of text.items) {
-      if (typeof item.value !== 'string' || item.deletedLength) continue;
-      let k = 0;
-      for (const ch of item.value) {
-        const id = crdtKey({ authorId: item.itemId.authorId, counter: item.itemId.counter + k });
-        paragraphOf.set(id, paragraphs.length);
-        if (ch === '\n') {
-          paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
-          current = '';
-          startedBy = id;
-        } else current += ch;
-        k += ch.length;
-      }
-    }
-    if (current) paragraphs.push({ text: current, style: text.styles.get(startedBy)?.value ?? 1, drawings: [] });
-  }
+  const words = typedText(scene);
+  const paragraphs = words.paragraphs.map((p) => ({ ...p, drawings: [] as Placed[] }));
   // Drawings: each anchored group after its paragraph; the rest of the ink after the page's text.
   // The tablet makes a new group as you write on (a word added at the end of a line
   // written earlier is in a group of its own), so groups anchored to one character
@@ -111,18 +83,14 @@ function pageBlocks(scene: Scene): Placed[] {
   for (const [key, set] of groups) {
     const drawing: Placed = { kind: 'drawing', svg: svgOf(set, across), share: 100, k: ++k };
     const anchor = key ? key.slice(1) : undefined;
-    const at = anchor && anchor !== END ? paragraphOf.get(anchor) : undefined;
+    const at = anchor && anchor !== END ? words.at.get(anchor)?.paragraph : undefined;
     if (at !== undefined && paragraphs[at]) paragraphs[at]!.drawings.push(drawing);
     else after.push(drawing);
   }
-  // Numbered items counted from one in each list.
+  // Numbered items counted from one in each list (typedText).
   const out: Placed[] = [];
-  let number = 0;
   for (const p of paragraphs) {
-    const style = STYLE[p.style] ?? 'plain';
-    const listed = LISTED.has(style) && p.text.trim() !== '';
-    number = style === 'numbered' && listed ? number + 1 : 0;
-    out.push({ kind: 'text', style, text: p.text, ...(style === 'numbered' && listed ? { number } : {}) });
+    out.push({ kind: 'text', style: p.style, text: p.text, ...(p.number !== undefined ? { number: p.number } : {}) });
     out.push(...p.drawings);
   }
   return [...out, ...after];

@@ -18,10 +18,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crdtKey, rmColors, type ItemRef, type remarkable } from 'rmapi-js';
-import type { DeviceHighlight, DeviceInk, LibraryEntry, MarkedPage, OpenedDocument, PdfPage, SentItem } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PdfPage, SentItem } from '@kuraa/run-kit';
 import { placeInk } from './place.js';
 import { DPI, inkMarks, strokesOf } from './ink.js';
 import { notebookBlocks } from './notebook.js';
+import { blankPage, drawnPage } from './pages.js';
 
 /** rmapi-js's client (its class is not exported by name). */
 export type Remarkable = Awaited<ReturnType<typeof remarkable>>;
@@ -334,6 +335,29 @@ export class KuraaFolder {
     if (content.fileType === 'pdf') return { name: item.name, format: 'pdf', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getPdf(ref)) };
     if (content.fileType === 'epub') return { name: item.name, format: 'epub', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getEpub(ref)) };
     return { name: item.name, format: 'notebook', pages: notebookBlocks(await this.scenes(ref, item.name, content)) };
+  }
+
+  /**
+   * A document anywhere in the library, its pages as the tablet draws them (0252, step 2): each page's strokes,
+   * highlights and typed text, in the order the document has them (a page deleted on the tablet left out).
+   */
+  async pages(id: string): Promise<DrawnDocument> {
+    const items = await this.list(true);
+    const item = items.find((x) => x.id === id && !x.folder);
+    if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
+    const ref = { id: item.id, hash: item.hash };
+    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as {
+      fileType?: unknown;
+      cPages?: { pages?: { id: string; redir?: { value: number }; template?: { value: string }; deleted?: { value: number } }[] };
+    };
+    const format = content.fileType === 'pdf' || content.fileType === 'epub' ? content.fileType : 'notebook';
+    const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
+    const pages = (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+      const info = { id: p.id, pdfPage: format !== 'notebook' && typeof p.redir?.value === 'number' ? p.redir.value : null, template: p.template?.value || null };
+      const scene = files.get(p.id);
+      return scene && scene.version === 6 ? drawnPage(scene, info) : blankPage(info);
+    });
+    return { name: item.name, format, version: item.hash, dpi: this.dpi, pages };
   }
 
   /** A document's file, as sent; only one under the top folder. */

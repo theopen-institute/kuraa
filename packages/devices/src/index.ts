@@ -20,6 +20,8 @@
 //   GET  library    ?device=: every folder and document on it, to browse (names alone)
 //   GET  document   ?device=&id=: one document of its library, read now to show: a PDF or an EPUB as it is there, a
 //                   notebook's pages as JSON
+//   GET  pages      ?device=&id=: one document of its library, its pages as the device draws them (0252, step 2):
+//                   each stroke, highlight and line of typed text where it is; null where the device cannot say
 import { LINKED_DOCUMENTS_SERVICE, companionFolder, defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { DEVICES_SERVICE, type DevicesService, type SentComment } from '@kuraa/run-kit';
 import { SentMarks } from './marks.js';
@@ -264,6 +266,20 @@ export const devicesFeature = defineFeature({
           if (doc.format === 'notebook') return { body: { ...doc, linked: (await books.linksByNotebook()).get(`${str(query.get('device'))}:${str(query.get('id'))}`) ?? null } as unknown as Json };
           const epub = doc.format === 'epub';
           return { file: { data: doc.bytes, type: epub ? 'application/epub+zip' : 'application/pdf', name: epub ? `${doc.name}.epub` : doc.name, size: doc.bytes.length, ...(epub ? { download: true } : {}) } };
+        }),
+
+        // A document's pages as the device draws them (0252, step 2), to show each mark where it is; with the document
+        // linked to it here, if one is. Null where the device cannot draw its pages (then its document is shown as before).
+        route('GET', 'pages', async ({ query }) => {
+          const s = personal();
+          if (isAnswer(s)) return s;
+          const device = str(query.get('device'));
+          const id = str(query.get('id'));
+          const { c } = await connected(s, device);
+          if (!c.pages) return { body: null };
+          const doc = await c.pages.read(id);
+          const linked = doc.format === 'notebook' ? (await books.linksByNotebook()).get(`${device}:${id}`) ?? null : null;
+          return { body: { ...doc, linked } as unknown as Json };
         }),
       ],
     };

@@ -168,6 +168,8 @@ the link is what was asked for.
   clear. It would need the last-in-step text where every keeper can read it (git, or the source
   itself).
 - **A notebook both ways**: as in 0181, writing a notebook the tablet accepts.
-- **Linking something that is not a document** (a Zotero item's PDF, a reMarkable PDF with its marks).
+- **Linking something that is not a document** (a Zotero item's PDF, a reMarkable PDF with its marks). *Proposed in
+  [0251](0251-a-tablets-marks-written-to-zotero.md): a PDF on the tablet linked to its attachment in Zotero, the
+  tablet's marks written to Zotero as its own annotations, one way.*
 - **Links as a contract for third-party sources** ([0181](0181-devices.md)'s abilities): `LinkKind` is
   the host's own interface for now, not one a component offers.

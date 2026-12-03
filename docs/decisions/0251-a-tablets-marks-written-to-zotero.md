@@ -1,0 +1,245 @@
+# 0251 · A tablet's marks on a Zotero PDF, written to Zotero as its own annotations
+
+> Extends [0191](0191-outside-data-viewed-copied-or-linked.md): a link between two outside sources, which no
+> workspace holds (its *Not decided*: linking a Zotero item's PDF, a reMarkable PDF with its marks). Uses
+> [0177](0177-reference-libraries.md) (Zotero) and [0181](0181-devices.md) (reMarkable) as they are, each given a
+> little more.
+
+**Status: proposed.** Nothing built but a spike, run against the owner's library and tablet
+(`spikes/zotero-remarkable`; see *The spike, as run*). A PDF from Zotero is sent clean to the tablet, and what is
+marked on it there (highlights, handwriting) is written to Zotero, by Kuraa, as Zotero's own annotations on that
+PDF. One way: from the tablet to Zotero.
+
+The owner:
+
+> "One major source of frustration: I use Zotero and reMarkable both extensively, but it's a major pain to keep the
+> two in sync. I don't want all files to sync, but I'd like annotations (especially text highlights) to sync between
+> the two."
+
+Shown that both ways could not be alike (Zotero takes an annotation on its own; the tablet keeps a page's
+highlights and handwriting in one file, which Kuraa would have to write), the owner chose the simpler half:
+
+> "Zotero can send pdfs (without highlights or annotations) to the reMarkable. Then, as highlights, notes, and
+> annotations are added to the remarkable document, they get transfered by kuraa back to Zotero. So, it's always one
+> way: clean pdf to zotero annotations. […] The other direction may be added later, so we may have to create a map
+> between zotero marks/highlights and remarkable marks/highlights."
+
+And of the spike's first highlights, the tablet's own boxes: *"These are just rectangles. I want to use Zotero's
+annotations-style highlights."* Of them drawn again from the PDF's text: *"Yes, they now look like highlights I'd
+make there."*
+
+## What is decided
+
+### A link, between two outside sources
+
+0191 has three ways Kuraa relates to what an outside source holds: viewed, copied, linked. This is a link, of a new
+shape: not a document in a workspace kept in step with a source, but **a PDF on the tablet linked to an attachment in
+Zotero**, Kuraa keeping one in step from the other. Nothing of it reaches a workspace or git. It is the person's, as
+their key and their pairing are (0181, 0206): kept with their settings on their computer.
+
+Its copy beside it, as 0191 has both: **Copy marks now** writes what is on the tablet to Zotero once, and keeps
+nothing in step.
+
+**Not a new kind of component.** Asked whether *actions* or *workflows* (run on a schedule, or by hand) should be
+one, the answer was no, for this: a kind is named by what it reaches (a library, a device, a format), and *when
+something runs* says little of what it does; people think of the paper on their tablet, not of a job; and 0191's
+copy and link already are the by-hand and the always. The part that generalises is the link: this is the third
+kind of link, after a note and a notebook, and the first between two sources. Automations of the person's own
+(*every Friday, compile and send*) would be another matter, with actions and triggers given by components, when
+two or three real cases ask for it.
+
+### Clean to the tablet, marks back to Zotero
+
+- **Clean.** The attachment's file is sent byte for byte: no highlights, no notes, not even 0181's origin in its
+  document information. It goes to `Kuraa/Zotero/` on the tablet, named by the item's title. Kuraa still only adds
+  to its own folder there, as 0181 promises at pairing.
+- **Matched by the file itself.** The PDF on the tablet is the attachment's, the same bytes: Zotero gives an
+  attachment's MD5, and the tablet's copy has the same (*The spike*). So a link is found again from either side, and
+  a PDF the person put on the tablet themselves, the same file as one in Zotero, can be **adopted**: linked without
+  being sent again. A PDF moved anywhere on the tablet stays linked.
+- **One way.** Nothing Kuraa does changes a page on the tablet. Zotero's annotations are not sent to it. Should
+  that be wanted later, the map below already says which side each mark was made on.
+
+### Which PDFs: only those chosen
+
+Nothing is linked unless the person links it:
+
+- **Send to reMarkable** on an item's page in the Library, beside **Open PDF**; also in the item's ⋯ menu and the
+  command palette.
+- **Adopting**: PDFs on the tablet that are the same file as an attachment in a library Kuraa may write to, offered
+  to be linked.
+- Optionally, **a collection Kuraa watches**: an item added to it in Zotero is sent. The Zotero app cannot send
+  anything itself; this lets the person do it from there.
+
+### What is written to Zotero
+
+| On the tablet | In Zotero |
+| --- | --- |
+| A highlight | A **highlight**: its text, colour (the nearest of Zotero's eight), page, and each line as Zotero draws its own (below) |
+| Ink (pen, pencil, marker) | An **ink** annotation: each group of strokes (as Kuraa groups them, 0181) one annotation, its paths in the PDF's points, its pen's width |
+| A page added on the tablet | Nothing: Zotero's PDF has no such page. Said, as not sent |
+| A mark erased | Its annotation deleted, where Zotero's is still as Kuraa wrote it |
+| A mark changed | Its annotation updated |
+| Text typed on a page | Not decided (below) |
+
+**A highlight is drawn as Zotero draws its own.** The tablet's boxes are not the text's lines: on the spike's PDF
+they ran from the baseline up past the capitals, 2.5 to 4.5 points too high, their ends only near the words. So the
+tablet's boxes say where to look and its text says what; Kuraa finds those characters in the PDF and draws each
+line of them as Zotero does:
+
+- **Across**, from the first character's left to the last's right.
+- **Up**, from the font's descent to its **cap height** (the font descriptor's `CapHeight`), not its ascent.
+- **Its place in Zotero's order** (`annotationSortIndex`, page | offset | top): the offset counted as Zotero counts
+  it, the glyphs before it that are not spaces, a ligature one glyph.
+- **Its text** is the PDF's, as Zotero would take it, not the tablet's.
+
+On the spike's PDF this gave the very rectangle and sort index of a highlight the owner made in Zotero on the same
+words. Characters are placed by reading the page's drawing instructions (the text state, as a renderer keeps it):
+pdf.js gives a run of text, here a whole line, as one item. Where the words are not found (a page with no text), the
+tablet's boxes are written as they are, and the item's row says so.
+
+### Who owns what in Zotero
+
+The tablet is the source of the marks, and Zotero where they are kept and worked on:
+
+- **The tablet's**: position, text, kind, and colour until changed in Zotero.
+- **Zotero's**: comments, tags, and colour once changed there. Kuraa never writes them.
+- **Deleted in Zotero**: stays deleted. Zotero's list of what was deleted says so, and the mark is not written again.
+- **Erased on the tablet after it was commented on in Zotero**: kept, and said to be *no longer on the tablet*. The
+  comment is the person's work.
+- **The link ended** (unlinked, or the PDF deleted on the tablet): Zotero's annotations stay. Clearing a tablet after
+  reading should not take away what was read.
+- **The attachment replaced in Zotero** (a new MD5): the marks may no longer fit it, so the link stops, saying why.
+
+### Keys made from the marks, and the map
+
+**Each annotation's key is made from its mark's id on the tablet** (its page and the mark's own CRDT id; a group of
+strokes by its first): eight of Zotero's own characters, from a hash. Zotero takes a key the client gives with
+version 0, and refuses it where it exists. So writing twice makes nothing twice, two of a person's computers keeping
+the same link make nothing twice, and the map below can be made again from the two sides if it is lost.
+
+What Kuraa keeps:
+
+| Where | What |
+| --- | --- |
+| Zotero | the annotations |
+| The tablet | the PDF sent |
+| A workspace, git | nothing |
+| The person's settings, on this computer | per library, whether it takes annotations from the tablet; the collection watched, if any |
+| The link's record, beside the person's credentials | below |
+| The cache | what 0177 and 0181 already keep (the library's list, the tablet's), and a PDF's characters where it is read |
+
+```
+link   the tablet's document · the library and attachment · the attachment's MD5 when linked
+       linked when · kept by (which computer) · in step, or stopped and why
+       last seen: the document's version on the tablet · the library's version
+mark   its page and id on the tablet · kind · its Zotero key
+       what was last written (a fingerprint) · the annotation's version then
+       made on: the tablet · written | not written (why) | deleted in Zotero | no longer on the tablet
+```
+
+No text, ink or comment is kept there: only ids, versions and hashes. The fingerprint is what says a mark changed
+on the tablet; the version, what says the annotation was changed in Zotero since. *Made on* is what the other
+direction would need.
+
+### When it runs
+
+**Both sides say when they change**, and Kuraa already listens to both: Zotero's streaming API (0177) and the
+tablet's news of a finished sync (0181). Neither says what changed, so each is followed by one cheap look: the
+tablet's library (its generation, then each linked document's version), Zotero's versions. A round every minute
+goes on beside them, as for notebooks, since the tablet's news is not a published interface. When the tablet
+reports a sync, a mark is in Zotero within seconds; how soon the tablet syncs after marking is up to it.
+
+No **Sync now**: as 0236 found for notes, there is nothing for it to do that the news and the round do not. While
+no Kuraa that keeps the link is running, nothing happens and nothing is lost: the next start catches up.
+
+### One computer keeps each link
+
+As a note's link (0191), one computer keeps each, named in its record, and another of the person's computers takes
+it over with **Keep in step here**. Two keeping it at once (a takeover mid-round) do no harm: keys made from marks
+make a second write a refusal, and updates and deletes are sent at the version last written, so a stale one is
+refused. So **any of the person's computers with both credentials may keep a link whose keeper has not been heard
+from for an hour**, until it is.
+
+### How it looks
+
+- **Settings › Components › Devices › reMarkable**: one line, *Marks on PDFs from Zotero → library*, each library
+  shown with whether the key may write there (it is an opt-in to writing to Zotero, as 0191 asks); the collection
+  to watch.
+- **An item's page** (the Library): **Send to reMarkable**. Once linked, under its file's row, as a linked note's
+  row (0239): *On your reMarkable · 14 marks in Zotero · in step 9:14*, **Copy marks now**, **Unlink**, and what
+  was not written, and why.
+- **The PDF opened from the tablet** (the Devices view): 0236's short banner, *From Zotero · ‹item› · in step 9:14 ·
+  Unlink…*.
+- **When it stops** (a key taken back, the PDF gone, a mark that could not be placed): said on the row and the
+  banner, and a mark on the Library's and the Devices view's names until seen.
+
+### Who does what
+
+- **`@kuraa/references-zotero`**: an attachment's annotations read, written with a key of Kuraa's, updated at a
+  version, deleted; what was deleted since a version; an attachment found by its MD5; each write with Zotero's
+  write token (the spike's first write was answered *502* and had done nothing: sent again, it must not be done
+  twice). The run contract gives these as optional calls on a reference library (a minor version; a library
+  without them takes no annotations).
+- **`@kuraa/device-remarkable`**: a highlight keeps its rectangles (it keeps its text alone now, since Kuraa finds
+  a passage by its words); a group of strokes is called by its first stroke; a document's MD5; documents anywhere
+  on the tablet, for adopting. Also optional in the run contract.
+- **The host** keeps links of this shape: their records, the rounds, who owns what, keeping and taking over. Neither
+  component knows of the other, as now (0181: a component knows nothing of workspaces or annotations), and the
+  host's part is written for any device's marks and any reference library's annotations, so another e-reader or
+  library fits without a new kind. This is 0191's `LinkKind` taking its first step towards a published contract.
+- **The Library and Devices features**: the rows, the banner, the command.
+- **A PDF's characters**: read in the host (pdf.js's drawing instructions, and the font descriptors for cap
+  heights), beside what the host already reads of a PDF's text.
+
+## The spike, as run
+
+Against the owner's library (My Library, the one their key may write to) and tablet, with the field note of 0181's
+spike (*A Field Note on Flooded Councils*, US Letter, Libertinus Serif), its marks of 30 November: four highlights,
+an underline, a circle and two marks in the margin.
+
+| Asked | Found |
+| --- | --- |
+| Does the tablet keep a PDF byte for byte? | Yes. Sent from Zotero, read back from the cloud: the same MD5 as Zotero's. The earlier copy, marked on for weeks: the same file too. Marking leaves the PDF as it was |
+| Can Zotero's web API take highlights and ink? | Yes, both, as Zotero's own annotations, shown in its reader and sidebar |
+| A key chosen by the client? | Taken with version 0; the same eight sent again were each refused (412), none made twice |
+| An update at its version; a stale one? | Done (204); refused (412) |
+| A deletion in Zotero seen? | Yes: in Zotero's deleted list since a version, and the item gone (404). Not written again |
+| Highlights placed? | The tablet's boxes, roughly. Drawn from the PDF's characters (above), exactly: the rectangle (308.582–442.136 by 367.014–376.958) and sort index (`00000\|000946\|00415`) of one the owner made in Zotero on the same words |
+| Ink placed? | Where it was drawn, as the owner saw it in Zotero: the underline under *who had been helped before spoke*, the circle, the two margin marks, in their shape and weight |
+
+Found on the way: one write answered *502 Bad Gateway* having done nothing (so write tokens); deleting several items
+at once is checked against the library's version, not an item's; pdf.js takes over the bytes it is given (a copy for
+each reader).
+
+## Steps
+
+1. **The contracts and the components**: Zotero's annotations, deleted list, MD5 lookup and write tokens; the
+   tablet's rectangles, stroke-group ids and hashes; a PDF's characters and cap heights; the conversions, each
+   tested (against `fake-zotero.ts` and `fake-cloud.ts`, and the field note's fixture).
+2. **The link and its keeper, highlights only**: records, rounds, who owns what, deletions, keeping and taking over.
+3. **What is seen**: Send to reMarkable, the item's row, the banner, the line in Settings, adopting.
+4. **Ink.**
+5. **Tried on real papers** from the owner's library before it is called done: other fonts (one whose descriptor
+   gives no cap height), landscape and rotated pages, pages cropped or zoomed on the tablet.
+
+## Not decided
+
+- **Zotero to the tablet.** Zotero's annotations drawn into the PDF when sent (seen, not erasable there), the PDF
+  replaced in place with them (marks keep their places, as pages do not move; untried), or written into the
+  tablet's page files as its own highlights (both ways; the most risk, and beyond what Kuraa promises at pairing).
+  The map's *made on* is for this.
+- **Always on: a server.** A seat (0170) can hold its person's key and pairing (0206), and is one of their computers;
+  but a seat stops 15 minutes after it was last used, so a server would need a keeper per seat that runs while no one
+  is signed in, and saying at pairing that the server's operator can read the pairing (a reMarkable pairing reaches
+  the whole account). Seeing a link's state on every computer would want its record in the person's settings store
+  (0205), which reaches seats only once 0205's part 3 is built. Before that, a computer of the person's own that
+  stays on keeps links as any computer does.
+- **Text typed on a page** on the tablet: whether it can be read on a PDF, and whether Zotero takes a text
+  annotation from its API.
+- **The fallback for a font with no cap height**, and how Zotero draws a line in one: seen on one PDF only.
+- **Pages with no text** (scans): the tablet's boxes, as they are; whether to say more.
+- **EPUBs**: the tablet lays them out in pages of its own, so a place on one is not a place in Zotero's.
+- **Linked files** (an attachment Zotero keeps only on the person's computer): its web API cannot reach them; the
+  desktop app's local API could (0177).
+- **Group libraries**: only where the key may write.

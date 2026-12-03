@@ -12,7 +12,12 @@
 // as had only commits those reach: what is hidden is neither sent nor answered about. The asking device takes a pack
 // no larger than it said it has room for, checks what it reaches as git would (objectCheck.ts), and only then sets
 // its refs: those named, and none left that the other no longer has (as a fetch with --prune).
+import { randomBytes } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { Ref, RefUpdate, Repository } from '../repository.js';
 import { checkReached } from './objectCheck.js';
 
@@ -106,6 +111,7 @@ export function prefixesOf(refspec: string): { from: string; to: string } {
  */
 export async function servePack(repo: Repository, stream: Duplex, o: { hidden: string[] }): Promise<void> {
   const reader = new Reader(stream);
+  let file: string | null = null;
   try {
     const ask = (await reader.frame()) as { want?: unknown; have?: unknown };
     const want = Array.isArray(ask.want) ? ask.want.filter((w): w is string => typeof w === 'string' && /^refs\/[A-Za-z0-9._/-]*\/$/.test(w)).slice(0, MAX_WANTS) : [];
@@ -119,16 +125,61 @@ export async function servePack(repo: Repository, stream: Duplex, o: { hidden: s
       if (tips.includes(h) || (tips.length && (await repo.mergeBases(h, tips)).includes(h))) counted.push(h);
     }
     const fresh = tips.filter((t) => !counted.includes(t));
-    const pack = fresh.length ? await repo.packFor(fresh, counted) : Buffer.alloc(0);
-    stream.write(frame({ refs: Object.fromEntries(refs.map((r) => [r.name, r.oid])), size: pack.length }));
+    // The pack written to a file as it is made, then sent from it: never whole in memory, however large (a first
+    // copy of a workspace). Its size is said first, as the asking end reads it.
+    file = fresh.length ? await outgoing(repo) : null;
+    const size = file ? await repo.writePack(fresh, counted, file) : 0;
+    stream.write(frame({ refs: Object.fromEntries(refs.map((r) => [r.name, r.oid])), size }));
     // Done once sent (the asking end closes the stream once it has read it all).
-    await new Promise<void>((done) => {
-      stream.once('finish', done).once('close', done);
-      stream.end(pack);
-    });
+    if (file && size) {
+      // A device that stops reading, and holds its link open, is let go of after a while: the file is not kept for it.
+      const source = createReadStream(file);
+      let stalled: NodeJS.Timeout | undefined;
+      const going = () => {
+        clearTimeout(stalled);
+        stalled = setTimeout(() => stream.destroy(new Error('the other device stopped reading')), SEND_STALL_MS);
+      };
+      source.on('data', going);
+      going();
+      try {
+        await pipeline(source, stream);
+      } finally {
+        clearTimeout(stalled);
+      }
+    }
+    else {
+      await new Promise<void>((done) => {
+        stream.once('finish', done).once('close', done);
+        stream.end();
+      });
+    }
   } catch (e) {
-    if (!stream.destroyed) stream.end(frame({ error: (e as Error).message.slice(0, 500) }));
+    if (!stream.destroyed && !stream.writableEnded) stream.end(frame({ error: (e as Error).message.slice(0, 500) }));
+  } finally {
+    if (file) await rm(file, { force: true }).catch(() => undefined);
   }
+}
+
+/** How long a device may stop reading a pack being sent to it before its link is let go of. */
+const SEND_STALL_MS = 5 * 60_000;
+
+/** How long a pack being sent may be left by a process that stopped before taking it away. */
+const OUTGOING_KEPT_MS = 24 * 60 * 60_000;
+
+/**
+ * A file for a pack about to be sent, in the repository's own folder of them; any there from a process that stopped
+ * midway long ago taken away.
+ */
+async function outgoing(repo: Repository): Promise<string> {
+  const dir = join(await repo.gitDir(), 'kuraa', 'outgoing');
+  await mkdir(dir, { recursive: true });
+  const old = Date.now() - OUTGOING_KEPT_MS;
+  for (const f of await readdir(dir).catch(() => [])) {
+    const at = join(dir, f);
+    const when = (await stat(at).catch(() => null))?.mtimeMs ?? Infinity;
+    if (when < old) await rm(at, { force: true }).catch(() => undefined);
+  }
+  return join(dir, `${process.pid}-${randomBytes(6).toString('hex')}.pack`);
 }
 
 export interface PackFetch {

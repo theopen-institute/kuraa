@@ -267,17 +267,17 @@ export interface Repository {
    * ones not ignored; only those at `paths` (each by its name alone, a folder's
    * files under it), or matching `pattern`.
    */
-  files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string; index?: string }): Promise<string[]>;
+  files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string }): Promise<string[]>;
   /** Files that differ from HEAD, in the index or the working tree, untracked ones each. */
   status(o?: { quiet?: boolean }): Promise<Status[]>;
-  /** These paths put in the index as they are in the working tree (`index`: another index file). */
-  stage(paths: string[], o?: { index?: string }): Promise<void>;
+  /** These paths put in the index as they are in the working tree. */
+  stage(paths: string[]): Promise<void>;
   /** These paths taken out of the index, left in the working tree. */
-  unstage(paths: string[], o?: { index?: string }): Promise<void>;
+  unstage(paths: string[]): Promise<void>;
   /** Whether the index differs from HEAD at these paths. */
   staged(paths: string[]): Promise<boolean>;
-  /** The index written as a tree (`index`: another index file). */
-  indexTree(o?: { index?: string }): Promise<string>;
+  /** The index written as a tree. */
+  indexTree(): Promise<string>;
   /**
    * A tree: `base`'s (null: an empty one) with these paths as they are in the
    * working tree (as `stage` takes them), from an index of its own: the
@@ -299,9 +299,10 @@ export interface Repository {
   push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult>;
   /**
    * A pack of what the commits `want` hold that the commits `have` do not (packs.ts, 0227): objects stored as deltas
-   * against each other where smaller, never against one not in it. Each `have` must be here.
+   * against each other where smaller, never against one not in it. Each `have` must be here. Written to `file` as it
+   * is made, never whole in memory (a server sends a first copy of a large workspace so); how many bytes it has.
    */
-  packFor(want: string[], have: string[]): Promise<Buffer>;
+  writePack(want: string[], have: string[], file: string): Promise<number>;
   /** A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). */
   takePack(chunks: AsyncIterable<Uint8Array>): Promise<void>;
   /** A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole (quarantine.ts). */

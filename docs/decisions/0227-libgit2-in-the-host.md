@@ -131,20 +131,24 @@ phone's); else by git's fetch, as before. Git's way stays: for devices on an old
 
 ## Not yet
 
-- **iOS.** napi-rs's command line takes the target (`--target aarch64-apple-ios`, and `-sim`), and the
-  build goes as far as libgit2's C, which needs the iOS SDK: Xcode. On iOS, Bare loads no native module
-  from disk; native code is linked into the app ahead of time, named by `linked:` specifiers
-  (`<name>.framework/<name>`). So the build script makes each iOS target's library a framework, and
-  `--xcframework` one `es-git.xcframework` for the app to link: written, not yet run. Still to try with
-  Xcode: whether the library's Node-API names, left for the app to provide as on a Mac, link there, and
-  loading it in bare-kit. Android's targets es-git builds already.
+- **iOS: built, not yet loaded.** On iOS, Bare loads no native module from disk; native code is linked into
+  the app ahead of time, named by `linked:` specifiers (`<name>.framework/<name>`). So the build script makes
+  each iOS target's library a framework, and `--xcframework` one `es-git.xcframework` for the app to link. Built
+  with Xcode 27.2 (2026-12-03), for the device (`aarch64-apple-ios`) and the simulator (`-sim`): each a framework
+  of about 5 MB for iOS 15 and later, exporting `napi_register_module_v1`, needing only the system's libraries,
+  its Node-API names left for the app to provide (`-undefined dynamic_lookup`, as napi-build does on a Mac). What
+  it took: one iOS version for the C and the Rust alike (`IPHONEOS_DEPLOYMENT_TARGET`, else libgit2's C, built
+  for the SDK's own, wants a helper an older one lacks), `cargo build` itself (napi's command line knows no iOS
+  names to copy the library by), and XQuartz's `makedepend` kept from OpenSSL's build. Still to try: loading it
+  in bare-kit, with the iOS app (0221's step 8). Android's targets es-git builds already.
 - **Upstream.** Not offered yet; until it is, and taken, Kuraa builds its own.
 - **The default.** The git program stays the host's git on computers; libgit2 becomes it where it
   answers everything the host asks, as the steps above say: everywhere, servers too, with the git program beside
   it only for serving `/git` and housekeeping ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md)). Likewise packs: a computer fetches by them
   where told to, until they have run beside git's fetch for a while; then by default, git's kept for
   older devices and the command line.
-- **A serving device's pack is made whole in memory** (libgit2's `writeBuffer`; the git program's
+- **A serving device's pack is made whole in memory** (since written to a file as made and sent from it:
+  [0259](0259-packs-sent-as-made.md)) (libgit2's `writeBuffer`; the git program's
   streams): a first copy of a large workspace is held whole while it is sent. To come: written as it is
   made.
 - **Negotiation** is simpler than git's: a device says the tips of its refs, not every commit it has,

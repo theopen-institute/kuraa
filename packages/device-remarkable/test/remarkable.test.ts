@@ -325,6 +325,60 @@ describe('reMarkable, as a device (0181)', () => {
     expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
   });
 
+  it('reads a document’s pages as the tablet draws them (0252, step 2): each stroke, highlight and line of typed text where it is, writing nothing', async () => {
+    const me = await person();
+    const books = await me.putFolder('Books');
+    const c = await open();
+    // The owner's notebook and their field note, as their tablet left them.
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books.id);
+    cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), books.id);
+    const written = cloud.requests.length;
+    const { entries } = await c.library!.list();
+    const idOf = (name: string) => entries.find((e) => e.name === name)!.id;
+
+    // The notebook: one page of its own size, on its template; its typed text where its block is, in its styles; its
+    // two lines written by hand, each a group anchored to the text's end, its strokes from the group's origin.
+    const nb = await c.pages!.read(idOf('Notebook 3'));
+    expect(nb).toMatchObject({ name: 'Notebook 3', format: 'notebook', dpi: 229 });
+    expect(nb.pages).toHaveLength(1);
+    const page = nb.pages[0]!;
+    expect(page).toMatchObject({ pdfPage: null, size: { width: 1404, height: 1872 }, template: 'P Dots S', strokes: [], highlights: [] });
+    expect(page.text).toMatchObject({ x: -468, y: 234, width: 936 });
+    expect(page.text!.paragraphs).toEqual([
+      { style: 'heading', text: 'One item' }, { style: 'numbered', text: 'Item', number: 1 },
+      { style: 'numbered', text: 'Another', number: 2 }, { style: 'numbered', text: 'Third', number: 3 },
+    ]);
+    expect(page.groups.map((g) => [g.anchor, g.originX, g.strokes.length])).toEqual([['end', -341, 17], ['end', -341, 6]]);
+    const first = page.groups[0]!.strokes[0]!;
+    expect(first).toMatchObject({ pen: expect.any(String), colour: '#000000' });
+    expect(first.points.slice(0, 2)).toEqual([-102.2, 113.7]);
+    expect(first.points.length % 2).toBe(0);
+
+    // The field note, a PDF: its first page with the owner's highlights (each line a rectangle) and their ink, on the
+    // page itself; the page they added on the tablet, its typed text and the handwriting anchored to it, one group
+    // to the fourth paragraph's end, one to the twelfth's, three to the text's end; its second page, unmarked, blank.
+    const note = await c.pages!.read(idOf('A Field Note · 30 Nov, 13:43'));
+    expect(note.format).toBe('pdf');
+    expect(note.pages.map((p) => [p.pdfPage, p.size])).toEqual([[0, null], [null, { width: 1404, height: 1872 }], [1, null]]);
+    const [p1, added, p2] = note.pages as [typeof page, typeof page, typeof page];
+    expect(p1.highlights.map((h) => h.text)).toEqual([
+      'I never trusted the council', expect.stringMatching(/^Her neighbour put it differently/), 'mattered to him. He',
+      'described the same sequence:', 'reached the affluent streets first',
+    ]);
+    // In their colours (yellow, green), by their codes: the tablet writes each one's packed colour as black.
+    expect(p1.highlights.map((h) => h.colour)).toEqual(['#f2d300', '#f2d300', '#f2d300', '#3faa4f', '#3faa4f']);
+    expect(p1.highlights[0]!.rects).toEqual([{ x: expect.closeTo(280, 0), y: expect.closeTo(511, 0), w: expect.closeTo(391, 0), h: expect.closeTo(39, 0) }]);
+    expect(p1.strokes).toHaveLength(14);
+    expect(p1).toMatchObject({ groups: [], text: null, template: null });
+    expect(added.text!.paragraphs.map((p) => p.text)).toEqual([...Array(13).fill(''), 'Here']);
+    expect(added.groups.map((g) => g.anchor)).toEqual([{ paragraph: 3, offset: 0 }, { paragraph: 11, offset: 0 }, 'end', 'end', 'end']);
+    expect(added.strokes).toEqual([]);
+    expect(p2).toMatchObject({ strokes: [], groups: [], highlights: [], text: null });
+
+    await expect(c.pages!.read('nothing')).rejects.toThrow(/no longer in your reMarkable’s library/);
+    expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
+  });
+
   it('tries a listing again where the cloud never answers, and says so in words when it never does', async () => {
     const c = await open();
     cloud.stall = 1;

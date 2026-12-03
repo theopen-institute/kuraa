@@ -36,7 +36,7 @@ const FILLED = {
   zlib: { crc32: 'f.crc32', createBrotliDecompress: "f.notUnderBare('zlib.createBrotliDecompress')" },
   // (A random integer and HKDF, the host makes itself: its one crypto interface, 0321.)
   crypto: { createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
-  child_process: { execFile: 'f.execFile', execFileSync: 'f.execFileSync' },
+  // (Starting a program: the host's own module says none starts under Bare, 0321.)
   module: { register: "f.notUnderBare('module.register')" },
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
 };

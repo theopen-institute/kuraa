@@ -64,6 +64,7 @@ import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withCom
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
+import { programsHere } from './programs.js';
 import { YouKeeper } from './youStore.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
@@ -648,7 +649,8 @@ export class Hub {
         // The owner's own features: only while the hub listens on this computer alone (0047).
         // A server has no identity to manage (0099).
         managePerson: this.owner && !this.o.server,
-        opensFiles: this.owner && !this.o.server,
+        // Opened in their apps only where a program starts (0321: not a phone's, whose page downloads them).
+        opensFiles: this.owner && !this.o.server && programsHere(),
         manageOnline: this.owner,
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),

@@ -239,7 +239,8 @@ servers keep the git program. CI runs the host's integration tests with each.
 
 ### Step 4 · The host's Node-only edges, named
 
-Begun: [0321](0321-the-hosts-node-only-edges-named.md), the crypto through one interface.
+Done: [0321](0321-the-hosts-node-only-edges-named.md): the crypto through one interface, starting programs through one
+module, and the rest as step 0 found it.
 
 Only what step 0 finds Bare lacks, each behind a small interface with the Node version as its first:
 

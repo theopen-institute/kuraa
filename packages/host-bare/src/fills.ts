@@ -1,8 +1,7 @@
 // What Bare's modules (through bare-node-runtime's map) lack of Node's that the host, or what it bundles, uses: put in
 // for Node's own names by the build (build.mjs), only where Bare's module has none (0265). Each is a small part of
-// Node, made from what Bare has; what a phone cannot do (start a program) said as Node says a program is not there.
-import { EventEmitter } from 'node:events';
-
+// Node, made from what Bare has. (Starting a program, which a phone cannot, the host asks through its own module, which
+// says so: 0321.)
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -19,33 +18,6 @@ export function crc32(data: Uint8Array | string, value = 0): number {
   let c = ~value >>> 0;
   for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]!) & 0xff]! ^ (c >>> 8);
   return ~c >>> 0;
-}
-
-/** The error Node gives where a program is not there: what a phone says of every program (it starts none). */
-function noProgram(file: string): NodeJS.ErrnoException {
-  const e: NodeJS.ErrnoException = new Error(`spawn ${file} ENOENT: no program starts here (Kuraa under Bare)`);
-  e.code = 'ENOENT';
-  e.syscall = `spawn ${file}`;
-  e.path = file;
-  return e;
-}
-
-/** child_process.execFile: its callback told, as for a program that is not there; a process that has ended at once. */
-export function execFile(file: string, ...rest: unknown[]): EventEmitter {
-  const done = rest.find((r): r is (e: Error, out: string, err: string) => void => typeof r === 'function');
-  const child = new EventEmitter();
-  queueMicrotask(() => {
-    const e = noProgram(file);
-    done?.(e, '', '');
-    // Node's execFile listens for its child's error itself: never an uncaught one, only to whoever else listens.
-    if (child.listenerCount('error')) child.emit('error', e);
-  });
-  return child;
-}
-
-/** child_process.execFileSync: thrown, as for a program that is not there. */
-export function execFileSync(file: string): never {
-  throw noProgram(file);
 }
 
 /** What is not in Kuraa under Bare at all: said where it is asked for, not where the host starts. */

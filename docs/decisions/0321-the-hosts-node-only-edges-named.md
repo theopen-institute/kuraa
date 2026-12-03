@@ -6,8 +6,8 @@ handful of fills, put in by the phone's build for Node's names where Bare's modu
 first step 4, not its end*. This is the rest: what the host asks of a runtime that one has and another may not, asked
 in one place each.
 
-**Status: building.** The owner (2026-12-03), after step 6: *"Finish 6, then do 4."* Part 1, the crypto, built; part 2,
-starting programs, next.
+**Status: building.** The owner (2026-12-03), after step 6: *"Finish 6, then do 4."* Both parts built: the crypto, and
+starting programs. With them step 4 is done.
 
 ## 1 · Crypto through one interface
 
@@ -37,7 +37,29 @@ own, and the bundle's map serves them under Bare as before.
 
 ## 2 · Starting programs through one module
 
-Next.
+`packages/host/src/programs.ts`, and nothing else of the host's, starts a program (a lint rule says so: no
+`node:child_process` but there). The host starts few: git, where a git program is chosen beside libgit2 (0248, 0288);
+the system's opener, for a file opened in its own app (0301); macOS's `xattr`, to tell which cloud service keeps a
+folder. (`du` and `tar`, which 0221 listed, the host no longer starts; Podman is a component's, below.) What the module
+gives:
+
+- **`runProgram`, `runProgramSync`:** a program run to its end, no shell between, and what it wrote; failed as Node
+  fails one (its exit status; ENOENT where it is not there).
+- **`startProgram`:** one started to keep running and be talked to (git's object reader, `upload-pack`,
+  `http-backend`).
+- **`programsHere`:** whether programs start on this device at all: everywhere but under Bare. iOS lets an app start no
+  other program, and Android's host is to run as the phone's does (0221).
+
+**Where none starts, each is refused at once, as *not on this device*,** coded as Node codes a program that is not
+there (ENOENT), so that what asks does what it already does where one is missing: git's version is *unknown* and
+libgit2 does the work alone (as on a Mac with no developer tools, 0288), no cloud service is told. Where a whole thing
+is a program's, it is asked first: a hub opens files in their apps only where programs start, so a phone's page no
+longer offers to open a file in its app (which failed there) and downloads it instead, to the share sheet (0300).
+
+Under Bare, the phone's build no longer fills `execFile` and `execFileSync` for Node's names (0265): only the host's
+three modules asked for them, and now ask through this one, which starts nothing there. Components keep their own
+`node:child_process` (Podman, espeak, a server's own updates): none runs on a phone, and offering them this module is
+for when one would.
 
 ## What else step 4 named
 
@@ -54,3 +76,7 @@ SHA-512, with a salt and without, at lengths that are and are not a digest's; ra
 one drawn; secrets compared; each cipher opening only what it sealed (another key, nonce or associated data, a byte
 changed, too short: null), and sealing as Node's cipher does, so what is already sealed opens. Pairing's, the words',
 and shared credentials' tests, as they were.
+
+`packages/host/test/programs.test.ts`: a program run, its output and its exit status, one not there, one past its time;
+run and waited for, its output kept or not; started and talked to; and with a `Bare` global, each refused at once as
+not on this device. That Bare has that global, asked of Bare itself.

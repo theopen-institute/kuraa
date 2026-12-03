@@ -80,6 +80,9 @@ async function disconnect(id: string, label: string) {
   await act(id, 'disconnect', () => props.api.disconnectReferences(id));
 }
 
+/** The libraries switched on that the key may change: what may be written back to them is asked apart. */
+const writable = (ls: YourReferenceLibrary[]) => ls.filter((l) => l.on && l.write);
+
 /** What is said of a library beside its switch: what the key may do there, and this computer's copy of it. */
 function state(l: YourReferenceLibrary): string {
   if (!l.read) return S.references.cannotRead;
@@ -146,8 +149,22 @@ function state(l: YourReferenceLibrary): string {
               <span class="device-who">{{ l.name }}</span>
             </label>
             <span class="device-state">{{ state(l) }}</span>
-            <!-- Writing to the library from Kuraa's own views: only where the person says (0191). -->
-            <label v-if="l.on && l.write && l.notes" class="pref-check references-edits">
+            <ErrorBanner v-if="l.on && l.copy?.problem" :error="l.copy.problem" inline />
+          </li>
+        </ul>
+        <p v-if="s.account.libraries.some((l) => l.on)">
+          <button type="button" :disabled="!!busy" data-testid="references-update" @click="act(s.id, 'update', () => api.updateReferences(s.id))">{{ busy === 'update' ? S.references.updating : S.references.update }}</button>
+        </p>
+        <p class="muted components-note">{{ S.references.librariesAbout }}</p>
+
+        <!-- Writing to its libraries from Kuraa's own views: only where the person says (0191, 0251). A section of its
+             own, apart from the switches above: those say what is searched, these what is written back. -->
+        <template v-if="writable(s.account.libraries).length">
+          <h4>{{ S.references.writes(s.label) }}</h4>
+          <div v-for="l in writable(s.account.libraries)" :key="l.id" class="references-writes" :data-testid="`references-writes:${l.id}`">
+            <p class="device-who">{{ l.name }}</p>
+            <!-- Its notes edited from the Library view (0191). -->
+            <label v-if="l.notes" class="pref-check references-edits">
               <input
                 type="checkbox"
                 :checked="!!l.edits"
@@ -158,7 +175,7 @@ function state(l: YourReferenceLibrary): string {
               <span>{{ S.references.edits(s.label) }}</span>
             </label>
             <!-- What is marked on its PDFs on the person's devices written to it as annotations (0251): only where they say. -->
-            <label v-if="l.on && l.write" class="pref-check references-edits">
+            <label class="pref-check references-edits">
               <input
                 type="checkbox"
                 :checked="!!l.marks"
@@ -168,16 +185,16 @@ function state(l: YourReferenceLibrary): string {
               >
               <span>{{ S.references.marks(s.label) }}</span>
             </label>
-            <ErrorBanner v-if="l.on && l.copy?.problem" :error="l.copy.problem" inline />
-          </li>
-        </ul>
-        <p v-if="s.account.libraries.some((l) => l.on)">
-          <button type="button" :disabled="!!busy" data-testid="references-update" @click="act(s.id, 'update', () => api.updateReferences(s.id))">{{ busy === 'update' ? S.references.updating : S.references.update }}</button>
-        </p>
-        <p class="muted components-note">{{ S.references.librariesAbout }}</p>
+          </div>
+        </template>
       </template>
     </template>
     <p v-else class="muted components-note">{{ S.references.notHere }}</p>
     <ErrorBanner v-if="error?.id === s.id" :error="error.error" inline />
   </section>
 </template>
+
+<style scoped>
+.references-writes { display: grid; gap: var(--sp-4); margin-bottom: var(--sp-8); font-size: var(--fs-13); }
+.references-writes > p { margin: 0; font-weight: 600; }
+</style>

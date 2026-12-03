@@ -738,4 +738,9 @@ revealFolderOf(selected.value);
 .tree [draggable='true'] { cursor: grab; }
 /* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
 .tree-conflict { margin-left: 4px; color: var(--warn); font-size: var(--fs-11); cursor: pointer; text-decoration: underline dotted; }
-.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }</style>
+.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }/* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
+@media (pointer: coarse) {
+  .tree-row, .tree-dir-row { min-height: 44px; align-items: center; }
+  .tree-fold { align-self: stretch; justify-content: center; min-width: 32px; }
+}
+</style>

@@ -3,7 +3,7 @@
 // holder's proof by the link's own key). Every device reads and signs a link alike: nothing here changes what a link
 // says, or how. Which links a device made, revoked or used, and letting someone in by one, are Identity's
 // (identity.ts).
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { linkProofMessage, type JoinRole } from './policy.js';
 import type { Member } from './config.js';
@@ -90,7 +90,7 @@ function decodeGrant(s: string | undefined): LinkGrant | undefined {
 }
 
 /** The hash of a workspace's secret, as a link carries it (0121). */
-export const secretHashOf = (secret: string) => createHash('sha256').update(`kuraa-secret\0${secret}`).digest('hex');
+export const secretHashOf = (secret: string) => hashing('sha256').update(`kuraa-secret\0${secret}`).digest('hex');
 
 /** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
 export function withoutSecret(code: string): string {

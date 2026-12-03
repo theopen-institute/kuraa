@@ -23,7 +23,7 @@ import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type Doc
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, STORE_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop, versionText,
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
-  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person,
+  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
@@ -103,6 +103,33 @@ export interface FeaturePort {
   edit(path: string, change: (text: string | null) => string | null, o: { message: string; by: Person | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
   /** One of the core's services (0196 §5) by its name: the service, null where it has none here now, undefined where the core has none of that name. */
   coreService(name: string): object | null | undefined;
+  /** A component's shelf of the device's data (0319), holding at most `maxBytes` of each device's. */
+  deviceShelf(id: string, maxBytes: number): DeviceDataShelf;
+}
+
+/** A shelf whose listeners a feature added are stopped as it closes, whether it stops them or not. */
+function trackedShelf(shelf: DeviceDataShelf, stops: (() => void)[]): DeviceDataShelf {
+  const tracked = <A extends unknown[]>(add: (...a: A) => () => void) => (...a: A) => {
+    const stop = add(...a);
+    stops.push(stop);
+    return stop;
+  };
+  return {
+    id: shelf.id,
+    publish: (files) => shelf.publish(files),
+    mine: () => shelf.mine(),
+    others: () => shelf.others(),
+    read: (oids) => shelf.read(oids),
+    members: () => shelf.members(),
+    send: (message, path) => shelf.send(message, path),
+    sendTo: (device, message) => shelf.sendTo(device, message),
+    onOpened: tracked((fn: (device: string, path: string) => void) => shelf.onOpened(fn)),
+    onTaken: tracked((fn: (d: PublishedData) => void) => shelf.onTaken(fn)),
+    onGone: tracked((fn: (key: string) => void) => shelf.onGone(fn)),
+    onReady: tracked((fn: () => void) => shelf.onReady(fn)),
+    onMessage: tracked((fn: (from: string, m: DataMessage) => void) => shelf.onMessage(fn)),
+    onDisconnected: tracked((fn: (key: string) => void) => shelf.onDisconnected(fn)),
+  };
 }
 
 /** A file's name against a name a feature writes, where `*` is any characters but `/` (0090). */
@@ -131,6 +158,7 @@ const requiresIs = { error: ": what it requires is a list of other features' ids
 const formatIs = { error: ': what it writes that an older version would misread (workspaceFormat) is a list of names, each its id, `:`, and lowercase words joined by `-`.' };
 const usesIs = { error: ': the services it uses are a list of names (lowercase words joined by dots or dashes: references, library.cite).' };
 const servicesAre = { error: ': the services it provides are objects, each by a name under its own id (library.cite).' };
+const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 export const FeatureShape = z.looseObject({
   apiVersion: z.number(notFeature).refine((v) => v === FEATURE_API_VERSION, {
     error: (iss) => ` was written for version ${String(iss.input)} of the feature API; this host speaks version ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}.`,
@@ -154,6 +182,7 @@ export const FeatureShape = z.looseObject({
   uses: z.array(z.string(usesIs).regex(SERVICE_NAME, usesIs), usesIs).optional(),
   person: fn(': its part for the person (person) is a function of their context.').optional(),
   services: z.record(z.string(servicesAre).regex(SERVICE_NAME, servicesAre), z.custom<object>((v) => !!v && typeof v === 'object', servicesAre), servicesAre).optional(),
+  deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
   // A service it provides is named under its own id (0196 §5), as its extension points are.
   if (Object.keys(f.services ?? {}).some((n) => !n.startsWith(`${f.id}.`))) ctx.addIssue({ code: 'custom', message: servicesAre.error });
@@ -269,6 +298,8 @@ interface OpenFeature {
   bus: HookBus;
   ctx: FeatureContext | null;
   made: Map<(ctx: never) => unknown, unknown>;
+  /** How to stop what it listens to beyond its bus (its device data's), as it closes. */
+  stops: (() => void)[];
 }
 
 /** A link as the banner is given it (0191): where it is shown (0236), named with the feature whose page that is. */
@@ -810,9 +841,9 @@ export class HostFeatures {
   // Opening features for the workspace
 
   private openFeature(f: HostFeature): void {
-    const entry: OpenFeature = { session: {} as FeatureSession, bus: new HookBus(), ctx: null, made: new Map() };
+    const entry: OpenFeature = { session: {} as FeatureSession, bus: new HookBus(), ctx: null, made: new Map(), stops: [] };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
-    const ctx = this.contextFor(f, () => entry.bus);
+    const ctx = this.contextFor(f, () => entry.bus, entry.stops);
     entry.ctx = ctx;
     this.open.set(f.id, entry);
     try {
@@ -836,6 +867,7 @@ export class HostFeatures {
     this.port.log(`${id}: could not open (${e instanceof Error ? e.message : String(e)})`);
     if (this.open.get(id) !== entry) return;
     entry.bus = new HookBus();
+    for (const stop of entry.stops.splice(0)) stop();
     entry.session = {};
     this.contributionListeners.delete(id);
   }
@@ -861,6 +893,7 @@ export class HostFeatures {
         this.port.log(`${id}: did not close cleanly (${(e as Error).message})`);
       } finally {
         clearTimeout(timer);
+        for (const stop of o.stops.splice(0)) stop();
         this.closing.delete(id);
       }
     })();
@@ -868,7 +901,7 @@ export class HostFeatures {
     return closed;
   }
 
-  private contextFor(f: HostFeature, busOf: () => HookBus): FeatureContext {
+  private contextFor(f: HostFeature, busOf: () => HookBus, stops: (() => void)[] = []): FeatureContext {
     // Its own: this host's person's own files beside documents, and the files it declares.
     // Its own: called with a path as featurePath gives it, checked as the host will write it.
     const own = (path: string) => {
@@ -979,6 +1012,7 @@ export class HostFeatures {
       history: this.port.history,
       edited: () => this.port.edited(),
       store: featureStore(f.id, () => this.port.gitDir()),
+      deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
       convert: (name, bytes, o) => this.port.convert(name, bytes, o),
       // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
       create: (files, o) => this.port.create(files, { message: o.message, by: o.by ?? null }),

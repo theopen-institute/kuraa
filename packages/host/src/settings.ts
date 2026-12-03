@@ -9,7 +9,7 @@
 // rights: --component, --allow-unsandboxed and --podman. Those stay flags.
 import type { ComponentInfo } from './component-packages.js';
 import { existsSync, readFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { mkdir, open, readdir, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa/run-kit';

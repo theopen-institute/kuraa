@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { hashing, randomBytes, sameSecret } from './crypto.js';
 import { constants, existsSync, lstatSync, statSync } from 'node:fs';
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -135,8 +135,8 @@ export function tokenOf(req: IncomingMessage, o: { git?: boolean } = {}): string
 /** Whether a token given matches, in time that does not depend on where they differ. Nothing matches an empty one. */
 export function sameToken(given: string | null | undefined, token: string): boolean {
   if (typeof given !== 'string' || !token) return false;
-  const digest = (s: string) => createHash('sha256').update(s).digest();
-  return timingSafeEqual(digest(given), digest(token));
+  const digest = (s: string) => hashing('sha256').update(s).digest();
+  return sameSecret(digest(given), digest(token));
 }
 
 /** Whether something is at a path, a link (even one pointing nowhere) included. */

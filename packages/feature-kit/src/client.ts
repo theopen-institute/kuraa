@@ -968,6 +968,44 @@ export interface CodeService {
   session(): CodeSession | null;
   /** Be told when the open document's session is another (a document opened, closed). Returns how to stop. */
   onSession(fn: () => void): () => void;
+  /**
+   * Say what is shown with each code chunk's output and run controls (0320): asked as each chunk is drawn, the first
+   * advisor's answer taken. Returns how to stop. @since 4.2
+   */
+  adviseChunks(advise: (chunk: CodeChunkState) => ChunkAdvice | null): () => void;
+}
+
+/** A chunk as advice is asked of it (CodeService.adviseChunks): which it is, as runs name chunks. @since 4.2 */
+export interface CodeChunkKey {
+  label: string | null;
+  /** Its place among the document's runnable chunks. */
+  index: number;
+  /** The hash of its code as it now reads. */
+  codeHash: string;
+}
+
+/** A step a session ran: which version of which chunk, and whether in full. @since 4.2 */
+export interface CodeStep extends CodeChunkKey {
+  complete: boolean;
+}
+
+/** A code chunk as it stands, for advice (CodeService.adviseChunks). @since 4.2 */
+export interface CodeChunkState {
+  chunk: CodeChunkKey & { engine: string };
+  /** The chunks above it that its engine runs, in document order, as they now read. */
+  above: CodeChunkKey[];
+  /** What its session had run before its output shown was made, or null (no output, or one from before this was kept). */
+  outputAfter: CodeStep[] | null;
+  /** What its engine's session here will have run once the runs queued are done; null where that is not known here. */
+  session: CodeStep[] | null;
+}
+
+/** What is shown with a chunk (CodeService.adviseChunks). @since 4.2 */
+export interface ChunkAdvice {
+  /** A few words beside its output, saying it may be out of date (`text`), and more as its title. */
+  marker?: { text: string; title: string } | null;
+  /** Offered beside Run: the chunks above to run first (`above`'s, by index, in order), the button's label and title. */
+  runFirst?: { label: string; title: string; chunks: number[] } | null;
 }
 
 export interface CodeSession {

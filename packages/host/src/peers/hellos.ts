@@ -10,7 +10,7 @@ import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
 import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
-import { outputRefs } from './outputs.js';
+import { dataRefs } from './deviceData.js';
 import { hasGitProgram } from '../repositoryLibgit.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
@@ -48,11 +48,11 @@ export class Hellos {
 
   /**
    * A hello for a device. `same`: what is the same in every device's (branches,
-   * spaces listed, outputs, the records' hash), read once for all of them (0099:
+   * spaces listed, device data, the records' hash), read once for all of them (0099:
    * three git processes a device, a device each, on every change, made a server
    * of many members spend its time on hellos).
    */
-  async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; outputs: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+  async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
     const shown = await this.linkToShow();
     const paired = link.accepted || (await this.ctx.identity.members()).some((m) => m.key === link.key);
     // Who it is, only to a device paired with or that has shown it knows the secret (0136): anyone who knows this
@@ -84,7 +84,7 @@ export class Hellos {
       ...(paired && !hasGitProgram(this.ctx.git()) ? { servesGit: false } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
-      ...(paired ? { outputs: same?.outputs ?? (await outputRefs(this.ctx.git())) } : {}),
+      ...(paired ? { data: same?.data ?? (await dataRefs(this.ctx.git())) } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in
       // its settings, where it takes TCP (a server), and its DHT node to start from.

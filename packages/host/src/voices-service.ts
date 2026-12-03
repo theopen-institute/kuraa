@@ -3,7 +3,7 @@
 // reference library's is (`voices/<id>.json`), never in a workspace; a voice that sends the text away is used for a
 // workspace only once the person has said yes there (`voices/consent/`, by the workspace's first commit). What a
 // voice said is kept by the reader (read aloud's, since 0298), not here: each passage asked for is said.
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { RendererDownload, VoiceSource, VoiceSourceState, VoicesService } from '@kuraa/run-kit';
@@ -22,7 +22,7 @@ export class Consents {
   constructor(private readonly dir: string, private readonly workspace: () => Promise<string>) {}
 
   private async file(): Promise<string> {
-    return join(this.dir, 'consent', `${createHash('sha256').update(await this.workspace()).digest('hex').slice(0, 24)}.json`);
+    return join(this.dir, 'consent', `${hashing('sha256').update(await this.workspace()).digest('hex').slice(0, 24)}.json`);
   }
 
   async given(): Promise<Set<string>> {

@@ -6,7 +6,7 @@
 // document's own history, and, for a document in a space, the workspace's own files as they are now (everyone who
 // reads the space reads those): never another space. A publication whose file is no longer in the space it names, or
 // not a document this renders, is not served.
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa/kernel';
@@ -73,7 +73,7 @@ function render(host: Host, pub: Publication, path: string, text: Buffer, dir: s
 
 async function renderOnce(host: Host, pub: Publication, path: string, text: Buffer, dir: string): Promise<Buffer | null> {
   const renderer = host.runner.standaloneFor(path)!;
-  const work = join(dir, `render-${createHash('sha1').update(pub.version).digest('hex').slice(0, 12)}`);
+  const work = join(dir, `render-${hashing('sha1').update(pub.version).digest('hex').slice(0, 12)}`);
   await rm(work, { recursive: true, force: true });
   // The document alone in a folder standing for the workspace; what it refers to is read as the snapshot has it.
   const root = join(work, 'workspace');

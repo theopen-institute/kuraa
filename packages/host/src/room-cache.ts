@@ -1,6 +1,6 @@
 // The room cache (in git's folder: kuraa/rooms): what the host keeps of its rooms for when it next starts. Edits not yet
 // written to a file (Unsaved), and notes that a room's file was written and not yet committed (markWritten, 0136).
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DocumentType } from '@kuraa/kernel';
@@ -45,12 +45,12 @@ export class RoomCache {
 
   /** Where a file's edits not yet written are kept while the host is stopped (Unsaved). */
   private unsavedFile(key: string): string {
-    return join(this.dir(), createHash('sha1').update(key).digest('hex') + '.json');
+    return join(this.dir(), hashing('sha1').update(key).digest('hex') + '.json');
   }
 
   /** Where it is noted that a room's file was written and is not yet committed (markWritten). */
   private writtenFile(key: string): string {
-    return join(this.dir(), createHash('sha1').update(key).digest('hex') + WRITTEN_MARK);
+    return join(this.dir(), hashing('sha1').update(key).digest('hex') + WRITTEN_MARK);
   }
 
   /**

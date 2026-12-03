@@ -2,7 +2,7 @@
 // key each device signs with and the person each key is, the devices in and out under a policy, and the records about
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import type { MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
@@ -10,7 +10,7 @@ import { add, latestBy, latestEach } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
 export function recordsKey(list: MemberRecord[]): string {
-  const h = createHash('sha256');
+  const h = hashing('sha256');
   for (const r of list) h.update(r.sig);
   return `${list.length}:${h.digest('hex')}`;
 }

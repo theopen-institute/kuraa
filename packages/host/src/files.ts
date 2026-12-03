@@ -1,6 +1,6 @@
 // Files and names that work on every computer a workspace goes to, Windows too.
 import { isUtf8 } from 'node:buffer';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
 import { lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';

@@ -1,10 +1,12 @@
 // Running code's client half (0092): the open document's code session in its ⋯
 // menu (how it stands, Run all, Interrupt, Restart, Packages…), the Packages
-// dialog, and a way to it in Settings › Components, in its row. All through the host's code
+// dialog, a way to it in Settings › Components, in its row, and what is said
+// beside a chunk whose output or session misses the code above (0320, behind.ts). All through the host's code
 // service (CodeService), the session the core follows for the open document.
 import { createApp } from 'vue';
 import { defineClientFeature, type CodeSession, type FeatureClientContext, type FeatureMenuEntry } from '@kuraa/feature-kit/client';
 import PackagesPanel from './PackagesPanel.vue';
+import { adviseChunk } from './behind.js';
 import { S } from './strings.js';
 
 const swallow = (p: Promise<unknown>) => void p.catch(() => undefined);
@@ -89,6 +91,8 @@ export const codeClient = defineClientFeature({
     return lines;
   },
   settings: { workspace: { label: S.settings.label, inline: true, mount: mountSettings } },
+  // Whether a chunk's output, or running it now, misses the code above as it reads (0320): said beside it.
+  activate: (ctx) => ctx.host.code.adviseChunks(adviseChunk),
 });
 
 export const clients = { code: codeClient };

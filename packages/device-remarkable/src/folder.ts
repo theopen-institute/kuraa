@@ -46,6 +46,36 @@ export type Cloud = Pick<Remarkable, 'listRefs' | 'getMetadata' | 'getContent' |
  */
 export type PageWriter = Pick<Remarkable, 'putRmPages' | 'updateDocument'> & { raw: Pick<Remarkable['raw'], 'getEntries' | 'getHash'> };
 
+/** A page as a document's `.content` lists it: its id, the PDF's page it shows (none for a page added on the tablet). */
+export interface ContentPage { id: string; redir?: { value: number }; template?: { value: string }; deleted?: { value: number } }
+
+/** A document's `.content`, as far as its pages go: either layout. */
+export interface PagedContent {
+  fileType?: unknown;
+  /** The tablet's own layout (`formatVersion` 2): each page with its PDF page, template, and whether deleted. */
+  cPages?: { pages?: ContentPage[]; uuids?: { first: string; second: number }[] } & Record<string, unknown>;
+  /** The older layout (`formatVersion` 1), as a PDF sent by rmapi-js has it until the tablet writes its `.content` again: page ids in order… */
+  pages?: unknown;
+  /** …and the PDF's page each shows, −1 for a page added on the tablet. */
+  redirectionPageMap?: unknown;
+}
+
+/**
+ * A document's pages in order, deleted ones left out, from either layout of its `.content`. In the older one a PDF's
+ * pages are its own in order where it gives no map; a notebook's pages show none.
+ */
+export function pagesOf(content: PagedContent): ContentPage[] {
+  if (content.cPages?.pages) return content.cPages.pages.filter((p) => !p.deleted?.value);
+  if (!Array.isArray(content.pages)) return [];
+  const map = Array.isArray(content.redirectionPageMap) ? content.redirectionPageMap : null;
+  const document = content.fileType === 'pdf' || content.fileType === 'epub';
+  return content.pages.flatMap((id, i): ContentPage[] => {
+    if (typeof id !== 'string') return [];
+    const to = map ? map[i] : document ? i : undefined;
+    return [{ id, ...(typeof to === 'number' && to >= 0 ? { redir: { value: to } } : {}) }];
+  });
+}
+
 /** How many copies of a page, as it was before Kuraa wrote to it, are kept on this computer. */
 const KEPT_BEFORE = 5;
 
@@ -259,11 +289,10 @@ export class KuraaFolder {
   async marks(item: SentItem, textOf?: (read: () => Promise<Uint8Array>) => Promise<PdfPage[] | null>): Promise<MarkedPage[]> {
     const doc = await this.reachable(item);
     const ref = { id: doc.id, hash: doc.version };
-    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as { cPages?: { pages?: { id: string; redir?: { value: number }; deleted?: { value: number } }[] } };
+    const content = await this.read(`with ${doc.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     const pages = await within(this.limits.callMs, `with the pages of ${doc.name}`, this.cloud.getRmPages(ref));
     const out: MarkedPage[] = [];
-    for (const p of content.cPages?.pages ?? []) {
-      if (p.deleted?.value) continue;
+    for (const p of pagesOf(content)) {
       const page = pages.get(p.id);
       if (!page || page.version !== 6) continue;
       const fragments: { id: string; text: string; colour: string; start?: number; length: number; rects: Rect[] }[] = [];
@@ -327,15 +356,15 @@ export class KuraaFolder {
     const e = items.find((x) => x.id === item.id && !x.folder);
     if (!e || !alive(items)(e)) throw new Error(`${item.name} is no longer in your reMarkable’s library.`);
     const ref = { id: e.id, hash: e.hash };
-    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    const content = await this.read(`with ${e.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     if (content.fileType === 'pdf' || content.fileType === 'epub') throw new Error(`${item.name} is not a notebook.`);
     return this.scenes(ref, e.name, content);
   }
 
   /** A notebook's pages in order, each its page file's scene (null for a page with none). */
-  private async scenes(ref: { id: string; hash: string }, name: string, content: { cPages?: { pages?: { id: string; deleted?: { value: number } }[] } }): Promise<(RmScene | null)[]> {
+  private async scenes(ref: { id: string; hash: string }, name: string, content: PagedContent): Promise<(RmScene | null)[]> {
     const pages = await within(this.limits.callMs, `with the pages of ${name}`, this.cloud.getRmPages(ref));
-    return (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+    return pagesOf(content).map((p) => {
       const page = pages.get(p.id);
       return page && page.version === 6 ? page : null;
     });
@@ -360,7 +389,7 @@ export class KuraaFolder {
     const item = items.find((x) => x.id === id && !x.folder);
     if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
     const ref = { id: item.id, hash: item.hash };
-    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as { fileType?: unknown; cPages?: { pages?: { id: string; deleted?: { value: number } }[] } };
+    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     if (content.fileType === 'pdf') return { name: item.name, format: 'pdf', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getPdf(ref)) };
     if (content.fileType === 'epub') return { name: item.name, format: 'epub', bytes: await within(this.limits.callMs, `with ${item.name}`, this.cloud.getEpub(ref)) };
     return { name: item.name, format: 'notebook', pages: notebookBlocks(await this.scenes(ref, item.name, content)) };
@@ -375,13 +404,10 @@ export class KuraaFolder {
     const item = items.find((x) => x.id === id && !x.folder);
     if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
     const ref = { id: item.id, hash: item.hash };
-    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as {
-      fileType?: unknown;
-      cPages?: { pages?: { id: string; redir?: { value: number }; template?: { value: string }; deleted?: { value: number } }[] };
-    };
+    const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
     const format = content.fileType === 'pdf' || content.fileType === 'epub' ? content.fileType : 'notebook';
     const files = await within(this.limits.callMs, `with the pages of ${item.name}`, this.cloud.getRmPages(ref));
-    const pages = (content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => {
+    const pages = pagesOf(content).map((p) => {
       const info = { id: p.id, pdfPage: format !== 'notebook' && typeof p.redir?.value === 'number' ? p.redir.value : null, template: p.template?.value || null };
       const scene = files.get(p.id);
       return scene && scene.version === 6 ? drawnPage(scene, info) : blankPage(info);
@@ -401,10 +427,10 @@ export class KuraaFolder {
       const item = items.find((x) => x.id === id && !x.folder);
       if (!item || !alive(items)(item)) throw new Error('That document is no longer in your reMarkable’s library.');
       let ref: ItemRef = { id: item.id, hash: item.hash };
-      const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as {
-        cPages?: { pages?: { id: string; deleted?: { value: number } }[]; uuids?: { first: string; second: number }[] } & Record<string, unknown>;
-      };
-      const pages = new Set((content.cPages?.pages ?? []).filter((p) => !p.deleted?.value).map((p) => p.id));
+      const content = await this.read(`with ${item.name}`, () => this.cloud.getContent(ref)) as PagedContent;
+      // The older layout names no authors: Kuraa would have to rewrite its page list to be one. Read, not written.
+      if (!content.cPages && Array.isArray(content.pages)) throw new Error('This document’s pages are in an older layout Kuraa does not write yet.');
+      const pages = new Set(pagesOf(content).map((p) => p.id));
       const byPage = new Map<string, PageEdit[]>();
       for (const e of edits) {
         if (!pages.has(e.page)) throw new Error('That page is no longer in the document on your reMarkable.');

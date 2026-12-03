@@ -1,0 +1,87 @@
+// Kuraa's host in the iOS app (0221's step 8, 0275): the hub, as the desktop app runs it, its folders in the app's own,
+// the page served on loopback. Once it serves, where it is and its access code go to the app over Bare's channel to it
+// (Bare.IPC), which shows the page; and on a line of their own, for a run outside an app. Its settings, from the app
+// as NAME=value arguments (the build's entry puts them in the environment):
+//   KURAA_APP_DIR      the app's own folder, kept from its person (iOS: Application Support): the list of workspaces,
+//                      settings, your identity and keys, what the DHT and relays need
+//   KURAA_WORKSPACES_DIR  where workspaces are made and joined (iOS: Documents, which the Files app shows)
+//   KURAA_WEB_DIR      the page (apps/web's build), as the app carries it
+//   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
+//   KURAA_HOST_TOKEN   its access code (tests); else one of its own each time it starts
+//   KURAA_HOST_TIMINGS JSON: how soon its workspaces write and commit (HostTimings), for tests
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { standardFeatures } from '@kuraa/features';
+import { standardLanguages } from '@kuraa/language-en';
+import { lastResort, personFile, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { followMoved } from './folders.js';
+
+const env = process.env;
+
+/** The app's side of Bare's channel, in an app (bare-kit's worklet); none in a process of Bare's own. */
+const ipc = (globalThis as { Bare?: { IPC?: { write(data: Uint8Array): void } } }).Bare?.IPC;
+
+async function main(): Promise<void> {
+  const app = env.KURAA_APP_DIR;
+  if (!app) throw new Error('KURAA_APP_DIR, the app’s own folder, is not set');
+  mkdirSync(app, { recursive: true });
+  // Your identity and its keys, and what the DHT and relays keep, in the app's folder (person.ts, dht.ts and relay.ts
+  // read these): a phone's own, as a computer's are in ~/.kuraa, never among the workspaces the Files app shows.
+  env.KURAA_PERSON ??= join(app, 'person.json');
+  env.KURAA_DHT_NODES ??= join(app, 'dht-nodes.json');
+  env.KURAA_RELAY_KEY ??= join(app, 'relay.json');
+  // What it says, to its log in the app's folder too: an app's worklet has no console anyone sees.
+  const logFile = join(app, 'host.log');
+  const say = (m: string) => {
+    console.log(`[kuraa] ${m}`);
+    try {
+      appendFileSync(logFile, `${new Date().toISOString()} ${m}\n`);
+    } catch {
+      // Its log is no reason to stop.
+    }
+  };
+  const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
+  say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
+  const registry = join(app, 'host-workspaces.json');
+  followMoved(registry, join(app, 'folders.json'), { app, root }, say);
+  const settings = new SettingsStore(join(app, 'settings.json'), {
+    ...(env.KURAA_BOOTSTRAP ? { bootstrap: env.KURAA_BOOTSTRAP.split(',') } : {}),
+  });
+  const hub = await startHub({
+    registry,
+    defaultRoot: root,
+    settings,
+    host: '127.0.0.1',
+    port: Number(env.KURAA_HOST_PORT ?? 0),
+    // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer).
+    token: env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url'),
+    staticDir: env.KURAA_WEB_DIR,
+    // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
+    withoutComponents: true,
+    you: { dir: youDir(personFile()) },
+    hosts: {
+      features: standardFeatures,
+      languages: standardLanguages,
+      ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
+    },
+    log: say,
+  });
+  // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
+  // (lastresort.ts); Bare would otherwise end the app at the first.
+  lastResort({ log: (m) => say(m), save: () => hub.hub.saveAll(), stop: () => void hub.close() });
+  const ready = { url: hub.url, token: hub.token };
+  ipc?.write(Buffer.from(`${JSON.stringify(ready)}\n`));
+  say(`serving ${hub.url}`);
+  console.log(`KURAA_READY ${hub.url} ${hub.token}`);
+}
+
+main().catch((e: Error) => {
+  console.error(`KURAA_FAILED ${e.stack ?? e.message}`);
+  try {
+    if (env.KURAA_APP_DIR) appendFileSync(join(env.KURAA_APP_DIR, 'host.log'), `${new Date().toISOString()} failed: ${e.stack ?? e.message}\n`);
+  } catch {
+    // As above.
+  }
+  ipc?.write(Buffer.from(`${JSON.stringify({ failed: e.message })}\n`));
+});

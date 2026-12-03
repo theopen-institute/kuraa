@@ -8,5 +8,6 @@
   },
   "scripts": {
     "build:native": "node build/build-es-git.mjs"
-  }
+  },
+  "addon": true
 }

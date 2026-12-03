@@ -924,6 +924,13 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .settings-head-title button { flex: none; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-9); }
 .settings-scope { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-13); }
 .settings-none { padding: var(--sp-12) 0; }
+/* Settings › Acknowledgments (0267): each project, its licence beside its name, what it does beneath. */
+.acknowledged ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); }
+.acknowledged li p { margin: var(--sp-2) 0 0; color: var(--muted); font-size: var(--fs-13); }
+.acknowledged-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); }
+.acknowledged-head a { font-weight: 600; color: var(--accent); text-decoration: none; }
+.acknowledged-head a:hover { text-decoration: underline; }
+.acknowledged-licence { color: var(--muted); font-size: var(--fs-12); }
 .settings-value { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .settings .danger { color: var(--warn); }
 .pref-group h4, .components-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }

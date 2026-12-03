@@ -1685,8 +1685,8 @@ export class Hub {
       // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
       let watched = [dir];
       try {
-        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string } }).kuraa ?? {};
-        watched = [...new Set([m.host, m.client, m.theme].filter((f): f is string => !!f).map((f) => dirname(resolve(dir, f))))];
+        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string; languages?: string[] } }).kuraa ?? {};
+        watched = [...new Set([m.host, m.client, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))))];
       } catch { /* listed already, with why */ }
       let timer: ReturnType<typeof setTimeout> | undefined;
       for (const at of watched) {
@@ -1711,7 +1711,7 @@ export class Hub {
       const hosts = this.o.hosts ?? {};
       const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
       const without = {
-        ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), clients: less(hosts.clients, before?.clients),
+        ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), clients: less(hosts.clients, before?.clients),
         components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
         run: { ...hosts.run, components: less(hosts.run?.components, before?.run) },
       };

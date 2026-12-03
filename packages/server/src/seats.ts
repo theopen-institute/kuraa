@@ -24,6 +24,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
+import { standardLanguages } from '@kuraa/language-en';
 import { standardRunComponents } from '@kuraa/run-components';
 import { keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched } from '@kuraa/host';
 
@@ -621,7 +622,7 @@ export class Seats {
         return keptKey(join(dir, 'devices', `${workspace}.json`));
       },
       // Formats and features to read with; no code run on a server (0099), so none for its seats either.
-      hosts: { features: standardFeatures, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+      hosts: { features: standardFeatures, languages: standardLanguages, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });

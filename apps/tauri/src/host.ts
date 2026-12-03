@@ -34,6 +34,7 @@ import { format, parseArgs } from 'node:util';
 import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
+import { standardLanguages } from '@kuraa/language-en';
 import { hubAddress, keepPort } from './address.js';
 
 const { values: flags } = parseArgs({
@@ -159,6 +160,7 @@ async function startOwnHub(): Promise<RunningHub> {
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
     hosts: {
       features: standardFeatures,
+      languages: standardLanguages,
       run: {
         ...(engines ? { engines } : {}),
         components: [...standardRunComponents, ...(list(flags.component) ?? [])],

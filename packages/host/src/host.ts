@@ -1,5 +1,5 @@
 // The host: relay, bridge, committer and git peer for one workspace.
-import type { ComponentClient, ComponentInfo, HostStyle, HostTheme } from './component-packages.js';
+import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
 import { realpathSync } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -142,6 +142,12 @@ export interface HostOptions {
    * the host, shown only to those who choose one in Settings › You.
    */
   styles?: HostStyle[];
+  /**
+   * Language packs (0269): Kuraa's own English, passed by whoever starts the host (@kuraa/language-en), then those of
+   * components the owner named, checked (languagePackProblem). Offered to everyone using the host, each choosing their
+   * language in Settings › You.
+   */
+  languages?: HostLanguage[];
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */

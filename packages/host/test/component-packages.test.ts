@@ -60,7 +60,7 @@ describe('components named by package', () => {
 
   it('take a module with no manifest as a run component, as before', async () => {
     const loaded = await loadComponents([ECHO]);
-    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], styles: [], clients: [], formats: [], components: [] });
+    expect(loaded).toEqual({ run: [ECHO], features: [], themes: [], styles: [], languages: [], clients: [], formats: [], components: [] });
     // Nothing named by package: the options as they were.
     const o = { features: [], run: { components: [] } };
     expect(await withComponents(o)).toBe(o);
@@ -95,6 +95,32 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-unreadable')])).rejects.toThrow(/The component .*acme-unreadable: its theme: its light "warn" \(#fbfaf8\) is too close to "bg"/);
     // The same theme named twice: refused.
     await expect(loadComponents([fixture('acme-sepia'), fixture('acme-sepia')])).rejects.toThrow(/Two components are the theme "acme\.sepia"/);
+  });
+
+  it('take language packs as data, checked, one for each language (0269)', async () => {
+    const loaded = await loadComponents([fixture('acme-french')]);
+    expect(loaded.run).toEqual([]);
+    expect(loaded.languages).toEqual([{ id: 'acme.french', pack: expect.objectContaining({ locale: 'fr', label: 'Français' }) }]);
+    expect(loaded.components[0]!.brings).toEqual(['language']);
+    // Kuraa's own English is a language component laid out the same way.
+    const en = await loadComponents([join(import.meta.dirname, '../../language-en')]);
+    expect(en.languages.map((l) => [l.id, l.pack.locale])).toEqual([['language-en', 'en']]);
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-language-'));
+    try {
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/two', kuraa: { id: 'acme.two', languages: ['./a.json', './b.json'] } }));
+      writeFileSync(join(pkg, 'a.json'), JSON.stringify({ locale: 'de', label: 'Deutsch', messages: {} }));
+      writeFileSync(join(pkg, 'b.json'), JSON.stringify({ locale: 'de', label: 'Deutsch', messages: {} }));
+      await expect(loadComponents([pkg])).rejects.toThrow(/brings two language packs for de/);
+      writeFileSync(join(pkg, 'b.json'), JSON.stringify({ locale: 'de', label: 'Deutsch', messages: { words: { panel: ['Wörter'] } } }));
+      await expect(loadComponents([pkg])).rejects.toThrow(/its language pack \.\/b\.json: its message words › panel is not text/);
+      writeFileSync(join(pkg, 'b.json'), '{');
+      await expect(loadComponents([pkg])).rejects.toThrow(/its language pack \.\/b\.json could not be read as JSON/);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
+    expect(manifestProblem({ id: 'acme.fr', languages: './fr.json' }, null)).toMatch(/"languages" are the paths of files/);
+    expect(manifestProblem({ id: 'acme.fr', languages: ['./fr.json'], contracts: { language: '1.0' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.fr', languages: ['./fr.json'], contracts: { language: '1.1' } }, null)).toMatch(/it needs a newer Kuraa/);
   });
 
   it('take a style as text, named by its label, no larger than a style may be (0212, step 4)', async () => {
@@ -238,6 +264,23 @@ describe('a feature from a package, on a host', () => {
     expect(new TextDecoder().decode(new Uint8Array(await font.arrayBuffer()).slice(0, 4))).toBe('wOF2');
     expect((await get('/api/themes/acme.fraktur/fonts/1')).status).toBe(404);
     expect((await get('/api/themes/acme.sepia/fonts/0')).status).toBe(404);
+  });
+
+  it('offers the language packs of the components named, by language, each asked for whole (0269)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-packages-'));
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'T');
+    git('config', 'user.email', 't@example.org');
+    writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, features: [], run: { engines: [], components: [fixture('acme-french')] } });
+    const get = (path: string) => fetch(`${running!.url}${path}`, { headers: { authorization: `Bearer ${running!.token}` } });
+    expect(await (await get('/api/languages')).json()).toEqual({ languages: [{ id: 'acme.french', locale: 'fr', label: 'Français', description: 'Quelques mots de Kuraa, pour les tests.' }] });
+    const pack = (await (await get('/api/languages/acme.french/fr')).json()) as { messages: { words: { panel: string } } };
+    expect(pack.messages.words.panel).toBe('Mots');
+    expect((await get('/api/languages/acme.french/de')).status).toBe(404);
   });
 
   it('offers the styles of the components named, their CSS each asked for (0212, step 4)', async () => {

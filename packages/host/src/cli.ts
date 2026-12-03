@@ -48,6 +48,7 @@
 import { parseArgs } from 'node:util';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
+import { standardLanguages } from '@kuraa/language-en';
 import { dirname, join, resolve } from 'node:path';
 import { defaultDataDir, EMPTY_TOKEN, gitProblem, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, useGitFolder, type Settings } from './index.js';
 import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
@@ -204,6 +205,7 @@ const hub = await startHub({
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
     features: standardFeatures,
+    languages: standardLanguages,
     run: {
       ...(values.engine ? { engines: values.engine } : {}),
       components: [...standardRunComponents, ...(values.component ?? [])],

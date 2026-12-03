@@ -69,7 +69,7 @@ test('a templates folder: new documents from its templates, a document saved as 
   await expect(page.getByTestId('editor')).toContainText('Who');
   await page.keyboard.type(`Cliffs ${id}`);
   const made = page.locator(`[role="treeitem"][aria-current="page"]`);
-  await expect(made).toHaveAttribute('data-path', new RegExp(`^${book}/untitled-[a-z0-9]{5}\\.md$`));
+  await expect(made).toHaveAttribute('data-path', new RegExp(`^${book}/untitled-\\d{8}t\\d{4}z-[a-z0-9]{5}\\.md$`));
   const draftPath = (await made.getAttribute('data-path'))!;
   await expect.poll(() => readIn(draftPath)).toContain(`title: Cliffs ${id}`);
   expect(readIn(draftPath)).toContain('## Where');

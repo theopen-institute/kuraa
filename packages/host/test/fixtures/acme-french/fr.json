@@ -1,0 +1,22 @@
+{
+  "locale": "fr",
+  "label": "Français",
+  "description": "Quelques mots de Kuraa, pour les tests.",
+  "messages": {
+    "core": {
+      "common.cancel": "Annuler",
+      "common.aboutThis": "À propos",
+      "language.legend": "Langue",
+      "theme.legend": "Thème",
+      "theme.yours": "{label} (le vôtre)"
+    },
+    "words": {
+      "panel": "Mots",
+      "footer": "Nombre de mots : {words, number} (aujourd’hui : {today, number, ::sign-except-zero})",
+      "todayLine": "Votre total aujourd’hui : {net, number, ::sign-except-zero}"
+    },
+    "theme-editor": {
+      "readableNot": "{n, plural, one {Une paire est trop difficile à lire :} other {# paires sont trop difficiles à lire :}}"
+    }
+  }
+}

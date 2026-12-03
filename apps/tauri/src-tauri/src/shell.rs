@@ -568,6 +568,13 @@ pub fn update_status(app: &AppHandle, status: &Value) {
     if let Some(w) = app.get_webview_window("updates") {
         let _ = w.eval(format!("window.__kuraaUpdates&&window.__kuraaUpdates({status})"));
     }
+    // A release held for servers it would leave behind (0293): the page says so, with Update Anyway; once for each
+    // release and servers held for (`news`), not at every look.
+    if kind == "held" && status["news"].as_bool() == Some(true) {
+        if let Some(shell) = app.try_state::<Shared>() {
+            shell.emit(app, "update-held", json!({ "version": status["version"], "servers": status["servers"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
+        }
+    }
     if kind == "ready" {
         crate::tray::update_ready(app);
         if let Some(shell) = app.try_state::<Shared>() {

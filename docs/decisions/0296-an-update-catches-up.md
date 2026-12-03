@@ -48,6 +48,10 @@ say.
   (`ReleaseNotesDialog.vue`, titled "What's new in Kuraa 0.21.1 to 0.23.0" when there are several) and the updates
   window show each release's notes under its version, which links to its page. A single release's notes are shown as
   before, with no version heading. Newest first is how changelogs read: what is installed comes first.
+- **With a hold for servers left behind** ([0293](0293-an-update-that-leaves-a-server-behind.md), built at the same
+  time): a held release carries the same notes, so its notice's **Release notes** shows them all too. While an update
+  is ready, a newer release that would be held stays quiet like the rest: the one ready is offered, and the hold is
+  said after the restart, when nothing is ready.
 - **The page's side takes one object.** `onUpdateReady` gives an `UpdateReady` (`version`, `url`, `text`, `earlier`)
   in place of three positional arguments.
 

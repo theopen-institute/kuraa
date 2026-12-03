@@ -29,12 +29,21 @@ export type UpdateStatus =
    */
   | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   | { kind: 'ready'; version: string; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
+  /** Not downloaded, as it would no longer sync with these servers, which do not update themselves (0293). */
+  | { kind: 'held'; version: string; servers: HeldServer[]; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   | { kind: 'failed'; message: string }
   /** This copy does not update itself, and why. */
   | { kind: 'off'; why: string };
 
+/** A server a release would leave behind (0293): its name, its workspace's, the release it last said it runs. */
+export interface HeldServer {
+  server: string;
+  workspace: string;
+  release: string | null;
+}
+
 /** A button of the window, by what it does. */
-export type UpdateChoice = 'restart' | 'later' | 'hide' | 'ok' | 'notes';
+export type UpdateChoice = 'restart' | 'later' | 'hide' | 'ok' | 'notes' | 'anyway';
 
 export interface UpdateView {
   message: string;
@@ -64,7 +73,7 @@ export function bytes(n: number): string {
 }
 
 export function updateView(s: UpdateStatus, current: string): UpdateView {
-  const coming = s.kind === 'downloading' || s.kind === 'ready';
+  const coming = s.kind === 'downloading' || s.kind === 'ready' || s.kind === 'held';
   // Its notes and those of each release since the version running (0296), newest first.
   const releases = coming ? [...(s.text ? [{ version: s.version, notes: s.notes, text: s.text }] : []), ...(s.earlier ?? []).filter((e) => e.text)] : [];
   // The notes shown in the window where the release has them, its page then a link beside them; else the page alone.
@@ -91,6 +100,11 @@ export function updateView(s: UpdateStatus, current: string): UpdateView {
     }
     case 'ready':
       return { message: D.updates.ready(s.version), detail: D.updates.readyDetail, progress: 1, tone: 'info', buttons: [{ choice: 'restart', label: D.updates.restart }, { choice: 'later', label: D.updates.later }], ...notes };
+    case 'held': {
+      const servers = s.servers.map((x) => D.updates.server(x.server, x.workspace, x.release)).join(', ');
+      // Later first, the default: updating past a server is the person's choice, not Return's.
+      return { message: D.updates.held(s.version), detail: D.updates.heldDetail(servers, s.servers.length > 1), tone: 'warning', buttons: [{ choice: 'later', label: D.updates.later }, { choice: 'anyway', label: D.updates.anyway }], ...notes };
+    }
     case 'failed':
       return { message: D.updates.failedTitle, detail: s.message, tone: 'warning', buttons: ok };
     case 'off':

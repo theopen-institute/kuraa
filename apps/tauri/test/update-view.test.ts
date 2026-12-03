@@ -26,6 +26,15 @@ describe('the updates window', () => {
     expect(updateView({ kind: 'off', why: 'run from the repository' }, '0.1.6').message).toBe('This copy of Kuraa does not update itself (run from the repository).');
   });
 
+  it('warns of a release that would leave servers behind, Later first, Update Anyway beside it, its notes too (0293)', () => {
+    const one = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }], notes: 'https://github.com/someone/kuraa/releases/tag/v0.23.0' }, '0.22.0');
+    expect(one).toMatchObject({ message: 'Kuraa 0.23.0 is out.', tone: 'warning', notes: 'Release Notes', buttons: [{ choice: 'later', label: 'Later' }, { choice: 'anyway', label: 'Update Anyway' }] });
+    expect(one.detail).toBe('It would no longer sync with hub (Notes, 0.19.2) until that server is updated. Update anyway, or wait for it: after a week it updates as usual.');
+    expect(one.progress).toBeUndefined();
+    const two = updateView({ kind: 'held', version: '0.23.0', servers: [{ server: 'hub', workspace: 'Notes', release: '0.19.2' }, { server: 'box', workspace: 'Book', release: null }] }, '0.22.0');
+    expect(two.detail).toBe('It would no longer sync with hub (Notes, 0.19.2), box (Book) until those servers are updated. Update anyway, or wait for them: after a week it updates as usual.');
+  });
+
   it('offers Release Notes while downloading and once ready, when the release says where its notes are (0143)', () => {
     const notes = 'https://github.com/someone/kuraa/releases/tag/v0.1.7';
     expect(updateView({ kind: 'downloading', version: '0.1.7', progress: null, notes }, '0.1.6').notes).toBe('Release Notes');

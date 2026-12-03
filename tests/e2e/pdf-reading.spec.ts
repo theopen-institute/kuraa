@@ -91,7 +91,7 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await page.getByTestId('pdf-comment').click();
     await page.getByTestId('pdf-comment-box').fill('Which winter?');
     await page.getByTestId('pdf-comment-box').press('Enter');
-    await expect(page.getByTestId('pdf-comments-open')).toHaveText('💬 1');
+    await expect(page.getByTestId('pdf-comments-open')).toHaveText('1');
     await scrollTo(page, 1);
     await expect(shown.getByTestId('pdf-page:1').locator('.textLayer')).toContainText('estuary');
     await select('estuary');

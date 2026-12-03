@@ -337,3 +337,78 @@ test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by t
   await expect.poll(width).toBe(280);
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-width'))).toBeNull();
 });
+
+test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at first; opened by the button at the lower left, closed by a file opened from it, the page dimmed behind it, Escape, its own button; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `drawer-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Pocket ${id}\n---\n\nSmall screens too.\n` }) })).status).toBe(201);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
+  await page.reload();
+  const nav = page.getByTestId('sidebar');
+  const tree = page.getByTestId(`file:${path}`);
+  const show = page.getByTestId('show-navigation');
+  const scrim = page.getByTestId('nav-scrim');
+  const centreWidth = () => page.locator('.pane-centre').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+
+  // Closed at first, the page the window's whole width; the button at the lower left, large enough for a finger.
+  await expect(show).toBeVisible();
+  await expect(tree).toBeHidden();
+  expect(await centreWidth()).toBe(390);
+  const button = (await show.boundingBox())!;
+  expect(button.width).toBeGreaterThanOrEqual(44);
+  expect(button.y + button.height).toBeGreaterThan(780);
+
+  // Opened: over the page (which keeps its width), the page dimmed; a file opened from it closes it.
+  await show.click();
+  await expect(tree).toBeVisible();
+  await expect(scrim).toBeVisible();
+  await expect(page.getByTestId('nav-divider')).toHaveCount(0);
+  expect(await centreWidth()).toBe(390);
+  const box = (await nav.boundingBox())!;
+  expect(box.x).toBe(0);
+  expect(box.width).toBeLessThan(390);
+  await tree.click();
+  await expect(page.getByTestId('editor')).toContainText('Small screens too.');
+  await expect(tree).toBeHidden();
+  await expect(scrim).toHaveCount(0);
+
+  // The dimmed page pressed, beside the drawer: closed.
+  await show.click();
+  await expect(tree).toBeVisible();
+  await scrim.click({ position: { x: 370, y: 400 } });
+  await expect(tree).toBeHidden();
+
+  // A menu opened in it, Escape: the menu goes, the drawer stays; Escape again, the drawer goes.
+  await show.click();
+  await page.getByTestId('workspace-switcher').click();
+  await expect(page.getByTestId('context-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('context-menu')).toHaveCount(0);
+  await expect(tree).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tree).toBeHidden();
+
+  // Its own button at its foot closes it too; none of this is kept as the sidebar put away on a computer.
+  await show.click();
+  await page.getByTestId('sidebar-hide').click();
+  await expect(tree).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-hidden'))).toBeNull();
+
+  // History: a sheet over the page's lower part, the ⋯ above it still in view.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-history').click();
+  const history = page.getByTestId('history');
+  await expect(history).toBeVisible();
+  const sheet = (await page.locator('.pane-right').boundingBox())!;
+  expect(sheet.width).toBe(390);
+  expect(sheet.y).toBeGreaterThan(300);
+  await expect(page.getByTestId('document-menu-button')).toBeVisible();
+
+  // As wide as a computer's window again: the sidebar a column beside the page, as before.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(tree).toBeVisible();
+  await expect(page.getByTestId('nav-divider')).toBeVisible();
+  await expect(show).toHaveCount(0);
+});

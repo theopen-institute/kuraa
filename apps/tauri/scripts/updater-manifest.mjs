@@ -9,7 +9,9 @@
 //                    (from KURAA_RELEASE_HISTORY_DIR: their tags', 0296), so a copy several releases
 //                    behind shows what each of them brought; and code,
 //                    each platform's code on its own (code-package.mjs's code-<target>.json),
-//                    for copies whose shell it runs on (0145)
+//                    for copies whose shell it runs on (0145); and protocol and minProtocol, how the
+//                    release's devices speak to each other and the oldest they still sync in (link.ts), by which
+//                    the app warns before an update that leaves a server behind (0293)
 //   latest-mac.yml, latest.yml, latest-linux.yml, latest-linux-arm64.yml
 //                    read by the Electron app's updater (electron-updater), which copies of
 //                    Kuraa from before 0.14 still are: the same builds, by their sha512, so
@@ -89,6 +91,17 @@ function history(folder) {
     .map((h) => ({ ...h, ...(pageOf(h.version) ? { notesUrl: pageOf(h.version) } : {}) }));
 }
 
+/** How the release's devices speak to each other (link.ts's PROTOCOL), and the oldest they still sync in (MIN_PROTOCOL): 0293. */
+export function protocols() {
+  const link = readFileSync(join(ROOT, 'packages/host/src/peers/link.ts'), 'utf8');
+  const read = (name) => {
+    const n = new RegExp(`export const ${name} = (\\d+);`).exec(link)?.[1];
+    if (!n) throw new Error(`No ${name} in packages/host/src/peers/link.ts`);
+    return Number(n);
+  };
+  return { protocol: read('PROTOCOL'), minProtocol: read('MIN_PROTOCOL') };
+}
+
 /** A file as electron-updater's .yml lists it: its name (beside the .yml, in the same release), sha512, size. */
 export function electronFile(path) {
   return { url: basename(path), sha512: createHash('sha512').update(readFileSync(path)).digest('base64'), size: statSync(path).size };
@@ -149,6 +162,7 @@ if (command === 'part') {
     version,
     ...(notes ? { notesUrl: notes } : {}),
     ...(text ? { notes: text } : {}),
+    ...protocols(),
     ...(earlier.length ? { history: earlier } : {}),
     pub_date: parts.map((p) => p.pub_date).sort().at(-1),
     platforms: Object.assign({}, ...parts.map((p) => p.platforms)),

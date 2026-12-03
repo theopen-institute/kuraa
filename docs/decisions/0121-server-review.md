@@ -169,7 +169,9 @@ out of files. Now:
 ## Not done
 
 - **Holding every space, per device.** An owner's devices hold every space (0110); a phone would rather
-  not. A choice for each device is for when there are phones.
+  not. A choice for each device is for when there are phones. *Since:* not for phones apart, by the owner's
+  direction ([0221](0221-a-host-on-phones.md), step 9): a phone holds what any device does, and holding less, if
+  ever, is one choice for every device.
 - **Who a commit is by still depends on the route it came by** where no one known signed it (the
   bringing device's), and the server role is still a flag on the whole hub process. Neither is wrong
   for one server acting for one owner; both are to change for a server shared by many owners.

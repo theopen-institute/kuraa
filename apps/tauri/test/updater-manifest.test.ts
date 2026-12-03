@@ -88,6 +88,15 @@ describe('the updater manifest', () => {
     expect(() => run(['merge', dir], { KURAA_RELEASE_NOTES: 'http://kuraa.example/notes/' })).toThrow(/should be an https URL/);
   });
 
+  it("says the protocols its devices speak, link.ts's, for the app to warn of a server left behind (0293)", () => {
+    const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
+    run(['part', '--bundle', dir, '--os', 'windows']);
+    run(['merge', dir]);
+    const link = readFileSync(resolve(import.meta.dirname, '../../../packages/host/src/peers/link.ts'), 'utf8');
+    const said = (name: string) => Number(new RegExp(`export const ${name} = (\\d+);`).exec(link)![1]);
+    expect(read(dir, 'latest.json')).toMatchObject({ protocol: said('PROTOCOL'), minProtocol: said('MIN_PROTOCOL') });
+  });
+
   it('carries the notes themselves where a file of them is given, for the app to show (0262)', () => {
     const dir = bundle({ nsis: ['Kuraa_1_x64-setup.exe'] });
     run(['part', '--bundle', dir, '--os', 'windows']);

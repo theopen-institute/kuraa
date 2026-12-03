@@ -1358,6 +1358,11 @@ export class LibgitRepository implements Repository {
         credential: credentialFor(r.url(), o.login),
         proxy: { auto: true },
       }, signal);
+      // What the remote said of each ref reaches this thread queued (es-git's callbacks do not wait to be run), and
+      // may come after the push itself has: a ref pushed then looked refused, now and then on a busy computer. Said
+      // before the push ended, so here after a turn or two of the event loop; not waited for long where none comes.
+      const dsts = refspecs.map((spec) => spec.slice(spec.lastIndexOf(':') + 1));
+      for (let turn = 0; turn < 40 && dsts.some((d) => !answers.has(d)); turn++) await new Promise((next) => setTimeout(next, turn < 20 ? 0 : 10));
       return '';
     });
     // libgit2 refuses a push that is not a fast-forward before sending anything (where it knows what the remote has),

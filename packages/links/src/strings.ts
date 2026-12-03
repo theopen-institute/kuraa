@@ -13,7 +13,7 @@ export const S = {
   missingBookmark: (b: string) => `Not found (${b})`,
   label: 'Links',
   description: 'Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.',
-  /** The bubble beside the link the cursor is in (0250; this component's since 0314): its name, Open and Edit. */
+  /** The bubble beside the link the cursor is in (0250; this component's since 0316): its name, Open and Edit. */
   bubble: 'Link',
   open: 'Open',
   openKeys: (keys: string) => `Open the link (${keys})`,

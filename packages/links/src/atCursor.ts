@@ -1,4 +1,4 @@
-// The link the cursor is in, for the bubble beside it (0250; the links component's since 0314): where it goes, Open
+// The link the cursor is in, for the bubble beside it (0250; the links component's since 0316): where it goes, Open
 // and Edit. Read from the document and what is drawn of it, so it serves any format's links (a mark with an address)
 // and this component's own (0182: a document's link, one piece, selected whole when clicked).
 import { NodeSelection } from 'prosemirror-state';

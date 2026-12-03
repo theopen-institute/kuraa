@@ -616,7 +616,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
         ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
         : editorAttributes,
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
-      // where it goes beside it, with Open (0250; the links component's since 0314).
+      // where it goes beside it, with Open (0250; the links component's since 0316).
       handleDOMEvents: {
         // What features offer beside a selection shows only while the editor has the focus (drawn again, nothing else).
         focus: () => {
@@ -973,7 +973,7 @@ function drawFeatures() {
 }
 watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
 
-// What a feature shows beside the cursor (0314: the links component's bubble, where the link the cursor is in goes,
+// What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
 // with Open and Edit): the first to offer, only while the editor has the focus and the document may be changed.
 const atCursor = shallowRef<(FeatureAtCursor & { top: number; left: number; above: boolean }) | null>(null);
 function drawAtCursor() {

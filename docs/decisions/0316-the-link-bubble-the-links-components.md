@@ -1,4 +1,4 @@
-# 0314 · The link bubble, the links component's
+# 0316 · The link bubble, the links component's
 
 > Follows [0313](0313-find-and-replace-a-feature.md): the second review of the core (3 December 2026, kept outside the
 > repository), its section 2, round 3. Interprets [0250](0250-a-link-shown-beside-the-cursor.md) (the bubble beside

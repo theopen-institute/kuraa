@@ -189,7 +189,7 @@ export interface FormatCommands {
   insertFile?(path: string, at?: number): Command | null;
   /**
    * Change the address of the link the cursor is in, or take the link away; with words selected, link them (asking for
-   * the address): as the format's own key for it does (⌘K). The bubble beside a link (0250) offers it as Edit (0314).
+   * the address): as the format's own key for it does (⌘K). The bubble beside a link (0250) offers it as Edit (0316).
    * @since 2.3 (the format contract)
    */
   editLink?: Command;
@@ -494,7 +494,7 @@ export interface PassageMark {
 export const FORMAT_API_VERSION = 2;
 /**
  * The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251); 2: a
- * view's places' `speech()` and `onPoint` (0254); 3: what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0314).
+ * view's places' `speech()` and `onPoint` (0254); 3: what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316).
  */
 export const FORMAT_API_MINOR = 3;
 

@@ -9,7 +9,7 @@
 //      manifest (App/), BareKit (bare-kit-swift, a Swift package) and the addons' frameworks in it;
 //   5. built (xcodebuild), as asked:
 //      (nothing)  for the iOS Simulator: build/derived/Build/Products/Debug-iphonesimulator/Kuraa.app
-//      --device   for an iPhone, signed with your Apple team, then installed and started on the iPhone connected to
+//      --device   for an iPhone, signed with your Apple team, then installed and started on the iPhone paired with
 //                 this Mac (KURAA_IOS_DEVICE names one, if several; --no-install only builds it)
 //      --check    for an iPhone with signing off: whether it builds, as CI can ask with no Apple team
 //      --archive  for the App Store, signed for distribution: build/Kuraa.xcarchive, exported as build/export/Kuraa.ipa;
@@ -225,14 +225,16 @@ if (mode === 'archive') {
 function install(app) {
   const listed = join(OUT, 'devices.json');
   run('xcrun', ['devicectl', 'list', 'devices', '--quiet', '--json-output', listed]);
+  // iPhones paired with this Mac, by cable or over the network (devicectl connects as it installs); not the Simulators
+  // it lists beside them.
   const devices = JSON.parse(readFileSync(listed, 'utf8')).result.devices
-    .filter((d) => d.hardwareProperties?.platform === 'iOS' && d.connectionProperties?.pairingState === 'paired');
+    .filter((d) => d.hardwareProperties?.platform === 'iOS' && d.hardwareProperties?.reality !== 'simulated' && d.connectionProperties?.pairingState === 'paired');
   const wanted = env.KURAA_IOS_DEVICE;
   const named = (d) => [d.identifier, d.hardwareProperties?.udid, d.deviceProperties?.name].includes(wanted);
-  const found = wanted ? devices.filter(named) : devices.filter((d) => d.connectionProperties?.tunnelState === 'connected');
+  const found = wanted ? devices.filter(named) : devices;
   if (found.length !== 1) {
-    const names = devices.map((d) => `${d.deviceProperties?.name} (${d.identifier}, ${d.connectionProperties?.tunnelState})`).join('; ') || 'none paired';
-    const why = wanted ? `no one iPhone is ${wanted}` : found.length ? 'more than one iPhone is connected: KURAA_IOS_DEVICE names one' : 'no iPhone is connected (unlocked, trusting this Mac)';
+    const names = devices.map((d) => `${d.deviceProperties?.name} (${d.identifier})`).join('; ') || 'none paired';
+    const why = wanted ? `no one iPhone is ${wanted}` : found.length ? 'more than one iPhone is paired: KURAA_IOS_DEVICE names one' : 'no iPhone is paired with this Mac';
     throw new Error(`${why}: ${names}`);
   }
   const id = found[0].identifier;

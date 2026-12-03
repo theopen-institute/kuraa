@@ -246,7 +246,7 @@ const { pageAlone } = usePageAlone({
 });
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
-const { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
+const { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
   drawn: () => !!layoutMount.value,
   narrow: () => navNarrow.value,
   focusPage: () => editor.value?.view?.focus(),
@@ -313,6 +313,8 @@ const navApp: NavigationApp = {
   // file the list does not have yet (just made by a view: a notebook brought in or linked, 0191): the list as the host
   // has it first, so its type is known.
   open: (p, how) => {
+    // At a phone's width (0294) the drawer goes, the file already shown or not.
+    if (navDrawer.value) setNavHidden(true);
     if (files.value.some((f) => f.path === p)) select(p, { in: how?.in });
     else void refreshTree().then(() => select(p, { in: how?.in }));
   },
@@ -338,6 +340,16 @@ const navApp: NavigationApp = {
 };
 // Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
 const { viewItems, navNarrow, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
+// A phone's width (0294): the drawer goes once what the active pane shows is something else (a file opened from it,
+// a folder's view, a new document); a folder opened or closed in its tree is not that.
+const navDrawer = computed(() => compact.value && !!layoutMount.value);
+watch(() => {
+  const t = tabOf(layout.value.active);
+  return `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}`;
+}, () => {
+  if (navDrawer.value && !navHidden.value) setNavHidden(true);
+});
+
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
@@ -955,15 +967,17 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && navNarrow === null, 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null }]"
+      :class="['panes', { 'history-open': historyOpen, 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away. -->
+      <!-- A phone's width (0294): behind the drawer, the page dimmed; pressed, the drawer goes. -->
+      <div v-if="navDrawer && !navHidden" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
+      <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
       <NavDivider
-        v-if="layoutMount && !navHidden"
+        v-if="layoutMount && !navHidden && !navDrawer"
         :width="navDrawn"
         :min="NAV_MIN"
         :max="navMax"
@@ -973,7 +987,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && navHidden && navNarrow === null"
+        v-if="layoutMount && navHidden && (navNarrow === null || navDrawer)"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"

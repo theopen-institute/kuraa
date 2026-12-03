@@ -19,24 +19,51 @@ export const NAV_MIN = 180;
 const NAV_MAX = 640;
 const NAV_PAGE_MIN = 360;
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
+/** A phone's width (0294): below it, navigation is a drawer over the page, not a column beside it. */
+export const COMPACT_QUERY = '(max-width: 700px)';
 
 export function useNavColumn(ctx: NavColumnContext) {
   // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a
   // quieter page; ⌘\ (Ctrl+\) shows it again, as does the layout drawn narrow meanwhile where it has a narrow form
   // (0180), else the quiet button at its lower left (0190). Kept for you in this browser.
-  const navHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
+  const storedHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
+  // A window as narrow as a phone (0294): navigation a drawer over the page, closed until asked for and closed again
+  // once something is opened from it; whether it is open is not kept, and leaves the choice above as it was.
+  const compactQuery = window.matchMedia(COMPACT_QUERY);
+  const compact = ref(compactQuery.matches);
+  const drawerOpen = ref(false);
+  const onCompact = (e: MediaQueryListEvent) => {
+    compact.value = e.matches;
+    drawerOpen.value = false;
+  };
+  compactQuery.addEventListener('change', onCompact);
+  onBeforeUnmount(() => compactQuery.removeEventListener('change', onCompact));
+  const navHidden = computed(() => (compact.value ? !drawerOpen.value : storedHidden.value));
   function setNavHidden(hidden: boolean) {
     if (hidden === navHidden.value) return;
-    // Put away with the focus in it: the focus to the page, where the writing is.
+    // Put away with the focus in it: the focus to the page, where the writing is (on a phone, not: the page focused
+    // would bring up the keyboard).
     const inside = hidden && !!document.activeElement?.closest('.layout-area');
-    navHidden.value = hidden;
-    if (hidden) browserStorage().local.set(NAV_HIDDEN_KEY, '1');
-    else browserStorage().local.remove(NAV_HIDDEN_KEY);
+    if (compact.value) drawerOpen.value = !hidden;
+    else {
+      storedHidden.value = hidden;
+      if (hidden) browserStorage().local.set(NAV_HIDDEN_KEY, '1');
+      else browserStorage().local.remove(NAV_HIDDEN_KEY);
+    }
     if (inside) {
       (document.activeElement as HTMLElement | null)?.blur();
-      ctx.focusPage();
+      if (!compact.value) ctx.focusPage();
     }
   }
+  // The drawer open: Escape closes it, where nothing took the key first: its search's field clears itself, and a menu
+  // or dialog open over it (still drawn as the key comes here: they go as the page is next drawn) closes alone.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !compact.value || !drawerOpen.value) return;
+    if (document.querySelector('[role="menu"], dialog[open]')) return;
+    setNavHidden(true);
+  };
+  window.addEventListener('keydown', onKey);
+  onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   const readNavWidth = () => {
     const n = Number(browserStorage().local.get(NAV_WIDTH_KEY) ?? NaN);
     return Number.isFinite(n) && n >= NAV_MIN && n <= NAV_MAX ? n : null;
@@ -51,7 +78,7 @@ export function useNavColumn(ctx: NavColumnContext) {
   const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= 900 ? 236 : 280), navMax.value));
   /** The column's style: put away, its narrow form's width (0180), where it has one; else the width chosen, if any. */
   const navStyle = computed(() => {
-    if (!ctx.drawn()) return undefined;
+    if (!ctx.drawn() || compact.value) return undefined;
     if (navHidden.value) {
       const narrow = ctx.narrow();
       return narrow !== null ? { '--nav': `${narrow}px` } : undefined;
@@ -66,5 +93,5 @@ export function useNavColumn(ctx: NavColumnContext) {
     navWidth.value = null;
     navWidthDone();
   }
-  return { navHidden, setNavHidden, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset };
+  return { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset };
 }

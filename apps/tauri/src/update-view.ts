@@ -1,7 +1,7 @@
 // What the updates window shows (update-window.ts), from how updating stands
 // (updates.ts): a pure function, so the words and the bar are worked out in one
 // place, tested without Electron, and the window's page only draws them.
-import { releaseNotesHtml } from './release-notes.js';
+import { releasesHtml } from './release-notes.js';
 import { D } from './strings.js';
 
 /** How far a download has come (electron-updater's ProgressInfo). */
@@ -12,15 +12,25 @@ export interface UpdateProgress {
   bytesPerSecond: number;
 }
 
+/** An earlier release's notes (0296): its version, its page, and the notes, Markdown. */
+export interface EarlierNotes {
+  version: string;
+  notes?: string | null;
+  text: string;
+}
+
 /** How updating stands. */
 export type UpdateStatus =
   | { kind: 'checking' }
   | { kind: 'none' }
-  /** notes: where the release's notes are (an https address), if it says (0143); text: the notes, Markdown, if it has them (0262). */
-  | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null; text?: string | null }
-  | { kind: 'ready'; version: string; notes?: string | null; text?: string | null }
+  /**
+   * notes: where the release's notes are (an https address), if it says (0143); text: the notes, Markdown, if it has
+   * them (0262); earlier: the notes of the releases since the version running, newest first (0296).
+   */
+  | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
+  | { kind: 'ready'; version: string; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   /** Not downloaded, as it would no longer sync with these servers, which do not update themselves (0293). */
-  | { kind: 'held'; version: string; servers: HeldServer[]; notes?: string | null; text?: string | null }
+  | { kind: 'held'; version: string; servers: HeldServer[]; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   | { kind: 'failed'; message: string }
   /** This copy does not update itself, and why. */
   | { kind: 'off'; why: string };
@@ -45,7 +55,7 @@ export interface UpdateView {
   buttons: { choice: UpdateChoice; label: string }[];
   /** Release Notes (choice 'notes'), apart from the buttons: the release being downloaded, or downloaded, has notes. */
   notes?: string;
-  /** The notes themselves, as HTML safe to show (releaseNotes.ts), where the release has them (0262). */
+  /** The notes themselves, as HTML safe to show (release-notes.ts), where the release has them (0262); with those since the version running (0296). */
   whatsNew?: string;
 }
 
@@ -64,11 +74,12 @@ export function bytes(n: number): string {
 
 export function updateView(s: UpdateStatus, current: string): UpdateView {
   const coming = s.kind === 'downloading' || s.kind === 'ready' || s.kind === 'held';
-  const text = coming && s.text ? s.text : null;
+  // Its notes and those of each release since the version running (0296), newest first.
+  const releases = coming ? [...(s.text ? [{ version: s.version, notes: s.notes, text: s.text }] : []), ...(s.earlier ?? []).filter((e) => e.text)] : [];
   // The notes shown in the window where the release has them, its page then a link beside them; else the page alone.
   const notes = {
-    ...(coming && s.notes ? { notes: text ? D.updates.notesPage : D.updates.notes } : {}),
-    ...(text ? { whatsNew: releaseNotesHtml(text) } : {}),
+    ...(coming && s.notes ? { notes: releases.length ? D.updates.notesPage : D.updates.notes } : {}),
+    ...(releases.length ? { whatsNew: releasesHtml(releases, D.updates.version) } : {}),
   };
   const ok = [{ choice: 'ok' as const, label: D.updates.ok }];
   switch (s.kind) {

@@ -18,6 +18,7 @@ import { lineText, originOf, remarkableDevice, withComments, withOrigin } from '
 import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
+import { KEYS } from './env.js';
 import { openComponents } from './settings.js';
 import { showView } from './sidebar.js';
 
@@ -740,7 +741,7 @@ test('a linked notebook both ways (0252, step 5): typed in here once its pages m
 
     // Typed in here, and committed: sent to the notebook, character by character.
     await editor.getByText('Third').click();
-    await page.keyboard.press('End');
+    await page.keyboard.press(KEYS.lineEnd);
     await page.keyboard.type(' and more');
     await expect.poll(paragraphs, { timeout: 30_000 }).toContain('Third and more');
     expect(await paragraphs()).toEqual(['One item', 'Item', 'Another', 'Third and more']);

@@ -76,20 +76,20 @@ pub async fn choose_folder(app: AppHandle, webview: Webview, purpose: Option<Str
     Ok(shell::choose_folder(&app, title).await)
 }
 
-/// An update downloaded, if one is, as { version, notes, text } (where its release notes are, and the notes, or null): the page asks when it starts.
+/// An update downloaded, if one is, as { version, notes, text, earlier } (where its release notes are, the notes, or
+/// null, and the notes of the releases since the code running, 0296): the page asks when it starts.
 #[tauri::command]
 pub fn update_ready(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
-    let updates = &app.state::<Shared>().updates;
-    Ok(updates.ready().map(|version| json!({ "version": version, "notes": updates.notes(), "text": updates.text() })))
+    Ok(app.state::<Shared>().updates.ready_about())
 }
 
-/// An update held for servers it would leave behind (0293), if one is, as { version, servers, notes, text }: the page
+/// An update held for servers it would leave behind (0293), if one is, as { version, servers, notes, text, earlier }: the page
 /// asks when it starts.
 #[tauri::command]
 pub fn update_held(app: AppHandle, webview: Webview) -> Result<Option<Value>, String> {
     only(&app, &webview, OWN)?;
-    Ok(app.state::<Shared>().updates.held().map(|s| json!({ "version": s["version"], "servers": s["servers"], "notes": s["notes"], "text": s["text"] })))
+    Ok(app.state::<Shared>().updates.held().map(|s| json!({ "version": s["version"], "servers": s["servers"], "notes": s["notes"], "text": s["text"], "earlier": s["earlier"] })))
 }
 
 /// Update Anyway (0293): the update held for servers it would leave behind, downloaded now.

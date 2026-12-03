@@ -377,8 +377,8 @@ export interface NavigationContext extends FeatureClientContext {
   newFolder(parent?: string): void;
   /**
    * Files from outside the app (dropped from the computer's) to add to a folder ('' the top level), as files of
-   * their own (0209): the images among them asked about as images pasted into a document are (their size, what is
-   * removed from them, what they add to the workspace) and added, the first opened; what is not an image said.
+   * their own (0209, 0297): the images among them asked about as images pasted into a document are (their size, what is
+   * removed from them, what they add to the workspace) and added, any other file added as it is; the first opened.
    * Their paths once added (none: cancelled, or none could be). @since 2.4
    */
   addFiles(folder: string, files: File[]): Promise<string[]>;

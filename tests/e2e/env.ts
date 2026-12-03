@@ -43,8 +43,9 @@ export const MAC = process.platform === 'darwin';
 
 /**
  * Keys that move the caret in the text (and in a text box). Home and End do that on Windows and Linux;
- * on a Mac they scroll, as Safari and Firefox have them (Chromium moves the caret anyway), and ⌘ with an
- * arrow moves it. Code (CodeMirror) binds Home and End itself, on every platform.
+ * on a Mac they scroll and leave the caret where it is, Chromium's too (a test pressing End there types
+ * wherever its click left the caret), and ⌘ with an arrow moves it. Code (CodeMirror) binds Home and End
+ * itself, on every platform.
  */
 export const KEYS = {
   lineStart: MAC ? 'Meta+ArrowLeft' : 'Home',

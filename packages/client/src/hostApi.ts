@@ -130,6 +130,11 @@ export class HostApi {
     const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
     return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-images?${q}`, { method: 'POST', body: image, headers: { 'content-type': image.type || 'application/octet-stream' } });
   }
+  /** Keep a file of any kind in a folder ('' the top) as it is (0297); its path, and whether the same file was there already. */
+  addFolderFile(folder: string, name: string, file: Blob, by: { name: string; email: string }) {
+    const q = new URLSearchParams({ folder, name, by: by.name, email: by.email });
+    return this.json<{ path: string; size: number; removed: string[]; existed: boolean }>(`/api/folder-files?${q}`, { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } });
+  }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */
   storage() { return this.json<{ history: number }>('/api/storage'); }
   /** Who made a commit, and when (ISO). */

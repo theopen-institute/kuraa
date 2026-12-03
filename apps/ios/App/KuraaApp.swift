@@ -259,6 +259,8 @@ struct Page: UIViewRepresentable {
     // The safe area is the page's to keep clear of (env(safe-area-inset-*), 0314): no insets of the scroll view's own
     // besides, which would let the whole page scroll under the status bar.
     view.scrollView.contentInsetAdjustmentBehavior = .never
+    // The page's formatting bar on the keyboard's top (0315), not the system's (‹ › Done) between them.
+    view.withoutInputAccessory()
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
     #if DEBUG
     view.isInspectable = true
@@ -268,6 +270,30 @@ struct Page: UIViewRepresentable {
   }
 
   func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+extension WKWebView {
+  /**
+   * No bar of the system's above the keyboard (‹ › Done, for moving between a form's fields): the page has its own
+   * (0315). The view the web view types into (its content view) made one of a subclass that has none, as Capacitor's
+   * keyboard plugin does: public calls of the Objective-C runtime, no private API called.
+   */
+  func withoutInputAccessory() {
+    guard let content = scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }) else {
+      appLog.warning("no content view in the web view: the system's bar above the keyboard stays")
+      return
+    }
+    let base: AnyClass = type(of: content)
+    let name = "\(NSStringFromClass(base))_KuraaNoAccessory"
+    var without: AnyClass? = NSClassFromString(name)
+    if without == nil, let made = objc_allocateClassPair(base, name, 0) {
+      let none: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+      class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:")
+      objc_registerClassPair(made)
+      without = made
+    }
+    if let without { object_setClass(content, without) }
+  }
 }
 
 /** The page's downloads: each kept in a folder of the app's own, then offered in the share sheet. */

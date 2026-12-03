@@ -30,6 +30,9 @@ underscore inside a word does not start one. The keyboard shortcuts stay (⌘B, 
 The command list in `packages/client/src/commands.ts` is kept and still drives the shortcuts, so a
 toolbar, palette or other interface can be added on top of it later.
 
+*Since [0315](0315-a-formatting-bar-on-touch-screens.md):* on a touch screen, where there are no keys to press, a
+formatting bar on the keyboard's top while the text is edited. On a computer there is still none.
+
 The workspace name, branch and head moved to the tooltip on the connection indicator. Source,
 Save version, History, Sync and Settings are quiet links at the right of the status bar. The
 history sidebar starts closed.

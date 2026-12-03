@@ -40,7 +40,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { EMPTY_TOKEN, gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
+import { EMPTY_TOKEN, gitInUse, gitProblem, lastResort, onNewerRelease, onNewerVersion, autoUpdate, runsAsService, uncountStart, type ServerBuild } from '@kuraa/host';
 import { LockHeld, defaultServerData, joinServer, listServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -252,6 +252,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (values['public-address']) say(`reached at: ${values['public-address']}`);
   else say('no --public-address: members are not told where it is, and reach it through the DHT, as any device');
   say(`bring a workspace here: ${name} join <invite link for a server>`);
+  say(`git:        ${gitInUse()}`);
   // Said, not refused (0151): a server that would not start for its git would, updating itself, be put back a release.
   const problem = gitProblem();
   if (problem) say(`warning: ${problem}`);

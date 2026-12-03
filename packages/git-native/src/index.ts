@@ -1,6 +1,7 @@
 // libgit2 in the host's own process (0221, step 3): es-git's Node-API module, with Kuraa's additions
-// (build/es-git.patch), built by build/build-es-git.mjs. Not every computer has it: the host asks the git
-// program unless asked for this one (KURAA_GIT=libgit2) and it loads.
+// (build/es-git.patch), built by build/build-es-git.mjs, and for the desktop app and the server by the "Dependency:
+// libgit2" workflow (build/release.mjs), whose builds they carry (build/carry.mjs). Not every computer has it: the host
+// asks the git program unless asked for this one (KURAA_GIT=libgit2) and it loads.
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -10,11 +11,17 @@ export type Libgit = typeof EsGit;
 export type * from './es-git.js';
 
 const NATIVE = join(import.meta.dirname, '..', 'native');
+/**
+ * Where a shipped host carries it (the desktop app's and the server's builds, carry.mjs): beside the bundle, in
+ * native/<platform>-<arch>/, as its other native addons. In a bundle, import.meta.dirname is the bundle's folder.
+ */
+const SHIPPED = join(import.meta.dirname, 'native', `${process.platform}-${process.arch}`, 'es-git.node');
 
-/** The module's file for this computer: KURAA_GIT_NATIVE where set, else the one built here, else null. */
+/** The module's file for this computer: KURAA_GIT_NATIVE where set, else a shipped host's, else the one built here, else null. */
 export function libgitPath(): string | null {
   const given = process.env.KURAA_GIT_NATIVE;
   if (given) return given;
+  if (existsSync(SHIPPED)) return SHIPPED;
   if (!existsSync(NATIVE)) return null;
   const mine = `es-git.${process.platform}-${process.arch}`;
   const file = readdirSync(NATIVE).find((f) => (f === `${mine}.node` || f.startsWith(`${mine}-`)) && f.endsWith('.node'));

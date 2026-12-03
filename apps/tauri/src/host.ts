@@ -31,7 +31,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { defaultWorkspacesFolder, gitIdentity, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { defaultWorkspacesFolder, gitIdentity, gitInUse, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
@@ -101,6 +101,8 @@ if (process.env.KURAA_GIT_DIR) useGitFolder(process.env.KURAA_GIT_DIR);
 keepLog();
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
+// Which git: the release's smoke test reads it, to know the app it built loads libgit2 where it carries it.
+console.log(`[desktop] git: ${gitInUse()}`);
 
 // --format and --feature are taken and do nothing (0201): every format and feature the host has is on.
 for (const flag of ['format', 'feature'] as const) if (list(flags[flag])) console.log(`[desktop] --${flag} no longer turns anything off: every one the host has is on`);

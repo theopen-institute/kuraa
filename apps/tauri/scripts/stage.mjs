@@ -23,7 +23,8 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, re
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
-import { buildHostShared, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
+import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
+import { carryGitNative } from '../../../packages/git-native/build/carry.mjs';
 import { binDir, bindingPlugin, runtimeFiles } from '../../../packages/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -115,6 +116,11 @@ await build({
   },
 });
 await buildHostShared(host);
+// libgit2 (0248): this platform's build from the release sources.json pins, in native/ with the other addons (so the
+// code's, 0280, and signed with the app on a Mac), and its thread's module beside the bundle (0266). Asked for only
+// where KURAA_GIT says, until it is the default.
+const gitNative = await carryGitNative(host, [native], (m) => stdout.write(`stage: ${m}\n`));
+if (gitNative.length) await bundleGitWorker(host);
 writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');
 for (const pkg of NATIVE) {
   const addon = join(packageDir(pkg), 'prebuilds', native, `${pkg}.node`);

@@ -3,6 +3,8 @@
 Changes [0143](0143-an-updates-release-notes.md) (an update's release notes, opened in the browser), now that the
 notes are written before the release is built ([0261](0261-release-notes-written-before-releasing.md)).
 
+*Extended by [0296](0296-an-update-catches-up.md): the notes of every release since the version running are shown with the update's.*
+
 **Status: built.** When an update is downloaded, its notes are shown in Kuraa itself: in a dialog opened from the
 notice's **Release notes**, and in the **Check for Updates…** window. The release's page on GitHub is still a
 click away.

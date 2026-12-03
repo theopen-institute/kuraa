@@ -164,6 +164,10 @@ export const S = {
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
     releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,
+    /** Several releases' notes at once (0296): those since the version running, up to the update's. */
+    releaseNotesTitleSince: (oldest: string, newest: string) => `What’s new in Kuraa ${oldest} to ${newest}`,
+    /** A release's heading among several. */
+    releaseNotesVersion: (version: string) => `Kuraa ${version}`,
     /** The release's page, in the browser. */
     releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',

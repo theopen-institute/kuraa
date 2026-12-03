@@ -23,6 +23,7 @@ import { createServer as createTcpServer } from 'node:net';
 import { homedir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
+import { standardLanguages } from '@kuraa/language-en';
 import { standardRunComponents } from '@kuraa/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa/host';
 import { Seats } from './seats.js';
@@ -161,6 +162,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   const unlock = await lockFolder(data);
   const signing = await serverKey(data);
   const key = signing.publicKey.toString('hex');
+  // Where its web side will be, said to the members (0268: where its pages published are).
+  let webAt: string | undefined;
+  try {
+    webAt = o.web ? webOrigin(o.web, o.web.port ?? (o.web.behindProxy ? WEB_PROXIED_PORT : 443)) : undefined;
+  } catch {
+    webAt = undefined;
+  }
   const peers: PeerOptions = Object.fromEntries(Object.entries({
     signing,
     person: null,
@@ -174,6 +182,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     peerPort: o.peerPort ?? PEER_PORT,
     dhtPort: o.dhtPort ?? PEER_PORT,
     serveDht: o.serveDht,
+    webOrigin: webAt,
     bootstrap: o.bootstrap,
     relays: o.relays,
   }).filter(([, v]) => v !== undefined));
@@ -193,7 +202,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     token: o.token,
     // Formats and features to read with; no code run on a server yet (0099: running code for a device that cannot is to come).
     // No backup either: syncs are a person's, with their credentials (0059, 0115); a server has no person.
-    hosts: { features: standardFeatures, run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+    hosts: { features: standardFeatures, languages: standardLanguages, run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
     peers,
     log: o.log,
     });

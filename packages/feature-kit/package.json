@@ -1,7 +1,7 @@
 {
   "name": "@kuraa/feature-kit",
   "version": "3.0.0",
-  "description": "The contract a Kuraa feature is written against: its host half, its client half, extension points, browser storage and themes.",
+  "description": "The contract a Kuraa feature is written against: its host half, its client half, extension points, browser storage, themes and languages.",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,7 +9,8 @@
     "./host": "./src/host.ts",
     "./client": "./src/client.ts",
     "./storage": "./src/storage.ts",
-    "./theme": "./src/theme.ts"
+    "./theme": "./src/theme.ts",
+    "./language": "./src/language.ts"
   },
   "files": [
     "dist"
@@ -36,6 +37,10 @@
       "./theme": {
         "types": "./dist/theme.d.ts",
         "import": "./dist/theme.js"
+      },
+      "./language": {
+        "types": "./dist/language.d.ts",
+        "import": "./dist/language.js"
       }
     }
   },
@@ -43,7 +48,8 @@
     "build": "tsup && node ../../scripts/contract-types.mjs feature-kit"
   },
   "dependencies": {
-    "@kuraa/editor-kit": "workspace:*"
+    "@kuraa/editor-kit": "workspace:*",
+    "intl-messageformat": "12.1.5"
   },
   "peerDependencies": {
     "prosemirror-model": "^1.25.13",

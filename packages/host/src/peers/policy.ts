@@ -67,6 +67,13 @@
 //   is taken out (`revoke`, of the workspace): it may be invited back, by a new
 //   link. A `drop` of its key (lost or stolen) is for good, as a computer's.
 //
+// - publish, unpublish (0268): a page published from the workspace's servers, for anyone with its link: its ID
+//   (the link's), the file (by its hash where it is in a space, with that space), and the commit it shows (its
+//   snapshot). Publishing it again with the same ID is an update (the same file, another commit). The right to say
+//   who reads the file: for the workspace's own files, an admin's; for a space's, its maker's or the owner's. An
+//   unpublished ID is gone for good, whatever was said of it at the same time. A publication outlives its
+//   publisher's place: it was judged when it was made. Under rules 16 only.
+//
 // Two operations made at the same time that cannot both count: the one that
 // gives less counts (0078, clash). Each time that decides, it is on record.
 //
@@ -118,7 +125,16 @@ export type PolicyOp =
   | { t: 'owner'; who: string }
   | { t: 'drop'; key: string; cutoff?: string[] }
   | { t: 'unlink'; link: string; group: string }
-  | { t: 'admit'; link: string; key: string };
+  | { t: 'admit'; link: string; key: string }
+  /**
+   * A page published (0268): `path` in the clear for the workspace's own files, by its hash (hashedPath) for a file in
+   * a space, which `space` names; `version`, the commit of the file's history it shows.
+   */
+  | { t: 'publish'; id: string; path: string; space?: string; version: string; kind: 'document' }
+  | { t: 'unpublish'; id: string };
+
+/** A page published (0268), as the policy has it: what it shows, and who last said so, by which operation. */
+export interface Publication { id: string; path: string; space: string | null; version: string; kind: 'document'; by: string; op: string }
 
 /**
  * A file's or folder's permission (0069): who may change it, and (a folder's)
@@ -183,6 +199,8 @@ function encodeOp(op: PolicyOp): string {
     case 'drop': return ['drop', op.key, ...(op.cutoff ? [op.cutoff.join(',')] : [])].join('\0');
     case 'unlink': return ['unlink', op.link, op.group].join('\0');
     case 'admit': return ['admit', op.link, op.key].join('\0');
+    case 'publish': return ['publish', op.id, op.path, op.space ?? '-', op.version, op.kind].join('\0');
+    case 'unpublish': return ['unpublish', op.id].join('\0');
   }
 }
 
@@ -231,14 +249,17 @@ export const spaceIdFor = (workspace: string, maker: string, nonce: string) => s
 export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
 
 /** The rules this build judges by (0121): `rules` operations up to this version. */
-export const KNOWN_RULES = 14;
+export const KNOWN_RULES = 16;
+
+/** The rules a workspace is judged by for its pages to be published (0268): devices that know none of it are kept out (PROTOCOL 16). */
+export const PUBLISHING_RULES = 16;
 
 /**
  * The operations that change the workspace itself (0174): who is in it and their roles, who may change and who
  * reads what, its links, its owner, its computers. Under rules 14, signed by a key a server holds, they count only
  * where its own word allowed them (`heldKey`), as does a join by a link such a key granted.
  */
-export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop']);
+export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop', 'publish', 'unpublish']);
 
 /** Make an operation, signed with a person's signing key. */
 export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {
@@ -308,6 +329,7 @@ const group = z.string().regex(groupName);
 const role = z.enum(['admin', 'member']);
 const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
+const publicationId = z.string().regex(/^[0-9a-f]{32}$/);
 const cutoff = sortedUnique(commit).optional();
 const who = z.string().regex(whoTest);
 const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
@@ -338,6 +360,10 @@ export const policyOp = z.discriminatedUnion('t', [
   })
     // A folder's own space (0072): only with who reads it.
     .refine((o) => o.space === undefined || o.read !== undefined),
+  z.object({ t: z.literal('publish'), id: publicationId, path: z.string().refine((p) => (p !== '' && !p.endsWith('/') && isRulePath(p)) || /^h:[0-9a-f]{64}$/.test(p)), space: spaceId.optional(), version: commit, kind: z.literal('document') })
+    // A file in a space is named by its hash, and only it (0268): who does not read it learns nothing of its name.
+    .refine((o) => (o.space !== undefined) === o.path.startsWith('h:')),
+  z.object({ t: z.literal('unpublish'), id: publicationId }),
 ]);
 
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
@@ -429,6 +455,8 @@ export interface PolicyParts {
   servers?: Set<string>;
   /** The rules the owner said it is judged by (0121); 12 where they said none. */
   rulesVersion?: number;
+  /** Pages published (0268), by ID. */
+  publications?: Map<string, Publication>;
 }
 
 export class Policy {
@@ -450,6 +478,8 @@ export class Policy {
   readonly servers: Set<string>;
   /** The rules the owner said the workspace is judged by (0121): 12 where they said none. */
   readonly rulesVersion: number;
+  /** Pages published (0268), by ID: those not unpublished. */
+  readonly publications: Map<string, Publication>;
 
   constructor(p: PolicyParts) {
     this.groups = p.groups;
@@ -469,6 +499,7 @@ export class Policy {
     this.workspace = p.workspace ?? '';
     this.servers = p.servers ?? new Set();
     this.rulesVersion = p.rulesVersion ?? 12;
+    this.publications = p.publications ?? new Map();
   }
 
   /** Whether the owner said the workspace is judged by rules this build does not know (0121): it is to be updated. */
@@ -537,6 +568,16 @@ export class Policy {
   mayChangeSpace(id: string | null, space: string): boolean {
     const s = this.spaces.get(space);
     return !!s && !!id && !!this.role(id) && (s.by === id || this.isOwner(id));
+  }
+
+  /**
+   * Whether a person may publish a file, update or unpublish its page (0268): whoever may say who reads it. A file in a
+   * space (`space`): its maker or the owner (mayChangeSpace); the workspace's own (null): an admin, who says who reads a
+   * folder. Only where the workspace is judged by rules that know publishing.
+   */
+  mayPublish(id: string | null, space: string | null): boolean {
+    if (!this.founded || !id || !this.role(id) || this.rulesVersion < PUBLISHING_RULES) return false;
+    return space ? this.mayChangeSpace(id, space) : this.isAdmin(id);
   }
 
   /** Everyone in the workspace who may read a space now: for whether one audience holds another (what code may read). */
@@ -727,6 +768,9 @@ interface State {
   wasServer: Set<string>;
   /** The rules the owner said the workspace is judged by (0121): 12 until they say. */
   rules: number;
+  /** Pages published (0268), and the IDs unpublished, gone for good. */
+  publications: Map<string, Publication>;
+  unpublished: Set<string>;
 }
 
 /** A state copied, so applying an operation to the copy leaves the original as it was. */
@@ -749,6 +793,8 @@ function cloneState(s: State): State {
     servers: new Set(s.servers),
     wasServer: new Set(s.wasServer),
     rules: s.rules,
+    publications: new Map(s.publications),
+    unpublished: new Set(s.unpublished),
   };
 }
 
@@ -763,6 +809,7 @@ function freshState(genesis: PolicyEntry): State {
   return {
     groups, perms: new Map(), spaces: new Map(), owner: admins[0] ?? '', usedLinks: new Map(), applied: [genesis.id], dropped: new Map(),
     unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), permFront: new Map(), spaceFront: new Map(), spaceMade: new Map(), once: [], servers: new Set(), wasServer: new Set(), rules: 12,
+    publications: new Map(), unpublished: new Set(),
   };
 }
 
@@ -948,6 +995,18 @@ function allowed(e: PolicyEntry, by: string, s: State, env: Judging): boolean {
     case 'rules':
       // The owner's to say (0121).
       return now.isOwner(by);
+    case 'publish':
+    case 'unpublish': {
+      // Under the rules that know it (0268); whoever may say who reads the file, as its past has it.
+      if (env.rules < PUBLISHING_RULES || !now.role(by)) return false;
+      const had = s.publications.get(op.id);
+      const may = (space: string | null) => (space ? now.mayChangeSpace(by, space) : now.isAdmin(by));
+      if (op.t === 'unpublish') return !!had && may(had.space);
+      // An update names the same file, in the same space; an ID unpublished is not published again.
+      if (s.unpublished.has(op.id)) return false;
+      if (had && (had.path !== op.path || had.space !== (op.space ?? null))) return false;
+      return may(op.space ?? null);
+    }
     case 'genesis':
       return false;
   }
@@ -1064,6 +1123,17 @@ function effect(e: PolicyEntry, by: string, s: State, env: Env): boolean {
       return true;
     case 'rules':
       s.rules = Math.max(s.rules, op.v);
+      return true;
+    case 'publish': {
+      // Unpublished at the same time, or another file under the same ID at the same time: what was there stays (0268).
+      const had = s.publications.get(op.id);
+      if (s.unpublished.has(op.id) || (had && (had.path !== op.path || had.space !== (op.space ?? null)))) return false;
+      s.publications.set(op.id, { id: op.id, path: op.path, space: op.space ?? null, version: op.version, kind: op.kind, by, op: e.id });
+      return true;
+    }
+    case 'unpublish':
+      s.unpublished.add(op.id);
+      s.publications.delete(op.id);
       return true;
     case 'genesis':
       return false;
@@ -1448,6 +1518,6 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
     groups: state.groups, geneses: [genesis.id], applied: state.applied, heads, usedLinks: new Set(state.usedLinks.keys()), perms: state.perms, clashes, cutoffs,
     spaces: state.spaces, owner: state.owner, dropped: state.dropped, judged: ok.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...state.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: state.servers,
-    rulesVersion: state.rules,
+    rulesVersion: state.rules, publications: state.publications,
   });
 }

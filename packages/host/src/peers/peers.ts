@@ -11,6 +11,7 @@
 // trust: between two devices that merge differently (another version of
 // kuraa), only the one with the lower key makes the merges, and the other
 // takes them.
+import { randomBytes } from 'node:crypto';
 import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { commitSigner } from '../signing.js';
@@ -28,7 +29,7 @@ import { Rooms } from './rooms.js';
 import { SharedOutputs, liveRun, outputRefs } from './outputs.js';
 import type { Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
-import { WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
+import { PUBLISHING_RULES, WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
 import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
@@ -121,6 +122,8 @@ export interface PeerOptions {
   publicAddress?: string;
   /** A server's: its DHT node on this port, for members to start from (with publicAddress). */
   dhtPort?: number;
+  /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
+  webOrigin?: string;
   /** false: never serve the public DHT. */
   serveDht?: boolean;
   /** Tests (node.ts): whether a device can be reached directly, which computer this one is on, how soon to go through another device. */
@@ -279,6 +282,32 @@ export interface RulesInfo {
   clashes: ClashInfo[];
 }
 
+/** A file's pages published (0268), for its Publish dialog. */
+export interface PublicationsInfo {
+  path: string;
+  /** Whether this person may publish it (and update or unpublish its pages); else why not. */
+  may: boolean;
+  why: string | null;
+  /** It is in a space (0066): read by some people in the workspace, not all. */
+  inSpace: boolean;
+  /** The web sides of the workspace's servers, where its pages are (`https://<domain>`): none, nothing is served. */
+  servers: string[];
+  pages: {
+    id: string;
+    /** The commit it shows, and when that was made (ms since 1970). */
+    version: string;
+    at: number | null;
+    /** Who last published it (their name here), and whether that was this person. */
+    by: string;
+    mine: boolean;
+    /** Its link on each server. */
+    links: string[];
+    /** Commits that changed the file since (as many as 100), and whether its text is other now. */
+    changes: number;
+    changed: boolean;
+  }[];
+}
+
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
 export interface PermissionsInfo {
   path: string;
@@ -431,6 +460,7 @@ export class Peers {
       publicAddress: opts.publicAddress,
       dhtPort: opts.dhtPort,
       serveDht: opts.serveDht,
+      webOrigin: opts.webOrigin,
       direct: opts.direct,
       computer: opts.computer,
       tunnelAfterMs: opts.tunnelAfterMs,
@@ -1385,6 +1415,89 @@ export class Peers {
     const folders = new Set<string>();
     for (const f of files) for (const p of pathsAbove(f).slice(1)) if (p) folders.add(p);
     return { files, folders: [...folders] };
+  }
+
+  /**
+   * A file's pages published (0268), for its Publish dialog: each with its links on the workspace's servers and how
+   * far the file has moved on since; and whether this person may publish it, or why not.
+   */
+  async publications(path: string): Promise<PublicationsInfo> {
+    const { policy, me } = await this.node.policy();
+    const space = this.host.spaceOf(path);
+    const key = space ? hashedPath(policy.workspace, path) : path;
+    const servers = (await this.node.serverWebOrigins()).map((s) => s.web);
+    const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));
+    const head = space ? this.host.spaces.refOf(space) : 'HEAD';
+    const now = head ? await this.host.git.commitAt(head) : null;
+    const log = now ? await this.host.git.fileLog(now, path, { max: 100 }).catch(() => []) : [];
+    const text = now ? await this.host.git.objectAt(now, path) : null;
+    const pages: PublicationsInfo['pages'] = [];
+    for (const pub of policy.publications.values()) {
+      if (pub.path !== key || pub.space !== space) continue;
+      const shown = await this.host.git.commit(pub.version).catch(() => null);
+      let changes = 0;
+      for (const c of log) if (c.oid !== pub.version && !(await this.host.git.isAncestor(c.oid, pub.version).catch(() => false))) changes++;
+      pages.push({
+        id: pub.id,
+        version: pub.version,
+        at: shown ? shown.committer.time * 1000 : null,
+        by: pub.by === me ? 'you' : names.get(pub.by) ?? 'someone no longer here',
+        mine: pub.by === me,
+        links: servers.map((s) => `${s}/p/${pub.id}`),
+        changes,
+        changed: text !== (await this.host.git.objectAt(pub.version, path).catch(() => null)),
+      });
+    }
+    return { path, ...this.mayPublishHere(policy, me, path, space, servers), inSpace: !!space, servers, pages };
+  }
+
+  /** Whether this person may publish a file here, and why not (0268). */
+  private mayPublishHere(policy: Policy, me: string | null, path: string, space: string | null, servers: string[]): { may: boolean; why: string | null } {
+    const no = (why: string) => ({ may: false, why });
+    if (!policy.founded || !me) return no('Pages are published from a workspace shared through a server.');
+    if (policy.rulesVersion < PUBLISHING_RULES) return no('Publishing waits for the workspace’s owner to open it in a newer Kuraa.');
+    if (!policy.mayPublish(me, space)) return no(space ? 'Only whoever chose who reads this file, or the workspace’s owner, publishes it.' : 'Only the workspace’s admins publish its files: they say who reads them.');
+    // What the server renders with no environment (0107): as this host's renderers say, or, where it loads none
+    // (running nothing), by its name, as a server's say for Markdown.
+    const renderer = this.host.runner.standaloneFor(path);
+    if (!(renderer ? renderer.formats.includes('html') : /\.(md|markdown)$/i.test(path))) return no(/\.(rmd|qmd)$/i.test(path) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
+    if (!servers.length) return no('Pages are published by a server with a web address, and none of this workspace’s servers has one.');
+    return { may: true, why: null };
+  }
+
+  /**
+   * Publish a file (0268): its page made from the commit that holds it as it is now, what is being typed committed
+   * first; `update`, a page of it already published, shown from now on as it is now instead, at the same link.
+   */
+  async publish(path: string, update?: string): Promise<PublicationsInfo> {
+    const { policy, me } = await this.node.policy();
+    const space = this.host.spaceOf(path);
+    const servers = (await this.node.serverWebOrigins()).map((s) => s.web);
+    const may = this.mayPublishHere(policy, me, path, space, servers);
+    if (!may.may) throw new NotAllowed(may.why!);
+    const key = space ? hashedPath(policy.workspace, path) : path;
+    if (update) {
+      const had = policy.publications.get(update);
+      if (!had || had.path !== key || had.space !== space) throw new HttpError(404, 'This page is not published');
+    }
+    const version = await this.host.committedAt(path);
+    if (!version) throw new HttpError(409, 'This file is not saved in the workspace’s history yet: try again in a moment.');
+    const id = update ?? randomBytes(16).toString('hex');
+    await this.node.identity.makePolicy({ t: 'publish', id, path: key, ...(space ? { space } : {}), version, kind: 'document' }, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+    return this.publications(path);
+  }
+
+  /** Take a file's page away (0268): its link shows nothing from now on, for good. */
+  async unpublish(path: string, id: string): Promise<PublicationsInfo> {
+    const { policy, me } = await this.node.policy();
+    const pub = policy.publications.get(id);
+    const space = this.host.spaceOf(path);
+    if (!pub || pub.space !== space || pub.path !== (space ? hashedPath(policy.workspace, path) : path)) throw new HttpError(404, 'This page is not published');
+    if (!policy.mayPublish(me, pub.space)) throw new NotAllowed(pub.space ? 'Only whoever chose who reads this file, or the workspace’s owner, unpublishes it.' : 'Only the workspace’s admins unpublish its pages.');
+    await this.node.identity.makePolicy({ t: 'unpublish', id }, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+    return this.publications(path);
   }
 
   /**

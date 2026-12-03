@@ -602,6 +602,16 @@ people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it o
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
+### Pages published
+
+A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link
+([0268](docs/decisions/0268-pages-published-from-a-server.md)). **Publish…** in a document's ⋯ menu makes a
+page of it as it is now, at `https://<domain>/p/<id>`, read with no account; it stays as it was until
+**Update the published page**, and **Unpublish** takes it away for good. Whoever may say who reads a file
+may publish it: an admin for the workspace's own files, whoever chose a space's readers (or the owner) for
+a file in one. Markdown documents only, for now: a server runs no code. A page runs nothing and asks search
+engines to pass it by.
+
 ## On several devices
 
 A workspace can be on several devices at once, each running its own host, with no server in
@@ -860,6 +870,19 @@ example: [Compact](packages/host/test/fixtures/acme-compact).
 
 ```json
 "kuraa": { "id": "acme.compact", "label": "Compact", "style": "./style.css", "contracts": { "style": "1.0" } }
+```
+
+A language is a component with no code too ([decision 0269](docs/decisions/0269-languages-as-components.md)): a
+package whose manifest names `languages`, JSON files each giving the app's words in one language, by component (`core`
+for the app's own) and key, in ICU MessageFormat. A pack may give only some: the rest are shown in English. Each
+translation is checked against the English (the same values, none dropped) and the English shown where it fails.
+Everyone using the host chooses their language in Settings › You › Language, where anyone can also add a pack of their
+own from a file. Kuraa's own English is such a component, built in: start a translation from a copy of
+[its pack](packages/language-en/en.json) (written from the code by `pnpm english`). An example:
+[some French](packages/host/test/fixtures/acme-french/fr.json).
+
+```json
+"kuraa": { "id": "acme.french", "label": "French", "languages": ["./fr.json"], "contracts": { "language": "1.0" } }
 ```
 
 The repository is also served over git's HTTP protocol at `/w/<workspace>/git`, with the token as

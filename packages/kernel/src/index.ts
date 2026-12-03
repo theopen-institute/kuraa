@@ -9,7 +9,7 @@ export { alignedSourceMap, sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
 export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
-export { folderName, pathForTitle, slugify } from './filenames.js';
+export { createdAt, createdStamp, folderName, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
 export { readable, readableQuote } from './readable.js';

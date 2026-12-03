@@ -9,6 +9,12 @@
 // *devices*; the app talks to a *host* with an *access code*. Commit ids,
 // branch names and command-line flags stay behind a "Details" disclosure.
 // Spelling is British, as in the docs.
+//
+// Translated (0269): a section made with `messages('core', {…}, '<section>')` is in the language chosen in Settings ›
+// You, where a pack gives its words, else in this English; a message that takes values is ICU MessageFormat
+// (`message('{count, plural, one {# file} other {# files}}', 'count')`). The rest is English alone until it is
+// converted, a section at a time.
+import { message, messages } from '@kuraa/feature-kit/language';
 import { keyLabel } from './keys.js';
 
 const rules = new Intl.PluralRules('en');
@@ -35,7 +41,7 @@ const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyl
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 export const S = {
-  common: {
+  common: messages('core', {
     cancel: 'Cancel',
     close: 'Close',
     ok: 'OK',
@@ -61,9 +67,9 @@ export const S = {
     open: 'Open',
     compare: 'Compare',
     /** A (?) beside a setting (0152): its name. */
-    aboutThis: (what: string) => `About ${what}`,
+    aboutThis: message('About {what}', 'what'),
     moreAbout: 'More about this',
-  },
+  }, 'common'),
 
   /** The connection to the host: the light beside the workspace's name, and the document's menu. */
   connection: {
@@ -723,6 +729,30 @@ export const S = {
     everything: 'everything in the workspace',
   },
 
+  /** Pages published (0268): the Publish dialog, from the document's ⋯ menu. */
+  publish: {
+    menu: 'Publish…',
+    title: (name: string) => `Publish ${name}`,
+    about: 'A page of this document, as it is now, for anyone with its link: no account, no app. It stays as it is until you update it.',
+    fromSpace: 'Anyone with the link can read this page, people in the workspace who cannot read this file too.',
+    publish: 'Publish',
+    published: 'Published',
+    asOf: (when: string, by: string) => `Shows the document as it was ${when}, published by ${by}.`,
+    upToDate: 'It shows the document as it is now.',
+    behind: (n: number) => (n === 1 ? 'The document has changed once since.' : n > 1 ? `The document has changed ${n >= 100 ? '100 or more' : n} times since.` : 'The document has changed since.'),
+    update: 'Update the published page',
+    unpublish: 'Unpublish',
+    unpublishSure: 'Unpublish this page? Its link will show nothing from now on, for good: publishing again makes a new link.',
+    copy: 'Copy link',
+    copied: 'Link copied.',
+    open: 'Open',
+    done: 'Done',
+    publishedNotice: 'Published. Anyone with the link can read it.',
+    updatedNotice: 'The published page shows the document as it is now.',
+    unpublishedNotice: 'Unpublished.',
+    notShared: 'Pages are published from a workspace shared through a server.',
+  },
+
   readers: {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),
@@ -963,7 +993,7 @@ export const S = {
     by: (who: string) => `by ${who}`,
     homepage: 'Its page',
     funding: 'Support it',
-    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', run: 'running code', client: 'its part in the page' } as Record<string, string>,
+    brings: { feature: 'a feature', format: 'a format', theme: 'a theme', style: 'a style (full access)', language: 'languages', run: 'running code', client: 'its part in the page' } as Record<string, string>,
     bringsList: (things: string[]) => `Brings ${things.join(', ')}.`,
     flag: 'Named when the host started.',
     notInUse: (why: string) => `Not in use: ${why}`,
@@ -1234,7 +1264,55 @@ export const S = {
     title: 'This document: its views and versions, writing in it, its code, and its settings',
   },
 
-  /** The Settings window's four sections (decision 0064): what each is, and who it applies to. */
+  /** Settings › Acknowledgments (0267): what each project does in Kuraa (acknowledgments.ts names, links and licenses them). */
+  acknowledgments: {
+    groups: {
+      editing: 'Writing and editing',
+      together: 'Working together, and keeping versions',
+      documents: 'Documents, search and reading aloud',
+      platform: 'Where Kuraa runs',
+      programs: 'Programs Kuraa works with',
+    },
+    /** Beneath a group's heading, where it needs one. */
+    groupNote: {
+      programs: 'Not part of the app: each is used where it is installed, on the computer running the host. Some can be installed from Components.',
+    } as { [group: string]: string },
+    about: {
+      vue: 'The app’s interface: every window, list and form.',
+      reka: 'Menus, popovers and other controls that work from the keyboard and with a screen reader.',
+      prosemirror: 'The document editor: the text, its structure and its marks.',
+      codemirror: 'Editing code and plain text, highlighted by its Lezer parsers.',
+      dragAndDrop: 'Dragging files, cards and outline items into place.',
+      mermaid: 'Diagrams drawn from text in a document.',
+      pdfjs: 'Showing PDFs.',
+      pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
+      yjs: 'Edits by several people at once, merged without conflicts; y-prosemirror brings them into the editor.',
+      hocuspocus: 'Carrying those edits between the app and its host.',
+      libgit2: 'Every version of every file, kept as git history, through es-git (MIT).',
+      hyperswarm: 'Your devices and the people you work with finding each other and connecting directly, peer to peer.',
+      libsodium: 'The encryption of those connections.',
+      opaque: 'Pairing two computers by a short code of words, which cannot be guessed from what passes between them.',
+      webauthn: 'Signing in to a server with a passkey.',
+      pandoc: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.',
+      typst: 'Typesetting PDFs and their previews, through typst.ts.',
+      unified: 'Reading Markdown.',
+      minisearch: 'Searching a workspace.',
+      franc: 'Telling which language a text is in, so that search suits it.',
+      kokoro: 'The voice that reads aloud on your own computer, run by ONNX Runtime (MIT), with misaki (Apache-2.0) for pronunciation.',
+      tauri: 'The desktop app, around the system’s own web view.',
+      node: 'Running the host, on a computer or a server.',
+      bare: 'Running the host on a phone.',
+      git: 'The git program, used beside libgit2 where it is installed.',
+      r: 'Running the R code in a document.',
+      tinytex: 'LaTeX, for PDFs made through it.',
+      libreoffice: 'Opening and saving Office documents: Word, Excel and PowerPoint files, and their open formats.',
+      podman: 'Running code in a container, apart from the rest of the computer.',
+    },
+    /** A project's licence, beside its name: what it is, said to a screen reader and on pointing at it. */
+    licence: 'Licence',
+  },
+
+  /** The Settings window's sections (decision 0064): what each is, and who it applies to. */
   sections: {
     label: 'Settings',
     you: 'You',
@@ -1267,27 +1345,47 @@ export const S = {
     /** Beneath Components in the list: how many are available at the highest level you switch them at (0095). */
     componentsAvailable: (n: number, level: 'host' | 'workspace' | 'you') =>
       `${n} available · ${level === 'host' ? 'This computer' : level === 'workspace' ? 'Workspace' : 'You'}`,
+    /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
+    acknowledgments: 'Acknowledgments',
+    acknowledgmentsAbout: 'Open source',
+    acknowledgmentsScope: 'Kuraa is built on the work of these open-source projects, with thanks to everyone who makes them.',
+    acknowledgmentsHelp: 'The larger projects only, by what each does in Kuraa. Each is used under the licence named beside it; its link says more. Many smaller libraries are used too.',
     engines: 'Languages',
   },
 
   /** The Settings window (decision 0060): you, then this computer's host. */
-  theme: {
+  theme: messages('core', {
     legend: 'Theme',
     about: 'The colours and fonts of the app, in this browser, for you alone. A theme is colours and font names only, so any theme is safe to add: it cannot run anything, and one that would make text or warnings hard to read is refused.',
     label: 'Theme',
     own: 'Kuraa’s own',
-    yours: (label: string) => `${label} (yours)`,
+    yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',
     add: 'Add a theme from a file…',
     remove: 'Remove this theme',
-    notAdded: (problem: string) => `That theme was not added: ${problem}.`,
+    notAdded: message('That theme was not added: {problem}.', 'problem'),
     newTheme: 'New theme…',
     newLabel: 'My theme',
     edit: 'Edit…',
     editCopy: 'Edit a copy…',
-    copyOf: (label: string) => `${label} (copy)`,
-  },
+    copyOf: message('{label} (copy)', 'label'),
+  }, 'theme'),
+  /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
+  language: messages('core', {
+    legend: 'Language',
+    about: 'The language of the app’s words, in this browser, for you alone. Kuraa’s own words are English; a language pack gives them in another. A pack is words only, so it cannot run anything, but it can make the app’s words say anything: add one only from someone you trust. Words a pack does not give are shown in English.',
+    label: 'Language',
+    builtIn: message('{label} (built in)', 'label'),
+    yours: message('{label} (yours)', 'label'),
+    add: 'Add a language pack from a file…',
+    remove: 'Remove your pack for this language',
+    notAdded: message('That language pack was not added: {problem}.', 'problem'),
+    reloading: 'Opening the app again in this language…',
+    coverage: message('{translated, number} of the {total, number} messages loaded here are translated; the rest are in English.', 'translated', 'total'),
+    refused: message('{n, plural, one {One translation is not used} other {# translations are not used}}: the English is shown in its place.', 'n'),
+    refusedItem: message('{component} › {key}: {problem}', 'component', 'key', 'problem'),
+  }, 'language'),
   style: {
     legend: 'Style',
     about: 'Styles are CSS the host’s owner added. Unlike a theme, a style is not checked: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere, so choose one only from someone you trust. It may also look wrong after Kuraa is updated.',

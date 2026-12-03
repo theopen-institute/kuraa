@@ -1,0 +1,20 @@
+{
+  "name": "@kuraa/language-en",
+  "version": "0.1.0",
+  "description": "Kuraa's own words, in English: the language every other falls back to, and what a translation starts from.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./en.json": "./en.json"
+  },
+  "kuraa": {
+    "id": "language-en",
+    "label": "English",
+    "languages": ["./en.json"],
+    "contracts": { "language": "1.0" }
+  },
+  "devDependencies": {
+    "@kuraa/feature-kit": "workspace:*"
+  }
+}

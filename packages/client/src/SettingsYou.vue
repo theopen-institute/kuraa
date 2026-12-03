@@ -22,6 +22,7 @@ import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
+import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
@@ -87,6 +88,10 @@ defineExpose({ pending });
     </div>
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
+    </section>
+    <!-- The language of the app's words, chosen here for this person alone (0269). -->
+    <section v-show="!sub" class="settings-part">
+      <LanguageChooser :api="api" />
     </section>
     <!-- The app's colours and fonts, chosen here for this person alone (0196, step 4). -->
     <section v-show="!sub" class="settings-part">

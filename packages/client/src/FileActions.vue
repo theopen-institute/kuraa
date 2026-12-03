@@ -238,6 +238,43 @@ async function renamed(change: { to: string; title?: string }) {
   await act(() => props.api.renameFile(file.path, change.to, title), props.selected === file.path ? change.to : props.selected);
 }
 
+/**
+ * A file named in its row (double-click, 0310): a document's title, its filename following it where it followed the
+ * title before (or is still the name New file gave it); any other file's name, in the folder it is in. Its path then;
+ * null where it cannot be, the error shown.
+ */
+async function renameInPlace(path: string, typed: string): Promise<string | null> {
+  const file = props.files.find((f) => f.path === path);
+  if (!file) return null;
+  const folder = path.slice(0, path.lastIndexOf('/') + 1);
+  const name = path.slice(folder.length);
+  const type = file.type ? typeChoices.value.find((t) => t.id === file.type) : undefined;
+  const fail = (text: string) => {
+    emit('error', new Error(text));
+    return null;
+  };
+  const renamed = async (to: string, title?: string) =>
+    (await act(() => props.api.renameFile(path, to, title), props.selected === path ? to : props.selected)) ? to : null;
+  if (type?.titled) {
+    const title = typed.replace(/\s+/g, ' ').trim();
+    if (!title) return fail(S.rename.needsTitle);
+    if (title === file.title) return path;
+    const extension = name.slice(name.lastIndexOf('.'));
+    const follows = named(path) || (!!file.title && pathForTitle(file.title, extension, folder, paths.value, path) === path);
+    const to = follows ? pathForTitle(title, extension, folder, paths.value, path) : path;
+    byHand.add(to);
+    if (open?.path === path) open = null;
+    return renamed(to, title);
+  }
+  const n = typed.trim();
+  if (!n) return fail(S.rename.needsName);
+  if (n.includes('/')) return fail(S.rename.noSlash);
+  const to = folder + n;
+  if (to === path) return path;
+  if (paths.value.some((p) => p !== path && p.toLowerCase() === to.toLowerCase())) return fail(S.rename.exists(to));
+  return renamed(to);
+}
+
 /** Rename (or move, if the path's folder changes) a folder with everything in it. */
 async function renameFolder(from: string) {
   const to = (await askText(S.tree.renameFolderTo, from, S.common.rename))?.trim().replace(/\/+$/, '');
@@ -418,7 +455,7 @@ function menuClosed(outside?: Event) {
 /** Whether ＋'s menu is open (for its button's aria-expanded). */
 const newMenuOpen = computed(() => !!menu.value?.plus);
 
-defineExpose({ create, newFolder, rename, remove, move, place, sortByName, fileMenu, newMenu, newMenuOpen });
+defineExpose({ create, newFolder, rename, renameInPlace, remove, move, place, sortByName, fileMenu, newMenu, newMenuOpen });
 </script>
 
 <template>

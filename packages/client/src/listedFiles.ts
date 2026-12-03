@@ -1,7 +1,7 @@
 // The workspace's files as the page lists them (App.vue's): the host's list with the open documents' titles and
 // conflicts as they are being edited, ahead of it (0178: every pane's), without the files that are about a folder or
 // kept beside a document; a file's name by it, and the window's title by the open one's.
-import { computed, shallowRef, watchEffect, type Ref } from 'vue';
+import { computed, shallowRef, watch, watchEffect, type Ref } from 'vue';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
@@ -13,10 +13,12 @@ export interface ListedFilesContext {
   path: Readonly<Ref<string | null>>;
   drafts: Readonly<Ref<Set<string>>>;
   workspace: Readonly<Ref<WorkspaceInfo | null>>;
+  /** The files the panes show now. */
+  shown: Readonly<Ref<string[]>>;
 }
 
 export function useListedFiles(ctx: ListedFilesContext) {
-  const { files, path, drafts, workspace } = ctx;
+  const { files, path, drafts, workspace, shown } = ctx;
 
   /** The open documents' titles as they are being edited, ahead of the host's list, by path (0178: every pane's). */
   const liveTitles = shallowRef(new Map<string, string | null>());
@@ -25,6 +27,32 @@ export function useListedFiles(ctx: ListedFilesContext) {
   const setLiveTitle = (p: string, t: string | null) => {
     if (liveTitles.value.get(p) !== t || !liveTitles.value.has(p)) liveTitles.value = new Map(liveTitles.value).set(p, t);
   };
+  /**
+   * A document no pane shows has no live title, once the host's list has caught up with it (0310): its title as typed
+   * is kept until the list has it, or has another (renamed meanwhile, here or elsewhere), which is then the one shown.
+   * Its title as listed when it was last shown, by path, to tell.
+   */
+  const listedWhenLeft = new Map<string, string | null | undefined>();
+  watch([shown, files, liveTitles], () => {
+    const live = liveTitles.value;
+    if (!live.size) return;
+    const open = new Set(shown.value);
+    const listed = new Map(files.value.map((f) => [f.path, f]));
+    let next: Map<string, string | null> | null = null;
+    for (const [p, title] of live) {
+      if (open.has(p)) {
+        listedWhenLeft.delete(p);
+        continue;
+      }
+      const f = listed.get(p);
+      const now = f && 'title' in f ? f.title : undefined;
+      if (!listedWhenLeft.has(p)) listedWhenLeft.set(p, now);
+      if (f && now !== title && now === listedWhenLeft.get(p)) continue;
+      (next ??= new Map(live)).delete(p);
+      listedWhenLeft.delete(p);
+    }
+    if (next) liveTitles.value = next;
+  });
   const setLiveConflicts = (p: string, n: number) => {
     if (liveConflicts.value.get(p) !== n) liveConflicts.value = new Map(liveConflicts.value).set(p, n);
   };

@@ -22,7 +22,7 @@ const FOLDER_OPEN = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h5.75v2', 'M1.5 12.5l2.2
 
 const props = defineProps<{ folder: Folder; depth: number }>();
 const t = inject(TREE)!;
-const { selected, collapsed, dragging, over, tabStop, beside, onto, chosen } = t;
+const { selected, collapsed, dragging, over, tabStop, beside, onto, chosen, naming } = t;
 
 const indent = computed(() => ({ paddingLeft: `${8 + props.depth * 14}px` }));
 /** Where a drop line starts: at the row's indent. */
@@ -83,6 +83,40 @@ const vDrag: Directive<HTMLElement, DropAt> = {
     stops.get(el)?.();
   },
 };
+/**
+ * Named in its row (0310): a document's row double-clicked (not with ⌘ or Shift, which choose rows) is its title,
+ * typed there; any other file's, its name. The field starts with what it is called, all of it selected; its row is
+ * not dragged while it is open, so a drag in it selects text.
+ */
+function nameIt(e: MouseEvent, path: string) {
+  if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+  window.getSelection()?.removeAllRanges();
+  t.startNaming(path);
+}
+const vNaming: Directive<HTMLInputElement, TreeFile> = {
+  mounted(el, { value: f }) {
+    el.value = f.title === undefined ? nameOfPath(f.path) : f.title ?? '';
+    el.closest('[draggable]')?.setAttribute('draggable', 'false');
+    el.focus();
+    el.select();
+  },
+  beforeUnmount(el) {
+    el.closest('[draggable="false"]')?.setAttribute('draggable', 'true');
+  },
+};
+const nameOfPath = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+/** Enter and Escape are the field's (nothing else hears them); the rest are typing. */
+async function namingKey(e: KeyboardEvent, path: string) {
+  e.stopPropagation();
+  if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+  e.preventDefault();
+  const el = e.target as HTMLInputElement;
+  if (e.key === 'Escape') void t.endNaming(path, null, 'enter');
+  else if (!(await t.endNaming(path, el.value, 'enter')) && el.isConnected) el.focus();
+}
+function namingLeft(e: FocusEvent, path: string) {
+  void t.endNaming(path, (e.target as HTMLInputElement).value, 'leave');
+}
 const folderSpace = (f: Folder): DropAt => ({ folder: f.path });
 const folderRow = (f: Folder): DropAt => ({ folder: f.path, row: { path: f.path, folder: true, depth: props.depth }, drag: f.path });
 const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { path: f.path, folder: false, depth: props.depth }, drag: f.path });
@@ -140,12 +174,26 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
       @focus.self="t.focused(c.file.path)"
       @contextmenu="t.contextMenu($event, c.file.path, 'file')"
       @click="t.click($event, c.file.path, false, (how) => !c.file.cannotOpen && t.select(c.file.path, how))"
+      @dblclick="nameIt($event, c.file.path)"
       @mouseenter="c.file.type && t.prefetch(c.file.path)"
       @mouseleave="t.prefetch(null)"
       @mousedown="c.file.type && t.prefetch(c.file.path, true)"
     >
       <div class="tree-row" :style="indent" :title="tip(c.file, marksFor(c.file.path))" :data-testid="`file:${c.file.path}`">
-        <FileIcon class="tree-icon" :icon="t.iconFor(c.file)" /><span class="tree-name">{{ shownName(c.file) }}</span>
+        <FileIcon class="tree-icon" :icon="t.iconFor(c.file)" /><input
+          v-if="naming === c.file.path"
+          v-naming="c.file"
+          class="tree-naming"
+          :aria-label="c.file.title !== undefined ? S.titleOf(shownName(c.file)) : S.nameOf(shownName(c.file))"
+          :placeholder="shownName(c.file)"
+          spellcheck="false"
+          data-testid="tree-naming"
+          @click.stop
+          @dblclick.stop
+          @contextmenu.stop
+          @keydown="namingKey($event, c.file.path)"
+          @blur="namingLeft($event, c.file.path)"
+        ><span v-else class="tree-name">{{ shownName(c.file) }}</span>
         <span v-for="m in marksFor(c.file.path)" :key="m.label" class="tree-mark" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
         <svg v-if="c.file.readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(c.file.readers)" :data-testid="`readers:${c.file.path}`"><title>{{ S.readers(c.file.readers) }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
         <svg v-if="c.file.writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(c.file.writers)" :data-testid="`writers:${c.file.path}`"><title>{{ S.writers(c.file.writers) }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>

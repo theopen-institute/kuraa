@@ -56,9 +56,21 @@ OpenSSL, libssh2, zlib); each text once (`licences.mjs`). 240 KB, 20 KB compress
   through its shell, and keeps es-git's files and the patch as committed (`core.autocrlf`, `.gitattributes`); the
   workflow's first run is the first try.
 
+## In CI
+
+The owner chose the CI time for it (2026-12-03). On each push to `main` and each pull request (check.yml):
+
+- **`libgit2`, on Linux, twice**: the whole suite with libgit2 and the git program beside it, as computers and servers
+  have it; and with libgit2 alone, as a phone has it (0260), where what needs the program says `NotHere` and serving
+  `/git` to git is skipped.
+- **`libgit2 (macos)` and `libgit2 (windows)`**: es-git built there, and the tests that hold libgit2 against the git
+  program (`repository-libgit.test.ts`: the same answers, the same objects by the same ids), packs between devices
+  (`packs.test.ts`) and housekeeping (`housekeeping.test.ts`). Not the whole suite: the host's tests run on Linux
+  alone, with either git; on Windows they never have.
+
 ## Not yet
 
 - **Publishing it**: the workflow is run on GitHub, then the release pinned (`release.mjs --pin`) and committed.
 - **libgit2 the default**, packs too, and `MIN_PROTOCOL` raised to the first release that serves packs (0248's item 4).
-- **CI's `libgit2` job on Mac and Windows**, and one for libgit2 alone (the owner's choice: CI's time).
+- **The host's whole suite on a Mac and on Windows**, with either git.
 - **iOS's build** carries no licences yet (`build-es-git.mjs --target aarch64-apple-ios`).

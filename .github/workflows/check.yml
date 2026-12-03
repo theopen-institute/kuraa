@@ -34,9 +34,19 @@ jobs:
 
   # The same tests with the host asking libgit2 in its own process rather than the git program (0227, step 3 of
   # 0221), and devices fetching from each other by packs of Kuraa's own (peers/packs.ts): es-git with Kuraa's
-  # additions, built here (packages/git-native/build/build-es-git.mjs), its build kept between runs. What libgit2
-  # is not asked yet still goes to the git program.
+  # additions, built here (packages/git-native/build/build-es-git.mjs), its build kept between runs. Twice: with the
+  # git program beside libgit2, as computers and servers have it (0248), and with libgit2 alone, as a phone has it
+  # (0260: what needs the program says NotHere, and the tests of serving /git to git are skipped).
   libgit2:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: libgit2
+            git: libgit2
+          - name: libgit2 alone
+            git: libgit2-alone
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +66,45 @@ jobs:
           restore-keys: es-git-${{ runner.os }}-
       - run: node packages/git-native/build/build-es-git.mjs
       - run: pnpm test
+        env:
+          KURAA_GIT: ${{ matrix.git }}
+          KURAA_PEER_PACKS: '1'
+          KURAA_TEST_SLOW: '2'
+
+  # libgit2 on a Mac and on Windows, which the app carries it to (0281): es-git built on each, and the tests that hold
+  # it against the git program (the repository through both: the same answers, the same objects by the same ids), packs
+  # between devices, and housekeeping. Not the whole suite: the host's tests run on Linux alone, with either git.
+  libgit2-platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos
+          - os: windows-latest
+            name: windows
+    name: libgit2 (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Files as committed: es-git.patch is applied to es-git's files as they are.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/git-native/build/work/es-git/target
+            ~/.cargo/registry
+          key: es-git-${{ runner.os }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch') }}
+          restore-keys: es-git-${{ runner.os }}-
+      - run: node packages/git-native/build/build-es-git.mjs
+      - run: pnpm exec vitest run packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
         env:
           KURAA_GIT: libgit2
           KURAA_PEER_PACKS: '1'

@@ -570,7 +570,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const branches = async (r: Repository) => (await r.refs('refs/heads/')).map((x) => `${x.oid}:${x.name}`);
     // Each branch at the commit it is at, as online copies push.
     const first = [await p.push('copy', await branches(p)), await n.push('copy', await branches(n))];
-    expect(first.map((r) => r.ok)).toEqual([true, true]);
+    expect(first.map((r) => r.ok), JSON.stringify(first)).toEqual([true, true]);
     expect(first[1]!.out.split('\n').filter((l) => l.startsWith('!'))).toEqual([]);
     expect(git(nb, 'for-each-ref')).toBe(git(pb, 'for-each-ref'));
     expect(fetchHead(nd)).toBe('');

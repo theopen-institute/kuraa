@@ -12,7 +12,7 @@ export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows }
 export { loadRunComponents, type RunComponents } from './components.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
-export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
+export { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';

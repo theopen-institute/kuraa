@@ -93,6 +93,9 @@ final class KuraaHost: ObservableObject {
         "KURAA_APP_DIR=\(app.path)",
         "KURAA_WORKSPACES_DIR=\(documents.path)",
         "KURAA_WEB_DIR=\(resources.appendingPathComponent("web").path)",
+        // This device's name to the others: "iPhone" or "iPad", as iOS tells an app (the name its person gave it needs
+        // an entitlement Apple grants on request); the host's own would be "localhost". Renamed in the app as anywhere.
+        "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
       ] + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
       self.worklet = worklet

@@ -11,9 +11,10 @@
 //   POST consent   { source, yes }: the person says yes (or no) to a source's sending this workspace's text away
 //
 // It keeps nothing in the workspace: the speed and the voice chosen are each person's, in their browser; what a voice
-// said, the host keeps on this computer.
+// said, it keeps on this computer, in its own folder of the computer's cache (kept-passages.ts, 0298).
 import { defineFeature, type FeatureResponse, type FeatureRoute, type Json } from '@kuraa/feature-kit/host';
 import { VOICES_SERVICE, type VoicesService } from '@kuraa/run-kit';
+import { sayKept } from './kept-passages.js';
 
 /** A passage longer than this is not one the reader asks for (they are a few sentences). */
 const MAX_TEXT = 4000;
@@ -56,7 +57,7 @@ export const readAloudFeature = defineFeature({
           if (!source || !voice || !text) return fail(400, 'Say what, with which voice?');
           if (text.length > MAX_TEXT) return fail(413, 'That is longer than a passage.');
           const around = typeof b.before === 'string' || typeof b.after === 'string' ? { before: String(b.before ?? '').slice(-AROUND), after: String(b.after ?? '').slice(0, AROUND) } : undefined;
-          const said = await v.say(source, voice, text, around ? { around } : {});
+          const said = await sayKept(ctx.cacheDir(), v, source, voice, text, around ? { around } : {}, (m) => ctx.log(m));
           return { body: { sampleRate: said.sampleRate, audio: Buffer.from(said.pcm.buffer, said.pcm.byteOffset, said.pcm.byteLength).toString('base64'), marks: said.marks } };
         }),
         route('POST', 'consent', async (v, b) => {

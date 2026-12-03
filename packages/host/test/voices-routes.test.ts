@@ -57,7 +57,7 @@ describe('the reader’s voices on a host', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-voices-'));
-    process.env.KURAA_VOICES_CACHE = mkdtempSync(join(tmpdir(), 'kuraa-voices-kept-'));
+    process.env.KURAA_CACHE = mkdtempSync(join(tmpdir(), 'kuraa-voices-kept-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
     git(dir, 'config', 'user.email', 'host@example.org');
@@ -67,7 +67,7 @@ describe('the reader’s voices on a host', () => {
   });
   afterEach(async () => {
     await running?.close();
-    delete process.env.KURAA_VOICES_CACHE;
+    delete process.env.KURAA_CACHE;
   });
 
   it('offers a source to fetch, lists its download with the tools, fetches it, then says a passage', async () => {

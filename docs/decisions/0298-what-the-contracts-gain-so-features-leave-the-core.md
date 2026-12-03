@@ -83,6 +83,18 @@ session's. The run contract's `ReferencesService` gains what the keeper read fro
 - **The core drops** `pdf-links.ts`, `pdf-marks.ts`, `pdf-link-host.ts`, `pdf-link-routes.ts`, and the start of the
   keeper in `host.ts`.
 
+### What else the person part lets go
+
+- **The voices' passages** (0254) are read aloud's: what a voice said is kept, and a passage asked for while it is
+  being said is joined, by the feature (`packages/read-aloud/src/kept-passages.ts`), no longer by the core's `voices`
+  service, which says each passage it is asked for. The feature keeps them in **its own folder of this computer's
+  cache**, `FeatureContext.cacheDir()` (and `PersonContext.cacheDir()`): `<the computer's cache>/kuraa/features/<id>`,
+  for what can be made or fetched again, never in a workspace (`KURAA_CACHE`, for tests, in place of
+  `KURAA_VOICES_CACHE`). A key needs the source's version: `VoicesService.version(source)` (run 2.3). A passage kept is
+  given back without the voice, so without asking again for the person's key or their yes to sending the text away:
+  nothing is sent anywhere. The passages kept before are not moved (a cache: said again once).
+- **One kept file**: the references and devices services' two copies of `keptFile` are one (`kept-files.ts`).
+
 Left for later, said here: `pdf-marks.ts` draws marks *as Zotero draws one*, and `PdfAnnotationWrite.order` is Zotero's
 sort index. That is the reference source's to decide (step 5), not the Devices'.
 

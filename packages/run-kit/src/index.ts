@@ -63,7 +63,7 @@ export const RUN_API_VERSION = 2;
  * marked `@since 2.n`. A component written for 2.n (`defineRunComponent` stamps the kit's) is refused by a host whose
  * minor is older. 1: a device's pages as it draws them, and edited (0252); a device's highlights and ink where they lie, a
  * document found anywhere on it, and annotations on a reference library's PDFs (0251). 2: voices, a kind of their own,
- * and the core's `voices` service (0254). 3: the `references` service's `library` and `marksOn` (0298).
+ * and the core's `voices` service (0254). 3: the `references` service's `library` and `marksOn`, the `voices` service's `version` (0298).
  */
 export const RUN_API_MINOR = 3;
 
@@ -1900,10 +1900,12 @@ export interface VoicesService {
   /** The voices that can be said now, each with its source's id. */
   voices(): Promise<(VoiceInfo & { source: string })[]>;
   /**
-   * Say a passage, or give it as kept from before (on this computer). Refused (403) with a voice that sends the text
-   * away, until the person has said yes for this workspace.
+   * Say a passage (each time: what was said is kept by whoever asks, 0298). Refused (403) with a voice that sends the
+   * text away, until the person has said yes for this workspace.
    */
   say(source: string, voice: string, text: string, o?: { signal?: AbortSignal; around?: { before: string; after: string } }): Promise<SaidPassage>;
+  /** A source's version (`VoiceSource.version`): what it says is said anew once it changes. 404 where there is none. @since 2.3 */
+  version(source: string): string;
   /** Fetch what a source needs before it can speak (joining a fetch under way); `sources()` says how far it has come. */
   fetch(source: string): void;
   /** Keep the person's key for a source, checked by it first: whose account it is. */

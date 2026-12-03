@@ -1,12 +1,10 @@
 // The core's `references` service (0196 §5, step 10): the person's reference libraries, with their own key, for the
 // feature that cites, browses and reads notes with them (the Library). Apart from the routes (reference-routes.ts),
 // which the host's HTTP table holds: the host makes this service as it starts, before that table is there.
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { KeptFile, ReferencesService } from '@kuraa/run-kit';
+import type { ReferencesService } from '@kuraa/run-kit';
 import type { Host } from './host.js';
-import { writePrivate } from './keys.js';
+import { keptFile } from './kept-files.js';
 import { personFile } from './peers/person.js';
 import { personReferences } from './references.js';
 
@@ -25,27 +23,6 @@ export async function whyNone(host: Host): Promise<string> {
   return labels.length ? `Add your ${labels.join(' or ')} key in Settings › Components › Reference libraries to cite from your library.` : 'This host has no reference libraries.';
 }
 
-/** A name for a file kept beside the person's key: lowercase words, digits and dashes, in folders. */
-const KEPT_NAME = /^[a-z0-9][a-z0-9-]{0,80}(?:\/[a-z0-9][a-z0-9-]{0,80}){0,2}$/;
-
-/**
- * A file kept beside the person's key (`<their folder>/references/<name>.json`, or for one workspace
- * `<name>/<the workspace's folder, hashed>.json`): where the core kept what keeps a link in step (`links`) and a
- * note's text not yet sent (`drafts/…`) before the Library did (0196, step 10), so that what was kept stays.
- */
-function keptFile(host: Host, name: string, workspace: boolean): KeptFile {
-  if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept with your key`);
-  const base = join(dirname(personFile()), 'references');
-  const file = workspace ? join(base, name, `${createHash('sha256').update(host.dir).digest('hex').slice(0, 24)}.json`) : join(base, `${name}.json`);
-  return {
-    read: () => readFile(file, 'utf8').catch(() => null),
-    write: async (text) => {
-      await mkdir(dirname(file), { recursive: true });
-      await writePrivate(file, text);
-    },
-    remove: () => rm(file, { force: true }),
-  };
-}
 
 /** A workspace's member, asked of the service as a person part has it (0298): no workspace is its. */
 export const notAWorkspace = (what: string) => new Error(`${what} is a workspace's, and a person part has none.`);
@@ -119,6 +96,6 @@ export function referencesService(host: Host): ReferencesService {
         watchers.clear();
       };
     },
-    kept: (name, o) => keptFile(host, name, !!o?.workspace),
+    kept: (name, o) => keptFile('references', 'your key', name, o?.workspace ? host.dir : null),
   };
 }

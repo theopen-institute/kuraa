@@ -29,6 +29,7 @@ import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { HttpError, NotAllowed } from './errors.js';
+import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { CORE_FORMAT, FORMAT_FILE, FORMAT_NAME } from './workspaceFormat.js';
 
@@ -1004,6 +1005,7 @@ export class HostFeatures {
       }),
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
+      cacheDir: () => featureCacheDir(f.id),
       // Its own points' contributions, from the features on (0146), each guarded.
       // One made from its component's own context (contributeOpened): once for as long as that is open here.
       contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {

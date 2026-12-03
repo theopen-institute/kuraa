@@ -419,6 +419,12 @@ export interface FeatureContext {
   tell(message: Json, path?: string): void;
   log(message: string): void;
   /**
+   * Its own folder in this computer's cache (0298), for what can be made or fetched again (a voice's passages): the
+   * same for every workspace and its person part, never in a workspace, never synced, cleared by the system or the
+   * person as caches are. Not made until it keeps something there.
+   */
+  cacheDir(): string;
+  /**
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
    * rejects is logged and says nothing (undefined). Throws if it does not
@@ -541,6 +547,8 @@ export interface PersonContext {
   /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */
   shownType(name: string): ShownType | undefined;
   log(message: string): void;
+  /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
+  cacheDir(): string;
 }
 
 /** A feature's person part, as started (0298, step 1). */

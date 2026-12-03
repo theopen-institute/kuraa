@@ -1,12 +1,8 @@
 // The core's voices service (0254): a voice source's state as the reader is shown it (ready, what it would fetch and
-// how far that has come), its voices only once it can say them, what it said kept on this computer (said again from
-// there, not by the voice), and a passage asked for twice at once said once.
-import { mkdtempSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// how far that has come), its voices only once it can say them; what it says is kept by read aloud (0298).
 import { describe, expect, it } from 'vitest';
 import type { RendererDownload, SaidPassage, VoiceSource } from '@kuraa/run-kit';
-import { KeptPassages, voicesService } from '../src/voices-service.js';
+import { voicesService } from '../src/voices-service.js';
 
 function fakeSource() {
   let here = false;
@@ -49,7 +45,7 @@ const settled = () => new Promise((r) => setTimeout(r, 30));
 describe('the voices service', () => {
   it('says a source is not ready, fetches what it needs, then lists its voices', async () => {
     const f = fakeSource();
-    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined, kept: new KeptPassages(() => mkdtempSync(join(tmpdir(), 'kuraa-voices-'))) });
+    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined });
     const [before] = await svc.sources();
     expect(before).toMatchObject({ id: 'fake', ready: false, unusable: null, download: { bytes: 5_000_000, state: 'absent' } });
     expect(await svc.voices()).toEqual([]);
@@ -65,41 +61,16 @@ describe('the voices service', () => {
     expect(await svc.voices()).toEqual([{ id: 'one', name: 'One', language: 'en-US', quality: 'premium', source: 'fake' }]);
   });
 
-  it('keeps what was said, says a passage asked for twice at once once, and refuses a voice it has not', async () => {
+  it('says each passage it is asked for (kept by the reader, 0298), with its source’s version, and refuses a voice it has not', async () => {
     const f = fakeSource();
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-voices-'));
-    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined, kept: new KeptPassages(() => dir) });
-    const [a, b] = await Promise.all([svc.say('fake', 'one', 'Hello there.'), svc.say('fake', 'one', 'Hello there.')]);
-    expect(f.said).toEqual(['Hello there.']);
+    const svc = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined });
+    const a = await svc.say('fake', 'one', 'Hello there.');
+    await svc.say('fake', 'one', 'Hello there.');
+    expect(f.said).toEqual(['Hello there.', 'Hello there.']);
     expect(Array.from(a.pcm)).toEqual([1, -2, 3, -4]);
-    expect(b.marks).toEqual([{ from: 0, to: 5, at: 0.1, kind: 'word' }]);
-    expect(readdirSync(dir).filter((x) => x.endsWith('.said'))).toHaveLength(1);
-
-    // Again, later: from what was kept (a service made anew, as after a restart), the voice not asked.
-    const again = voicesService({ sources: () => new Map([['fake', f.source]]), workspace: async () => 'ws', log: () => undefined, kept: new KeptPassages(() => dir) });
-    const c = await again.say('fake', 'one', 'Hello there.');
-    expect(f.said).toEqual(['Hello there.']);
-    expect(Array.from(c.pcm)).toEqual([1, -2, 3, -4]);
-    expect(c.marks).toEqual(a.marks);
-
+    expect(svc.version('fake')).toBe('v1');
+    expect(() => svc.version('other')).toThrow(/no such voice/);
     await expect(svc.say('fake', 'two', 'Hi.')).rejects.toThrow(/no such voice/);
     await expect(svc.say('other', 'one', 'Hi.')).rejects.toThrow(/no such voice/);
-  });
-
-  it('drops the passages least lately used once they come to more than it keeps', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-voices-'));
-    // Each kept comes to 75 bytes (4, its head's 31, its 20 samples' 40): room for two.
-    const kept = new KeptPassages(() => dir, 160);
-    const p = (n: number): SaidPassage => ({ sampleRate: 24_000, pcm: new Int16Array(n), marks: [] });
-    await kept.put('a', p(20));
-    await new Promise((r) => setTimeout(r, 20));
-    await kept.put('b', p(20));
-    await new Promise((r) => setTimeout(r, 20));
-    // 'a' used again: 'b' is now the least lately used.
-    expect(await kept.get('a')).not.toBeNull();
-    await new Promise((r) => setTimeout(r, 20));
-    await kept.put('c', p(20));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(readdirSync(dir).filter((x) => x.endsWith('.said')).sort()).toEqual(['a.said', 'c.said']);
   });
 });

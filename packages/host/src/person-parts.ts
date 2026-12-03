@@ -14,6 +14,7 @@ import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
 import { personReferencesService } from './references-service.js';
 import { personFile } from './peers/person.js';
+import { featureCacheDir } from './computer-cache.js';
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
 const SERVICES: Record<string, (host: Host) => object> = {
@@ -31,6 +32,7 @@ function contextFor(host: Host, f: HostFeature): PersonContext {
     },
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
+    cacheDir: () => featureCacheDir(f.id),
   };
 }
 

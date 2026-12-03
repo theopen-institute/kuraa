@@ -50,7 +50,7 @@ test.beforeAll(async () => {
   writeFileSync(join(dir, 'paper.md'), '# Paper\n\nFirst there was one sentence. Then another came after it.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
-  process.env.KURAA_VOICES_CACHE = mkdtempSync(join(tmpdir(), 'kuraa-e2e-voices-kept-'));
+  process.env.KURAA_CACHE = mkdtempSync(join(tmpdir(), 'kuraa-e2e-voices-kept-'));
   host = await startHost({
     dir,
     managePerson: true,

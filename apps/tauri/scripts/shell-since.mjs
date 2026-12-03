@@ -5,7 +5,7 @@
 //
 //   the shell's sources      shell-fingerprint.mjs's SOURCES (but its tests), package-mac.mjs, the app's own pages,
 //                            and every file of the repository the pages' bridges are bundled from (build/)
-//   what it fetches          fetch-node.mjs (Node's pins), fetch-git.mjs (git's), and stage.mjs (how they are staged)
+//   what it fetches          fetch-node.mjs (Node's pins), and stage.mjs (how it is staged)
 //   its pins                 apps/tauri/package.json's dependencies (not its version)
 //
 //   node apps/tauri/scripts/shell-since.mjs <from> [to]      the shell's files changed from one commit to another
@@ -43,7 +43,6 @@ export async function shellPaths(root = ROOT) {
     `${APP}/scripts/package-mac.mjs`,
     `${APP}/pages`,
     `${APP}/scripts/fetch-node.mjs`,
-    `${APP}/scripts/fetch-git.mjs`,
     `${APP}/scripts/stage.mjs`,
     ...(await bridgeSources(root)),
     ...NOT_THE_SHELL.map((p) => `:(exclude)${p}`),

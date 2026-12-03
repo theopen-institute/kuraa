@@ -10,18 +10,19 @@
 //                                              web client it serves, and this platform's native addons
 //                                              (native/): the app's resources, host/ (pandoc and Typst
 //                                              are fetched when first needed: 0135)
-//   src-tauri/staged/git/                      the git it ships (scripts/fetch-git.mjs)
+//
+// No git program (0288): libgit2 is the app's git, carried in native/ (0281), and staging refuses a platform it
+// has none for; the computer's own git program is used beside it where there is one (0283, 0285).
 //
 //   node scripts/stage.mjs              this computer's platform
-//   node scripts/stage.mjs mac-x64      another's (its git and native addons)
+//   node scripts/stage.mjs mac-x64      another's (its native addons)
 //   node scripts/stage.mjs --bridge     only the bridges and pages (enough for `cargo check`)
 //
-// Build the web client first (pnpm --filter @kuraa/web build), and fetch git
-// (node scripts/fetch-git.mjs <target>).
+// Build the web client first (pnpm --filter @kuraa/web build).
 import { build } from 'esbuild';
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
 import { carryGitNative } from '../../../packages/git-native/build/carry.mjs';
@@ -54,8 +55,6 @@ if (onlyBridge) {
 
 const web = join(ROOT, 'apps/web/dist');
 if (!existsSync(join(web, 'index.html'))) throw new Error('Build the web client first: pnpm --filter @kuraa/web build');
-const git = join(APP, 'vendor/git', target);
-if (!existsSync(join(git, 'bin')) && !existsSync(join(git, 'cmd'))) throw new Error(`No git for ${target} at ${git}: run node apps/tauri/scripts/fetch-git.mjs ${target}`);
 
 rmSync(STAGED, { recursive: true, force: true });
 const host = join(STAGED, 'host');
@@ -117,10 +116,13 @@ await build({
 });
 await buildHostShared(host);
 // libgit2 (0248): this platform's build from the release sources.json pins, in native/ with the other addons (so the
-// code's, 0280, and signed with the app on a Mac), and its thread's module beside the bundle (0266): the host's git
-// wherever it carries it (0283), the git program beside it.
+// code's, 0280, and signed with the app on a Mac), and its thread's module beside the bundle (0266). The app's only
+// git since it brings no git program (0288): no app is staged without it.
 const gitNative = await carryGitNative(host, [native], (m) => stdout.write(`stage: ${m}\n`));
-if (gitNative.length) await bundleGitWorker(host);
+if (!gitNative.length) {
+  throw new Error(`No libgit2 for ${native}: the app brings no git program (0288), so it is not staged without libgit2. Pin a release of it (packages/git-native/build/release.mjs --pin), or build this computer's (node packages/git-native/build/build-es-git.mjs) and stage with KURAA_GIT_NATIVE_LOCAL=1`);
+}
+await bundleGitWorker(host);
 writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');
 for (const pkg of NATIVE) {
   const addon = join(packageDir(pkg), 'prebuilds', native, `${pkg}.node`);
@@ -140,24 +142,4 @@ cpSync(join(ROOT, 'packages/device-remarkable/assets'), join(host, 'assets'), { 
 mkdirSync(join(host, 'assets', 'rmapi'), { recursive: true });
 cpSync(createRequire(join(ROOT, 'packages/device-remarkable/package.json')).resolve('rmapi-js/wasm'), join(host, 'assets', 'rmapi', 'rmapi_wasm_bg.wasm'));
 // Not pandoc or Typst (and its fonts): the app fetches them when they are first needed (0135).
-// Git's symbolic links (libexec/git-core: 145 of its commands by name, each a link to git, and git-remote-https
-// and the like to git-remote-http) become two-line scripts that run what they pointed at: Tauri's bundler copies a
-// link as the file it points at (148 copies of a 3.5 MB program: 520 MB), on every platform, in every package. Git
-// runs its own commands as `git <command>`; a name like git-fetch is for whoever runs it by that name.
-cpSync(git, join(STAGED, 'git'), { recursive: true, verbatimSymlinks: true, filter: (p) => !p.endsWith('.kuraa-git') });
-let scripts = 0;
-(function unlink(dir) {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    const st = lstatSync(p);
-    if (st.isDirectory()) unlink(p);
-    else if (st.isSymbolicLink()) {
-      const to = basename(readlinkSync(p));
-      const command = to === 'git' && name.startsWith('git-') ? `"$(dirname "$0")/git" ${name.slice(4)} "$@"` : `"$(dirname "$0")/${to}" "$@"`;
-      rmSync(p);
-      writeFileSync(p, `#!/bin/sh\nexec ${command}\n`, { mode: 0o755 });
-      scripts++;
-    }
-  }
-})(join(STAGED, 'git'));
-stdout.write(`stage: ${STAGED} (kuraa ${version}, native ${native}, git ${target}, ${scripts} of its links made scripts)\n`);
+stdout.write(`stage: ${STAGED} (kuraa ${version}, native ${native}, ${target})\n`);

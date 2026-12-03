@@ -1,4 +1,4 @@
-// Git, called as a child process: the one on PATH, or one a shell bundles (useGit).
+// Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
@@ -40,26 +40,6 @@ let program: { command: string; env: Record<string, string> } = { command: 'git'
  */
 export function useGit(command: string, env: Record<string, string> = {}): void {
   program = { command, env };
-}
-
-/**
- * Run the git a shell ships in `dir` (GitHub Desktop's builds, scripts/fetch-git.mjs's layout).
- * Its own system-wide settings are left out (the Windows build's turn on autocrlf, which would
- * change the line endings of files the app writes); the person's own (~/.gitconfig) apply.
- */
-export function useGitFolder(dir: string): void {
-  const env: Record<string, string> = { GIT_CONFIG_NOSYSTEM: '1' };
-  if (process.platform === 'win32') {
-    // MinGit's layout: the programs git runs (and sh, for git-remote-kuraa) on PATH. Git
-    // itself is run directly, not through cmd\git.exe, a launcher that stopping would leave git running.
-    env.PATH = [join(dir, 'ucrt64', 'bin'), join(dir, 'usr', 'bin'), join(dir, 'cmd'), process.env.PATH ?? process.env.Path ?? ''].join(';');
-    env.GIT_EXEC_PATH = join(dir, 'ucrt64', 'libexec', 'git-core');
-    useGit(join(dir, 'ucrt64', 'bin', 'git.exe'), env);
-  } else {
-    env.GIT_EXEC_PATH = join(dir, 'libexec', 'git-core');
-    env.GIT_TEMPLATE_DIR = join(dir, 'share', 'git-core', 'templates');
-    useGit(join(dir, 'bin', 'git'), env);
-  }
 }
 
 /** The PATH git sees, with `dir` first (where git finds `git-remote-kuraa`). */
@@ -142,6 +122,7 @@ export function gitVersion(): string {
   let v = versions.get(program.command);
   if (v === undefined) {
     try {
+      if (macStub(program.command)) throw new Error('no developer tools');
       v = execFileSync(program.command, ['--version'], { env: gitEnv(), encoding: 'utf8', timeout: 10_000 }).trim().replace(/^git version /, '').replace(/\s+/g, '-');
     } catch {
       v = 'unknown';
@@ -149,6 +130,23 @@ export function gitVersion(): string {
     versions.set(program.command, v);
   }
   return v;
+}
+
+/**
+ * On a Mac, `/usr/bin/git` is a stub until the developer tools are installed: run, it asks to install them (a dialog)
+ * and fails. Where the git on the PATH is that stub, and `xcode-select -p` (which never asks) finds no tools, there is
+ * no git program (0288): the host takes libgit2 alone, and no dialog is shown.
+ */
+function macStub(command: string): boolean {
+  if (process.platform !== 'darwin' || command !== 'git') return false;
+  const found = (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, 'git')).find((p) => existsSync(p));
+  if (found !== '/usr/bin/git') return false;
+  try {
+    execFileSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore', timeout: 5000 });
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 /** The oldest git that merges as kuraa does (0151): `git merge-tree --write-tree` came in 2.38. */

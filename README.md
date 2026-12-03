@@ -995,12 +995,11 @@ is in the system's folder for apps' data (`~/Library/Application Support/kuraa` 
 even git: on a Mac `Kuraa-<version>-mac-<arch>.dmg` (and the `.zip` and `.app.tar.gz` updates are made
 from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
 
-It ships its own git: GitHub Desktop's builds of it ([dugite-native](https://github.com/desktop/dugite-native)),
-fetched by `apps/tauri/scripts/fetch-git.mjs` and checked against pinned checksums, less Git
-Credential Manager and git-lfs. Every device then runs the same git. Its system-wide settings are
-left out, and files are always written as git stores them (no `core.autocrlf`); the person's own
-`~/.gitconfig` still applies. Git is GPLv2: distributing the app means offering git's source too (the
-script names the release). Its Node is a build of our own, smaller than nodejs.org's
+Its git is libgit2, built into it ([0281](docs/decisions/0281-libgit2-carried-by-the-app-and-the-server.md)):
+the app brings no git program ([0288](docs/decisions/0288-the-desktop-app-brings-no-git-program.md)), and
+is not built without libgit2. Where the computer has git installed, the app also uses it for what it does
+better (serving a workspace to `git clone`, git's own housekeeping, your git sign-in, GPG signing), unless
+Settings › Host turns that off. Its Node is a build of our own, smaller than nodejs.org's
 ([0135](docs/decisions/0135-a-smaller-desktop-download.md)); pandoc and Typst are downloaded the first
 time a document is rendered.
 

@@ -24,14 +24,14 @@
 // the others set what runs, as there. Its data is the Electron app's, in the same
 // folder (preferences.json, workspaces.json), so moving from that app to this one
 // keeps everything; KURAA_USER_DATA puts it elsewhere (tests), KURAA_TIMINGS
-// shortens the host's timings (tests), KURAA_GIT_DIR names the git it ships.
+// shortens the host's timings (tests). It brings no git program of its own (0288).
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type WriteStream } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitFolder, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
@@ -97,7 +97,6 @@ function tell(message: object): void {
   process.stdout.write(`@kuraa ${JSON.stringify(message)}\n`);
 }
 
-if (process.env.KURAA_GIT_DIR) useGitFolder(process.env.KURAA_GIT_DIR);
 keepLog();
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);

@@ -59,17 +59,13 @@ fn node() -> std::path::PathBuf {
 /// Start the hub's process, and what it shows first once it has (--open, --join, or your workspaces).
 fn start_host(app: &AppHandle) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
-    let resources = plain(app.path().resource_dir().map_err(|e| e.to_string())?);
     // The code the app carries, or code downloaded since for this shell (decision 0145).
     let running = code::running(app);
     let script = running.host(app).join("kuraa-desktop.mjs");
     let args: Vec<String> = std::env::args().skip(1).collect();
     // The version it says is the code's; its native addons are the code's own, beside it (0280).
-    let mut env = vec![("KURAA_APP_VERSION", running.version.clone())];
-    let git = resources.join("git");
-    if git.exists() {
-        env.push(("KURAA_GIT_DIR", git.to_string_lossy().to_string()));
-    }
+    // No git of its own (0288): libgit2 is the code's, and the computer's own git program is used where there is one.
+    let env = vec![("KURAA_APP_VERSION", running.version.clone())];
     let on_event = {
         let app = app.clone();
         move |event: &str| {

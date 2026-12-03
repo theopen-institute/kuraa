@@ -2353,6 +2353,23 @@ export declare class PackBuilder {
    * @returns The pack's bytes.
    */
   writeBuffer(): Buffer
+  /**
+   * Write the pack to a file, as it is made: never whole in memory.
+   *
+   * The file is made (or emptied) and written in the pieces the builder gives.
+   *
+   * @category PackBuilder/Methods
+   * @signature
+   * ```ts
+   * class PackBuilder {
+   *   writeFile(path: string): number;
+   * }
+   * ```
+   *
+   * @param {string} path - Where to write the pack.
+   * @returns How many bytes the pack has.
+   */
+  writeFile(path: string): number
 }
 
 /**
@@ -8384,6 +8401,12 @@ export interface FetchOptions {
   followRedirects?: RemoteRedirect
   /** Set extra headers for this fetch operation. */
   customHeaders?: Array<string>
+  /**
+   * Set whether to write the results to FETCH_HEAD.
+   *
+   * Defaults to `true`.
+   */
+  updateFetchhead?: boolean
 }
 
 /**

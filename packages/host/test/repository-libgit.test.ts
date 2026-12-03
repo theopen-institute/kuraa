@@ -8,8 +8,9 @@ import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readd
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa/git-native';
-import type { Entry, Repository, Signature } from '../src/repository.js';
-import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { unzipSync } from 'fflate';
+import type { Change, Entry, LogOptions, Repository, Signature } from '../src/repository.js';
+import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
 
 const lg = libgit();
@@ -101,6 +102,9 @@ function filesOf(dir: string): Record<string, string> {
   walk('');
   return out;
 }
+
+/** What FETCH_HEAD holds ('' where there is none: libgit2 empties it on each fetch whatever it is asked). */
+const fetchHead = (dir: string) => (existsSync(join(dir, '.git', 'FETCH_HEAD')) ? readFileSync(join(dir, '.git', 'FETCH_HEAD'), 'utf8') : '');
 
 /** What `git status` says of a copy, by the git program, for both to be compared by. */
 const gitStatus = (dir: string) => git(dir, '-c', 'diff.ignoreSubmodules=all', 'status', '--porcelain', '--untracked-files=all');
@@ -535,14 +539,182 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     }
   });
 
+  it('pushes to and fetches from a remote as git does, where there is no git program', async () => {
+    const { p, n, pd, nd } = twins(history());
+    // A remote each, as an online copy is: a bare repository, here on the disk.
+    const bare = (d: string) => {
+      const b = `${d}-remote.git`;
+      dirs.push(b);
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', b]);
+      return b;
+    };
+    const [pb, nb] = [bare(pd), bare(nd)];
+    await p.addRemote('copy', pb);
+    await n.addRemote('copy', nb);
+    const branches = async (r: Repository) => (await r.refs('refs/heads/')).map((x) => `${x.oid}:${x.name}`);
+    // Each branch at the commit it is at, as online copies push.
+    const first = [await p.push('copy', await branches(p)), await n.push('copy', await branches(n))];
+    expect(first.map((r) => r.ok)).toEqual([true, true]);
+    expect(first[1]!.out.split('\n').filter((l) => l.startsWith('!'))).toEqual([]);
+    expect(git(nb, 'for-each-ref')).toBe(git(pb, 'for-each-ref'));
+    expect(fetchHead(nd)).toBe('');
+
+    // Another device pushes first: this one's push is refused, said as online copies look for it.
+    inBoth([pb, nb], (b) => {
+      const other = `${b}-other`;
+      dirs.push(other);
+      execFileSync('git', ['clone', '-q', b, other]);
+      execFileSync('git', ['-C', other, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '--allow-empty', '-m', 'Elsewhere'], { env: { ...process.env, GIT_AUTHOR_DATE: '@1700002000 +0000', GIT_COMMITTER_DATE: '@1700002000 +0000' } });
+      execFileSync('git', ['-C', other, 'push', '-q', 'origin', 'main']);
+      execFileSync('git', ['-C', other, 'push', '-q', 'origin', '--delete', 'side']);
+    });
+    const ours = (await n.head())!;
+    const tree = (await n.treeAt('HEAD'))!;
+    const mine = { tree, parents: [ours], message: 'Here\n', author: ada, committer: ada };
+    const [pc, nc] = [await p.writeCommit(mine), await n.writeCommit(mine)];
+    const refused = [await p.push('copy', [`${pc}:refs/heads/main`]), await n.push('copy', [`${nc}:refs/heads/main`])];
+    expect(refused.map((r) => r.ok)).toEqual([false, false]);
+    for (const r of refused) {
+      const rejected = r.out.split('\n').filter((l) => l.startsWith('!'));
+      expect(rejected.length, r.out).toBe(1);
+      expect(rejected.every((l) => /\[rejected\]|non-fast-forward|fetch first/.test(l)), r.out).toBe(true);
+    }
+
+    // Fetched: what the remote has, under the remote's name; a branch it no longer has, taken away.
+    const spec = ['+refs/heads/*:refs/remotes/copy/*'];
+    const fetched = [await p.fetch('copy', spec), await n.fetch('copy', spec)];
+    expect(fetched.map((r) => r.ok)).toEqual([true, true]);
+    expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(git(pd, 'for-each-ref', 'refs/remotes'));
+    expect((await n.fetch('copy', spec)).ok).toBe(true);
+    expect(git(nd, 'for-each-ref', '--format=%(refname)', 'refs/remotes')).toBe('refs/remotes/copy/main');
+    expect(fetchHead(nd)).toBe('');
+
+    // A remote not there: said, not thrown.
+    await n.addRemote('gone', join(nd, 'no-such-remote.git'));
+    const none = await n.fetch('gone', spec, { timeoutMs: 30_000 });
+    expect(none.ok).toBe(false);
+    expect(none.said).not.toBe('');
+    // Every object checked as git checks a device's: only by the program (devices fetch by packs without one).
+    await expect(n.fetch('copy', spec, { checkObjects: true })).rejects.toThrow('not something this device\'s git does');
+  });
+
+  it('offers a remote over SSH the agent or the person\'s key, and nothing over https', () => {
+    const agent = process.env.SSH_AUTH_SOCK;
+    try {
+      process.env.SSH_AUTH_SOCK = '/tmp/agent.sock';
+      expect(credentialFor('git@github.com:ada/notes.git')).toEqual({ type: 'SSHKeyFromAgent', username: 'git' });
+      expect(credentialFor('ssh://ada@example.org/notes.git')).toEqual({ type: 'SSHKeyFromAgent', username: 'ada' });
+      expect(credentialFor('https://github.com/ada/notes.git')).toBeUndefined();
+      expect(credentialFor('https://ada:token@github.com/ada/notes.git')).toBeUndefined();
+      expect(credentialFor('/srv/git/notes.git')).toBeUndefined();
+      expect(credentialFor('C:\\copies\\notes.git')).toBeUndefined();
+    } finally {
+      if (agent === undefined) delete process.env.SSH_AUTH_SOCK;
+      else process.env.SSH_AUTH_SOCK = agent;
+    }
+  });
+
+  it('finds the commits of some paths, by their messages, and a file through its renames, as git log does', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));
+    dirs.push(dir);
+    let minute = 0;
+    const run = (...args: string[]) => {
+      const at = `@${1700000000 + 60 * minute++} +0000`;
+      execFileSync('git', args, { cwd: dir, env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } });
+    };
+    const write = (name: string, text: string) => writeFileSync(join(dir, name), text);
+    const commit = (message: string) => {
+      run('add', '-A');
+      run('commit', '-q', '-m', message);
+    };
+    const long = (word: string) => Array.from({ length: 30 }, (_, i) => `${word} line ${i}`).join('\n') + '\n';
+    run('init', '-q', '-b', 'main');
+    run('config', 'user.name', 'Ada');
+    run('config', 'user.email', 'ada@example.org');
+    write('a.md', long('alpha'));
+    write('b.md', long('beta'));
+    commit('First\n\nKuraa-Note: one');
+    write('a.md', `${long('alpha')}more\n`);
+    commit('Alpha grows');
+    run('checkout', '-q', '-b', 'side');
+    rmSync(join(dir, 'b.md'));
+    write('c.md', `${long('beta')}renamed\n`);
+    commit('Side: beta becomes c');
+    write('a.md', `${long('alpha')}more\nside\n`);
+    commit('Side: alpha');
+    run('checkout', '-q', 'main');
+    write('other.md', 'other\n');
+    commit('Main: other');
+    run('merge', '-q', '--no-edit', 'side');
+    rmSync(join(dir, 'c.md'));
+    commit('Gone: c\n\nKuraa-Note: two');
+    write('c.md', 'c again\n');
+    rmSync(join(dir, 'a.md'));
+    write('aa.md', `${long('alpha')}more\nside\nand moved\n`);
+    commit('Back: c; alpha moved');
+    const p = ProgramRepository.at(dir);
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(p, n);
+    const side = (await p.commitAt('side'))!;
+    const first = (await p.commitAt('main~4'))!;
+    const asks: LogOptions[] = [
+      { from: ['HEAD'], paths: ['a.md'] },
+      { from: ['HEAD'], paths: ['b.md'] },
+      { from: ['HEAD'], paths: ['c.md'] },
+      { from: ['HEAD'], paths: ['aa.md', 'other.md'] },
+      { from: ['HEAD'], paths: ['a.md'], max: 1 },
+      { from: ['HEAD'], paths: ['c.md'], max: 1, deleted: true },
+      { from: ['HEAD'], paths: ['c.md'], max: 1, added: true },
+      { from: ['HEAD'], paths: ['a.md'], added: true },
+      { from: ['HEAD'], paths: ['a.md'], not: [side] },
+      { from: ['HEAD'], paths: ['a.md'], merges: 'none' },
+      { from: [side], paths: ['a.md'], not: [first] },
+      { from: ['HEAD'], grep: '^Kuraa-Note: ' },
+      { from: ['HEAD'], grep: '^Side', merges: 'none', max: 1 },
+      { from: ['HEAD'], paths: ['none.md'] },
+    ];
+    const ids = (cs: { oid: string }[]) => cs.map((c) => c.oid);
+    for (const o of asks) {
+      expect(ids(await n.log(o)), JSON.stringify(o)).toEqual(ids(await p.log(o)));
+      // Counted as logged: git rev-list leaves --diff-filter aside and counts none (a quirk nothing here asks).
+      if (!o.added && !o.deleted) expect(await n.count(o), `count ${JSON.stringify(o)}`).toBe(await p.count(o));
+      else expect(await n.count(o)).toBe((await n.log(o)).length);
+    }
+    for (const [rev, path] of [['HEAD', 'aa.md'], ['HEAD', 'c.md'], [side, 'c.md'], ['HEAD', 'other.md']] as const) {
+      const said = (cs: { oid: string; path: string }[]) => cs.map((c) => `${c.oid.slice(0, 7)} ${c.path}`);
+      expect(said(await n.fileLog(rev, path)), `${rev} ${path}`).toEqual(said(await p.fileLog(rev, path)));
+      expect(said(await n.fileLog(rev, path, { max: 2 }))).toEqual(said(await p.fileLog(rev, path, { max: 2 })));
+    }
+    // Renames by likeness: the same pairs (git's measure and libgit2's agree where a file is mostly the same).
+    const sorted = (cs: Change[]) => [...cs].sort((x, y) => (x.path < y.path ? -1 : 1));
+    for (const [from, to] of [['HEAD~1', 'HEAD'], ['main~3', side], [null, 'HEAD']] as const) {
+      expect(sorted(await n.changes(from, to, { renames: true })), `${from}..${to}`).toEqual(sorted(await p.changes(from, to, { renames: true })));
+    }
+    const all = ids(await p.log({ from: ['HEAD'] }));
+    const [pc, nc] = [await p.changesOf(all, { renames: true }), await n.changesOf(all, { renames: true })];
+    for (const id of all) expect(sorted(nc.get(id)!), id).toEqual(sorted(pc.get(id)!));
+  });
+
+  it('makes a zip of a tree as git archive does, and says the repository\'s size as git count-objects does', async () => {
+    const dir = history();
+    const p = ProgramRepository.at(dir);
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(p, n);
+    const tree = (await p.treeAt('HEAD'))!;
+    const files = (zip: Buffer) => Object.fromEntries(Object.entries(unzipSync(new Uint8Array(zip))).filter(([name]) => !name.endsWith('/')).map(([name, data]) => [name, Buffer.from(data).toString('utf8')]));
+    expect(files(await n.zip(tree, 'notes'))).toEqual(files(await p.zip(tree, 'notes')));
+    expect(await n.size()).toBe(await p.size());
+    git(dir, 'repack', '-q', '-a', '-d');
+    expect(await n.size()).toBe(await p.size());
+  });
+
   it('hands what libgit2 is not asked here to the git program, and says so where there is none', async () => {
     const dir = history();
     const [, n] = both(dir);
-    const tree = (await n.treeAt('HEAD'))!;
-    expect((await n.zip(tree, 'w/')).length).toBeGreaterThan(0);
     const alone = new LibgitRepository(lg!, dir);
     opened.push(alone);
-    await expect(alone.zip(tree, 'w/')).rejects.toThrow('not something this device\'s git does');
+    n.serveHttp({}, { hooks: dir }).stop();
+    expect(() => alone.serveHttp({}, { hooks: dir })).toThrow('not something this device\'s git does');
     expect(await alone.head()).toBe(await n.head());
   });
 });

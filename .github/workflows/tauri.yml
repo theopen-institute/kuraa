@@ -72,8 +72,26 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
       - run: pnpm install --frozen-lockfile
-      # What it carries (the web client, Node, git, pandoc and Typst), then the app the tests drive.
+      # libgit2, the app's git (0288): the pinned release where it is this checkout's; where not (before a pin, or with
+      # es-git.patch changed since), es-git built here, with Check's cache, and carried in its place, so the app's tests
+      # still run. A release carries the pin alone (release.yml).
+      - id: libgit2
+        shell: bash
+        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.libgit2.outputs.pinned != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/git-native/build/work/es-git/target
+            ~/.cargo/registry
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
+      - if: steps.libgit2.outputs.pinned != 'true'
+        run: node packages/git-native/build/build-es-git.mjs
+      # What it carries (the web client, Node, libgit2, pandoc and Typst), then the app the tests drive.
       - run: pnpm --filter @kuraa/tauri gather
+        env:
+          KURAA_GIT_NATIVE_LOCAL: ${{ steps.libgit2.outputs.pinned != 'true' && '1' || '' }}
       # The shell's own tests (which pages are the app's, which builds ask for a password to update).
       - run: cargo test --manifest-path apps/tauri/src-tauri/Cargo.toml
       - run: node apps/tauri/scripts/build.mjs --test

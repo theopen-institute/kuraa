@@ -28,7 +28,7 @@ import { belongs } from './topics.js';
 import { decodeLink, linkProven } from './invite.js';
 import { joinLan } from './lan.js';
 import { addressGroup, listenTcp } from './tcp.js';
-import { isVersion } from '../selfupdate.js';
+import { isVersion } from './versions.js';
 import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';

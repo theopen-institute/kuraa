@@ -1,10 +1,12 @@
-// A document's comments put into what is rendered as Word (0216), as Word's own
+// A document's comments put into what R renders as Word (0216), as Word's own
 // comments: each on the words it is on, in the Markdown pandoc reads, as pandoc's
-// Word writer takes them:
+// Word writer takes them (the engine's since 0311: it takes comments for Word,
+// `takesComments`, as render-pandoc does in pandoc's tree; the core knows no
+// format's comments):
 //
 //   [Which one?]{.comment-start id="0" author="Ed"}the old harbour[]{.comment-end id="0"}
 //
-// Its passage is found as a device's highlight is (device-marks.ts's readable:
+// Its passage is found as a device's highlight is (the kernel's readable:
 // the text as a reader sees it, each character where it is in the source):
 // exactly, the occurrence its prefix and suffix agree with best, else
 // approximately. Its replies are comments of their own on the same words, by

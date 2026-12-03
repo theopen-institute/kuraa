@@ -30,6 +30,7 @@ export const searchFeature = defineFeature({
   id: 'search',
   label: 'Search',
   description: 'Search every file of the workspace (⇧⌘F).',
+  acknowledges: [{ name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' }],
   onByDefault: true,
   // Properties other components add (0218).
   provides: [PROPERTIES],

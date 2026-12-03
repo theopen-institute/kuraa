@@ -64,6 +64,9 @@ in the documents, not in them.
 
 ### Workspaces that cited before this
 
+> The move below is gone ([0311](0311-small-moves-out-of-the-core.md)): a top-level `references.json` stays where it
+> is, named by the headers that name it.
+
 A `references.json` at the top **that is Kuraa's** (it has entries, and each says the library it came
 from: `custom.<source>` for a source this host has) is moved to `.kuraa/references.json` when the host
 starts (after its peers, so the commit is signed), and again whenever a merge brings one back (cited on

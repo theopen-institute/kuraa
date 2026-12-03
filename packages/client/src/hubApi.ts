@@ -1,5 +1,6 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
+import type { Acknowledgment } from '@kuraa/kernel';
 import type { YouSettings } from './apiTypes.js';
 import { ApiError, HostApi } from './hostApi.js';
 
@@ -203,6 +204,8 @@ export class HubApi extends HostApi {
     return this.json<FolderListing>(`/hub/api/folders?${new URLSearchParams({ ...(path ? { path } : {}), ...(hidden ? { hidden: '1' } : {}) })}`);
   }
 
+  /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments. */
+  acknowledgments() { return this.json<{ acknowledgments: Acknowledgment[] }>('/hub/api/acknowledgments'); }
   /** The owner's settings, for Preferences. */
   settings() { return this.json<SettingsView>('/hub/api/settings'); }
   /** Save the settings; answers once every workspace has reopened with them. */

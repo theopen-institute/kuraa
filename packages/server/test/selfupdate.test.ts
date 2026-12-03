@@ -9,8 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, compareVersions, currentVersion, isVersion, download, installServer, installedRoot, leavesDevicesBehind, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
-import { PROTOCOL } from '../src/peers/link.js';
+import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, leavesDevicesBehind, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { compareVersions, isVersion, PROTOCOL } from '@kuraa/host';
 
 const temps: string[] = [];
 const temp = () => {

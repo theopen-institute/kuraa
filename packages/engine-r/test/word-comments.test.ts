@@ -1,4 +1,4 @@
-// A document's comments put into its Word render as Word's own (0216): each on
+// A document's comments put into its Word render as Word's own (0216; engine-r's since 0311): each on
 // the words it quotes, in the Markdown pandoc reads; and, with the built-in
 // pandoc where it has been fetched, a Word file made so read back with its
 // comments (0199) on those words.
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pandocRenderer } from '@kuraa/render-pandoc';
 import { pandocWasm } from '../../render-pandoc/src/where.js';
-import { withWordComments } from '../src/render-comments.js';
+import { withWordComments } from '../src/word-comments.js';
 
 const c = (exact: string | null, text: string, by = 'Ed', more: { prefix?: string; suffix?: string } = {}, replies: { by: string; text: string }[] = []) =>
   ({ quote: exact === null ? null : { exact, ...more }, by, text, replies });

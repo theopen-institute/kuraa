@@ -1,4 +1,5 @@
-// The server as released, updating itself (decision 0052).
+// The server as released, updating itself (decision 0052; the server's since 0311: the desktop app has Tauri's
+// updater, and phones never run it).
 //
 // Each release carries kuraa-server-<version>.tar.gz (scripts/build-server.mjs):
 // the server and the web client in one folder, needing only Node and git. It is
@@ -33,8 +34,7 @@ import { promisify } from 'node:util';
 import { chmodSync, closeSync, cpSync, existsSync, fsyncSync, openSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { PROTOCOL } from './peers/link.js';
-import semver from 'semver';
+import { compareVersions, isVersion, PROTOCOL } from '@kuraa/host';
 
 /** What a server build knows of itself (scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -52,18 +52,6 @@ export interface Release {
   signature: string | null;
   /** The archive's SHA-256 (hex), as GitHub lists it for the asset. */
   checksum: string | null;
-}
-
-/**
- * Whether a string is a version (semver, as releases are named, without build metadata): what a device says it
- * runs is taken only so. Exactly as written: not `v1.2.3`, which semver would read.
- */
-export const isVersion = (v: string) => v.length <= 64 && semver.valid(v) === v;
-
-/** Compare two versions as semver does (a pre-release comes before its release). Kept for peers/node.ts. */
-export function compareVersions(a: string, b: string): number {
-  for (const v of [a, b]) if (!isVersion(v)) throw new Error(`Not a version: ${v}`);
-  return semver.compare(a, b);
 }
 
 /** The archive's name in a release. */

@@ -86,6 +86,14 @@ export const S = {
     copy: 'Copy marks',
     copyTitle: (source: string) => `Write what is marked on it now to ${source}, once`,
     copying: 'Copying…',
+    unlinking: 'Unlinking…',
     copied: (n: number, source: string) => `${n} ${n === 1 ? 'mark' : 'marks'} written to ${source}.`,
+    // The bar's end, and its menu.
+    inStepWith: (source: string, at: string) => (at ? `In step with ${source} · ${at}` : `Linked to ${source}`),
+    stoppedShort: (source: string) => `Not in step with ${source}`,
+    inSource: (source: string) => `In ${source}`,
+    more: (source: string) => `${source}: its marks, linking`,
+    copyTo: (source: string) => `Copy marks to ${source}`,
+    linkTo: (source: string) => `Link to ${source}`,
   },
 };

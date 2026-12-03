@@ -83,6 +83,8 @@ const WIDTHS = [{ w: 2, label: S.ink.thin }, { w: 4, label: S.ink.medium }, { w:
     <button type="button" :disabled="!undoable" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">{{ S.ink.undo }}</button>
     <span class="ink-said muted" data-testid="ink-state" aria-live="polite">{{ failed ? '' : writing ? S.ink.writing(label) : '' }}</span>
     <span v-if="failed" class="ink-failed" role="alert" data-testid="ink-failed">{{ S.ink.failed(failed) }}</span>
+    <!-- The caller's, at the bar's end (a PDF's link to a library, 0251). -->
+    <slot />
   </div>
 </template>
 

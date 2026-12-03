@@ -30,7 +30,8 @@ const view = {
 
 export const libraryClient = defineClientFeature({
   id: 'library',
-  uses: ['references'],
+  // The person's devices and PDF links too (0251): a PDF sent to a device, its marks written back.
+  uses: ['references', 'devices', 'pdfLinks'],
   views: [view],
   // A PDF of the workspace (0215): Quote, in the bar above a passage selected in it.
   shown: (ctx) => quoteIn(ctx),

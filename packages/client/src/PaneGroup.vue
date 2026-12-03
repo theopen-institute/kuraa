@@ -179,6 +179,23 @@ defineProps<{
       <!-- A file shown as it is (0198: a PDF), by its format's view. -->
       <div v-if="v.path && v.shownMount && !app.editingSettings" class="shown-file-pane">
         <FeatureMount :key="`${app.api.baseUrl}|${v.path}|${v.shown?.id}|${app.shownDrawn.get(v.path) ?? 0}`" class="shown-file" testid="shown-file" :mount="v.shownMount" />
+        <!-- At its foot too, the panels that say they are shown beside a file (0254: reading a PDF aloud). -->
+        <div v-if="v.active && app.footPanels.length" class="foot-panels">
+          <FeaturePanel
+            v-for="o in app.footPanels"
+            :key="`${o.active.feature.id}:${o.panel.id}`"
+            :active="o.active"
+            :panel="o.panel"
+            :path="app.path"
+            :document-tick="0"
+            :view="() => null"
+            :state="() => null"
+            :document="null"
+            :asks="o.asks"
+            :header-spec="null"
+            @close="app.fh.closePanel(o.active.feature.id, o.panel.id)"
+          />
+        </div>
       </div>
       <div v-else-if="v.path && !v.type && v.known" class="empty">{{ S.app.noType(v.path) }}</div>
       <template v-if="v.mismatch && v.type">

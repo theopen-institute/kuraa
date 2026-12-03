@@ -9,6 +9,7 @@
 // client falls back to its own where the shell has none.
 
 import type { Spelling } from '@kuraa/editor-kit';
+import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
 
 /** What the client needs to know about its shell. A plain web page has none of the optional parts. */
 export interface Shell {
@@ -42,6 +43,8 @@ export interface Shell {
   restartToUpdate?(): void;
   /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
   spelling?: Spelling;
+  /** The system's voices, for reading aloud (0254): the desktop app's, on a Mac. */
+  speech?: SystemSpeech;
   /**
    * Be told how many edits to the open document are not yet sent to the host, as that changes: the
    * page in a browser asks before its tab is closed with any (0136). The desktop apps take none
@@ -162,4 +165,8 @@ export interface ShellBridge {
   spellingSuggestions?(word: string): string[] | null | Promise<string[] | null>;
   /** Add a word to the spell checker's dictionary. */
   addToDictionary?(word: string): void;
+  /** The system's voices (0254): each by its id, name, language (BCP 47) and quality. */
+  systemVoices?(): Promise<SystemVoice[]>;
+  /** A passage said by a system voice (0254), rendered: its audio (16-bit PCM, mono, base64) and its marks, as ranges of the passage in UTF-16 units, at seconds from the start. */
+  systemSpeak?(voice: string, text: string): Promise<SpokenPassage>;
 }

@@ -1134,6 +1134,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .composition-fading > .composition-current { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .composition-fading > * { transition: none; } }
 
+/* Reading aloud (0254): the sentence being said shaded, the word being said marked in it. */
+.read-aloud-sentence { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.read-aloud-word { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 2px; }
+
 /* The page's scale (0196, step 13; scripts/theme-scale.mjs writes it): each size its number times the theme's factor,
    --ui-text for the interface's text, --radius for its corners, --density for its inner spacing. */
 :root {

@@ -6,7 +6,7 @@
 > edit. Leaves [0251](0251-a-tablets-marks-written-to-zotero.md)'s one-way link as it is, and gives its *other
 > direction, later* the writer it would need.
 
-**Status: decided; step 2 built.** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
+**Status: decided; steps 2 to 5 built and tried on the tablet (the owner, 2026-12-03: "it all works").** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
 *The spike, as run*); the owner, shown what is decided below (writing switched on device by device, anywhere on the
 device but only the pages edited; ink edited in the Devices view; a linked notebook's typed text both ways, its
 handwriting read only there; highlights on PDFs alone): *"they stand, start step 2"*.
@@ -168,16 +168,70 @@ bottom of the page on reMarkable"*, and no highlights in Kuraa: today's view, as
      here; the tablet's line heights are not known exactly (rmc's, an established reader of the format, are used), to
      be set by eye against the tablet.
    - **The owner, against their tablet**: *"The lines I wrote are a bit higher in kuraa than in the notebook, but
-     roughly similar."* To be set from a measure, not by eye: a line drawn on the tablet just under a typed line is
-     kept relative to its character, so its height says where the tablet hangs a group from that line.
+     roughly similar."* Then measured, on reMarkable's own export of the test notebook (a PDF, read by
+     `spikes/remarkable/frame.ts`): the page is 1404 by 1872 units from its top centre, as read (a stroke on the page
+     itself lands where its file says); plain text 32 units tall, a heading 64; baselines 69.6 apart (70.5 after a
+     heading's), a heading's first 63.4 below the text block's top; a list item's words 48 in; and **a group hangs from
+     its character's baseline** (the text's end: the last line's), to within two units for every group measured. The view
+     had hung groups from the top of the line, so higher. Since then the view lays the typed text out itself
+     (`typedLayout.ts`, its numbers tested against the export's) and draws it as SVG text at those baselines; the
+     template's small dots are 42.5 units apart from the page's top left, as the export draws them. Not measured, and
+     guessed: a first line that is not a heading, bold, a bullet's and a checkbox's indent, where the tablet wraps.
    - **Not yet**: a PDF's pages added on the tablet (said, not shown); a page's template as the tablet draws it (its
      own images); each point's own width (a stroke is as wide as its points on average, as 0181's drawings are).
-3. **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes, the setting, the promise's new words,
-   the pen, eraser and their sizes, undo of the last edit, the page kept before each write. Tests against the stand-in
-   for the cloud, the edits read back by the component's own reading; then tried on the tablet.
-4. **Highlights** on PDFs: made from a selection of the PDF's text, deleted.
-5. **A linked notebook's typed text, both ways**: the merge, the document no longer read only, what a notebook cannot
-   hold said.
+3. *Built; tried on the tablet.* **Draw and delete** strokes, in notebooks and PDFs: `pages.edit` for strokes,
+   the setting, the promise's new words, the pen, eraser and their sizes, undo of the last edit, the page kept before
+   each write. Tests against the stand-in for the cloud, the edits read back by the component's own reading; then tried
+   on the tablet. As built:
+   - **The switch** (Settings › Components › Devices, under the pairing: *Edit its pages from Kuraa*, with what it
+     means): kept with the pairing on this computer (`writes`), kept when the device is paired again, never carried to
+     another computer with it. While it is off the core gives the Devices feature the device without `pages.edit`, so
+     nothing of the feature can write; `GET /api/devices` says `writes` (null where the device cannot), `POST
+     /api/devices/writes` sets it. The reMarkable's promise at pairing says the new words.
+   - **The contract**: `DevicePages.edit(id, edits)` and `PageEdit` (a stroke drawn, a mark deleted), still 2.1 (not yet
+     released). Edits apply to the document as it is when written, so a mark deleted meanwhile is let be.
+   - **The component** (`edit.ts`, `KuraaFolder.edit`): as the spike found: Kuraa's one UUID as an author, named in the
+     page and in `.content` by the number the document gives it; ids above every id on the page; a stroke at the end of
+     the page's first layer, each point as wide as the pen (the owner, trying three widths written as the stroke's scale: *"the remarkable doesn't show line thickness differences"*; the tablet draws a stroke as wide as its points); a deletion as the tablet makes
+     one; a page with no file given the skeleton of another page of the document (else one made). Each page written is
+     kept first, as its bytes were (`before/<document>/<page>.<time>.rm`, the last five), and a write refused for a stale
+     generation is made again from the document read anew (as many times as a read is tried).
+   - **The feature**: `POST edit` (edits bounded: 500 at once, 20,000 points a stroke), refused in words while writing is
+     off; `GET pages` says `editable`.
+   - **The view**: *Read*, *Pen*, *Eraser* above the pages (`InkBar.vue`), the pen's kind (ballpoint, fineliner,
+     marker), colour (black, grey, blue, red) and width (thin, medium, thick: 2, 4, 8 units); a stroke drawn is shown at
+     once and written a moment later (`inkEdits.ts`), those drawn quickly written together, one write at a time; the
+     eraser deletes each stroke it touches (the tablet's and Kuraa's, on the page or hung from the text); Undo (and ⌘Z)
+     takes back the last (a stroke erased is drawn again where it was, on the page itself). A write that fails is said,
+     and the pages read again. Over a PDF, the layer is above the page's text only while a pen or the eraser is held
+     (`PdfView`'s `overlayActive`). Where writing is off, the view says where to switch it on.
+4. *Built; tried on the tablet.* **Highlights** on PDFs: made from a selection of the PDF's text, deleted. As
+   built: `PageEdit`'s `highlight` (its words, colour, a rectangle a line, in the page's units); written as the spike's
+   second round found the tablet keeps them (a glyph item in the page's first layer, its colour code, no offset in the
+   page's text, no packed colour); *Highlighter* beside *Pen* on a PDF, in yellow, green or pink: the words selected on
+   a page, as the PDF's text layer has them, made one highlight there, a rectangle a line (the selection's boxes on one
+   line joined); the eraser deletes a highlight it touches; Undo takes either back.
+5. *Built; tried on the tablet.* **A linked notebook's typed text, both ways**: the merge, the document no longer
+   read only, what a notebook cannot hold said. As built:
+   - **The contract**: a page's typed text read with its characters and each one's id (`DrawnPage.text.chars`, `ids`);
+     `PageTextEdit`: words inserted after a character (by id), characters deleted (by id), paragraphs' styles set (a
+     paragraph named by the newline before it; a newline the edit inserts as `new:<insert>:<character>`).
+   - **The component** (`editedText`): as the tablet writes typed text: an insert a run of its own, its left the
+     character it follows and its right the one after it then; a deletion its run split around it, the character kept
+     with no text and a deleted length of one (as the spike saw the tablet do when the owner typed into Kuraa's words);
+     a style a value of its own, stamped later than any; every id above every id on the page.
+   - **The feature** (`notebookText.ts`, `notebooks.ts`): the document's committed body read back as the notebook's
+     paragraphs (as bringing it in writes them; its drawings skipped; a page a part between rules), matched with the text
+     last in step by the merge's own matching (`hunksBy`, paragraphs by style and words, then a changed one's characters),
+     so every character not changed keeps its id and the handwriting hung from it stays; empty paragraphs, which the
+     document does not show, let be; a paragraph added put after the one before it, its newline first, so the paragraphs
+     around keep their styles. What is kept of a link now has the body last in step and the notebook's text then, each
+     character with its id. A round: changed here → sent (where writing is on, and the document holds only what a
+     notebook can: else the banner says what, and nothing goes or comes until it is taken out, so nothing of it is lost;
+     pages added or taken away here are not sent either); then, changed there or just written, the body made again from
+     the notebook, both sides' changes in it, but not while something typed here is not yet committed. A commit of a
+     linked notebook's document starts a round a moment after (as a Zotero note's, 0236). The link is both ways, so the
+     document typed in, where it is kept here and the person lets Kuraa write the device's pages; else read only, as before.
 6. Later, if wanted: erasing part of a stroke; adding pages; strokes on a page with typed text anchored to the
    character they were drawn near, as the tablet anchors its own (until then they are placed on the page, as the
    spike's box was).

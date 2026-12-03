@@ -5,7 +5,8 @@ import { inFlightWhile } from './presentSigning.js';
 import type { FeatureSettings, FeatureStatus, Json } from '@kuraa/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa/feature-kit/theme';
 import type { KeptDrawing } from './blockDrawings.js';
-import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
+import type { PdfLinkMatch, PdfLinkTarget, PdfLinkView } from '@kuraa/feature-kit/client';
+import type { CaptureView, DeviceDocument, DeviceLibraryEntry, DevicePageEdit, DevicePages, DeviceOverview, DeviceMark, SentComment, CitedEntryView, ReferenceCollectionView, ReferenceItemView, ReferenceLinkView, ReferenceListItem, ReferenceNoteEditing, ReferenceNoteReadView, ReferenceNoteSaved, ReferenceNoteView } from '@kuraa/feature-kit/client';
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, PermissionsInfo, RulesInfo, PeopleInfo, OutsideLinkView, ReferenceAccountInfo, ReferenceMatchInfo, CredentialSharing, PairedDevicesInfo, ReferencesInfo, SyncInfo, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
 
@@ -180,11 +181,27 @@ export class HostApi {
   syncs() { return this.json<{ canManage: boolean; syncs: SyncInfo[] }>('/api/syncs'); }
   addSyncTarget(sync: string, target: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}`, { method: 'POST', body: JSON.stringify({ target }) }); }
   removeSyncTarget(sync: string, name: string) { return this.json<SyncInfo>(`/api/syncs/${encodeURIComponent(sync)}/${encodeURIComponent(name)}`, { method: 'DELETE' }); }
+  /** The person's PDF links (0251): every link, as it stands. */
+  pdfLinks() { return this.json<{ links: PdfLinkView[] }>('/api/pdf-links'); }
+  /** A library's PDF sent to a device as it is, and linked. */
+  sendPdfLink(t: PdfLinkTarget) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/send', { method: 'POST', body: JSON.stringify(t) }); }
+  /** A PDF on a device linked to a library's file (the same file). */
+  linkPdf(t: PdfLinkTarget & { document: string }) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/link', { method: 'POST', body: JSON.stringify(t) }); }
+  /** What is marked on a PDF on a device written to the library once. */
+  copyPdfMarks(t: PdfLinkTarget & { document: string }) { return this.json<{ written: number; notWritten: string[] }>('/api/pdf-links/copy', { method: 'POST', body: JSON.stringify(t) }); }
+  /** The library's file a PDF on a device is, by its bytes. */
+  matchPdf(device: string, document: string) { return this.json<{ match: PdfLinkMatch | null }>(`/api/pdf-links/match?device=${encodeURIComponent(device)}&document=${encodeURIComponent(document)}`); }
+  /** A link kept in step now. */
+  keepPdfLink(id: string) { return this.json<{ link: PdfLinkView }>('/api/pdf-links/keep', { method: 'POST', body: JSON.stringify({ id }) }); }
+  /** A link ended. */
+  unlinkPdf(id: string) { return this.json<{ ok: boolean }>(`/api/pdf-links?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /** Devices (0181): whose account each reaches here (never the pairing), and what each can be sent. */
   pairedDevices() { return this.json<PairedDevicesInfo>('/api/devices'); }
   pairDevice(device: string, code: string) { return this.json<{ account: { name: string; limits?: string } }>('/api/devices/pair', { method: 'POST', body: JSON.stringify({ device, code }) }); }
   /** A pairing on all your computers or not, or allowed to be (0206). */
   shareDevice(device: string, change: { on?: boolean; allow?: boolean }) { return this.json<{ sharing: CredentialSharing }>('/api/devices/share', { method: 'POST', body: JSON.stringify({ device, ...change }) }); }
+  /** A device's pages written from Kuraa, or not (0252). */
+  setDeviceWrites(device: string, on: boolean) { return this.json<{ writes: boolean }>('/api/devices/writes', { method: 'POST', body: JSON.stringify({ device, on }) }); }
   unpairDevice(device: string) { return this.json<{ ok: boolean }>(`/api/devices/pair?device=${encodeURIComponent(device)}`, { method: 'DELETE' }); }
   /** A document's latest PDF (a folder compiled: its path ending in `/`) sent to a device: where it went. */
   /** What can be brought in from the devices paired here (0181, step 5). */
@@ -214,6 +231,10 @@ export class HostApi {
   devicePages(device: string, id: string, o: { signal?: AbortSignal } = {}) {
     return this.json<DevicePages | null>(`${DEVICES}/pages?device=${encodeURIComponent(device)}&id=${encodeURIComponent(id)}`, o.signal ? { signal: o.signal } : {});
   }
+  /** Edits made here written to a device's document's pages (0252, step 3). */
+  editDevicePages(device: string, id: string, edits: DevicePageEdit[]) {
+    return this.json<{ version: string; added: string[] }>(`${DEVICES}/edit`, { method: 'POST', body: JSON.stringify({ body: { device, id, edits } }) });
+  }
   /** The marks made on what was sent of a document (0181, step 2), each placed in its text now. */
   deviceMarks(path: string, fresh = false) { return this.json<{ marks: DeviceMark[]; problems: string[] }>(`${DEVICES}/marks?path=${encodeURIComponent(path)}${fresh ? '&fresh=1' : ''}`); }
   sendToDevice(device: string, path: string, comments?: SentComment[]) {
@@ -229,6 +250,8 @@ export class HostApi {
   setReferenceLibrary(source: string, library: string, on: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, on }) }); }
   /** Whether a library's notes may be edited in place from Kuraa (0191). */
   setReferenceEdits(source: string, library: string, edits: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, edits }) }); }
+  /** A device's marks written to a library's PDFs, or not (0251). */
+  setReferenceMarks(source: string, library: string, marks: boolean) { return this.json<{ ok: boolean }>('/api/references/library', { method: 'POST', body: JSON.stringify({ source, library, marks }) }); }
   updateReferences(source?: string) { return this.json<{ libraries: { source: string; library: string; updated: string | null; size: number }[] }>('/api/references/update', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }); }
   searchReferences(q: string, file: string | null, limit = 8) {
     return this.json<{ items: ReferenceMatchInfo[]; label?: string; reason?: string }>(`${LIBRARY}/search?q=${encodeURIComponent(q)}&limit=${limit}${file ? `&file=${encodeURIComponent(file)}` : ''}`);

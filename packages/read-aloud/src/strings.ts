@@ -1,0 +1,19 @@
+// Reading aloud's words.
+export const S = {
+  label: 'Read aloud',
+  menu: 'Read Aloud',
+  help: 'Reads the document aloud from the cursor, marking each word as it is said; again to pause. A click on a word while reading goes there.',
+  player: 'Reading aloud',
+  play: 'Read',
+  pause: 'Pause',
+  back: 'Back a sentence',
+  forward: 'Forward a sentence',
+  speed: 'Speed',
+  voice: 'Voice',
+  stop: 'Stop reading',
+  follow: 'Back to the reading',
+  starting: 'Starting…',
+  quality: { premium: 'Premium', enhanced: 'Enhanced', default: '' } as Record<string, string>,
+  noVoice: 'There is no voice to read with here.',
+  failed: (why: string) => `The voice could not read this: ${why}`,
+};

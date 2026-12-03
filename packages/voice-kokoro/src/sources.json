@@ -220,6 +220,55 @@
     "$comment": "ONNX Runtime for Kokoro in the desktop app (0271): onnxruntime-node's binding and library for each platform, signed by Kuraa where a Mac's Node asks it (the hardened runtime) and published by the ONNX Runtime workflow as a release of its own, each file Brotli-compressed. version: onnxruntime-node's, as package.json has it. platforms: each published file's sha256 and size (bytes) and its size unpacked (size), pinned once the workflow has published them (build/onnxruntime-release.mjs --pin); a platform not pinned carries its own in the app, as before.",
     "version": "1.31.1",
     "release": "onnxruntime-v1.31.1-kuraa",
-    "platforms": {}
+    "platforms": {
+      "darwin-arm64": {
+        "libonnxruntime.1.dylib": {
+          "sha256": "06e7dae94733a68e1f316b927a8adc371b261fb6e7af882edf40832121172def",
+          "bytes": 8122083,
+          "size": 45086272
+        },
+        "onnxruntime_binding.node": {
+          "sha256": "1f1f77844a55526506c276592a1c7860d8d5f36f2528b898887de7bcb24839d5",
+          "bytes": 78719,
+          "size": 339904
+        }
+      },
+      "linux-x64": {
+        "libonnxruntime.so.1": {
+          "sha256": "4f5609111e84e1d1ec71116376ae95bb03fea9fc984ac92d01f6cb9dcbded4ee",
+          "bytes": 13128540,
+          "size": 47552704
+        },
+        "onnxruntime_binding.node": {
+          "sha256": "5c94102b08e865832899b77108aa57a9c0620a790883f313e03e1bca1377ac3e",
+          "bytes": 142914,
+          "size": 519712
+        }
+      },
+      "linux-arm64": {
+        "libonnxruntime.so.1": {
+          "sha256": "1e9b7d6730d0b96328a0821be5933da70a360bf4d8651e1059132fc9a3c81c7b",
+          "bytes": 7257228,
+          "size": 25266408
+        },
+        "onnxruntime_binding.node": {
+          "sha256": "06395804e86b3d2aadff093a3aae44f4f33a27ec065a733e67b6723c65c2d631",
+          "bytes": 119962,
+          "size": 551752
+        }
+      },
+      "win32-x64": {
+        "onnxruntime.dll": {
+          "sha256": "898cd2de376c55864222ffa03b38fbc795c10567b0280f19eb19b2e39c9c91b1",
+          "bytes": 8292249,
+          "size": 31736672
+        },
+        "onnxruntime_binding.node": {
+          "sha256": "7f60c55573e55f2f788860169a834a5942dc91a063b4b309b7ae7fd1cbc74249",
+          "bytes": 92279,
+          "size": 358200
+        }
+      }
+    }
   }
 }

@@ -237,3 +237,62 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
   await expect(bar).toHaveCount(0);
   await expect(page.getByTestId('show-navigation')).toBeVisible();
 });
+
+/**
+ * What a finger must hit, on the screen as it is, under 44px either way (0318): each its own target, or its label's
+ * (a checkbox in one); a (?) the press reaches from around (14px). A field drawn inside a box of 44 is 2px short of it.
+ */
+async function small(page: Page): Promise<string[]> {
+  await page.waitForTimeout(300);
+  return page.evaluate(() => {
+    const sel = 'button, a[href], [role=button], [role=menuitem], [role=tab], [role=option], input, select, textarea, summary, .tree-row, .tree-dir-row';
+    const out = new Set<string>();
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      const own = el.getBoundingClientRect();
+      if (!own.width || !own.height || own.bottom < 0 || own.top > innerHeight || own.right < 0 || own.left > innerWidth) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('.ProseMirror, [aria-hidden=true]')) continue;
+      const r = (el.closest('label') ?? el).getBoundingClientRect();
+      const grow = el.classList.contains('help-tip-button') ? 28 : 0;
+      if (r.height + grow >= 42 && r.width + grow >= 42) continue;
+      out.add(`${el.dataset.testid ?? el.className} ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    return [...out];
+  });
+}
+
+test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views and search, and Settings, all 44px either way', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `fingers-${id}/note.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'A note.\n' }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+
+  await page.getByTestId('show-navigation').tap();
+  await expect(page.getByTestId(`file:${path}`)).toBeVisible();
+  expect(await small(page)).toEqual([]);
+
+  await page.getByTestId('sidebar-views').tap();
+  expect(await small(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('sidebar-search').tap();
+  expect(await small(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId(`file:${path}`).tap();
+  await expect(page.getByTestId('editor')).toContainText('A note.');
+  await page.getByTestId('document-menu-button').tap();
+  await expect(page.getByTestId('menu-history')).toBeVisible();
+  expect(await small(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  await expect(page.getByTestId('settings-tab-you')).toBeVisible();
+  expect(await small(page)).toEqual([]);
+  // Each tab its whole name, none over the next.
+  const tabs = await page.locator('.settings-nav .settings-tab').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));
+  for (let i = 1; i < tabs.length; i++) expect(tabs[i]!.left).toBeGreaterThanOrEqual(tabs[i - 1]!.right);
+  await page.getByTestId('settings-tab-components').tap();
+  await expect(page.locator('.component-check').first()).toBeVisible();
+  expect(await small(page)).toEqual([]);
+});

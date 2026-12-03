@@ -30,7 +30,7 @@ import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnect
 import { clientCloud, clientWriter } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
-import { KuraaFolder, LIMITS, type Limits } from './folder.js';
+import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
 import { notebookMarkdown } from './notebook.js';
 import { originOf, withOrigin } from './origin.js';
 
@@ -98,13 +98,16 @@ function accountOf(session: string): DeviceAccount {
   };
 }
 
-/** A failure said in words: rmapi-js's own errors are classes, and name status codes. */
+/** How many of the PDFs sent are read at once to learn where each came from (a first listing; each a whole file). */
+const ORIGIN_READS = 8;
+
 /** A request the library gave up on, its time limit passed with no answer: a TransportError, a TimeoutError its cause. */
 function gaveUp(e: unknown): boolean {
   for (let c: unknown = e, i = 0; c instanceof Error && i < 5; c = c.cause, i++) if (c.name === 'TimeoutError') return true;
   return false;
 }
 
+/** A failure said in words: rmapi-js's own errors are classes, and name status codes. */
 function inWords(e: unknown, what: string): Error {
   const m = e instanceof Error ? e.message : String(e);
   if (e instanceof UnauthorizedError || e instanceof TokenError || e instanceof OtherDeviceError || e instanceof SignedOutError || (e instanceof ResponseError && e.status === 403)) {
@@ -262,9 +265,12 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               const known = await knownOrigins();
               let read = false;
               const out = [];
+              // The files of those not known yet, read several at once (a first listing: each a round trip; a whole PDF
+              // each, so not all at once). A file that could not be read now is read again next time.
+              const unknown = docs.filter((d) => !known.has(d.id) && d.format === 'pdf');
+              const fresh = new Map(await pool(unknown, ORIGIN_READS, async (d) => [d.id, await f.fileOf(d).then(originOf, () => undefined)] as const));
               for (const d of docs) {
-                // A file that could not be read now is read again next time.
-                const origin = known.has(d.id) ? known.get(d.id)! : d.format === 'pdf' ? await f.fileOf(d).then(originOf, () => undefined) : null;
+                const origin = known.has(d.id) ? known.get(d.id)! : d.format === 'pdf' ? fresh.get(d.id) : null;
                 if (origin !== undefined && !known.has(d.id)) {
                   known.set(d.id, origin);
                   read = true;

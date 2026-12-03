@@ -16,6 +16,8 @@ Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-h
     it, and taking objects away is where a mistake loses work; git's has years of care in it;
   - **for now**, what the libgit2 backend still asks it (0227: a log of some paths or by message on a large
     history, until libgit2's is measured as fast enough; remotes' credential helpers).
+    Where there is no program, libgit2 fetches and pushes itself ([0257](0257-libgit2-fetches-and-pushes.md)).
+    Logs of paths, renames, the zip and the size: libgit2's since [0258](0258-libgit2-answers-history.md).
 
   `LibgitRepository` already works so: it answers what it can, and asks the program for the rest where the
   computer has one (`NotHere` where not).
@@ -55,5 +57,6 @@ server's `/git` is served without git, is decided later, on how it does and on w
 2. Housekeeping where there is no program: Kuraa's own, by libgit2's pack builder (a phone's, then a desktop's).
    Done, its safe half ([0256](0256-housekeeping-without-git.md)).
 3. Packs served as they are made, not whole in memory (0227): a server sends a first copy of large workspaces.
+   Done ([0259](0259-packs-sent-as-made.md)).
 4. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper
    above; whether the desktop app still bundles git, decided then.

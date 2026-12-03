@@ -26,6 +26,7 @@
     "blind-relay": "^1.6.1",
     "chokidar": "6.0.0",
     "compact-encoding": "^3.7.0",
+    "fflate": "^0.8.3",
     "hypercore-crypto": "^3.7.0",
     "hyperdht": "^6.36.0",
     "hyperswarm": "^4.17.2",

@@ -733,9 +733,19 @@ importers:
 
   packages/engine-r:
     dependencies:
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
+    devDependencies:
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
 
   packages/env-podman:
     dependencies:

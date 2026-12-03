@@ -34,7 +34,6 @@ import type { Json } from '@kuraa/feature-kit';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
 import type { SentComment, WebAssemblyJobs } from '@kuraa/run-kit';
-import { withWordComments, type Commented } from './render-comments.js';
 import { renameOver } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
 
@@ -446,22 +445,14 @@ export class Renders {
       this.o.log(`could not find the drawings of ${path}'s blocks: ${e.message}`);
       return { found: [], undrawn: 0 };
     });
-    // A document's comments (0216): given to a renderer that takes them for the format (0242), else, for Word, put
-    // into a copy of its text in scratch as pandoc's markup (below, once the route is known), never into the workspace.
+    // A document's comments (0216): given to a renderer that takes them for the format (0242), which puts them into
+    // what it makes as that format's own; the core knows no format's comments (0310: engine-r's Word fallback its own).
     const comments = joined ? undefined : asked.comments;
-    let commented: Commented | null = null;
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {
       if (drawings.found.length) {
         await mkdir(join(scratch, 'drawings'), { recursive: true });
         for (const d of drawings.found) await copyFile(d.from, join(scratch, d.drawing.file));
-      }
-      if (commented) {
-        // Its copy beside nothing: what it refers to is found in its own folder (resources).
-        const input = join(scratch, 'in', posix.basename(path));
-        await mkdir(dirname(input), { recursive: true });
-        await writeFile(input, commented.text);
-        return input;
       }
       if (!joined) return resolve(this.o.root, path);
       const input = join(scratch, 'in', `${bookName(path)}.md`);
@@ -485,16 +476,11 @@ export class Renders {
     let release: (() => void) | null = null;
     try {
       let result: RenderResult;
-      let input = await prepare();
+      const input = await prepare();
       const route = await this.route(path, format, input);
       const renderer = 'alone' in route ? route.alone : 'engine' in route ? route.engine.renderer : null;
       const takes = !!comments?.length && !!renderer?.takesComments?.includes(format);
-      if (comments?.length && !takes && format === 'docx') {
-        // A renderer that does not take them (engine-r): as pandoc's markup for Word's comments, in a copy.
-        commented = withWordComments(await readFile(resolve(this.o.root, path), 'utf8'), comments);
-        input = await prepare();
-      }
-      const resources = joined ? { resources: joined.resources } : commented ? { resources: [resolve(this.o.root, posix.dirname(path))] } : {};
+      const resources = joined ? { resources: joined.resources } : {};
       const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!] } : {}) };
       if (!('why' in route)) {
         // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
@@ -545,8 +531,10 @@ export class Renders {
       }
       state.needs = result.needs ? this.o.runner.toolOffer(result.needs.tool) : null;
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;
-      const put = commented ?? (takes ? result.comments : undefined);
-      state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : result.message;
+      const put = takes ? result.comments : undefined;
+      // Asked for, but what rendered it puts comments into no format: said, not left to be found missing.
+      const without = result.ok && comments?.length && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.' : '';
+      state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
       if (result.ok && result.output) {
         const bytes = await readOutput(scratch, result.output);
         if (!bytes) {

@@ -10,13 +10,14 @@
 // answers with `needs` (the app offers the download, then renders again);
 // where they may not, the PDF is made with Typst, saying why. Packages LaTeX
 // finds missing are the host's to add (it reads the log through the tool).
-import { mkdir, open as openFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, open as openFile, readFile, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { drawingsLuaFilter, linksLuaFilter, type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa/run-kit';
 import { RENDER_PREFIX, RENDER_SCRIPT } from './render-script.js';
 import { imageRecipe } from './recipe.js';
 import { layout } from './packages.js';
 import { Capped, writeIfChanged } from './lines.js';
+import { withWordComments, type Commented } from './word-comments.js';
 
 /** What a render's log keeps. */
 const MAX_LOG = 400_000;
@@ -78,6 +79,18 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   const filters = [req.links && Object.keys(req.links).length ? linksLuaFilter(req.links) : null, drawings].filter((f): f is string => !!f);
   const links = filters.length ? filters.join('\n') : null;
   if (links) await writeFile(join(ctx.files, 'links.lua'), links);
+  // A document's comments, for Word (0216; this engine's since 0310): as pandoc's markup for Word's comments, in a copy
+  // of its text in scratch, never in the workspace; what it refers to found beside the document still.
+  let commented: Commented | null = null;
+  let input = req.input;
+  let resources = req.resources ?? [];
+  if (req.comments?.length && req.format === 'docx') {
+    commented = withWordComments(await readFile(req.input, 'utf8'), req.comments);
+    input = join(ctx.scratch, 'in', basename(req.input));
+    await mkdir(dirname(input), { recursive: true });
+    await writeFile(input, commented.text);
+    resources = [...resources, dirname(req.input)];
+  }
   const log = new Capped(MAX_LOG);
   let proc: SandboxProcess;
   try {
@@ -89,7 +102,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
       signal: ctx.signal,
       command: (view) => ({
         // Folders where what it refers to is found, besides its own (a compiled folder's documents': 0093), as pandoc's resource path.
-        argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/render.R`, view.inside(req.input), req.format, view.scratch, (req.resources ?? []).map((r) => view.inside(r)).join(':'), links ? `${view.files}/links.lua` : '', (req.bibliography ?? []).map((b) => view.inside(b)).join(':')],
+        argv: ['Rscript', '--no-save', '--no-restore', `${view.files}/render.R`, view.inside(input), req.format, view.scratch, resources.map((r) => view.inside(r)).join(':'), links ? `${view.files}/links.lua` : '', (req.bibliography ?? []).map((b) => view.inside(b)).join(':')],
         // In scratch: pandoc writes beside where it runs, and the workspace is read-only.
         cwd: view.scratch,
         env: { ...env, R_KURAA: '1', KURAA_R_LIB: view.inside(where.lib), KURAA_SCRATCH: view.scratch },
@@ -136,7 +149,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   if (exit.reason) return { ok: false, message: `The render was stopped. ${exit.reason}`, log: text };
   if (r?.ok === true && exit.code === 0) {
     const notes = Array.isArray(r.notes) ? r.notes.filter((n): n is string => typeof n === 'string') : [];
-    return { ok: true, output: `out/document.${req.format}`, message: [`Rendered to ${NAMES[req.format]}.`, ...notes, ...(withoutLatex ? [withoutLatex] : [])].join(' '), log: text };
+    return { ok: true, output: `out/document.${req.format}`, message: [`Rendered to ${NAMES[req.format]}.`, ...notes, ...(withoutLatex ? [withoutLatex] : [])].join(' '), log: text, ...(commented ? { comments: { placed: commented.placed, atStart: commented.atStart } } : {}) };
   }
   const why = typeof r?.message === 'string' && r.message.trim() ? r.message.trim() : `Rendering stopped unexpectedly (${exit.signal ?? `status ${exit.code}`}).`;
   return { ok: false, message: `The document could not be rendered: ${why}`, log: text };
@@ -145,5 +158,6 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
 export const rRenderer: DocumentRenderer = {
   extensions: ['.rmd', '.md', '.markdown'],
   formats: ['html', 'docx', 'pdf', 'epub'],
+  takesComments: ['docx'],
   render,
 };

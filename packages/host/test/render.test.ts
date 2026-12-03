@@ -255,17 +255,30 @@ describe('renders at once', () => {
   }
 
   it('asked for twice at once, render once, with the comments they were asked with (0216)', async () => {
-    const read: string[] = [];
+    const asked: RenderRequest[] = [];
     const renders = setup(async (ctx, req) => {
-      read.push(await readFile(req.input, 'utf8'));
+      asked.push(req);
       return made(ctx);
-    });
+    }, { takesComments: ['docx'] });
     const comments = [{ quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [] }];
     const [a, b] = await Promise.all([0, 1].map(() => renders.render('a.md', 'docx', null, undefined, comments)));
     expect(b).toBe(a);
     expect((await a!.done).state).toBe('done');
-    expect(read).toHaveLength(1);
-    expect(read[0]).toContain('{.comment-start id="0" author="Ed"}tide');
+    expect(asked.map((r) => r.comments)).toEqual([comments]);
+  });
+
+  it('to a renderer that puts comments into no format: the document as it is, and said to be without them (0310)', async () => {
+    const asked: RenderRequest[] = [];
+    const read: string[] = [];
+    const renders = setup(async (ctx, req) => {
+      asked.push(req);
+      read.push(await readFile(req.input, 'utf8'));
+      return made(ctx);
+    });
+    const docx = await (await renders.render('a.md', 'docx', null, undefined, [{ quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [] }])).done;
+    expect(asked[0]!.comments).toBeUndefined();
+    expect(read[0]).toBe('# a\n\nThe tide was out.\n');
+    expect(docx.message).toBe('Rendered. Without its comments: what rendered it puts none in.');
   });
 
   it('given to a renderer that takes them, described apart from any format; the document as it is; what it put in said (0242)', async () => {

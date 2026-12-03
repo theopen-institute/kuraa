@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { duplexPair } from 'node:stream';
@@ -14,13 +14,16 @@ import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
 import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
 import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
+import { rm } from 'node:fs/promises';
+import { whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();
 const dirs: string[] = [];
 const opened: Repository[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const r of opened.splice(0)) r.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // On Windows a repository's files are held a while after it closes (heldFiles.ts): let go of, and tried again.
+  for (const d of dirs.splice(0)) await whenLetGo(() => rm(d, { recursive: true, force: true }));
 });
 
 let minute = 0;

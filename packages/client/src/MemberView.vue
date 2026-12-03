@@ -100,6 +100,8 @@ async function rename(current: string) {
     <div class="subpanel-head">
       <button type="button" class="subpanel-back" data-testid="member-back" @click="emit('back')">{{ S.person.back(S.sections.workspace) }}</button>
       <h4 data-testid="member-title">{{ m ? memberName(m) : '' }}<template v-if="m?.kind === 'person' && m.p.you">{{ S.people.you }}</template></h4>
+      <span v-if="m?.kind === 'person' && m.p.tag" class="device-tag id-tag" :title="S.people.tagTitle">{{ m.p.tag }}</span>
+      <span v-if="m?.kind === 'person' && m.p.formerly" class="device-tag" :title="S.people.formerlyTitle">{{ S.people.formerly(m.p.formerly) }}</span>
     </div>
     <section v-if="i && m" class="settings-part member-part">
       <div class="member-facts">

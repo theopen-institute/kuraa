@@ -12,15 +12,18 @@ import { unzipSync } from 'fflate';
 import type { Change, Entry, LogOptions, Repository, Signature } from '../src/repository.js';
 import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from '../src/repositoryProgram.js';
+import { rm } from 'node:fs/promises';
+import { whenLetGo } from '../src/heldFiles.js';
 
 const lg = libgit();
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
 const opened: Repository[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   for (const r of opened.splice(0)) r.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // On Windows a repository's files are held a while after it closes (heldFiles.ts): let go of, and tried again.
+  for (const d of dirs.splice(0)) await whenLetGo(() => rm(d, { recursive: true, force: true }));
 });
 
 /** A history with a little of everything: a merge of two branches, a file become a folder, a link, a script. */
@@ -36,6 +39,9 @@ function history(): string {
   run('init', '-q', '-b', 'main');
   run('config', 'user.name', 'Ada');
   run('config', 'user.email', 'ada@example.org');
+  // No maintenance started by a commit (detached, since git 2.5x): it changes .git/objects while twins copies it.
+  run('config', 'maintenance.auto', 'false');
+  run('config', 'gc.auto', '0');
   writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe tide was out.\n');
   mkdirSync(join(dir, 'chapter one'));
   writeFileSync(join(dir, 'chapter one', 'scene.md'), 'A scene.\n');
@@ -443,6 +449,16 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(existsSync(join(nd, '.git', 'index.lock'))).toBe(false);
   });
 
+  it('reads the person’s settings where there is no repository, as git config does there (who they are, as a desktop app joins)', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));
+    dirs.push(d);
+    const [p, n] = [ProgramRepository.at(d), new LibgitRepository(lg!, d)];
+    opened.push(p, n);
+    const reads = async (r: Repository) => ({ name: await r.setting('user.name'), email: await r.setting('user.email'), none: await r.setting('kuraa.none') });
+    expect(await n.isRepoTop()).toBe(false);
+    expect(await reads(n)).toEqual(await reads(p));
+  });
+
   it('reads and writes settings as git config does', async () => {
     const { p, n, pd, nd } = twins(history());
     // Several values of one, one in a section of its own, one with no value, one the person's own git has too.
@@ -554,7 +570,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const branches = async (r: Repository) => (await r.refs('refs/heads/')).map((x) => `${x.oid}:${x.name}`);
     // Each branch at the commit it is at, as online copies push.
     const first = [await p.push('copy', await branches(p)), await n.push('copy', await branches(n))];
-    expect(first.map((r) => r.ok)).toEqual([true, true]);
+    expect(first.map((r) => r.ok), JSON.stringify(first)).toEqual([true, true]);
     expect(first[1]!.out.split('\n').filter((l) => l.startsWith('!'))).toEqual([]);
     expect(git(nb, 'for-each-ref')).toBe(git(pb, 'for-each-ref'));
     expect(fetchHead(nd)).toBe('');

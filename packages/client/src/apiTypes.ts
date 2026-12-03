@@ -196,7 +196,11 @@ export interface PeopleInfo {
   assignsAdmins?: boolean;
   /** Signed in on a server (0174): its key changes nothing about the workspace; that is done in the Kuraa app. */
   held?: boolean;
-  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean }[];
+  /**
+   * `formerly`: the name they went by before, for a while after they changed it (0292); `tag`: the start of their
+   * identity ID, where someone else here goes by the same name.
+   */
+  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string }[];
   /** The servers in the workspace (0099): each by its key, what its devices call themselves, its devices, and whether this is one. */
   servers?: { key: string; name: string; devices: string[]; you: boolean }[];
   /** Whether you invite and remove servers: the owner (0099). */

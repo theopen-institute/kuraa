@@ -291,6 +291,12 @@ importers:
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../../packages/formats
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../../packages/render-pandoc
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../../packages/run-kit
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
@@ -1104,6 +1110,9 @@ importers:
       '@kuraa/language-en':
         specifier: workspace:*
         version: link:../language-en
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa/run-components':
         specifier: workspace:*
         version: link:../run-components
@@ -1234,9 +1243,6 @@ importers:
       '@kuraa/references-file':
         specifier: workspace:*
         version: link:../references-file
-      '@kuraa/render-pandoc':
-        specifier: workspace:*
-        version: link:../render-pandoc
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search

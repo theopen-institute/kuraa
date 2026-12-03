@@ -59,7 +59,7 @@ import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -128,6 +128,11 @@ export interface HostOptions {
    * engines are on, and where code runs (see runner.ts). Off by default.
    */
   run?: RunOptions;
+  /**
+   * Where renders run their WebAssembly, for a host that runs none (0300: the app's render page, RenderPage); absent,
+   * renderers run it themselves.
+   */
+  webAssembly?: WebAssemblyJobs;
   /**
    * Features (0082): their host halves, passed by whoever starts the host (the
    * standard list is @kuraa/features). None by default: the host imports none.
@@ -530,6 +535,7 @@ export class Host {
       madeFrom: (path) => this.madeFrom(path),
       compile: (folder, request, format) => this.compileForRender(folder, request, format),
       read: (path, file) => this.readForRender(path, file),
+      ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
       log: (m) => this.log(m),
     });

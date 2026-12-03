@@ -33,7 +33,7 @@ import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
-import type { SentComment } from '@kuraa/run-kit';
+import type { SentComment, WebAssemblyJobs } from '@kuraa/run-kit';
 import { withWordComments, type Commented } from './render-comments.js';
 import { renameOver } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
@@ -212,6 +212,8 @@ export class Renders {
      * the document's readers; null if not.
      */
     read(path: string, file: string): Promise<Buffer | null>;
+    /** Where renderers run their WebAssembly, for a host that runs none (0300). */
+    webAssembly?: WebAssemblyJobs;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
@@ -512,6 +514,7 @@ export class Renders {
           signal,
           log: (m) => this.o.log(`${r.id} render: ${m}`),
           status: progress,
+          ...(this.o.webAssembly ? { webAssembly: this.o.webAssembly } : {}),
         }, { input, format, ...extra }));
       } else {
         const found = route.engine;

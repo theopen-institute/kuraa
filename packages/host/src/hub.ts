@@ -58,6 +58,8 @@ import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
 import { loadRunComponents } from './components.js';
+import { RenderPage, serveRenderTool } from './render-page.js';
+import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa/render-pandoc/wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
@@ -114,6 +116,11 @@ export interface HubOptions {
   componentsDev?: string[];
   /** Pages at other origins that may use the hub (--allow-origin; origins.ts). */
   allowOrigins?: string[];
+  /**
+   * Renders' programs run in the app's render page (0300), for a host that runs no WebAssembly (an iPhone's): the page
+   * connects at RENDER_PAGE_PATH, and is served the programs at RENDER_TOOLS_PATH.
+   */
+  renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
   hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
@@ -300,6 +307,8 @@ export class Hub {
   address: AddressInfo | null = null;
   /** Who may talk to it from a web page (origins.ts): its workspaces' hosts let in the same. */
   private readonly gate: RequestGate;
+  /** Where its renders' programs run, where they run in the app's render page (0300). */
+  readonly renderPage: RenderPage | null;
 
   constructor(readonly o: HubOptions) {
     if (o.root && o.folder) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder), not both');
@@ -310,6 +319,7 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
+    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m) }) : null;
     // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
   }
@@ -526,7 +536,7 @@ export class Hub {
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = this.o.hosts ?? {};
+    const base = { ...this.o.hosts, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1300,6 +1310,8 @@ export class Hub {
       }
       // A client that asks a hub for one workspace's API is told this is a hub.
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
+      // The programs the render page runs (0300), as published: no access code, as the page's own files need none.
+      if (this.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res);
       // Components' client halves (0196, step 6), the same for every workspace.
       if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
       serveStaticFrom(this.o.staticDir, req, res);
@@ -1709,6 +1721,11 @@ export class Hub {
   private upgrade(req: IncomingMessage, socket: import('node:net').Socket, head: Buffer): void {
     const url = requestUrl(req);
     if (!url) return void socket.destroy();
+    // The app's render page (0300), let in by the access code it gives.
+    if (url.pathname === RENDER_PAGE_PATH) {
+      if (!this.renderPage || this.closing || !upgradeAllowed(req, this.gate)) return void socket.destroy();
+      return this.renderPage.take(req, socket, head);
+    }
     const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
     const h = w && this.hosts.get(w[1]!);
     // Still opening (0103): let in once it has opened. Kept with the tunnels meanwhile, so that closing ends it: one
@@ -1805,6 +1822,7 @@ export class Hub {
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     const closed = new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));

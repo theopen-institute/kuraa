@@ -40,6 +40,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
+import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -258,13 +259,53 @@ function touchesHeader(before: EditorView['state']['doc'], after: EditorView['st
   const node = props.formatEditor?.header?.node;
   return !node || before.firstChild?.type.name === node || after.firstChild?.type.name === node;
 }
+/** The header read, once its text is had: the title reported, the language it declares shown (or the words' told). */
 function reportTitle(doc: EditorView['state']['doc'], force = false) {
   const titles = props.type.title;
+  const header = props.type.header;
+  if (!titles && !header) return languageLater(force ? 0 : DETECT_AFTER);
+  const text = props.type.serialize(doc);
+  declaredLanguage = header ? languageTag(header.read(text)?.lang) : null;
+  if (declaredLanguage) showLanguage(declaredLanguage);
+  else languageLater(force ? 0 : DETECT_AFTER);
   if (!titles) return;
-  const title = titles.read(props.type.serialize(doc));
+  const title = titles.read(text);
   if (!force && title === lastTitle) return;
   lastTitle = title;
   emit('title', title);
+}
+
+// A document's language (0274, step 3): its header's `lang`, else the language its words are in, else unknown. The
+// editor's `lang` (hyphenation, spell checking, line breaking in it) and `dir` (right to left where it is written so).
+let declaredLanguage: string | null = null;
+let shownLanguage: string | null = null;
+let languageTimer: ReturnType<typeof setTimeout> | undefined;
+/** How long after the words change they are looked at again, where the header declares no language. */
+const DETECT_AFTER = 2000;
+function showLanguage(tag: string | null) {
+  if (tag === shownLanguage) return;
+  shownLanguage = tag;
+  // The editor's attributes read again (editorAttributes).
+  if (view.value && !view.value.isDestroyed) view.value.setProps({});
+}
+/** The words' language told a moment from now, where the header declares none: the text after the header. */
+function languageLater(ms: number) {
+  clearTimeout(languageTimer);
+  if (declaredLanguage || props.type.editor?.layout) return;
+  languageTimer = setTimeout(() => {
+    const shown = view.value;
+    if (!shown || shown.isDestroyed || declaredLanguage) return;
+    const doc = shown.state.doc;
+    const header = props.formatEditor?.header?.node;
+    const from = header && doc.firstChild?.type.name === header ? doc.firstChild.nodeSize : 0;
+    void detectLanguage(doc.textBetween(from, Math.min(doc.content.size, from + 4000), ' ', ' ')).then((tag) => {
+      if (shown === view.value && !declaredLanguage) showLanguage(tag);
+    });
+  }, ms);
+}
+/** The prose editor's attributes: its language and direction (null: unknown, its direction told by its text). */
+function editorAttributes(): Record<string, string> {
+  return { class: 'prose', spellcheck: 'true', 'data-testid': 'editor', ...languageAttributes(shownLanguage) };
 }
 
 let lastConflicts = -1;
@@ -552,13 +593,16 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!props.readOnly, conn.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...conn.plugins(), guard, ...plugins, findPlugin()] });
+    // A document's language is its own: none until its header or its words say (0274).
+    declaredLanguage = null;
+    shownLanguage = null;
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !props.readOnly,
       nodeViews: nodeViewsFor(type, ctx, formatEditor, { runner, keepDrawing: props.draft ? null : (d) => api.keepDrawing(d) }),
       attributes: layout
         ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
-        : { class: 'prose', spellcheck: 'true', 'data-testid': 'editor' },
+        : editorAttributes,
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
       // where it goes beside it, with Open (0250: linkBubble).
       handleDOMEvents: {
@@ -595,6 +639,8 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
         if (tr.docChanged) docVersion.value++;
         // The title is in the header, the first block: read it again when that changes.
         if (tr.docChanged && tr.doc.firstChild !== tr.before.firstChild && touchesHeader(tr.before, tr.doc)) reportTitle(tr.doc);
+        // The words' language, where the header declares none, looked at again once they have changed.
+        else if (tr.docChanged && !declaredLanguage && !layout) languageLater(DETECT_AFTER);
         if (tr.docChanged) reportConflicts(tr.doc);
         if (runner && tr.docChanged) {
           clearTimeout(chunkTimer);
@@ -619,6 +665,8 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
+    // A language the header declared while the document loaded, before the view was shown: in its attributes now.
+    if (shownLanguage) pmView.setProps({});
     // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
     const back = place ?? firstPlace;
     firstPlace = null;
@@ -648,6 +696,7 @@ function open(carried: Carried | null = null, place: Place | null = null): () =>
     clearTimeout(slowTimer);
     clearTimeout(chunkTimer);
     clearTimeout(conflictTimer);
+    clearTimeout(languageTimer);
     pmView?.destroy();
     connection?.destroy();
     connection = null;

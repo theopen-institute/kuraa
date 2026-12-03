@@ -395,6 +395,9 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      franc:
+        specifier: ^6.2.0
+        version: 6.2.0
       markdown-it:
         specifier: ^14.3.3
         version: 14.3.3

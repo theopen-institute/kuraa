@@ -183,6 +183,8 @@ function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial
   h1.textContent = initial ?? '';
   h1.contentEditable = editable ? 'true' : 'false';
   h1.spellcheck = true;
+  // Its direction its own text's, as each block's is (0274).
+  h1.dir = 'auto';
   h1.setAttribute('role', 'textbox');
   h1.setAttribute('aria-label', TITLE_NAME);
   if (placeholder !== TITLE_NAME) h1.setAttribute('aria-placeholder', placeholder);

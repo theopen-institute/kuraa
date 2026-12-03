@@ -92,3 +92,52 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
     }
   }
 });
+
+/** A document written to the workspace, then opened. */
+async function openDocument(page: Page, name: string, content: string): Promise<void> {
+  const path = `runs/${name}-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+}
+
+const GERMAN = 'Die Flut kam langsam über die Hafenmauer, und die Boote hoben sich mit ihr, eines nach dem anderen, bis der Abend kam und die Lichter am Ufer angingen.';
+const FRENCH = 'La marée montait lentement par-dessus le mur du port, et les bateaux se soulevaient avec elle, un à un, jusqu’au soir, quand les lumières s’allumaient.';
+const ARABIC = 'ارتفع المد ببطء فوق جدار الميناء، وارتفعت القوارب معه واحدا تلو الآخر حتى حل المساء.';
+const ENGLISH = 'The tide came in slowly over the harbour wall, and the boats rose with it, one after another, until the evening came.';
+
+/** The editor's language, direction and hyphenation, as the page has them. */
+const editorLanguage = (page: Page) => page.getByTestId('editor').evaluate((e) => {
+  const style = getComputedStyle(e) as CSSStyleDeclaration & { webkitHyphens?: string };
+  return { lang: e.getAttribute('lang'), dir: style.direction, hyphens: style.hyphens || style.webkitHyphens };
+});
+/** A paragraph's direction, as drawn. */
+const direction = (page: Page, text: string) => page.getByTestId('editor').locator('p', { hasText: text }).evaluate((p) => getComputedStyle(p).direction);
+
+test('a document’s language (0274, step 3): its header’s, else its words’; hyphenated in it; each paragraph its own direction', async ({ page }) => {
+  // Declared in its header, whatever its words: hyphenated by its rules.
+  await openDocument(page, 'lang-declared', `---\ntitle: Gezeiten\nlang: de\n---\n\n${GERMAN}\n`);
+  await expect.poll(() => editorLanguage(page)).toEqual({ lang: 'de', dir: 'ltr', hyphens: 'auto' });
+
+  // None declared: told from its words.
+  await openDocument(page, 'lang-told', `---\ntitle: Marées\n---\n\n${FRENCH}\n\n${FRENCH}\n`);
+  await expect.poll(async () => (await editorLanguage(page)).lang).toBe('fr');
+
+  // Arabic, declared: the editor right to left; a paragraph in English within it left to right, its own way.
+  await openDocument(page, 'lang-rtl', `---\ntitle: المد\nlang: ar\n---\n\n${ARABIC}\n\n${ENGLISH}\n`);
+  await expect.poll(async () => (await editorLanguage(page)).dir).toBe('rtl');
+  expect(await direction(page, 'ارتفع المد')).toBe('rtl');
+  expect(await direction(page, 'The tide came in')).toBe('ltr');
+
+  // English, told: an Arabic paragraph in it right to left all the same.
+  await openDocument(page, 'lang-mixed', `---\ntitle: Tides\n---\n\n${ENGLISH}\n\n${ENGLISH}\n\n${ARABIC}\n`);
+  await expect.poll(async () => (await editorLanguage(page)).lang).toBe('en');
+  expect((await editorLanguage(page)).dir).toBe('ltr');
+  expect(await direction(page, 'ارتفع المد')).toBe('rtl');
+});

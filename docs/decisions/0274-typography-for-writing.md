@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 and 2 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings).
+**Status: going ahead; steps 1 to 3 built** (the faces, Iosevka Etoile the default; the column in characters, sizes and headings; a document's language and direction).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64
@@ -111,10 +111,23 @@ iA allows for personal use, can still write in them: a theme names a font the co
 
 ### 3. A document's language
 
-- **The document's `lang`** (its Pandoc header's, else the one Kuraa detects) on the editor, so the engine hyphenates
-  (`hyphens: auto`), spell-checks in it, and chooses its quotation marks.
-- **`dir="auto"` on each block**, so a paragraph in Hebrew or Arabic runs right to left beside one in English.
-- **`text-wrap: pretty`** for paragraphs, **`balance`** for headings, where the engine has them.
+- **The document's language, on the editor as `lang`**: its header's `lang` where it declares one (made canonical
+  by `Intl`: `en-gb` is `en-GB`); else the language its words are in, told by franc as search tells it (0154), from
+  the text after its header, when it opens and two seconds after its words change; else unknown, `lang=""`, so
+  nothing is hyphenated by the rules of the app's own language, which the page's `lang` is (0269). A tag franc gives
+  in three letters is made BCP 47's (`deu` is `de`, `cmn` is `zh`). The client has franc of its own, loaded only when a
+  document declares no language. A past version and a note edited in place (0177) are told theirs once, as they open.
+- **What the engine does with it**: hyphenation (`hyphens: auto`, a word broken only with six letters or more, three
+  each side, never in headings or code); spell checking in it, where the engine's checker takes a page's language
+  (the desktop app's own checker tells a word's language itself); Japanese broken between phrases
+  (`word-break: auto-phrase`); and, in step 4, its quotation marks.
+- **Its direction**: the editor's `dir`, right to left for a language written so (Arabic, Hebrew, Persian, Urdu and
+  the like, by `Intl.Locale`'s text info where the engine has it, else a list), `auto` where the language is unknown.
+  Each paragraph, heading, list item, term and table cell is `dir="auto"`, and the title too, so a paragraph in Hebrew
+  runs right to left beside one in English, either way round; code blocks are `ltr`, as code is.
+- **Lines evened**: `text-wrap: pretty` for paragraphs and list items, `balance` for headings; and a space's width
+  between Chinese or Japanese and Latin letters or digits (`text-autospace`), drawn, not typed. Each where the
+  engine has it, the text as before where it has not.
 
 ### 4. Smart punctuation, as typed
 

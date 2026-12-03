@@ -13,6 +13,7 @@ import type { EditorUi, FormatEditor } from '@kuraa/editor-kit';
 import type { TextEditorHandle, TextEditorOptions } from '@kuraa/feature-kit/client';
 import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { placeholderPlugin } from './placeholder.js';
+import { languageAttributes, languageOfText } from './docLanguage.js';
 import { S } from './strings.js';
 
 export function mountTextEditor(
@@ -30,16 +31,23 @@ export function mountTextEditor(
     doc: type.parse(text).doc,
     plugins: [...(formatEditor?.plugins?.(ctx) ?? []), history(), historyKeys(steps), keymap(baseKeymap), placeholderPlugin(S.help.placeholder, formatEditor?.header?.node)],
   });
+  // Its language (0274): told once from the text it opens with, unknown until then.
+  let language: string | null = null;
   const view = new EditorView(element, {
     state: stateOf(o.text),
     editable: () => !readOnly,
     nodeViews: nodeViewsFor(type, ctx, formatEditor),
-    attributes: { class: 'prose', spellcheck: 'true', 'data-testid': 'text-editor' },
+    attributes: () => ({ class: 'prose', spellcheck: 'true', 'data-testid': 'text-editor', ...languageAttributes(language) }),
     dispatchTransaction(this: EditorView, tr) {
       if (this.isDestroyed) return;
       this.updateState(this.state.apply(tr));
       if (tr.docChanged) o.onChange(type.serialize(this.state.doc));
     },
+  });
+  void languageOfText(type, o.text).then((tag) => {
+    if (view.isDestroyed) return;
+    language = tag;
+    view.setProps({});
   });
   return {
     text: () => type.serialize(view.state.doc),

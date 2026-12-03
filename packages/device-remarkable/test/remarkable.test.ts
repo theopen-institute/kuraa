@@ -2,7 +2,7 @@
 // (fake-cloud.ts), through rmapi-js's own code: pairing in words, a document
 // sent into Kuraa's own folder, nothing else in the person's library written to,
 // what was sent listed and read back, and a listing that never finishes tried again.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -347,6 +347,38 @@ describe('reMarkable, as a device (0181)', () => {
     for (const none of [inBooks.id, binned.id, inOld.id, 'nothing']) expect(await c.captures!.find!(none)).toBeNull();
     // Browsing, and finding, write nothing.
     expect(cloud.requests.slice(written).filter((r) => r.method === 'PUT')).toEqual([]);
+  });
+
+  it('reads the marks and pages of a document whose .content is in the older layout (pages and redirectionPageMap, as a PDF rmapi-js sent keeps it)', async () => {
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Ours', []);
+    const top = JSON.parse(readFileSync(join(dir, 'folder.json'), 'utf8')).top as string;
+    // The field note, its .content as rmapi-js writes one: its page ids in order, and the PDF page each shows (−1: added).
+    const from = fileURLToPath(new URL('./fixtures/field-note', import.meta.url));
+    const older = mkdtempSync(join(tmpdir(), 'kuraa-rm-older-'));
+    try {
+      cpSync(from, older, { recursive: true });
+      const name = readdirSync(older).find((f) => f.endsWith('.content'))!;
+      const content = JSON.parse(readFileSync(join(older, name), 'utf8')) as { cPages: { pages: { id: string; redir?: { value: number } }[] } } & Record<string, unknown>;
+      const ids = content.cPages.pages.map((p) => p.id);
+      const map = content.cPages.pages.map((p) => p.redir?.value ?? -1);
+      expect(map).toEqual([0, -1, 1]);
+      const { cPages: _, ...rest } = content;
+      writeFileSync(join(older, name), JSON.stringify({ ...rest, formatVersion: 1, pages: ids, redirectionPageMap: map }));
+      const doc = cloud.seed(older, top);
+
+      // The marks on the PDF's first page and on the page added on the tablet, as in the tablet's own layout.
+      const drawn = await c.pages!.read(doc);
+      expect(drawn.pages.map((p) => [p.id, p.pdfPage])).toEqual([[ids[0], 0], [ids[1], null], [ids[2], 1]]);
+      // Drawn, a highlight a line (five); as marks, a passage over two lines one (four).
+      expect(drawn.pages[0]!.highlights).toHaveLength(5);
+      expect(drawn.pages[0]!.strokes.length).toBeGreaterThan(0);
+      const marked = await c.marks!.marks((await c.send!.sent()).find((x) => x.id === doc)!);
+      expect(marked.map((p) => p.page)).toEqual([0, null]);
+      expect(marked[0]!.marks.filter((m) => m.kind === 'highlight')).toHaveLength(4);
+    } finally {
+      rmSync(older, { recursive: true, force: true });
+    }
   });
 
   it('reads a document’s pages as the tablet draws them (0252, step 2): each stroke, highlight and line of typed text where it is, writing nothing', async () => {

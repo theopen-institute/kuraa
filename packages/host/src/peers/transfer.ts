@@ -7,7 +7,7 @@ import { statfs } from 'node:fs/promises';
 import type { Duplex } from 'node:stream';
 import { gitPath } from '../git.js';
 import { NotHere, type Repository } from '../repository.js';
-import { LibgitRepository } from '../repositoryLibgit.js';
+import { hasGitProgram } from '../repositoryLibgit.js';
 import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
@@ -72,6 +72,9 @@ export class GitTransfer {
   serveGit(link: PeerLink, service: string, protocol: string, stream: Duplex): void {
     // Not for a device out since it was let in (isOut), while it is let go of.
     if (!link.accepted || this.ctx.isOut(link.key) || (service !== 'git-upload-pack' && service !== PACK_SERVICE)) return void stream.destroy();
+    // Git's protocol where there is no git program to serve it (a phone, 0263): refused at once, so the asking git ends
+    // (and its device, told by this one's hello that it serves no git, asks for packs).
+    if (service !== PACK_SERVICE && !hasGitProgram(this.ctx.git())) return void stream.destroy();
     // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return void stream.destroy();
@@ -85,6 +88,8 @@ export class GitTransfer {
       : this.ctx.git().serveFetch(stream, { hidden: this.ctx.hiddenRefs(link.key) });
     void serving.catch((e: Error) => {
       if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
+      // Whatever went wrong, the asking end is told by the stream's end, never left waiting for what will not come.
+      stream.destroy();
     }).finally(() => {
       const left = (this.uploads.get(link.key) ?? 1) - 1;
       if (left > 0) this.uploads.set(link.key, left);
@@ -216,14 +221,10 @@ export class GitTransfer {
     // A device whose git fetches no other way asks for packs of any device it has let in, whatever its hello said:
     // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a seat's
     // copy, a link made again). One too old to serve them refuses, and that is said.
-    if (!this.gitFetches()) return link;
+    if (!hasGitProgram(this.ctx.git())) return link;
+    // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).
+    if (link.hello?.servesGit === false) return link;
     return process.env.KURAA_PEER_PACKS === '1' && link.hello?.packs === 1 ? link : null;
-  }
-
-  /** Whether this device's git fetches (the git program), or only takes packs (libgit2 alone: a phone). */
-  private gitFetches(): boolean {
-    const git = this.ctx.git();
-    return !(git instanceof LibgitRepository) || git.program !== null;
   }
 
   /** The node is closing: no more saying how it stands. */

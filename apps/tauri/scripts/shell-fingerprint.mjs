@@ -9,7 +9,8 @@
 //                             Mac's alone) and this one
 //   what it carries, built    build/: the app's own pages and the bridges put in its windows
 //   what it carries, fetched  the Node program (by pinned hashes), and everything staged that is not
-//                             the code: git, the native addons, and whatever else is put there
+//                             the code: git, and whatever else is put there (not the native addons,
+//                             the code's since 0280)
 //
 // Not the scripts whose every part of the shell is hashed itself, as it is made (stage.mjs, fetch-*.mjs,
 // build-node.mjs); not the code, nor the code's side of its edges with the shell (src/host.ts,
@@ -55,8 +56,8 @@ const MAC_SOURCES = ['apps/tauri/scripts/package-mac.mjs'];
  */
 export const NOT_THE_SHELL = ['apps/tauri/src-tauri/tests', 'apps/tauri/src-tauri/test-keys'];
 
-/** The code, in what is staged (code-package.mjs's): the host folder but its native addons. Everything else staged is the shell's. */
-const isCode = (staged) => staged.startsWith('host/') && !staged.startsWith('host/native/');
+/** The code, in what is staged (code-package.mjs's): the host folder, its native addons too (0280). Everything else staged is the shell's. */
+const isCode = (staged) => staged.startsWith('host/');
 
 const posix = (p) => p.split(sep).join('/');
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -90,8 +91,8 @@ export function shellFiles(target = hereTarget(), root = ROOT) {
   const node = join(app, 'src-tauri/binaries', `node-${entry[1]}${target.startsWith('win-') ? '.exe' : ''}`);
   if (!existsSync(node)) throw new Error(`No Node for ${target}: node apps/tauri/scripts/fetch-node.mjs ${target}`);
   const staged = join(app, 'src-tauri/staged');
-  // What every shell carries, there before anything is hashed: a fingerprint without them would be another shell's.
-  for (const part of ['git', 'host/native']) if (!existsSync(join(staged, part))) throw new Error(`apps/tauri/src-tauri/staged/${part} is not there: stage the app first (pnpm --filter @kuraa/tauri gather)`);
+  // What every shell carries, there before anything is hashed: a fingerprint without it would be another shell's.
+  if (!existsSync(join(staged, 'git'))) throw new Error('apps/tauri/src-tauri/staged/git is not there: stage the app first (pnpm --filter @kuraa/tauri gather)');
   const files = [
     ...sources,
     ...walk(join(app, 'build'), root),

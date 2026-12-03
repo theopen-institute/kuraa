@@ -30,7 +30,8 @@ tauri-plugin-autostart = "2"
 minisign-verify = "0.3"
 sha2 = "0.10"
 semver = "1"
-flate2 = "1"
+# Its archive is Brotli (decision 0280): the decompressor Tauri's own build already compiles.
+brotli-decompressor = "6"
 tar = "0.4"
 # TLS as the updater has it (rustls, its crypto provider installed by the updater before anything is downloaded).
 reqwest = { version = "0.13", default-features = false }
@@ -40,12 +41,17 @@ reqwest = { version = "0.13", default-features = false }
 libloading = "0.7"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
+# exception: the system's Objective-C exceptions caught where it is called (src/speech.rs, 0280), not unwound into Rust.
+objc2 = { version = "0.6", features = ["exception"] }
 objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime"] }
 objc2-app-kit = { version = "0.3", features = ["NSSpellChecker"] }
 # The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 block2 = "0.6"
+
+# The code tests pack archives as code-package.mjs does.
+[dev-dependencies]
+brotli = "9"
 
 # The voices' test runs the main thread's run loop itself (tests/speech.rs).
 [target.'cfg(target_os = "macos")'.dev-dependencies]

@@ -245,6 +245,8 @@ importers:
         specifier: ^3.3.14
         version: 3.3.14(typescript@6.0.3)
 
+  apps/ios: {}
+
   apps/tauri:
     devDependencies:
       '@kuraa/client':
@@ -265,6 +267,12 @@ importers:
       '@tauri-apps/cli':
         specifier: 2.12.4
         version: 2.12.4
+      '@types/markdown-it':
+        specifier: 14.2.0
+        version: 14.2.0
+      markdown-it:
+        specifier: 14.3.3
+        version: 14.3.3
 
   apps/web:
     dependencies:

@@ -268,6 +268,13 @@ const floor = last && semver.valid(last.slice(1)) && semver.gt(last.slice(1), cu
 if (semver.lte(version, floor)) fail(`${version} is not above the app's version now, ${floor}: installed apps update only to a higher one`);
 
 console.log(`release: releasing ${short(commit)} ${subject(commit)}`);
+// Whether copies of the last release will take this one's code alone, or the whole app, and why (0280).
+console.log(
+  await import('../apps/tauri/scripts/shell-since.mjs').then(
+    ({ sayShellSince }) => sayShellSince(last, commit, ROOT),
+    (e) => `release: could not tell whether the shell changed since ${last} (${String(e.message ?? e).split('\n')[0]})`,
+  ),
+);
 // Fixes made on a candidate: what main, here or origin's, does not have.
 const fixes = git('log', '--format=%h %s', commit, '--not', tip, ...(mainHere ? [mainHere] : [])).split('\n').filter(Boolean);
 if (fixes.length) {

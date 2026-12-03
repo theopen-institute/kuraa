@@ -1,6 +1,7 @@
 // Code-only updates (decision 0145). The app is a shell (this program, its
-// pages, Node, git, the native addons) and code: the host and the web client it
-// serves (resources/host: kuraa-desktop.mjs and web/). A release whose changes
+// pages, Node, git) and code: the host, the web client it serves and the native
+// addons it loads (resources/host: kuraa-desktop.mjs, web/, native/; the addons
+// the code's since 0280, so a new build of one is not a new shell). A release whose changes
 // are all in the code publishes them on their own as well, for each shell they
 // run on (its fingerprint, KURAA_SHELL, made by scripts/shell-fingerprint.mjs
 // as the app is built), signed with the key full updates are signed with.
@@ -55,7 +56,7 @@ impl Running {
         self.folder.is_some()
     }
 
-    /// The folder holding kuraa-desktop.mjs and web/.
+    /// The folder holding kuraa-desktop.mjs, web/ and native/.
     pub fn host(&self, app: &AppHandle) -> PathBuf {
         self.folder.clone().unwrap_or_else(|| bundled_host(app))
     }
@@ -86,11 +87,6 @@ pub fn notes() -> Vec<String> {
 /// The code the app carries.
 fn bundled_host(app: &AppHandle) -> PathBuf {
     crate::plain(app.path().resource_dir().unwrap_or_default()).join("host")
-}
-
-/// The native addons the code loads: always the shell's.
-pub fn native_dir(app: &AppHandle) -> PathBuf {
-    bundled_host(app).join("native")
 }
 
 /// The key code is checked with: the updater's (tauri.conf.json's plugins.updater.pubkey, from build.mjs).
@@ -435,8 +431,8 @@ impl Trial {
 }
 
 /// Put code downloaded in place, in `dir`/<version>: the manifest (with its signature, checked again here), and
-/// the archive (a .tar.gz of its files), unpacked file by file, nothing but what the manifest lists, then checked.
-/// Unpacked first into <version>.partial, renamed once whole.
+/// the archive (a tar of its files, Brotli-compressed: 0280), unpacked file by file, nothing but what the manifest
+/// lists, then checked. Unpacked first into <version>.partial, renamed once whole.
 pub fn install(dir: &Path, manifest_bytes: &[u8], signature: &str, archive: &[u8], shell: &str, key: &str) -> Result<Manifest, String> {
     let manifest = read_manifest(manifest_bytes, signature, key)?;
     if manifest.shell != shell {
@@ -447,7 +443,7 @@ pub fn install(dir: &Path, manifest_bytes: &[u8], signature: &str, archive: &[u8
     let _ = fs::remove_dir_all(&partial);
     fs::create_dir_all(&partial).map_err(|e| e.to_string())?;
     let unpacked = (|| -> Result<(), String> {
-        let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
+        let mut tar = tar::Archive::new(brotli_decompressor::Decompressor::new(archive, 64 * 1024));
         for entry in tar.entries().map_err(|e| format!("the archive: {e}"))? {
             let mut entry = entry.map_err(|e| format!("the archive: {e}"))?;
             let kind = entry.header().entry_type();
@@ -506,8 +502,9 @@ mod tests {
         dir
     }
 
+    /// An archive as code-package.mjs makes one: a tar, Brotli-compressed.
     fn archive(files: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        let mut tar = tar::Builder::new(Vec::new());
         for (path, data) in files {
             let mut header = tar::Header::new_gnu();
             header.set_size(data.len() as u64);
@@ -515,7 +512,13 @@ mod tests {
             header.set_cksum();
             tar.append_data(&mut header, path, *data).unwrap();
         }
-        tar.into_inner().unwrap().finish().unwrap()
+        let tar = tar.into_inner().unwrap();
+        let mut out = Vec::new();
+        {
+            let mut w = brotli::CompressorWriter::new(&mut out, 4096, 5, 22);
+            std::io::Write::write_all(&mut w, &tar).unwrap();
+        }
+        out
     }
 
     const FILES: &[(&str, &[u8])] = &[("kuraa-desktop.mjs", b"console.log('9.9.9')\n"), ("web/index.html", b"<!doctype html>\n")];

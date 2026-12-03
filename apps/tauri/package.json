@@ -17,6 +17,8 @@
     "@kuraa/language-en": "workspace:*",
     "@kuraa/host": "workspace:*",
     "@kuraa/run-components": "workspace:*",
-    "@tauri-apps/cli": "2.12.4"
+    "@tauri-apps/cli": "2.12.4",
+    "@types/markdown-it": "14.2.0",
+    "markdown-it": "14.3.3"
   }
 }

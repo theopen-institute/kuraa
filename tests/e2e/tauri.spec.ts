@@ -445,17 +445,18 @@ const tauriCli = (...args: string[]) => {
  * made for the test. What was asked for, by path.
  */
 async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its hub' } = {}): Promise<{ url: string; key: string; asked: string[]; close: () => void }> {
-  const { codeFiles, codeManifest } = (await import('../../apps/tauri/scripts/code-package.mjs' as string)) as {
+  const { codeFiles, codeManifest, packBrotli } = (await import('../../apps/tauri/scripts/code-package.mjs' as string)) as {
     codeFiles: (dir: string) => [string, string][];
     codeManifest: (files: [string, string][], shell: string, v: string) => object;
+    packBrotli: (dir: string, files: [string, string][], archive: string) => void;
   };
   const { shellFingerprint } = (await import('../../apps/tauri/scripts/shell-fingerprint.mjs' as string)) as { shellFingerprint: () => string };
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
   const keyFile = join(dir, 'updater.key');
   tauriCli('signer', 'generate', '--ci', '-p', '', '-w', keyFile);
-  // The code as built, with a line saying it is the code downloaded.
+  // The code as built, its native addons too (0280), with a line saying it is the code downloaded.
   const code = join(dir, 'code');
-  cpSync(join(ROOT, 'apps/tauri/src-tauri/staged/host'), code, { recursive: true, filter: (p) => !p.includes('native') });
+  cpSync(join(ROOT, 'apps/tauri/src-tauri/staged/host'), code, { recursive: true });
   // Broken at once: it stops before it has answered the shell. Its hub: it answers hello as ever, and stops as it is
   // asked to start its hub (hello does nothing else: 0145).
   const built = readFileSync(join(code, 'kuraa-desktop.mjs'), 'utf8');
@@ -469,8 +470,7 @@ async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its 
   const base = `Kuraa-${version}-code`;
   writeFileSync(join(dir, `${base}.json`), `${JSON.stringify(codeManifest(files, shellFingerprint(), version), null, 2)}\n`);
   tauriCli('signer', 'sign', '-f', keyFile, '-p', '', join(dir, `${base}.json`));
-  writeFileSync(join(dir, 'files.txt'), `${files.map(([rel]) => rel).join('\n')}\n`);
-  execFileSync('tar', ['-czf', join(dir, `${base}.tar.gz`), '-C', code, '-T', join(dir, 'files.txt')], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+  packBrotli(code, files, join(dir, `${base}.tar.br`));
   const asked: string[] = [];
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname).slice(1);
@@ -485,7 +485,7 @@ async function serveCodeRelease(version: string, o: { broken?: 'at once' | 'its 
     version,
     pub_date: new Date().toISOString(),
     platforms: { [UPDATER_KEY]: { signature: 'the whole app, never fetched here', url: `${url}/whole-app.tar.gz` } },
-    code: { [UPDATER_KEY]: { shell: shellFingerprint(), manifest: `${url}/${base}.json`, signature: readFileSync(join(dir, `${base}.json.sig`), 'utf8').trim(), archive: `${url}/${base}.tar.gz` } },
+    code: { [UPDATER_KEY]: { shell: shellFingerprint(), manifest: `${url}/${base}.json`, signature: readFileSync(join(dir, `${base}.json.sig`), 'utf8').trim(), archive: `${url}/${base}.tar.br` } },
   };
   writeFileSync(join(dir, 'latest.json'), JSON.stringify(latest));
   return { url, key: readFileSync(`${keyFile}.pub`, 'utf8').trim(), asked, close: () => server.close() };
@@ -507,7 +507,7 @@ test('updates: a release with code for this shell is taken as its code alone, ru
       await expect.poll(() => app.windows()).toContain('updates');
       await expect.poll(() => updatesSay(app), { timeout: 60_000 }).toBe('Kuraa 9.9.9 is ready.');
       expect(existsSync(join(data, 'code/9.9.9/kuraa-desktop.mjs'))).toBe(true);
-      expect(release.asked).toContain('Kuraa-9.9.9-code.tar.gz');
+      expect(release.asked).toContain('Kuraa-9.9.9-code.tar.br');
       expect(release.asked).not.toContain('whole-app.tar.gz');
       expect(app.output()).not.toContain('[code-test] 9.9.9 runs');
     } finally {
@@ -601,10 +601,10 @@ for (const [broken, what] of [
         expect(appLog(data).match(/not running 9\.9\.9: it did not start before/g)).toHaveLength(1);
         expect(appLog(data).match(/\[code\] 9\.9\.9 did not start \(/g) ?? []).toHaveLength(broken === 'its hub' ? 1 : 0);
         // Asked again for updates: the same release, but not its code: the whole app (which this test does not serve).
-        const archives = release.asked.filter((p) => p.endsWith('-code.tar.gz')).length;
+        const archives = release.asked.filter((p) => p.endsWith('-code.tar.br')).length;
         await again.ask({ op: 'menu', id: 'updates' });
         await expect.poll(() => release.asked.includes('whole-app.tar.gz'), { timeout: 60_000 }).toBe(true);
-        expect(release.asked.filter((p) => p.endsWith('-code.tar.gz')).length).toBe(archives);
+        expect(release.asked.filter((p) => p.endsWith('-code.tar.br')).length).toBe(archives);
       } finally {
         await again.quit();
       }

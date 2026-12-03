@@ -1,5 +1,5 @@
 // A release's notes as the app shows them (0262): the update notice's Release notes dialog, and the updates window
-// (Check for Updates…, apps/tauri's updates-bridge.ts). They are the Markdown `pnpm release` had written (0261), in the
+// (Check for Updates…, which has its own since 0280: apps/tauri/src/release-notes.ts). They are the Markdown `pnpm release` had written (0261), in the
 // release's latest.json, which is not signed: made HTML that is safe to put in a page. Any HTML of their own is shown
 // as text, an image as its description (nothing is fetched), and a link is one only to an https address, opened by
 // whoever shows them in the browser.

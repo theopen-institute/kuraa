@@ -64,15 +64,14 @@ function packageDir(pkg) {
   const from = createRequire(join(ROOT, 'packages/host/package.json'));
   return dirname(createRequire(from.resolve('hyperdht')).resolve(`${pkg}/package.json`));
 }
-// Native addons load from native/<platform>-<arch>/ beside the bundle, as in the Electron app and the server; or
-// from where the shell says (KURAA_NATIVE_DIR): code downloaded on its own runs from elsewhere, with the shell's
-// native addons (0145).
+// Native addons load from native/<platform>-<arch>/ beside the bundle, as in the server: the code's own, wherever it
+// runs from (code downloaded on its own brings them: 0280).
 const nativeAddons = {
   name: 'native-addons',
   setup(b) {
     b.onLoad({ filter: new RegExp(`[\\\\/](${NATIVE.join('|')})[\\\\/]binding\\.js$`) }, (args) => {
       const pkg = NATIVE.find((n) => args.path.includes(n));
-      return { loader: 'js', contents: `const path = require('node:path'); module.exports = require(path.join(process.env.KURAA_NATIVE_DIR || path.join(__dirname, 'native'), process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
+      return { loader: 'js', contents: `const path = require('node:path'); module.exports = require(path.join(__dirname, 'native', process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
     });
   },
 };
@@ -91,10 +90,14 @@ await build({
   target: 'node24',
   format: 'esm',
   logLevel: 'warning',
+  // Smaller (0280: 3.4 MB to 2.9 MB compressed, in every code update), its names kept: a stack trace in a log still
+  // says which functions it went through.
+  minifyWhitespace: true,
+  minifySyntax: true,
   // What it shares with components' host halves: beside it, given by name (0196), each by its exact name.
   plugins: [
     nativeAddons,
-    bindingPlugin(ortCarried ? "require('node:path').join(process.env.KURAA_NATIVE_DIR || require('node:path').join(__dirname, 'native'), process.platform + '-' + process.arch)" : null),
+    bindingPlugin(ortCarried ? "require('node:path').join(__dirname, 'native', process.platform + '-' + process.arch)" : null),
     sharedExternal,
   ],
   // Whether Kokoro fetches ONNX Runtime with its model (@kuraa/voice-kokoro's download.ts).

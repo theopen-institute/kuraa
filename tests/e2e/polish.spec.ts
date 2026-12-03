@@ -386,7 +386,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   await page.keyboard.press('Shift+F10');
   const menu = page.getByTestId('context-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Open beside', 'New document inside', 'Merge with next document', 'Save as template', 'Rename…', 'Delete…', 'Document settings…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open beside', 'New document inside', 'Merge with next document', 'Save as template', 'Rename…', 'Move to…', 'Delete…', 'Document settings…']);
   for (let i = 0; i < 10 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   // Settings, at the document's section, with its header (decision 0064).
@@ -398,7 +398,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   // A folder's menu has what goes in it.
   await row(`${dir}/inner`).focus();
   await page.keyboard.press('Shift+F10');
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file in inner…', 'New folder in inner…', 'Add files in inner…', 'Rename…', 'Delete…', 'Compile…', 'Import…', 'Make a document set', 'Add text to this folder', 'Use as templates folder']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file in inner…', 'New folder in inner…', 'Add files in inner…', 'Rename…', 'Move to…', 'Delete…', 'Compile…', 'Import…', 'Make a document set', 'Add text to this folder', 'Use as templates folder']);
   await page.keyboard.press('Escape');
 });
 

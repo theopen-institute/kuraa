@@ -99,6 +99,23 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'kuraa-ort-pack-'));
 try {
+  // First, as there is no release without them: its licence and its third parties' notices. The npm package has
+  // neither, and GitHub answered 404 for them at microsoft/onnxruntime's v<version> (the first run of the workflow). The
+  // Python package of the same version carries both (onnxruntime/LICENSE, onnxruntime/ThirdPartyNotices.txt): taken
+  // from one of PyPI's wheels, checked against PyPI's sha256 for it.
+  const pypi = await globalThis.fetch(`https://pypi.org/pypi/onnxruntime/${R.version}/json`);
+  if (!pypi.ok) throw new Error(`PyPI has no onnxruntime ${R.version} (it answered ${pypi.status}), whose licence and notices the release carries`);
+  const wheel = (await pypi.json()).urls.filter((u) => u.filename.endsWith('.whl')).sort((x, y) => x.size - y.size)[0];
+  if (!wheel) throw new Error(`PyPI's onnxruntime ${R.version} has no wheel`);
+  const whl = Buffer.from(await (await globalThis.fetch(wheel.url)).arrayBuffer());
+  if (sha256(whl) !== wheel.digests.sha256) throw new Error(`${wheel.filename} is not what PyPI says it is`);
+  writeFileSync(join(work, 'onnxruntime.whl'), whl);
+  for (const f of ['LICENSE', 'ThirdPartyNotices.txt']) {
+    const text = execFileSync('unzip', ['-p', join(work, 'onnxruntime.whl'), `onnxruntime/${f}`], { maxBuffer: 16 << 20 });
+    if (!text.length) throw new Error(`${wheel.filename} has no onnxruntime/${f}`);
+    writeFileSync(join(OUT, f), text);
+  }
+  stdout.write(`onnxruntime: its licence and notices, from ${wheel.filename}\n`);
   // Each platform's files as they will be fetched, in a folder each.
   for (const p of PLATFORMS) {
     mkdirSync(join(work, p));
@@ -136,13 +153,6 @@ try {
   writeFileSync(join(OUT, 'onnxruntime.json'), JSON.stringify(manifest, null, 2) + '\n');
   const sums = Object.entries(manifest.platforms).flatMap(([p, files]) => Object.entries(files).map(([f, m]) => `${m.sha256}  ${published(p, f)}\n`));
   writeFileSync(join(OUT, 'SHA256SUMS'), sums.join(''));
-  // Its licence and its third parties' (the npm package has neither), from ONNX Runtime's source at its version's tag.
-  for (const f of ['LICENSE', 'ThirdPartyNotices.txt']) {
-    const res = await globalThis.fetch(`https://raw.githubusercontent.com/microsoft/onnxruntime/v${R.version}/${f}`).catch((e) => ({ ok: false, status: e.message }));
-    if (res.ok) writeFileSync(join(OUT, f), Buffer.from(await res.arrayBuffer()));
-    else if (unsigned) stdout.write(`onnxruntime: ONNX Runtime's ${f} at v${R.version} answered ${res.status}: left out of this trial\n`);
-    else throw new Error(`ONNX Runtime's ${f} at v${R.version} answered ${res.status}: a release carries it`);
-  }
   stdout.write(`onnxruntime: ${OUT}${unsigned ? ' (unsigned: not for publishing)' : ''}\n`);
 } finally {
   rmSync(work, { recursive: true, force: true });

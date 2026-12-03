@@ -106,31 +106,31 @@ test('New file makes an untitled document at once: its title is typed in the pag
   expect(withoutId(readFileSync(join(E2E.dir, `tides-${stamp}.md`), 'utf8'))).toBe(`---\ntitle: "Tides again ${stamp}"\n---\n\nBody.\n`);
 });
 
-test('a new document without a title is called by when it was made, in the page and the sidebar, above the titled ones (0270)', async ({ page }) => {
+test('a new document without a title is called by when it was made, in the page and the sidebar, above the folders and the titled ones (0270, 0273)', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const title = page.getByTestId('editor').locator('h1.doc-title');
   await expect(title).toBeFocused();
-  // 'Thursday, December 3rd, 2026, 4:23pm': the placeholder, while the title is empty.
-  const spoken = /^[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}(st|nd|rd|th), \d{4}, \d{1,2}:\d{2}(am|pm)$/;
+  // 'Today, 4:23pm' (0273): the placeholder, while the title is empty.
+  const spoken = /^Today, \d{1,2}(:\d{2})?(am|pm)$/;
   await expect(title).toHaveAttribute('data-placeholder', spoken);
   await expect(title).toHaveAccessibleName('Title');
   const when = (await title.getAttribute('data-placeholder'))!;
 
-  // Written in, with no title: the sidebar calls it so too, among the untitled at the top, above every titled one.
+  // Written in, with no title: the sidebar calls it so too, among the untitled at the top, above every folder and titled one.
   await page.keyboard.press('Enter');
   await page.keyboard.type('Words before a title.');
   const current = page.locator('[role="treeitem"][aria-current="page"]');
   await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   await expect(current).toHaveText(when);
   const path = (await current.getAttribute('data-path'))!;
-  const rows = await page.locator('.tree-file[aria-level="1"]').evaluateAll((els) => els.map((e) => ({ path: e.getAttribute('data-path'), untitled: e.classList.contains('untitled') })));
+  const rows = await page.locator('[role="treeitem"][aria-level="1"]').evaluateAll((els) => els.map((e) => ({ path: e.getAttribute('data-path'), untitled: e.classList.contains('tree-file') && e.classList.contains('untitled') })));
   const ours = rows.findIndex((r) => r.path === path);
-  const titled = rows.findIndex((r) => !r.untitled);
+  const other = rows.findIndex((r) => !r.untitled);
   expect(ours).toBeGreaterThanOrEqual(0);
-  if (titled !== -1) {
-    expect(ours).toBeLessThan(titled);
-    expect(rows.slice(titled).every((r) => !r.untitled)).toBe(true);
+  if (other !== -1) {
+    expect(ours).toBeLessThan(other);
+    expect(rows.slice(other).every((r) => !r.untitled)).toBe(true);
   }
 });
 

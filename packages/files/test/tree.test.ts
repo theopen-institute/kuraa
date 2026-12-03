@@ -12,6 +12,14 @@ describe('documents without a title (0270)', () => {
     expect(names(files)).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'untitled-ab12c.md', 'aaa.bin', 'alpha.md', 'zeta.md']);
   });
 
+  it('come before the folders too, and before what a folder’s order names, unless it names them (0273)', () => {
+    const files = [doc('alpha.md', 'Alpha'), doc('notes/n.md', 'N'), doc('untitled-20261203t0900z-aaaaa.md'), doc('untitled-20261203t1623z-bbbbb.md')];
+    const shown = (order: string[] | null) => buildTree(files, () => order).children.map((c) => c.name);
+    expect(shown(null)).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'notes', 'alpha.md']);
+    expect(shown(['alpha.md', 'notes'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'untitled-20261203t0900z-aaaaa.md', 'alpha.md', 'notes']);
+    expect(shown(['alpha.md', 'untitled-20261203t0900z-aaaaa.md'])).toEqual(['untitled-20261203t1623z-bbbbb.md', 'alpha.md', 'untitled-20261203t0900z-aaaaa.md', 'notes']);
+  });
+
   it('are shown by when they were made, where their name says so; else by their filename', () => {
     const at = new Date(Date.UTC(2026, 11, 3, 16, 23));
     expect(shownName(doc('notes/untitled-20261203t1623z-bbbbb.md'))).toBe(spokenDate(at));
@@ -32,11 +40,16 @@ describe('when a new document was made, in its name (0270)', () => {
     expect(createdAt('harbour-20260623t1623z-ab12c.md')).toBeNull();
   });
 
-  it('is said in words, in local time', () => {
-    expect(spokenDate(new Date(2026, 5, 23, 16, 23))).toBe('Tuesday, June 23rd, 2026, 4:23pm');
-    expect(spokenDate(new Date(2026, 0, 1, 0, 5))).toBe('Thursday, January 1st, 2026, 12:05am');
-    expect(spokenDate(new Date(2026, 1, 12, 12, 0))).toBe('Thursday, February 12th, 2026, 12:00pm');
-    expect(spokenDate(new Date(2026, 2, 22, 9, 30))).toBe('Sunday, March 22nd, 2026, 9:30am');
+  it('is said by how far it is from now, in local time (0273)', () => {
+    const now = new Date(2026, 11, 3, 17, 0); // a Thursday
+    expect(spokenDate(new Date(2026, 11, 3, 14, 30), now)).toBe('Today, 2:30pm');
+    expect(spokenDate(new Date(2026, 11, 2, 9, 0), now)).toBe('Yesterday, 9am');
+    expect(spokenDate(new Date(2026, 11, 1, 11, 0), now)).toBe('Tuesday, 11am');
+    expect(spokenDate(new Date(2026, 10, 29, 0, 5), now)).toBe('Sunday, 12:05am');
+    expect(spokenDate(new Date(2026, 10, 27, 9, 0), now)).toBe('Last Friday, 9am');
+    expect(spokenDate(new Date(2026, 10, 24, 12, 0), now)).toBe('November 24th, 12pm');
+    expect(spokenDate(new Date(2025, 5, 23, 16, 23), now)).toBe('June 23rd, 2025, 4:23pm');
+    expect(spokenDate(new Date(2026, 11, 4, 9, 30), now)).toBe('Tomorrow, 9:30am');
   });
 });
 

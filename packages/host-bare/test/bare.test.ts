@@ -1,0 +1,176 @@
+// The host under Bare, as a phone runs it (0221's step 7, 0265): packed as an app packs it (build.mjs), started in a
+// process of its own with libgit2 alone, and asked from here, as a phone's page and its other devices ask it. What the
+// host's own tests ask of it under Node, these ask of it under Bare, where a difference of the runtime's would show.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { Transform } from 'prosemirror-transform';
+import { libgit, libgitPath } from '@kuraa/git-native';
+import { pandocMarkdown } from '@kuraa/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
+import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa/host';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const BUNDLE = join(HERE, '..', 'dist', 'host.bundle');
+/** Bare's runtime for this computer (bare-runtime), started as it is, not through its launcher. */
+const BARE = (createRequire(import.meta.url)('bare-runtime') as () => string)();
+/** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long). */
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+/** Quick to write and commit, as the host's tests have it. */
+const FAST = { flushMs: 100, idleCommitMs: 300, maxCommitMs: 2000 };
+
+const dirs: string[] = [];
+const running: ChildProcess[] = [];
+const hosts: RunningHost[] = [];
+const clients: HeadlessClient[] = [];
+
+function temp(prefix: string): string {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(d);
+  return d;
+}
+
+async function until<T>(get: () => T | Promise<T>, ok: (v: T) => boolean, ms: number, what: string): Promise<T> {
+  const end = Date.now() + ms * SLOW;
+  for (;;) {
+    const v = await get();
+    if (ok(v)) return v;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+const git = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+
+interface BareHost {
+  url: string;
+  token: string;
+  dir: string;
+  output: () => string;
+}
+
+/** The host under Bare, its settings as an app passes them (NAME=value); once it says where it serves. */
+function startBare(settings: Record<string, string>, ms = 30_000): Promise<BareHost> {
+  const home = temp('kuraa-bare-');
+  const dir = settings.KURAA_HOST_DIR ?? join(home, 'workspace');
+  const all = { KURAA_HOST_DIR: dir, KURAA_PERSON: join(home, 'person.json'), KURAA_GIT: 'libgit2-alone', KURAA_GIT_NATIVE: libgitPath()!, KURAA_HOST_TIMINGS: JSON.stringify(FAST), ...settings };
+  const child = spawn(BARE, [BUNDLE, ...Object.entries(all).map(([k, v]) => `${k}=${v}`)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home } });
+  running.push(child);
+  let out = '';
+  child.stdout!.on('data', (b: Buffer) => (out += b.toString()));
+  child.stderr!.on('data', (b: Buffer) => (out += b.toString()));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`The host under Bare did not start in ${ms * SLOW} ms:\n${out}`)), ms * SLOW);
+    const look = () => {
+      const ready = /^KURAA_READY (\S+) (\S+)$/m.exec(out);
+      if (ready) {
+        clearTimeout(timer);
+        return resolve({ url: ready[1]!, token: ready[2]!, dir, output: () => out });
+      }
+      if (/KURAA_FAILED/.test(out)) {
+        clearTimeout(timer);
+        reject(new Error(`The host under Bare failed:\n${out}`));
+      }
+    };
+    child.stdout!.on('data', look);
+    child.stderr!.on('data', look);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`The host under Bare ended (${code}):\n${out}`));
+    });
+  });
+}
+
+const api = (h: { url: string; token: string }, path: string, init: RequestInit = {}) =>
+  fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+const make = (h: { url: string; token: string }, path: string, content: string) => api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
+
+describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', () => {
+  beforeAll(() => {
+    // Packed afresh, as the app packs it: what is tried is what this checkout makes.
+    execFileSync(process.execPath, [join(HERE, '..', 'build.mjs')], { stdio: 'ignore' });
+  }, 120_000);
+  afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
+    for (const p of running.splice(0)) {
+      p.kill('SIGTERM');
+      await new Promise<void>((r) => {
+        const t = setTimeout(() => {
+          p.kill('SIGKILL');
+          r();
+        }, 3000);
+        p.once('exit', () => {
+          clearTimeout(t);
+          r();
+        });
+      });
+    }
+    for (const h of hosts.splice(0)) await h.close().catch(() => undefined);
+  });
+  afterAll(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('makes a workspace, takes a file, commits it by libgit2 alone, and answers it and its history', async () => {
+    const h = await startBare({});
+    expect((await make(h, 'notes.md', '# Notes\n\nWritten under Bare.\n')).status).toBe(201);
+    expect(await (await api(h, '/api/files?path=notes.md')).text()).toBe('# Notes\n\nWritten under Bare.\n');
+    const history = (await (await api(h, '/api/history?path=notes.md')).json()) as { commits: { subject: string }[] };
+    expect(history.commits.map((c) => c.subject)).toEqual(['Create notes.md']);
+    // What libgit2 wrote, as the git program finds it.
+    expect(git(h.dir, 'log', '--format=%s')).toBe('Create notes.md\nInitialise workspace');
+    expect(git(h.dir, 'status', '--porcelain')).toBe('');
+    git(h.dir, 'fsck', '--strict');
+  });
+
+  it('takes live editing over its WebSocket, writes the file and commits it', async () => {
+    const h = await startBare({});
+    await make(h, 'notes.md', '# Notes\n\nWritten under Bare.\n');
+    const { room } = (await (await api(h, '/api/rooms?path=notes.md')).json()) as { room: string };
+    const c = connectHeadless({ url: `${h.url.replace(/^http/, 'ws')}/collab`, room, token: h.token, user: { name: 'Ada', email: 'ada@example.org', color: '#d33' }, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    let at = -1;
+    c.read().descendants((n, p) => {
+      if (at < 0 && n.isTextblock && n.textContent.startsWith('Written')) at = p + 1;
+      return at < 0;
+    });
+    c.write(new Transform(c.read()).insert(at, pandocMarkdown.schema.text('Typed live. ')).doc);
+    await until(() => readFileSync(join(h.dir, 'notes.md'), 'utf8'), (t) => t.includes('Typed live. Written'), 15_000, 'the edit in the file');
+    await until(() => git(h.dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Edit notes.md'), 15_000, 'the edit committed');
+  });
+
+  describe('with a host under Node', () => {
+    let testnet: Testnet;
+    beforeAll(async () => {
+      testnet = await createTestnet(3);
+    });
+    afterAll(async () => {
+      await testnet.destroy();
+    });
+
+    it('joins its workspace by an invite link, as a phone joins a computer’s, and the two sync both ways', async () => {
+      const dir = join(temp('kuraa-node-'), 'notes');
+      mkdirSync(dir);
+      await initWorkspace(dir, 'Field notes');
+      const keys = await personKeys();
+      const person = await keys.createPerson('Ada', join(temp('kuraa-node-person-'), 'person.json'));
+      const node = await startHost({ dir, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, person, signing: crypto.keyPair() } });
+      hosts.push(node);
+      const invitation = await node.host.peers!.inviteLink({ hours: 1, once: true });
+      const phone = await startBare({ KURAA_INVITE: invitation, KURAA_BOOTSTRAP: (testnet.bootstrap as { host: string; port: number }[]).map((b) => `${b.host}:${b.port}`).join(',') }, 60_000);
+
+      await make(node, 'from-computer.md', '# From the computer\n');
+      await until(async () => (await api(phone, '/api/files?path=from-computer.md')).status, (s) => s === 200, 30_000, 'the computer’s file on the phone');
+      await make(phone, 'from-phone.md', '# From the phone\n');
+      await until(() => existsSync(join(dir, 'from-phone.md')), Boolean, 30_000, 'the phone’s file on the computer');
+      await until(() => git(dir, 'rev-parse', 'HEAD') === git(phone.dir, 'rev-parse', 'HEAD'), Boolean, 30_000, 'the same commit on both');
+    });
+  });
+});

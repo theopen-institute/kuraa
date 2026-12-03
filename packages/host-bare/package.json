@@ -1,0 +1,22 @@
+{
+  "name": "@kuraa/host-bare",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The host under Bare, as a phone runs it (0221, 0265): its entry, what it fills of Node, its build, and the tests that run it.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@kuraa/format-pandoc": "workspace:*",
+    "@kuraa/git-native": "workspace:*",
+    "@kuraa/host": "workspace:*",
+    "@kuraa/session": "workspace:*",
+    "bare-node-runtime": "1.5.6",
+    "bare-pack": "3.3.0",
+    "bare-runtime": "1.39.0",
+    "hypercore-crypto": "^3.7.0",
+    "sodium-native": "5.2.1",
+    "udx-native": "1.22.1"
+  }
+}

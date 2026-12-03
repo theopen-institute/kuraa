@@ -15,6 +15,7 @@ import { createdStamp, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
 import NewFileDialog from './NewFileDialog.vue';
 import RenameDialog from './RenameDialog.vue';
+import MoveDialog from './MoveDialog.vue';
 import ContextMenu, { type ContextItem } from './ContextMenu.vue';
 
 const props = defineProps<{
@@ -350,6 +351,28 @@ async function sortByName(folder: string) {
 /** Whether a file or folder may be moved into a folder ('' the top): not into itself, nor where it is. */
 const canMove = (from: string, folder: string) => !!from && from !== folder && !folder.startsWith(`${from}/`) && folderOf(from) !== folder;
 
+/**
+ * Move to… (0312): what is moved, while its folder is chosen. Every folder of the workspace the files are in (git keeps
+ * no empty one: a new folder holds a placeholder file), but Kuraa's own (`.kuraa/`), as the tree shows them.
+ */
+const moving = shallowRef<{ from: string; name: string } | null>(null);
+const folders = computed(() => {
+  const all = new Set<string>();
+  for (const f of props.files) {
+    for (let p = folderOf(f.path); p && !all.has(p); p = folderOf(p)) all.add(p);
+  }
+  return [...all].filter((p) => p !== '.kuraa' && !p.startsWith('.kuraa/'));
+});
+function moveTo(from: string) {
+  const file = props.files.find((f) => f.path === from);
+  moving.value = { from, name: file?.title || nameOf(from) };
+}
+function movedTo(folder: string) {
+  const from = moving.value!.from;
+  moving.value = null;
+  void move(from, folder);
+}
+
 /** Move a file or folder into a folder ('' for the top): a rename, saved as everything is. */
 async function move(from: string, folder: string): Promise<boolean> {
   from = from.replace(/\/+$/, '');
@@ -380,6 +403,7 @@ function menuItems(path: string, plus = false): ContextItem[] {
       (props.featureItems?.(path) ?? []).map((item) => ({ ...item })),
       [
         { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
+        { label: S.tree.moveTo, run: () => moveTo(path), testid: 'context:move-to' },
         { label: S.common.deleteEllipsis, run: () => void remove(path), danger: true, testid: 'context:delete' },
       ],
       [
@@ -403,6 +427,7 @@ function menuItems(path: string, plus = false): ContextItem[] {
     ...(kind === 'folder' ? [
       ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', `${folder}/`), testid: 'context:folder-permissions' }] : []),
       { label: S.common.renameEllipsis, run: () => void renameFolder(folder), testid: 'context:rename-folder' },
+      { label: S.tree.moveTo, run: () => moveTo(folder), testid: 'context:move-folder-to' },
       { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
       // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript).
       ...(props.featureItems?.(`${folder}/`) ?? []).map((item, i) => ({ ...item, divided: i === 0 })),
@@ -481,4 +506,5 @@ defineExpose({ create, newFolder, rename, renameInPlace, remove, move, place, so
     @rename="renamed"
     @cancel="renaming = null"
   />
+  <MoveDialog v-if="moving" :from="moving.from" :name="moving.name" :folders="folders" @chosen="movedTo" @cancel="moving = null" />
 </template>

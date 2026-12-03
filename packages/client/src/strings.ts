@@ -408,6 +408,8 @@ export const S = {
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
     addFilesMenu: (where: string) => `Add files${where}…`,
+    /** Moved into a folder chosen from a list (0312): as a drag does, for a finger or the keyboard. */
+    moveTo: 'Move to…',
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -1231,6 +1233,16 @@ export const S = {
       `Kuraa keeps every version of the files in it${items ? `, starting with the ${items === 1 ? 'item' : `${items} items`} already there` : ''}. The history is kept inside the folder (as git does), and the folder stays usable by other programs.`,
     use: 'Use this folder',
     opened: (name: string) => `Opened ${quote(name)}.`,
+  },
+
+  /** Move to… (0312): a file or folder moved into a folder chosen from the workspace's. */
+  moveTo: {
+    title: (name: string) => `Move ${quote(name)} to`,
+    top: 'The top level',
+    here: 'where it is',
+    filter: 'Find a folder',
+    none: 'No folder by that name.',
+    folders: 'Folders',
   },
 
   folderPicker: {

@@ -71,3 +71,45 @@ test('a long press opens the menu a right-click does; the finger lifted neither 
   expect(await page.evaluate(() => (window as unknown as { menus: number }).menus)).toBe(0);
   await expect(menu).toHaveCount(0);
 });
+
+test('Move to… (0312): a file and a folder moved by a folder chosen from a list, as a drag would move them; where it is shown, not offered; a folder not offered inside itself', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const from = `mv-${id}`;
+  const to = `dest-${id}`;
+  for (const [path, words] of [[`${from}/a.md`, 'Carried.'], [`${from}/inner-${id}/b.md`, 'Nested.'], [`${to}/c.md`, 'Staying.']]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `${words}\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const menu = page.getByTestId('context-menu');
+  const dialog = page.getByTestId('move-to');
+
+  // A file: its menu (a long press), Move to…; its folder shown, not offered; another folder tapped.
+  await press(page, page.getByTestId(`file:${from}/a.md`), 700);
+  await menu.getByTestId('context:move-to').tap();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId(`move-to:${from}`)).toBeDisabled();
+  await expect(dialog.getByTestId(`move-to:${from}`)).toContainText('where it is');
+  for (const item of await dialog.locator('.move-to-list button').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await dialog.getByTestId(`move-to:${to}`).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`file:${to}/a.md`)).toBeVisible();
+  await expect(page.getByTestId(`file:${from}/a.md`)).toHaveCount(0);
+
+  // A folder: not offered inside itself; moved to the top level, what is in it with it.
+  await press(page, page.getByTestId(`folder:${from}/inner-${id}`), 700);
+  await menu.getByTestId('context:move-folder-to').tap();
+  await expect(dialog.getByTestId(`move-to:${from}/inner-${id}`)).toHaveCount(0);
+  await expect(dialog.getByTestId(`move-to:${from}`)).toBeDisabled();
+  await dialog.getByTestId('move-to:').tap();
+  await expect(page.getByTestId(`folder:inner-${id}`)).toBeVisible();
+  await expect(page.getByTestId(`file:inner-${id}/b.md`)).toBeVisible();
+  await expect(page.getByTestId(`folder:${from}/inner-${id}`)).toHaveCount(0);
+
+  // Cancelled: nothing moved.
+  await press(page, page.getByTestId(`file:${to}/c.md`), 700);
+  await menu.getByTestId('context:move-to').tap();
+  await dialog.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`file:${to}/c.md`)).toBeVisible();
+});

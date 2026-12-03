@@ -825,6 +825,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
             companions: async (suffix) => (await host.companions(at, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
             sourceMap: (d) => sourceMapOf(type, d, type.parse(type.serialize(d))),
             redraw: () => undefined,
+            format: {},
           }) }];
         } catch (e) {
           console.error(`[kuraa] the feature ${f.feature.id} could not show a past version`, e);

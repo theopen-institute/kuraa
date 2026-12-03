@@ -291,11 +291,11 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
 .selection-actions button:hover, .selection-actions button:focus-visible { background: var(--accent-soft); }
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
-.link-bubble { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
-.link-bubble.above { transform: translateY(-100%); }
-.link-bubble-to { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--sp-4); color: var(--muted); }
-.link-bubble button { flex: none; border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: inherit; color: var(--accent); cursor: pointer; }
-.link-bubble button:hover, .link-bubble button:focus-visible { background: var(--accent-soft); }
+.at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
+.at-cursor.above { transform: translateY(-100%); }
+.at-cursor-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--sp-4); color: var(--muted); }
+.at-cursor button { flex: none; border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: inherit; color: var(--accent); cursor: pointer; }
+.at-cursor button:hover, .at-cursor button:focus-visible { background: var(--accent-soft); }
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
 .chunk-output, .code-node-header { cursor: default; }

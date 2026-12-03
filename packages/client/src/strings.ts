@@ -337,11 +337,6 @@ export const S = {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
-    /** Beside the link the cursor is in (0250). */
-    linkBubble: 'Link',
-    openLink: 'Open',
-    openLinkKeys: (keys: string) => `Open the link (${keys})`,
-    editLink: 'Edit',
     opening: (name: string) => `Opening ${name}…`,
     couldNotOpen: (name: string) => `Could not open ${name}.`,
     outsideMerged: 'A change made outside the app was combined with this document.',

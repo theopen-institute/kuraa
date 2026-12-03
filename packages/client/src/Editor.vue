@@ -5,7 +5,7 @@
 // this exposes.
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { sourceMapOf, type DocumentType } from '@kuraa/kernel';
-import { browserStorage, FILE_DRAG, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
+import { browserStorage, FILE_DRAG, type FeatureAtCursor, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type MarginItem } from '@kuraa/feature-kit/client';
 import type { BoundCommand } from './commands.js';
 import { connectRoom, type RoomConnection, type RoomMessage } from '@kuraa/session/client';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
@@ -33,7 +33,6 @@ import { workspaceFiles } from './workspaceFiles.js';
 import { chooseImages } from './chooseImages.js';
 import { placeholderPlugin } from './placeholder.js';
 import { isMac, keyLabel } from './keys.js';
-import { linkAtCursor } from './linkBubble.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
@@ -583,6 +582,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       cancelled: () => cancelled,
       reopen: () => reopen(),
       redraw: () => void featureTick.value++,
+      openLink: (href) => emit('openLink', href),
+      format: commands,
     });
     featureEditors = opened.editors;
     featuresHere.value = featureEditors.filter((f) => f.state).map((f) => f.id).join(' ');
@@ -615,7 +616,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
         ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
         : editorAttributes,
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
-      // where it goes beside it, with Open (0250: linkBubble).
+      // where it goes beside it, with Open (0250; the links component's since 0314).
       handleDOMEvents: {
         // What features offer beside a selection shows only while the editor has the focus (drawn again, nothing else).
         focus: () => {
@@ -972,43 +973,39 @@ function drawFeatures() {
 }
 watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
 
-// The link the cursor is in (0250): beside it, where it goes and Open, as a plain click in a link puts the cursor there
-// to edit it (⌘-click opens it straight away). Not where the document may not be changed: a plain click opens it there.
-const linkBubble = shallowRef<{ top: number; left: number; above: boolean; href: string; text: string; editable: boolean } | null>(null);
-function drawLinkBubble() {
+// What a feature shows beside the cursor (0314: the links component's bubble, where the link the cursor is in goes,
+// with Open and Edit): the first to offer, only while the editor has the focus and the document may be changed.
+const atCursor = shallowRef<(FeatureAtCursor & { top: number; left: number; above: boolean }) | null>(null);
+function drawAtCursor() {
   const v = view.value;
   const box = scroller.value;
-  const at = v && box && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus() ? linkAtCursor(v) : null;
-  if (!at || !box || !v) {
-    if (linkBubble.value) linkBubble.value = null;
+  let offer: FeatureAtCursor | null = null;
+  if (v && box && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus()) {
+    for (const f of featureEditors) {
+      try {
+        offer = f.editor.atCursor?.(v) ?? null;
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.id} could not say what is at the cursor`, e);
+      }
+      if (offer) break;
+    }
+  }
+  if (!offer || !box || !v || offer.pos < 0 || offer.pos > v.state.doc.content.size) {
+    if (atCursor.value) atCursor.value = null;
     return;
   }
   const outer = box.getBoundingClientRect();
-  const c = v.coordsAtPos(at.pos);
+  const c = v.coordsAtPos(offer.pos);
   // Over the line where what features offer with the selection is under it (a document's link selected whole).
   const above = !!selectionBar.value;
-  linkBubble.value = {
+  atCursor.value = {
+    ...offer,
     top: (above ? c.top - 6 : c.bottom + 6) - outer.top + box.scrollTop,
     left: Math.max(8, c.left - outer.left + box.scrollLeft - 12),
     above,
-    href: at.href,
-    text: at.text,
-    editable: at.mark,
   };
 }
-watch([tick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar], drawLinkBubble, { flush: 'post' });
-function openBubbleLink() {
-  const b = linkBubble.value;
-  if (b) emit('openLink', b.href);
-}
-/** Edit the link: as ⌘K does in it (the format's own: its address changed, or the link taken away). */
-function editBubbleLink() {
-  const v = view.value;
-  if (!v) return;
-  const mac = isMac();
-  const e = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true });
-  v.someProp('handleKeyDown', (f) => f(v, e));
-}
+watch([tick, featureTick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar], drawAtCursor, { flush: 'post' });
 // How the features stand changed (their settings, say): drawn again with it.
 watch(() => props.features, () => featureTick.value++);
 let resizeObserver: ResizeObserver | null = null;
@@ -1151,17 +1148,24 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
         <button v-for="a in selectionBar.items" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
       </div>
       <div
-        v-if="linkBubble"
-        :class="['link-bubble', { above: linkBubble.above }]"
+        v-if="atCursor"
+        :class="['at-cursor', { above: atCursor.above }]"
         role="toolbar"
-        :aria-label="S.editor.linkBubble"
-        :style="{ top: `${linkBubble.top}px`, left: `${linkBubble.left}px` }"
-        data-testid="link-bubble"
+        :aria-label="atCursor.label"
+        :style="{ top: `${atCursor.top}px`, left: `${atCursor.left}px` }"
+        :data-testid="atCursor.testid"
         @mousedown.stop.prevent
       >
-        <span class="link-bubble-to" :title="linkBubble.href" data-testid="link-bubble-to">{{ linkBubble.text }}</span>
-        <button type="button" :title="S.editor.openLinkKeys(keyLabel('Mod-Click'))" data-testid="link-bubble-open" @click="openBubbleLink">{{ S.editor.openLink }}</button>
-        <button v-if="linkBubble.editable" type="button" :title="keyLabel('Mod-k')" data-testid="link-bubble-edit" @click="editBubbleLink">{{ S.editor.editLink }}</button>
+        <span class="at-cursor-text" :title="atCursor.title" :data-testid="atCursor.textTestid">{{ atCursor.text }}</span>
+        <button
+          v-for="a in atCursor.items"
+          :key="a.label"
+          type="button"
+          :title="a.title ?? (a.keys ? keyLabel(a.keys) : undefined)"
+          :disabled="a.disabled"
+          :data-testid="a.testid"
+          @click="a.run()"
+        >{{ a.label }}</button>
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />

@@ -287,7 +287,8 @@ download): where it does as well, the desktop app moves to Bare, its Node child 
 
 ### Step 8 · The app on iOS
 
-The Tauri app built for iOS from the same crate: `main.rs` split into a `lib.rs` with a mobile entry
+Begun: [0275](0275-kuraa-on-ios-a-first-app.md), a first app tried in the Simulator (a Swift shell for now; the page
+speaking to the hub, not the app to the host). The Tauri app built for iOS from the same crate: `main.rs` split into a `lib.rs` with a mobile entry
 point; the desktop's own parts kept to the desktop (the Node child process, bundled git, menus, the
 updater and code-only updates, one instance, `NSSpellChecker`, where WebKit on iOS checks spelling by
 itself).

@@ -7,7 +7,7 @@ import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { extname, join, posix, relative, sep } from 'node:path';
 import type { ConvertedComment, ConvertRequest, ConvertResult, RendererContext } from '@kuraa/run-kit';
 import { docxHasComments, keepComments, takeComments } from './comments.js';
-import { runPandoc } from './wasi.js';
+import type { Programs } from './programs.js';
 
 /** pandoc's reader for each extension it converts from. */
 export const READERS: Record<string, string> = {
@@ -35,20 +35,18 @@ async function filesUnder(dir: string): Promise<string[]> {
   return out;
 }
 
-export async function convertToMarkdown(ctx: RendererContext, req: ConvertRequest, wasm: string): Promise<ConvertResult> {
+export async function convertToMarkdown(ctx: RendererContext, req: ConvertRequest, programs: Programs): Promise<ConvertResult> {
   const ext = extname(req.input).toLowerCase();
   const reader = READERS[ext];
   if (!reader) return { ok: false, message: `${ext || 'This kind of file'} is not one that can be imported.`, log: '' };
   const work = join(ctx.scratch, 'work');
   const out = join(ctx.scratch, 'out');
   const log = join(ctx.scratch, 'convert.log');
-  const stdin = join(ctx.scratch, 'nothing');
   await Promise.all([mkdir(work, { recursive: true }), mkdir(out, { recursive: true })]);
   await writeFile(log, '');
-  await writeFile(stdin, '');
   const bytes = await readFile(req.input);
   await writeFile(join(work, `in${ext}`), bytes);
-  const run = (args: string[]) => runPandoc(wasm, args, { preopens: { '/work': work, '/out': out }, log, stdin, timeLimitMs: ctx.timeLimitMs, signal: ctx.signal });
+  const run = (args: string[]) => programs.pandoc(args, { scratch: ctx.scratch, log, timeLimitMs: ctx.timeLimitMs, signal: ctx.signal });
   const failed = async (r: Awaited<ReturnType<typeof run>>): Promise<ConvertResult | null> => {
     const said = (await readFile(log, 'utf8').catch(() => '')).trim().slice(-MAX_LOG);
     if (r.stopped) return { ok: false, message: r.stopped, log: said };

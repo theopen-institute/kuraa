@@ -5,13 +5,14 @@
 // warnings, is refused, saying why.
 // Components' theme editors (0212) are offered here: New theme…, and Edit… for one of the person's own (Edit a copy…
 // for a host's), each opening the editor in the chooser's place (SettingsYou).
+// And light or dark, or as the system has it (0302), whatever the theme: each theme has both.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
-import { addOwnThemeFile, chooseTheme, chosenTheme, ownThemes, removeOwnTheme, type EditStart } from './theme.js';
+import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
@@ -34,6 +35,12 @@ const hostThemes = shallowRef<NamedTheme[]>([]);
 const own = shallowRef<NamedTheme[]>(ownThemes());
 const chosen = ref(chosenTheme());
 const problem = ref<string | null>(null);
+const scheme = ref<SchemeChoice>(chosenScheme());
+const SCHEMES: SchemeChoice[] = ['light', 'dark', 'system'];
+function setScheme(c: SchemeChoice): void {
+  scheme.value = c;
+  chooseScheme(c);
+}
 const file = ref<HTMLInputElement | null>(null);
 
 onMounted(async () => {
@@ -97,6 +104,12 @@ function remove(): void {
       </select>
     </label>
     <p v-if="description" class="menu-facts" data-testid="theme-description">{{ description }}</p>
+    <div class="theme-scheme" role="radiogroup" :aria-label="S.theme.scheme" data-testid="theme-scheme">
+      <label v-for="c in SCHEMES" :key="c" class="check">
+        <input type="radio" name="theme-scheme" :value="c" :checked="scheme === c" :data-testid="`theme-scheme-${c}`" @change="setScheme(c)" />
+        <span>{{ S.theme.schemes[c] }}</span>
+      </label>
+    </div>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
     <div v-if="edits.length" class="menu-actions">
       <template v-for="e in edits" :key="e.editor.id">
@@ -114,5 +127,6 @@ function remove(): void {
 
 <style scoped>
 .theme-choice select { max-width: 100%; }
+.theme-scheme { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); }
 .theme-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

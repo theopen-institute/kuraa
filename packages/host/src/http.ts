@@ -1451,7 +1451,15 @@ async function gitBackend(host: Host, req: IncomingMessage, res: ServerResponse,
 /** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
 function cacheFor(res: ServerResponse, pathname: string): void {
   res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
+  if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
 }
+
+/**
+ * The render page's policy (0300; render.html says the same): WebAssembly compiled, workers of its own, its host to
+ * connect to and nothing else.
+ */
+export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** sirv's server for each folder, made from its files as they were when its index.html was last written. */
 const statics = new Map<string, { serve: ReturnType<typeof sirv>; index: number }>();

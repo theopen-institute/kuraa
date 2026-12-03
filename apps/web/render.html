@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      The render page (0300): where a host that runs no WebAssembly (an iPhone's) has its renders' programs run. Never
+      seen: the app opens it hidden, its access code after the #. It runs pandoc and Typst, which it is served by its
+      host, in workers, on the files each job hands it; it connects to its host alone. Its policy is its own, the app's
+      page's unchanged: WebAssembly compiled, workers of its own, nothing else. The hub sends the same with the page and
+      its worker (RENDER_PAGE_CSP).
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'"
+    />
+    <title>Kuraa renders</title>
+  </head>
+  <body>
+    <script type="module" src="./src/render-page/page.ts"></script>
+  </body>
+</html>

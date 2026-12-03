@@ -291,6 +291,12 @@ importers:
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../../packages/formats
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../../packages/render-pandoc
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../../packages/run-kit
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
@@ -1104,6 +1110,9 @@ importers:
       '@kuraa/language-en':
         specifier: workspace:*
         version: link:../language-en
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa/run-components':
         specifier: workspace:*
         version: link:../run-components
@@ -1234,9 +1243,6 @@ importers:
       '@kuraa/references-file':
         specifier: workspace:*
         version: link:../references-file
-      '@kuraa/render-pandoc':
-        specifier: workspace:*
-        version: link:../render-pandoc
       '@kuraa/search':
         specifier: workspace:*
         version: link:../search
@@ -1599,6 +1605,9 @@ importers:
 
   packages/render-pandoc:
     dependencies:
+      '@bjorn3/browser_wasi_shim':
+        specifier: 0.4.2
+        version: 0.4.2
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1977,6 +1986,9 @@ packages:
   '@babel/types@7.29.14':
     resolution: {integrity: sha512-UjI/dKmwJwT9pOszJitq2G6EObZPnsZUfdCr92z2TlF3EZK9J3EdfOKUrCzHl6wFthbzwhzl1Soc/UIwxRiq6w==}
     engines: {node: '>=6.9.0'}
+
+  '@bjorn3/browser_wasi_shim@0.4.2':
+    resolution: {integrity: sha512-/iHkCVUG3VbcbmEHn5iIUpIrh7a7WPiwZ3sHy4HZKZzBdSadwdddYDZAII2zBvQYV0Lfi8naZngPCN7WPHI/hA==}
 
   '@braintree/sanitize-url@7.1.2':
     resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
@@ -5726,6 +5738,8 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
+
+  '@bjorn3/browser_wasi_shim@0.4.2': {}
 
   '@braintree/sanitize-url@7.1.2': {}
 

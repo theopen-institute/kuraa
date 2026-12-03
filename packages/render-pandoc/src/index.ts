@@ -6,24 +6,35 @@
 // R Markdown, whose chunks are code, is still the R engine's, as is a PDF a
 // header asks LaTeX for, where code runs.
 //
+// Where the host runs no WebAssembly itself (an iPhone's), they run where its
+// RendererContext.webAssembly does, handed the render's files as jobs (0300:
+// programs.ts, jobs.ts); then nothing is downloaded, and what that place lacks
+// is not on the device.
+//
 // Where the programs are: where.ts (the Electron app's resources, a bundle's
 // render/ folder, or the cache). Not there, they are fetched when first needed
 // (0135, fetch.ts): a render answers with what it needs downloaded, which people
 // are offered, and rendered again once it is here.
-import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat } from '@kuraa/run-kit';
+import { defineRunComponent, type Renderer, type RendererDownload, type RenderFormat, type WebAssemblyJobs } from '@kuraa/run-kit';
 import { convertToMarkdown, READERS } from './convert.js';
 import { fetched, fetchPandoc, fetchTypst, FOLDERS, removeFetched, sources } from './fetch.js';
+import { programsHere, programsThere } from './programs.js';
 import { latexAsked, renderMarkdown } from './render.js';
 import { pandocWasm, typstParts } from './where.js';
 
 export { PANDOC_VERSION, TYPST_VERSION, cacheDir, pandocWasm, typstParts } from './where.js';
 export { fetchPandoc, fetchTypst, fetchTypstCompiler, fetchFonts, untar, sources } from './fetch.js';
 export { sealGlue } from './typst.js';
+export { pandocJob, typstJob, type TypstGlue } from './jobs.js';
+export { renderPageTool, type RenderPageTool } from './page-tools.js';
 export { headerOf, headerOptions } from './header.js';
 
 const mb = (n: number) => `${Math.round(n / 1_000_000)} MB`;
 const NEEDS_PANDOC = `Rendering this needs pandoc, which is downloaded once for this computer (${mb(sources.pandoc.bytes)}).`;
 const NEEDS_TYPST = `Making a PDF needs Typst and its fonts, downloaded once for this computer (${mb(sources.typst.bytes + sources.fonts.bytes)}).`;
+const NO_PANDOC_HERE = 'Rendering this needs pandoc, which this device does not have.';
+const NO_TYPST_HERE = 'Making a PDF needs Typst, which this device does not have. Render to HTML, Word or EPUB instead.';
+const NO_PANDOC_TO_IMPORT = 'Importing this needs pandoc, which this device does not have.';
 const IMPORT_NEEDS_PANDOC = `Importing this needs pandoc, which is downloaded once for this computer (${mb(sources.pandoc.bytes)}): Settings › Components › Tools, or render a document to download it there.`;
 
 /** Size and time of what is here, as the cache has it; or, for a copy something carries (the Electron app, a bundle), its being here. */
@@ -61,6 +72,10 @@ export const pandocDownloads: RendererDownload[] = [
   },
 ];
 
+/** The first of these programs where WebAssembly runs that it does not have, if any. */
+const lacking = (jobs: WebAssemblyJobs, programs: string[]) => programs.find((p) => !jobs.programs.includes(p)) ?? null;
+const fails = (message: string) => ({ ok: false as const, message, log: '' });
+
 export const pandocRenderer: Renderer = {
   id: 'pandoc',
   label: 'pandoc and Typst',
@@ -78,18 +93,27 @@ export const pandocRenderer: Renderer = {
     return latex ? `The header asks for ${latex}, which is used where code runs.` : null;
   },
   async render(ctx, req) {
+    if (ctx.webAssembly) {
+      const no = lacking(ctx.webAssembly, req.format === 'pdf' ? ['pandoc', 'typst'] : ['pandoc']);
+      if (no) return no === 'typst' ? fails(NO_TYPST_HERE) : fails(NO_PANDOC_HERE);
+      return renderMarkdown(ctx, req, programsThere(ctx.webAssembly));
+    }
     const wasm = pandocWasm();
     if (!wasm) return { ok: false, message: NEEDS_PANDOC, log: '', needs: { tool: 'pandoc' } };
     const typst = typstParts();
     if (req.format === 'pdf' && !typst) return { ok: false, message: NEEDS_TYPST, log: '', needs: { tool: 'typst' } };
-    return renderMarkdown(ctx, req, { wasm, typst });
+    return renderMarkdown(ctx, req, programsHere(wasm, typst));
   },
   // Importing (0116): Word, OpenDocument, RTF, EPUB and HTML into Markdown.
   convertsFrom: Object.keys(READERS),
   async convert(ctx, req) {
+    if (ctx.webAssembly) {
+      if (lacking(ctx.webAssembly, ['pandoc'])) return fails(NO_PANDOC_TO_IMPORT);
+      return convertToMarkdown(ctx, req, programsThere(ctx.webAssembly));
+    }
     const wasm = pandocWasm();
     if (!wasm) return { ok: false, message: IMPORT_NEEDS_PANDOC, log: '' };
-    return convertToMarkdown(ctx, req, wasm);
+    return convertToMarkdown(ctx, req, programsHere(wasm, null));
   },
   downloads: pandocDownloads,
 };

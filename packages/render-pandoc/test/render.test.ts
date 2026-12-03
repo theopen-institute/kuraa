@@ -6,15 +6,22 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RenderFormat, RendererContext } from '@kuraa/run-kit';
 import vm from 'node:vm';
 import { pandocRenderer, pandocWasm, sealGlue, typstParts } from '../src/index.js';
 import { codeOf } from '../src/typst.js';
+import { localJobs, type LocalJobs } from './local-jobs.js';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => {
+// Each test twice: the programs run here (node:wasi, node:vm), and handed as jobs to where WebAssembly runs (0300), as
+// an iPhone's host hands them to the app's render page; what is only here's, once.
+describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown rendered without Podman (0107), the programs run %s', (where) => {
+  let jobs: LocalJobs | undefined;
+  beforeAll(async () => {
+    if (where === 'there') jobs = await localJobs();
+  });
   let dir: string;
   let ws: string;
   let scratch: string;
@@ -46,6 +53,7 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
         return null;
       }
     },
+    ...(jobs ? { webAssembly: jobs } : {}),
     ...o,
   });
   const doc = (text: string) => {
@@ -77,6 +85,8 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     const epub = await render(input, 'epub');
     expect(epub.ok).toBe(true);
     expect(entries(epub.file!).some((e) => /^EPUB\/media\/.*\.png$/.test(e))).toBe(true);
+    // There, every step was a job: nothing ran here.
+    if (jobs) expect(new Set(jobs.jobs.map((j) => j.program))).toEqual(new Set(['pandoc']));
   });
 
   it('follows the links the host resolved (0182): to a section of the book, or their words alone, an autolink its title', async () => {
@@ -146,6 +156,9 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     const pdf = await render(doc('---\ntitle: The Coast\n---\n\n# Arrival\n\n![A pixel](art/pixel.png)\n'), 'pdf');
     expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
     expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
+    // There, Typst given the copies and what pandoc wrote for it, and nothing of the scratch folder's own.
+    const typst = jobs?.jobs.find((j) => j.program === 'typst');
+    if (jobs) expect(Object.keys(typst!.files).sort()).toEqual(['out/document.typ', 'work/ws/novel/a.md', 'work/ws/novel/art/pixel.png'].sort());
   });
 
   // 0130: images placed (fig-align) and columns, in each format.
@@ -218,7 +231,7 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     expect((await render(doc('![A pixel](art/pixel.png)\n\n```{=typst}\n#let b = read("/work/ws/novel/art/pixel.png", encoding: none)\nBytes: #b.len()\n#pagebreak()\n```\n\nTwo.\n'), 'pdf')).ok).toBe(true);
   });
 
-  it.skipIf(!typstParts())('seals Typst in a context with nothing of Node’s, no code from strings, and no imports', async () => {
+  it.skipIf(!typstParts() || where === 'there')('seals Typst in a context with nothing of Node’s, no code from strings, and no imports', async () => {
     const context = vm.createContext(vm.constants.DONT_CONTEXTIFY, { codeGeneration: { strings: false, wasm: true } });
     vm.runInContext(await codeOf(typstParts()!.glue), context);
     const probe = async (code: string) => {
@@ -239,7 +252,7 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     expect(await probe('__fixed("return process")')).toBe('throws Error');
   });
 
-  it('refuses a typst.ts that makes or loads code in another way', () => {
+  it.skipIf(where === 'there')('refuses a typst.ts that makes or loads code in another way', () => {
     const ok = 'export class TypstCompilerBuilder {}\nfunction initSync() {}\nconst ret = new Function(getStringFromWasm0(arg0, arg1));\n';
     expect(sealGlue(ok)).not.toMatch(/new Function/);
     expect(() => sealGlue(`${ok}\nconst other = new Function('a', 'b');\n`)).toThrow(/does not expect/);
@@ -247,14 +260,15 @@ describe.skipIf(!pandocWasm())('Markdown rendered without Podman (0107)', () => 
     expect(() => sealGlue('function initSync() {}\n')).toThrow(/knows how to drive/);
   });
 
-  it('would rather an engine made a PDF its header asks LaTeX for', async () => {
+  it.skipIf(where === 'there')('would rather an engine made a PDF its header asks LaTeX for', async () => {
     expect(await pandocRenderer.prefersEngine!({ input: doc('---\npdf-engine: xelatex\n---\nHi.\n'), format: 'pdf' })).toMatch(/xelatex/);
     expect(await pandocRenderer.prefersEngine!({ input: doc('---\noutput:\n  pdf_document:\n    latex_engine: lualatex\n---\nHi.\n'), format: 'pdf' })).toMatch(/lualatex/);
     expect(await pandocRenderer.prefersEngine!({ input: doc('---\npdf-engine: xelatex\n---\nHi.\n'), format: 'docx' })).toBeNull();
     expect(await pandocRenderer.prefersEngine!({ input: doc('Hi.\n'), format: 'pdf' })).toBeNull();
   });
 
-  it('stops at its time limit, and when asked to', async () => {
+  // There, a job runs to its end in this process: jobs stopped below.
+  it.skipIf(where === 'there')('stops at its time limit, and when asked to', async () => {
     const long = doc(Array.from({ length: 20_000 }, (_, i) => `Paragraph ${i} of many words, and more of them.`).join('\n\n'));
     const r = await render(long, 'docx', { timeLimitMs: 50 });
     expect(r).toMatchObject({ ok: false });

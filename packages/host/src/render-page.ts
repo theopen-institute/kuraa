@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { ProgramJob, ProgramRun, WebAssemblyJobs } from '@kuraa/run-kit';
-import { renderPageTool } from '@kuraa/render-pandoc';
+import { renderPagePrograms, renderPageTool } from '@kuraa/render-pandoc';
 import { pack, unpack, type DoneHead, type PageSays } from '@kuraa/render-pandoc/wire';
 
 /** The most a page may send at once: what a job writes (a book as EPUB with its images). */
@@ -22,8 +22,11 @@ interface Waiting {
 export class RenderPage implements WebAssemblyJobs {
   private readonly server = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE });
   private page: { ws: WebSocket; programs: string[] } | null = null;
-  /** The programs the last page had: a render that comes while the page connects again is told what it will have. */
-  private had: string[] = [];
+  /**
+   * The programs the last page had: a render that comes while the page connects (again) is told what it will have.
+   * Before any page, those the hub serves it (the app opens the page as it starts: a render may come first).
+   */
+  private had: string[] | null = null;
   private readonly waiting = new Map<number, Waiting>();
   private readonly pageWaiters = new Set<() => void>();
   private nextId = 1;
@@ -37,10 +40,12 @@ export class RenderPage implements WebAssemblyJobs {
     connectMs?: number;
     /** How long a page has to say who it is, in ms. */
     helloMs?: number;
+    /** The programs the hub serves the page, said before any page has connected. */
+    served?(): string[];
   }) {}
 
   get programs(): string[] {
-    return this.page?.programs ?? this.had;
+    return this.page?.programs ?? this.had ?? this.o.served?.() ?? [];
   }
 
   /** Whether a page is there now. */
@@ -180,6 +185,8 @@ export class RenderPage implements WebAssemblyJobs {
     this.server.close();
   }
 }
+
+export { renderPagePrograms };
 
 /** One of the programs the page runs (RENDER_TOOLS_PATH), as this host has it; 404 for anything else. */
 export async function serveRenderTool(name: string, res: ServerResponse): Promise<void> {

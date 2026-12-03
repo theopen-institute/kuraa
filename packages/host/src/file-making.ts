@@ -15,7 +15,7 @@ import { readOutput } from './renders.js';
 
 /** The files the app makes. */
 export class FileMaking {
-  constructor(private readonly host: Pick<Host, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles'>) {}
+  constructor(private readonly host: Pick<Host, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew'>) {}
 
   /**
    * New files, all or none, in one commit for each space they go into (0116:
@@ -67,6 +67,8 @@ export class FileMaking {
       });
     });
     this.host.filesChanged(ready.map((f) => f.path), { rooms: true });
+    // At the top of an arranged folder (0306): an import's folder, files dropped or added.
+    await this.host.placeNew(ready.map((f) => f.path));
     return { created: ready.map((f) => f.path), skipped };
   }
 

@@ -177,7 +177,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     for (const [k, v] of Object.entries(orders.value)) next[to !== from ? moved(k) : k] = v;
     if (fromDir !== folder && next[fromDir]) next[fromDir] = next[fromDir].filter((n) => n !== name);
     if (names) next[folder] = names;
-    else if (next[folder] && !next[folder].includes(name)) next[folder] = [...next[folder], name];
+    else if (next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
     orders.value = next;
     // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
     treeShown = ++treeAsked;

@@ -1297,6 +1297,9 @@ importers:
       '@kuraa/language-en':
         specifier: workspace:*
         version: link:../language-en
+      '@kuraa/render-pandoc':
+        specifier: workspace:*
+        version: link:../render-pandoc
       '@kuraa/session':
         specifier: workspace:*
         version: link:../session

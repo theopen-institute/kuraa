@@ -40,7 +40,7 @@ import { clientUrl, serveComponentFile } from './component-packages.js';
 import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
-import { ORDER_FILE, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
+import { ORDER_FILE, followOrders, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 const MAX_BODY = 64 * 1024 * 1024;
@@ -323,20 +323,6 @@ const runRoutes: Route[] = [
   })),
 ];
 
-/**
- * Folders' orders after a rename or deletion (0093), written in a commit of
- * their own. What was done is done: an order that cannot be written is said in
- * the log, and its stale name passed over when it is read.
- */
-async function followOrders(host: Host, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string): Promise<void> {
-  try {
-    const next = change(await readOrders(host, (await host.listFiles()).filter((p) => p === ORDER_FILE || p.endsWith(`/${ORDER_FILE}`))));
-    await writeOrders(host, next, message);
-  } catch (e) {
-    host.log(`could not update the order after a change: ${(e as Error).message}`);
-  }
-}
-
 const fileRoutes: Route[] = [
   route('GET', '/api/tree', async ({ host, res }) => {
     const branch = (await host.branchName()) ?? 'HEAD';
@@ -437,6 +423,8 @@ const fileRoutes: Route[] = [
       // Written whole and committed, or not left there (0136).
       return host.makeFiles([{ path, abs, data: content }], () => (space ? host.commitIntoSpace(space, [path], `Create ${path}`) : host.commitPaths([path], `Create ${path}`)));
     });
+    // At the top of an arranged folder, and kept there (0306).
+    await host.placeNew([path]);
     send(res, 201, { path, commit });
   }),
 
@@ -456,6 +444,7 @@ const fileRoutes: Route[] = [
       // Made and committed, or not left there (0136).
       return host.makeFiles([{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(space, [keep], `Create folder ${path}`) : host.commitPaths([keep], `Create folder ${path}`)));
     });
+    await host.placeNew([path]);
     send(res, 201, { path, commit });
   }),
 
@@ -541,7 +530,7 @@ const fileRoutes: Route[] = [
       return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`, [], moves);
     });
     if (host.peers) await host.peers.moved(from, to, isFolder);
-    // The orders follow (0093): the new name where the old was, or out of one folder's and at the end of another's.
+    // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
     await followOrders(host, (orders) => ordersAfterRename(orders, from, to), `Order after renaming ${from}`);
     void host.features.emit('rename', { from, to, folder: isFolder });
     send(res, 200, { from, to, commit, ...(left.length ? { left } : {}) });

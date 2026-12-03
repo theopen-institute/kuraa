@@ -1,7 +1,8 @@
 // Kuraa on iOS (0221's step 8, 0275, 0291): the host in a Bare worklet (bare-kit), as the desktop app runs it in Node;
 // its page in a web view, as a computer's browser shows it. The host says on Bare's channel to it, a JSON object a line
 // (packages/host-bare/src/phone.ts): where its page is and its access code, or why it could not start; each line of
-// its log; that it has saved and let its devices go, once the app is going to the background.
+// its log; that it has saved and let its devices go, once the app is going to the background. Beside the page, hidden,
+// its render page (render.html, 0300), where the host has pandoc and Typst run: the host's V8 runs no WebAssembly.
 import BareKit
 import OSLog
 import SwiftUI
@@ -21,8 +22,15 @@ struct KuraaApp: App {
     WindowGroup {
       Group {
         if let page = host.page {
-          // A page of its own for each start of the host (a new address and code).
-          Page(url: page).id(page).ignoresSafeArea(.container, edges: .bottom)
+          ZStack {
+            // The render page first, under the page: never seen, never touched (a point's size, as WebKit runs a page
+            // it does not lay out less readily).
+            if let renders = host.renderPage {
+              RenderPage(url: renders).id(renders).frame(width: 1, height: 1).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            // A page of its own for each start of the host (a new address and code).
+            Page(url: page).id(page).ignoresSafeArea(.container, edges: .bottom)
+          }
         } else if let failed = host.failed {
           VStack(spacing: 12) {
             Text("Kuraa could not start").font(.headline)
@@ -56,6 +64,8 @@ struct KuraaApp: App {
 @MainActor
 final class KuraaHost: ObservableObject {
   @Published var page: URL?
+  /** The render page (0300), at the same host, with its access code after the #. */
+  @Published var renderPage: URL?
   @Published var failed: String?
   private var worklet: Worklet?
   private var ipc: IPC?
@@ -93,6 +103,10 @@ final class KuraaHost: ObservableObject {
         "KURAA_APP_DIR=\(app.path)",
         "KURAA_WORKSPACES_DIR=\(documents.path)",
         "KURAA_WEB_DIR=\(resources.appendingPathComponent("web").path)",
+        // pandoc, Typst and its fonts, which the render page runs (0300): the app's own, as it may download no code.
+        "KURAA_PANDOC_WASM=\(resources.appendingPathComponent("render/pandoc/pandoc.wasm").path)",
+        "KURAA_TYPST_WASM=\(resources.appendingPathComponent("render/typst").path)",
+        "KURAA_TYPST_FONTS=\(resources.appendingPathComponent("render/typst-fonts").path)",
         // This device's name to the others: "iPhone" or "iPad", as iOS tells an app (the name its person gave it needs
         // an entitlement Apple grants on request); the host's own would be "localhost". Renamed in the app as anywhere.
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
@@ -140,6 +154,7 @@ final class KuraaHost: ObservableObject {
       appLog.info("host serving in \(took) ms: \(Memory.said, privacy: .public)")
       served = URL(string: url)
       page = URL(string: "\(url)/?token=\(token)")
+      renderPage = URL(string: "\(url)/render.html#token=\(token)")
     }
   }
 
@@ -183,6 +198,7 @@ final class KuraaHost: ObservableObject {
   private func restart() async {
     guard let worklet else { return }
     page = nil
+    renderPage = nil
     served = nil
     ipc?.close()
     worklet.terminate()
@@ -223,12 +239,19 @@ struct KuraaError: Error, CustomStringConvertible {
   init(_ description: String) { self.description = description }
 }
 
-/** The page, as a browser shows it. */
+/**
+ * The page, as a browser shows it. What it saves (an export, a compiled book, the files a render was made from) is a
+ * download, which a web view drops unless asked: kept, then offered in the share sheet (Save to Files, AirDrop, Mail…),
+ * as an iPhone has no Downloads folder of a browser's.
+ */
 struct Page: UIViewRepresentable {
   let url: URL
 
+  func makeCoordinator() -> Downloads { Downloads() }
+
   func makeUIView(context: Context) -> WKWebView {
     let view = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    view.navigationDelegate = context.coordinator
     view.allowsBackForwardNavigationGestures = false
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
     #if DEBUG
@@ -239,4 +262,107 @@ struct Page: UIViewRepresentable {
   }
 
   func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/** The page's downloads: each kept in a folder of the app's own, then offered in the share sheet. */
+final class Downloads: NSObject, WKNavigationDelegate, WKDownloadDelegate {
+  /** Where each download is kept until it is shared: a folder of its own, so two of one name never meet. */
+  private var kept: [ObjectIdentifier: URL] = [:]
+  private weak var view: WKWebView?
+
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+    decisionHandler(action.shouldPerformDownload ? .download : .allow, preferences)
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    let attachment = ((response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? "").lowercased().hasPrefix("attachment")
+    decisionHandler(attachment || !response.canShowMIMEType ? .download : .allow)
+  }
+
+  func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+    view = webView
+    download.delegate = self
+  }
+
+  func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+    view = webView
+    download.delegate = self
+  }
+
+  func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent(UUID().uuidString)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    } catch {
+      appLog.error("a download could not be kept: \(String(describing: error), privacy: .public)")
+      return completionHandler(nil)
+    }
+    // Its own name, never a path.
+    let name = (suggestedFilename as NSString).lastPathComponent
+    let file = folder.appendingPathComponent(name.isEmpty ? "Download" : name)
+    kept[ObjectIdentifier(download)] = file
+    completionHandler(file)
+  }
+
+  func downloadDidFinish(_ download: WKDownload) {
+    guard let file = kept.removeValue(forKey: ObjectIdentifier(download)) else { return }
+    appLog.info("downloaded \(file.lastPathComponent, privacy: .public): offered to share")
+    share(file)
+  }
+
+  func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+    kept.removeValue(forKey: ObjectIdentifier(download))
+    appLog.error("a download failed: \(String(describing: error), privacy: .public)")
+  }
+
+  /** The share sheet, over whatever is shown, its file deleted once it is closed (shared, saved or not). */
+  private func share(_ file: URL) {
+    guard let view, var top = view.window?.rootViewController else { return }
+    while let shown = top.presentedViewController { top = shown }
+    let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+    sheet.completionWithItemsHandler = { _, _, _, _ in
+      try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+    // On an iPad, from the middle of the page.
+    sheet.popoverPresentationController?.sourceView = view
+    sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    sheet.popoverPresentationController?.permittedArrowDirections = []
+    top.present(sheet, animated: true)
+  }
+}
+
+/**
+ * The render page (0300): loaded as the page is, kept running while the app is in front though it is never seen, and
+ * loaded again if iOS ends its web content process (for memory, as it may while it is not seen).
+ */
+struct RenderPage: UIViewRepresentable {
+  let url: URL
+
+  func makeCoordinator() -> Coordinator { Coordinator() }
+
+  func makeUIView(context: Context) -> WKWebView {
+    let configuration = WKWebViewConfiguration()
+    // Not throttled for being out of sight: it is where renders run.
+    configuration.preferences.inactiveSchedulingPolicy = .none
+    let view = WKWebView(frame: .zero, configuration: configuration)
+    view.navigationDelegate = context.coordinator
+    #if DEBUG
+    view.isInspectable = true
+    #endif
+    view.load(URLRequest(url: url))
+    return view
+  }
+
+  func updateUIView(_ view: WKWebView, context: Context) {}
+
+  final class Coordinator: NSObject, WKNavigationDelegate {
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+      appLog.warning("the render page's process ended: loading it again (\(Memory.said, privacy: .public))")
+      webView.reload()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      appLog.info("render page loaded")
+    }
+  }
 }

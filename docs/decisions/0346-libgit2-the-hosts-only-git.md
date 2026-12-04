@@ -6,7 +6,7 @@
 > (`KURAA_GIT=program`) and where libgit2 does not load. Keeps [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s
 > roles for the program and 0283's setting, **Use the git program too**.
 
-**Status: accepted; steps 1 and 2 built.** The owner, asked whether to cut the program back to 0248's roles: *"Cut it back"*.
+**Status: built (steps 1 and 2); step 3 weighed and not done.** The owner, asked whether to cut the program back to 0248's roles: *"Cut it back"*.
 
 ## Why
 
@@ -29,9 +29,11 @@ checkout had no libgit2: in development the host ran on the program, so what dev
    pushing with the person's credential helpers and SSH settings, serving `/git` (upload-pack and http-backend), tidying
    (gc), and commits git's own settings sign (`commit.gpgSign`, GPG). The program as a whole repository is the measure
    the tests check libgit2 against, so it moves to them rather than going.
-3. **Commits through libgit2's own calls** where the program no longer writes them: a signature added and read by
-   es-git (`commitSigned`, `extractSignature`) in place of splicing the `gpgsig` header by hand, as far as ids stay
-   git's. `pnpm merge-history` shows they do.
+3. **Commits through libgit2's own calls**: weighed and not done. es-git as Kuraa carries it writes a signed commit
+   (`commitCreateBuffer`, `commitSigned`) but reads no signature back, so `splitSignature`, which checks what devices
+   sign, stays; libgit2 makes a commit's people from a name, an email and an offset in minutes, so Kuraa's cleaning of
+   them as git does stays too, and a zone such as `-0000` would not come back as written, changing a commit's id from
+   git's. What would go is about ten lines (the commit's text and the `gpgsig` splice): not worth a risk to ids.
 
 ### Not in the plan: trees written by libgit2
 

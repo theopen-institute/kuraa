@@ -6,6 +6,7 @@
 // No framework, no Node: noble's Ed25519 and the browser's own WebCrypto.
 import { getPublicKeyAsync, keygenAsync, signAsync } from '@noble/ed25519';
 import { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa/kernel';
+import { base64url, fromBase64url, hex, unhex } from './bytes.js';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed then the public half, hex. */
 export interface KeyHex {
@@ -16,8 +17,6 @@ export interface KeyHex {
 // The events, and the texts they sign and are hashed by: the kernel's, as the host's (0339).
 export type { Inception, KeyEvent, Rotation };
 
-const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-const unhex = (s: string) => Uint8Array.from(s.match(/../g) ?? [], (h) => parseInt(h, 16));
 const utf8 = (s: string) => new TextEncoder().encode(s);
 
 /** A new key pair, from the browser's own random numbers. */
@@ -122,12 +121,6 @@ export interface Sealed {
   ct: string;
 }
 
-const b64 = (b: Uint8Array) => {
-  let s = '';
-  for (const x of b) s += String.fromCharCode(x);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 /** The PRF input every passkey is asked with: the same for all, as the secret is the authenticator's. */
 export const PRF_SALT = utf8('kuraa-vault/1\0'.padEnd(32, '\0'));
@@ -141,11 +134,11 @@ export async function sealingKey(prf: ArrayBuffer | Uint8Array): Promise<CryptoK
 export async function seal(key: CryptoKey, what: Unsealed): Promise<Sealed> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, utf8(JSON.stringify(what))));
-  return { v: 1, iv: b64(iv), ct: b64(ct) };
+  return { v: 1, iv: base64url(iv), ct: base64url(ct) };
 }
 
 export async function unseal(key: CryptoKey, sealed: Sealed): Promise<Unsealed> {
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv) }, key, unb64(sealed.ct)).catch(() => {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64url(sealed.iv) }, key, fromBase64url(sealed.ct)).catch(() => {
     throw new Error('This passkey does not open your keys here');
   });
   const v = JSON.parse(new TextDecoder().decode(pt)) as Unsealed;
@@ -166,7 +159,7 @@ export const isUnsealed = (v: unknown): v is Unsealed => {
 /** A one-time key pair for keys to be sealed for: its public half to give (raw, base64url). */
 export async function newBox(): Promise<{ publicKey: string; privateKey: CryptoKey }> {
   const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey', 'deriveBits']);
-  return { publicKey: b64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), privateKey: pair.privateKey };
+  return { publicKey: base64url(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), privateKey: pair.privateKey };
 }
 
 /** Keys sealed for another browser's one-time key, and the public half of this side's. */
@@ -178,7 +171,7 @@ export interface Boxed {
 }
 
 async function boxKey(mine: CryptoKey, theirs: string): Promise<CryptoKey> {
-  const pub = await crypto.subtle.importKey('raw', unb64(theirs), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const pub = await crypto.subtle.importKey('raw', fromBase64url(theirs), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   const shared = await crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, mine, { name: 'HKDF' }, false, ['deriveKey']).catch(async () => {
     // Some engines derive bits, not an HKDF key, from ECDH: the same secret either way.
     const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, mine, 256);
@@ -192,12 +185,12 @@ export async function sealFor(to: string, what: Unsealed): Promise<Boxed> {
   const mine = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey', 'deriveBits']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await boxKey(mine.privateKey, to), utf8(JSON.stringify(what))));
-  return { v: 1, from: b64(new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey))), iv: b64(iv), ct: b64(ct) };
+  return { v: 1, from: base64url(new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey))), iv: base64url(iv), ct: base64url(ct) };
 }
 
 /** Open keys sealed for this browser's one-time key. */
 export async function openBox(privateKey: CryptoKey, boxed: Boxed): Promise<Unsealed> {
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(boxed.iv) }, await boxKey(privateKey, boxed.from), unb64(boxed.ct)).catch(() => {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64url(boxed.iv) }, await boxKey(privateKey, boxed.from), fromBase64url(boxed.ct)).catch(() => {
     throw new Error('The keys sent to this browser could not be opened: approve it again');
   });
   const v = JSON.parse(new TextDecoder().decode(pt)) as unknown;
@@ -221,7 +214,7 @@ export async function unlock(allow: string[]): Promise<{ credential: string; prf
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       rpId: location.hostname,
       userVerification: 'required',
-      allowCredentials: allow.map((id) => ({ type: 'public-key' as const, id: unb64(id) })),
+      allowCredentials: allow.map((id) => ({ type: 'public-key' as const, id: fromBase64url(id) })),
       extensions: { prf: { eval: { first: PRF_SALT } } } as AuthenticationExtensionsClientInputs,
     },
   })) as PublicKeyCredential | null;

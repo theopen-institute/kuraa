@@ -5,6 +5,7 @@
 // alone. Opened keys are kept in this page's memory for a few minutes, so several changes in a row ask once; never
 // in the browser's storage beyond this tab.
 import { browserStorage } from '@kuraa/feature-kit/storage';
+import { unhex } from './bytes.js';
 import { isUnsealed, keyFromSecret, sealingKey, sign, unlock, unseal, type KeyHex, type Sealed, type Unsealed } from './identity.js';
 
 /** How long opened keys are kept in the page's memory. */
@@ -14,7 +15,6 @@ export const TAB_KEYS = 'kuraa:keys';
 
 let opened: { present: KeyHex; until: number } | null = null;
 
-const unhex = (s: string) => Uint8Array.from(s.match(/../g) ?? [], (h) => parseInt(h, 16));
 
 /** Keys kept for this tab, if any. */
 export function tabKeys(storage = browserStorage().tab): Unsealed | null {

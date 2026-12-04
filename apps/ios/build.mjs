@@ -195,6 +195,9 @@ const project = [
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
+  '        # Woken now and then in the background to sync (0327): the task KuraaApp.swift asks for, by its name.',
+  '        UIBackgroundModes: [fetch]',
+  '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.ios.sync]',
   // Its encryption, as declared (0291): with Apple's code, App Store Connect asks of no build; without, of each.
   ...(compliance ? ['        ITSAppUsesNonExemptEncryption: true', `        ITSEncryptionExportComplianceCode: ${JSON.stringify(compliance)}`] : []),
   '        # The page is served on loopback, over plain HTTP.',

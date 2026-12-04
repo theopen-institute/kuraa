@@ -316,7 +316,8 @@ itself).
 - **Joining:** invite links open the app; pairing words (0171) over the DHT; your identity from your
   computer by **Sign in from another device**, or made on the phone.
 - **Going to the background** saves and commits, as quitting does on a computer; coming back connects
-  again; a background refresh syncs now and then.
+  again; a background refresh syncs now and then: [0327](0327-a-phone-syncs-in-the-background.md), which also measured the host on an
+  iPhone.
 - **Not on a phone at first:** finding devices on the local network (Apple grants multicast only on
   request: asked for, then turned on). Asked for, with the device's name, in [0324](0324-what-apple-grants-on-request.md):
   in the app once granted.

@@ -699,6 +699,24 @@ describe('joining, and staying connected', () => {
     await until(() => existsSync(join(dirA, 'while-away.md')) && existsSync(join(dirB, 'while-here.md')), 15_000, 'each one’s work on the other');
     await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
   });
+
+  it('woken in the background for a round, is done only once each has the other’s work (0327)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    await b.host.peers!.node.suspend();
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-here.md', content: '# Here\n' }) });
+    await b.host.commitAll();
+    await a.host.commitAll();
+    // The round: Bee back, and waited on until it says it is done, with no waiting of the test's own after.
+    await b.host.peers!.node.resume();
+    const round = await b.host.peers!.node.settle(Date.now() + 30_000);
+    expect(round).toMatchObject({ met: 1, settled: true });
+    // Ada's device dialled again at once, not at the first lookup of the schedule (15 s on).
+    expect(round.metMs).toBeLessThan(5000);
+    expect(existsSync(join(dirA, 'while-away.md'))).toBe(true);
+    expect(existsSync(join(dirB, 'while-here.md'))).toBe(true);
+    expect(head(dirA)).toBe(head(dirB));
+  });
 });
 
 describe('equal members, and forks', () => {

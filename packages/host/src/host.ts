@@ -16,7 +16,7 @@ import { syncGitOf } from './syncGit.js';
 import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
-import { followOrders, ordersAfterCreate } from './order.js';
+import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
 import { serialQueue } from './serial.js';
@@ -1314,6 +1314,11 @@ export class Host {
     // Only what is there still (a draft renamed meanwhile is followed by the rename).
     paths = paths.filter((p) => existsSync(this.resolvePath(p)));
     if (!paths.length) return;
+    // Only the folders above what was made can take it in their orders: where none of them is arranged (most
+    // workspaces, most of the time), nothing to do, and the workspace is not listed (a listing reads the whole index:
+    // half of each new file's time in a workspace of 5000 notes, 0327).
+    const above = new Set(paths.flatMap((p) => p.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/')).concat('')));
+    if (![...above].some((folder) => existsSync(this.resolvePath(orderFileOf(folder))))) return;
     const all = await this.listFiles();
     const made = (p: string) => paths.some((m) => p === m || p.startsWith(`${m}/`));
     // A folder made with them: nothing in it but what was made now.

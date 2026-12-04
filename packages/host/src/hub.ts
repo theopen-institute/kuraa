@@ -501,18 +501,34 @@ export class Hub {
    * stop the process. Each on its own, as saveAll.
    */
   async suspend(): Promise<void> {
-    await this.saveAll();
-    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
-      try {
-        await h.host.peers?.node.suspend();
-      } catch (e) {
-        this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
-      }
-    }));
+    this.away = true;
+    const suspending = (async () => {
+      await this.saveAll();
+      // Back meanwhile (saving takes a second or two on a phone): its devices kept.
+      if (!this.away) return;
+      await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+        try {
+          await h.host.peers?.node.suspend();
+        } catch (e) {
+          this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
+        }
+      }));
+    })();
+    this.suspending = suspending;
+    await suspending;
   }
 
-  /** Back from the background: each workspace's devices reached again (PeerNode.resume). */
+  /** Whether the app is away (suspend, and not since back: resume). */
+  private away = false;
+  /** The last suspend, which coming back waits for: else one that ends after it would leave the devices let go of. */
+  private suspending: Promise<void> = Promise.resolve();
+
+  /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
   async resume(): Promise<void> {
+    this.away = false;
+    await this.suspending.catch(() => undefined);
+    // Away again meanwhile: left to that suspend.
+    if (this.away) return;
     await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
       try {
         await h.host.peers?.node.resume();
@@ -520,6 +536,31 @@ export class Hub {
         this.log(`[${id}] could not reach its devices again: ${(e as Error).message}`);
       }
     }));
+  }
+
+  /**
+   * A round in the background (a phone woken by the system to sync, 0327): every workspace's devices reached again, as
+   * coming back does, and waited on until each workspace has taken its devices' work and they its (PeerNode.settle),
+   * or `within` ms have gone. Going away again is the caller's (suspend), unless the app has come back meanwhile.
+   */
+  async round(within: number): Promise<{ workspaces: number; met: number; settled: number; ms: number; metMs: number | null; busyMs: number }> {
+    const started = Date.now();
+    const deadline = started + within;
+    // Those still opening (an app started by the system for the round) too.
+    await this.opened();
+    await this.resume();
+    const nodes = [...this.hosts.values()].flatMap((h) => (h.host.peers ? [h.host.peers.node] : []));
+    const each = await Promise.all(nodes.map((n) => n.settle(deadline).catch(() => ({ met: 0, settled: false, metMs: null, busyMs: 0 }))));
+    const firsts = each.flatMap((e) => (e.metMs === null ? [] : [e.metMs]));
+    return {
+      workspaces: nodes.length,
+      met: each.reduce((n, e) => n + e.met, 0),
+      settled: each.filter((e) => e.settled).length,
+      ms: Date.now() - started,
+      // The first device let in, in any workspace; the longest any was busy.
+      metMs: firsts.length ? Math.min(...firsts) : null,
+      busyMs: Math.max(0, ...each.map((e) => e.busyMs)),
+    };
   }
 
   /** The list's saves, one after another (see save). */

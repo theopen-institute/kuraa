@@ -3,7 +3,7 @@
 > *The rest of [0369](0369-what-the-platform-offers.md)'s list, "later, the host side": the system's search,
 > Shortcuts, notifications, the Files app, a key store for credentials.*
 
-**Status: proposed (2026-12-04): four questions for the owner, at the end.**
+**Status: decided by the owner (2026-12-04, *Decided*, at the end): as recommended; built in its steps.**
 
 ## What is asked
 
@@ -138,3 +138,15 @@ The Files app: nothing now (the large-files record's, held).
    iPhone after?
 4. **The key store**: worth doing (another program on a computer cannot read credentials), through the app's
    channel, with servers keeping files?
+
+## Decided
+
+The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
+
+1. **Which, and in what order**: notifications, Shortcuts, search, the key store, each merged on its own; the Files
+   app left to the large-files record.
+2. **Notifications**: the four kinds (comments and replies on yours, a long render or run done, sync trouble that
+   lasts, an update ready), from a System notifications component on by default, each kind the person's to turn off.
+3. **Shortcuts**: a `kuraa:` link scheme on every app first (open, new, add text, run a command), App Intents on the
+   iPhone after.
+4. **The key store**: credentials in the system's store through the app's channel; servers keep files.

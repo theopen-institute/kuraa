@@ -2,7 +2,8 @@
 
 usage: python3 apps/tauri/icon/make-icon.py apps/tauri/icon/drawing.png <outdir>
 Needs Pillow and numpy, and macOS (iconutil). Writes master-<weight>.png previews and
-the app's icon files into <outdir>; copy the icon files into apps/tauri/src-tauri/icons.
+the app's icon files into <outdir>; copy the icon files into apps/tauri/src-tauri/icons, and
+favicon.ico (the web client's, 0141) into apps/web/public.
 Small sizes get heavier lines, so the drawing still reads at 16 and 32 pixels.
 """
 import os
@@ -57,7 +58,7 @@ base = Image.fromarray(np.clip(dark, 0, 255).astype(np.uint8))
 base = base.resize((round(base.width * scale), round(base.height * scale)), Image.LANCZOS)
 
 
-def render(weight):
+def render(weight, shadow=True):
     ink = base
     if weight > 0:
         k = max(3, int(round(weight * SS)) | 1)
@@ -68,11 +69,12 @@ def render(weight):
     ink_full = ImageChops.multiply(ink_full, tile_mask)
 
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    sm = Image.new("L", (W, W), 0)
-    sm.paste(tile_mask.point(lambda v: int(v * 0.28)), (0, 10 * SS))
-    shadow = Image.new("RGBA", (W, W), (0, 0, 0, 255))
-    shadow.putalpha(sm.filter(ImageFilter.GaussianBlur(14 * SS)))
-    img = Image.alpha_composite(img, shadow)
+    if shadow:
+        sm = Image.new("L", (W, W), 0)
+        sm.paste(tile_mask.point(lambda v: int(v * 0.28)), (0, 10 * SS))
+        shade = Image.new("RGBA", (W, W), (0, 0, 0, 255))
+        shade.putalpha(sm.filter(ImageFilter.GaussianBlur(14 * SS)))
+        img = Image.alpha_composite(img, shade)
     paper = Image.new("RGBA", (W, W), PAPER + (255,))
     paper.putalpha(tile_mask)
     img = Image.alpha_composite(img, paper)
@@ -113,4 +115,12 @@ subprocess.run(["iconutil", "-c", "icns", iconset, "-o", f"{outdir}/icon.icns"],
 ico_sizes = [16, 24, 32, 48, 64, 256]
 imgs = [at(s) for s in ico_sizes]
 imgs[-1].save(f"{outdir}/icon.ico", sizes=[(s, s) for s in ico_sizes], append_images=imgs[:-1])
+# The web client's favicon (0141): the tile alone, without macOS's margin or the shadow, so it fills a browser's tab.
+# The tile is 824 of the 1024 canvas, so each size takes the weight of the desktop icon a size up.
+FAVICON = {16: 26, 32: 20, 48: 18}
+fav = []
+for size, w in FAVICON.items():
+    tile = render(w, shadow=False).crop((OFF // SS, OFF // SS, (OFF + TILE) // SS, (OFF + TILE) // SS))
+    fav.append(tile.resize((size, size), Image.LANCZOS))
+fav[-1].save(f"{outdir}/favicon.ico", sizes=[(s, s) for s in FAVICON], append_images=fav[:-1])
 print("ok", sorted(cache))

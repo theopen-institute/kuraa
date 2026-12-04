@@ -20,9 +20,16 @@ image scaled.
 `apps/tauri/icon/make-icon.py` makes every file in `src-tauri/icons` from the drawing (Python with
 Pillow and numpy, on a Mac); the line weight for each size is in its `WEIGHT`.
 
+## In a browser
+
+The web client's tab shows the same tile, as `apps/web/public/favicon.ico` (16, 32 and 48 pixels, each drawn for
+itself), made by `make-icon.py` with the desktop icons. It is the tile alone: no margin and no shadow, which in a tab
+would only make the drawing smaller. An iPhone or iPad that keeps the page on its home screen takes
+`apple-touch-icon.png`, the iOS app's icon (`apps/ios/icon/AppIcon-1024.png`) at 180 pixels, whose corners the system
+rounds. A server gives both to anyone, before signing in, as it gives the sign-in page's own files.
+
 ## Not done
 
-- The web client has no favicon; it could take the 32- and 64-pixel images.
 - Windows and Linux show the tile as macOS does, its margin included, rather than an icon drawn to
   their own grids.
 - No dark or tinted variant (macOS 26) is given; the system makes its own.

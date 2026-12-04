@@ -3,14 +3,12 @@
 // its routes are asked here, where the host has its type, and closed when the host stops. Its routes are under
 // /api/formats/<type>/<path>; what it reads and writes is only ever files of its own type in the workspace, never
 // through a link, and what it writes is committed as the host commits anything, in the file's space.
-import { chmod, lstat, readFile, rm, writeFile } from 'node:fs/promises';
-import { randomBytes } from './crypto.js';
-import { basename, dirname, join } from 'node:path';
+import { lstat, readFile } from 'node:fs/promises';
 import type { FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa/run-kit';
 import { shownTypeFor } from '@kuraa/kernel';
 import type { Host } from './host.js';
 import { HttpError } from './errors.js';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import { workspaceFile } from './writing.js';
 
 /** The media types a route's bytes may be served as (images, shown); anything else is a download. */
@@ -68,17 +66,8 @@ export class FormatServices {
       const abs = this.host.resolvePath(rel);
       const there = await lstat(abs).catch(() => null);
       if (there && !there.isFile()) throw new Error(`${rel} is not a plain file.`);
-      // Whole or not at all: written beside it, then put in its place.
-      const temp = join(dirname(abs), `.${basename(abs)}.${randomBytes(4).toString('hex')}.kuraa-saving`);
-      await writeFile(temp, bytes, { flag: 'wx' });
-      try {
-        // With the permissions the file had: git would commit a change of mode.
-        if (there) await chmod(temp, there.mode & 0o7777);
-        await renameOver(temp, abs);
-      } catch (e) {
-        await rm(temp, { force: true });
-        throw e;
-      }
+      // Whole or not at all, with the permissions the file had (git would commit a change of mode).
+      await writeAtomic(abs, Buffer.from(bytes));
       const coAuthors = o.by && o.by.email ? [{ name: o.by.name, email: o.by.email, color: '#888888' }] : [];
       const space = this.host.spaceOf(rel) ?? (this.host.peers ? await this.host.peers.spaceForNew(rel) : null);
       if (space) await this.host.commitIntoSpace(space, [rel], o.message, coAuthors);

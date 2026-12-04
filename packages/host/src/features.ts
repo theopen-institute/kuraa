@@ -16,7 +16,8 @@
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, readFile, rm, rmdir } from 'node:fs/promises';
+import { writeAtomic } from './files.js';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa/kernel';
@@ -285,9 +286,7 @@ export function featureStore(id: string, gitDir: () => Promise<string>): Feature
       const file = await fileOf(name);
       if (value === null) return void (await rm(file, { force: true }));
       await mkdir(dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-      await writeFile(tmp, JSON.stringify(value));
-      await rename(tmp, file);
+      await writeAtomic(file, JSON.stringify(value));
     },
   };
 }

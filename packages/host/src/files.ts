@@ -115,14 +115,18 @@ export async function readText(abs: string, path: string): Promise<string> {
 /**
  * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
  * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
- * as a commit has it (`executable`: a space's file brought in).
+ * as a commit has it (`executable`: a space's file brought in), or as `mode` says (0600: a key, readable by its owner
+ * alone, from the moment it is made). The one way the host writes a file whole (0338): its temporary name is one the
+ * watcher and the leftover sweep know (`.kuraa-tmp-`), it never follows a link (0037: renamed over it, not into
+ * where it points), and a busy file on Windows is waited for (renameOver).
  */
-export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean } = {}): Promise<void> {
+export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number } = {}): Promise<void> {
   const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
   try {
-    const fh = await open(tmp, 'wx');
+    const fh = await open(tmp, 'wx', o.mode ?? 0o666);
     try {
-      await keepMode(fh, abs, o.executable);
+      if (o.mode !== undefined) await fh.chmod(o.mode);
+      else await keepMode(fh, abs, o.executable);
       await fh.writeFile(text);
       await fh.sync();
     } finally {

@@ -4,13 +4,12 @@
 // workspace only once the person has said yes there (`voices/consent/`, by the workspace's first commit). What a
 // voice said is kept by the reader (read aloud's, since 0298), not here: each passage asked for is said.
 import { hashing } from './crypto.js';
-import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { RendererDownload, VoiceSource, VoiceSourceState, VoicesService } from '@kuraa/run-kit';
 import type { CredentialKeeper } from './credentials.js';
 import { plainAt } from './credentialed.js';
 import { HttpError } from './errors.js';
-import { writePrivate } from './keys.js';
+import { JsonStore } from './json-store.js';
 import { personFile } from './peers/person.js';
 import { downloadInfo, startDownload } from './render-downloads.js';
 
@@ -19,29 +18,38 @@ import { downloadInfo, startDownload } from './render-downloads.js';
  * computer beside their keys, by the workspace's first commit (the same in every copy of it).
  */
 export class Consents {
-  constructor(private readonly dir: string, private readonly workspace: () => Promise<string>) {}
+  /** Its file, its changes in turn (JsonStore, 0338): two sources allowed at once are both kept. */
+  private readonly store: JsonStore<{ sources: string[] }>;
+
+  constructor(private readonly dir: string, private readonly workspace: () => Promise<string>) {
+    this.store = new JsonStore(() => this.file(), {
+      private: true,
+      read: (t) => {
+        try {
+          const v = t ? (JSON.parse(t) as { sources?: unknown }) : null;
+          return { sources: Array.isArray(v?.sources) ? v.sources.filter((x): x is string => typeof x === 'string') : [] };
+        } catch {
+          return { sources: [] };
+        }
+      },
+    });
+  }
 
   private async file(): Promise<string> {
     return join(this.dir, 'consent', `${hashing('sha256').update(await this.workspace()).digest('hex').slice(0, 24)}.json`);
   }
 
   async given(): Promise<Set<string>> {
-    const t = await readFile(await this.file(), 'utf8').catch(() => null);
-    try {
-      const v = t ? (JSON.parse(t) as { sources?: unknown }) : null;
-      return new Set(Array.isArray(v?.sources) ? v.sources.filter((x): x is string => typeof x === 'string') : []);
-    } catch {
-      return new Set();
-    }
+    return new Set((await this.store.get()).sources);
   }
 
   async set(source: string, yes: boolean): Promise<void> {
-    const now = await this.given();
-    if (yes) now.add(source);
-    else now.delete(source);
-    const file = await this.file();
-    await mkdir(dirname(file), { recursive: true });
-    await writePrivate(file, JSON.stringify({ sources: [...now].sort() }));
+    await this.store.change(({ sources }) => {
+      const now = new Set(sources);
+      if (yes) now.add(source);
+      else now.delete(source);
+      return { sources: [...now].sort() };
+    });
   }
 }
 

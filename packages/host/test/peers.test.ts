@@ -604,6 +604,31 @@ describe('run outputs between devices (0058)', () => {
     expect(await file.text()).toContain('The tide was out.');
   });
 
+  it('keep a chunk run waiting for a device that runs code for this one while it is away, and send it once it is back (0368)', async () => {
+    const RUNS = { run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' as const }, features: SHARING };
+    const { a, b, dirA, dirB } = await pair(RUNS, { features: SHARING });
+    const adaKey = (await a.host.peers!.status()).device.key;
+    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
+    // Ada's device goes away.
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    await until(async () => !(await b.host.peers!.status()).devices.find((d) => d.key === adaKey)?.online, 15_000, 'Ada’s device offline');
+    // Bo runs a chunk: it waits on his device, shown as waiting for Ada's.
+    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\nshrimps\n\`\`\`\n`);
+    await connect(b, BO);
+    const res = await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'shrimps', chunk: { label: 'count', index: 0, codeHash: hashText('shrimps') }, by: BO }) });
+    expect(res.status).toBe(202);
+    const waiting = (await res.json()) as RunRecord;
+    expect(waiting).toMatchObject({ state: 'queued', waiting: true, device: expect.any(String), by: { name: 'Bo' } });
+    const pending = async () => ((await (await api(b, '/api/runs?path=notes.md')).json()) as { pending: RunRecord[] }).pending;
+    expect((await pending()).map((r) => r.id)).toContain(waiting.id);
+    // Ada's device back: the run is sent, run there under the same id, and shown on Bo's as done.
+    await start(dirA, RUNS);
+    await until(async () => (await runsOn(b)).some((r) => r.id === waiting.id && r.state === 'done'), 40_000, 'the run that waited done');
+    expect((await runsOn(b)).find((r) => r.id === waiting.id)!.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo shrimps') });
+    expect((await pending()).some((r) => r.id === waiting.id && r.waiting)).toBe(false);
+  });
+
   it('run a chunk on a device that runs code for the members, from one that runs none, only as the document has it (0368)', async () => {
     const { a, b, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING }, { features: SHARING });
     const adaKey = (await a.host.peers!.status()).device.key;

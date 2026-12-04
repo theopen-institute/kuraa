@@ -59,6 +59,8 @@ export interface WorkRun {
   chunk: { label: string | null; index: number; codeHash: string; partial?: boolean };
   /** The asking person's colour, to show beside the run. */
   color?: string;
+  /** The id the asker shows it under (a run that waited there): taken where it is a run id and new here. */
+  id?: string;
 }
 
 /** What asking came to: the run as it was queued there (a RunRecord), or why not. */
@@ -118,6 +120,7 @@ export function readWorkRun(v: unknown): WorkRun | null {
     code: x.code,
     chunk: { label: (c.label as string | null)?.slice(0, 256) ?? null, index: c.index as number, codeHash: c.codeHash, ...(c.partial === true ? { partial: true } : {}) },
     ...(typeof x.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.color) ? { color: x.color } : {}),
+    ...(typeof x.id === 'string' && /^[0-9a-z]{1,12}-[0-9a-f]{6}$/.test(x.id) ? { id: x.id } : {}),
   };
 }
 

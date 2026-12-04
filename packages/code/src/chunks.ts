@@ -51,7 +51,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
       const where = pending.device;
       const tick = () => {
         const secs = Math.round((Date.now() - Date.parse(pending.queuedAt)) / 1000);
-        status.textContent = pending.state === 'queued' ? (where ? S.run.queuedOn(where) : S.run.queued) : where ? S.run.runningOn(where, secs) : S.run.running(secs);
+        status.textContent = pending.state === 'queued' ? (where ? (pending.waiting ? S.run.waitingFor(where) : S.run.queuedOn(where)) : S.run.queued) : where ? S.run.runningOn(where, secs) : S.run.running(secs);
       };
       tick();
       if (pending.state === 'running') ticker = setInterval(tick, 1000);
@@ -69,7 +69,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
       actions.replaceChildren(
         ...(status ? [status] : []),
         ...(first?.chunks.length ? [button(first.label, first.title, () => chunk.runFirst(first.chunks), 'rebuild')] : []),
-        button(S.run.run, (runsOn ? S.run.runOn(runsOn) + ' ' : '') + S.run.runTitle(keyLabel(CODE_RUN_KEYS.chunk), keyLabel(CODE_RUN_KEYS.line)), () => chunk.run(), 'run'),
+        button(S.run.run, (runsOn ? (runsOn.online ? S.run.runOn(runsOn.device) : S.run.waitsFor(runsOn.device)) + ' ' : '') + S.run.runTitle(keyLabel(CODE_RUN_KEYS.chunk), keyLabel(CODE_RUN_KEYS.line)), () => chunk.run(), 'run'),
       );
     }
 

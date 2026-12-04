@@ -242,6 +242,12 @@ function addStep(history: RunStep[], step: RunStep, partial: boolean): void {
   if (history.length > MAX_STEPS) history.splice(0, history.length - MAX_STEPS);
 }
 
+/** A run's id, as this host makes them: its time, then six random hex digits. */
+export const RUN_ID = /^[0-9a-z]{1,12}-[0-9a-f]{6}$/;
+
+/** A new run's id. */
+export const newRunId = (): string => `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
+
 export class Runner {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Job[]>();
@@ -959,9 +965,11 @@ export class Runner {
   }
 
   /** Queue code from a chunk of the document at `path`. */
-  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser }): RunRecord {
+  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser; id?: string }): RunRecord {
+    // An id the asking device gave it (0368: a run that waited there, shown under it), where none here has it.
+    const given = req.id && RUN_ID.test(req.id) && !this.pending(path).some((r) => r.id === req.id) ? req.id : null;
     const record: RunRecord = {
-      id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+      id: given ?? newRunId(),
       path, chunk: req.chunk, engine: req.engine.id, state: 'queued', outputs: [],
       by: { name: req.by.name, color: req.by.color },
       queuedAt: new Date().toISOString(), finishedAt: null, ms: null,

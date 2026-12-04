@@ -48,6 +48,9 @@ export const S = {
     runningOn: (device: string, secs: number) => `Running on ${device}… ${secs > 0 ? `${secs} s` : ''}`,
     /** Where a chunk run from here goes, where this device does not run it (0368). */
     runOn: (device: string) => `Runs on ${device}, which runs code for this device.`,
+    /** Where a chunk run from here will go once that device is online (0368): it waits here till then. */
+    waitsFor: (device: string) => `Runs on ${device} once it is online: it runs code for this device. Waits a day at most.`,
+    waitingFor: (device: string) => `Waiting for ${device}…`,
     codeChanged: 'code changed since',
     codeChangedTitle: 'The chunk has been edited since this output was produced',
     clear: 'Clear this output',

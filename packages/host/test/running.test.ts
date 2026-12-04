@@ -150,6 +150,16 @@ describe('a session', () => {
     expect(t.opened).toHaveLength(0);
   });
 
+  it('takes the id the device that asked gave it, where it is a run id and new here (0368)', async () => {
+    const t = setup({ reply: () => new Promise(() => undefined) });
+    const by = { name: 'Bo', email: '', color: '#33d' };
+    const ask = (id: string) => t.runner.run('doc.Rmd', { engine: t.engine, code: 'x', header: 'fake', chunk: { label: null, index: 0, codeHash: 'x' }, by, id }).id;
+    expect(ask('m1-abcdef')).toBe('m1-abcdef');
+    // Taken already, or not an id: one of its own.
+    expect(ask('m1-abcdef')).not.toBe('m1-abcdef');
+    expect(ask('../../etc')).toMatch(/^[0-9a-z]+-[0-9a-f]{6}$/);
+  });
+
   it('is started afresh when what it may not see has changed since it opened, the run saying so (0136)', async () => {
     let hidden = ['private/pay.csv'];
     const t = setup({ hidden: async () => hidden });

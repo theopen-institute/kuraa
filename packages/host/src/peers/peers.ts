@@ -38,6 +38,8 @@ import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import { offersHere } from '../offers.js';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
+import { WaitingRuns } from './waiting.js';
+import { join } from 'node:path';
 import type { RunRecord } from '@kuraa/session/server';
 import type { Publications } from '@kuraa/feature-kit/client';
 
@@ -417,6 +419,8 @@ export class Peers {
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
       this.syncData(link);
+      // Runs waiting for a device (0368): sent, where this one would run them.
+      void this.waitingRuns?.tryAll();
     },
     closed: (link) => {
       this.rooms.disconnected(link);
@@ -452,6 +456,8 @@ export class Peers {
     room: (link, m) => this.rooms.message(link, m),
     work: (link, m) => this.work.received(link, m),
     workStream: (link, ask, stream) => this.work.receivedStream(link, ask, stream),
+    // A device said what it offers (a hello said again once its offers are made): runs waiting for one, sent (step 5).
+    offers: () => void this.waitingRuns?.tryAll(),
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
   };
 
@@ -586,8 +592,9 @@ export class Peers {
     return { why };
   }
 
-  /** Stop what runs for a document on the devices this one asked to run it (0368). */
+  /** Stop what runs for a document on the devices this one asked to run it (0368), and what waits for one. */
   stopElsewhere(path: string): void {
+    void this.waitingRuns?.drop(path);
     this.work.stopAsked(path, (key) => {
       const l = this.node.links.get(key);
       return l?.accepted && !l.closed ? l : undefined;
@@ -595,6 +602,9 @@ export class Peers {
   }
 
   private offersTimer: NodeJS.Timeout | undefined;
+  private waitingTimer: NodeJS.Timeout | undefined;
+  /** Runs waiting for a device that is offline (0368, step 5). */
+  waitingRuns: WaitingRuns | null = null;
   private stopOffers: (() => void) | undefined;
 
   /** What this device offers to do (0368), made from what its host can do now, said in its hello where it changed. */
@@ -794,6 +804,15 @@ export class Peers {
     this.stopOffers = this.host.runner?.onAvailability(() => void this.sayOffers());
     this.offersTimer = setInterval(() => void this.sayOffers(), 5 * 60_000);
     this.offersTimer.unref();
+    // Runs waiting for a device that is offline (0368, step 5): tried as devices come, and each minute (their day up).
+    this.waitingRuns = new WaitingRuns(join(this.stateDir, 'waiting-runs.json'), {
+      send: (run) => this.runElsewhere(run),
+      tell: (path, record) => this.host.broadcastPath(path, { type: 'run', run: record }),
+      log: (m) => this.host.log(m),
+    });
+    void this.waitingRuns.tryAll();
+    this.waitingTimer = setInterval(() => void this.waitingRuns?.tryAll(), 60_000);
+    this.waitingTimer.unref();
     const identity = this.node.identity;
     this.data = new DeviceData({
       git: this.host.git,
@@ -1943,6 +1962,7 @@ export class Peers {
     clearTimeout(this.announceTimer);
     clearInterval(this.holdingTimer);
     clearInterval(this.offersTimer);
+    clearInterval(this.waitingTimer);
     this.stopOffers?.();
     for (const t of this.catchingUp.values()) clearTimeout(t);
     for (const t of this.retries.values()) clearTimeout(t);

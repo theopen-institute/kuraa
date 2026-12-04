@@ -129,26 +129,29 @@ export class ChunkRunner {
   }
 
   /**
-   * The device a chunk of `engine` is sent to (0368): the first online one that would run it for this one, where this
-   * device does not run it itself. Null: run here, or by none now.
+   * The device a chunk of `engine` is sent to (0368), where this device does not run it itself: the first online one
+   * that would run it for this one; else the first that would once online (the run waits for it). Null: run here, or
+   * by none.
    */
-  runsOn(engine: string): string | null {
+  runsOn(engine: string): { device: string; online: boolean } | null {
     if (this.runsHere(engine)) return null;
     const e = engine.toLowerCase();
-    return this.info.runsFor?.find((d) => d.online && d.engines.some((x) => x.handles.includes(e)))?.device ?? null;
+    const them = this.info.runsFor?.filter((d) => d.engines.some((x) => x.handles.includes(e))) ?? [];
+    const d = them.find((x) => x.online) ?? them[0];
+    return d ? { device: d.device, online: d.online } : null;
   }
 
   /**
    * Why code cannot run now, though an engine would run it: where it runs here is not available (Podman missing or
-   * stopped), in the environment's own words, and no other device that would run it is online; with which device
-   * could (0368). Null if it can.
+   * stopped), in the environment's own words, and no other device would run it for this one, online or once online
+   * (0368: a run waits for one that is not); with which device could. Null if it can.
    */
   get unavailable(): string | null {
     const env = this.info.environment;
     if (env?.available) return null;
-    if (this.info.runsFor?.some((d) => d.online)) return null;
-    if (!env && !this.info.runsFor?.length) return null;
-    return [env?.message || S.code.cannotRun, this.info.elsewhere].filter(Boolean).join(' ');
+    if (this.info.runsFor?.length) return null;
+    if (!env) return null;
+    return [env.message || S.code.cannotRun, this.info.elsewhere].filter(Boolean).join(' ');
   }
 
   /** The id of the engine that runs chunks of `engine` (a chunk's engine, e.g. `r`): this device's, or another's (0368). */

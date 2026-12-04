@@ -167,7 +167,7 @@ describe('chunks another device runs for this one (0368)', () => {
     expect(r.canRun('r')).toBe(true);
     expect(r.canRun('python')).toBe(false);
     expect(r.unavailable).toBeNull();
-    expect(r.runsOn('r')).toBe('Mac mini');
+    expect(r.runsOn('r')).toEqual({ device: 'Mac mini', online: true });
     expect(r.engineLabel).toBe('R');
     expect(r.chunkState(c.pos)?.chunk.engine).toBe('r');
   });
@@ -175,17 +175,23 @@ describe('chunks another device runs for this one (0368)', () => {
   it('are run here where this device runs them now, else sent', () => {
     const runsFor = [{ device: 'Mac mini', online: true, engines: [R] }];
     expect(runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(true), runsFor }).runsOn('r')).toBeNull();
-    expect(runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(false), runsFor }).runsOn('r')).toBe('Mac mini');
+    expect(runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(false), runsFor }).runsOn('r')).toEqual({ device: 'Mac mini', online: true });
   });
 
-  it('cannot be run while every device that runs them is away, saying which could', () => {
+  it('wait for a device that runs them while every one is away (step 5)', () => {
     const away = runner({ ...phone, runsFor: [{ device: 'Mac mini', online: false, engines: [R] }], elsewhere: 'Mac mini can run R; it was last online 3 hours ago.' });
     expect(away.canRun('r')).toBe(true);
-    expect(away.runsOn('r')).toBeNull();
-    expect(away.unavailable).toBe('Code cannot run here now. Mac mini can run R; it was last online 3 hours ago.');
+    expect(away.runsOn('r')).toEqual({ device: 'Mac mini', online: false });
+    expect(away.unavailable).toBeNull();
     // None at all: nothing to run, nothing to say.
     expect(runner(phone).canRun('r')).toBe(false);
     expect(runner(phone).unavailable).toBeNull();
+  });
+
+  it('cannot be run where code cannot run here and no device would run them, saying which could', () => {
+    const stopped = runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(false), elsewhere: 'Mac mini can run R, and is online.' });
+    expect(stopped.unavailable).toBe('Podman is not running. Mac mini can run R, and is online.');
+    expect(stopped.runsOn('r')).toBeNull();
   });
 
   it('are this device’s to stop once it asked for them, though they run on another', async () => {

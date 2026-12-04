@@ -186,6 +186,8 @@ export interface NodeEvents {
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
   /** Work asked of this device, its answer, or a stop (0368, work.ts). */
   work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  /** A device of this workspace said what it offers to do (0368), in a hello. */
+  offers?(link: PeerLink): void;
   /** Work whose result is a file, asked over a stream (0368: a render). */
   workStream?(link: PeerLink, ask: Record<string, unknown>, stream: Duplex): void;
   /** A component's device data as it happens on the device (deviceData.ts, 0319). */
@@ -291,12 +293,22 @@ export class PeerNode {
 
   /** What this device offers to do (0368), as its hello says: set by its host's peers (sayOffers). */
   private offered: Offer[] = [];
+  /** What each link's device was last told this one offers, in a hello. */
+  private readonly offersSent = new WeakMap<PeerLink, unknown>();
+
+  /** A hello for a link's device, sent, noting what it said this device offers. */
+  private sendHello(link: PeerLink): Promise<void> {
+    return this.helloFor(link).then((h) => {
+      this.offersSent.set(link, (h as { offers?: unknown }).offers);
+      link.send(h);
+    });
+  }
 
   /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */
   sayOffers(offers: Offer[]): void {
     if (sameOffers(this.offered, offers)) return;
     this.offered = offers;
-    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.helloFor(l).then((h) => l.send(h), (e: Error) => this.logUnlessClosing(e));
+    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /**
@@ -1010,7 +1022,7 @@ export class PeerNode {
     });
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
-    link.said = this.helloFor(link).then((h) => link.send(h), (e: Error) => this.o.log(`peers: ${e.message}`));
+    link.said = this.sendHello(link).catch((e: Error) => this.o.log(`peers: ${e.message}`));
   }
 
   /**
@@ -1148,7 +1160,11 @@ export class PeerNode {
     if (inWorkspace) heardRelease(h.version);
     // What it offers to do (0368), kept to say who could do what this device cannot, while it is away. Only where it
     // says (a hello to a device it is paired with).
-    if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) this.hintsStore.noteOffers(link.key, h.offers);
+    if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) {
+      this.hintsStore.noteOffers(link.key, h.offers);
+      // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
+      setTimeout(() => this.events.offers?.(link), 0);
+    }
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device
@@ -1299,6 +1315,11 @@ export class PeerNode {
     this.events.accepted?.(link);
     this.reaching.tellPresence();
     this.sayAlso(link);
+    // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
+    void link.said.then(() => {
+      const sent = this.offersSent.get(link);
+      if (!link.closed && sent !== undefined && !sameOffers(readOffers(sent), this.offered)) return this.sendHello(link);
+    }).catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /** Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the link no longer carries (0050). */

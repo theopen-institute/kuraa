@@ -9,7 +9,7 @@
 > [0263](0263-devices-sync-with-a-phone.md) and [0322](0322-a-chunks-run-controls-the-code-components.md). Beside
 > the first mobile thread's record (what the platform offers a device's own page, not yet merged).
 
-**Status: accepted; steps 1–4 built.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
+**Status: accepted; steps 1–5 built; step 6 is later decisions of their own.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
 this. It looks good."* So: work by name (C); servers, and a person's own computers for that person's other devices,
 each as its operator turns it on; renders without code on for one's own devices by default; offers said and shown
 first.
@@ -380,3 +380,33 @@ offers first.
 - Tests: `work.test.ts` (the request read bounded, the answer read in any pieces, refused or lost, plain renders for
   its own person and code only where it runs code), and `peers.test.ts` (Bo's device, which renders nothing, gets
   Ada's formats and a render from it, kept as its own).
+
+## Step 5, as built (waiting for a device that is offline)
+
+- **A run waits** where no device that would run it for this one is online, but one would once online. It waits on
+  the asking device, kept on disk (`peers/waiting.ts`, `waiting-runs.json`, two hundred at most). The page shows it
+  as queued on that device and waiting (*"Waiting for Mac mini…"*; the run record's `waiting`, feature 4.3), with
+  Stop, which drops it. A chunk's Run says so beforehand: *"Runs on Mac mini once it is online: it runs code for this
+  device. Waits a day at most."* The waiting runs are tried again whenever a device is let in or says what it
+  offers, and every minute. A run taken goes to that device. A run refused there fails, saying why. A run that has
+  waited a day is dropped, saying so.
+- **One run throughout:** the asker gives the run its id, and the doer runs it under that id where it is a run id
+  and new there. The run waiting, then queued and running on the doer, then done, is one run to the page, which
+  stops it from here as its own.
+- **Where no device has ever offered to run it for this one:** *"No device in this workspace runs R chunks for this
+  one. A server or a computer with Podman can, once whoever runs it turns that on."* Where one runs it only for
+  others, step 1's words say who could.
+- **A render made for another device is kept for an hour** on the device that made it, by the document's content,
+  the format and the comments asked. An asker that went away and asks again on its return is given it from that
+  version without a second render, provided the doer's kept output is still that file.
+- **Found on the way:** a device restarting could say its offers late. Its first hello was made before they were,
+  and the hello it says again when they change reached only the devices already let in. A link let in after that
+  never heard them, so a run waiting for that device was never sent. Each link now notes the offers its hello
+  said, and hears them again once let in where they have changed since (`node.ts`).
+- **Not done:** renders do not wait for a device that is offline. Where none is online, the render fails, saying
+  who could and since when, and asking again once that device is back makes it there (and within the hour, gives it
+  without a second render).
+- Tests: `waiting.test.ts` (kept on disk, waits on, taken, refused, its day up, stopped), `running.test.ts` (the
+  doer takes the asker's id only where it is one and new), the client's `runs.test.ts` (Run waits for a device
+  offline), and `peers.test.ts` (Ada's device goes away; Bo's run waits on his, and is run on Ada's under the same id
+  once it is back).

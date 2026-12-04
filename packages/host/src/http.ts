@@ -339,7 +339,7 @@ const runRoutes: Route[] = [
       return;
     }
     // Not here: a device of the workspace that offers to run it, asked (0368). Its run comes back as that device's.
-    const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color });
+    const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
     if ('record' in there) {
       send(res, 202, there.record);
       return;

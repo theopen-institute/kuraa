@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { findExecutable } from '../src/index.js';
+import { findExecutable } from '../src/node.js';
 
 describe.skipIf(process.platform === 'win32')('findExecutable', () => {
   let dir: string;

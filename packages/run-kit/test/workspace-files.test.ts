@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from '../src/index.js';
+import { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from '../src/node.js';
 
 const dirs: string[] = [];
 afterEach(() => {

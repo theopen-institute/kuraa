@@ -32,9 +32,9 @@
 //
 // A component module exports a RunComponent, with engines, environments, tools,
 // or several: `export default defineRunComponent({ name, engines, environments })`. The host
-// refuses a component whose apiVersion differs from RUN_API_VERSION.
-import { basename, delimiter, join, posix, win32 } from 'node:path';
-import which from 'which';
+// refuses a component whose apiVersion differs from RUN_API_VERSION, or whose version of a
+// kind it brings differs from that kind's (RUN_KINDS, 0326). What runs on Node alone (finding
+// a program, the workspace's files) is `@kuraa/run-kit/node`'s.
 import type { Readable, Writable } from 'node:stream';
 import type { Acknowledgment } from '@kuraa/kernel';
 
@@ -143,28 +143,55 @@ export function checkMadeFrom(v: unknown): MadeFrom | null {
   return { commit: m.commit as string | null, spaces, uncommitted, ...(more ? { more } : {}) };
 }
 
-export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
-export { emptiedDir, emptyDir } from './scratch.js';
 export { APT_UPDATE } from './apt.js';
 
 /**
- * The run contract's major version: bumped whenever it changes incompatibly, and a component written for another is
- * refused. 3 since 0298: what a component asks the person for (a key, a pairing, a token) is declared one way by every
- * kind (`CredentialDeclaration`), the core keeping it, sharing it and showing it in Settings; a reference source's,
- * device's and voice's own `connect`, `pair`, `pairing`, `reach` and `travels` go. 2 since 0242: a device draws a
- * document's comments and writes where it came from into what it is sent. Members marked `@since 1.n` or `2.n` were
- * added before 3 and are all there.
+ * The run contract's major version: of its base (0326: the component's shape, ids, credentials declared,
+ * acknowledgments, the helpers), bumped whenever the base changes incompatibly; a component written for another is
+ * refused. Each kind of component has a version of its own besides (RUN_KINDS), so that a change to one refuses only
+ * the components that bring it. 4 since 0326: the kinds' versions, the Node-only helpers in `@kuraa/run-kit/node`, the
+ * Pandoc Lua filters engine-r's. 3 since 0298: what a component asks the person for is declared one way by every kind
+ * (`CredentialDeclaration`). 2 since 0242: a device draws a document's comments. Members marked `@since 1.n` to `3.n`
+ * were added before 4 and are all there, in the base and in every kind's 1.0.
  */
-export const RUN_API_VERSION = 3;
+export const RUN_API_VERSION = 4;
 /**
- * The run contract's minor version (0196; RUN_API_VERSION is its major): bumped by what is added, each addition
- * marked `@since 3.n`. A component written for 3.n (`defineRunComponent` stamps the kit's) is refused by a host whose
- * minor is older. What was 2.1 to 2.3 is in 3.0: a device's pages and its marks where they lie (0251, 0252), voices
- * (0254), WebAssembly run elsewhere and a renderer's `webAssembly` (0300). 3.0 has `acknowledges` too. 3.1 (0319): a
- run's record (`RunRecord`, from the session's model) and the core's `runs` service, for the component that shares runs
- between devices.
+ * The base's minor version (0196; RUN_API_VERSION is its major): bumped by what is added to the base, each addition
+ * marked `@since 4.n`. A component written for 4.n (`defineRunComponent` stamps the kit's) is refused by a host whose
+ * minor is older.
  */
-export const RUN_API_MINOR = 1;
+export const RUN_API_MINOR = 0;
+
+/**
+ * The kinds of run component, each with its own `major.minor` (0326): what a component brings is checked against
+ * these, and only that. The major is bumped by a change that breaks components of the kind, the minor by what is added
+ * (marked `@since run.<kind> 1.n`). `code`: engines, environments, tools and renderers, which meet through processes,
+ * policies and packages, and runs (`RunRecord`, the `runs` service).
+ */
+export const RUN_KINDS = {
+  code: { major: 1, minor: 0 },
+  syncs: { major: 1, minor: 0 },
+  references: { major: 1, minor: 0 },
+  devices: { major: 1, minor: 0 },
+  voices: { major: 1, minor: 0 },
+  formats: { major: 1, minor: 0 },
+} as const;
+
+/** A kind of run component (RUN_KINDS). */
+export type RunKind = keyof typeof RUN_KINDS;
+
+/** Which kind each of a component's lists is (RunComponent's `engines` … `voices`). */
+export const RUN_KIND_OF = {
+  engines: 'code',
+  environments: 'code',
+  tools: 'code',
+  renderers: 'code',
+  syncs: 'syncs',
+  references: 'references',
+  devices: 'devices',
+  voices: 'voices',
+  formats: 'formats',
+} as const satisfies Record<string, RunKind>;
 
 /**
  * The id of a tool, a sync, a renderer, a reference source, a device or a voice source: it names folders, files and
@@ -519,61 +546,6 @@ export type ToolUse =
  */
 export type RenderLinks = { [href: string]: { to: string | null; text: string | null } };
 
-/** A string as Lua writes one: in double quotes, its backslashes, quotes and control characters escaped. */
-function luaString(s: string): string {
-  return `"${s.replace(/[\\"]/g, (c) => `\\${c}`).replace(/[\u0000-\u001f\u007f]/g, (c) => `\\${c.charCodeAt(0)}`)}"`;
-}
-
-/**
- * Links a host resolved (RenderLinks), as a pandoc Lua filter that does what pandoc.wasm's render does with them
- * (0182): for renderers whose pandoc runs elsewhere (R Markdown, through rmarkdown). A link whose address is one of
- * them goes where it says, or is its words alone; one whose words are its address reads as the text given; an
- * autolink pandoc read as raw HTML (`<doc:…>`, a scheme it does not know) as the link it is.
- */
-export function linksLuaFilter(links: RenderLinks): string {
-  const entries = Object.entries(links).map(([href, l]) => `  [${luaString(href)}] = { to = ${l.to === null ? 'nil' : luaString(l.to)}, text = ${l.text === null ? 'nil' : luaString(l.text)} },`);
-  return `-- Links resolved by Kuraa for this render (0182).
-local links = {
-${entries.join('\n')}
-}
-
-local function words(text)
-  local out = {}
-  for w in text:gmatch('%S+') do
-    if #out > 0 then out[#out + 1] = pandoc.Space() end
-    out[#out + 1] = pandoc.Str(w)
-  end
-  return out
-end
-
-local function resolved(target, content)
-  local to = links[target]
-  if not to then return nil end
-  if to.text and pandoc.utils.stringify(content) == target then content = words(to.text) end
-  if not to.to then return content end
-  return pandoc.Link(content, to.to)
-end
-
-function Link(el)
-  if not links[el.target] then return nil end
-  local out = resolved(el.target, el.content)
-  if out and out.t == 'Link' then
-    el.content = out.content
-    el.target = out.target
-    return el
-  end
-  return out
-end
-
-function RawInline(el)
-  if el.format ~= 'html' then return nil end
-  local href = el.text:match('^<([^<>%s]+)>$')
-  if not href or not links[href] then return nil end
-  return resolved(href, { pandoc.Str(href) })
-end
-`;
-}
-
 /**
  * A block's drawing, for a render (0196, step 12): the block's language (its first class, lowercase) and its text, as
  * renderDrawingText has it, and the drawing, an SVG file in the render's scratch (relative to it: `drawings/….svg`).
@@ -586,32 +558,6 @@ export interface RenderDrawing {
 
 /** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end. */
 export const renderDrawingText = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
-
-/**
- * Drawings (RenderDrawing), as a pandoc Lua filter that does what pandoc.wasm's render does with them: for renderers
- * whose pandoc runs elsewhere (R Markdown, through rmarkdown). The render's scratch, where the drawings are, is the
- * environment's `KURAA_SCRATCH` as that pandoc sees it (its working folder, without it). A code block of a language
- * and text given is the drawing, as an image in a paragraph of its own.
- */
-export function drawingsLuaFilter(drawings: RenderDrawing[]): string {
-  const entries = drawings.map((d) => `  [${luaString(`${d.language}\n${d.text}`)}] = ${luaString(d.file)},`);
-  return `-- Blocks drawn by block renderers, kept by Kuraa for this render (0196, step 12).
-local drawings = {
-${entries.join('\n')}
-}
-local scratch = os.getenv('KURAA_SCRATCH')
-
-function CodeBlock(el)
-  local language = el.classes[1]
-  if not language then return nil end
-  local text = el.text:gsub('\\r\\n?', '\\n'):gsub('%s+$', '')
-  local file = drawings[language:lower() .. '\\n' .. text]
-  if not file then return nil end
-  if scratch and scratch ~= '' then file = scratch:gsub('/$', '') .. '/' .. file end
-  return pandoc.Para({ pandoc.Image({}, file, '', { class = 'kuraa-drawing' }) })
-end
-`;
-}
 
 export interface RenderRequest {
   /**
@@ -2179,6 +2125,8 @@ export interface RunComponent {
   apiVersion: number;
   /** The minor version of the contract it was written for (0196); stamped by defineRunComponent. Absent, 0. */
   apiMinor?: number;
+  /** The version of each kind of the contract it was written for (0326: RUN_KINDS), as `major.minor`; stamped by defineRunComponent. */
+  kinds?: { [kind in RunKind]?: string };
   name: string;
   /** Languages. */
   engines?: Engine[];
@@ -2205,54 +2153,15 @@ export interface RunComponent {
   acknowledges?: Acknowledgment[];
 }
 
-export function defineRunComponent(component: Omit<RunComponent, 'apiVersion' | 'apiMinor'>): RunComponent {
-  return { apiVersion: RUN_API_VERSION, apiMinor: RUN_API_MINOR, ...component };
+/** The kit's version of every kind, as defineRunComponent stamps them. */
+const KIND_STAMPS = Object.fromEntries(Object.entries(RUN_KINDS).map(([k, v]) => [k, `${v.major}.${v.minor}`])) as { [kind in RunKind]: string };
+
+export function defineRunComponent(component: Omit<RunComponent, 'apiVersion' | 'apiMinor' | 'kinds'>): RunComponent {
+  return { apiVersion: RUN_API_VERSION, apiMinor: RUN_API_MINOR, kinds: { ...KIND_STAMPS }, ...component };
 }
 
 // ---------------------------------------------------------------------------
 // Helpers for components
-
-/**
- * A program on PATH or in one of `dirs` (apps started from the macOS Dock get a short PATH), found as `which`
- * finds one: a file that may be run (on Windows, with one of PATHEXT's extensions); a path is taken if it is one.
- * Only in the folders listed: on Windows `which` looks in the current folder first, as cmd.exe does, which is
- * not where a program was asked for.
- */
-export function findExecutable(name: string, dirs: string[] = []): string | null {
-  const listed = [...(process.env.PATH ?? '').split(delimiter), ...dirs, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].filter(Boolean);
-  const found = which.sync(name, { path: listed.join(delimiter), all: true, nothrow: true }) ?? [];
-  return found.find((f) => /[\\/]/.test(name) || listed.some((d) => join(d, basename(f)) === f)) ?? null;
-}
-
-/**
- * A PathView over fixed folders inside, mapping host folders (and mounts) onto
- * them. The longest folder that holds a path wins (scratch may lie inside the
- * workspace on the host), and a path that climbs out of every folder with `..`
- * is refused: a process names paths for the host to read. Host paths follow the
- * host's rules (`hostPaths`; on Windows C:\… with backslashes), paths inside
- * are POSIX.
- */
-export function mappedView(host: { workspace: string; scratch: string; files: string }, inside: { workspace: string; scratch: string; files: string }, mounts: Mount[] = [], hostPaths: typeof posix = process.platform === 'win32' ? win32 : posix): PathView {
-  const rules = [hostPaths, posix] as const;
-  const pairs = [
-    ...mounts.map((m) => [hostPaths.normalize(m.host), m.inside] as const),
-    ...(['workspace', 'scratch', 'files'] as const).map((k) => [hostPaths.normalize(host[k]), inside[k]] as const),
-  ];
-  const swap = (p: string, from: 0 | 1) => {
-    const { sep } = rules[from];
-    const clean = rules[from].normalize(p);
-    let best: readonly [string, string] | null = null;
-    for (const pair of pairs) {
-      const a = pair[from];
-      const within = clean === a || clean.startsWith(a.endsWith(sep) ? a : `${a}${sep}`);
-      if (within && (!best || a.length > best[from].length)) best = pair;
-    }
-    if (!best) throw new Error(`Not in a shared folder: ${p}`);
-    // The rest of the path, with the other side's separators.
-    return best[from === 0 ? 1 : 0] + clean.slice(best[from].length).split(sep).join(rules[from === 0 ? 1 : 0].sep);
-  };
-  return { ...inside, inside: (p) => swap(p, 0), outside: (p) => swap(p, 1) };
-}
 
 /** A size as policies give them ('2g', '512m', '100k', or bytes), in bytes; null if it is not one. */
 export function parseSize(size: string): number | null {

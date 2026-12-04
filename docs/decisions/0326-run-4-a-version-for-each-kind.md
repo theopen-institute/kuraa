@@ -1,0 +1,65 @@
+# 0326 · Run 4.0: a version for each kind, the Node-only helpers apart, the Lua filters engine-r's
+
+> Follows the second review of the core (3 December 2026, kept outside the repository): the last row of its section 3
+> ([0325](0325-what-the-core-still-read-as-markdown-or-git.md)) and its section 4's run-kit rows, which it says to
+> bundle into the next major ([0245](0245-new-majors-of-the-contracts.md)). Changes [0196](0196-components-from-elsewhere.md)
+> §3 (one `major.minor` per contract) for the run contract.
+
+**Status: step 1 built.** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
+
+## Why
+
+- **One version for nine kinds.** The run contract versions engines, environments, tools, renderers, syncs, reference
+  sources, devices, voices and format services as one. 0245 refused every engine, environment, tool and sync in the
+  world for a change to devices. A component should be refused only for a change to what it is.
+- **The main entry is Node's.** `findExecutable` (with `which`), `mappedView`, the workspace's file reading and writing
+  and the scratch folders import `node:path`, `node:fs` and `which`, so whatever imports the contract's types imports
+  them too.
+- **The Pandoc Lua filters** (`linksLuaFilter`, `drawingsLuaFilter`) write Lua for one renderer's pandoc, engine-r's
+  (R Markdown through rmarkdown). They are not contract; they were released in 3.0, so they go only with a major.
+
+## Step 1: run 4.0 (built)
+
+### The base, and a version for each kind
+
+The run contract is now a base and six kinds, each with its own `major.minor`:
+
+| Contract | What it covers | Version |
+|---|---|---|
+| `run` (the base) | the component's shape (`RunComponent`, `defineRunComponent`), ids, credentials declared, acknowledgments, the helpers | 4.0 |
+| `run.code` | engines, environments, tools and renderers, which meet through processes, policies and packages; runs (`RunRecord`, the `runs` service) | 1.0 |
+| `run.syncs` | syncs | 1.0 |
+| `run.references` | reference sources | 1.0 |
+| `run.devices` | devices | 1.0 |
+| `run.voices` | voices | 1.0 |
+| `run.formats` | format services | 1.0 |
+
+`defineRunComponent` stamps the base's version (`apiVersion`, `apiMinor`) and every kind's (`kinds`, as run-kit has
+them: `RUN_KINDS`). The host takes a component whose base major is its own and whose base minor is no newer, and then
+checks **only the kinds it brings**: each one's stamped major must be the host's, its minor no newer. A change that
+breaks devices bumps `run.devices`' major alone; an engine built before it still loads. A package's manifest names them
+the same way: `"contracts": { "run": "4.0", "run.devices": "1.0" }`.
+
+What is added from now on is marked with its kind's version (`@since run.devices 1.1`), or the base's for the base
+(`@since 4.1`). The `@since 1.n` to `3.n` marks stay as history: every one of them is in 4.0 and in each kind's 1.0.
+
+### What moves
+
+- **`@kuraa/run-kit/node`**: `findExecutable`, `mappedView`, `readWorkspaceFile`, `readWorkspaceFileSync`,
+  `writeWorkspaceFile`, `emptyDir` and `emptiedDir`. The main entry imports no Node module (only Node's types, for a
+  process's streams and bytes).
+- **The Lua filters** are engine-r's (`packages/engine-r/src/lua-filters.ts`). `RenderLinks` and `RenderDrawing`, what
+  a render request gives any renderer, stay in `run.code`.
+
+### What a component written for 3.x meets
+
+It is refused, as 0245's were: *"was written for version 3 of the run component API; this host speaks version 4.0"*.
+None is known outside this repository; each of Kuraa's own is built with `defineRunComponent` and declares 4.0 and every
+kind's 1.0 with no change of its own.
+
+## Later steps (each its own merge, none a major)
+
+- **Each kind in its own module** (`@kuraa/run-kit/devices` and so on), its version beside it; the main entry still
+  gives everything.
+- **One home for the shapes copied by hand** between the kits (`SentComment`, `commentMarks`, `PackageResult`,
+  `drawingText`), where it changes nothing a component sees.

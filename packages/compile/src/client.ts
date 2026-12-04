@@ -60,3 +60,6 @@ export const compileClient = defineClientFeature({
     return null;
   },
 });
+
+// Its manifest's client module (0333): the feature's client half.
+export default compileClient;

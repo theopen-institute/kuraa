@@ -26,3 +26,6 @@ export const publishClient = defineClientFeature({
 });
 
 export const clients = { publish: publishClient };
+
+// Its manifest's client module (0333): the feature's client half.
+export default publishClient;

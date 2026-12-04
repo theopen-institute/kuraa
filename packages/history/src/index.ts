@@ -10,3 +10,6 @@ export const historyFeature = defineFeature({
   description: 'The open document’s versions, its saves grouped into editing sessions, and versions saved by name.',
   onByDefault: true,
 });
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default historyFeature;

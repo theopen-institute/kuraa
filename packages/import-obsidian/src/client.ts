@@ -8,3 +8,6 @@ export const obsidianImportClient = defineClientFeature({
   id: 'import-obsidian',
   contributes: [contribute(SOURCES, vaultSource)],
 });
+
+// Its manifest's client module (0333): the feature's client half.
+export default obsidianImportClient;

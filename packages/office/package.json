@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "kuraa": {
+    "id": "office",
+    "host": "./src/format-component.ts",
+    "client": "./src/view/component.ts",
+    "contracts": {
+      "format": "3.0",
+      "run": "4.0",
+      "run.formats": "1.0"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./component": "./src/component.ts",

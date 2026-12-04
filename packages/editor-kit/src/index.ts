@@ -515,16 +515,19 @@ export interface PassageMark {
 /**
  * The format contract's version (0196): major and minor, as the feature contract's. A format written for 2.n
  * (`defineFormat` stamps the kit's) is refused where the minor is older, and one written for another major always.
- * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa/text-type. Members marked
- * `@since 1.n` were added in 1.x and are all there in 2.0; what is added now says `@since 2.n`.
+ * 2 since 0245: the type of lines (`createTextType`) is no longer given here, but by @kuraa/text-type. 3 since 0331:
+ * the drawing checker (`@kuraa/editor-kit/drawing`) is no longer given here, but kept by the core, so that no format
+ * installs what it needs. Members marked `@since 1.n` and `2.n` are all there in 3.0; what is added now says
+ * `@since 3.n`.
  */
-export const FORMAT_API_VERSION = 2;
+export const FORMAT_API_VERSION = 3;
 /**
- * The format contract's minor version (FORMAT_API_VERSION is its major). 1: a shown type's `glyphs` (0251); 2: a
- * view's places' `speech()` and `onPoint` (0254); 3: what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 4: the formatting
+ * The format contract's minor version (FORMAT_API_VERSION is its major). 3.0 (0331): what 2.4 had, but the drawing
+ * checker. Before it, 2.1: a shown type's `glyphs` (0251); 2.2: a view's places' `speech()` and `onPoint` (0254); 2.3:
+ * what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 2.4: the formatting
  * bar's buttons (0315: `bar`).
  */
-export const FORMAT_API_MINOR = 4;
+export const FORMAT_API_MINOR = 0;
 
 /** A format, as a component gives it. */
 export interface Format {

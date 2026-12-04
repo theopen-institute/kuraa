@@ -35,3 +35,6 @@ export const filesClient = defineClientFeature({
     { group: S.helpGroup, does: h.menu, keys: ['Shift-F10'], note: h.menuNote },
   ],
 });
+
+// Its manifest's client module (0333): the feature's client half.
+export default filesClient;

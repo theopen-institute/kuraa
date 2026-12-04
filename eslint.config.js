@@ -86,10 +86,22 @@ export default tseslint.config(
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
     files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
+    ignores: ['packages/format-*/src/component.ts'],
     rules: merge(
       restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
       restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'Format packages use prosemirror-model only and run headless.'),
       restrict(['./editor', './editor/*', '../editor/*', '@kuraa/*/editor', './view', './view/*', '../view/*', '@kuraa/*/view', '@kuraa/editor-kit'], "A format's core must not load its editor or view module: the host loads the core."),
+      noYjs,
+    ),
+  },
+  {
+    // A format as a component (0333): its host half, the type made with editor-kit's defineFormat, as a format from
+    // elsewhere gives it. Still headless: no editor or view module, nothing of the browser's or Node's.
+    files: ['packages/format-*/src/component.ts'],
+    rules: merge(
+      restrict(['@kuraa/session*', '@kuraa/host*', '@kuraa/client*'], 'Format packages import kernel, editor-kit and other format packages only.'),
+      restrict(['prosemirror-state', 'prosemirror-view', 'prosemirror-transform', '@codemirror/*', 'vue', 'node:*'], 'A format’s host half runs headless.'),
+      restrict(['./editor', './editor/*', '../editor/*', '@kuraa/*/editor', './view', './view/*', '../view/*', '@kuraa/*/view'], "A format's host half must not load its editor or view module."),
       noYjs,
     ),
   },

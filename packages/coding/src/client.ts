@@ -5,3 +5,6 @@ export { codingClient, codingKind, codesOf, type Codes } from './client/coding.j
 import { codingClient } from './client/coding.js';
 
 export const clients = { coding: codingClient };
+
+// Its manifest's client module (0333): the feature's client half.
+export { codingClient as default } from './client/coding.js';

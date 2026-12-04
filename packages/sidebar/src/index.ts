@@ -10,3 +10,6 @@ export const sidebarFeature = defineFeature({
   description: 'Navigation down the left: the workspace, its connection, and the ways of seeing its files.',
   onByDefault: true,
 });
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default sidebarFeature;

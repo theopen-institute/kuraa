@@ -55,3 +55,6 @@ export const devicesClient = defineClientFeature({
     },
   }],
 });
+
+// Its manifest's client module (0333): the feature's client half.
+export default devicesClient;

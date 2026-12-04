@@ -1,7 +1,7 @@
 // What the page shares with components' client halves (docs/decisions/0196-components-from-elsewhere.md, step 6):
 // one copy of each module whose copies must be the same (ProseMirror's, whose nodes and plugin keys are compared by
 // identity; Yjs, which breaks with two; Vue, whose components and reactivity are one runtime's), the contracts, and
-// the look (feature-ui). A component built elsewhere leaves them out and imports them by name; the page says where
+// the look (feature-ui), and the PDF viewer (format-pdf's, 0334). A component built elsewhere leaves them out and imports them by name; the page says where
 // each is in an import map, as the app's own code imports them too.
 //
 // In a build only (the dev server serves modules as it finds them, where components are not loaded):
@@ -45,8 +45,8 @@ export const SHARED: { name: string; default?: true }[] = [
   { name: '@kuraa/text-type' },
   { name: '@kuraa/feature-ui' },
   { name: '@kuraa/feature-ui/FileIcon.vue', default: true },
-  { name: '@kuraa/feature-ui/PdfView.vue', default: true },
   { name: '@kuraa/feature-ui/FieldInput.vue', default: true },
+  { name: '@kuraa/format-pdf/PdfView.vue', default: true },
 ];
 const NAMES = new Set(SHARED.map((s) => s.name));
 
@@ -70,8 +70,8 @@ function entryFiles(root: string): Map<string, string> {
     [pkg('feature-kit/src/language.ts'), '@kuraa/feature-kit/language'],
     [pkg('feature-ui/src/index.ts'), '@kuraa/feature-ui'],
     [pkg('feature-ui/src/FileIcon.vue'), '@kuraa/feature-ui/FileIcon.vue'],
-    [pkg('feature-ui/src/PdfView.vue'), '@kuraa/feature-ui/PdfView.vue'],
     [pkg('feature-ui/src/FieldInput.vue'), '@kuraa/feature-ui/FieldInput.vue'],
+    [pkg('format-pdf/src/view/PdfView.vue'), '@kuraa/format-pdf/PdfView.vue'],
   ]);
 }
 
@@ -87,7 +87,7 @@ const ENTRY = '\0kuraa-shared:';
  */
 async function buildShared(root: string, outDir: string, mode: string): Promise<void> {
   const files = entryFiles(root);
-  const anchors = ['client/src/index.ts', 'session/src/index.ts'].map((p) => resolve(root, '../../packages', p));
+  const anchors = ['client/src/index.ts', 'session/src/index.ts', 'formats/src/index.ts'].map((p) => resolve(root, '../../packages', p));
   const shared = new Map(SHARED.map((s) => [s.name, s]));
   await build({
     configFile: false,
@@ -135,7 +135,7 @@ async function buildShared(root: string, outDir: string, mode: string): Promise<
       outDir: join(outDir, 'shared'),
       emptyOutDir: true,
       copyPublicDir: false,
-      // Not a library build, which would put pdf.js's worker (feature-ui's PdfView) into its module as a data: URL,
+      // Not a library build, which would put pdf.js's worker (format-pdf's PdfView) into its module as a data: URL,
       // a script the page's policy does not let run: a file of its own, as in the app's build.
       assetsInlineLimit: 0,
       // Their styles one file, which each page links (withImportMap).
@@ -195,6 +195,18 @@ export function sharedModules(): Plugin {
     configResolved(c) {
       root = c.root;
       outDir = resolve(c.root, c.build.outDir);
+    },
+    // A shared module imported from within its own package (format-pdf's view and its PdfView, 0334): the shared one
+    // too, by its name, as in the shared modules' build; else the app would carry a copy of its own (and of pdf.js).
+    // Before Vite's own resolver, which would take a relative import first.
+    resolveId: {
+      order: 'pre',
+      async handler(id, importer) {
+        if (!importer || !id.startsWith('.')) return null;
+        const r = await this.resolve(id, importer, { skipSelf: true });
+        const name = r && entryFiles(root).get(normalizePath(r.id.split('?')[0]!));
+        return name ? { id: name, external: true } : null;
+      },
     },
     // Not the render page (0300), which imports none of them and whose policy lets in no inline script or style.
     transformIndexHtml: { order: 'post', handler: (html, ctx) => (/(^|[\\/])render\.html$/.test(ctx.filename) ? html : withImportMap(html)) },

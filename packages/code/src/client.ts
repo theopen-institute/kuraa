@@ -101,3 +101,6 @@ export const codeClient = defineClientFeature({
 });
 
 export const clients = { code: codeClient };
+
+// Its manifest's client module (0333): the feature's client half.
+export default codeClient;

@@ -22,7 +22,7 @@
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { FeaturePageContext } from '@kuraa/feature-kit/client';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
-import PdfView from '@kuraa/feature-ui/PdfView.vue';
+import PdfView from '@kuraa/format-pdf/PdfView.vue';
 import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
 import PdfLinkMenu from './PdfLinkMenu.vue';

@@ -379,6 +379,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
+      '@kuraa/drawing-check':
+        specifier: workspace:*
+        version: link:../drawing-check
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -706,7 +709,7 @@ importers:
         specifier: workspace:*
         version: link:../format-pdf
 
-  packages/editor-kit:
+  packages/drawing-check:
     dependencies:
       domhandler:
         specifier: ^5.0.3
@@ -717,6 +720,8 @@ importers:
       postcss:
         specifier: ^8.5.33
         version: 8.5.33
+
+  packages/editor-kit:
     devDependencies:
       '@kuraa/kernel':
         specifier: workspace:*
@@ -794,10 +799,6 @@ importers:
         version: 1.42.9
 
   packages/feature-ui:
-    dependencies:
-      pdfjs-dist:
-        specifier: ^6.5.438
-        version: 6.5.438
     devDependencies:
       '@kuraa/kernel':
         specifier: workspace:*
@@ -1077,9 +1078,6 @@ importers:
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
-      '@kuraa/feature-ui':
-        specifier: workspace:*
-        version: link:../feature-ui
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1176,6 +1174,9 @@ importers:
       '@hyperswarm/secret-stream':
         specifier: ^6.9.2
         version: 6.9.2(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      '@kuraa/drawing-check':
+        specifier: workspace:*
+        version: link:../drawing-check
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
@@ -1276,6 +1277,9 @@ importers:
       '@kuraa/annotations':
         specifier: workspace:*
         version: link:../annotations
+      '@kuraa/blocks-mermaid':
+        specifier: workspace:*
+        version: link:../blocks-mermaid
       '@kuraa/code':
         specifier: workspace:*
         version: link:../code
@@ -1538,6 +1542,9 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel

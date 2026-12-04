@@ -9,3 +9,6 @@ export const findFeature = defineFeature({
   description: 'Find words in the open document, and replace them (⌘F).',
   onByDefault: true,
 });
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default findFeature;

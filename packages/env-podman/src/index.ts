@@ -39,7 +39,8 @@ import { lstat, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { defineRunComponent, findExecutable, mappedView, parseSize, type Environment, type ImageRecipe, type Mount, type Policy, type SandboxProcess, type StartRequest } from '@kuraa/run-kit';
+import { defineRunComponent, parseSize, type Environment, type ImageRecipe, type Mount, type Policy, type SandboxProcess, type StartRequest } from '@kuraa/run-kit';
+import { findExecutable, mappedView } from '@kuraa/run-kit/node';
 
 const run = promisify(execFile);
 const OWN_GROUP = process.platform !== 'win32';

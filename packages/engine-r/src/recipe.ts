@@ -11,7 +11,8 @@
 // when the image is built, with the network, so allow only images you trust.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { APT_UPDATE, readWorkspaceFileSync, type ImageRecipe } from '@kuraa/run-kit';
+import { APT_UPDATE, type ImageRecipe } from '@kuraa/run-kit';
+import { readWorkspaceFileSync } from '@kuraa/run-kit/node';
 import { MANIFEST, readManifest } from './packages.js';
 import { checkedLock } from './renv-lock.js';
 import { INSTALL_PAK, pakSums } from './pak.js';

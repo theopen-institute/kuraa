@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { acknowledgmentProblem, type Acknowledgment } from '@kuraa/kernel';
-import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa/run-kit';
+import { RUN_API_MINOR, RUN_API_VERSION, RUN_ID, RUN_KIND_OF, RUN_KINDS, type RunKind, type Engine, type Environment, type Device, type FormatService, type ReferenceSource, type Renderer, type RunComponent, type Sync, type Tool, type VoiceSource } from '@kuraa/run-kit';
 
 export interface RunComponents {
   engines: Map<string, Engine>;
@@ -44,6 +44,21 @@ function check(component: unknown, from: string): RunComponent {
   const minor = p.apiMinor ?? 0;
   if (typeof minor !== 'number' || !Number.isInteger(minor) || minor < 0) throw new Error(`${from}: its apiMinor is a whole number from 0.`);
   if (minor > RUN_API_MINOR) throw new Error(`${from} was written for version ${RUN_API_VERSION}.${minor} of the run component API; this host speaks version ${speaks}: it needs a newer Kuraa.`);
+  // Each kind it brings, by that kind's own version (0326): a change to one kind refuses only what brings it.
+  const brings = new Set<RunKind>();
+  for (const [list, kind] of Object.entries(RUN_KIND_OF) as [keyof typeof RUN_KIND_OF, RunKind][]) {
+    const items = (p as Record<string, unknown>)[list];
+    if (Array.isArray(items) && items.length) brings.add(kind);
+  }
+  for (const kind of brings) {
+    const host = RUN_KINDS[kind];
+    const said = typeof p.kinds?.[kind] === 'string' ? /^(\d+)\.(\d+)$/.exec(p.kinds[kind]!) : null;
+    if (!said) throw new Error(`${from} brings ${kind} but does not say which version of the run.${kind} API it was written for: build it again with defineRunComponent().`);
+    const [major, kminor] = [Number(said[1]), Number(said[2])];
+    if (major !== host.major || kminor > host.minor) {
+      throw new Error(`${from} was written for version ${major}.${kminor} of the run.${kind} API; this host speaks version ${host.major}.${host.minor}${major === host.major ? ': it needs a newer Kuraa' : ''}.`);
+    }
+  }
   for (const e of p.engines ?? []) {
     if (typeof e?.id !== 'string' || !Array.isArray(e.handles) || typeof e.open !== 'function') throw new Error(`${from}: an engine needs an id, handles and open().`);
   }

@@ -22,7 +22,8 @@ import { randomBytes } from './crypto.js';
 import { existsSync, type Dirent } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { emptiedDir, TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa/run-kit';
+import { TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa/run-kit';
+import { emptiedDir } from '@kuraa/run-kit/node';
 import { renameOver } from './files.js';
 
 /** What tool.json records. */

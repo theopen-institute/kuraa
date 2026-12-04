@@ -7,18 +7,18 @@
 // (decision 0085).
 import { computed, ref } from 'vue';
 import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
-import { helpMatches, helpSheet, type HelpGroup } from './help.js';
+import { helpMatches, helpSheet, type HelpGroup, type WorkspaceKeyLine } from './help.js';
 import { keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ModalDialog from './ModalDialog.vue';
 
-const props = defineProps<{ editors: Record<string, FormatEditor>; newDocumentKeys?: string[] }>();
+const props = defineProps<{ editors: Record<string, FormatEditor>; newDocumentKeys?: string[]; workspaceKeys?: WorkspaceKeyLine[] }>();
 const emit = defineEmits<{ close: [] }>();
 
 const query = ref('');
 const groups = computed<HelpGroup[]>(() =>
-  helpSheet(props.editors, props.newDocumentKeys)
+  helpSheet(props.editors, props.newDocumentKeys, props.workspaceKeys)
     .map((g) => ({ ...g, items: g.items.filter((i) => helpMatches(i, query.value, keyLabel)) }))
     .filter((g) => g.items.length),
 );

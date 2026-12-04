@@ -12,8 +12,13 @@
 //
 // With a `tool` (0252, step 3): the pen draws a stroke (said, in the page's units,
 // once it is lifted: `draw`), the eraser deletes each stroke it touches (`erase`).
+// The text tool (0392), on a page that may be typed on (`typing`): its typed text an
+// editor where the tablet keeps it (PageText.vue), a click below the words putting
+// the caret at their end; what is typed said (`type`).
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
+import PageText from './PageText.vue';
+import type { Paragraph, Style } from './notebookText.js';
 import { S } from './strings.js';
 import { layOut, sizeOf, weightOf, type Measure } from './typedLayout.js';
 import type { DevicePage, DevicePageStroke } from './contract.js';
@@ -22,7 +27,10 @@ import type { DevicePage, DevicePageStroke } from './contract.js';
  * What the person holds: nothing (they read), a pen, the eraser, or the highlighter (step 4: a PDF's text selected is
  * highlighted, in `marker`'s colour).
  */
-export interface InkTool { mode: 'look' | 'pen' | 'eraser' | 'highlighter'; pen: string; colour: string; width: number; marker: string }
+export interface InkTool { mode: 'look' | 'pen' | 'eraser' | 'highlighter' | 'text'; pen: string; colour: string; width: number; marker: string }
+
+/** Where the tablet puts a page's typed text when it has none yet (as every notebook page read has it). */
+const TEXT_BLOCK = { x: -468, y: 234, width: 936 };
 
 const props = defineProps<{
   page: DevicePage;
@@ -33,8 +41,17 @@ const props = defineProps<{
   over?: boolean;
   /** What draws or erases on it, where its pages may be written. */
   tool?: InkTool | null;
+  /**
+   * Its typed text, where it may be typed on (0392): the paragraphs its editor opens with, and those to show again or a
+   * style to give, each counted.
+   */
+  typing?: { open: () => Paragraph[]; reset: { paragraphs: Paragraph[]; n: number } | null; restyle: { style: Style; n: number } | null } | null;
 }>();
 const emit = defineEmits<{
+  /** Its typed text, as typed (0392). */
+  type: [paragraphs: Paragraph[]];
+  /** The style of the paragraph the caret is in. */
+  caret: [style: Style | null];
   /** A stroke drawn: its points in the page's units, on the page itself. */
   draw: [points: number[]];
   /** A stroke touched by the eraser: its id, and its points where it is on the page itself. */
@@ -120,6 +137,16 @@ const viewBox = computed(() => `${-props.width / 2} 0 ${props.width} ${props.hei
 
 // The highlighter selects the page's text: the layer stays clear of the pointer, under the text.
 const editing = computed(() => !!props.tool && (props.tool.mode === 'pen' || props.tool.mode === 'eraser'));
+/** Its typed text typed on (0392): an editor in place of the text drawn. */
+const typingNow = computed(() => props.tool?.mode === 'text' && !!props.typing);
+const block = computed(() => props.page.text ?? TEXT_BLOCK);
+const editor = useTemplateRef<InstanceType<typeof PageText>>('editor');
+/** A click on the page outside its words, with the text tool: the caret at their end. */
+function typeAt(e: PointerEvent) {
+  if ((e.target as Element).closest('.page-text')) return;
+  e.preventDefault();
+  editor.value?.focusEnd();
+}
 /** The stroke being drawn, in the page's units, until the pen is lifted. */
 const live = ref<number[] | null>(null);
 /** Strokes the eraser has touched in this movement: each said once. */
@@ -172,6 +199,7 @@ function eraseAt(x: number, y: number) {
 }
 
 function down(e: PointerEvent) {
+  if (typingNow.value && e.button === 0) return typeAt(e);
   if (!editing.value || e.button > 0) return;
   const at = unitsAt(e);
   if (!at) return;
@@ -213,7 +241,7 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
   <div
     ref="root"
     class="page-ink"
-    :class="{ 'page-ink-over': over, 'page-ink-editing': editing, 'page-ink-erasing': tool?.mode === 'eraser' }"
+    :class="{ 'page-ink-over': over, 'page-ink-editing': editing, 'page-ink-erasing': tool?.mode === 'eraser', 'page-ink-typing': typingNow }"
     :style="over ? {} : { aspectRatio: `${width} / ${height}` }"
     :data-page="page.id"
     data-testid="device-page"
@@ -224,7 +252,7 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
   >
     <div ref="inner" class="page-ink-inner" :style="{ width: `${width}px`, height: `${height}px`, transform: `scale(${scale})`, ...template }">
       <svg class="page-ink-marks" :viewBox="viewBox" :width="width" :height="height" :aria-label="S.marks" role="img">
-        <g v-if="page.text" class="page-ink-typed" :font-family="FAMILY">
+        <g v-if="page.text && !typingNow" class="page-ink-typed" :font-family="FAMILY">
           <text
             v-for="(p, i) in page.text.paragraphs"
             :key="i"
@@ -242,6 +270,19 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
         </g>
         <path v-if="livePath" class="page-ink-live" :d="livePath" :stroke="tool!.colour" :stroke-width="tool!.width" fill="none" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
+      <PageText
+        v-if="typingNow"
+        ref="editor"
+        :paragraphs="typing!.open()"
+        :left="block.x + width / 2"
+        :top="block.y"
+        :width="block.width"
+        :family="FAMILY"
+        :reset="typing!.reset"
+        :restyle="typing!.restyle"
+        @type="(ps: Paragraph[]) => emit('type', ps)"
+        @caret="(st: Style | null) => emit('caret', st)"
+      />
     </div>
   </div>
 </template>
@@ -252,6 +293,8 @@ const livePath = computed(() => (live.value && props.tool ? pathOf({ id: '', pen
 /* Drawing or erasing on it: it takes the pointer (over a PDF's page too, above its text), and a finger draws, not scrolls. */
 .page-ink-editing { pointer-events: auto; cursor: crosshair; touch-action: none; user-select: none; }
 .page-ink-erasing { cursor: cell; }
+/* Typing on it: a click anywhere on the page puts the caret in its text. */
+.page-ink-typing { cursor: text; }
 .page-ink-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .page-ink-marks { position: absolute; left: 0; top: 0; overflow: visible; }
 .page-ink-highlight { opacity: 0.35; mix-blend-mode: multiply; }

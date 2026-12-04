@@ -840,3 +840,67 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     MADE.splice(0);
   }
 });
+
+test('typing on a notebook’s page from the Devices view (0392): its typed text edited where it is, in its styles, written to the tablet by its characters’ ids; what is typed there meanwhile merged in', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
+  expect((await writes(true)).ok).toBe(true);
+  const real = DRAWN.get('drawn-nb')!;
+  const first = async () => (await remarkableOpened.pages!.read(real)).pages[0]!;
+  const paragraphs = async () => (await first()).text!.paragraphs.map((p) => [p.style, p.text]);
+  try {
+    // As the tablet has it now (earlier tests typed on it too), and its handwriting hung from the text.
+    const before = await paragraphs();
+    const hung = (await first()).groups.map((g) => [g.anchor, g.strokes.length]);
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
+    await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
+    await library.getByTestId('devices-entry:Notebook 3').locator('.devices-tree-row').click();
+    const nb = page.getByTestId('device-notebook');
+    const bar = nb.getByTestId('ink-bar');
+
+    // The text tool: the page's typed text an editor where it is drawn, a paragraph a block; no style until the caret is in it.
+    await bar.getByTestId('ink-text').click();
+    const text = nb.getByTestId('device-page-text');
+    await expect(text).toBeVisible();
+    await expect(nb.locator('g.page-ink-typed')).toHaveCount(0);
+    await expect(text.locator('.page-text-p')).toHaveCount(before.length);
+    await expect(bar.getByTestId('ink-paragraph')).toBeDisabled();
+    await expect(bar.getByTestId('ink-undo')).toHaveCount(0);
+
+    // Typed at the end of its last paragraph, and a paragraph after it made a heading: written to the tablet.
+    await text.locator('.page-text-p').last().click();
+    await page.keyboard.press(KEYS.lineEnd);
+    await expect(bar.getByTestId('ink-paragraph')).toHaveValue(before.at(-1)![0]!);
+    await page.keyboard.type(' typed here');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('A heading from Kuraa');
+    await bar.getByTestId('ink-paragraph').selectOption('heading');
+    const typed = [...before.slice(0, -1), [before.at(-1)![0], `${before.at(-1)![1]} typed here`], ['heading', 'A heading from Kuraa']];
+    await expect.poll(paragraphs, { timeout: 30_000 }).toEqual(typed);
+    // Every character the tablet wrote kept: the handwriting hung where it was.
+    expect((await first()).groups.map((g) => [g.anchor, g.strokes.length])).toEqual(hung);
+    await expect(bar.getByTestId('ink-failed')).toHaveCount(0);
+
+    // Typed on the tablet meanwhile, and synced: merged into what is shown here, and what is typed here after it sent beside it.
+    // (Once nothing is on its way from here: while something is, the view does not read the notebook again.)
+    await expect(bar.getByTestId('ink-state')).toHaveText('');
+    await expect.poll(() => HEARING.size).toBeGreaterThan(0);
+    const t = await first();
+    await remarkableOpened.pages!.edit!(real, [{ kind: 'text', page: t.id, inserts: [{ after: null, text: 'Tablet: ' }], deletes: [], styles: [] }]);
+    for (const fn of [...HEARING]) fn();
+    await expect(text.locator('.page-text-p').first()).toHaveText(`Tablet: ${before[0]![1]}`, { timeout: 30_000 });
+    await page.keyboard.type(', and more');
+    const both = [[before[0]![0], `Tablet: ${before[0]![1]}`], ...typed.slice(1, -1), ['heading', 'A heading from Kuraa, and more']];
+    await expect.poll(paragraphs, { timeout: 30_000 }).toEqual(both);
+
+    // The tool put down: the text drawn again, as the tablet has it.
+    await bar.getByTestId('ink-look').click();
+    await expect(text).toHaveCount(0);
+    await expect(nb.locator('g.page-ink-typed text').filter({ hasText: 'A heading from Kuraa, and more' })).toHaveCount(1);
+  } finally {
+    await writes(false);
+  }
+});

@@ -7,9 +7,9 @@
 //   web           a host or hub serves this page; a link may carry ?token=… (with
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
-import { webShell, type FolderPurpose, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
+import { webPlatform, webShell, type FolderPurpose, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
 import { browserStorage } from '@kuraa/feature-kit/storage';
-import { makePlatform, type Platform, type PlatformServices } from '@kuraa/feature-kit/platform';
+import { makePlatform, type Platform } from '@kuraa/feature-kit/platform';
 import { leaveGuard } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
@@ -26,18 +26,13 @@ export interface ResolvedShell {
 const TAB_KEY = 'kuraa:connection';
 
 /**
- * What the browser itself offers of the platform's services (0369): only what a web standard really does, never a
- * stand-in. None yet: the services so far (the spell checker's suggestions, the system's voices) are the apps'.
- */
-const WEB: Partial<PlatformServices> = {};
-
-/**
  * What this device offers: the app's services as it reports them (`window.kuraaPlatform`, the desktop app's and the
  * iOS app's), else the browser's. Whichever way the page reaches its host: the platform is the device's.
  */
 function platformOf(): Platform {
   const app = (window as { kuraaPlatform?: PlatformBridge }).kuraaPlatform;
-  return makePlatform(app?.report, app?.call, WEB);
+  // Else what the page does by itself, only what a web standard really does (@kuraa/client's webPlatform).
+  return makePlatform(app?.report, app?.call, webPlatform());
 }
 
 export function resolveShell(): ResolvedShell {

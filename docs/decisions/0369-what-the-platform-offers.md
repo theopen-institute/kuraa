@@ -287,3 +287,34 @@ platform contract 1.0).
   back. Now an address elsewhere (the web, mail, calls, messages) opens in its own app, whether it would have taken the
   page's frame or a new window; one of the page's own host, asked for in a new window, opens in the page. That links did
   nothing before was read from the code, not tried on the phone.
+
+**Step 3: `save`, `share` and `open`** (the platform contract 1.1).
+
+- **The contract** gives three services more, each version 1: `save` (`save(file)`), `share` (`can(what)`,
+  `share(what)`: true shared, false the person closed it, a rejection where it failed) and `open` (`link(url)`, and
+  `file(file)` where the device offers a file to its other apps). A file is `{ name, type?, data }`, its bytes a
+  `Uint8Array` or anything with `arrayBuffer()` (a `Blob`), so the host side, later, hands over the same; to an app it
+  goes as `{ name, type, base64 }` (the contract's own encoder: JSON is what every app's channel carries).
+- **The page's own** (`packages/client/src/webPlatform.ts`), only what a web standard really does: `save` is the
+  page's download (`<a download>`), which the desktop app answers with its save dialog and the iOS app with the share
+  sheet (Save to Files…), as before; `share` is `navigator.share`, only where the browser has it (asked first with
+  empty files of each name and type whether it shares those; none in Firefox on a computer, nor on Linux); `open.link`
+  is a window of its own, which both apps open in the system's browser. A browser has no `open.file`.
+- **The iOS app** reports `share` (the share sheet: words, an address, files, a mail's subject from the title) and
+  `open` (an address in its own app; a file in Open In…, the apps that open it, failing where none does). Its files
+  are kept in a folder of their own until the sheet is closed. It gives no `save`: the page's download already reaches
+  the share sheet. The desktop app gives none of the three yet: its webview's download and new windows do what they
+  did, and whether its webview has `navigator.share` (WKWebView on a Mac) is not yet tried; a Mac's own share menu
+  (NSSharingServicePicker) is for later.
+- **The eight downloads made by hand are `save`**, each feature naming `platform.save`: a document's Word copy
+  (comments), a library item's file, the outside-Kuraa filter (links), a compiled book, a preview's file and the files
+  it was made from, a device's document copy, a theme. Where a device has no `save` (none today) they do nothing.
+- **Share** where the device has it: beside Copy link in Publish (the page's address, the document's name as its title),
+  beside Copy in Invite people (the link, with how to use it). Publish's Open is `open.link`.
+- **A file opens in another app on the phone too**: the open-elsewhere pane, where the host cannot open it itself,
+  offers **Open In…** where the device has `open.file`, and saves it where not. Whether the host opens files in this
+  computer's apps (`opensFiles`) stays the host's to say: it is the host that runs the program (0368's `programsHere`),
+  not the app around the page, so it is not made the app's report, as step 3 first said.
+- **Tests**: `platform.test.ts` (the encoder, files carried by name, type and bytes, a failure never a success),
+  `webPlatform.test.ts` (the browser's share: none where absent, files of their kinds, closed is false). The share
+  sheet and Open In… were built for the Simulator, not tried on the phone.

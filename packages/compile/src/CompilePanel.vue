@@ -235,15 +235,8 @@ async function follow(save: boolean) {
 
 async function saveOutput(f: CompileFormat) {
   try {
-    const blob = await ctx.host.renders.output(renderPath.value!, f);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = outputName(f);
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    // Saved where the person says (0369).
+    await ctx.platform('save')?.save({ name: outputName(f), data: await ctx.host.renders.output(renderPath.value!, f) });
     saved.value = S.saved(outputName(f));
   } catch (e) {
     error.value = ctx.explain(e).text;

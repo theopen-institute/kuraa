@@ -14,8 +14,8 @@ import type { Json } from './index.js';
 
 /** The platform contract's major version: a component names it in its manifest's `contracts` as `"platform": "1.0"`. */
 export const PLATFORM_API_VERSION = 1;
-/** Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`. */
-export const PLATFORM_API_MINOR = 0;
+/** Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`. */
+export const PLATFORM_API_MINOR = 1;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -51,10 +51,67 @@ export interface SpeechService {
   speak(voice: string, text: string): Promise<SpokenPassage>;
 }
 
+/** Bytes, as a page or a host has them: a `Blob` is one (anything with `arrayBuffer()`), so is a `Uint8Array`. */
+export interface FileBytes {
+  readonly size: number;
+  readonly type: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+/** A file handed to the device: its name (never a path), its media type if known, its bytes. @since 1.1 */
+export interface PlatformFile {
+  name: string;
+  type?: string;
+  data: Uint8Array | FileBytes;
+}
+
+/**
+ * A file saved where the person says (0369, step 3): the desktop app's save dialog, an iPhone's share sheet (Save to
+ * Files, AirDrop…), a browser's downloads. Every device has it. @since 1.1
+ */
+export interface SaveService {
+  /** Handed over to be saved; resolves once it is (where to, and whether, is the person's to say: not told). */
+  save(file: PlatformFile): Promise<void>;
+}
+
+/** What is shared: a title, words, an address, files; any of them. @since 1.1 */
+export interface Shared {
+  title?: string;
+  text?: string;
+  url?: string;
+  files?: PlatformFile[];
+}
+
+/**
+ * The system's sharing (0369, step 3): an iPhone's share sheet, a browser's (`navigator.share`) where it has one. Where
+ * there is none, a feature does what it would without (copies the link), in its own words: never a share that says it
+ * shared. @since 1.1
+ */
+export interface ShareService {
+  /** Whether it can share this (some share an address and words, not files). */
+  can(what: Shared): boolean;
+  /** Shared: true; the person cancelled: false. Rejects where it could not be. */
+  share(what: Shared): Promise<boolean>;
+}
+
+/** Opening elsewhere (0369, step 3): an address in its own app (the browser, mail), a file in another app. @since 1.1 */
+export interface OpenService {
+  /** An address opened in its own app (the system's browser for the web, its mail app for `mailto:`), never in the page. */
+  link(url: string): void;
+  /**
+   * A file offered to the device's other apps to open (an iPhone's Open In…), resolving once one has it or the person
+   * closed the choice; rejects where no app opens it. Absent where the device cannot (a browser: saved instead).
+   */
+  file?(file: PlatformFile): Promise<void>;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
   speech: SpeechService;
+  save: SaveService;
+  share: ShareService;
+  open: OpenService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -81,6 +138,9 @@ export interface PlatformServiceInfo {
 export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformServiceInfo } = Object.freeze({
   spelling: { version: 1, sides: ['page'], anyPage: true, label: "the system's spell checker" },
   speech: { version: 1, sides: ['page'], anyPage: true, label: "the system's voices" },
+  save: { version: 1, sides: ['page'], anyPage: true, label: 'saving files' },
+  share: { version: 1, sides: ['page'], anyPage: true, label: "the system's sharing" },
+  open: { version: 1, sides: ['page'], anyPage: true, label: 'opening in other apps' },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -109,6 +169,28 @@ export interface Platform {
   offered(): PlatformServiceName[];
 }
 
+/** Bytes as base64, for a call to the app: what its channel carries (JSON). With no dependency on the page or the host. */
+export function base64(bytes: Uint8Array): string {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const out: string[] = [];
+  let i = 0;
+  for (; i + 2 < bytes.length; i += 3) {
+    const n = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!;
+    out.push(A[n >> 18]! + A[(n >> 12) & 63]! + A[(n >> 6) & 63]! + A[n & 63]!);
+  }
+  if (i < bytes.length) {
+    const n = (bytes[i]! << 16) | ((bytes[i + 1] ?? 0) << 8);
+    out.push(A[n >> 18]! + A[(n >> 12) & 63]! + (i + 1 < bytes.length ? A[(n >> 6) & 63]! : '=') + '=');
+  }
+  return out.join('');
+}
+
+/** A file's bytes, whichever it was given as. */
+export const bytesOf = async (data: PlatformFile['data']): Promise<Uint8Array> => (data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer()));
+
+/** A file as a call to the app carries it: `{ name, type, base64 }`. */
+const fileForCall = async (f: PlatformFile): Promise<Json> => ({ name: String(f.name), type: f.type ?? (f.data instanceof Uint8Array ? '' : f.data.type), base64: base64(await bytesOf(f.data)) });
+
 const words = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : null);
 
 /** Each service made from calls to the app: its methods, said once here for every app. */
@@ -120,6 +202,23 @@ const FROM_CALLS: { [K in PlatformServiceName]: (call: (method: string, ...args:
   speech: (call) => ({
     voices: () => call('voices').then((v) => (Array.isArray(v) ? (v as SystemVoice[]) : [])),
     speak: (voice, text) => call('speak', String(voice), String(text)) as Promise<SpokenPassage>,
+  }),
+  save: (call) => ({
+    save: async (file) => void (await call('save', await fileForCall(file))),
+  }),
+  // An app that shares shares all of it: words, an address and files.
+  share: (call) => ({
+    can: () => true,
+    share: async (what) => {
+      const files = await Promise.all((what.files ?? []).map(fileForCall));
+      const said: { [k: string]: Json } = { files };
+      for (const k of ['title', 'text', 'url'] as const) if (typeof what[k] === 'string') said[k] = what[k];
+      return (await call('share', said)) === true;
+    },
+  }),
+  open: (call) => ({
+    link: (url) => void call('link', String(url)).catch(() => undefined),
+    file: async (file) => void (await call('file', await fileForCall(file))),
   }),
 };
 

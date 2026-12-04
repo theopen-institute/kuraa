@@ -242,7 +242,7 @@ export const linksClient = defineClientFeature({
     };
   },
   // A document given an id when first linked to (its header set by the core, as a change of its own).
-  uses: ['documents'],
+  uses: ['documents', 'platform.save'],
   // Bookmarks, the document's and the workspace's, in the inspector (0210).
   contributes: bookmarkSections.map((b) => contribute(SECTIONS, b)),
   // A past version restored keeps the document's id: from before it had one (or another), it would take it away.
@@ -294,7 +294,7 @@ export const linksClient = defineClientFeature({
   // The documents that link to the open one (0182).
   panels: [linkedFromPanel],
   // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
-  settings: { workspace: { label: S.outside, inline: true, mount: mountOutside } },
+  settings: { workspace: { label: S.outside, inline: true, mount: (root, ctx) => mountOutside(root, ctx) } },
   documentMenu: () => [{ command: `panel:${LINKED_FROM}`, testid: 'menu-linked-from' }],
   openLink(href, from, ctx) {
     // A heading of the document the link is in, found as one in another is (by its identifier, or what it was renamed from).
@@ -336,8 +336,8 @@ async function toHeading(ctx: FeatureClientContext, path: string, written: strin
   else ctx.notify(S.noHeadingHere(anchor), 'warn');
 }
 
-/** The filter for rendering outside Kuraa, handed to the browser to save (the desktop app asks where). */
-function mountOutside(root: HTMLElement): () => void {
+/** The filter for rendering outside Kuraa, saved where the person says (0369: the desktop app asks where). */
+function mountOutside(root: HTMLElement, ctx: FeatureClientContext): () => void {
   const box = document.createElement('div');
   box.className = 'kuraa-links-outside';
   const about = document.createElement('span');
@@ -346,16 +346,7 @@ function mountOutside(root: HTMLElement): () => void {
   save.type = 'button';
   save.textContent = S.saveFilter;
   save.dataset.testid = 'links-save-filter';
-  save.onclick = () => {
-    const url = URL.createObjectURL(new Blob([OUTSIDE_FILTER], { type: 'text/x-lua' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = OUTSIDE_FILTER_NAME;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  };
+  save.onclick = () => void ctx.platform('save')?.save({ name: OUTSIDE_FILTER_NAME, type: 'text/x-lua', data: new TextEncoder().encode(OUTSIDE_FILTER) });
   box.append(about, save);
   root.append(box);
   return () => box.remove();

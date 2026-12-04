@@ -441,12 +441,9 @@ final class PageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownlo
     url.scheme == page.scheme && url.host == page.host && url.port == page.port
   }
 
-  /** What opens in another app: the web (Safari, or the app a link belongs to), mail, calls and messages. */
-  private static let elsewhere: Set<String> = ["http", "https", "mailto", "tel", "sms", "facetime"]
-
   /** An address elsewhere, opened in its own app; whether it was one. */
   private func openedElsewhere(_ url: URL?) -> Bool {
-    guard let url, let scheme = url.scheme?.lowercased(), Self.elsewhere.contains(scheme), !own(url) else { return false }
+    guard let url, let scheme = url.scheme?.lowercased(), Sharing.elsewhere.contains(scheme), !own(url) else { return false }
     appLog.info("a link opened in its own app: \(scheme, privacy: .public)")
     UIApplication.shared.open(url)
     return true
@@ -511,16 +508,12 @@ final class PageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownlo
 
   /** The share sheet, over whatever is shown, its file deleted once it is closed (shared, saved or not). */
   private func share(_ file: URL) {
-    guard let view, var top = view.window?.rootViewController else { return }
-    while let shown = top.presentedViewController { top = shown }
+    guard let view, let top = Sharing.top(of: view) else { return }
     let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
     sheet.completionWithItemsHandler = { _, _, _, _ in
       try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
-    // On an iPad, from the middle of the page.
-    sheet.popoverPresentationController?.sourceView = view
-    sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
-    sheet.popoverPresentationController?.permittedArrowDirections = []
+    Sharing.from(view, sheet.popoverPresentationController)
     top.present(sheet, animated: true)
   }
 }

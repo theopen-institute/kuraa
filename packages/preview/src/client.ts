@@ -13,7 +13,7 @@ import { DEVICE_SERVICE } from '@kuraa/devices/contract';
 export const previewClient = defineClientFeature({
   id: 'preview',
   helpGroup: S.helpGroup,
-  uses: ['renders', 'tools', DEVICE_SERVICE],
+  uses: ['renders', 'tools', DEVICE_SERVICE, 'platform.save'],
   commands: [{
     id: 'export',
     label: S.exportMenu,

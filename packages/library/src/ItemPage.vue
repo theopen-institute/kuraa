@@ -188,11 +188,8 @@ async function save(f: File) {
   } finally {
     saving.value = null;
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = f.name ?? f.title;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  // Saved where the person says (0369).
+  await props.ctx.platform('save')?.save({ name: f.name ?? f.title, data: blob });
 }
 
 /** Back to the document last open, and cite the item at its cursor there, once its editor is ready. */

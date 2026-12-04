@@ -163,7 +163,7 @@ partly there says what it can (`share.can({ files: true })`).
 - **Desktop**: Tauri's own plugins where there is one (`dialog` and `opener`, already used; `clipboard-manager`,
   `notification` when wanted); else a little Rust over the system's own API (the share menu, as the spell checker and
   voices are now). The fixed menu of `menu.rs` keeps the app's own items; Kuraa's come through `menuBar`.
-- **iOS**: first a bridge, which it lacks: `window.kuraa` put in the page by a user script, answered by a
+- **iOS**: first a bridge, which it lacks: `window.kuraaPlatform` put in the page by a user script, answered by a
   `WKScriptMessageHandlerWithReply` (the same shape as Tauri's `invoke`); then the system's own frameworks, each a few
   lines (UIActivityViewController, UIImpactFeedbackGenerator, UIDocumentPickerViewController,
   UIDocumentInteractionController, UIMenuBuilder; later CoreSpotlight, App Intents).
@@ -208,7 +208,7 @@ The owner (2026-12-04), to the four questions this record asked:
    - **The services' types are free of the page.** `@kuraa/feature-kit/platform` names no DOM type (bytes, not a
      `Blob`; a path or an address, not an element), so a host half can import the same types.
    - **The catalog does not know its transport.** It is made from the app's report (`{ service: version }`) and one
-     call (`service, method, arguments → answer`): in the page the bridge (`window.kuraa`), on the host later the
+     call (`service, method, arguments → answer`): in the page `window.kuraaPlatform` (*Built*, step 2), on the host later the
      app's pipe (the desktop) or Bare's channel (iOS), which both exist.
    - **Each service says which sides it may be given on** (`page`, `host`), and who may ask on the page (below).
    - **The names are the same on both halves**: `uses` and `needs` take `platform.<name>` in `ClientFeature` and,
@@ -263,4 +263,58 @@ platform contract 1.0).
 - **Read aloud** `uses: ['platform.speech']`; the editor's spell checker comes from `Shell.platform`.
 - **Tests**: `packages/feature-kit/test/platform.test.ts` (the catalog: versions, failures, the page's own, what is
   lacked), `packages/client/test/features.test.ts` (given, refused, not started, said why); `tauri.spec.ts` and
-  `read-aloud.spec.ts` ask through `window.kuraa.platform`.
+  `read-aloud.spec.ts` ask through the app's bridge (`window.kuraaPlatform` since step 2).
+
+**Step 2: the iOS app's bridge, and links that leave the page.**
+
+- **The platform is the device's, not the connection's.** Step 1 put it on the desktop app's `window.kuraa`
+  (`ShellBridge.platform`); but `window.kuraa` is how a desktop app hands the page its host (its connection, its start
+  screen, leaving), which the iOS app has none of: its page reaches its host as a browser's does (`?token=`, 0291). So
+  every app now puts its services in the page as **`window.kuraaPlatform`** (`PlatformBridge`, `{ report, call }`,
+  in `@kuraa/client`'s shell), apart from `window.kuraa`, and the web shell reads it whichever way the page reaches its
+  host. The desktop app's bridge script sets both; `ShellBridge.platform` is gone.
+- **The iOS app's side** (`apps/ios/App/Platform.swift`): a user script puts `window.kuraaPlatform` in the page's own
+  frame before its scripts, with what the app reports; each call goes to a `WKScriptMessageHandlerWithReply`, which
+  answers only the page's own frame at the host's own address (scheme, host and port), else refuses, saying so.
+- **Its first service, the spell checker** (`spelling` 1, UITextChecker): a word's suggestions, or null if it is
+  spelled right, in the language the person reads first that the checker has (the same, or the same language
+  anywhere; else English); a word learnt for good. The editor's own menus (a table's) offer suggestions on an iPhone and
+  an iPad as on a Mac. The voices (AVSpeechSynthesizer renders with marks on iOS 17 as on macOS 14) are not yet given:
+  read aloud keeps the web view's own speech and the host's voices there.
+- **Links that leave the page** (`PageDelegate`, which keeps the downloads too). The web view had no UI delegate, so a
+  link opened in a new window (`window.open`, `target="_blank"`: every link out of a document, a release's notes, a
+  published page, a bookmark) did nothing, and a plain link elsewhere would have taken the page's place, with no way
+  back. Now an address elsewhere (the web, mail, calls, messages) opens in its own app, whether it would have taken the
+  page's frame or a new window; one of the page's own host, asked for in a new window, opens in the page. That links did
+  nothing before was read from the code, not tried on the phone.
+
+**Step 3: `save`, `share` and `open`** (the platform contract 1.1).
+
+- **The contract** gives three services more, each version 1: `save` (`save(file)`), `share` (`can(what)`,
+  `share(what)`: true shared, false the person closed it, a rejection where it failed) and `open` (`link(url)`, and
+  `file(file)` where the device offers a file to its other apps). A file is `{ name, type?, data }`, its bytes a
+  `Uint8Array` or anything with `arrayBuffer()` (a `Blob`), so the host side, later, hands over the same; to an app it
+  goes as `{ name, type, base64 }` (the contract's own encoder: JSON is what every app's channel carries).
+- **The page's own** (`packages/client/src/webPlatform.ts`), only what a web standard really does: `save` is the
+  page's download (`<a download>`), which the desktop app answers with its save dialog and the iOS app with the share
+  sheet (Save to Files…), as before; `share` is `navigator.share`, only where the browser has it (asked first with
+  empty files of each name and type whether it shares those; none in Firefox on a computer, nor on Linux); `open.link`
+  is a window of its own, which both apps open in the system's browser. A browser has no `open.file`.
+- **The iOS app** reports `share` (the share sheet: words, an address, files, a mail's subject from the title) and
+  `open` (an address in its own app; a file in Open In…, the apps that open it, failing where none does). Its files
+  are kept in a folder of their own until the sheet is closed. It gives no `save`: the page's download already reaches
+  the share sheet. The desktop app gives none of the three yet: its webview's download and new windows do what they
+  did, and whether its webview has `navigator.share` (WKWebView on a Mac) is not yet tried; a Mac's own share menu
+  (NSSharingServicePicker) is for later.
+- **The eight downloads made by hand are `save`**, each feature naming `platform.save`: a document's Word copy
+  (comments), a library item's file, the outside-Kuraa filter (links), a compiled book, a preview's file and the files
+  it was made from, a device's document copy, a theme. Where a device has no `save` (none today) they do nothing.
+- **Share** where the device has it: beside Copy link in Publish (the page's address, the document's name as its title),
+  beside Copy in Invite people (the link, with how to use it). Publish's Open is `open.link`.
+- **A file opens in another app on the phone too**: the open-elsewhere pane, where the host cannot open it itself,
+  offers **Open In…** where the device has `open.file`, and saves it where not. Whether the host opens files in this
+  computer's apps (`opensFiles`) stays the host's to say: it is the host that runs the program (0368's `programsHere`),
+  not the app around the page, so it is not made the app's report, as step 3 first said.
+- **Tests**: `platform.test.ts` (the encoder, files carried by name, type and bytes, a failure never a success),
+  `webPlatform.test.ts` (the browser's share: none where absent, files of their kinds, closed is false). The share
+  sheet and Open In… were built for the Simulator, not tried on the phone.

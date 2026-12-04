@@ -959,14 +959,8 @@ function mountComments(root: HTMLElement, pctx: FeaturePanelContext): () => void
         state = (await pctx.host.renders.info(path)).renders.find((r) => r.format === 'docx') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The Word document could not be made.');
-      const url = URL.createObjectURL(await pctx.host.renders.output(path, 'docx'));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      // Saved where the person says (0369): the desktop app's save dialog, an iPhone's share sheet, a browser's downloads.
+      await pctx.platform('save')?.save({ name, data: await pctx.host.renders.output(path, 'docx') });
       exporting = `Saved ${name}. ${state.message.replace(/^.*?(With \d+ comments?[^.]*\.|No comments to put in\.).*$/s, '$1')}`;
     } catch (e) {
       exporting = pctx.explain(e).text;
@@ -1280,7 +1274,7 @@ export const commentsClient = defineClientFeature({
   id: 'comments',
   // Marks made on a device (0181), shown as the person's own layer and kept as highlights; the document sent there
   // with its comments (rendered first).
-  uses: [DEVICE_SERVICE, 'renders'],
+  uses: [DEVICE_SERVICE, 'renders', 'platform.save'],
   activate: (ctx) => {
     ownCtx = ctx;
     return () => {

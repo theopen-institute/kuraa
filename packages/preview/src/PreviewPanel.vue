@@ -9,7 +9,7 @@
 // the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, type FeaturePanelContext, type RenderFormat, type RenderInfo, type RenderState } from '@kuraa/feature-kit/client';
-import { megabytes, outputName, previewDocument, saveFile, time } from './preview.js';
+import { megabytes, outputName, previewDocument, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa/devices/contract';
@@ -226,7 +226,8 @@ function exportShown(format: RenderFormat): boolean {
 
 async function save(format: RenderFormat) {
   try {
-    saveFile(await ctx.host.renders.output(path.value, format), outputName(path.value, format, extension(format)));
+    // Saved where the person says (0369).
+    await ctx.platform('save')?.save({ name: outputName(path.value, format, extension(format)), data: await ctx.host.renders.output(path.value, format) });
   } catch (e) {
     error.value = e;
   }
@@ -235,7 +236,7 @@ async function save(format: RenderFormat) {
 async function saveMadeFrom(format: RenderFormat) {
   try {
     const name = `${outputName(path.value, format, extension(format)).replace(/\.[^.]*$/, '')}-${format}-made-from.zip`;
-    saveFile(await ctx.host.renders.madeFrom(path.value, format), name);
+    await ctx.platform('save')?.save({ name, data: await ctx.host.renders.madeFrom(path.value, format) });
   } catch (e) {
     error.value = e;
   }

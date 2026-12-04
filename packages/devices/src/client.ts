@@ -20,7 +20,7 @@ const ICON = { paths: ['M4 1.75h8a1.25 1.25 0 0 1 1.25 1.25v10a1.25 1.25 0 0 1-1
 export const devicesClient = defineClientFeature({
   id: 'devices',
   // The person's devices, and their PDF links (0251): a PDF here linked to a library's, its marks written there.
-  uses: [DEVICE_SERVICE, PDF_LINKS_SERVICE],
+  uses: [DEVICE_SERVICE, PDF_LINKS_SERVICE, 'platform.save'],
   services: { [DEVICE_SERVICE]: deviceService, [PDF_LINKS_SERVICE]: pdfLinkService },
   // Your devices (0298: the core's before): below each device's pairing in Settings › Components, and as its own panel.
   settings: {

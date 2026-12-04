@@ -13,10 +13,7 @@
 // The connection reaches the page in its address (`#kuraa-config=…`, put there
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
-import type { FolderPurpose, HeldUpdate, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
-
-/** The platform's services as the bridge gives them (0369): what the app reports, and one call to any of them. */
-type PlatformBridge = NonNullable<ShellBridge['platform']>;
+import type { FolderPurpose, HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
 declare global {
   interface Window {
@@ -167,11 +164,14 @@ if (isAppPage || config) {
     onOpenFolder: (show) => listen('open-folder', () => show()),
     onHelp: (show) => listen('help', () => show()),
     onNewDocument: (make) => listen('new-document', () => make()),
-    // What it offers of the platform's services (0369), as the shell reports them, and how each is asked.
-    platform: { report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall },
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }
+
+// What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
+// device's, in every page the window shows (a joined host's too: each service is one any page may ask).
+const platform: PlatformBridge = Object.freeze({ report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall });
+Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
 
 // The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, and Quit Now.
 if (isAppPage) {

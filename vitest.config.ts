@@ -21,6 +21,10 @@ export default defineConfig({
     // No include here: projects extending this config would add it to their own.
     testTimeout: 60_000,
     hookTimeout: 60_000,
+    // On CI a test that fails is tried twice more (0341, as Playwright's once, 0188): one that passes then is said to
+    // be flaky (scripts/flaky-tests.mjs: a warning on the run and a line of the job's summary), to be fixed, not left.
+    // Here, a failure is a failure.
+    ...(process.env.CI ? { retry: 2, reporters: ['default', 'github-actions', './scripts/flaky-tests.mjs'] } : {}),
     // Never the keys of whoever runs the tests (packages/host/src/peers/person.ts): a folder of their own.
     env: { KURAA_PERSON: join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')), 'person.json') },
     projects: [

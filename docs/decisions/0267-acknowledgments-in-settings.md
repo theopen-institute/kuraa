@@ -16,8 +16,8 @@ the major open source components of Kuraa."*
   the projects instead of saying who it applies to. Beneath its name in the list, "Open source".
 - **Not a place a component can open Settings at.** `SettingsPlace`, the published contract (0183), keeps its five
   sections. The client's own `SettingsSection` adds `acknowledgments` to them.
-- **The larger projects only**, in groups by what they do: writing and editing, working together and keeping
-  versions, documents, search and reading aloud, where Kuraa runs, and the programs it works with. A project is
+- **The larger projects only**, in groups by what they do: writing and editing, the fonts a document is set in, working
+  together and keeping versions, documents, search and reading aloud, where Kuraa runs, and the programs it works with. A project is
   listed when a part of the app rests on it (the editor, sync, history, rendering, reading aloud), not for every
   library in the lockfile. A library that serves a listed one is named in its line: Lezer with CodeMirror,
   y-prosemirror with Yjs, es-git with libgit2, typst.ts with Typst, ONNX Runtime and misaki with Kokoro.

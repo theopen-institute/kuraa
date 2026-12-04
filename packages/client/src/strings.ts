@@ -1182,6 +1182,7 @@ export const S = {
   acknowledgments: {
     groups: {
       editing: 'Writing and editing',
+      fonts: 'Fonts',
       together: 'Working together, and keeping versions',
       documents: 'Documents, search and reading aloud',
       platform: 'Where Kuraa runs',

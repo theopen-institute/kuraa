@@ -3,7 +3,7 @@
 // feature or its block renderer: `acknowledges`), so that a project comes and goes with what brings it.
 
 /** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa. */
-export const ACKNOWLEDGMENT_GROUPS = ['editing', 'together', 'documents', 'platform', 'programs'] as const;
+export const ACKNOWLEDGMENT_GROUPS = ['editing', 'fonts', 'together', 'documents', 'platform', 'programs'] as const;
 export type AcknowledgmentGroup = (typeof ACKNOWLEDGMENT_GROUPS)[number];
 
 export interface Acknowledgment {

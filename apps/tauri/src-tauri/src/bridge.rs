@@ -242,6 +242,11 @@ pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Resul
         // Update Anyway (0293): downloaded now, the window staying open to show how it goes.
         let app = app.clone();
         tauri::async_runtime::spawn(async move { app.state::<Shared>().updates.anyway(&app).await });
+    } else if choice == "download" {
+        // Download Now (0379): the release not downloaded while the device saves data, downloaded now, the window
+        // staying open to show how it goes.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { app.state::<Shared>().updates.check(&app, true).await });
     } else if choice == "notes" {
         // Release Notes: in the browser, the window staying open.
         app.state::<Shared>().updates.open_notes(&app);

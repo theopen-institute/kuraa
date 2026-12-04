@@ -246,3 +246,14 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   the hub's budget and its workspaces' hosts (`hub.test.ts`), online copies on no clock while saving data and at once
   after (`merging.test.ts`), a run and a render sent to a device that offers them first (`peers.test.ts`). The shells'
   channels typecheck; neither app's host has been told the facts on a device yet.
+
+**Step 4: the desktop app's updates.**
+
+- Looking on its own, the shell asks its host for the budget (`budget`, on its channel) before downloading: while
+  data is saved, nothing is downloaded. The release is said in the updates window (*Kuraa 0.23.0 is out.*, why not
+  downloaded), with **Download Now** and Later; looking because the person asked (Check for Updates) downloads as
+  ever. A host that cannot say (not running, older) is taken as spending, as before this.
+- Once data may be spent again (the network costs nothing, or the choice changed), the host tells the shell (`data`,
+  unasked), which downloads the release it did not.
+- **Tests**: the window's words and buttons (`update-view.test.ts`). The shell's asking and the host's telling
+  typecheck; not tried on a costly network.

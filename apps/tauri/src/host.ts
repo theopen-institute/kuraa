@@ -17,9 +17,11 @@
 //              do not update themselves (0293): [{ workspace, server, release }], none if the hub is not running
 //   device     what the device says of its power and network (0379: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
+//   budget     what the device may spend now (0379): { battery, data, online }, the facts with this device's choices
 //   quit       the hub stopped, and this process gone
 //
-// Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `saved`
+// Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `data` (data may be spent again, 0379:
+// an update not downloaded while it was saved is downloaded now); `saved`
 // (quitting, every workspace's edits are written and committed: what is left may be cut short, 0131).
 // Its stdin closing (the shell gone) stops it as `quit` does.
 //
@@ -275,6 +277,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     budget.setFacts(r.facts);
     return null;
   },
+  budget: async () => budget.budget(),
   quit: () => quit(),
 };
 
@@ -294,6 +297,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   );
 }).on('close', () => void quit());
 
+// Data may be spent again (0379): the shell told, which downloads an update it did not while data was saved.
+let dataSaved = budget.budget().data === 'save';
+budget.onBudget((b) => {
+  if (dataSaved && b.data !== 'save') tell({ event: 'data' });
+  dataSaved = b.data === 'save';
+});
 // Which version this is, said to other devices (0099): one on an older release learns a newer is out.
 await setKuraaVersion(VERSION);
 // A device of a workspace runs a newer kuraa: this one does not sync with it until updated, so the shell looks now.

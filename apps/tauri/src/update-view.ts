@@ -29,6 +29,8 @@ export type UpdateStatus =
    */
   | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   | { kind: 'ready'; version: string; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
+  /** Not downloaded on its own while the device saves data (0379): downloaded when asked, or once data may be spent. */
+  | { kind: 'waiting'; version: string; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   /** Not downloaded, as it would no longer sync with these servers, which do not update themselves (0293). */
   | { kind: 'held'; version: string; servers: HeldServer[]; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   | { kind: 'failed'; message: string }
@@ -43,7 +45,7 @@ export interface HeldServer {
 }
 
 /** A button of the window, by what it does. */
-export type UpdateChoice = 'restart' | 'later' | 'hide' | 'ok' | 'notes' | 'anyway';
+export type UpdateChoice = 'restart' | 'later' | 'hide' | 'ok' | 'notes' | 'anyway' | 'download';
 
 export interface UpdateView {
   message: string;
@@ -73,7 +75,7 @@ export function bytes(n: number): string {
 }
 
 export function updateView(s: UpdateStatus, current: string): UpdateView {
-  const coming = s.kind === 'downloading' || s.kind === 'ready' || s.kind === 'held';
+  const coming = s.kind === 'downloading' || s.kind === 'ready' || s.kind === 'held' || s.kind === 'waiting';
   // Its notes and those of each release since the version running (0296), newest first.
   const releases = coming ? [...(s.text ? [{ version: s.version, notes: s.notes, text: s.text }] : []), ...(s.earlier ?? []).filter((e) => e.text)] : [];
   // The notes shown in the window where the release has them, its page then a link beside them; else the page alone.
@@ -105,6 +107,8 @@ export function updateView(s: UpdateStatus, current: string): UpdateView {
       // Later first, the default: updating past a server is the person's choice, not Return's.
       return { message: D.updates.held(s.version), detail: D.updates.heldDetail(servers, s.servers.length > 1), tone: 'warning', buttons: [{ choice: 'later', label: D.updates.later }, { choice: 'anyway', label: D.updates.anyway }], ...notes };
     }
+    case 'waiting':
+      return { message: D.updates.held(s.version), detail: D.updates.waitingDetail, tone: 'info', buttons: [{ choice: 'download', label: D.updates.download }, { choice: 'later', label: D.updates.later }], ...notes };
     case 'failed':
       return { message: D.updates.failedTitle, detail: s.message, tone: 'warning', buttons: ok };
     case 'off':

@@ -72,6 +72,15 @@ enum Found {
     /// A release not downloaded, as it would leave these servers behind (0293): what it says of itself ({ version,
     /// notes, text, earlier }, 0296), and the host's `leftBehind`.
     Held(Value, Value),
+    /// A release not downloaded on its own while the device saves data (0379): what it says of itself.
+    Waiting(Value),
+}
+
+/// Whether the device saves its data now (0379), as the host's budget says: the facts and this device's choices. Not
+/// known (the host not running, or older): not saved, as before this.
+async fn saving_data(app: &AppHandle) -> bool {
+    let Ok(host) = app.state::<crate::shell::Shared>().host() else { return false };
+    matches!(host.ask("budget", json!({})).await, Ok(b) if b.get("data").and_then(Value::as_str) == Some("save"))
 }
 
 /// What looking for a release that would leave servers behind does (0293).
@@ -319,7 +328,7 @@ impl Updates {
             *last = Some(Instant::now());
         }
         self.set(app, json!({ "kind": "checking" }));
-        let result = self.look(app).await;
+        let result = self.look(app, asked).await;
         *self.checking.lock().unwrap() = false;
         match result {
             Ok(Found::Nothing) => self.set(app, json!({ "kind": "none" })),
@@ -333,6 +342,13 @@ impl Updates {
                 status["kind"] = json!("held");
                 status["servers"] = servers;
                 status["news"] = json!(news);
+                self.set(app, status);
+            }
+            Ok(Found::Waiting(about)) => {
+                let version = about["version"].as_str().unwrap_or_default().to_string();
+                crate::shell::log(app, format!("[updates] {version} not downloaded: this device saves data; downloaded when asked, or once data may be spent (0379)"));
+                let mut status = about;
+                status["kind"] = json!("waiting");
                 self.set(app, status);
             }
             Ok(Found::Ready(version)) => {
@@ -360,6 +376,13 @@ impl Updates {
         self.check(app, true).await;
         while *self.checking.lock().unwrap() {
             tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    }
+
+    /// Data may be spent again (0379): a release not downloaded while it was saved, downloaded now.
+    pub async fn data_free(&self, app: &AppHandle) {
+        if self.kind().as_deref() == Some("waiting") {
+            self.check(app, true).await;
         }
     }
 
@@ -415,7 +438,7 @@ impl Updates {
         }
     }
 
-    async fn look(&self, app: &AppHandle) -> Result<Found, String> {
+    async fn look(&self, app: &AppHandle, asked: bool) -> Result<Found, String> {
         // Newer than the code running (0145): the shell's own, or code downloaded since; and than an update ready (0296).
         let running = semver::Version::parse(&crate::code::running(app).version).ok();
         let ready = self.ready().and_then(|v| semver::Version::parse(&v).ok());
@@ -440,6 +463,10 @@ impl Updates {
             "text": text_of(&update.raw_json),
             "earlier": earlier_of(&update.raw_json, since.as_ref(), &found),
         });
+        // Not on its own while the device saves data (0379): said, and downloaded when asked or once data may be spent.
+        if !asked && saving_data(app).await {
+            return Ok(Found::Waiting(about));
+        }
         // Before anything is downloaded: code alone is in place once it is (0293).
         if let Some(servers) = self.left_behind(app, &version, &update.raw_json).await {
             return Ok(Found::Held(about, servers));

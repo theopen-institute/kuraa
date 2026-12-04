@@ -81,6 +81,13 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
                     let shell = app.state::<Shared>().inner().clone();
                     shell.updates.check(&app, false).await;
                 });
+            } else if event == "data" {
+                // Data may be spent again (0379): an update not downloaded while it was saved, downloaded now.
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let shell = app.state::<Shared>().inner().clone();
+                    shell.updates.data_free(&app).await;
+                });
             }
         }
     };

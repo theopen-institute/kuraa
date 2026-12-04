@@ -1,0 +1,153 @@
+// Links to Kuraa from other apps (0391, step 2): what the app's `links` service tells the page, done here.
+//
+//   kuraa://open?workspace=…&path=…            a workspace (by its id or its name; else the one open), a document in it
+//   kuraa://new?workspace=…&folder=…&title=…&text=…   a new document, opened
+//   kuraa://add?workspace=…&path=…&text=…      text added at a document's end, a paragraph of its own (made if not there)
+//   kuraa://command?workspace=…&path=…&id=…    a command run (a component's, by `feature:id` or its id), a document open first
+//
+// Any web page may open a link, so what changes something (new, add, command) is asked about first, naming what and
+// where, until the person says not to on this device; opening is not.
+import { browserStorage, type BrowserStore } from '@kuraa/feature-kit/storage';
+import type { BoundCommand } from './commands.js';
+import { S } from './strings.js';
+
+export type KuraaLink =
+  | { action: 'open'; workspace?: string; path?: string }
+  | { action: 'new'; workspace?: string; folder?: string; title?: string; text?: string }
+  | { action: 'add'; workspace?: string; path: string; text: string }
+  | { action: 'command'; workspace?: string; path?: string; id: string };
+
+/** A link as given (`kuraa://open?…`, `kuraa:open?…`), or null: not Kuraa's, or not one it knows. */
+export function parseLink(url: string): KuraaLink | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol.toLowerCase() !== 'kuraa:') return null;
+  const action = (u.hostname || u.pathname.replace(/^\/+/, '')).split('/')[0]!.toLowerCase();
+  const q = (k: string) => {
+    const v = u.searchParams.get(k);
+    return v === null || v === '' ? undefined : v;
+  };
+  const workspace = q('workspace');
+  const at = (o: object) => ({ ...(workspace ? { workspace } : {}), ...o });
+  const path = q('path')?.replace(/^\/+/, '');
+  switch (action) {
+    case 'open':
+      return at({ action, ...(path ? { path } : {}) }) as KuraaLink;
+    case 'new': {
+      const folder = q('folder')?.replace(/^\/+|\/+$/g, '');
+      return at({ action, ...(folder ? { folder } : {}), ...(q('title') ? { title: q('title') } : {}), ...(q('text') ? { text: q('text') } : {}) }) as KuraaLink;
+    }
+    case 'add':
+      return path && q('text') ? (at({ action, path, text: q('text') }) as KuraaLink) : null;
+    case 'command':
+      return q('id') ? (at({ action, id: q('id'), ...(path ? { path } : {}) }) as KuraaLink) : null;
+    default:
+      return null;
+  }
+}
+
+/** The workspace a link names: by its id, else its name (any case); none named, the one open. Null: none such. */
+export function workspaceFor(given: string | undefined, list: readonly { id: string; name: string }[], current: string | null): string | null {
+  if (!given) return current;
+  const byId = list.find((w) => w.id === given);
+  if (byId) return byId.id;
+  const lower = given.toLocaleLowerCase();
+  return list.find((w) => w.name.toLocaleLowerCase() === lower)?.id ?? null;
+}
+
+/** A new document's path: its title as a file name in the folder (a Markdown document), with a number where taken. */
+export function newPath(folder: string | undefined, title: string | undefined, taken: (path: string) => boolean): string {
+  const name = (title ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 120) || S.links.untitled;
+  const at = (n: string) => (folder ? `${folder}/${n}.md` : `${n}.md`);
+  let path = at(name);
+  for (let i = 2; taken(path) && i < 1000; i++) path = at(`${name} ${i}`);
+  return path;
+}
+
+/** The command a link names: `feature:id`, else an id (or a label) any component's command has. */
+export function commandFor(id: string, commands: readonly BoundCommand[]): BoundCommand | null {
+  return commands.find((c) => `${c.feature}:${c.id}` === id) ?? commands.find((c) => c.id === id) ?? commands.find((c) => c.label.toLocaleLowerCase() === id.toLocaleLowerCase()) ?? null;
+}
+
+export interface LinksContext {
+  workspaces(): readonly { id: string; name: string }[];
+  current(): string | null;
+  /** The workspace opened (switched to where another is open, waited for), and a document in it: whether it was. */
+  openIn(workspace: string, path?: string): Promise<boolean>;
+  /** Whether the open workspace has a file at this path. */
+  exists(path: string): boolean;
+  createFile(path: string, content: string): Promise<unknown>;
+  appendToFile(path: string, text: string): Promise<unknown>;
+  commands(): readonly BoundCommand[];
+  run(command: BoundCommand): void;
+  /** Asked before a link changes something, unless the person said not to on this device. */
+  confirm(message: string, ok: string): Promise<boolean>;
+  notify(text: string, kind?: 'info' | 'warn'): void;
+}
+
+/** A document's name as people read it: its file's, without the extension. */
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+
+/** What a link says, done: the workspace opened first. */
+export async function followLink(url: string, ctx: LinksContext): Promise<void> {
+  const link = parseLink(url);
+  if (!link) return ctx.notify(S.links.notUnderstood, 'warn');
+  const list = ctx.workspaces();
+  const ws = workspaceFor(link.workspace, list, ctx.current());
+  if (!ws) return ctx.notify(link.workspace ? S.links.noWorkspace(link.workspace) : S.links.noneOpen, 'warn');
+  const wsName = list.find((w) => w.id === ws)?.name ?? '';
+  try {
+    switch (link.action) {
+      case 'open':
+        if (!(await ctx.openIn(ws))) return;
+        if (link.path) {
+          if (!ctx.exists(link.path)) return ctx.notify(S.links.noDocument(link.path), 'warn');
+          await ctx.openIn(ws, link.path);
+        }
+        return;
+      case 'new': {
+        if (!(await ctx.confirm(S.links.askNew(link.title || S.links.untitled, wsName), S.links.make))) return;
+        if (!(await ctx.openIn(ws))) return;
+        const path = newPath(link.folder, link.title, (p) => ctx.exists(p));
+        await ctx.createFile(path, link.text ? `${link.text}\n` : '');
+        await ctx.openIn(ws, path);
+        return;
+      }
+      case 'add': {
+        const words = link.text.length > 200 ? `${link.text.slice(0, 199)}…` : link.text;
+        if (!(await ctx.confirm(S.links.askAdd(words, nameOf(link.path), wsName), S.links.add))) return;
+        if (!(await ctx.openIn(ws))) return;
+        await ctx.appendToFile(link.path, link.text);
+        return ctx.notify(S.links.added(nameOf(link.path)));
+      }
+      case 'command': {
+        if (!(await ctx.openIn(ws, link.path))) return;
+        const c = commandFor(link.id, ctx.commands());
+        if (!c) return ctx.notify(S.links.noCommand(link.id), 'warn');
+        if (!(await ctx.confirm(S.links.askCommand(c.label, wsName), S.links.run))) return;
+        ctx.run(c);
+        return;
+      }
+    }
+  } catch (e) {
+    ctx.notify(S.links.failed((e as Error).message), 'warn');
+  }
+}
+
+/** Where this device keeps that links may change things without asking (this browser's, the person's own: 0173). */
+const ALLOWED = 'links.allowed';
+
+/** Whether links may change things on this device without asking. */
+export function linksAllowed(store: BrowserStore = browserStorage().local): boolean {
+  return store.get(ALLOWED) === '1';
+}
+
+/** Say whether links may change things on this device without asking. */
+export function setLinksAllowed(allowed: boolean, store: BrowserStore = browserStorage().local): void {
+  if (allowed) store.set(ALLOWED, '1');
+  else store.remove(ALLOWED);
+}

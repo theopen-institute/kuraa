@@ -32,6 +32,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "device": 1,
     // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
     "notify": 1,
+    // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
+    "links": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
 
@@ -84,12 +86,14 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
   weak var view: WKWebView?
   private var watching: DeviceWatch.Token?
   private var opening: SystemNotifications.Token?
+  private var linking: Links.Token?
 
   init(page: URL) {
     self.page = page
     super.init()
     watching = DeviceWatch.shared.onChange { [weak self] facts in self?.tell("device", "change", facts) }
     opening = SystemNotifications.shared.onOpen { [weak self] open in self?.tell("notify", "open", open) }
+    linking = Links.shared.onWaiting { [weak self] in self?.tell("links", "waiting", NSNull()) }
   }
 
   /** Tell the page something, as its `on` hears it. */
@@ -135,6 +139,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       SystemNotifications.shared.show(args.first as? [String: Any] ?? [:]) { replyHandler($0, nil) }
     case ("notify", "allow"):
       SystemNotifications.shared.allow { replyHandler($0, nil) }
+    case ("links", "take"):
+      replyHandler(Links.shared.take(), nil)
     case ("spelling", "suggest"):
       replyHandler(Spelling.suggest(args.first as? String ?? "") ?? NSNull(), nil)
     case ("spelling", "learn"):
@@ -259,6 +265,46 @@ final class DeviceWatch {
     guard now != told else { return }
     told = now
     for fn in listeners.values { fn(now) }
+  }
+}
+
+/**
+ * Links to Kuraa other apps open (0391, step 2: `links`): `kuraa://…`, from Shortcuts, another app, a web page, given
+ * the app by the system (`onOpenURL`). Kept until the page takes them, the page told there are some: a link that
+ * started the app waits for the page to come. The page does what each says.
+ */
+final class Links {
+  static let shared = Links()
+
+  /** Told no more once let go. */
+  final class Token {
+    let id = UUID()
+    private let drop: (UUID) -> Void
+    init(_ drop: @escaping (UUID) -> Void) { self.drop = drop }
+    deinit { drop(id) }
+  }
+
+  private var waiting: [String] = []
+  private var listeners: [UUID: () -> Void] = [:]
+
+  /** A link opened, on the main thread: kept, and whoever listens told. Only Kuraa's own, and not too many. */
+  func arrived(_ url: URL) {
+    guard url.scheme?.lowercased() == "kuraa", waiting.count < 20 else { return }
+    waiting.append(url.absoluteString)
+    for fn in listeners.values { fn() }
+  }
+
+  /** The links waiting, taken: each told once. */
+  func take() -> [String] {
+    defer { waiting = [] }
+    return waiting
+  }
+
+  /** Be told when links are waiting, while the token is kept. */
+  func onWaiting(_ fn: @escaping () -> Void) -> Token {
+    let token = Token { [weak self] id in DispatchQueue.main.async { self?.listeners[id] = nil } }
+    listeners[token.id] = fn
+    return token
   }
 }
 

@@ -10,7 +10,8 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
-import { askConfirm, askText } from './ask.js';
+import { askConfirm, askConfirmChecked, askText } from './ask.js';
+import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useFormats } from './formats.js';
@@ -534,11 +535,13 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   historyKey,
 });
 
-// A notification clicked (0391): its workspace switched to, where it is not the one open, and once that has opened,
-// its document. One of a workspace this hub does not list is not opened.
-const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(async ({ workspace: id, path: p }) => {
+/**
+ * A workspace opened from outside the page (0391: a notification clicked, a link from another app): switched to where
+ * another is open, waited for, and a document in it opened: whether it is open. One this hub does not list is not.
+ */
+async function openIn(id: string, p?: string): Promise<boolean> {
   if (chosen.value !== id) {
-    if (!hub.value?.some((w) => w.id === id)) return;
+    if (!hub.value?.some((w) => w.id === id)) return false;
     await switchWorkspace(id);
   }
   const open = () => chosen.value === id && !!workspace.value;
@@ -553,9 +556,42 @@ const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(async ({ wo
       });
     });
   }
-  if (p && open()) await openAtText(p);
-});
+  if (!open()) return false;
+  if (p) await openAtText(p);
+  return true;
+}
+
+// A notification clicked (0391): its workspace, and its document.
+const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p }) => void openIn(id, p));
 if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
+
+// Links to Kuraa from other apps (0391, step 2: appLinks.ts), one at a time, in the order they came.
+let following = Promise.resolve();
+const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
+  following = following.then(() =>
+    followLink(url, {
+      workspaces: () => hub.value ?? [],
+      current: () => chosen.value,
+      openIn,
+      exists: (p) => files.value.some((f) => f.path === p),
+      createFile: async (p, content) => {
+        await api.value.createFile(p, content);
+        await refreshTree();
+      },
+      appendToFile: (p, text) => api.value.appendToFile(p, text, { name: settings.value.name, email: settings.value.email }),
+      commands: () => fh.commands.value,
+      run: (c) => fh.runCommand(c),
+      confirm: async (message, ok) => {
+        if (linksAllowed()) return true;
+        const said = await askConfirmChecked(message, ok, S.links.dontAsk);
+        if (said.yes && said.checked) setLinksAllowed(true);
+        return said.yes;
+      },
+      notify,
+    }),
+  );
+});
+if (stopLinks) onBeforeUnmount(stopLinks);
 
 // The Settings window (0060, 0064): opened at what is asked for, or at what is in front of you (settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, openSettingsHere, hostSettingsSaved } = useSettingsWindow({

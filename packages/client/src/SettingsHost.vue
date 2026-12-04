@@ -22,10 +22,19 @@ import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
 import { useBudget } from './budget.js';
+import { linksAllowed, setLinksAllowed } from './appLinks.js';
+import { usePlatform } from './webPlatform.js';
 import type { SaveChoice, SaveChoices } from '@kuraa/feature-kit/client';
 
 /** What this device saves (0389), changed here at once. */
 const budget = useBudget();
+// Links from other apps (0391, step 2): whether those that change something are asked about, on this device.
+const platform = usePlatform();
+const linksFree = shallowRef(linksAllowed());
+function allowLinks(allowed: boolean) {
+  setLinksAllowed(allowed);
+  linksFree.value = linksAllowed();
+}
 const savingError = shallowRef('');
 function chooseSaving(key: keyof SaveChoices, value: SaveChoice) {
   savingError.value = '';
@@ -123,6 +132,13 @@ defineExpose({ picking });
           </div>
           <span class="pref-hint" data-testid="pref-saving-now">{{ S.preferences.savingNow(budget.budget().battery === 'save', budget.budget().data === 'save') }}</span>
           <span v-if="savingError" class="pref-hint warn">{{ savingError }}</span>
+        </fieldset>
+        <fieldset v-if="platform().has('links')" class="settings-part pref-group" data-testid="pref-links">
+          <label class="pref-check">
+            <input type="checkbox" :checked="linksFree" data-testid="pref-links-allowed" @change="allowLinks(($event.target as HTMLInputElement).checked)" />
+            {{ S.links.allowed }}
+          </label>
+          <span class="pref-hint">{{ S.links.allowedHint }}</span>
         </fieldset>
         <template v-if="editable && view">
           <fieldset class="settings-part pref-group">

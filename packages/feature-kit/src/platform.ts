@@ -17,9 +17,9 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391).
+ * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2).
  */
-export const PLATFORM_API_MINOR = 8;
+export const PLATFORM_API_MINOR = 9;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -281,6 +281,19 @@ export interface NotifyService {
   onOpen?(fn: (open: { workspace: string; path?: string }) => void): () => void;
 }
 
+/**
+ * Links to Kuraa that other apps open (0391, step 2): `kuraa://open?workspace=…&path=…`, and `new`, `add`, `command`,
+ * from Shortcuts, a launcher, a script, a web page. The app registers the scheme with the system and tells its own
+ * page of each, whole, as it came; the page does what it says. @since 1.9
+ */
+export interface LinksService {
+  /**
+   * Told of each link as it comes, and of those that came before anything listened (one that started the app): each
+   * once. Returns how to stop.
+   */
+  onLink(fn: (url: string) => void): () => void;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -294,6 +307,7 @@ export interface PlatformServices {
   haptics: HapticsService;
   device: DeviceService;
   notify: NotifyService;
+  links: LinksService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -329,6 +343,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   haptics: { version: 1, sides: ['page'], anyPage: true, label: 'touch feedback' },
   device: { version: 1, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
   notify: { version: 1, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
+  links: { version: 1, sides: ['page'], anyPage: false, label: 'links from other apps' },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -445,6 +460,29 @@ const FROM_CALLS: {
       set: async (menus) => void (await call('set', menuBarJson(menus))),
       onChoose: (fn) => listen('choose', (id) => typeof id === 'string' && fn(id)),
     },
+  // The app keeps each link until the page takes it (`take`), and says when there are some (`waiting`): none lost while
+  // the page loads, none told twice. None where the app could not tell the page.
+  links: (call, listen) => {
+    if (!listen) return null;
+    return {
+      onLink: (fn: (url: string) => void) => {
+        let stopped = false;
+        const take = () =>
+          void call('take').then(
+            (urls) => {
+              if (!stopped && Array.isArray(urls)) for (const u of urls) if (typeof u === 'string') fn(u);
+            },
+            () => undefined,
+          );
+        const stop = listen('waiting', take);
+        take();
+        return () => {
+          stopped = true;
+          stop();
+        };
+      },
+    };
+  },
   // A click is told to the page where the app can tell it (`open`); on the host's side, the app opens it itself.
   notify: (call, listen) => ({
     show: (n) => call('show', notificationJson(n)).then((v) => v === true, () => false),

@@ -56,6 +56,8 @@ struct KuraaApp: App {
         }
       }
       .task { host.start() }
+      // A link to Kuraa from another app (0391, step 2): kept for the page, which does what it says.
+      .onOpenURL { url in Links.shared.arrived(url) }
       .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
         appLog.warning("memory warning: \(Memory.said, privacy: .public)")
       }

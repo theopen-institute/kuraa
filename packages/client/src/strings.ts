@@ -163,6 +163,26 @@ export const S = {
     untitled: 'New document',
   },
 
+  /** Links to Kuraa from other apps (0391, step 2: appLinks.ts). */
+  links: {
+    untitled: 'Untitled',
+    make: 'Make it',
+    add: 'Add it',
+    run: 'Run it',
+    askNew: (title: string, ws: string) => `A link from another app asks to make a new document, “${title}”, in ${ws || 'this workspace'}.`,
+    askAdd: (text: string, doc: string, ws: string) => `A link from another app asks to add this to “${doc}” in ${ws || 'this workspace'}:\n\n${text}`,
+    askCommand: (label: string, ws: string) => `A link from another app asks to run “${label}” in ${ws || 'this workspace'}.`,
+    dontAsk: 'Don’t ask again on this device (Settings › This computer)',
+    added: (doc: string) => `Added to “${doc}”.`,
+    notUnderstood: 'A link from another app was not understood.',
+    noWorkspace: (name: string) => `A link from another app names a workspace that is not here: ${name}.`,
+    noneOpen: 'A link from another app names no workspace, and none is open.',
+    noDocument: (path: string) => `A link from another app names a document that is not here: ${path}.`,
+    noCommand: (id: string) => `A link from another app names a command there is not here: ${id}.`,
+    failed: (why: string) => `A link from another app could not be followed: ${why}`,
+    allowed: 'Links from other apps may make and add to documents, and run commands, without asking',
+    allowedHint: 'Shortcuts and scripts open kuraa: links; so may any web page. Opening a document is never asked about.',
+  },
   app: {
     title: 'Kuraa',
     /** Above a document in a set (0167): the folders it is in, to go back to. */

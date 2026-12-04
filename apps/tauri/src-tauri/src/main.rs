@@ -28,6 +28,7 @@ mod code;
 mod device;
 mod haptics;
 mod host;
+mod links;
 mod menu;
 mod notifications;
 mod shell;
@@ -326,6 +327,8 @@ fn main() {
     shell::keep_identifier(identifier);
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::Builder::new().dbus_id(name).callback(shell::second_launch).build())
+        // Links to Kuraa from other apps (0391): after the single-instance plugin, which hands it those of a second start.
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Open at login (0244): in the menu bar alone.
@@ -349,6 +352,7 @@ fn main() {
             bridge::device_facts,
             bridge::notify_show,
             bridge::notify_allow,
+            bridge::links_take,
             bridge::system_voices,
             bridge::system_speak,
             bridge::updates_ready,
@@ -375,6 +379,8 @@ fn main() {
             device::watch(app.handle());
             // The system's notifications (0391): told of a click, one that starts the app too.
             notifications::listen(app.handle());
+            // Links to Kuraa from other apps (0391), one that started it too.
+            links::listen(app.handle());
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }

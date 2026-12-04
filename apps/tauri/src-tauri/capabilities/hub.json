@@ -22,6 +22,7 @@
     "allow-haptic",
     "allow-device-facts",
     "allow-notify-show",
-    "allow-notify-allow"
+    "allow-notify-allow",
+    "allow-links-take"
   ]
 }

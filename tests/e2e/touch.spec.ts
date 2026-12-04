@@ -752,3 +752,80 @@ test('a pinch zooms an image and a PDF, each its own (0345); the page itself is 
   // Its pages no longer scaled for the pinch, but drawn again.
   expect(await view.locator('.pdf-pages').evaluate((el) => el.style.transform)).toBe('');
 });
+
+/** A finger held on `from` till its menu opens, drawn to (x, y) in `steps` moves, and let go there (or the touch cancelled). */
+async function holdAndDraw(page: Page, from: Locator, x: number, y: number, how: { steps?: number; cancel?: boolean } = {}) {
+  const box = (await from.boundingBox())!;
+  const start = { x: box.x + Math.min(box.width / 2, 60), y: box.y + box.height / 2 };
+  const touch = { pointerType: 'touch', pointerId: 11, isPrimary: true, clientX: start.x, clientY: start.y };
+  await from.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(600);
+  await expect(page.getByTestId('context-menu')).toBeVisible();
+  const steps = how.steps ?? 8;
+  for (let i = 1; i <= steps; i++) {
+    await from.dispatchEvent('pointermove', { ...touch, clientX: start.x + ((x - start.x) * i) / steps, clientY: start.y + ((y - start.y) * i) / steps });
+    await page.waitForTimeout(30);
+  }
+  await from.dispatchEvent(how.cancel ? 'pointercancel' : 'pointerup', { ...touch, clientX: x, clientY: y });
+}
+
+test('held and then moved, a row is dragged (0347): its menu gone, a copy following the finger, dropped where let go; the drawer still there, nothing opened; cancelled, nothing moved', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `ord-${id}`;
+  for (const name of ['a', 'b', 'c']) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${name}.md`, content: `---\ntitle: Row ${name}\n---\n\nRow ${name}'s words.\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const row = (name: string) => page.getByTestId(`file:${folder}/${name}.md`);
+  await expect(row('c')).toBeVisible();
+  const order = () => page.locator(`li[data-path^="${folder}/"]`).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.path!.split('/').pop()));
+  expect(await order()).toEqual(['a.md', 'b.md', 'c.md']);
+  const menu = page.getByTestId('context-menu');
+  const ghost = page.locator('.touch-drag-ghost');
+
+  // Held on a, its menu open; drawn down to c's lower edge: the menu gone, a copy of the row under the finger.
+  const c = (await row('c').boundingBox())!;
+  const box = (await row('a').boundingBox())!;
+  const touch = { pointerType: 'touch', pointerId: 12, isPrimary: true, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+  const end = c.y + c.height - 3;
+  await row('a').dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(600);
+  await expect(menu).toBeVisible();
+  for (let i = 1; i <= 6; i++) {
+    await row('a').dispatchEvent('pointermove', { ...touch, clientY: touch.clientY + ((end - touch.clientY) * i) / 6 });
+    await page.waitForTimeout(30);
+  }
+  await expect(menu).toHaveCount(0);
+  await expect(ghost).toHaveCount(1);
+  const g = (await ghost.boundingBox())!;
+  expect(Math.abs(g.y + g.height / 2 - end)).toBeLessThan(box.height);
+  // Let go there: after c, and kept so; the copy gone; nothing opened, the drawer still there.
+  await row('a').dispatchEvent('pointerup', { ...touch, clientY: end });
+  await row('a').dispatchEvent('click', { clientX: touch.clientX, clientY: end });
+  await expect.poll(order).toEqual(['b.md', 'c.md', 'a.md']);
+  await expect(ghost).toHaveCount(0);
+  await expect(page.locator('.touch-dragged')).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
+  await expect(row('a')).toBeVisible();
+  await expect(page.getByTestId('editor')).not.toContainText("Row a's words.");
+
+  // Drawn up above b and the touch cancelled (the system took it): nothing moved.
+  const b = (await row('b').boundingBox())!;
+  await holdAndDraw(page, row('c'), b.x + 40, b.y + 3, { cancel: true });
+  await expect(ghost).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(await order()).toEqual(['b.md', 'c.md', 'a.md']);
+
+  // Moved only a little after the menu opened: no drag, the menu still there.
+  const a = (await row('a').boundingBox())!;
+  await holdAndDraw(page, row('a'), a.x + Math.min(a.width / 2, 60) + 4, a.y + a.height / 2, { steps: 1 });
+  await expect(menu).toBeVisible();
+  await expect(ghost).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // Drawn up to b's top edge and let go: above it.
+  await holdAndDraw(page, row('a'), b.x + 40, b.y + 3);
+  await expect.poll(order).toEqual(['a.md', 'b.md', 'c.md']);
+});

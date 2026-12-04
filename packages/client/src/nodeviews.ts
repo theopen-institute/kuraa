@@ -8,7 +8,7 @@ import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosem
 import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, type ViewUpdate, type KeyBinding } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
-import { highlighter, languageSupport } from './languages.js';
+import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
 import type { CodeChunkRun, CodeChunkView } from '@kuraa/feature-kit/client';
 import { chunkOf, engineOf, type Chunk, type ChunkRunner } from './runs.js';
 import { chunkDrawer, onChunkDrawers } from './code.js';
@@ -52,6 +52,9 @@ class CodeView implements NodeView {
   private updating = false;
   /** Whether the code can be typed in: as the document can (0136: it was as the document could when the block was first shown). */
   private editable = new Compartment();
+  /** Its language, put in once it has loaded (languages load as first wanted: 0336). */
+  private languageSlot = new Compartment();
+  private gone = false;
   private isEditable: boolean;
   private label: HTMLElement | null = null;
   private input: HTMLInputElement | null = null;
@@ -111,7 +114,8 @@ class CodeView implements NodeView {
     header.append(tools);
     this.dom.append(header);
 
-    const language = languageSupport(hint.language ?? (hint.languageAttr ? String(node.attrs[hint.languageAttr] ?? '') : undefined));
+    const languageName = hint.language ?? (hint.languageAttr ? String(node.attrs[hint.languageAttr] ?? '') : undefined);
+    const language = languageSupport(languageName);
     this.cm = new CMView({
       doc: node.textContent,
       extensions: [
@@ -119,13 +123,18 @@ class CodeView implements NodeView {
         drawSelection(),
         lineNumbers(),
         syntaxHighlighting(highlighter),
-        language ?? [],
+        this.languageSlot.of(language ?? []),
         hint.wrap === false ? [] : CMView.lineWrapping,
         this.editable.of(CMView.editable.of(this.isEditable)),
         CMView.updateListener.of((u) => this.forward(u)),
       ],
     });
     this.dom.append(this.cm.dom);
+    if (!language && languagePending(languageName)) {
+      void loadLanguage(languageName).then((l) => {
+        if (l && !this.gone) this.cm.dispatch({ effects: this.languageSlot.reconfigure(l) });
+      });
+    }
     if (hint.languageAttr) this.startDrawing(ctx);
     let mine = codeViews.get(view);
     if (!mine) codeViews.set(view, (mine = new Set()));
@@ -508,6 +517,7 @@ class CodeView implements NodeView {
   stopEvent(e: Event) { return this.dom.contains(e.target as Node) && !(e.type === 'mousedown' && e.target === this.dom); }
   ignoreMutation() { return true; }
   destroy() {
+    this.gone = true;
     this.unsubscribe?.();
     this.stopDrawers?.();
     this.stopDrawn?.();

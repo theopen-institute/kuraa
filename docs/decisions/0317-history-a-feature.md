@@ -40,6 +40,9 @@ component asks for.
 - **`FeaturePanelContext.showVersion(version | null)`** and **`shownVersion()`**: show a version in the document's place
   (the core's view), or the document again; which one is shown, `onDocument` saying when it changes.
 - **A `document` command's `run` is given the open document** (`{ path }`): before, it had to find it some other way.
+- **`FeatureContext.notify(text, kind, { document: true })`**: a notice about the open document, gone when another is
+  opened (0136), as the core's *Saved version* was. Added at the 0.23.0 candidate, where a browser test found
+  History's notice staying.
 
 ## What it costs
 

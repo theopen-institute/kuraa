@@ -8,8 +8,7 @@ import { randomBytes } from './crypto.js';
 import { chmod, link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
-import writeFileAtomic from 'write-file-atomic';
-import { makeFolderIn } from './files.js';
+import { makeFolderIn, writeAtomic } from './files.js';
 
 export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
 
@@ -24,12 +23,23 @@ export function keyFromSecret(secret: unknown): KeyPair | null {
 export const keyJson = (k: KeyPair, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ ...extra, publicKey: k.publicKey.toString('hex'), secretKey: k.secretKey.toString('hex') });
 
+/** Each file's writes from this process, in the order made: the last of them, settled. */
+const privateWrites = new Map<string, Promise<void>>();
+
 /**
- * Write `content` to `file` whole, readable only by its owner (write-file-atomic: to a file beside it, flushed, then
+ * Write `content` to `file` whole, readable only by its owner (writeAtomic, 0338: to a file beside it, flushed, then
  * put in its place), so whoever reads it meanwhile (this process too) finds it as it was, or as it is now, never half
  * written. Writes to one file from this process go in the order made.
  */
-export const writePrivate = (file: string, content: string): Promise<void> => writeFileAtomic(file, content, { mode: 0o600 });
+export function writePrivate(file: string, content: string): Promise<void> {
+  const write = (privateWrites.get(file) ?? Promise.resolve()).then(() => writeAtomic(file, content, { mode: 0o600 }));
+  const settled = write.catch(() => undefined);
+  privateWrites.set(file, settled);
+  void settled.then(() => {
+    if (privateWrites.get(file) === settled) privateWrites.delete(file);
+  });
+  return write;
+}
 
 /**
  * Write `content` to `file` only if there is no such file yet, whole: false if there is one. Readable only by its owner.

@@ -220,7 +220,9 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       await until(() => git(dir, 'rev-parse', 'HEAD') === git(phone.dir, 'rev-parse', 'HEAD'), Boolean, 30_000, 'the same commit on both');
     });
 
-    it('finds it on the local network with no DHT to reach, joins, and syncs (0324: what a phone does once Apple grants multicast)', async () => {
+    // Not on GitHub's macOS runners: their VMs do not deliver multicast between processes (macOS asks the person
+    // before a program reaches the local network, and no one is there to say yes). On Linux in CI, and on a Mac by hand.
+    it.skipIf(process.platform === 'darwin' && !!process.env.GITHUB_ACTIONS)('finds it on the local network with no DHT to reach, joins, and syncs (0324: what a phone does once Apple grants multicast)', async () => {
       // A DHT node no one runs: devices meet only by saying where they are on the local network (lan.ts).
       const nowhere = [{ host: '127.0.0.1', port: 9 }];
       const dir = join(temp('kuraa-node-lan-'), 'notes');

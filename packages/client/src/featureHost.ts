@@ -51,7 +51,7 @@ export interface FeatureHostOptions {
   api: Ref<HostApi>;
   ready: Ref<boolean>;
   person(): Person;
-  notify(text: string, kind?: 'info' | 'warn'): void;
+  notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   ui: EditorUi;
   openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   openMatch(path: string, target: MatchTarget): void;
@@ -302,7 +302,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const app: FeatureApp = {
     api: () => api.value,
     person: () => o.person(),
-    notify: (text, kind) => o.notify(text, kind),
+    notify: (text, kind, options) => o.notify(text, kind, options),
     ui: o.ui,
     openPanel: (feature, panel) => askPanel(feature, panel),
     closePanel: (feature, panel) => closePanel(feature, panel),

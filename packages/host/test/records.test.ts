@@ -207,7 +207,7 @@ describe('records a device makes about itself', () => {
     expect(read.name).toBe('Peter Graif');
     expect(read.secretKey.equals(made.secretKey) && read.id === made.id && read.events.length === made.events.length).toBe(true);
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(readdirSync(dirname(file)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    expect(readdirSync(dirname(file)).filter((f) => f.includes('.kuraa-tmp-') || f.endsWith('.tmp'))).toEqual([]);
     // Said again by one computer alone: the other's key, last vouched for with the old name, goes by the new one too.
     await id.vouch(renamed, laptop);
     expect(await id.personOf(hex(laptop))).toEqual({ key: made.id, name: 'Peter Graif' });

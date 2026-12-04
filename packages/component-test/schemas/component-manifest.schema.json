@@ -1,0 +1,102 @@
+{
+  "title": "A Kuraa component’s manifest (\"kuraa\" in its package.json)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$",
+      "description": "Its id: its publisher's, a dot, and its own (acme.cloud)."
+    },
+    "host": {
+      "description": "Its module for the host, relative to the package (./dist/host.js).",
+      "type": "string",
+      "minLength": 1
+    },
+    "client": {
+      "description": "Its module for the page, relative to the package (./dist/client.js).",
+      "type": "string",
+      "minLength": 1
+    },
+    "theme": {
+      "description": "Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.",
+      "type": "string",
+      "minLength": 1
+    },
+    "style": {
+      "description": "Its style: a CSS file, relative to the package. Shown only to those who choose it.",
+      "type": "string",
+      "minLength": 1
+    },
+    "languages": {
+      "description": "Its language packs: JSON files of messages, each a language (./fr.json).",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "label": {
+      "description": "What people call it, up to 60 characters.",
+      "type": "string",
+      "maxLength": 60
+    },
+    "contracts": {
+      "description": "The contracts it was written for, each as major.minor: { \"feature\": \"4.3\" }.",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "feature",
+          "run",
+          "run.code",
+          "run.syncs",
+          "run.references",
+          "run.devices",
+          "run.voices",
+          "run.formats",
+          "format",
+          "block",
+          "theme",
+          "style",
+          "language"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(\\d+)\\.(\\d+)$"
+      }
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": {},
+  "anyOf": [
+    {
+      "required": [
+        "host"
+      ]
+    },
+    {
+      "required": [
+        "client"
+      ]
+    },
+    {
+      "required": [
+        "theme"
+      ]
+    },
+    {
+      "required": [
+        "style"
+      ]
+    },
+    {
+      "required": [
+        "languages"
+      ]
+    }
+  ]
+}

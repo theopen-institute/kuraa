@@ -453,3 +453,5 @@ export function hashText(text: string): string {
   return (h >>> 0).toString(16).padStart(8, '0') + ':' + text.length.toString(36);
 }
 export { ACKNOWLEDGMENT_GROUPS, acknowledgmentProblem, acknowledgmentsOf, type Acknowledgment, type AcknowledgmentGroup } from './acknowledgments.js';
+// What an identity's log and its vouches sign, as text: the host's and the browser's (0339).
+export { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from './signed.js';

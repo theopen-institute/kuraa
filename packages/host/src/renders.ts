@@ -35,7 +35,7 @@ import type { Json } from '@kuraa/feature-kit';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
 import type { SentComment, WebAssemblyJobs } from '@kuraa/run-kit';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
 
 export type { RenderFormat, RenderFormatInfo };
@@ -410,8 +410,10 @@ export class Renders {
       Object.assign(state, { state: 'failed', message: e.message, finishedAt: new Date().toISOString(), progress: null });
       return state;
     }).then(async (s) => {
-      over();
+      // Kept, then no longer live: else, between the two, it is neither, and what it made from (or that it is done at
+      // all) is asked of a file not yet written.
       await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
+      over();
       return s;
     });
     this.queues.set(path, done);
@@ -559,9 +561,7 @@ export class Renders {
         } else {
           await mkdir(this.dir(path), { recursive: true });
           const file = this.outputFile(path, format);
-          const tmp = `${file}.${process.pid}.tmp`;
-          await writeFile(tmp, bytes);
-          await renameOver(tmp, file);
+          await writeAtomic(file, bytes);
           state.state = 'done';
           state.output = { at: new Date().toISOString(), size: bytes.length, ...(madeFrom ? { madeFrom } : {}) };
         }
@@ -608,7 +608,9 @@ export class Renders {
 
   private async keep(state: RenderState): Promise<void> {
     await mkdir(this.dir(state.path), { recursive: true });
-    await writeFile(join(this.dir(state.path), `${state.format}.json`), JSON.stringify(state));
+    // Whole or not at all (writeAtomic, synced before it is renamed): a torn write left it unreadable, and the output
+    // it names forgotten (saved() said null).
+    await writeAtomic(join(this.dir(state.path), `${state.format}.json`), JSON.stringify(state));
   }
 
   close(): void {

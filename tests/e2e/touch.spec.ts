@@ -3,7 +3,11 @@
 // clicks nor chooses. A press is a pointer's events as WebKit sends them for a touch (Playwright's touchscreen only
 // taps); a tap is a real one.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { E2E } from './env.js';
+import { tinyPdf } from './pdfs.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -609,4 +613,268 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
   } finally {
     await turn(false);
   }
+});
+
+/** A PNG of one colour, `width` by `height` (as image-files.spec.ts makes them). */
+function png(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x5a)]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** Two fingers on `at`'s middle, `from` pixels apart, drawn to `to` apart (a pinch out, or in), across: as WebKit sends them. */
+async function pinch(at: Locator, from: number, to: number, steps = 8) {
+  await at.evaluate(async (el, { from, to, steps }) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const target = document.elementFromPoint(cx, cy) ?? el;
+    const fingers = (d: number) => [
+      { identifier: 11, clientX: cx - d / 2, clientY: cy, target },
+      { identifier: 12, clientX: cx + d / 2, clientY: cy, target },
+    ];
+    const send = (type: string, d: number, ended = false) => {
+      const t = fingers(d);
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: ended ? [] : t });
+      Object.defineProperty(e, 'targetTouches', { value: ended ? [] : t });
+      Object.defineProperty(e, 'changedTouches', { value: t });
+      target.dispatchEvent(e);
+    };
+    const frame = () => new Promise((r) => setTimeout(r, 20));
+    send('touchstart', from);
+    for (let i = 1; i <= steps; i++) {
+      await frame();
+      send('touchmove', from + ((to - from) * i) / steps);
+    }
+    await frame();
+    send('touchend', to, true);
+  }, { from, to, steps });
+}
+
+test('a sheet drawn down by its head closes (0345); a short draw puts it back; a dialog is above the keyboard', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `sheet-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Sheet ${id}\n---\n\nUnder the sheet.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  await expect(page.getByTestId('editor')).toContainText('Under the sheet.');
+
+  // Export, a side panel: a sheet at a phone's width.
+  const open = async () => {
+    await page.getByTestId('document-menu-button').tap();
+    await page.getByTestId('menu-export').tap();
+  };
+  await open();
+  const sheet = page.getByTestId('feature-panel-preview-preview');
+  await expect(sheet).toBeVisible();
+  const head = (await sheet.getByTestId('panel-head').boundingBox())!;
+  const x = head.x + head.width / 3;
+  const y = head.y + head.height / 2;
+
+  // Drawn down a little: back where it was.
+  await swipe(page, [x, y], [x, y + 40]);
+  await page.waitForTimeout(400);
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((el) => el.style.transform)).toBe('');
+
+  // Drawn down past a third of it: closed.
+  const tall = (await sheet.boundingBox())!.height;
+  await swipe(page, [x, y], [x, y + tall * 0.6]);
+  await expect(sheet).toHaveCount(0);
+
+  // A dialog with the keyboard up: in what the keyboard leaves seen.
+  await page.locator('.pane-group.active').getByTestId('tab-new').tap();
+  const dialog = page.getByTestId('files-list');
+  await expect(dialog).toBeVisible();
+  const height = await page.evaluate(() => innerHeight);
+  const covered = 360;
+  await page.evaluate((covered) => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'height', { configurable: true, get: () => innerHeight - covered });
+    view.dispatchEvent(new Event('resize'));
+  }, covered);
+  await expect(page.locator('html')).toHaveClass(/\bkeyboard\b/);
+  await expect.poll(async () => ((b) => b.y + b.height)((await dialog.boundingBox())!)).toBeLessThanOrEqual(height - covered);
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    delete (view as unknown as { height?: number }).height;
+    view.dispatchEvent(new Event('resize'));
+  });
+});
+
+test('a pinch zooms an image and a PDF, each its own (0345); the page itself is not zoomed by one', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const image = `pinch-${id}.png`;
+  const pdf = `pinch-${id}.pdf`;
+  writeFileSync(join(E2E.dir, image), png(800, 600));
+  writeFileSync(join(E2E.dir, pdf), tinyPdf('Pinched in winter'));
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('pan-x pan-y');
+
+  // The image: fitted, then drawn apart to twice as far, about twice as large.
+  await page.getByTestId('show-navigation').tap();
+  await expect(page.getByTestId(`file:${image}`)).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId(`file:${image}`).tap();
+  const zoom = page.getByTestId('image-file-zoom');
+  await expect(zoom).toHaveText(/%$/);
+  const fitted = parseInt((await zoom.textContent())!, 10);
+  await pinch(page.getByTestId('image-file-pane'), 80, 160);
+  await expect.poll(async () => parseInt((await zoom.textContent())!, 10)).toBeGreaterThan(fitted * 1.6);
+  await expect(page.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'false');
+
+  // The PDF: to the width, then drawn apart: larger, drawn again, no longer to the width.
+  await page.getByTestId('show-navigation').tap();
+  await expect(page.getByTestId(`file:${pdf}`)).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId(`file:${pdf}`).tap();
+  const view = page.getByTestId('pdf-view');
+  const fit = view.getByRole('button', { name: 'Fit width' });
+  await expect(fit).toHaveAttribute('aria-pressed', 'true');
+  const canvas = view.locator('.pdf-page canvas').first();
+  await expect(canvas).toBeVisible();
+  const before = (await canvas.boundingBox())!.width;
+  await pinch(view.locator('.pdf-pages'), 80, 160);
+  await expect(fit).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await view.locator('.pdf-page canvas').first().boundingBox())?.width ?? 0).toBeGreaterThan(before * 1.6);
+  // Its pages no longer scaled for the pinch, but drawn again.
+  expect(await view.locator('.pdf-pages').evaluate((el) => el.style.transform)).toBe('');
+});
+
+/** A finger held on `from` till its menu opens, drawn to (x, y) in `steps` moves, and let go there (or the touch cancelled). */
+async function holdAndDraw(page: Page, from: Locator, x: number, y: number, how: { steps?: number; cancel?: boolean } = {}) {
+  const box = (await from.boundingBox())!;
+  const start = { x: box.x + Math.min(box.width / 2, 60), y: box.y + box.height / 2 };
+  const touch = { pointerType: 'touch', pointerId: 11, isPrimary: true, clientX: start.x, clientY: start.y };
+  await from.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(600);
+  await expect(page.getByTestId('context-menu')).toBeVisible();
+  const steps = how.steps ?? 8;
+  for (let i = 1; i <= steps; i++) {
+    await from.dispatchEvent('pointermove', { ...touch, clientX: start.x + ((x - start.x) * i) / steps, clientY: start.y + ((y - start.y) * i) / steps });
+    await page.waitForTimeout(30);
+  }
+  await from.dispatchEvent(how.cancel ? 'pointercancel' : 'pointerup', { ...touch, clientX: x, clientY: y });
+}
+
+test('held and then moved, a row is dragged (0347): its menu gone, a copy following the finger, dropped where let go; the drawer still there, nothing opened; cancelled, nothing moved', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `ord-${id}`;
+  for (const name of ['a', 'b', 'c']) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${name}.md`, content: `---\ntitle: Row ${name}\n---\n\nRow ${name}'s words.\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const row = (name: string) => page.getByTestId(`file:${folder}/${name}.md`);
+  await expect(row('c')).toBeVisible();
+  const order = () => page.locator(`li[data-path^="${folder}/"]`).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.path!.split('/').pop()));
+  expect(await order()).toEqual(['a.md', 'b.md', 'c.md']);
+  const menu = page.getByTestId('context-menu');
+  const ghost = page.locator('.touch-drag-ghost');
+
+  // Held on a, its menu open; drawn down to c's lower edge: the menu gone, a copy of the row under the finger.
+  const c = (await row('c').boundingBox())!;
+  const box = (await row('a').boundingBox())!;
+  const touch = { pointerType: 'touch', pointerId: 12, isPrimary: true, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+  const end = c.y + c.height - 3;
+  await row('a').dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(600);
+  await expect(menu).toBeVisible();
+  for (let i = 1; i <= 6; i++) {
+    await row('a').dispatchEvent('pointermove', { ...touch, clientY: touch.clientY + ((end - touch.clientY) * i) / 6 });
+    await page.waitForTimeout(30);
+  }
+  await expect(menu).toHaveCount(0);
+  await expect(ghost).toHaveCount(1);
+  const g = (await ghost.boundingBox())!;
+  expect(Math.abs(g.y + g.height / 2 - end)).toBeLessThan(box.height);
+  // Let go there: after c, and kept so; the copy gone; nothing opened, the drawer still there.
+  await row('a').dispatchEvent('pointerup', { ...touch, clientY: end });
+  await row('a').dispatchEvent('click', { clientX: touch.clientX, clientY: end });
+  await expect.poll(order).toEqual(['b.md', 'c.md', 'a.md']);
+  await expect(ghost).toHaveCount(0);
+  await expect(page.locator('.touch-dragged')).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
+  await expect(row('a')).toBeVisible();
+  await expect(page.getByTestId('editor')).not.toContainText("Row a's words.");
+
+  // Drawn up above b and the touch cancelled (the system took it): nothing moved.
+  const b = (await row('b').boundingBox())!;
+  await holdAndDraw(page, row('c'), b.x + 40, b.y + 3, { cancel: true });
+  await expect(ghost).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(await order()).toEqual(['b.md', 'c.md', 'a.md']);
+
+  // Moved only a little after the menu opened: no drag, the menu still there.
+  const a = (await row('a').boundingBox())!;
+  await holdAndDraw(page, row('a'), a.x + Math.min(a.width / 2, 60) + 4, a.y + a.height / 2, { steps: 1 });
+  await expect(menu).toBeVisible();
+  await expect(ghost).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // Drawn up to b's top edge and let go: above it.
+  await holdAndDraw(page, row('a'), b.x + 40, b.y + 3);
+  await expect.poll(order).toEqual(['a.md', 'b.md', 'c.md']);
+});
+
+test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet hides the sidebar\'s button; the shortcuts\' help no wider than the screen', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `alone-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nJust the page.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  await expect(page.getByTestId('editor')).toContainText('Just the page.');
+
+  // Composition mode: the page alone; Done in place of the ⋯ (shown on a hover alone), no keys in the menu.
+  await page.getByTestId('document-menu-button').tap();
+  await expect(page.locator('.document-menu .menu-keys').first()).toBeAttached();
+  await expect(page.locator('.document-menu .menu-keys').first()).toBeHidden();
+  await page.getByTestId('menu-composition').tap();
+  await expect(page.locator('.app')).toHaveClass(/\bpage-alone\b/);
+  const done = page.getByTestId('page-alone-leave');
+  await expect(done).toBeVisible();
+  await expect(page.getByTestId('document-menu-button')).toBeHidden();
+  const box = (await done.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // Done: everything again.
+  await done.tap();
+  await expect(page.locator('.app')).not.toHaveClass(/\bpage-alone\b/);
+  await expect(done).toHaveCount(0);
+  await expect(page.getByTestId('document-menu-button')).toBeVisible();
+
+  // A sheet open (the history): the sidebar's button, which would lie over it, gone; closed, back.
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+  await page.getByTestId('document-menu-button').tap();
+  await page.locator('.document-menu [role^="menuitem"]', { hasText: 'History' }).tap();
+  await expect(page.locator('.pane-right')).toBeVisible();
+  await expect(page.getByTestId('show-navigation')).toBeHidden();
+  await page.locator('.pane-right .pane-header button').last().tap();
+  await expect(page.locator('.pane-right')).toHaveCount(0);
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+
+  // The Markdown and shortcuts help: nothing in it past the screen's edge.
+  await page.getByTestId('document-menu-button').tap();
+  await page.getByTestId('menu-help').tap();
+  const sheet = page.locator('.modal.help-sheet');
+  await expect(sheet).toBeVisible();
+  const past = await sheet.evaluate((el) => {
+    const right = el.getBoundingClientRect().right;
+    return [...el.querySelectorAll('.help-row > *')].filter((c) => c.getBoundingClientRect().right > right + 1).map((c) => c.textContent);
+  });
+  expect(past).toEqual([]);
 });

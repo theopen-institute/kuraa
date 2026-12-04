@@ -1,7 +1,8 @@
 # Lint, typecheck and the unit tests, on every push to main and every pull
-# request, and on a release candidate (candidate/v<version>, 0237, 0272), its
-# release commit too (pnpm release pushes it there, 0228). A release runs them here only: the Release workflow starts once
-# this passes on a commit with a version tag (release.yml).
+# request, and on a release candidate (candidate/v<version>, 0237, 0272). On its
+# release commit (pnpm release pushes it there, 0228), which sets the app's version on a commit that passed here, lint,
+# typecheck and the one test that reads the version (0341). The Release workflow starts once this passes on a commit with
+# a version tag (release.yml).
 name: "CI: Check"
 
 on:
@@ -18,7 +19,27 @@ env:
   PLATFORM_TESTS: packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
 
 jobs:
+  # A release commit on a candidate branch (pnpm release, 0272) changes the app's version alone, on a commit these
+  # tests passed on (scripts/version-only.mjs): there, lint, typecheck and the test that reads the version, the rest
+  # skipped (0341), as Tauri, Browsers and iOS skip it. Anything else, anywhere, is tested.
+  release-commit:
+    runs-on: ubuntu-latest
+    outputs:
+      only: ${{ steps.what.outputs.only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: what
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/candidate/* ]] && node scripts/version-only.mjs; then
+            echo "only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: release-commit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +51,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      # A release commit: the release's latest.json names the version (scripts/updater-manifest.mjs), the one test that
+      # reads apps/tauri/package.json's. Every other commit's tests are the libgit2 jobs' (0346).
+      - if: needs.release-commit.outputs.only == 'true'
+        run: pnpm exec vitest run apps/tauri/test/updater-manifest.test.ts
 
   # The tests, with the host asking libgit2 in its own process (its only git since 0346), the pinned es-git with Kuraa's
   # additions where it is this checkout's, else built here (packages/git-native/build/build-es-git.mjs), its build kept
@@ -39,6 +64,8 @@ jobs:
   # needs the program says NotHere, and the tests of serving /git to git are skipped). The tests across devices wait
   # twice as long here: a runner shared with others is slower than a laptop.
   libgit2:
+    needs: release-commit
+    if: needs.release-commit.outputs.only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -88,8 +115,10 @@ jobs:
 
   # Whether the libgit2 jobs on macOS and Windows have anything to try (0337): what changed since the last push (a pull
   # request's base) reaches one of their tests (scripts/reaches-tests.mjs, by vitest's module graph, as merge-to-main
-  # asks it). Always on a release candidate, whose every commit is tried in full.
+  # asks it). Always on a release candidate, whose every commit is tried in full but its release commit (0341).
   changes:
+    needs: release-commit
+    if: needs.release-commit.outputs.only != 'true'
     runs-on: ubuntu-latest
     outputs:
       platforms: ${{ steps.reach.outputs.run }}

@@ -84,6 +84,14 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   goes out from its candidate branch, tested there and fixed there without what `main` has had since:
   `pnpm release --candidate <version>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md),
   [0272](docs/decisions/0272-every-release-from-its-candidate.md)).
+- **The chat making a release fixes the flaky tests it meets** ([0341](docs/decisions/0341-a-release-commit-checked-for-its-version.md)).
+  On CI a failed test is tried again (vitest twice, Playwright once), and one that passes then is
+  *flaky*: listed in Check's job summary ("Flaky Tests") and Browsers' (Playwright's flaky count),
+  and as warnings on the run. After each full CI run (the candidate's, and main's), look at those
+  lists, and at any test that failed outright and passed on a rerun, and make each test wait on
+  what it tests, not on time: a condition polled (`vi.waitFor`, `expect.poll`, `until`), one read
+  where two could race, a limit long enough for a busy runner (`KURAA_TEST_SLOW`). Rerun to keep the
+  release going; fix the test too, on the candidate or a branch of its own, even though it passed.
 
 ## Where things are said
 

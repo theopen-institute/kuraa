@@ -3,7 +3,8 @@
 Changes [0228](0228-against-a-main-that-moves.md) (where a release commit is pushed, and how `main` gets
 it) and [0237](0237-a-candidate-fixed-out-of-line.md) (a candidate made only once a commit has failed).
 
-**Status: built.** A release goes out from `candidate/v<version>`: the commit tested, any fix on it, and
+**Status: built; changed by [0341](0341-a-release-commit-checked-for-its-version.md)**, which has Check run on the
+release commit only lint, typecheck and the test that reads the version. A release goes out from `candidate/v<version>`: the commit tested, any fix on it, and
 the release commit, all on that one branch. `main` gets the version from that branch by `merge-to-main`,
 like any other branch. `release/v<version>` is gone.
 

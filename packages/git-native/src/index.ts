@@ -1,7 +1,8 @@
 // libgit2 in the host's own process (0221, step 3): es-git's Node-API module, with Kuraa's additions
 // (build/es-git.patch), built by build/build-es-git.mjs, and for the desktop app and the server by the "Dependency:
-// libgit2" workflow (build/release.mjs), whose builds they carry (build/carry.mjs). The host's git wherever it loads
-// (0283); where it does not, the host asks the git program (KURAA_GIT: the host's repositoryProgram.ts).
+// libgit2" workflow (build/release.mjs), whose builds they carry (build/carry.mjs); a checkout has the pinned build
+// from pnpm install (build/use-pin.mjs). The host's only git (0346): where it does not load, the host opens no
+// workspace (the host's repositoryAt.ts).
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

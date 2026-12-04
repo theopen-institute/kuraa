@@ -543,6 +543,10 @@ html.keyboard .format-bar { padding-bottom: 0; }
 /* A modal dialog (0160): a native <dialog> as wide and high as the window, its box (.modal) in the middle, the page dimmed behind it. */
 dialog.modal-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden; }
 dialog.modal-backdrop[open] { display: grid; place-items: center; }
+/* The on-screen keyboard up (0314): a dialog in what it leaves seen, not behind it (0345); a dialog is drawn over the
+   page, not in it, so the page's fitting (#root's) does not reach it. */
+html.keyboard dialog.modal-backdrop { top: var(--viewport-top, 0px); bottom: var(--keyboard, 0px); height: auto; }
+html.keyboard dialog.modal-backdrop > .modal { max-height: calc(100% - 16px); overflow: auto; }
 dialog.modal-backdrop::backdrop { background: rgb(0 0 0 / 0.35); }
 dialog.modal-backdrop:focus { outline: none; }
 .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); padding: var(--sp-20) var(--sp-22); width: min(420px, 92vw); display: grid; gap: var(--sp-12); white-space: normal; font-size: var(--fs-14); text-align: left; }
@@ -586,7 +590,13 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
     box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14); padding-bottom: env(safe-area-inset-bottom);
   }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } }
+  /* Its head drawn down closes it (0345): a handle drawn there, as a phone's sheets have. */
+  .pane-right > .pane-header { padding-top: var(--sp-14); touch-action: none; }
+  .pane-right > .pane-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
   .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
+  /* The sidebar's button, at the lower left, would lie over the sheet's fields (0349): gone while a sheet is open. The
+     drawer is still drawn out from the left edge, and the button is back as the sheet goes. */
+  .panes:has(.pane-right) .nav-show { display: none; }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
   .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
@@ -619,10 +629,17 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 }
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) { .pane-right { animation: none; } }
 
+/* A drag made of a finger's moves (0347, touchDrag.ts): a copy of what is dragged follows the finger, lifted; what is
+   dragged stays where it was, faint, until it is dropped. */
+.touch-drag-ghost { position: fixed; z-index: 10000; margin: 0; pointer-events: none; background: var(--surface); border-radius: var(--r-6); box-shadow: 0 6px 20px rgb(0 0 0 / 0.22); opacity: 0.92; overflow: hidden; }
+.touch-dragged { opacity: 0.4; }
+
 /* A touch screen (0294): what shows on hover is shown, as there is nothing to point with; a text field's text at 16px,
    so iOS does not zoom the page into it. */
 @media (hover: none) {
   .tab-close, .pane-close { opacity: 1; }
+  /* A menu's keys (⌥⌘O) are for a keyboard a touch screen mostly lacks (0349): its items' names alone. */
+  .document-menu .menu-keys { display: none; }
 }
 @media (pointer: coarse) {
   /* 16px at least, whatever the theme's factor: iOS zooms into a field written smaller (0294). */
@@ -651,7 +668,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
    link's preview, an image's Save) and selects none of their words; navigation, the tabs and the panes' heads, menus,
    buttons, labels and rows. What is read (a document, a panel's text) keeps the system's long press, and so does what is
    typed in, wherever it is: WebKit hands `-webkit-user-select` down to what is inside, so fields have theirs again. A
-   set's row holds fields: the callout alone. A double tap zooms nothing: the page is an app's, at its size. */
+   set's row holds fields: the callout alone. A double tap zooms nothing, nor a pinch: the page is an app's, at its size
+   (0345: a PDF and an image are zoomed by a pinch of their own). */
 @media (hover: none) {
   :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .format-bar, button, label, summary,
     [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"],
@@ -662,7 +680,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
     -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
   }
   .set-row { -webkit-touch-callout: none; }
-  html { touch-action: manipulation; }
+  html { touch-action: pan-x pan-y; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */
@@ -735,7 +753,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .table-menu { position: fixed; }
 .context-menu:focus { outline: none; }
 .context-menu {
+  /* No taller than the room it has where it opens, scrolling within (0345: a finger's items, 0309, are tall). */
   z-index: 30; min-width: 160px; padding: var(--sp-4); display: grid;
+  max-height: calc(var(--reka-dropdown-menu-content-available-height, 100vh) - 8px); overflow: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
@@ -1062,6 +1082,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .help-head { flex-wrap: wrap; }
   .help-filter { width: 100%; order: 3; }
   .help-body { grid-template-columns: minmax(0, 1fr); }
+  /* A phone's width (0349): what is typed and its keys wrap, as the row's own words do, not past the sheet's edge. */
+  .help-does, .help-cue { padding-right: var(--sp-8); }
+  .help-cue, .help-keys { white-space: normal; }
+  .help-cue code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .no-workspace kbd { margin-left: 4px; }
 
@@ -1161,6 +1185,13 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   /* Each tab its whole name, the row scrolling where they do not fit (not squeezed over each other). */
   .settings-nav .settings-tab { flex: none; }
   .settings-content { border-radius: 0; }
+  /* On a phone, the whole screen (0345), as its settings are: within what the notch and the home bar leave. The row of
+     tabs fades at its right, where more of them are, scrolled to. */
+  dialog.modal-backdrop > .modal.settings {
+    width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .settings-nav { border-radius: 0; padding-right: var(--sp-32); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 }
 .settings-done { align-items: center; }
 /* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
@@ -1244,7 +1275,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .conflicts-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--sp-12); padding: var(--sp-5) var(--sp-56); background: var(--warn-soft); border-bottom: 1px solid var(--border); color: var(--text); font-size: var(--fs-13); }
 .conflicts-bar button { padding: var(--sp-2) var(--sp-10); font-size: var(--fs-13); }
 /* The document's ⋯ menu (0072): a menu like any other, its items in groups with a line between. */
-.document-menu { z-index: 30; display: flex; flex-direction: column; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow: auto; padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); font-size: var(--fs-13); }
+.document-menu { z-index: 30; display: flex; flex-direction: column; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: calc(min(100vh - 80px, var(--reka-dropdown-menu-content-available-height, 100vh)) - 8px); overflow: auto; padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); font-size: var(--fs-13); }
 .document-menu .menu-item { display: flex; align-items: center; gap: var(--sp-6); width: 100%; border: 0; border-radius: var(--r-5); background: none; color: var(--text); text-align: left; padding: var(--sp-5) var(--sp-10) var(--sp-5) var(--sp-6); font-size: var(--fs-13); }
 .document-menu:focus { outline: none; }
 .document-menu .menu-item:hover:not([data-disabled]), .document-menu .menu-item:focus-visible, .document-menu .menu-item[data-highlighted] { background: var(--selected); outline: none; }
@@ -1352,6 +1383,15 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
 .app.page-alone .document-menu-button { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-menu-button:hover, .app.page-alone .document-menu-button:focus-visible { opacity: 1; }
+/* Left on a touch screen by Done at the upper right (0349), in place of the ⋯ that only a hover shows; Escape elsewhere. */
+.page-alone-leave { display: none; }
+@media (hover: none) {
+  .app.page-alone .page-alone-leave {
+    display: block; position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + var(--viewport-top, 0px) + 6px); right: calc(env(safe-area-inset-right) + 10px);
+    padding: var(--sp-4) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14);
+  }
+  .app.page-alone .document-menu-button { display: none; }
+}
 /* At the page's foot (0120). */
 .foot-panels { display: flex; justify-content: center; gap: var(--sp-16); padding: var(--sp-4) var(--sp-12) var(--sp-6); color: var(--muted); font-size: var(--fs-12); }
 .app.page-alone .foot-panels { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--surface) 40%); padding-top: var(--sp-14); }

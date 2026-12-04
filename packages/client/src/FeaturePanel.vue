@@ -7,11 +7,13 @@
 // its own at the right edge, headed as a side panel is (0210). What the panel is told of the open document
 // (it changed, another was opened) goes to whoever the feature asked to be
 // told; each time it is asked for, to whoever listens for that (onAsk).
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { DocumentVersion, FeaturePanel, FeaturePanelContext, FeatureState } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
 import type { ActiveFeature } from './features.js';
+import { ONE_PANE_QUERY } from './navColumn.js';
+import { sheetSwipe } from './sheetSwipe.js';
 import { S } from './strings.js';
 import { useDialog, useReturnFocus } from './vue.js';
 import FeatureMount from './FeatureMount.vue';
@@ -40,6 +42,15 @@ const emit = defineEmits<{ close: [] }>();
 
 const root = useTemplateRef<HTMLElement>('root');
 useReturnFocus(root);
+// A sheet, below 900px (0294): drawn down by its head, closed (0345).
+const head = useTemplateRef<HTMLElement>('head');
+let stopSwipe: (() => void) | null = null;
+onMounted(() => {
+  if (!root.value || !head.value) return;
+  const sheet = matchMedia(ONE_PANE_QUERY);
+  stopSwipe = sheetSwipe(root.value, head.value, { enabled: () => sheet.matches, close: () => emit('close') });
+});
+onBeforeUnmount(() => stopSwipe?.());
 
 // A dialog (0092): the focus kept in it; Escape and a click outside close it, unless it is held open.
 const held = ref(false);
@@ -116,7 +127,7 @@ const mount = computed(() => {
     </div>
   </dialog>
   <aside v-else ref="root" :class="['pane', 'pane-right', 'feature-panel', panel.place === 'inspector' ? 'inspector-panel' : 'side-panel']" :aria-label="panel.label" :data-testid="`feature-panel-${active.feature.id}-${panel.id}`" @keydown.esc="(e: KeyboardEvent) => { if (!e.defaultPrevented) emit('close'); }">
-    <div class="pane-header">
+    <div ref="head" class="pane-header" data-testid="panel-head">
       <span>{{ panel.label }}</span>
       <div class="pane-header-actions">
         <button type="button" :title="S.features.closePanel(panel.label)" :aria-label="S.features.closePanel(panel.label)" @click="emit('close')">×</button>

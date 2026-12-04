@@ -16,6 +16,14 @@
 // nothing took it (a corkboard's card, which has no menu, is still lifted and dragged). Heard on the window, as the
 // page's first listener (installed before the app is drawn), and stopped there: a drag library listening on the window
 // would otherwise begin a drag of its own (the drawer put away, for a drop on the page).
+//
+// Held and then moved (0347), a press whose menu opened drags what was pressed, as iOS does: the menu goes, and the
+// finger's moves are a drag of the draggable it was on (a row of the file tree or of a set, a pane's tab), made by
+// `touchDrag` of the browser's drag events, its own having been turned away for the menu. Meanwhile the page does not
+// scroll under the finger (its `touchmove`s taken), and the finger's pointer moves go to no one else: the drag library
+// takes a pointer's move as a sign that its drag is over.
+import { touchDrag, type TouchDrag } from './touchDrag.js';
+
 const HOLD_MS = 450;
 const SLOP = 10;
 
@@ -34,6 +42,12 @@ export function longPress(root: Document = document): () => void {
   /** The pointer whose press became a menu's: its moves, its letting go and its click go no further. */
   let swallowing: number | null = null;
   let swallowedUntil = 0;
+  /** Where the press that is a menu's was, and what it pressed: moved from there, what it pressed is dragged. */
+  let pressed: { x: number; y: number; target: Element } | null = null;
+  /** The drag the press became, once moved (null if it is none, or not yet; false if what it pressed drags not). */
+  let dragging: TouchDrag | null | false = null;
+  /** The drag the press became being begun: its `dragstart` is the press's, not WebKit's. */
+  let beginning = false;
 
   const cancel = () => {
     view.clearTimeout(timer);
@@ -66,6 +80,8 @@ export function longPress(root: Document = document): () => void {
     });
     if (h.target.dispatchEvent(menu)) return;
     swallowing = h.id;
+    pressed = { x: h.x, y: h.y, target: h.target };
+    dragging = null;
     // A click the platform makes of the press comes just after it is let go; none comes on its own later.
     swallowedUntil = Number.POSITIVE_INFINITY;
   }
@@ -74,16 +90,35 @@ export function longPress(root: Document = document): () => void {
     if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
     swallowing = null;
     swallowedUntil = 0;
+    stopDragging();
     if (!e.isPrimary || held || edited(e.target)) return cancel();
     held = { x: e.clientX, y: e.clientY, screenX: e.screenX, screenY: e.screenY, id: e.pointerId, target: e.target as Element };
     timer = view.setTimeout(fire, HOLD_MS);
   };
   const move = (e: PointerEvent) => {
-    if (swallowing === e.pointerId) return swallow(e);
+    if (swallowing === e.pointerId) {
+      if (dragging === null && pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > SLOP) {
+        const source = pressed.target.isConnected ? pressed.target.closest<HTMLElement>('[draggable="true"]') : null;
+        beginning = true;
+        try {
+          dragging = (source && touchDrag(source, e.clientX, e.clientY)) ?? false;
+        } finally {
+          beginning = false;
+        }
+      } else if (dragging) dragging.move(e.clientX, e.clientY);
+      e.stopImmediatePropagation();
+      return swallow(e);
+    }
     if (held?.id === e.pointerId && Math.hypot(e.clientX - held.x, e.clientY - held.y) > SLOP) cancel();
   };
   const up = (e: PointerEvent) => {
     if (swallowing === e.pointerId) {
+      if (dragging) {
+        if (e.type === 'pointerup') dragging.end(e.clientX, e.clientY);
+        else dragging.cancel();
+      }
+      dragging = null;
+      pressed = null;
       swallow(e);
       swallowing = null;
       swallowedUntil = e.timeStamp + 600;
@@ -99,7 +134,7 @@ export function longPress(root: Document = document): () => void {
   };
   /** WebKit's own long press beginning (a word selected, a row lifted for a drag): not on a press that is a menu's. */
   const system = (e: Event) => {
-    if (!menus()) return;
+    if (beginning || !menus()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };
@@ -107,6 +142,18 @@ export function longPress(root: Document = document): () => void {
   const native = (e: MouseEvent) => {
     if (e.isTrusted && held) cancel();
   };
+  /** The page kept from scrolling under a press that is a menu's (or a drag), and its swipes (the drawer's) from it. */
+  const touchMove = (e: TouchEvent) => {
+    if (swallowing === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  /** A drag under way given up (a new press: the last one's end never came). */
+  function stopDragging() {
+    if (dragging) dragging.cancel();
+    dragging = null;
+    pressed = null;
+  }
   function swallow(e: Event) {
     e.preventDefault();
     e.stopPropagation();
@@ -114,7 +161,9 @@ export function longPress(root: Document = document): () => void {
 
   const options = { capture: true } as const;
   root.addEventListener('pointerdown', down, options);
-  root.addEventListener('pointermove', move, options);
+  // On the window, before the drag library's own listener there (added as a drag begins), which a move would end.
+  view.addEventListener('pointermove', move, options);
+  view.addEventListener('touchmove', touchMove, { capture: true, passive: false });
   root.addEventListener('pointerup', up, options);
   root.addEventListener('pointercancel', up, options);
   root.addEventListener('click', click, options);
@@ -125,7 +174,9 @@ export function longPress(root: Document = document): () => void {
   return () => {
     cancel();
     root.removeEventListener('pointerdown', down, options);
-    root.removeEventListener('pointermove', move, options);
+    stopDragging();
+    view.removeEventListener('pointermove', move, options);
+    view.removeEventListener('touchmove', touchMove, { capture: true });
     root.removeEventListener('pointerup', up, options);
     root.removeEventListener('pointercancel', up, options);
     root.removeEventListener('click', click, options);

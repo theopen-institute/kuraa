@@ -242,7 +242,11 @@ test('the title is copied as plain text: pasted into the text, it is a paragraph
     expect(copied).toEqual({ 'text/plain': 'Old title' });
 
     // Pasted into an empty paragraph, where a heading on the clipboard would turn the paragraph into one.
+    // The keys once the editor has the click's caret: it reads it as the browser says the selection changed, a moment
+    // after the click; keys sent sooner went where it was before, the title, whose Enter goes to the text's start.
+    const moved = await page.evaluateHandle(() => ({ done: new Promise<void>((r) => document.addEventListener('selectionchange', () => setTimeout(r), { once: true })) }));
     await editor.getByText('The text.').click();
+    await page.evaluate((m) => m.done, moved);
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.evaluate((text) => {

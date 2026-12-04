@@ -2,13 +2,14 @@
 // An image of the workspace, shown (0209): fetched from the host, then drawn
 // whole in its pane (never made larger than its own size), or at its own size,
 // or zoomed (− +, ⌘ or Ctrl with the wheel, a pinch; the keys − + 0 1 while it
-// has the focus), on a checkerboard where it is see-through. Its size in pixels,
+// has the focus; two fingers on a touch screen, 0345), on a checkerboard where it is see-through. Its size in pixels,
 // its kind and how large its file is, above it. Its fetch stopped if it is
 // closed first; a failure said, with Try again. An SVG is drawn as a picture
 // (an <img>): nothing in it runs.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import { PinchGesture } from '@use-gesture/vanilla';
 import type { FormatViewContext } from '@kuraa/editor-kit';
-import { bytesText, clampZoom, fitZoom, kindOf, stepZoom, zoomText } from './zoom.js';
+import { bytesText, clampZoom, fitZoom, kindOf, MAX_ZOOM, MIN_ZOOM, stepZoom, zoomText } from './zoom.js';
 
 /** What it says. */
 const S = {
@@ -129,8 +130,15 @@ function key(e: KeyboardEvent) {
 }
 
 let sizes: ResizeObserver | null = null;
+/** Two fingers on a touch screen, drawn apart or together (0345): zoomed about the point between them, as they move. */
+let pinch: PinchGesture | null = null;
 onMounted(() => {
   void load();
+  if (scroller.value) {
+    pinch = new PinchGesture(scroller.value, ({ offset: [to], origin: [x, y] }) => {
+      if (sized.value) zoomTo(to, { x, y });
+    }, { from: () => [zoom.value, 0], scaleBounds: { min: MIN_ZOOM, max: MAX_ZOOM }, pinchOnWheel: false, pointer: { touch: true } });
+  }
   sizes = new ResizeObserver(([entry]) => {
     if (entry) box.value = { width: entry.contentRect.width, height: entry.contentRect.height };
   });
@@ -139,6 +147,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stop?.abort();
   sizes?.disconnect();
+  pinch?.destroy();
   forget();
 });
 </script>
@@ -186,7 +195,8 @@ onBeforeUnmount(() => {
 .image-file-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
 .image-file-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
 .image-file-failed p { margin: 0 0 8px; }
-.image-file-pane { flex: 1; min-height: 0; overflow: auto; display: flex; padding: var(--sp-16); outline: none; }
+/* A pinch is the image's own (0345): the page is not zoomed by one here, only moved by a finger. */
+.image-file-pane { flex: 1; min-height: 0; overflow: auto; display: flex; padding: var(--sp-16); outline: none; touch-action: pan-x pan-y; }
 .image-file-pane:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #2563eb); }
 /* In its middle while smaller than the pane; from its corner (to scroll to every part of it) once larger. */
 .image-file-pane > img {

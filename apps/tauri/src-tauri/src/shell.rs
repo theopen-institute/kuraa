@@ -570,9 +570,21 @@ pub fn update_status(app: &AppHandle, status: &Value) {
         crate::tray::update_ready(app);
         if let Some(shell) = app.try_state::<Shared>() {
             shell.emit(app, "update-ready", json!({ "version": status["version"], "notes": status["notes"], "text": status["text"], "earlier": status["earlier"] }));
+            // The system's notification too (0391), once for each version, where the person wants it (the host says).
+            let version = status["version"].as_str().unwrap_or_default().to_string();
+            let mut told = UPDATE_TOLD.lock().unwrap_or_else(|e| e.into_inner());
+            if !version.is_empty() && told.as_deref() != Some(version.as_str()) {
+                if let Some(host) = shell.host.get() {
+                    host.tell("notice", json!({ "notice": { "kind": "update", "title": crate::strings::updates::ready(&version), "body": crate::strings::updates::READY_BODY, "tag": "update" } }));
+                }
+                *told = Some(version);
+            }
         }
     }
 }
+
+/// The version whose update the system's notifications have told of (0391): told once.
+static UPDATE_TOLD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Check for Updates…: a small window of the app's own, over the main one, that stays open and shows how updating goes, as it goes (updates.html).
 pub async fn show_updates(app: &AppHandle) {

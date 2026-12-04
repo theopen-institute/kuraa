@@ -29,6 +29,7 @@
 
 export * from './extensions.js';
 export * from './budget.js';
+export * from './notices.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's
@@ -77,9 +78,9 @@ export const FEATURE_API_VERSION = 4;
  * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`). 4.12: the open workspace's id to a navigation
  * view (0379), `NavigationContext.workspaceId`. 4.13: what the device may spend now (0389), `FeatureClientContext.budget`
  * and `onBudget` (`Budget`), and the host's halves' (`FeatureContext`, `PersonContext`), with `roundDue` for a round on
- * a clock.
+ * a clock. 4.14: what the system's notifications tell the person (0391), `FeatureContext.notice` (`Notice`, `NoticeKind`).
  */
-export const FEATURE_API_MINOR = 13;
+export const FEATURE_API_MINOR = 14;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

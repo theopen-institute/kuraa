@@ -233,6 +233,8 @@ export class Renders {
     root: string;
     stateDir: string;
     runner: Runner;
+    /** Told once a render has finished, done or failed (0391: a long one is a notice). */
+    finished?: (s: RenderState) => void;
     /** Write the document's open room, if it has one, to its file, and commit it. */
     flush(path: string): Promise<void>;
     /** What code rendering a document reads now: the commits, and the files that differ from them (0081). */
@@ -480,6 +482,11 @@ export class Renders {
     void done.then((s) => {
       if (this.queues.get(path) === done) this.queues.delete(path);
       finish(s);
+      try {
+        this.o.finished?.(s);
+      } catch (e) {
+        this.o.log(`after the render of ${path}: ${(e as Error).message}`);
+      }
     });
     return entry;
   }

@@ -52,6 +52,8 @@ import { body, checked, opaque } from './input.js';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
+import { NOTIFICATIONS_FEATURE, type Notice } from '@kuraa/feature-kit';
+import { Notices } from './notices.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -66,7 +68,8 @@ import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa/render-pandoc/wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
-import { DeviceBudget } from './budget.js';
+import { DeviceBudget, paced, type Paced } from './budget.js';
+import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
@@ -380,6 +383,29 @@ export class Hub {
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
     this.budget = o.budget ?? new DeviceBudget();
     this.platform = o.platform ?? NO_PLATFORM;
+    this.notices = new Notices({
+      platform: this.platform,
+      you: async () => (this.you ? this.you.read() : null),
+      // On for the workspace's host; for none (an update), for any open. Not a server's: whose they are is its people's,
+      // each told on their own devices.
+      on: (ws) => !this.o.server && (ws ? !!this.hosts.get(ws)?.host.features.isOn(NOTIFICATIONS_FEATURE) : [...this.hosts.values()].some((h) => h.host.features.isOn(NOTIFICATIONS_FEATURE))),
+      tellPages: (ws, n) => {
+        const changes = this.hosts.get(ws)?.host.changes;
+        if (!changes?.size) return false;
+        changes.feature(NOTIFICATIONS_FEATURE, { notification: n } as never);
+        return true;
+      },
+      log: (m) => this.log(m),
+    });
+    // Sync trouble that lasts (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes,
+    // half-hourly while saving battery, not while offline. Not a server's (its notices are its people's).
+    if (!o.server) {
+      this.syncClock = paced(() => this.lookForSyncTrouble(), () => {
+        const b = this.budget.budget();
+        return !b.online ? null : b.battery === 'save' ? 30 * 60_000 : 10 * 60_000;
+      }, 10 * 60_000);
+      this.budget.onBudget(() => this.syncClock?.again());
+    }
     this.budget.setChoices(this.saveChoices());
     // Said in the log as it changes: what the host does on its own is paced by it.
     this.budget.onBudget((b) => {
@@ -393,6 +419,35 @@ export class Hub {
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
+
+  /** What the person hears of while Kuraa is not in front (0391): the system's notifications, where they want them. */
+  readonly notices: Notices;
+
+  /** Each workspace's sync trouble as seen (0391), told once it has lasted. */
+  private readonly syncWatch = new SyncWatch();
+  private syncClock: Paced | null = null;
+
+  /** Every open workspace's sync trouble, told where it has lasted an hour (0391). */
+  private async lookForSyncTrouble(): Promise<void> {
+    const names = new Map(this.list().map((w) => [w.id, w.name]));
+    for (const [id, running] of this.hosts) {
+      const h = running.host;
+      const status = h.peers ? await h.peers.status().catch(() => null) : null;
+      const errors: string[] = [];
+      for (const { session } of h.syncs.values()) {
+        const targets = (await session.list().catch(() => [])) as { error?: string | null }[];
+        for (const t of targets) if (t.error) errors.push(t.error);
+      }
+      const told = this.syncWatch.look(id, troubleOf(status, errors));
+      if (told) await this.notices.say(id, { kind: 'sync', title: `${names.get(id) ?? 'A workspace'} is not syncing`, body: told.line, tag: `sync:${id}` });
+    }
+    for (const id of [...names.keys()]) if (!this.hosts.has(id)) this.syncWatch.forget(id);
+  }
+
+  /** A notice of no workspace's (0391: an update ready, said by the app): where the person wants it; checked here. */
+  notice(n: unknown): void {
+    void this.notices.say(null, n as Notice).catch((e: Error) => this.log(`a notice could not be said: ${e.message}`));
+  }
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
   get root(): string {
@@ -798,6 +853,8 @@ export class Hub {
       const peers = joined ? { ...peerOptions, node: joined } : (await shared(e.dir)) ? peerOptions : undefined;
       const h = await startHost({
         ...this.hostOptions(), dir: e.dir, init, label: e.name,
+        // What the person hears of while Kuraa is not in front (0391), of this workspace.
+        notice: (n) => void this.notices.say(e.id, n).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
         // A server's (0099): nothing edits its folders.
         ...(this.o.server ? { watchFiles: false } : {}),
         // A server's (0099): an access code of its own, told to no one (nothing is passed to it: headless).
@@ -1951,6 +2008,7 @@ export class Hub {
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    this.syncClock?.stop();
     this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);

@@ -869,6 +869,9 @@ importers:
       '@kuraa/menu-bar':
         specifier: workspace:*
         version: link:../menu-bar
+      '@kuraa/notifications':
+        specifier: workspace:*
+        version: link:../notifications
       '@kuraa/onetext':
         specifier: workspace:*
         version: link:../onetext
@@ -1614,6 +1617,12 @@ importers:
         version: link:../format-pandoc
 
   packages/menu-bar:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+
+  packages/notifications:
     dependencies:
       '@kuraa/feature-kit':
         specifier: workspace:*

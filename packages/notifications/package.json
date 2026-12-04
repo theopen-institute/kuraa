@@ -1,0 +1,24 @@
+{
+  "name": "@kuraa/notifications",
+  "version": "0.1.0",
+  "description": "What happened while Kuraa was not in front, told by the system's notifications (0391).",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "notifications",
+    "label": "System notifications",
+    "host": "./src/index.ts",
+    "client": "./src/client.ts",
+    "contracts": {
+      "feature": "4.14",
+      "platform": "1.7"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*"
+  }
+}

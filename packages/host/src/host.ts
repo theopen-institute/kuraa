@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa/session/server';
-import type { Budget } from '@kuraa/feature-kit';
+import type { Budget, Notice } from '@kuraa/feature-kit';
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
@@ -73,6 +73,8 @@ import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VO
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
+/** A render or run this long is told when done (0391): long enough that the person may have gone to something else. */
+const LONG_DONE_MS = 30_000;
 /** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
 const RUN_SYNC_MS = 20_000;
 /** How long a render made for another device is kept for it, to give again from that version (0368, step 5). */
@@ -135,6 +137,11 @@ export interface HostOptions {
    * Default: one of its own, told nothing (spending).
    */
   budget?: DeviceBudget;
+  /**
+   * Tell the person something while Kuraa is not in front (0391): the hub's notices, which say it of this workspace
+   * where they want it. Default: none said.
+   */
+  notice?: (notice: Notice) => void;
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   identity?: { name: string; email: string };
@@ -614,6 +621,11 @@ export class Host {
       madeFrom: (path) => this.madeFrom(path),
     });
     this.runs.attach(this.runner);
+    // A run that took long enough to leave, done or failed, told while Kuraa is not in front (0391); one run on
+    // another device is told there.
+    this.runner.onRun((r) => {
+      if ((r.state === 'done' || r.state === 'failed') && !r.device && r.ms !== null) this.noticeDone('run', r.path, r.state === 'done', r.ms);
+    });
     this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,
@@ -621,6 +633,10 @@ export class Host {
       drawings: this.drawings,
       typeFor: (p) => this.typeFor(p),
       runner: this.runner,
+      // A render that took long enough to leave, done or failed, told while Kuraa is not in front (0391).
+      finished: (s) => {
+        if (s.finishedAt) this.noticeDone('render', s.path, s.state === 'done', Date.parse(s.finishedAt) - Date.parse(s.startedAt), String(s.format).toUpperCase());
+      },
       flush: (path) => this.writeForRender(path),
       madeFrom: (path) => this.madeFrom(path),
       compile: (folder, request, format) => this.compileForRender(folder, request, format),
@@ -1661,6 +1677,26 @@ export class Host {
   }
 
   /** What features (features.ts) are given of the host: as little as they need. */
+  /**
+   * A render or a run done or failed (0391: `done`), told where it took long enough that the person may have gone to
+   * something else (LONG_DONE_MS); a click opens its document.
+   */
+  private noticeDone(what: 'render' | 'run', path: string, ok: boolean, ms: number, format = ''): void {
+    if (!(ms >= LONG_DONE_MS)) return;
+    const name = basename(path).replace(/\.[^.]+$/, '') || path;
+    const title = what === 'render' ? (ok ? `${name} (${format}) is ready` : `Rendering ${name} (${format}) failed`) : ok ? `The run in ${name} is done` : `The run in ${name} failed`;
+    this.notice({ kind: 'done', title, body: `${name}, after ${Math.round(ms / 1000)} s`, path });
+  }
+
+  /** Tell the person something of this workspace while Kuraa is not in front (0391), where they want it. */
+  notice(n: Notice): void {
+    try {
+      this.options.notice?.(n);
+    } catch (e) {
+      this.log(`a notice could not be said: ${(e as Error).message}`);
+    }
+  }
+
   /** Told when the device's budget changes (0389), until this host closes. Returns how to stop. */
   onBudget(fn: (b: Budget) => void): () => void {
     this.budgetHeard.add(fn);
@@ -1671,6 +1707,7 @@ export class Host {
     return {
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
+      notice: (n) => this.notice(n),
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),

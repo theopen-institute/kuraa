@@ -18,6 +18,7 @@
 //   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
 //   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
+//   notice     the person told something while Kuraa is not in front (0391: an update ready), where they want it
 //   answer     the app's answer to a call of the host's to its platform (0391): { answer, ok } or { answer, error }
 //   quit       the hub stopped, and this process gone
 //
@@ -285,6 +286,10 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     return null;
   },
   budget: async () => budget.budget(),
+  notice: async (r) => {
+    hub?.hub.notice(r.notice);
+    return null;
+  },
   answer: async (r) => {
     fromApp.answered(r);
     return null;

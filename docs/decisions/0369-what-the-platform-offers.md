@@ -1,6 +1,6 @@
 # 0369 · What the platform offers, through one interface
 
-**Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*), step 5 next.**
+**Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*); step 5 proposed in [0379](0379-saving-battery-and-data.md).**
 
 The owner (2026-12-04), the first of six threads on mobile: *"Design one interface through which Kuraa's features
 ask for what the platform offers. … Features would ask what is available rather than which device they are on. Each
@@ -192,7 +192,8 @@ the system's name. This is what people notice first on a phone.
 haptics are then components that use these (the iOS component the owner has in mind, offered wherever the app reports
 them, a Mac's too). *Decided*, 4.
 
-**Step 5, the device's power and network state**, as the sixth thread decides it means, on both sides.
+**Step 5, the device's power and network state**, as the sixth thread decides it means, on both sides: proposed in
+[0379](0379-saving-battery-and-data.md).
 
 **Later, the host side**: the system's search (CoreSpotlight on iOS and macOS, fed by 0196's shared index of the
 workspace), Shortcuts (App Intents, which Apple reads from the app as it is built, so a fixed few in the app: open a

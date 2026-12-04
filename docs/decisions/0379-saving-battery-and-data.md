@@ -1,0 +1,153 @@
+# 0379 · Saving the device's battery and data
+
+> The sixth of the owner's threads on mobile (2026-12-04): *one network and battery budget signal from the shell,
+> through the platform's one interface* ([0369](0369-what-the-platform-offers.md), whose step 5 it is).
+
+**Status: proposed; the owner's answers to four questions (end) wanted before anything is built.**
+
+## What is asked
+
+Kuraa does a good deal on its own schedule: it looks for a workspace's other devices, syncs with online copies,
+rounds on reMarkable and Zotero, offers and waits for runs on other devices, downloads updates. On a computer plugged
+in on its home network none of that matters. On a phone in Low Power Mode, or a laptop on a phone's hotspot, it does:
+the system has told every app to hold back, and Kuraa does not hear it. No code reads any such signal today
+(`navigator.onLine`, `navigator.connection`, the battery, Low Power Mode, a metered network: none).
+
+What is wanted is one signal, given by the app around Kuraa (as 0369's services are), that everything paced on its own
+reads, so that a device asked to save battery or data does, the same on every kind of device: a laptop in Low Power
+Mode on a hotspot saves as a phone does, and a phone plugged in on Wi-Fi does not (0369, and the owner's rule: never
+the kind of device).
+
+## What spends today
+
+Most of it is the **host's**, which runs whether a page is open or not:
+
+| What | Where | How often now |
+| --- | --- | --- |
+| Looking for a workspace's missing devices (the DHT, the LAN) | `peers/reach.ts` | 15 s, 1, 2, 4, 8 min, then every 8 min while anyone is missing; a device away a day, every 6 h |
+| Asking servers whether they hold this device's work (0112) | `peers/peers.ts` | every 60 s |
+| What this device offers to run, said again (0368) | `peers/peers.ts` | every 5 min |
+| Runs waiting for a device that is away, tried again (0368) | `peers/peers.ts` | every 60 s |
+| Online copies: fetch, merge, push | `sync-git/online.ts` | every 5 min; a push 5 s after each commit |
+| reMarkable notebooks, PDF links | `devices/notebooks.ts`, `pdf-links.ts` | rounds every 1–2 min, resting up to 15 min after failures; a news socket always open |
+| Zotero links | `library/links.ts`, `references-zotero/stream.ts` | rounds every 60 s; a stream socket always open |
+| A phone's background round (0327) | `KuraaApp.swift`, `host-bare/phone.ts` | asked of iOS every 15 min, 25 s each |
+
+The **page's** own: online copies synced as a workspace opens and as the window comes to the front (`workspaceSync.ts`,
+at most every 30 s), a workspace's link polled every 5 s (30 s hidden), the prefetcher opening rooms on a hover
+(`navigation.ts`), a few panes' 10–60 s polls. The **desktop app's**: an update looked for every 4 h and downloaded at
+once (`updates.rs`). A server's own checks are a server's: it is plugged in, and never saves.
+
+Device-to-device sync itself is not paced: a change is announced as it is made and fetched at once. That stays so.
+
+## What each platform tells
+
+| | Low Power Mode, battery saver | On battery | A costly network (cellular, a hotspot) | Low Data Mode, Data Saver | Offline |
+| --- | --- | --- | --- | --- | --- |
+| **iOS** | `ProcessInfo.isLowPowerModeEnabled`, told when it changes | `UIDevice.batteryState` | `NWPathMonitor`'s `isExpensive` | its `isConstrained` | its `status` |
+| **macOS** | `isLowPowerModeEnabled` (macOS 12) | IOKit's power source | `isExpensive` (an iPhone's hotspot) | `isConstrained` | `status` |
+| **Windows** | battery saver (`GetSystemPowerStatus`) | the same | a metered connection (`ConnectionCost`) | Data Limit | the connection profile |
+| **Linux** | power-profiles-daemon's `power-saver` | UPower's `OnBattery` | NetworkManager's `Metered` | none | NetworkManager |
+| **A browser** | none | Chromium's `getBattery()` | none | Chromium's `navigator.connection.saveData` | `navigator.onLine` |
+
+## What decides the design
+
+- **Two kinds of saving, which slow different things.** Saving battery is fewer wake-ups: longer between rounds,
+  sockets that may close. Saving data is fewer bytes: no large downloads (an update, a large file, 0355), no prefetching;
+  small syncs go on, as a person's work must still reach their other devices. A phone in Low Power Mode on Wi-Fi saves
+  the first; a laptop on a hotspot, plugged in, the second.
+- **The system's word, and the person's.** Low Power Mode, battery saver, Low Data Mode and a metered network are the
+  person's own choices or the system's, made for every app; Kuraa follows them. Being on battery alone is not: a laptop
+  on battery is how a laptop is used, and the system turns Low Power Mode on (or asks to) as it runs low.
+- **Most of it is the host's**, and goes on with no page open: the device's own host must hear it. Both apps already
+  have their own channel to their host (the desktop app's pipe, the iOS app's Bare channel, 0369's *Decided* 1, kept
+  for this); a host with no app around it (a server, `pnpm dev`, a host started from the command line) hears nothing,
+  and saves nothing.
+- **Never faked** (0369, *Decided* 2): a browser that cannot tell says nothing, and nothing is saved there, rather than
+  a guess.
+
+## Options
+
+### The shape of the signal
+
+- **A. The facts, to each who paces.** The platform service reports Low Power Mode, a costly network and the rest;
+  each round decides what they mean for it. Every component then makes the same judgement again, and a third party's
+  makes it differently.
+- **B. One level, made by the core.** `normal`, `saving`, `minimal`, worked out once. Simple to read, but one level
+  cannot say "save data, not battery", and the two slow different things.
+- **C. The facts from the platform, one budget of two halves from the core (recommended).** The app reports the facts
+  (a platform service, `device`); the core makes them a **budget**: `battery: 'spend' | 'save'`, `data: 'spend' |
+  'save'`, and `online`. What is paced reads the budget, never the facts, so the judgement is made once, and a
+  person's own setting (below) goes into it there. The facts stay in the contract for a component that wants them (a
+  component that shows them).
+
+### What saving does (the core's own, as proposed)
+
+**Saving battery:**
+
+- Looking for missing devices: the steps stretched to 1, 4, 15 min, then every 30 min (now every 8 min), and never
+  while every device is there (as now). A network change still looks at once.
+- Servers asked whether they hold this device's work every 5 min (now 60 s); what it offers to run, every 15 min (now
+  5); waiting runs tried every 5 min (now 60 s).
+- Online copies synced every 30 min (now 5), and as a workspace opens and the window comes to the front, as now. A
+  push after a commit stays as it is: work leaves the device as soon as it can.
+- reMarkable and Zotero rounds at their resting pace (15 min) from the start; their sockets kept (they are the cheap
+  way to hear of a change).
+- The page: a link polled every 30 s (now 5 s), panes' polls as when hidden; no prefetching on a hover.
+- Runs and renders (0368): where another device of the person's can do one, sent there first, rather than done here.
+
+**Saving data:**
+
+- No update downloaded on its own (the desktop app): looked for, said, downloaded when the person asks or the network
+  is not costly any more.
+- No prefetching; large files (0355, if built) fetched only when opened.
+- Online copies: fetched as a workspace opens and after a commit; not on a timer.
+- Devices' sync, rounds and pushes go on: they are the person's own work, and small.
+
+**Offline**: nothing tried that needs the internet (online copies, reMarkable, Zotero, lookups beyond the LAN) until
+the network is back, then at once. A LAN still works offline, so the LAN goes on.
+
+### The person's say
+
+A setting of each device's own (a device's settings, never a workspace's: 0319), in Settings › This device: **Save
+battery** and **Save data**, each *When the system asks* (the default), *Always*, or *Never*. *Always* lets a person
+save on a device whose system cannot say (a browser on a hotspot); *Never*, keep a device fully in step whatever it is
+told (a phone used as a workspace's always-on device, plugged in, in Low Power Mode by mistake).
+
+### Where it is given
+
+- **Page and host together (recommended).** The page's catalog gets the `device` service as any other (step 1 below);
+  the app also tells its own host, over its channel, the same facts as they change, and the host makes its own budget
+  for what it paces. Features' host halves read it from their context, as client halves read theirs: the first service
+  0369's host side carries.
+- **The page alone, telling its host.** The page would forward what it hears. Wrong: the host must hear it with no
+  page open (a phone's background round, a desktop app whose window is closed to the menu bar).
+
+## Recommendation
+
+C, with saving as above, the person's say per device, given to the page and to the device's own host. Built in steps,
+each merged on its own:
+
+1. **The facts**: the platform contract's `device` service (1.6): `state()` and `onChange(fn)`, each fact present only
+   where the device tells it. The desktop app on a Mac (Low Power Mode, `NWPathMonitor`), on Windows (battery saver,
+   a metered connection), on Linux (UPower, NetworkManager); the iOS app's; a browser's (`navigator.onLine`,
+   `connection.saveData`). Nothing paced yet.
+2. **The budget, and the page**: the core's budget from the facts and the person's setting; the feature contract's
+   `ctx.budget()` and `onBudget(fn)`; Settings › This device's two settings; the page's own pacing (a link's polling,
+   the prefetcher, panes' polls).
+3. **The host**: each app tells its own host the facts (a line on its channel); the host's budget; the feature
+   contract's host side (`ctx.budget()` for host halves); the peers' pacing, online copies', reMarkable's and Zotero's
+   rounds, runs sent elsewhere first.
+4. **The desktop app's updates**: not downloaded on their own while data is saved.
+
+## Questions for the owner
+
+1. **The shape**: the facts from the platform, one budget of two halves (battery, data) made by the core, which is
+   what everything paced reads (C)? Or one level (B), or the facts alone (A)?
+2. **What saving does**: the lists above, as the defaults? In particular: online copies every 30 min when saving
+   battery, and no timer at all when saving data; an update not downloaded on a costly network; and **being on battery
+   alone not counting** (only Low Power Mode or battery saver).
+3. **The person's say**: Save battery and Save data in Settings › This device, *When the system asks*, *Always*,
+   *Never*?
+4. **Where**: the host side now, through each app's channel to its own host, as the first of 0369's host-side
+   services (recommended), in the steps above?

@@ -263,7 +263,7 @@ defineProps<{
             :features-known="app.fh.known.value"
             :feature-commands="app.fh.editorCommands.value"
             :feature-items="app.fh.menuItems"
-            :spelling="app.shell.spelling"
+            :spelling="app.shell.platform?.get('spelling') ?? undefined"
             :active="v.active"
             :place="app.placeOf(v.tab, v.active)"
             :tab="v.tab?.id ?? null"

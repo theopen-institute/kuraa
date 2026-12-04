@@ -9,6 +9,7 @@
 //                 for this tab so reloads work
 import { webShell, type FolderPurpose, type HeldUpdate, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
 import { browserStorage } from '@kuraa/feature-kit/storage';
+import { makePlatform, type Platform, type PlatformServices } from '@kuraa/feature-kit/platform';
 import { leaveGuard } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
@@ -23,6 +24,15 @@ export interface ResolvedShell {
 }
 
 const TAB_KEY = 'kuraa:connection';
+
+/**
+ * What the browser itself offers of the platform's services (0369): only what a web standard really does, never a
+ * stand-in. None yet: the services so far (the spell checker's suggestions, the system's voices) are the apps'.
+ */
+const WEB: Partial<PlatformServices> = {};
+
+/** What this device offers: the app's services as it reports them, else the browser's. */
+const platformOf = (bridge?: ShellBridge): Platform => makePlatform(bridge?.platform?.report, bridge?.platform?.call, WEB);
 
 export function resolveShell(): ResolvedShell {
   const bridge = (window as { kuraa?: ShellBridge }).kuraa;
@@ -47,14 +57,8 @@ export function resolveShell(): ResolvedShell {
         // An update held, as it would leave servers behind, and Update Anyway (0293).
         ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
         ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),
-        // Its spell checker, for the editor's own menus (a table's), which take the place of its own.
-        ...(bridge.spellingSuggestions && bridge.addToDictionary
-          ? { spelling: { suggest: (word: string) => bridge.spellingSuggestions!(word), learn: (word: string) => bridge.addToDictionary!(word) } }
-          : {}),
-        // Its system voices, for reading aloud (0254).
-        ...(bridge.systemVoices && bridge.systemSpeak
-          ? { speech: { voices: () => bridge.systemVoices!(), speak: (voice: string, text: string) => bridge.systemSpeak!(voice, text) } }
-          : {}),
+        // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.
+        platform: platformOf(bridge),
       },
       overrides: config ? { hostUrl: config.hostUrl, token: config.token } : {},
       defaults: config ? { name: config.name, email: config.email } : {},
@@ -64,7 +68,7 @@ export function resolveShell(): ResolvedShell {
   const devToken = import.meta.env.VITE_KURAA_DEV_TOKEN;
   if (devToken) {
     return {
-      shell: { managesHost: true, unsent: leaveGuard() },
+      shell: { managesHost: true, unsent: leaveGuard(), platform: platformOf() },
       overrides: { hostUrl: location.origin, token: devToken },
       defaults: { name: import.meta.env.VITE_KURAA_DEV_NAME ?? '', email: import.meta.env.VITE_KURAA_DEV_EMAIL ?? '' },
     };
@@ -83,6 +87,7 @@ export function resolveShell(): ResolvedShell {
       shell: {
         managesHost: true,
         unsent: leaveGuard(),
+        platform: platformOf(),
         signedIn: {
           name: who.name ?? '',
           server: who.server ?? location.host,
@@ -128,5 +133,5 @@ export function resolveShell(): ResolvedShell {
     tab = { overrides: fromLink, defaults };
   }
   // A tab in a browser: it asks before it is closed with edits not yet sent (0136). Never the desktop apps (above).
-  return { shell: { ...webShell, ...(workspace ? { workspace } : {}), unsent: leaveGuard() }, ...tab };
+  return { shell: { ...webShell, ...(workspace ? { workspace } : {}), unsent: leaveGuard(), platform: platformOf() }, ...tab };
 }

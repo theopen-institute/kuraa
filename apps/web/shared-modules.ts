@@ -41,6 +41,7 @@ export const SHARED: { name: string; default?: true }[] = [
   { name: '@kuraa/feature-kit/storage' },
   { name: '@kuraa/feature-kit/theme' },
   { name: '@kuraa/feature-kit/language' },
+  { name: '@kuraa/feature-kit/platform' },
   { name: '@kuraa/editor-kit' },
   { name: '@kuraa/text-type' },
   { name: '@kuraa/feature-ui' },

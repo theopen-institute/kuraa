@@ -15,6 +15,12 @@
 
 use serde_json::Value;
 
+/// Whether the app offers the system's voices to the page (0369): a Mac's, from macOS 14, which renders with marks.
+#[cfg(not(target_os = "macos"))]
+pub fn offered() -> bool {
+    false
+}
+
 #[cfg(not(target_os = "macos"))]
 pub fn voices() -> Vec<Value> {
     Vec::new()
@@ -27,6 +33,11 @@ pub fn speak(_voice: &str, _text: &str) -> Result<Value, String> {
 
 #[cfg(target_os = "macos")]
 pub use mac::{speak, voices};
+
+#[cfg(target_os = "macos")]
+pub fn offered() -> bool {
+    mac::can_render()
+}
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -51,7 +62,7 @@ mod mac {
     const MOST: usize = 20_000;
 
     /// Rendering with marks is macOS 14's (`writeUtterance:toBufferCallback:toMarkerCallback:`): before it, no voices are offered.
-    fn can_render() -> bool {
+    pub(super) fn can_render() -> bool {
         available!(macos = 14.0)
     }
 

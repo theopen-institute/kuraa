@@ -4,6 +4,7 @@
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
 import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { otherVersion, type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
+import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -193,10 +194,10 @@ const fh = useFeatureHost({
   mountTextEditor: (element, o) => {
     const t = registry.value.get(o.type);
     if (!t) throw new Error(S.editor.cannotEmbed(o.type));
-    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.spelling });
+    return mountText(element, t, editorFor(t.id), o, { notify, spelling: props.shell.platform?.get('spelling') ?? undefined });
   },
   // The system's voices, for reading aloud (0254): the desktop app's.
-  systemSpeech: () => props.shell.speech ?? null,
+  platform: () => props.shell.platform ?? NO_PLATFORM,
   documentShown: () => !!(path.value && type.value && !viewing.value),
   documentPath: () => (path.value && type.value && !viewing.value ? path.value : null),
   // A version of the open document shown in its place, where History's panel stays (0317).
@@ -683,7 +684,7 @@ const { mountEmbedded } = useEmbedEditor({
   features: () => features.value,
   featureCommands: () => fh.editorCommands.value,
   featureItems: fh.menuItems,
-  spelling: () => props.shell.spelling,
+  spelling: () => props.shell.platform?.get('spelling') ?? undefined,
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
   openLink: (href, from) => openLink(href, from),
 });

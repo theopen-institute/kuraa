@@ -10,7 +10,8 @@
     "./client": "./src/client.ts",
     "./storage": "./src/storage.ts",
     "./theme": "./src/theme.ts",
-    "./language": "./src/language.ts"
+    "./language": "./src/language.ts",
+    "./platform": "./src/platform.ts"
   },
   "files": [
     "dist"
@@ -41,6 +42,10 @@
       "./language": {
         "types": "./dist/language.d.ts",
         "import": "./dist/language.js"
+      },
+      "./platform": {
+        "types": "./dist/platform.d.ts",
+        "import": "./dist/platform.js"
       }
     }
   },

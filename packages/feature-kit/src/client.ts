@@ -18,7 +18,7 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 export * from './index.js';
 export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
-export type { FileBytes, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
+export type { FileBytes, FolderPurpose, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
@@ -217,8 +217,13 @@ export interface ConnectionInfo {
   label: string;
   /** All of it, in lines, for a tooltip: the connection and who else is here, then how the workspace syncs. */
   title: string;
-  /** How the workspace syncs beyond this computer, a line each. */
+  /** How the workspace syncs beyond this computer, a line each: then what keeps it from syncing as it should (`trouble`). */
   syncing: string[];
+  /**
+   * What keeps the workspace from syncing as it should (0377), a line each: none where nothing does. Where there is
+   * some, the layout warns of it, and pressed, the warning is `LayoutContext.syncTrouble()`. @since 4.8
+   */
+  trouble: string[];
   /** Who has the open document open, by name, you marked as you. */
   peers: string[];
 }
@@ -260,6 +265,11 @@ export interface LayoutContext extends FeatureClientContext {
   menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
   settings(): void;
+  /**
+   * The sync's trouble (`connection().trouble`, 0377), pressed: the workspace synced again at once, and Settings opened
+   * where the trouble is seen to (its devices, or its online copy). @since 4.8
+   */
+  syncTrouble(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
   newMenu(at: HTMLElement): void;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
@@ -268,6 +278,11 @@ export interface LayoutContext extends FeatureClientContext {
   newDocument(): void;
   /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
   newDocumentKeys(): string;
+  /**
+   * Where `newDocument` makes it (0378): where the person is, the folder shown or the open file's folder, as a path
+   * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so. @since 4.9
+   */
+  newDocumentIn(): string;
   /** The workspace's panels with an icon, to offer as buttons. */
   panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
   askPanel(feature: string, id: string): void;

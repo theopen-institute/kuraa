@@ -32,6 +32,8 @@ pub fn platform_report() -> Value {
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
     report.insert("menuBar".into(), json!(1));
+    // A folder by the system's dialog (choose_folder), for the host on this computer: bridge.ts tells only its own pages.
+    report.insert("pick".into(), json!(1));
     Value::Object(report)
 }
 

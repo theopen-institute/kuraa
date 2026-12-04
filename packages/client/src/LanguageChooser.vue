@@ -9,6 +9,7 @@ import { coverage, refusedMessages, SOURCE_LOCALE } from '@kuraa/feature-kit/lan
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
+import { fileOf, usePlatform } from './webPlatform.js';
 import { addOwnLanguageFile, chooseLanguage, chosenLanguage, ENGLISH_ID, languageOptions, ownLanguages, removeOwnLanguage, type LanguageOption, type OfferedLanguage } from './language.js';
 
 const props = defineProps<{ api: HostApi }>();
@@ -18,7 +19,6 @@ const own = shallowRef(ownLanguages());
 const chosen = chosenLanguage();
 const problem = ref<string | null>(null);
 const reloading = ref(false);
-const file = ref<HTMLInputElement | null>(null);
 
 onMounted(async () => {
   try {
@@ -44,12 +44,12 @@ async function choose(locale: string): Promise<void> {
   location.reload();
 }
 
-async function added(e: Event): Promise<void> {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = '';
-  if (!f) return;
-  const result = await addOwnLanguageFile(f);
+const platform = usePlatform();
+/** A language's file, chosen with the system's picker (0369). */
+async function add(): Promise<void> {
+  const [picked] = (await platform().get('pick')?.files({ accept: ['.json', 'application/json'] })) ?? [];
+  if (!picked) return;
+  const result = await addOwnLanguageFile(await fileOf(picked));
   if ('problem' in result) {
     problem.value = S.language.notAdded(result.problem);
     return;
@@ -85,9 +85,8 @@ async function remove(): Promise<void> {
     </details>
     <p v-if="problem" class="language-problem" role="alert" data-testid="language-problem">{{ problem }}</p>
     <div class="menu-actions">
-      <button type="button" data-testid="language-add" :disabled="reloading" @click="file?.click()">{{ S.language.add }}</button>
+      <button type="button" data-testid="language-add" :disabled="reloading" @click="add">{{ S.language.add }}</button>
       <button v-if="option?.own.length" type="button" data-testid="language-remove" :disabled="reloading" @click="remove">{{ S.language.remove }}</button>
-      <input ref="file" type="file" accept=".json,application/json" hidden data-testid="language-file" @change="added" />
     </div>
   </fieldset>
 </template>

@@ -1,5 +1,7 @@
 # 0080 · What a tester found: rooms of files gone, case renames, syncing on quit, and smaller things
 
+> Changed by [0378](0378-a-new-document-where-you-are.md): ＋ makes a new document where you are, in the open file's folder too, its tooltip naming the folder and its row in the tree at once.
+
 > Changed by [0131](0131-closing-says-so.md): the window says so while the last saves go, with Quit Now
 > once they are committed; the push goes beside letting go of the devices.
 

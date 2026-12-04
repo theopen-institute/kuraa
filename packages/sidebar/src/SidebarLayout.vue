@@ -30,6 +30,8 @@ const connection = shallowRef(ctx.connection());
 const buttons = shallowRef(ctx.panelButtons());
 const views = shallowRef(ctx.views());
 const newOpen = ref(ctx.newMenuOpen());
+/** Where ＋ makes a new document (0378), for its tooltip. */
+const newIn = ref(ctx.newDocumentIn());
 const search = shallowRef(ctx.search());
 const stop = ctx.onChange(() => {
   workspace.value = ctx.workspace();
@@ -40,6 +42,7 @@ const stop = ctx.onChange(() => {
   const sig = (list: typeof next) => list.map((v) => `${v.key} ${v.keys ?? ''}`).join('|');
   if (sig(next) !== sig(views.value)) views.value = next;
   newOpen.value = ctx.newMenuOpen();
+  newIn.value = ctx.newDocumentIn();
 });
 onBeforeUnmount(stop);
 
@@ -243,7 +246,7 @@ onBeforeUnmount(() => stopDrop());
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
            Its menu: the workspaces (the views are in the bar's, 0232). -->
       <div class="sidebar-title">
-        <ConnectionLight v-if="workspace.open" :info="connection" />
+        <ConnectionLight v-if="workspace.open" :info="connection" @trouble="ctx.syncTrouble()" />
         <button v-if="hasMenu" type="button" class="workspace-switcher" :title="workspace.name" aria-haspopup="menu" data-testid="workspace-switcher" @click="ctx.workspaceMenu($event.currentTarget as HTMLElement)">
           <span class="workspace-name" data-testid="workspace-name">{{ workspace.name }}</span><span class="caret" aria-hidden="true">▾</span>
         </button>
@@ -265,7 +268,7 @@ onBeforeUnmount(() => stopDrop());
             <button
               type="button"
               class="new-main"
-              :title="`${S.newDocument} (${ctx.keyLabel(ctx.newDocumentKeys())})`"
+              :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(ctx.newDocumentKeys()))"
               :aria-label="S.newDocument"
               data-testid="new-menu"
               @click="ctx.newDocument()"
@@ -400,6 +403,10 @@ onBeforeUnmount(() => stopDrop());
 .workspace-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sidebar-title > .workspace-name, .sidebar-title > .workspace-switcher { flex: 1; font-size: var(--fs-17); letter-spacing: -0.01em; line-height: 1.3; }
 .connection-light { display: inline-flex; align-items: center; flex: none; cursor: default; }
+/* What keeps the workspace from syncing (0377): a warning in the light's place, pressed to see to it. */
+.connection-light.trouble { display: grid; place-items: center; width: 20px; height: 20px; margin: -4px -4px -4px -6px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--warn); cursor: pointer; }
+.connection-light.trouble:hover { background: var(--selected); }
+.connection-light.trouble svg { display: block; }
 .pane-header .workspace-switcher { display: flex; align-items: center; gap: var(--sp-5); min-width: 0; border: 0; background: none; padding: var(--sp-2) var(--sp-6); margin-left: -6px; font: inherit; font-size: var(--fs-17); font-weight: 600; letter-spacing: -0.01em; color: inherit; border-radius: var(--r-6); cursor: pointer; }
 .pane-header .workspace-switcher:hover:not(:disabled) { background: var(--selected); }
 /* The name only as wide as it is (so its menu opens under it), ＋ still at the row's end. */

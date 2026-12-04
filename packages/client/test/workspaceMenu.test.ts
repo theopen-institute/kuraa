@@ -1,6 +1,5 @@
-// The workspaces' menu (0087, 0101): every workspace whose sync has something to
-// say (0279: saves not in its backup, a failed sync, a sync going on) has its own
-// sync icon, saying how it stands; one in step has none.
+// The workspaces' menu (0087, 0101): each workspace syncs by itself, so none has a sync icon to press (0377); one kept
+// from syncing as it should has a warning, saying what when pointed at.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
 import type { YourWorkspace } from '../src/api.js';
@@ -11,52 +10,46 @@ const workspaces = [
   { id: 'b', name: 'Fieldwork', path: '/b', peers: true },
   { id: 'c', name: 'Notes', path: '/c', peers: false },
   { id: 'd', name: 'Broken', path: '/d', peers: true, error: 'its folder is gone' },
-  { id: 'e', name: 'Letters', path: '/e', peers: true },
 ];
 
-function menu(synced: string[] = [], o: { elsewhere?: YourWorkspace[]; canAdd?: boolean; opened?: string[] } = {}) {
-  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, settings: () => undefined, sync: (id) => synced.push(id), openHere: (w) => o.opened?.push(w.id) };
+function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; canAdd?: boolean; opened?: string[] } = {}) {
+  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, settings: () => undefined, trouble: (id) => pressed.push(id), openHere: (w) => o.opened?.push(w.id) };
   return workspaceMenuItems({
     workspaces,
     current: 'a',
     name: 'Thesis',
     canAdd: o.canAdd ?? true,
     ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
-    syncs: {
-      a: { pending: 0, busy: true, failed: false, lines: ['Syncing with your other device'] },
-      b: { pending: 3, busy: false, failed: true, lines: ['Not shared with other devices', 'Personal backup: the last sync did not go through'] },
-      d: { pending: 1, busy: false, failed: false, lines: [] },
-      e: { pending: 0, busy: false, failed: false, lines: ['Syncing with 1 of 1 device', 'Personal backup: up to date'] },
+    trouble: {
+      a: ['Personal backup: the last sync did not go through (no network). It is tried again by itself.'],
+      b: ['Ada’s phone runs an older Kuraa: the two do not sync until it is updated.'],
+      d: ['never said: it cannot open'],
     },
   }, act);
 }
 
 describe('the workspaces menu', () => {
-  it('gives each workspace whose sync has something to say a sync icon of its own, and no ⚙ (Settings are in ＋\'s menu, 0156)', () => {
+  it('warns on the row of each workspace kept from syncing, and on no other (no sync icon: 0377)', () => {
     const items = menu();
-    // Syncing now; saves not in its backup and a failed sync.
-    expect(items[0]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync']);
-    expect(items[0]!.icons![0]!.label).toBe('Syncing…\nSyncing with your other device');
-    expect(items[1]!.icons?.map((i) => i.testid)).toEqual(['workspace-sync:b']);
-    // Syncing with nothing: no icon; one that cannot open: none either; one in step: none (0279).
+    expect(items[0]!.icons?.map((i) => [i.icon, i.testid, i.warn])).toEqual([['warning', 'workspace-trouble', true]]);
+    expect(items[1]!.icons?.map((i) => i.testid)).toEqual(['workspace-trouble:b']);
+    // In step: none; one that cannot open: none either (it says why in its name).
     expect(items[2]!.icons).toBeUndefined();
     expect(items[3]!.icons).toBeUndefined();
-    expect(items[4]!.icons).toBeUndefined();
   });
 
-  it('says how one stands when pointed at, counts the saves its online copy lacks, and marks a failed sync', () => {
-    const sync = menu()[1]!.icons![0]!;
-    expect(sync.label).toBe('Sync now (3 saves not in your backup yet)\nNot shared with other devices\nPersonal backup: the last sync did not go through');
-    expect(sync.count).toBe(3);
-    expect(sync.warn).toBe(true);
+  it('says what keeps it when pointed at, and what pressing does', () => {
+    const items = menu();
+    expect(items[0]!.icons![0]!.label).toBe('Personal backup: the last sync did not go through (no network). It is tried again by itself.\nClick to try again and see more.');
+    expect(items[1]!.icons![0]!.label).toBe('Ada’s phone runs an older Kuraa: the two do not sync until it is updated.\nClick to open it.');
   });
 
-  it('syncs the workspace whose icon it is, open or not', () => {
-    const synced: string[] = [];
-    const items = menu(synced);
+  it('gives the pressed warning its workspace, open or not', () => {
+    const pressed: string[] = [];
+    const items = menu(pressed);
     items[1]!.icons![0]!.run();
     items[0]!.icons![0]!.run();
-    expect(synced).toEqual(['b', 'a']);
+    expect(pressed).toEqual(['b', 'a']);
   });
 
   it('offers, apart below them, your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
@@ -74,10 +67,13 @@ describe('the workspaces menu', () => {
 });
 
 describe('how a workspace syncs, in words', () => {
-  it('is its devices, then its online copy', () => {
-    expect(syncLines({ reachable: true, devices: { online: 1, total: 2 }, online: { pending: 2, busy: false, failed: false } }))
+  it('is its devices, then its online copy, then what keeps it from syncing', () => {
+    expect(syncLines({ reachable: true, devices: { online: 1, total: 2 }, online: { pending: 2, busy: false, failed: null }, trouble: [] }))
       .toEqual(['Syncing with 1 of 2 devices', 'Personal backup: 2 saves not there yet']);
-    expect(syncLines({ reachable: true, devices: null, online: null })).toEqual(['Not shared with other devices']);
-    expect(syncLines({ reachable: false, devices: null, online: null })).toEqual([]);
+    expect(syncLines({ reachable: true, devices: null, online: null, trouble: [] })).toEqual(['Not shared with other devices']);
+    expect(syncLines({ reachable: false, devices: null, online: null, trouble: [] })).toEqual([]);
+    // A backup that failed is said with why, once, among what keeps it.
+    expect(syncLines({ reachable: true, devices: null, online: { pending: 1, busy: false, failed: 'git-online' }, trouble: ['why'] }))
+      .toEqual(['Not shared with other devices', 'why']);
   });
 });

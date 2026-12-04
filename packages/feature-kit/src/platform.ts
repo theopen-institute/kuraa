@@ -16,9 +16,9 @@ import type { Json } from './index.js';
 export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
- * (step 4) `menuBar`, and the app telling the page (`PlatformListen`).
+ * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`.
  */
-export const PLATFORM_API_MINOR = 2;
+export const PLATFORM_API_MINOR = 3;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -140,6 +140,39 @@ export interface MenuBarService {
   onChoose(fn: (id: string) => void): () => void;
 }
 
+/** A file the person chose: its name, its type, its bytes; where a folder's files were chosen, its path in it. @since 1.3 */
+export interface PickedFile {
+  name: string;
+  type: string;
+  data: FileBytes;
+  /** Its path within the folder chosen ('Project/Draft/1.rtf'), for a folder's files. */
+  path?: string;
+}
+
+/** What a folder of this device's is chosen for, which the dialog says: a workspace, new workspaces, data, a component. @since 1.3 */
+export type FolderPurpose = 'open' | 'workspaces' | 'data' | 'component';
+
+/**
+ * Choosing (0369, step 4): files with the system's picker (a computer's dialog, an iPhone's Files), on every device;
+ * a folder's files where the device can; a folder of this device's, by its path, where the app has a dialog for the
+ * host on the device (the desktop app). @since 1.3
+ */
+export interface PickService {
+  /**
+   * Files the person chose, none (`[]`) where they chose none. `accept`: media types or name endings
+   * ('application/json', '.json'); `multiple`: more than one.
+   */
+  files(o?: { accept?: string[]; multiple?: boolean }): Promise<PickedFile[]>;
+  /** A folder's files, each with its path in it; none where the person chose none. Absent where the device cannot. */
+  folderFiles?(): Promise<PickedFile[]>;
+  /**
+   * A folder of this device's, by its path, for the host on it (to open, to keep workspaces or data in, to add a
+   * component from), with the system's dialog; null where none was chosen. Absent where the device has no such dialog
+   * for this page (a browser; a joined host's page), where Kuraa's own folder picker (the host's folders) does.
+   */
+  folder?(purpose: FolderPurpose): Promise<string | null>;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -148,6 +181,7 @@ export interface PlatformServices {
   share: ShareService;
   open: OpenService;
   menuBar: MenuBarService;
+  pick: PickService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -178,6 +212,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   share: { version: 1, sides: ['page'], anyPage: true, label: "the system's sharing" },
   open: { version: 1, sides: ['page'], anyPage: true, label: 'opening in other apps' },
   menuBar: { version: 1, sides: ['page'], anyPage: true, label: "the app's menu bar" },
+  pick: { version: 1, sides: ['page'], anyPage: true, label: 'choosing files' },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -242,7 +277,7 @@ const words = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((w):
  * be (a menu bar whose choices the page is never told of is none).
  */
 const FROM_CALLS: {
-  [K in PlatformServiceName]: (call: (method: string, ...args: Json[]) => Promise<unknown>, listen: ((event: string, fn: (value: unknown) => void) => () => void) | null) => PlatformServices[K] | null;
+  [K in PlatformServiceName]: (call: (method: string, ...args: Json[]) => Promise<unknown>, listen: ((event: string, fn: (value: unknown) => void) => () => void) | null) => Partial<PlatformServices[K]> | null;
 } = {
   spelling: (call) => ({
     suggest: (word) => call('suggest', String(word)).then(words, () => null),
@@ -269,6 +304,10 @@ const FROM_CALLS: {
     link: (url) => void call('link', String(url)).catch(() => undefined),
     file: async (file) => void (await call('file', await fileForCall(file))),
   }),
+  // A folder by the app's dialog; files by the page's own picker, which every app's webview shows as its system's.
+  pick: (call) => ({
+    folder: (purpose) => call('folder', String(purpose)).then((p) => (typeof p === 'string' && p ? p : null)),
+  }),
   menuBar: (call, listen) =>
     listen && {
       set: async (menus) => void (await call('set', menuBarJson(menus))),
@@ -284,6 +323,9 @@ const menuBarJson = (menus: MenuBarMenu[]): Json =>
     items: m.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.keys ? { keys: String(i.keys) } : {}) } : null)),
   }));
 
+/** The methods a service is nothing without, where the app may give only some of them. */
+const REQUIRED: { readonly [K in PlatformServiceName]?: readonly string[] } = { pick: ['files'] };
+
 /**
  * The catalog: from what the app reports and how to call it (and how it tells the page: `listen`), each service it
  * gives at the version this contract speaks; else, where the page has one of its own (a web standard that really does
@@ -298,10 +340,11 @@ export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, w
     let s = made.get(name) as PlatformServices[K] | undefined;
     if (!s) {
       const told = listen ? (event: string, fn: (value: unknown) => void) => listen(name, event, fn) : null;
-      if (fromApp(name)) s = (FROM_CALLS[name]((method, ...args) => call!(name, method, args), told) ?? undefined) as PlatformServices[K] | undefined;
-      // The page's own, where the app gives none (or cannot give it here).
-      s ??= web[name] as PlatformServices[K] | undefined;
-      if (!s) return null;
+      const app = fromApp(name) ? FROM_CALLS[name]((method, ...args) => call!(name, method, args), told) : null;
+      const page = web[name];
+      // Each method the app's where it gives it, else the page's own (`pick`: the app's folder, the page's files).
+      s = (app && page ? { ...page, ...app } : (app ?? page)) as PlatformServices[K] | undefined;
+      if (!s || (REQUIRED[name] ?? []).some((m) => typeof (s as unknown as { [m: string]: unknown })[m] !== 'function')) return null;
       made.set(name, s);
     }
     return s;

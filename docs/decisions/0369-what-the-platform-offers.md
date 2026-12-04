@@ -349,3 +349,27 @@ platform contract 1.0).
   a Mac, which the old menu's ⌘/ relied on too; on Windows and Linux not yet tried.
 - **Tests**: `platform.test.ts` (set, told, stopped; none without `listen`), `menus.test.ts` (where each goes),
   `accelerator.test.ts`, and `tauri.spec.ts` choosing Settings and the shortcuts from the menu bar's items.
+
+**Step 4, second part: choosing** (the platform contract 1.3).
+
+- **The contract**: `pick` 1: `files({ accept, multiple })`, a folder's files (`folderFiles`, each with its `path` in
+  the folder) where the device can, and a folder of this device's by its path (`folder(purpose)`) where the app has a
+  dialog for the host on it. A file chosen is a `PickedFile` (`name`, `type`, `data`, `path`). `FolderPurpose` is the
+  contract's now.
+- **Each method the app's, else the page's.** The catalog used to take a service whole from the app or whole from the
+  page; now, where both give one, each method is the app's where it gives it and the page's where not (`{ ...page,
+  ...app }`), so the desktop app gives `pick`'s `folder` and the page its `files`. A service that is nothing without a
+  method (`pick` without `files`) is none.
+- **The page's own** (`webPick`): `<input type=file>`, made as it is asked within the click that asks it, which every
+  browser and both apps show as the system's picker (an iPhone's shows Files); a folder's files where the browser
+  chooses folders (`webkitdirectory`); cancelled, none. No `folder` (a browser's page has no paths of the host's): the
+  client's FolderPicker of the host's folders, as before.
+- **The desktop app** reports `pick` only to its own pages (bridge.ts leaves it out of a joined host's report, as its
+  `choose_folder` answers no other); `folder` is that command, with the dialog's words by purpose. **`Shell.chooseFolder`
+  is gone**: Open Folder, Settings' folders and a component from a folder ask `pick.folder`, else the page's picker.
+- **The six hand-made inputs are gone**: the add-files picker, a language's file, a theme's file, a theme's fonts
+  (`uses: ['platform.pick']`), and Import's file and folder (`uses: ['platform.pick']`; its folder button shown only
+  where the device chooses folders). What the app draws reaches the catalog by `usePlatform()` (provided by App.vue).
+- **Tests**: `platform.test.ts` (the app's folder with the page's files; none without files); the specs that chose
+  files by setting a hidden input's (`import`, `themes`, `languages`) now press the button and answer the picker
+  (`tests/e2e/choose.ts`), as `image-files` already did.

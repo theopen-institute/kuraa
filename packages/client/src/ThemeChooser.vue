@@ -12,6 +12,7 @@ import type { NamedTheme } from '@kuraa/feature-kit/theme';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
+import { fileOf, usePlatform } from './webPlatform.js';
 import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
@@ -41,7 +42,6 @@ function setScheme(c: SchemeChoice): void {
   scheme.value = c;
   chooseScheme(c);
 }
-const file = ref<HTMLInputElement | null>(null);
 
 onMounted(async () => {
   try {
@@ -66,12 +66,12 @@ function choose(v: string): void {
   chosen.value = choice;
 }
 
-async function added(e: Event): Promise<void> {
-  const input = e.target as HTMLInputElement;
-  const f = input.files?.[0];
-  input.value = '';
-  if (!f) return;
-  const result = await addOwnThemeFile(f);
+const platform = usePlatform();
+/** A theme's file, chosen with the system's picker (0369). */
+async function add(): Promise<void> {
+  const [picked] = (await platform().get('pick')?.files({ accept: ['.json', '.zip', 'application/json', 'application/zip'] })) ?? [];
+  if (!picked) return;
+  const result = await addOwnThemeFile(await fileOf(picked));
   if ('problem' in result) {
     problem.value = S.theme.notAdded(result.problem);
     return;
@@ -118,9 +118,8 @@ function remove(): void {
       </template>
     </div>
     <div class="menu-actions">
-      <button type="button" data-testid="theme-add" @click="file?.click()">{{ S.theme.add }}</button>
+      <button type="button" data-testid="theme-add" @click="add">{{ S.theme.add }}</button>
       <button v-if="chosenOwn" type="button" data-testid="theme-remove" @click="remove">{{ S.theme.remove }}</button>
-      <input ref="file" type="file" accept=".json,.zip,application/json,application/zip" hidden data-testid="theme-file" @change="added" />
     </div>
   </fieldset>
 </template>

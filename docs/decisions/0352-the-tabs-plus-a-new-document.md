@@ -1,5 +1,7 @@
 # 0352 · The tabs' ＋ makes a new document
 
+*Since [0378](0378-a-new-document-where-you-are.md):* the new document goes where you are, the open file's folder too, as the sidebar's ＋ does.
+
 Changes [0343](0343-small-screens-and-touch.md)'s ＋ in a pane's tabs, after the owner tried it on their iPhone
 (2026-12-04): *"The + in the tab strip should open a new blank document, not a selected document. It should be
 possible to choose a document to open by long-pressing"* it.

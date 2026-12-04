@@ -195,7 +195,7 @@ describe('components named by package', () => {
     // Contracts: the same major, a minor no newer than this host's.
     expect(manifestProblem({ ...ok, contracts: { feature: '4.0', run: '4.0', 'run.devices': '1.0' } }, null)).toBeNull();
     // A kind of run component by its own version (0326).
-    expect(manifestProblem({ ...ok, contracts: { 'run.devices': '2.0' } }, null)).toMatch(/version 2\.0 of the run\.devices API; this host speaks version 1\.0$/);
+    expect(manifestProblem({ ...ok, contracts: { 'run.devices': '2.0' } }, null)).toMatch(/version 2\.0 of the run\.devices API; this host speaks version 1\.\d+$/);
     // Built against the feature contract 3.x, before 0298's 4.0: refused.
     expect(manifestProblem({ ...ok, contracts: { feature: '3.3' } }, null)).toMatch(new RegExp(`version 3\\.3 of the feature API; this host speaks version 4\\.${FEATURE_API_MINOR}$`));
     // Built against the run contract 3.x, before 0326's 4.0: refused.

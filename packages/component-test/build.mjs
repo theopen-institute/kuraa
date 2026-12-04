@@ -6,10 +6,15 @@
 //   each, which the host's resolve hook gives the component too (shared-hook.mjs, beside the bundle);
 // - Hyperswarm's native addons: dependencies, which npm installs for the author's platform.
 //
+// libgit2, the host's only git (0346), is carried beside the bundle where a shipped host has it (native/<platform>-<arch>/
+// es-git.node, as packages/git-native/build/carry.mjs puts it for the app and the server): this computer's, the one this
+// checkout's host uses. The kit is not published yet; once it is, it carries each platform's, as the server's build does.
+//
 // The host's own files read at run time (its font for what it draws into PDFs) are beside the bundle, as in the app.
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { arch, platform } from 'node:process';
 import { NODE_BANNER, sharedExternal } from '../../scripts/host-shared.mjs';
 
 const HERE = import.meta.dirname;
@@ -27,3 +32,11 @@ await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist',
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
+// libgit2: this computer's, as the host finds it in the checkout (packages/git-native/src/index.ts, libgitPath).
+const platformArch = `${platform}-${arch}`;
+const libgitDir = join(ROOT, 'packages/git-native/native');
+const libgit = existsSync(libgitDir) && readdirSync(libgitDir).find((f) => (f === `es-git.${platformArch}.node` || f.startsWith(`es-git.${platformArch}-`)) && f.endsWith('.node'));
+if (libgit) {
+  mkdirSync(join(HERE, 'dist/native', platformArch), { recursive: true });
+  cpSync(join(libgitDir, libgit), join(HERE, 'dist/native', platformArch, 'es-git.node'));
+}

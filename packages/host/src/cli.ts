@@ -230,7 +230,7 @@ console.log(`[kuraa] settings:  ${settingsFile}`);
 if (!hub.hub.owner) console.log(`[kuraa] ${OWNER_OFF}`);
 console.log(`[kuraa] url:       ${hub.url}`);
 console.log(`[kuraa] git:       ${gitInUse()}`);
-// Said, not refused (0151): where the program is the host's git, one too old or not there.
+// Said, not refused (0151): libgit2 not here (0346), so no workspace opens until it is.
 const gitSays = gitWarning();
 if (gitSays) console.log(`[kuraa] warning:   ${gitSays}`);
 // As a service its output is a log file, so its access code is not written there: it is in the service's own settings.

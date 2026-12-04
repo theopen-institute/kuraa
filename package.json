@@ -29,7 +29,7 @@
     "docs:contracts": "typedoc",
     "release": "node scripts/release.mjs",
     "render-tools": "node scripts/fetch-render-tools.mjs",
-    "postinstall": "node scripts/fetch-render-tools.mjs --quiet-fail"
+    "postinstall": "node scripts/fetch-render-tools.mjs --quiet-fail && node packages/git-native/build/use-pin.mjs --quiet-fail"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

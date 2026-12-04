@@ -28,24 +28,16 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The tests make commits: git needs someone to make them as.
-      - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
       - run: pnpm lint
       - run: pnpm typecheck
-      # The tests across devices wait twice as long here: a runner shared with others is slower than a laptop.
-      # With the git program alone, and devices fetching by git's protocol: as a host where libgit2 does not load, and
-      # a device before 0.20 (libgit2 and packs, the defaults since 0283, are the libgit2 jobs').
-      - run: pnpm test
-        env:
-          KURAA_GIT: program
-          KURAA_PEER_PACKS: '0'
-          KURAA_TEST_SLOW: '2'
 
-  # The same tests with the host asking libgit2 in its own process (the default since 0283), and devices fetching
-  # from each other by packs of Kuraa's own (peers/packs.ts, the default too): es-git with Kuraa's
-  # additions, built here (packages/git-native/build/build-es-git.mjs), its build kept between runs. Twice: with the
-  # git program beside libgit2, as computers and servers have it (0248), and with libgit2 alone, as a phone has it
-  # (0260: what needs the program says NotHere, and the tests of serving /git to git are skipped).
+  # The tests, with the host asking libgit2 in its own process (its only git since 0346), the pinned es-git with Kuraa's
+  # additions where it is this checkout's, else built here (packages/git-native/build/build-es-git.mjs), its build kept
+  # between runs. Three times: with the git program beside libgit2, as computers and servers have it (0248), and devices
+  # fetching from each other by packs of Kuraa's own (peers/packs.ts, the default); the same, devices fetching by git's
+  # protocol (KURAA_PEER_PACKS=0, kept for `git fetch <device>`); and with libgit2 alone, as a phone has it (0260: what
+  # needs the program says NotHere, and the tests of serving /git to git are skipped). The tests across devices wait
+  # twice as long here: a runner shared with others is slower than a laptop.
   libgit2:
     strategy:
       fail-fast: false
@@ -53,8 +45,13 @@ jobs:
         include:
           - name: libgit2
             git: libgit2
+            packs: '1'
+          - name: libgit2, by git's protocol
+            git: libgit2
+            packs: '0'
           - name: libgit2 alone
             git: libgit2-alone
+            packs: '1'
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     steps:
@@ -86,7 +83,7 @@ jobs:
       - run: pnpm test
         env:
           KURAA_GIT: ${{ matrix.git }}
-          KURAA_PEER_PACKS: '1'
+          KURAA_PEER_PACKS: ${{ matrix.packs }}
           KURAA_TEST_SLOW: '2'
 
   # Whether the libgit2 jobs on macOS and Windows have anything to try (0337): what changed since the last push (a pull

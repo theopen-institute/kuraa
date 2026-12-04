@@ -304,14 +304,14 @@ describe('devices of one workspace', () => {
   });
 
   it.skipIf(!libgit())('take the work of a device with no git program (a phone), by packs, though this one fetches by git (0263)', async () => {
-    // Bo's device has libgit2 alone, as a phone (0260): it serves no git, and says so; Ada's has the git program alone,
-    // and fetches by git's protocol where it may (KURAA_PEER_PACKS=0). Joined, each takes the other's file.
+    // Bo's device has libgit2 alone, as a phone (0260): it serves no git, and says so; Ada's has the git program beside
+    // libgit2, and fetches by git's protocol where it may (KURAA_PEER_PACKS=0). Joined, each takes the other's file.
     const before = { git: process.env.KURAA_GIT, packs: process.env.KURAA_PEER_PACKS };
     process.env.KURAA_PEER_PACKS = '0';
     const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
     try {
       const dirA = repo();
-      process.env.KURAA_GIT = 'program';
+      process.env.KURAA_GIT = 'libgit2';
       const a = await start(dirA);
       const invitation = await inviteFrom(a);
       const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-phone-'));
@@ -324,7 +324,7 @@ describe('devices of one workspace', () => {
       git(dirB, 'config', 'user.email', 'bo@example.org');
       const b = await start(dirB);
       expect((b.host.git as { program?: unknown }).program).toBe(null);
-      expect(a.host.git instanceof ProgramRepository).toBe(true);
+      expect((a.host.git as { program?: unknown }).program).toBeInstanceOf(ProgramRepository);
       await until(async () => (await a.host.peers!.status()).devices.some((d) => d.online) && (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'both online');
       await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-phone.md', content: '# From the phone\n' }) });
       await until(() => { try { return readFileSync(join(dirA, 'from-phone.md'), 'utf8') === '# From the phone\n'; } catch { return false; } }, 15_000, 'the phone’s file on Ada’s computer');

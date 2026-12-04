@@ -10,7 +10,7 @@ import { randomBytes } from './crypto.js';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { devNull } from 'node:os';
-import { Git, gitEnv, gitProblem, gitVersion, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
+import { Git, gitEnv, gitVersion, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
 import type { Program } from './programs.js';
 import { libgitThreads, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';
@@ -868,14 +868,13 @@ export class ProgramRepository implements Repository {
 }
 
 /**
- * Which git the host's repositories are had through (KURAA_GIT): libgit2 by default, with the git program beside it
- * for what only the program does (0248, 0283), or the program alone where libgit2 is not here (a build that carries
- * none, or one that does not load); `libgit2` asks for libgit2 and fails without it, `libgit2-alone` has no program
- * beside it (a phone's, 0260), `program` asks for the program alone. Not set, the owner's setting decides whether the
- * program is beside libgit2 (useGitProgram). Beside libgit2 only where it starts: where this computer has none (a
- * desktop that brings none, 0285), libgit2 alone, said so.
+ * Which git the host's repositories are had through (KURAA_GIT): libgit2, always (0346), with the git program beside it
+ * for what only the program does (0248, 0283); `libgit2` asks for the program beside it whatever the setting says,
+ * `libgit2-alone` for none (a phone's, 0260). Not set, the owner's setting decides whether the program is beside libgit2
+ * (useGitProgram). Beside libgit2 only where it starts: where this computer has none (a desktop that brings none, 0285),
+ * libgit2 alone, said so. Where libgit2 does not load, there is no git: the host says why, and opens no workspace.
  */
-type GitMode = { git: 'libgit2' | 'libgit2-alone' | 'program'; why?: string };
+type GitMode = { git: 'libgit2' | 'libgit2-alone'; why?: string };
 
 /** The owner's setting (Settings › Host, `gitProgram`, 0283): off, the host has libgit2 alone where it loads. */
 let programWanted = true;
@@ -894,7 +893,7 @@ export function gitProgramFlag(): { gitProgram?: boolean } {
   return asked ? { gitProgram: asked !== 'libgit2-alone' } : {};
 }
 
-/** Whether libgit2 loads here: where it does not, the git program is the host's git, whatever the setting says. */
+/** Whether libgit2 loads here: where it does not, the host has no git, and opens no workspace (0346). */
 export function libgitHere(): boolean {
   return !!libgit();
 }
@@ -909,13 +908,12 @@ const beside = (): GitMode => (gitProgramHere() ? { git: 'libgit2' } : { git: 'l
 
 function gitMode(): GitMode {
   const asked = process.env.KURAA_GIT ?? '';
-  if (asked === 'program') return { git: 'program' };
-  if (asked === 'libgit2' || asked === 'libgit2-alone') {
-    if (!libgit()) throw new Error(`KURAA_GIT=${asked}, but libgit2 is not here: ${libgitError()}`);
-    return asked === 'libgit2' ? beside() : { git: asked };
+  if (asked !== '' && asked !== 'libgit2' && asked !== 'libgit2-alone') {
+    throw new Error(`KURAA_GIT=${asked}: it is libgit2 or libgit2-alone (or not set), as the git program alone is no longer the host's git (0346)`);
   }
-  if (asked !== '') throw new Error(`KURAA_GIT=${asked}: it is libgit2, libgit2-alone or program (or not set: libgit2 where it is here)`);
-  if (!libgit()) return { git: 'program', why: `libgit2 is not here: ${libgitError()}` };
+  if (!libgit()) throw new Error(`libgit2, the host's git, is not here: ${libgitError()}`);
+  if (asked === 'libgit2-alone') return { git: asked };
+  if (asked === 'libgit2') return beside();
   return programWanted ? beside() : { git: 'libgit2-alone', why: 'as set' };
 }
 
@@ -930,18 +928,18 @@ export function gitInUse(): string {
   } catch (e) {
     return (e as Error).message;
   }
-  if (mode.git === 'program') return `the git program ${gitVersion()}${mode.why ? ` (${mode.why})` : ''}`;
   const with_ = mode.git === 'libgit2-alone' ? `alone${mode.why ? ` (${mode.why})` : ''}` : `the git program ${gitVersion()} beside it`;
   return `libgit2, ${with_}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
 }
 
 /**
- * What is wrong with the host's git, for a host or server to say as it starts (0151): the program's problem where the
- * program is its git (gitProblem); none where libgit2 is, which needs no program.
+ * What is wrong with the host's git, for a host or server to say as it starts (0151): libgit2 not here, or KURAA_GIT
+ * not one it takes; none where libgit2 is, which needs no program.
  */
 export function gitWarning(): string | null {
   try {
-    return gitMode().git === 'program' ? gitProblem() : null;
+    gitMode();
+    return null;
   } catch (e) {
     return (e as Error).message;
   }
@@ -949,12 +947,11 @@ export function gitWarning(): string | null {
 
 /**
  * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
- * libgit2 in this process (0221's step 3, the default since 0283), the git program beside it asked for what libgit2
- * is not; or through the git program alone (gitMode).
+ * libgit2 in this process (0221's step 3; the host's only git since 0346), the git program beside it asked for what
+ * libgit2 is not (gitMode). Throws, saying why, where libgit2 is not here.
  */
 export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
   const { git } = gitMode();
-  if (git === 'program') return ProgramRepository.at(dir, env);
   const lg = libgit()!;
   // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
   const program = git === 'libgit2-alone' ? null : ProgramRepository.at(dir, env);

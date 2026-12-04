@@ -7,7 +7,8 @@
 > [0251](0251-a-tablets-marks-written-to-zotero.md) (PDF links), which it moves out of the core.
 
 **Status: accepted; steps 1 and 2 built (feature 4.0): the PDF links, the Library's and the Devices' APIs and their
-settings out of the core; step 3 built (run 3.0); step 4 built (format 2.3).** The owner, on the review: *"Let's start with the
+settings out of the core; step 3 built (run 3.0); step 4 built (format 2.3); step 5 built (run.references 1.0, in run
+4.0: [0326](0326-run-4-a-version-for-each-kind.md)).** The owner, on the review: *"Let's start with the
 contract additions first"*, then *"start with the decision record and step A"*, then *"Do C, and follow up with the
 PDF-link move"*.
 
@@ -255,6 +256,20 @@ The reference source draws a device's marks as its own reader would (`ReferenceL
 terms and the page's glyphs), and `PdfAnnotationWrite` loses what is Zotero's. With it `pdf-marks.ts` goes to
 references-zotero.
 
+**Built.** `ReferenceLibrary.writeAnnotations` takes `PdfMarkWrite`s: the mark's id (`from`), its page, that page's
+glyphs (`ShownGlyphPage`, which run-kit now gives, with `ShownGlyph`), the mark as the device has it (`DeviceHighlight`
+or `DeviceInk`), and on a change `keepColour` where its colour is the library's. `PdfAnnotationWrite` is gone from the
+contract: what it held (lines' rectangles, ink's paths in the file's space, the reading-order offset and top that make
+Zotero's sort index) is Zotero's `DrawnMark`, made by `drawMark` in `packages/references-zotero/src/pdf-marks.ts`
+(moved from the Devices feature unchanged, with its tests). A mark a source cannot place comes back `{ failed }`.
+
+The Devices feature keeps what is the device's: which marks say nowhere they lie (a highlight with no boxes, ink tied to
+typed text), said to the person as before, and the map of what was written. A mark's fingerprint, what says it changed,
+is now of the mark as the device gives it, not of its drawing: each link's marks are written once more as changes the
+first time its document changes after this (the same places, at their versions), and never again.
+
+The run contract's 4.0 is not released, so this is part of `run.references` 1.0, not a minor of its own.
+
 ## Contracts
 
 - **Run 2.3** (step 1): `ReferencesService.library` and `marksOn`; additions.
@@ -269,4 +284,5 @@ references-zotero.
 - **Format 2.3** (step 4): `DocumentType.defaultNew`, `outline` (`DocumentOutline`) and `links`; `NodeViewHint.run.parseHeader`;
   `FormatEditor.languages` (`HighlightLanguage`, `HighlightStream`), `source` and `headerForm` (`HeaderFormContext`,
   `HeaderForm`); `HeaderSpec.fieldsOf`; `EditorContext.language` and `typing`. Additions; the kernel's `readableOf`.
-- Step 5 says its own as it is built.
+- **Run 4.0, `run.references` 1.0** (step 5): `PdfMarkWrite`, and `ShownGlyph`, `ShownGlyphPage` given; `writeAnnotations` takes
+  marks; `PdfAnnotationWrite` out.

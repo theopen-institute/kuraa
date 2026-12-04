@@ -1701,6 +1701,10 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
+    devDependencies:
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
 
   packages/render-pandoc:
     dependencies:

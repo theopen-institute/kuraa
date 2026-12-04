@@ -1,6 +1,8 @@
 // Reference sources (run.references, 0326): the libraries people cite from, by their own credential (decision 0177).
 // Its version is `RUN_KINDS.references`: what is added here is marked `@since run.references 1.n`.
+import type { ShownGlyphPage } from '@kuraa/kernel';
 import type { CredentialDeclaration } from './base.js';
+import type { DeviceHighlight, DeviceInk } from './devices.js';
 
 // ---------------------------------------------------------------------------
 // Reference libraries (decision 0177)
@@ -102,34 +104,29 @@ export interface PdfAnnotation {
   text?: string;
 }
 
+/** A page as the PDF draws it, and a glyph on it (the kernel's): what a source draws a device's mark on (PdfMarkWrite). */
+export type { ShownGlyph, ShownGlyphPage } from '@kuraa/kernel';
+
 /**
- * An annotation to write on a PDF kept at the source (0251): a mark made elsewhere (a tablet's), drawn as a PDF reader
- * draws one made in it. Places are in the file's own space: points, y upwards, as the page's box names them
- * (`ShownGlyphPage.box`). @since 2.1
+ * A mark made on a device (a tablet's), to write on a PDF kept at the source (0251) as an annotation there. The source
+ * draws it as its own PDF reader draws one made in it (0298, step 5): how a highlight's lines follow the glyphs, and
+ * where an annotation sorts on its page, are the reader's, so the mark is given as the device has it, with the page's
+ * glyphs. A mark that says nowhere it lies (a highlight with no boxes, ink with no place) is not given.
  */
-export interface PdfAnnotationWrite {
+export interface PdfMarkWrite {
   /**
-   * The mark it is made from, by an id that never changes (`urn:kuraa:remarkable:<document>:<mark>`): the source
-   * makes its own id from it, the same each time, so writing it twice from anywhere makes it once.
+   * The mark, by an id that never changes (`urn:kuraa:remarkable:<document>:<mark>`): the source makes its own id from
+   * it, the same each time, so writing it twice from anywhere makes it once.
    */
   from: string;
-  kind: 'highlight' | 'ink';
-  /** Its page, from 0, and the page's label as the file gives it (its number from 1 where it gives none). */
+  /** Its page, from 0. */
   page: number;
-  pageLabel: string;
-  /** Its colour (hex); left out of a change, the colour at the source is left as it is (changed there, it is theirs). */
-  colour?: string;
-  /** A highlight's: the PDF's text of it, and each line's box ([left, bottom, right, top]). */
-  text?: string;
-  rects?: [number, number, number, number][];
-  /** Ink's: each stroke's points ([x, y, x, y, …]), and its pen's width in points. */
-  paths?: number[][];
-  width?: number;
-  /**
-   * Where it is in its page's reading order: the glyphs before it on the page that are not spaces (a ligature one),
-   * and its top in points from the page's top.
-   */
-  order: { offset: number; top: number };
+  /** That page as the PDF draws it (the kernel's `ShownGlyphPage`: its box in the file's space, its label, its glyphs). */
+  glyphs: ShownGlyphPage;
+  /** The mark, in the device's terms (points from the page's top middle). */
+  mark: DeviceHighlight | DeviceInk;
+  /** On a change: its colour left as the source has it (changed there, it is theirs). */
+  keepColour?: boolean;
 }
 
 /** What became of an annotation written (ReferenceLibrary.writeAnnotations). @since 2.1 */
@@ -263,13 +260,14 @@ export interface ReferenceLibrary {
   /** The annotations on one of the source's files (its key), from the source (0251). Throws, in words. @since 2.1 */
   annotations?(file: string): Promise<PdfAnnotation[]>;
   /**
-   * Annotations written on one of the source's files (its key), in order, each made from a mark (0251). With no
+   * Annotations written on one of the source's files (its key), in order, each made from a mark (0251), drawn by the
+   * source (`PdfMarkWrite`: its marks given as the device has them, run.references 1.0, 0298 step 5). With no
    * `version`, made, where none made from the same mark is there (else `exists`); with one, changed only if still at
    * it (else `changed`, or `gone` where deleted there). A change writes where it lies, its kind and text, and its
    * colour where given; never its comment or tags, which are the source's. Throws, in words, where the source cannot
    * be reached or refuses them all (a credential that may not write). @since 2.1
    */
-  writeAnnotations?(file: string, writes: { annotation: PdfAnnotationWrite; version?: number }[]): Promise<PdfAnnotationWritten[]>;
+  writeAnnotations?(file: string, writes: { mark: PdfMarkWrite; version?: number }[]): Promise<PdfAnnotationWritten[]>;
   /** An annotation deleted at the source (its id), only if still at `version`: else `changed`, or `gone` where deleted already. @since 2.1 */
   deleteAnnotation?(id: string, version: number): Promise<'deleted' | 'changed' | 'gone'>;
   /**

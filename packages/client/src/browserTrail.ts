@@ -1,4 +1,4 @@
-// The browser's own Back and Forward (0391): through the places seen in this window, rather than out of Kuraa to the
+// The browser's own Back and Forward (0395): through the places seen in this window, rather than out of Kuraa to the
 // page before it. Each time the active pane comes to show something else (a file opened, a tab shown or closed, Back
 // in a tab, another workspace), the browser is given a step, its place kept in the step's state; Back and Forward
 // show that place again (layout.showPlace). The address does not change: what is open stays out of it, and out of

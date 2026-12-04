@@ -173,7 +173,7 @@ export function go(l: Layout, group: string, dir: -1 | 1, ok: (target: TabTarget
   return { ...withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? moved : x)) }), active: group };
 }
 
-/** Where something was seen (0391): in which pane, in which tab, what. */
+/** Where something was seen (0395): in which pane, in which tab, what. */
 export interface Place {
   group: string;
   tab: string;
@@ -181,7 +181,7 @@ export interface Place {
 }
 
 /**
- * The browser's Back or Forward to a place seen before (0391), shown again as near as the layout has it: in its own tab,
+ * The browser's Back or Forward to a place seen before (0395), shown again as near as the layout has it: in its own tab,
  * where it is still there, the way it went back or forward through that tab's history (so the tab's ‹ › agree), else in
  * place of what that tab shows; else in a tab showing it now; else in a tab of its own, in its pane if that is still
  * there, else in the active one.

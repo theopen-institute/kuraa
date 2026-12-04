@@ -879,7 +879,7 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   coreMenu,
   narrow: () => oneAtATime.value,
 });
-// The browser's own Back and Forward (0391): through the places seen in this window, not out of Kuraa (browserTrail.ts).
+// The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({
   layout,

@@ -85,7 +85,7 @@ describe('back and forward', () => {
   });
 });
 
-describe('a place seen before, by the browser’s Back and Forward (0391)', () => {
+describe('a place seen before, by the browser’s Back and Forward (0395)', () => {
   const placeIn = (l: Layout) => ({ group: l.active, tab: shown(l).id, target: { ...file(shownPath(l)!) } });
 
   it('in its own tab, through that tab’s history, several steps at once, so its own Back and Forward agree', () => {

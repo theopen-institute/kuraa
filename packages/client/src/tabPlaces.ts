@@ -143,7 +143,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
   /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
   let layoutOf: string | null = null;
-  /** The same, as the workspace: what the browser's Back and Forward (0391) keep a place in. */
+  /** The same, as the workspace: what the browser's Back and Forward (0395) keep a place in. */
   const panesOf = shallowRef<string | null>(null);
   watch(api, () => {
     const key = layoutKey();

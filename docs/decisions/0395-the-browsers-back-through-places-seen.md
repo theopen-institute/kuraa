@@ -1,4 +1,4 @@
-# 0391 · The browser's Back goes through the places seen
+# 0395 · The browser's Back goes through the places seen
 
 > Adds to [0192](0192-one-page-tabs-and-beside.md) (each tab keeps the way back, by ‹ ›, keys and a mouse's buttons):
 > there, a tab's own Back; here, the browser's, for the window.

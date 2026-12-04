@@ -1,4 +1,4 @@
-// The browser's own Back and Forward (docs/decisions/0391-the-browsers-back-through-places-seen.md): through the
+// The browser's own Back and Forward (docs/decisions/0395-the-browsers-back-through-places-seen.md): through the
 // places seen in this window, across tabs, the tabs' own ‹ › agreeing; out of Kuraa only past the first; a place
 // whose file is gone passed over.
 import { expect, test } from '@playwright/test';

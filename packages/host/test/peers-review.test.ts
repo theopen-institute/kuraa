@@ -538,14 +538,16 @@ describe('a device closed while it starts', () => {
     // Closed once it listens, as it goes on to join the local network (before that is done: it waits on a socket).
     let closed: Promise<void> | null = null;
     let tcp: unknown = null;
-    Object.defineProperty(node, 'tcp', {
+    const started = inner.startTcp();
+    // Its TCP and local network (transport.ts, 0360): made as it starts, given its port once it listens.
+    Object.defineProperty((node as unknown as { local: object }).local, 'tcp', {
       get: () => tcp,
       set: (v) => {
         tcp = v;
         if (v) queueMicrotask(() => void (closed = node.close()));
       },
     });
-    await inner.startTcp();
+    await started;
     await closed;
     expect(closed).not.toBeNull();
     expect(inner.lan).toBeNull();

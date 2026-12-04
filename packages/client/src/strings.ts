@@ -57,6 +57,9 @@ export const S = {
     deleteEllipsis: 'Delete…',
     create: 'Create',
     dismiss: 'Dismiss',
+    /** What a screen reader says before a note in passing (the toast's), and calls the corner they are in (F8 goes there). */
+    notification: 'Notification',
+    notifications: 'Notifications',
     details: 'Details',
     retry: 'Try again',
     back: 'Back',
@@ -136,6 +139,9 @@ export const S = {
     moveBeside: 'Move to the other side',
     /** Where one pane is seen at a time (0343): the tabs' ＋, a file's menu; the other pane shown. */
     newTab: 'Open in a new tab',
+    /** ＋ in a pane's tabs (0352): a new document in a new tab; held (or right-clicked), a document to open in one. */
+    newDocumentTab: 'New document in a new tab',
+    newDocumentTabTitle: 'New document in a new tab (hold, or right-click, to open a document in one)',
     otherPane: 'Show the other pane',
     /** The button at the right of the tabs (0192). */
     beside: 'Open beside: what this pane shows, again to its right',

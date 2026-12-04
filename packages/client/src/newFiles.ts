@@ -36,7 +36,7 @@ export interface NewFilesContext {
   fileActions: () => InstanceType<typeof FileActions> | null;
   /** The folder shown in the active pane's folder view, if one is. */
   shownFolder: () => string | undefined;
-  select: (p: string) => void;
+  select: (p: string, how?: { in: 'tab'; group?: string }) => void;
   refreshTree: () => Promise<void>;
   notice: Ref<Notice | null>;
   person: () => { name: string; email: string; color?: string };
@@ -62,9 +62,9 @@ export function useNewFiles(ctx: NewFilesContext) {
    */
   const drafts = ref(new Set<string>());
   /** A new document opened (0097), in place of what the active pane shows (0192), the way back kept. */
-  function openDraft(p: string) {
+  function openDraft(p: string, how?: { in: 'tab'; group?: string }) {
     drafts.value = new Set([...drafts.value, p]);
-    ctx.select(p);
+    ctx.select(p, how);
   }
   watch(ctx.files, (list) => {
     if (!drafts.value.size) return;

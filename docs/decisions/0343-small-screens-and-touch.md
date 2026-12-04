@@ -5,7 +5,7 @@ trial of it on their iPhone (2026-12-04). For every small screen and every touch
 focus on improvements that will cover all small screens and touch interfaces"*. What is iOS's own (its menus, its
 selection's bar) is for a component of its own later.
 
-**Status: built.**
+**Status: built.** The tabs' ＋ changed by [0352](0352-the-tabs-plus-a-new-document.md): a new document; held, a file chosen.
 
 ## A menu closed by a finger put down elsewhere
 

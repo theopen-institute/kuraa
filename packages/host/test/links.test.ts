@@ -46,6 +46,15 @@ describe('invite links', () => {
     expect(() => decodeLink(`kuraa-invite:${Buffer.from('a|b').toString('base64url')}`)).toThrow('damaged');
   });
 
+  it('keep a maker’s name that holds the fields’ separator, and still check (0361)', () => {
+    for (const name of ['Studio | Mac', '100% Ada’s', 'a %7C b', '|']) {
+      const link = { ...make(0), issuer: { ...make(0).issuer, name } };
+      const back = decodeLink(encodeLink(link));
+      expect(back).toEqual(link);
+      expect(checkLink(back, ok)).toBeNull();
+    }
+  });
+
   it('are good when signed by a member, unexpired, and neither revoked nor used', () => {
     expect(checkLink(make(0), ok)).toBeNull();
     expect(checkLink(make(Date.now() + 60_000), ok)).toBeNull();

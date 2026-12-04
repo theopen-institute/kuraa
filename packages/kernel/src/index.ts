@@ -12,7 +12,7 @@ export { charWidth, displayWidth } from './width.js';
 export { createdAt, createdStamp, folderName, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
-export { readable, readableOf, readableQuote } from './readable.js';
+export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from './readable.js';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
 export { commentMarks, drawingText, type PackageResult, type SentComment } from './shared.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
@@ -454,4 +454,4 @@ export function hashText(text: string): string {
 }
 export { ACKNOWLEDGMENT_GROUPS, acknowledgmentProblem, acknowledgmentsOf, type Acknowledgment, type AcknowledgmentGroup } from './acknowledgments.js';
 // What an identity's log and its vouches sign, as text: the host's and the browser's (0339).
-export { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from './signed.js';
+export { eventBody, eventHashText, identityIdText, nextDigestText, signedList, signedText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from './signed.js';

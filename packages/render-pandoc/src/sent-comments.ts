@@ -13,7 +13,7 @@
 // words, by whoever wrote them, after it. A comment on the whole document, or one whose passage is not in this
 // version (or is in a code block), is on the start of the text (not in a heading), saying so. A highlight with nothing
 // written is left out: a Word comment has words.
-import search from 'approx-string-match';
+import { findQuote } from '@kuraa/kernel';
 import type { SentComment } from '@kuraa/run-kit';
 
 type Node = { t: string; c?: unknown };
@@ -135,26 +135,9 @@ function findPassage(text: string, q: NonNullable<SentComment['quote']>): [numbe
   if (!exact) return null;
   const prefix = q.prefix ? plainText(q.prefix) : '';
   const suffix = q.suffix ? plainText(q.suffix) : '';
-  let best: { s: number; e: number; score: number } | null = null;
-  // Exactly: each occurrence, scored by how much of its prefix and suffix agree.
-  for (let s = text.indexOf(exact); s >= 0; s = text.indexOf(exact, s + 1)) {
-    const e = s + exact.length;
-    let score = 0;
-    const before = text.slice(Math.max(0, s - prefix.length), s);
-    const after = text.slice(e, e + suffix.length);
-    while (score < before.length && before[before.length - 1 - score] === prefix[prefix.length - 1 - score]) score++;
-    for (let k = 0; k < after.length && after[k] === suffix[k]; k++) score++;
-    if (!best || score > best.score) best = { s, e, score };
-  }
-  // Else approximately, where it is long enough to tell.
-  if (!best && exact.length >= 12) {
-    const m = search(text, exact, Math.floor(exact.length / 8));
-    if (m.length) {
-      const b = m.reduce((a, x) => (x.errors < a.errors ? x : a));
-      best = { s: b.start, e: b.end, score: 0 };
-    }
-  }
-  return best && best.e > best.s ? [best.s, best.e] : null;
+  // Exactly, the occurrence its prefix and suffix agree with best; else approximately (the kernel's findQuote).
+  const best = findQuote(text, exact, { prefix, suffix });
+  return best && best.end > best.start ? [best.start, best.end] : null;
 }
 
 /** A place marks go in: a gap in a list of inlines (before its index), or inside a Str (before a character of it). */

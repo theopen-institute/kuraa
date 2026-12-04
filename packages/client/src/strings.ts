@@ -1184,6 +1184,7 @@ export const S = {
       editing: 'Writing and editing',
       together: 'Working together, and keeping versions',
       documents: 'Documents, search and reading aloud',
+      fonts: 'Fonts',
       platform: 'Where Kuraa runs',
       programs: 'Programs Kuraa works with',
     },

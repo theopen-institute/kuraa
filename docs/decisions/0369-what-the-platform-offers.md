@@ -1,6 +1,6 @@
 # 0369 · What the platform offers, through one interface
 
-**Status: decided by the owner (2026-12-04, *Decided*, below); step 1 being built.**
+**Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*), step 5 next.**
 
 The owner (2026-12-04), the first of six threads on mobile: *"Design one interface through which Kuraa's features
 ask for what the platform offers. … Features would ask what is available rather than which device they are on. Each
@@ -373,3 +373,54 @@ platform contract 1.0).
 - **Tests**: `platform.test.ts` (the app's folder with the page's files; none without files); the specs that chose
   files by setting a hidden input's (`import`, `themes`, `languages`) now press the button and answer the picker
   (`tests/e2e/choose.ts`), as `image-files` already did.
+
+**Step 4, third part: the system's pop-up menus** (the platform contract 1.4, the feature contract 4.10).
+
+- **The contract**: `popupMenus` 1: `show({ at, items })`, the menu at a point of the page's (its pixels), each item
+  `{ id, label, disabled?, checked? }`, `null` a line; the id of the item chosen, or `null` where it was closed with
+  none. Given only where the device can say a menu was closed with none chosen.
+- **The feature contract 4.10** (main had taken 4.7 to 4.9 meanwhile, 0375, 0377, 0378): a client half's `popupMenus.draw(menu, ctx)`,
+  which draws a menu of the page's another way and says what was chosen, or answers `null` (not drawn: the page draws
+  it). The core asks the features in use in order and takes the first that draws it (`drawMenu`); one that throws is
+  said and passed over.
+- **The page's menus** (`ContextMenu.vue`: a file's and ＋'s, the sidebar's views, the core's own menu) go to the
+  drawer where one draws them, each item by its place, a group's line before it; what was chosen is done as the page's
+  own menu does it (focus given back first). Not a menu with icons on its rows (none since 0377 took the workspace menu's sync away), which only
+  the page draws; the page's own where the drawer fails.
+- **System pop-up menus** (`@kuraa/popup-menus`, **off by default**, as decided) `needs` `platform.popupMenus` and draws
+  every menu with the system's: nothing else of its own.
+- **The desktop app** reports `popupMenus` on a Mac and on Windows, whose menus return once closed (a Mac's
+  `NSMenu`, Windows' `TrackPopupMenu`), not on Linux, whose do not, so a menu closed with none chosen could not be
+  told. `popup_menu` (any page of the window's) builds the menu (`popup:<id>`, a check item where checked), shows it at
+  the point, scaled by the window's zoom, and answers once it closes: the item chosen (its event reaches the main
+  thread before the menu returns, so it is told first) or none. A second menu answers the first with none.
+- **Tests**: `platform.test.ts` (the menu handed over as words and a point; only an id taken as chosen),
+  `featureHost.test.ts` (the first drawer that draws it; one that fails passed over; none: the page's). The menus
+  themselves were not tried by hand: switching the component on in Settings › Components and right-clicking a file
+  in the desktop app tries them.
+
+**Step 4, fourth part: haptics** (the platform contract 1.5, the feature contract 4.11).
+
+- **The contract**: `haptics` 1: `impact(weight)` (`light`, `medium`, `heavy`), `selection()`, `notice(kind)`
+  (`success`, `warning`, `error`); said and forgotten, a tap the device could not give none.
+- **Moments, the feature contract 4.11**: `Moment` is `menu` (a menu opened), `dropped` (set down in its place by a
+  drag), `done` (something asked for, done) or `refused` (refused or failed). Anyone says one (`ctx.moment`); every
+  feature in use with `onMoment` is told, one that throws said and passed over. What is felt is a component's, as
+  decided: the core names moments, never taps.
+- **The core says its own**: `menu` when a long press opens a menu (`longPress.ts`; a right-click is felt already,
+  as a click); `refused` for a warning or an error said just after the person did something (the page's transient
+  activation, `navigator.userActivation`), so one said on its own (the connection lost) is not felt; `dropped` for a
+  row dropped in the file list, or files from the computer (the Files component, now 4.11). `done` is for components
+  to say; none says it yet.
+- **Haptics** (`@kuraa/haptics`, **on by default**: it is felt only where the device can, and changes nothing else;
+  the owner may turn it the other way) `needs` `platform.haptics`: a menu a firm tap (`medium`), a drop a light one,
+  done and refused a notice's (`success`, `error`).
+- **Where it is felt**: the iOS app's `UIImpactFeedbackGenerator`, `UISelectionFeedbackGenerator` and
+  `UINotificationFeedbackGenerator` (the phone's Taptic Engine, as System Haptics allows); the desktop app on a Mac,
+  the Force Touch trackpad's (`NSHapticFeedbackManager`: a generic tap, an alignment's, a level's change), felt only
+  under a finger on it; the page's own, `navigator.vibrate`, only where the primary pointer is a touch screen (a
+  computer's browser has `vibrate` with nothing to vibrate, and would pretend): Chromium on Android, not Safari, which
+  has none. Windows and Linux report none.
+- **Tests**: `platform.test.ts` (said, and a failure swallowed), `webPlatform.test.ts` (only on a touch screen with
+  vibration; each feel's pattern), `featureHost.test.ts` (every feature told, the core's moments and a feature's),
+  `feel.test.ts`. Not felt by hand: the iPhone's and the trackpad's taps wait for the owner's trying.

@@ -12,13 +12,19 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
-import type { PlatformServiceName, PlatformServiceRef, PlatformServices, SpeechService } from './platform.js';
+import type { PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, SpeechService } from './platform.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
 export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
-export type { FileBytes, FolderPurpose, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
+/**
+ * A moment a person may want to feel (0369, step 4: haptics): a menu opened (`menu`), something set down in its place
+ * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`). @since 4.11
+ */
+export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
+
+export type { FileBytes, FolderPurpose, HapticNotice, HapticsService, HapticWeight, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PopupMenu, PopupMenuItem, PopupMenuService, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
@@ -46,6 +52,17 @@ export interface ClientFeature {
    * the order components are listed, hidden while none draws anything. @since 4.7
    */
   underTitle?: UnderTitle[];
+  /**
+   * The page's menus drawn another way (0369, step 4: the System pop-up menus, by the system's own): the first feature
+   * in use that has this draws each menu the core opens at a point (a right-click's, a file's), and says which item
+   * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.10
+   */
+  popupMenus?: { draw(menu: PopupMenu, ctx: FeatureClientContext): Promise<string | null> | null };
+  /**
+   * Told of each moment a person may want to feel (0369, step 4: haptics), as the core and components say them
+   * (`ctx.moment`): what it does with it is its own (a tap, a sound). @since 4.11
+   */
+  onMoment?(moment: Moment, ctx: FeatureClientContext): void;
   /**
    * What it does, by name (0091): each command's label and keys said once, for
    * its menus (an item `{ command: id }`), the keys the core binds, and the
@@ -581,6 +598,12 @@ export interface FeatureClientContext {
    * opened, a pane beside, a component turned on. Returns how to stop. @since 4.6
    */
   onCommandListChange(fn: () => void): () => void;
+  /**
+   * Say a moment a person may want to feel (0369, step 4): something of its own put in place by a drag, done, refused.
+   * Every feature in use with `onMoment` is told (the Haptics component taps). The core says its own (a menu opening, a
+   * warning, a row dropped in the file list). @since 4.11
+   */
+  moment(moment: Moment): void;
   /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */
   openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   /**

@@ -2,7 +2,7 @@
 // added or taken off the list, one kept in a cloud service's folder moved out of it (0103), the open one renamed for
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
-import type { HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo } from './api.js';
+import type { HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -121,6 +121,23 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     notice.value = { kind: 'info', text: w.peers ? S.app.joined(w.name) : S.app.made(w.name) };
   }
 
+  /**
+   * A workspace you are in, on another computer of yours and not here (0376), copied here once you agree: from that
+   * computer (or another of yours that holds it), with no invite link; opened once it is here.
+   */
+  async function openYours(w: YourWorkspace) {
+    if (!(await askConfirm(S.workspaceSwitcher.openHereAsk(w.name, w.on), S.workspaceSwitcher.openHere))) return;
+    notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? '') };
+    try {
+      const added = await hubApi.value.openYours(w.id);
+      leaveWorkspace();
+      await ctx.loadHub(added.id);
+      notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name) };
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   async function removeWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
     if (!w || !(await askConfirm(S.app.removeWorkspace(w.name, w.path), S.app.stopUsing, true))) return;
@@ -196,5 +213,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, removeWorkspace, renameWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, removeWorkspace, renameWorkspace };
 }

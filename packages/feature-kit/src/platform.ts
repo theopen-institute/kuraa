@@ -16,9 +16,9 @@ import type { Json } from './index.js';
 export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
- * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`.
+ * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`.
  */
-export const PLATFORM_API_MINOR = 3;
+export const PLATFORM_API_MINOR = 5;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -173,6 +173,48 @@ export interface PickService {
   folder?(purpose: FolderPurpose): Promise<string | null>;
 }
 
+/** An item of a menu the system draws: what is said when it is chosen, its words, whether it can be now, a tick. @since 1.4 */
+export interface PopupMenuItem {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  checked?: boolean;
+}
+
+/** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. @since 1.4 */
+export interface PopupMenu {
+  at: { x: number; y: number };
+  items: (PopupMenuItem | null)[];
+}
+
+/**
+ * The system's own menus, for the page's (0369, step 4): a right-click's, a file's, drawn by the system as its other
+ * apps' are. Where the device has none (a browser, a phone for now), the page draws its own. @since 1.4
+ */
+export interface PopupMenuService {
+  /** Shown at its point; the id of the item chosen, null where it was closed with none. */
+  show(menu: PopupMenu): Promise<string | null>;
+}
+
+/** How heavy a tap is felt. @since 1.5 */
+export type HapticWeight = 'light' | 'medium' | 'heavy';
+/** What a notice's feel says: done, careful, or failed. @since 1.5 */
+export type HapticNotice = 'success' | 'warning' | 'error';
+
+/**
+ * The device's touch feedback (0369, step 4): a tap felt, as its other apps give one. A phone's feedback generators,
+ * a Mac's trackpad (felt only under a finger on it), a vibration where the browser has one on a touch screen; none on
+ * most computers. Said and forgotten: nothing comes back. @since 1.5
+ */
+export interface HapticsService {
+  /** Something met or set down (a drop, a menu opening). */
+  impact(weight: HapticWeight): void;
+  /** A choice moved to the next (a picker's value, a tab). */
+  selection(): void;
+  /** Something finished: done, a warning, failed. */
+  notice(kind: HapticNotice): void;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -182,6 +224,8 @@ export interface PlatformServices {
   open: OpenService;
   menuBar: MenuBarService;
   pick: PickService;
+  popupMenus: PopupMenuService;
+  haptics: HapticsService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -213,6 +257,8 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   open: { version: 1, sides: ['page'], anyPage: true, label: 'opening in other apps' },
   menuBar: { version: 1, sides: ['page'], anyPage: true, label: "the app's menu bar" },
   pick: { version: 1, sides: ['page'], anyPage: true, label: 'choosing files' },
+  popupMenus: { version: 1, sides: ['page'], anyPage: true, label: "the system's menus" },
+  haptics: { version: 1, sides: ['page'], anyPage: true, label: 'touch feedback' },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -308,6 +354,22 @@ const FROM_CALLS: {
   pick: (call) => ({
     folder: (purpose) => call('folder', String(purpose)).then((p) => (typeof p === 'string' && p ? p : null)),
   }),
+  popupMenus: (call) => ({
+    show: async (menu) => {
+      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}) } : null));
+      const chosen = await call('show', { at: { x: Number(menu.at.x), y: Number(menu.at.y) }, items });
+      return typeof chosen === 'string' ? chosen : null;
+    },
+  }),
+  // Said and forgotten: a tap the app could not give is none.
+  haptics: (call) => {
+    const say = (method: string, ...args: Json[]) => void call(method, ...args).catch(() => undefined);
+    return {
+      impact: (weight) => say('impact', String(weight)),
+      selection: () => say('selection'),
+      notice: (kind) => say('notice', String(kind)),
+    };
+  },
   menuBar: (call, listen) =>
     listen && {
       set: async (menus) => void (await call('set', menuBarJson(menus))),

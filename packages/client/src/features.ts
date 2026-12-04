@@ -5,7 +5,7 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type Moment, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
@@ -44,6 +44,8 @@ export interface FeatureApp {
   /** What can be done now, by name (0192), and being told when it may have changed (0369, step 4). */
   commandList(): PaletteCommand[];
   onCommandListChange(fn: () => void): () => void;
+  /** A moment a person may feel (0369, step 4), told to every feature in use. */
+  moment(m: Moment): void;
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files(): NavigationFile[];
   onFilesChange(fn: () => void): () => void;
@@ -319,6 +321,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     openFile: (path, at, o) => app.openFile(path, at, o),
     commandList: () => app.commandList(),
     onCommandListChange: (fn) => app.onCommandListChange(fn),
+    moment: (m) => app.moment(m),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
     onCredentialsChange: (fn) => {

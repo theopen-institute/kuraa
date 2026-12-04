@@ -5,7 +5,8 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { otherVersion, type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
-import { PLATFORM_KEY } from './webPlatform.js';
+import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
+import { LONG_PRESS_MENU } from './longPress.js';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -231,6 +232,17 @@ const fh = useFeatureHost({
     return id !== undefined ? (id ? registry.value.get(id) : undefined) : hostRegistry.value.resolve(p);
   },
 });
+// The page's menus drawn another way, where a feature in use draws them (0369, step 4: the System pop-up menus).
+provide(MENU_DRAWER, (menu) => fh.drawMenu(menu));
+// Moments a person may feel (0369, step 4: haptics), the core's own: a menu a long press opened (a right-click is felt
+// already); a warning or an error just after the person did something (the page's transient activation), so that one
+// said on its own (the connection lost) is not felt.
+const actedJustNow = () => (navigator as { userActivation?: { isActive: boolean } }).userActivation?.isActive === true;
+watch(error, (e) => void (e && actedJustNow() && fh.moment('refused')));
+watch(notice, (n) => void (n?.kind === 'warn' && actedJustNow() && fh.moment('refused')));
+const longPressMenu = () => fh.moment('menu');
+document.addEventListener(LONG_PRESS_MENU, longPressMenu);
+onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 watch(() => status.value?.runner, () => fh.codeChanged());
 // Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
 // it, with a workspace open or none; one written for a newer feature contract is not offered.
@@ -471,7 +483,7 @@ function leaveWorkspace() {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, removeWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, removeWorkspace, renameWorkspace } = useWorkspaceActions({
   hubApi,
   api,
   hub,
@@ -651,6 +663,7 @@ const { link, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   refreshTree: () => refreshTree(),
   switchWorkspace: (id) => switchWorkspace(id),
   addWorkspace: () => (addingWorkspace.value = true),
+  openYours: (w) => openYours(w),
   openSettings: (place) => openSettingsAt(place),
 });
 

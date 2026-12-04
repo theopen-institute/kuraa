@@ -320,6 +320,8 @@ function shown(at: Landing | null) {
 
 /** A drop, where it landed: onto a document (a component's), else placed in its folder or moved there. */
 function dropped(from: string, at: Landing) {
+  // Set down in its place: a moment a person may feel (0369, step 4: haptics).
+  ctx.moment('dropped');
   if (at.onto) {
     void dropOnto(from, at.onto);
     return;
@@ -382,6 +384,7 @@ onMounted(() => {
         // Taken now, while the drop goes on: whether each is a folder is known only meanwhile.
         const items = droppedItems(source.items);
         if (!items.length) return;
+        ctx.moment('dropped');
         if (folder) expand(folder);
         void droppedFiles(items).then((found) => {
           // Onto a whole folder (0149: a set), a dropped folder goes beside it, not into it, where nothing would show it.

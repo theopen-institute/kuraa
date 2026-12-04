@@ -29,6 +29,8 @@
     "@kuraa/links": "workspace:*",
     "@kuraa/menu-bar": "workspace:*",
     "@kuraa/onetext": "workspace:*",
+    "@kuraa/popup-menus": "workspace:*",
+    "@kuraa/haptics": "workspace:*",
     "@kuraa/outline": "workspace:*",
     "@kuraa/preview": "workspace:*",
     "@kuraa/publish": "workspace:*",

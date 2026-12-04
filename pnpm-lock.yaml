@@ -842,6 +842,9 @@ importers:
       '@kuraa/find':
         specifier: workspace:*
         version: link:../find
+      '@kuraa/haptics':
+        specifier: workspace:*
+        version: link:../haptics
       '@kuraa/history':
         specifier: workspace:*
         version: link:../history
@@ -872,6 +875,9 @@ importers:
       '@kuraa/outline':
         specifier: workspace:*
         version: link:../outline
+      '@kuraa/popup-menus':
+        specifier: workspace:*
+        version: link:../popup-menus
       '@kuraa/preview':
         specifier: workspace:*
         version: link:../preview
@@ -1159,6 +1165,12 @@ importers:
         version: link:../office
 
   packages/git-native: {}
+
+  packages/haptics:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/history:
     dependencies:
@@ -1654,6 +1666,12 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+
+  packages/popup-menus:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/preview:
     dependencies:

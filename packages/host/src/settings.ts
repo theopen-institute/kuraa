@@ -45,6 +45,16 @@ export interface Settings {
   allowInstalls: boolean;
   /** Render Markdown where code runs (Podman) rather than with the built-in pandoc (--render-where-code-runs: 0107). */
   renderWhereCodeRuns: boolean;
+  /**
+   * Whom this computer runs code for besides you (0368, --run-for): no one (the default), your other devices, or
+   * everyone in the workspace. Sandboxed only.
+   */
+  runFor: 'nobody' | 'own' | 'members';
+  /**
+   * Whom this computer renders for without running code (0368, --render-for): your other devices (the default),
+   * everyone in the workspace, or no one.
+   */
+  renderFor: 'nobody' | 'own' | 'members';
   /** Where package versions and tools are kept (--data-dir); null for the app's data folder. */
   dataDir: string | null;
   /** Seconds of quiet before edits are written to the file (--flush-ms); null for the default. */
@@ -98,7 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bootstrap: [],
   relays: [],
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
-  allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, dataDir: null,
+  allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
 };
 
@@ -160,6 +170,8 @@ function settingsSchema(strict: boolean) {
     allowNetwork: flag(DEFAULT_SETTINGS.allowNetwork),
     allowInstalls: flag(DEFAULT_SETTINGS.allowInstalls),
     renderWhereCodeRuns: flag(DEFAULT_SETTINGS.renderWhereCodeRuns),
+    runFor: field(z.enum(['nobody', 'own', 'members']), DEFAULT_SETTINGS.runFor).optional().transform((v) => v ?? DEFAULT_SETTINGS.runFor),
+    renderFor: field(z.enum(['nobody', 'own', 'members']), DEFAULT_SETTINGS.renderFor).optional().transform((v) => v ?? DEFAULT_SETTINGS.renderFor),
     dataDir: field(text.pipe(whole('The folder for packages and tools').nullable()), null),
     // No `formats` nor `features` (0201): every format and feature a host has is available, each workspace turning
     // features on for itself. A file from before that names them is read without them.
@@ -316,6 +328,8 @@ export function fromSettings(
       environment,
       allowInstalls: s.allowInstalls,
       renderWhereCodeRuns: s.renderWhereCodeRuns,
+      runFor: s.runFor,
+      renderFor: s.renderFor,
       allowWorkspaceWrite: s.allowWrite,
       allowNetwork: s.allowNetwork,
       dataDir: s.dataDir ?? r.dataDir,

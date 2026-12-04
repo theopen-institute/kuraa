@@ -74,6 +74,14 @@ export interface ServerOptions {
   updates?: 'off' | 'on';
   /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
   web?: WebSideOptions;
+  /**
+   * Running code for the members' devices (0221 step 9, 0368): the engines turned on (`r`), where code runs (`podman`;
+   * the only one loaded if none), whom for (`members` by default once on), and the longest a run may take, in minutes.
+   * None: no code runs here, as before.
+   */
+  runCode?: { engines: string[]; environment?: string; for?: 'own' | 'members'; maxRunMinutes?: number; podman?: string };
+  /** Renders made for the members' devices that run no code (0368, step 4): none unless `members`, as a server has no person. */
+  renderFor?: 'members';
 }
 
 /** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
@@ -204,9 +212,25 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     host: o.host ?? '127.0.0.1',
     port: o.port ?? SERVER_PORT,
     token: o.token,
-    // Formats and features to read with; no code run on a server yet (0099: running code for a device that cannot is to come).
+    // Formats and features to read with; code run for the members' devices only where its operator turned it on (0368).
     // No backup either: syncs are a person's, with their credentials (0059, 0115); a server has no person.
-    hosts: { features: standardFeatures, languages: standardLanguages, run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+    hosts: {
+      features: standardFeatures,
+      languages: standardLanguages,
+      run: {
+        engines: o.runCode?.engines ?? [],
+        components: standardRunComponents.map((c) => ({ ...c, syncs: [] })),
+        renderFor: o.renderFor ?? 'nobody',
+        // Code run for the members' devices where its operator turned it on (0368): sandboxed only (a server never takes
+        // --allow-unsandboxed), for the members (a server has no person, so "its own" devices are none).
+        ...(o.runCode ? {
+          ...(o.runCode.environment ? { environment: o.runCode.environment } : {}),
+          runFor: o.runCode.for ?? 'members',
+          ...(o.runCode.maxRunMinutes !== undefined ? { maxRunMs: o.runCode.maxRunMinutes * 60_000 } : {}),
+          ...(o.runCode.podman ? { options: { podman: { podman: o.runCode.podman } } } : {}),
+        } : {}),
+      },
+    },
     peers,
     log: o.log,
     });

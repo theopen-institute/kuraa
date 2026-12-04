@@ -3,11 +3,12 @@
 // host's own tests ask of it under Node, these ask of it under Bare, where a difference of the runtime's would show.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { Transform } from 'prosemirror-transform';
@@ -15,6 +16,7 @@ import { libgit } from '@kuraa/git-native';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa/host';
+import { kokoroDir, languagesDir } from '../../voice-kokoro/src/download.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BUNDLE = join(HERE, '..', 'dist', 'host.bundle');
@@ -136,6 +138,54 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(git(h.dir, 'status', '--porcelain')).toBe('');
     git(h.dir, 'fsck', '--strict');
   });
+
+  it('loads a component’s host half from its folder, given the host’s own contracts and ProseMirror by Bare’s loader (0364)', async () => {
+    // The example feature, built as a third party builds it (the contracts and ProseMirror left out), with nothing
+    // installed beside it: what it imports by name it can have only from the host (host-halves.ts).
+    const work = temp('kuraa-bare-component-');
+    const entry = join(work, 'host.ts');
+    writeFileSync(entry, `import { markLengthsFeature, marksFeature } from ${JSON.stringify(join(HERE, '../../feature-example/src/index.ts'))};\nexport default [marksFeature, markLengthsFeature];\n`);
+    const pkg = join(work, 'pkg');
+    await build({ entryPoints: { host: entry }, outdir: join(pkg, 'dist'), bundle: true, format: 'esm', platform: 'neutral', external: ['@kuraa/*', 'prosemirror-*'], logLevel: 'silent' });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', contracts: { feature: '4.0' } } }));
+    const h = await startBare({ KURAA_COMPONENTS: pkg });
+    const features = ((await (await api(h, '/api/features')).json()) as { features: { id: string }[] }).features.map((f) => f.id);
+    expect(features).toEqual(expect.arrayContaining(['marks', 'mark-lengths']));
+    const by = { name: 'T', email: 't@example.org', color: '#000' };
+    expect((await api(h, '/api/features/marks', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
+    const all = await api(h, '/api/features/marks/all');
+    expect(all.status).toBe(200);
+    expect(await all.json()).toEqual([]);
+  });
+
+  it('starts programs on a computer as Node does: run, waited for, talked to, missing, and ended with their group (0366)', () => {
+    // The same probe under each runtime: what Node's child_process does, Bare's filled one does.
+    const probe = (cmd: string, args: string[]) => {
+      const out = execFileSync(cmd, args, { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_NODE: process.execPath } });
+      return JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, unknown>;
+    };
+    const underNode = probe(process.execPath, [join(HERE, '../src/programs-probe.ts')]);
+    const underBare = probe(BARE, [join(HERE, '../dist/programs-probe.bundle'), `KURAA_PROBE_NODE=${process.execPath}`]);
+    expect(underNode).toMatchObject({ ran: { stdout: 'out', stderr: 'err' }, failed: { code: 3 }, missing: { code: 'ENOENT' }, timedOut: { killed: true }, sync: 'said', alive: 'there' });
+    expect(underBare).toEqual(underNode);
+  });
+
+  // Where Kokoro's model is on this computer (as kokoro.test.ts asks it); in French too where its other languages are.
+  it.runIf(kokoroDir())('says a passage with Kokoro as Node does, ONNX Runtime loaded and espeak run under Bare (0367)', () => {
+    const languages = languagesDir();
+    const env = { ...process.env, ...(languages ? { KURAA_KOKORO_LANGUAGES: languages } : {}) };
+    const probe = (cmd: string, file: string) => {
+      const out = execFileSync(cmd, [join(HERE, '../dist', file)], { encoding: 'utf8', timeout: 120_000 * SLOW, env });
+      const saw = JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, { words: string[]; seconds: number; ms?: number }>;
+      for (const said of Object.values(saw)) delete said.ms;
+      return saw;
+    };
+    const underNode = probe(process.execPath, 'kokoro-probe.cjs');
+    const underBare = probe(BARE, 'kokoro-probe.bundle');
+    expect(underNode.english!.words).toEqual(['Dr.', 'Okafor', 'wound', 'the', 'clock', 'at', '3', '30', 'We', 'had', 'to', 'wind', 'the', 'rope']);
+    if (languages) expect(underNode.french!.words).toEqual(['Les', 'archives', 'enfin', 'ouvertes', 'étaient', 'là']);
+    expect(underBare).toEqual(underNode);
+  }, 300_000);
 
   it('takes live editing over its WebSocket, writes the file and commits it', async () => {
     const h = await startBare({});

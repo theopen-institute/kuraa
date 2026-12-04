@@ -9,7 +9,9 @@
   "types": "./src/index.ts",
   "dependencies": {
     "any-ascii": "0.3.3",
+    "approx-string-match": "2.0.3",
     "date-fns": "^4.4.0",
+    "get-east-asian-width": "1.7.0",
     "prosemirror-model": "^1.25.13"
   }
 }

@@ -19,6 +19,7 @@
     "bare-node-runtime": "1.5.6",
     "bare-pack": "3.3.0",
     "bare-runtime": "1.39.0",
+    "brotli-dec-wasm": "2.3.2",
     "hypercore-crypto": "^3.7.0",
     "sodium-native": "5.2.1",
     "udx-native": "1.22.1"

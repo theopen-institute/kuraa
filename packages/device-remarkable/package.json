@@ -18,7 +18,6 @@
     "@kuraa/kernel": "workspace:*",
     "@kuraa/run-kit": "workspace:*",
     "@pdf-lib/fontkit": "1.1.1",
-    "approx-string-match": "2.0.3",
     "pdf-lib": "1.17.1",
     "rmapi-js": "15.0.0"
   },

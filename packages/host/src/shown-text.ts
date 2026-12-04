@@ -11,6 +11,7 @@ import { hashing } from './crypto.js';
 import { constants } from 'node:fs';
 import { mkdir, open, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
+import { serialQueue } from './serial.js';
 import { join } from 'node:path';
 import type { ShownText, ShownType } from '@kuraa/kernel';
 
@@ -45,7 +46,8 @@ export class ShownTexts {
   private readonly slow = new Set<string>();
   /** Reading now, or waiting its turn: by content. */
   private readonly reading = new Map<string, Promise<ShownText | null>>();
-  private turn: Promise<unknown> = Promise.resolve();
+  /** One file read at a time. */
+  private readonly inTurn = serialQueue();
   private written = 0;
   /** How many files have been read by their format (not taken from what was kept): for tests. */
   reads = 0;
@@ -93,13 +95,6 @@ export class ShownTexts {
       void pending.finally(() => this.reading.delete(key)).catch(() => undefined);
     }
     return pending;
-  }
-
-  /** One file read at a time. */
-  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.turn.then(fn, fn);
-    this.turn = run.catch(() => undefined);
-    return run;
   }
 
   private async readNow(key: string, path: string, bytes: Uint8Array, read: (b: Uint8Array, signal: AbortSignal) => Promise<ShownText>): Promise<ShownText | null> {

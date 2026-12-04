@@ -17,10 +17,11 @@
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { builtinModules } from 'node:module';
+import { builtinModules, createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { argv, execPath, stdout } from 'node:process';
+import { arch, argv, execPath, platform, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { binDir, bindingPlugin } from '../voice-kokoro/build/onnxruntime.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');
@@ -31,22 +32,31 @@ const FILLS = join(HERE, 'src/fills.ts');
 const IOS_HOSTS = ['ios-arm64', 'ios-arm64-simulator'];
 const say = (m) => stdout.write(`build (host under Bare): ${m}\n`);
 
+// For the iOS app: what iOS's V8 cannot run (WebAssembly) left out.
+const FOR_IOS = argv.includes('--ios');
 // Node's modules, by either name, for which fills.ts has something Bare's lack, and what (null: not here at all).
 const FILLED = {
-  zlib: { crc32: 'f.crc32', createBrotliDecompress: "f.notUnderBare('zlib.createBrotliDecompress')" },
+  // Brotli (src/brotli.ts, 0365): a WebAssembly decoder, its bytes in the bundle; not for iOS, whose V8 runs none.
+  zlib: { crc32: 'f.crc32', createBrotliDecompress: FOR_IOS ? "f.notUnderBare('zlib.createBrotliDecompress')" : '__brotli(__brotliWasm)' },
   // (A random integer and HKDF, the host makes itself: its one crypto interface, 0321.)
   crypto: { createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
-  // (Starting a program: the host's own module says none starts under Bare, 0321.)
   module: { register: "f.notUnderBare('module.register')" },
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
 };
+// Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
+// (c: src/child-process.ts): starting programs on a computer (0366), and promisify keeping execFile's promised form.
+const REPLACED = {
+  child_process: { spawn: 'c.spawnLikeNode(m.spawn)', execFile: 'c.execFileLikeNode(spawn)', execFileSync: 'c.execFileSyncLikeNode(m.spawnSync)' },
+  util: { promisify: 'c.promisifyLikeNode(m.promisify)' },
+};
+const CHILD_PROCESS = join(HERE, 'src/child-process.ts');
 // Node's modules a dependency may ask for by its own require (createRequire, below), where Bare's map has them.
 const BUILTINS = ['assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'fs/promises', 'http', 'https', 'module', 'net', 'os', 'path', 'process', 'querystring', 'stream', 'stream/promises', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'worker_threads', 'zlib']
   .filter((n) => n in JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8')));
 const fills = {
   name: 'bare-fills',
   setup(b) {
-    const names = Object.keys(FILLED).join('|');
+    const names = [...new Set([...Object.keys(FILLED), ...Object.keys(REPLACED)])].join('|');
     // Node's module as Bare has it, filled where Bare's lacks: for everything but the fills, and the filled module itself.
     b.onResolve({ filter: new RegExp(`^(node:)?(${names}|fs/promises)$`) }, (args) =>
       args.namespace === 'bare-fills' || args.importer === FILLS ? { path: args.path, external: true } : { path: args.path.replace(/^node:/, ''), namespace: 'bare-fills' });
@@ -63,7 +73,47 @@ const fills = {
         lines.push('const own = (s) => { const b = builtins[String(s).replace(/^node:/, \'\')]; return b ? b() : require(s); };');
         lines.push('export const createRequire = () => Object.assign(own, { addon: require.addon, resolve: require.resolve });');
       }
+      if (args.path === 'zlib' && !FOR_IOS) {
+        lines.push(`import { brotliDecompressor as __brotli } from ${JSON.stringify(join(HERE, 'src/brotli.ts'))};`);
+        lines.push("import __brotliWasm from 'kuraa:brotli-wasm';");
+      }
       for (const [name, fill] of Object.entries(FILLED[args.path] ?? {})) lines.push(`export const ${name} = m.${name} ?? ${fill};`);
+      if (REPLACED[args.path]) lines.push(`import * as c from ${JSON.stringify(CHILD_PROCESS)};`);
+      for (const [name, made] of Object.entries(REPLACED[args.path] ?? {})) lines.push(`export const ${name} = ${made};`);
+      return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
+    });
+  },
+};
+
+// What a component's host half is given by name under Bare (src/host-halves.ts, 0364): the host's own copy of each
+// shared module (packages/host/src/shared-modules.json), resolved as the host resolves it (from the host, else through
+// the feature contract, as host-shared.ts does), so that it is the one module the host itself uses; and Node's modules,
+// by both names, as Bare has them (filled as for the host). Each got when first asked for.
+const SHARED = JSON.parse(readFileSync(join(ROOT, 'packages/host/src/shared-modules.json'), 'utf8')).modules;
+const halves = {
+  name: 'host-halves-table',
+  setup(b) {
+    b.onResolve({ filter: /^kuraa:host-halves-table$/ }, () => ({ path: 'table', namespace: 'host-halves' }));
+    // The Brotli decoder's WebAssembly (src/brotli.ts), its bytes.
+    b.onResolve({ filter: /^kuraa:brotli-wasm$/ }, () => ({ path: createRequire(join(HERE, 'package.json')).resolve('brotli-dec-wasm/web/bg.wasm'), namespace: 'brotli-wasm' }));
+    b.onLoad({ filter: /.*/, namespace: 'brotli-wasm' }, (args) => ({ contents: readFileSync(args.path), loader: 'binary' }));
+    b.onLoad({ filter: /.*/, namespace: 'host-halves' }, async () => {
+      const entries = [];
+      for (const name of SHARED) {
+        let found = null;
+        for (const from of ['packages/host/src', 'packages/feature-kit/src']) {
+          const r = await b.resolve(name, { resolveDir: join(ROOT, from), kind: 'import-statement' });
+          if (!r.errors.length) {
+            found = r.path;
+            break;
+          }
+        }
+        if (!found) throw new Error(`host-halves-table: ${name}, a shared module, is not found from the host or the feature contract`);
+        entries.push([name, `require(${JSON.stringify(found)})`]);
+      }
+      for (const n of BUILTINS) for (const name of [n, `node:${n}`]) entries.push([name, `require(${JSON.stringify(`node:${n}`)})`]);
+      const lines = ['export const builtins = {};'];
+      for (const [name, get] of entries) lines.push(`Object.defineProperty(builtins, ${JSON.stringify(name)}, { enumerable: true, get: () => ${get} });`);
       return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
     });
   },
@@ -78,8 +128,8 @@ writeFileSync(join(OUT, 'imports.json'), `${JSON.stringify(imports, null, 2)}\n`
 // Optional dependencies of ws, tried and done without where they are not there.
 const deferred = ['bufferutil', 'utf-8-validate'];
 
-/** One of the entries: `source` bundled as `name`.cjs, with its entry (`start`: what runs before it). */
-async function bundle(name, source, start) {
+/** One of the entries: `source` bundled as `name`.cjs, with its entry (`start`: what runs before it); `more` plugins. */
+async function bundle(name, source, start, more = []) {
   say(`bundling ${name}`);
   await build({
     entryPoints: [source],
@@ -92,7 +142,7 @@ async function bundle(name, source, start) {
     // import.meta, as CommonJS has it.
     define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
-    plugins: [fills],
+    plugins: [fills, halves, ...more],
     logLevel: 'warning',
   });
   writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));
@@ -151,25 +201,59 @@ function addonsOf(file) {
   return names;
 }
 
+// Node's globals (bare-node-runtime/global). With --lazy-globals (measured by profile.ts, not shipped): those the host
+// may not use at its start, fetch, web crypto, MessageChannel and WebSocket, loaded when first asked for.
+const GLOBALS = argv.includes('--lazy-globals')
+  ? [
+      "require('bare-abort-controller/global'); require('bare-encoding/global'); require('bare-events/global'); require('bare-performance/global'); require('bare-process/global'); require('bare-stream/global')",
+      'const __lazy = (names, load) => { for (const n of names) Object.defineProperty(globalThis, n, { configurable: true, get() { const m = load(); for (const k of names) Object.defineProperty(globalThis, k, { value: m[k], writable: true, configurable: true }); return globalThis[n] }, set(v) { Object.defineProperty(globalThis, n, { value: v, writable: true, configurable: true }) } }) }',
+      "__lazy(['fetch', 'Request', 'Response', 'Headers'], () => { const f = require('bare-fetch'); return { fetch: f, Request: f.Request, Response: f.Response, Headers: f.Headers } })",
+      "__lazy(['crypto', 'Crypto', 'CryptoKey', 'SubtleCrypto'], () => { const c = require('bare-crypto/web'); return { crypto: c, Crypto: c.Crypto, CryptoKey: c.CryptoKey, SubtleCrypto: c.SubtleCrypto } })",
+      "__lazy(['MessageChannel', 'MessagePort', 'BroadcastChannel'], () => require('bare-worker'))",
+      "__lazy(['WebSocket'], () => ({ WebSocket: require('bare-ws').Socket }))",
+      "process.versions.node = '26.13.0'",
+    ]
+  : ["require('bare-node-runtime/global')"];
+
 // Each entry: Node's globals, the settings an app gives as NAME=value arguments, libgit2's thread beside it (where none
 // is named), then the host.
 const start = [
   "// Bare's entry (build.mjs): Node's globals, the settings an app gives as NAME=value arguments, then the host.",
-  "require('bare-node-runtime/global')",
+  ...GLOBALS,
   'for (const a of Bare.argv) {',
   '  const m = /^([A-Z][A-Z0-9_]*)=([\\s\\S]*)$/.exec(a)',
   '  if (m) process.env[m[1]] = m[2]',
   '}',
   "if (!process.env.KURAA_GIT_WORKER && Bare.argv[1]) process.env.KURAA_GIT_WORKER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'git-worker.bundle')",
+  // espeak's runner (src/espeak-runner.ts, 0367), beside it.
+  "if (!process.env.KURAA_ESPEAK_RUNNER && Bare.argv[1]) process.env.KURAA_ESPEAK_RUNNER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'espeak.bundle')",
 ];
 await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
+// What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.
+if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/programs-probe.ts'), start);
+// espeak's process under Bare (src/espeak-runner.ts, 0367), and Kokoro saying a passage (src/kokoro-probe.ts), for
+// bare.test.ts: ONNX Runtime's binding from onnxruntime-node's own folder for this computer, as the app's bundle loads it
+// from where it was fetched (its bindingPlugin). On a computer: a phone starts no program, and speaks with its own.
+if (!argv.includes('--ios')) {
+  await bundle('espeak', join(HERE, 'src/espeak-runner.ts'), GLOBALS);
+  await bundle('kokoro-probe', join(HERE, 'src/kokoro-probe.ts'), start, [bindingPlugin(JSON.stringify(binDir(`${platform}-${arch}`)))]);
+}
 // libgit2's thread (repositoryThreaded.ts, 0266): Node's globals, then the worker.
 await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
   "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
-  "require('bare-node-runtime/global')",
+  ...GLOBALS,
 ]);
-if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker']) pack(name, OUT);
+// With --measure, what profile.ts runs under each runtime: bench.ts by itself, the parts timed alone (micro.ts) and its
+// worker, and main.ts with its start profiled.
+const measured = argv.includes('--measure') ? ['bench', 'micro', 'micro-worker', 'start'] : [];
+if (measured.length) {
+  await bundle('bench', join(HERE, 'src/bench-main.ts'), start);
+  await bundle('micro', join(HERE, 'src/micro.ts'), start);
+  await bundle('start', join(HERE, 'src/start-main.ts'), start);
+  await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
+}
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
 else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry

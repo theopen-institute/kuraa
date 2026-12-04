@@ -253,6 +253,31 @@ describe('devices of one workspace', () => {
     expect((await a.host.peers!.status()).devices.every((d) => d.release === null)).toBe(true);
   });
 
+  it('say what each offers to do, said again when it changes and remembered while it is away (0368)', async () => {
+    const { a, b } = await pair();
+    const bKey = b.host.peers!.node.myKey;
+    const runsR = { work: 'run' as const, engines: [{ id: 'r', label: 'R', handles: ['r'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'nobody' as const };
+    b.host.peers!.node.sayOffers([runsR]);
+    const offersOfB = async () => (await a.host.peers!.status()).devices.find((d) => d.key === bKey)?.offers;
+    await until(async () => (await offersOfB())?.some((o) => o.work === 'run') ?? false, 15_000, 'b’s offer to run R heard');
+    // Who could run R, where this device cannot: b, online, named.
+    const could = await a.host.peers!.offering((o) => o.some((x) => x.work === 'run' && x.engines.some((e) => e.handles.includes('r'))));
+    expect(could.map((d) => [d.key, d.online])).toEqual([[bKey, true]]);
+    expect(await a.host.whoRuns(['r'])).toMatch(/can run R, and is online\.$/);
+    // Withdrawn (Podman stopped): said again, and heard.
+    b.host.peers!.node.sayOffers([]);
+    await until(async () => (await offersOfB())?.length === 0, 15_000, 'b’s offer withdrawn');
+    expect(await a.host.whoRuns(['r'])).toBeNull();
+    // Offered again, then b goes away: what it last said is remembered, with when.
+    b.host.peers!.node.sayOffers([runsR]);
+    await until(async () => (await offersOfB())?.length === 1, 15_000, 'b’s offer heard again');
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    await until(async () => !(await a.host.peers!.status()).devices.find((d) => d.key === bKey)?.online, 15_000, 'b offline');
+    expect(await offersOfB()).toEqual([runsR]);
+    expect(await a.host.whoRuns(['r'])).toMatch(/can run R; it was last online a moment ago\.$/);
+  });
+
   it('pair by invite link, and bring each other’s commits in', async () => {
     const { a, b, dirA, dirB } = await pair();
     // The joined copy has the workspace, and each knows the other as a remote.
@@ -555,6 +580,77 @@ describe('run outputs between devices (0058)', () => {
     expect((await api(a, '/api/runs/clear', { method: 'POST', body: JSON.stringify({ path: 'notes.md', chunk: told('done')!.run.chunk }) })).status).toBe(200);
     await until(() => bo.messages.some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
     expect((await runsOn(b)).some((r) => r.id === id)).toBe(false);
+  });
+
+  it('render a document on a device that renders for the members, from one that renders nothing, kept there as its own (0368)', async () => {
+    const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
+    const { a, b } = await pair({ run: { engines: ['paper'], environment: 'fake', components: [PAPER, ENVS], runFor: 'members' } }, { run: { engines: [], components: [] } });
+    const adaKey = (await a.host.peers!.status()).device.key;
+    await until(async () => (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to render heard');
+    // Bo's device renders nothing itself: the formats Ada's would make for it are offered.
+    const info = (await (await api(b, '/api/renders?path=notes.md')).json()) as { formats: string[]; unavailable: string | null };
+    expect(info.formats).toEqual(expect.arrayContaining(['html', 'docx']));
+    expect(info.unavailable).toBeNull();
+    const asked = await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO }) });
+    expect(asked.status).toBe(202);
+    type State = { state: string; message: string; output: { size: number } | null };
+    const state = async () => ((await (await api(b, '/api/renders?path=notes.md')).json()) as { renders: (State & { format: string })[] }).renders.find((r) => r.format === 'html');
+    await until(async () => (await state())?.state !== 'rendering', 20_000, 'the render done');
+    const done = (await state())!;
+    expect(done).toMatchObject({ state: 'done', message: expect.stringContaining('Rendered on') });
+    // Kept on Bo's device as if made there.
+    const file = await api(b, '/api/renders/file?path=notes.md&format=html');
+    expect(file.status).toBe(200);
+    expect(await file.text()).toContain('The tide was out.');
+  });
+
+  it('keep a chunk run waiting for a device that runs code for this one while it is away, and send it once it is back (0368)', async () => {
+    const RUNS = { run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' as const }, features: SHARING };
+    const { a, b, dirA, dirB } = await pair(RUNS, { features: SHARING });
+    const adaKey = (await a.host.peers!.status()).device.key;
+    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
+    // Ada's device goes away.
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    await until(async () => !(await b.host.peers!.status()).devices.find((d) => d.key === adaKey)?.online, 15_000, 'Ada’s device offline');
+    // Bo runs a chunk: it waits on his device, shown as waiting for Ada's.
+    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\nshrimps\n\`\`\`\n`);
+    await connect(b, BO);
+    const res = await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'shrimps', chunk: { label: 'count', index: 0, codeHash: hashText('shrimps') }, by: BO }) });
+    expect(res.status).toBe(202);
+    const waiting = (await res.json()) as RunRecord;
+    expect(waiting).toMatchObject({ state: 'queued', waiting: true, device: expect.any(String), by: { name: 'Bo' } });
+    const pending = async () => ((await (await api(b, '/api/runs?path=notes.md')).json()) as { pending: RunRecord[] }).pending;
+    expect((await pending()).map((r) => r.id)).toContain(waiting.id);
+    // Ada's device back: the run is sent, run there under the same id, and shown on Bo's as done.
+    await start(dirA, RUNS);
+    await until(async () => (await runsOn(b)).some((r) => r.id === waiting.id && r.state === 'done'), 40_000, 'the run that waited done');
+    expect((await runsOn(b)).find((r) => r.id === waiting.id)!.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo shrimps') });
+    expect((await pending()).some((r) => r.id === waiting.id && r.waiting)).toBe(false);
+  });
+
+  it('run a chunk on a device that runs code for the members, from one that runs none, only as the document has it (0368)', async () => {
+    const { a, b, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING }, { features: SHARING });
+    const adaKey = (await a.host.peers!.status()).device.key;
+    // Bo's device hears that Ada's would run echo for it.
+    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
+    const ask = (code: string) => api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code, chunk: { label: 'count', index: 0, codeHash: hashText(code) }, by: BO }) });
+    // Code the document does not have: not run there, saying why.
+    const refused = await ask('rm -rf ~');
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toMatch(/does not have that code/);
+    // The chunk written on Bo's device, the document open there (a run is asked from an open document, whose edits are
+    // committed before it is asked): asked, run on Ada's, and shown on Bo's as Ada's device's run, by Bo.
+    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\ncrabs\n\`\`\`\n`);
+    await connect(b, BO);
+    const res = await ask('crabs');
+    expect(res.status).toBe(202);
+    const record = (await res.json()) as RunRecord;
+    expect(record).toMatchObject({ device: expect.any(String), by: { name: 'Bo' }, chunk: { label: 'count' } });
+    await until(async () => (await runsOn(b)).some((r) => r.id === record.id && r.state === 'done'), 20_000, 'the run done, on Bo’s device');
+    const shown = (await runsOn(b)).find((r) => r.id === record.id)!;
+    expect(shown.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo crabs') });
+    expect(shown.device).toBeTruthy();
   });
 });
 
@@ -1502,6 +1598,36 @@ describe('finding each other, and what it costs (0050)', () => {
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.online) && (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'both online');
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# From Ada\n' }) });
     await until(() => { try { return readFileSync(join(dirB, 'from-ada.md'), 'utf8') === '# From Ada\n'; } catch { return false; } }, 15_000, 'Ada’s file on Bo’s device');
+  });
+
+  it('let go of the local network and the TCP listener in the background, and find each other there again once back (0360)', async () => {
+    const dirA = repo();
+    const a = await start(dirA, { bootstrap: nowhere });
+    const invitation = await inviteFrom(a);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-lan-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: nowhere as never, timeoutMs: 20_000 });
+    const b = await start(dirB, { bootstrap: nowhere });
+    const online = async (h: RunningHost) => (await h.host.peers!.status()).devices.some((d) => d.online);
+    await until(async () => (await online(a)) && (await online(b)), 15_000, 'both online');
+    const local = () => (b.host.peers!.node as unknown as { local: { tcp: unknown; lan: unknown } }).local;
+    expect(local().tcp).not.toBeNull();
+    expect(local().lan).not.toBeNull();
+
+    // Away: its listener's share and its socket on the local network let go of, as its links are.
+    await b.host.peers!.node.suspend();
+    expect(local().tcp).toBeNull();
+    expect(local().lan).toBeNull();
+    await until(async () => !(await online(a)), 15_000, 'bee offline on Ada’s device');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+
+    // Back: listening and said on the local network again, the only way the two can reach each other here; synced.
+    await b.host.peers!.node.resume();
+    expect(local().tcp).not.toBeNull();
+    expect(local().lan).not.toBeNull();
+    await until(async () => (await online(a)) && (await online(b)), 20_000, 'both online again');
+    await until(() => existsSync(join(dirB, 'while-away.md')), 15_000, 'Ada’s work on Bo’s device');
   });
 
   it('carry no secret in a link: members announce its topic while it lets people in, and not after', async () => {

@@ -64,9 +64,10 @@ export const FEATURE_API_VERSION = 4;
  * `DocumentService.saveVersion` and `onHistory`, `FeaturePanel.versions`, `FeaturePanelContext.showVersion` and
  * `shownVersion`, and a `document` command given the open document; pages published (0328): `CoreHost.publications`
  * (`PublicationService`, `Publications`, `PublishedPage`); a link's banner in its feature's words (0329):
- * `OutsideLinkView.label` and `about`, in place of `what`. 4.4: what the device offers (0369): `FeatureClientContext.platform`,
- * `ClientFeature.needs`, and `platform.<name>` in `uses` (the platform contract, @kuraa/feature-kit/platform, its own
- * version); `systemSpeech()` is `platform('speech')`, deprecated.
+ * `OutsideLinkView.label` and `about`, in place of `what`; a chunk run on another device (0368): `CodeChunkRun.runsOn`
+ * and `askedHere`. 4.4: what the device offers (0369): `FeatureClientContext.platform`, `ClientFeature.needs`, and
+ * `platform.<name>` in `uses` (the platform contract, @kuraa/feature-kit/platform, its own version); `systemSpeech()` is
+ * `platform('speech')`, deprecated.
  */
 export const FEATURE_API_MINOR = 4;
 

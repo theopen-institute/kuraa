@@ -25,7 +25,7 @@ keyed on the kind of device."* What follows comes to that view, with two additio
 | **Choosing a file** | the webview's `<input type=file>` | the same (iOS shows its Files picker) | the same | each builds its own input: Import, the theme editor, languages, themes, the client's drop |
 | **Saving a file** | `<a download>`, caught by the shell, saved where the system's save dialog says (0127) | `<a download>`, caught as a `WKDownload`, offered in the share sheet (0300) | the browser's downloads | each builds its own link: eight places (Comments, Library, Links, Compile, the theme editor, Preview, Open Elsewhere, Devices); none can tell what became of it |
 | **Sharing** | none | only a download's share sheet, above | none | none: invite and publish links go to the clipboard |
-| **Opening in another app**: a file | the hub opens it (0301, `open-files.ts`), as it is on this computer (`opensFiles`) | none: `programsHere()` is false under Bare, so it downloads, so the share sheet | downloads | the core's (`OpenElsewhere.vue`) |
+| **Opening in another app**: a file | the hub opens it (0301, `open-files.ts`), as it is on this computer (`opensFiles`) | none: `programsHere()` is false under Bare on a phone, so it downloads, so the share sheet | downloads | the core's (`OpenElsewhere.vue`) |
 | **Opening in another app**: a link | `window.open` in seven places; the shell sends other addresses to the default browser | the web view has no UI delegate: a link that opens a window probably does nothing, and a plain link may take the page away (not tried; to check on the phone) | a new tab | each calls `window.open` |
 | **The spell checker** | the webview's as you type; the editor's own menus ask NSSpellChecker (Mac only) through `Shell.spelling` | the webview's | the browser's | not on the feature context: handed to the editor by `mountText`'s options |
 | **The system's voices** (0254) | `Shell.speech` (a Mac's) | none | none | **`ctx.systemSpeech()`**, null where there are none: the one platform service features have, and the precedent |
@@ -47,8 +47,9 @@ What the table shows:
   and `features.ts`).
 - **Only the core reaches them**, but for the system's voices. No feature, first-party or not, can add an item to
   the app's menu, share a file, or ask for a tap's feel.
-- **A service is judged by the presence of a member, or by the runtime** (`programsHere()` is "not Bare"), not by a
-  report of what is there. If the desktop app moves to Bare (0323), it stops opening files.
+- **A service is judged by the presence of a member, or by the system's name** (`programsHere()`: not Bare, or Bare
+  on a computer's system, 0366), not by a report of what is there: an iPad with a keyboard, or Android's Files, cannot
+  say it can open a file in another app.
 - **The iOS app has no bridge** (no `window.kuraa`): nothing native reaches its page but what it catches (downloads).
 - **Nothing is versioned between page and app.** A page from another release meets the app's bridge whenever the
   app joins a host (0127), or a server runs a newer Kuraa; every member being optional is what keeps that working
@@ -184,7 +185,7 @@ report; `spelling` and `speech` moved in (`Shell.spelling`/`speech` gone, read a
 
 **Step 3, `save`, `share` and `open`**: the eight hand-made downloads become `save`; publish and invite links get
 Share where there is one; a file opens in another app on the phone too, and `opensFiles` is the app's report, not
-"not Bare". This is what people notice first on a phone.
+the system's name. This is what people notice first on a phone.
 
 **Step 4, `menuBar`, `popupMenus`, `pick`, `haptics`.** The System menu bar component (on by default) puts commands
 (0091) in the app's menu bar, replacing the four `on…` hooks; `pick` takes `chooseFolder` in. System pop-up menus and

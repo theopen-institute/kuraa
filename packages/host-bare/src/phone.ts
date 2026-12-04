@@ -14,6 +14,8 @@
 //   KURAA_BENCH        <files>: the host measured in place of the hub (bench.ts, 0327); KURAA_BENCH_ROUNDS, its rounds
 //   KURAA_RENDER_PAGE  1: renders' programs run in the render page (render.html) outside an app too (tests); in an
 //                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
+// First: libgit2's thread starts while the rest is evaluated (0358).
+import '@kuraa/host/early';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';

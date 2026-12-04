@@ -2,6 +2,7 @@ import { randomBytes } from './crypto.js';
 import { Host, type CloseOptions, type HostOptions } from './host.js';
 import { withComponents } from './component-packages.js';
 import { localUrl } from './http.js';
+import { startLibgitThread } from './repositoryThreaded.js';
 
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './errors.js';
@@ -13,6 +14,7 @@ export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './wo
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
+export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';
 export type { ReleasedHost } from './cli-released.js';
@@ -87,6 +89,7 @@ export interface RunningHost {
 
 /** Start a host on a git working tree. */
 export async function startHost(given: Omit<HostOptions, 'token'> & { token?: string }): Promise<RunningHost> {
+  startLibgitThread();
   // The components named by package (0196): their features and run components, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');

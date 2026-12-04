@@ -1,6 +1,8 @@
 // The kuraa client: one web application, wrapped per platform by a shell.
 import { createApp } from 'vue';
+import { VueQueryPlugin } from '@tanstack/vue-query';
 import App from './App.vue';
+import { makeQueryClient } from './forApi.js';
 import { longPress } from './longPress.js';
 import { keyboardFit } from './keyboard.js';
 import type { AppProps } from './types.js';
@@ -19,6 +21,8 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   // own long press beginning (a drag) before anything the app draws does (0342).
   const stopLongPress = longPress(element.ownerDocument);
   const app = createApp(App, { ...props });
+  // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363).
+  app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
   app.mount(element);
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);

@@ -26,14 +26,15 @@ import { Identity, MAX_PROOF } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import { belongs } from './topics.js';
 import { decodeLink, linkProven } from './invite.js';
-import { joinLan } from './lan.js';
-import { addressGroup, listenTcp } from './tcp.js';
+import { addressGroup } from './tcp.js';
+import { LocalTransport, type Transport } from './transport.js';
 import { isVersion } from './versions.js';
 import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
+import { readOffers, sameOffers, type Offer } from './offers.js';
 import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
@@ -183,6 +184,12 @@ export interface NodeEvents {
   refs?(link: PeerLink): void;
   /** A message about rooms. */
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
+  /** Work asked of this device, its answer, or a stop (0368, work.ts). */
+  work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  /** A device of this workspace said what it offers to do (0368), in a hello. */
+  offers?(link: PeerLink): void;
+  /** Work whose result is a file, asked over a stream (0368: a render). */
+  workStream?(link: PeerLink, ask: Record<string, unknown>, stream: Duplex): void;
   /** A component's device data as it happens on the device (deviceData.ts, 0319). */
   data?(link: PeerLink, shelf: string, frame: DataFrame): void;
   /** The answer of the device that let this one in, when joining; `fromServer`: a server's (0099), its copy to be checked. */
@@ -245,10 +252,34 @@ export class PeerNode {
    * acted on but as versionNews says. A member's alone (anyone can say hello), so it is as long as the members.
    */
   readonly releases = new Map<string, string>();
-  /** The local network (lan.ts): how this device says where it is, and its codes. */
-  private lan: { say(ask: boolean): void; leave(): void } | null = null;
+  /** Taking connections over TCP and saying where on the local network (transport.ts), once started. */
+  private local: LocalTransport | null = null;
+  /** The local network (lan.ts): how this device says where it is. */
+  private get lan() {
+    return this.local?.lan ?? null;
+  }
   /** Taking connections over TCP (tcp.ts): the process's port, and how to stop. */
-  private tcp: { port: number; stop(): void } | null = null;
+  private get tcp() {
+    return this.local?.tcp ?? null;
+  }
+  /** Hyperswarm and its DHT node, as a transport: let go of and taken up again with the app (0360). */
+  private readonly swarmTransport: Transport = {
+    name: 'the DHT',
+    suspend: async () => {
+      await this.swarm?.suspend();
+    },
+    resume: async () => {
+      const started = Date.now();
+      await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
+    },
+    close: async () => {
+      await this.swarm?.destroy();
+    },
+  };
+  /** The ways devices reach this one (0249, 0360): the local network first, as it comes back at once. */
+  private transports(): Transport[] {
+    return [...(this.local ? [this.local] : []), this.swarmTransport];
+  }
   /** Connections of this layer's own: on the local network, over TCP, tunnels once open (connections.ts). */
   private readonly connections: Connections;
   /** Tunnels through and to the devices here (tunnels.ts). */
@@ -258,6 +289,37 @@ export class PeerNode {
   /** The hints as they are now: read and changed in place here, kept by the store. */
   private get hints(): Hints {
     return this.hintsStore.data;
+  }
+
+  /** What this device offers to do (0368), as its hello says: set by its host's peers (sayOffers). */
+  private offered: Offer[] = [];
+  /** What each link's device was last told this one offers, in a hello. */
+  private readonly offersSent = new WeakMap<PeerLink, unknown>();
+
+  /** A hello for a link's device, sent, noting what it said this device offers. */
+  private sendHello(link: PeerLink): Promise<void> {
+    return this.helloFor(link).then((h) => {
+      this.offersSent.set(link, (h as { offers?: unknown }).offers);
+      link.send(h);
+    });
+  }
+
+  /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */
+  sayOffers(offers: Offer[]): void {
+    if (sameOffers(this.offered, offers)) return;
+    this.offered = offers;
+    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e));
+  }
+
+  /**
+   * What another device of the workspace offers to do (0368): as its hello says, connected; else as it last said,
+   * with when; null where it never said.
+   */
+  offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
+    const link = this.links.get(key);
+    if (link?.accepted && !link.closed && Array.isArray(link.hello?.offers)) return { offers: readOffers(link.hello.offers), at: Date.now(), live: true };
+    const heard = this.hints.offers[key];
+    return heard ? { ...heard, live: false } : null;
   }
 
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
@@ -307,6 +369,7 @@ export class PeerNode {
       heads: () => this.heads(),
       signingKeyNow: () => this.signingKeyNow(),
       turnedAway: (link) => this.turnedAway.has(link),
+      offers: () => this.offered,
     });
     // Who is in, passed on between devices, and what it reaches of this node.
     this.gossiping = new Gossip({
@@ -607,23 +670,17 @@ export class PeerNode {
    * and checked with this device's key, as the DHT's connections are.
    */
   private async startTcp(): Promise<void> {
-    const tcp = await listenTcp(this.myKey, this.o.peerPort, (sock, settled) => this.connections.tcpAccept(sock, settled), (m) => this.o.log(m));
-    // Closed meanwhile (0071: nothing of a device outlives its closing): close() found no listener to stop, so it is
-    // stopped here, and the local network not joined; the port is let go of once no workspace takes it (tcp.ts).
-    if (tcp && this.closing) return tcp.stop();
-    this.tcp = tcp;
-    if (!tcp || this.closing || this.o.lan === false) return;
-    const port = tcp.port;
-    const lan = await joinLan({
+    this.local = new LocalTransport({
       key: this.myKey,
-      port: () => port,
+      port: this.o.peerPort,
+      lan: this.o.lan !== false,
+      accept: (sock, settled) => this.connections.tcpAccept(sock, settled),
       keys: () => this.announcing.lanKeys,
       found: (key, host, p) => this.connections.lanFound(key, host, p),
-    }, (m) => this.o.log(m));
-    // Closed while joining it: left, as close() would have.
-    if (this.closing) return lan.leave();
-    this.lan = lan;
-    lan.say(true);
+      log: (m) => this.o.log(m),
+    });
+    // Closed meanwhile (0071: nothing of a device outlives its closing): close() lets go of what it took (transport.ts).
+    await this.local.start();
   }
 
   /** Let Hyperswarm connect to a device again (connections.ts, unban): when a link closes, and as the tests ask for it. */
@@ -958,9 +1015,14 @@ export class PeerNode {
     link.serve((m) => this.message(link, m), (e) => this.o.log(`peers: ${e.message}`));
     link.onGit((service, protocol, stream) => this.serveGit(link, service, protocol, stream));
     link.onTunnel((ask, stream) => this.tunnels.tunnelAsked(link, ask, stream));
+    // Work whose result is a file (0368), only between devices of this workspace, let in.
+    link.onWork((ask, stream) => {
+      if (link.accepted && link.hello?.workspace === this.ws.id && this.events.workStream) this.events.workStream(link, ask, stream);
+      else stream.destroy();
+    });
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
-    link.said = this.helloFor(link).then((h) => link.send(h), (e: Error) => this.o.log(`peers: ${e.message}`));
+    link.said = this.sendHello(link).catch((e: Error) => this.o.log(`peers: ${e.message}`));
   }
 
   /**
@@ -1022,6 +1084,10 @@ export class PeerNode {
       this.events.refs?.(link);
     }
     else if (m.type === 'room') this.events.room?.(link, m);
+    else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
+      // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
+      if (link.accepted && link.hello?.workspace === this.ws.id) this.events.work?.(link, m);
+    }
     else if (m.type === 'data') {
       if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);
     }
@@ -1092,6 +1158,13 @@ export class PeerNode {
       else this.releases.delete(link.key);
     }
     if (inWorkspace) heardRelease(h.version);
+    // What it offers to do (0368), kept to say who could do what this device cannot, while it is away. Only where it
+    // says (a hello to a device it is paired with).
+    if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) {
+      this.hintsStore.noteOffers(link.key, h.offers);
+      // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
+      setTimeout(() => this.events.offers?.(link), 0);
+    }
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device
@@ -1242,6 +1315,11 @@ export class PeerNode {
     this.events.accepted?.(link);
     this.reaching.tellPresence();
     this.sayAlso(link);
+    // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
+    void link.said.then(() => {
+      const sent = this.offersSent.get(link);
+      if (!link.closed && sent !== undefined && !sameOffers(readOffers(sent), this.offered)) return this.sendHello(link);
+    }).catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /** Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the link no longer carries (0050). */
@@ -1399,16 +1477,20 @@ export class PeerNode {
     this.suspended = true;
     this.reaching.letGo();
     for (const link of this.links.values()) link.close();
-    await this.swarm?.suspend();
+    // Each transport let go of (0360): the DHT's, and the TCP listener and the local network's socket, which a phone's
+    // system may take from a process in the background, so they would not be listening on its return.
+    for (const t of this.transports()) await t.suspend().catch((e: Error) => this.o.log(`peers: could not let go of ${t.name}: ${e.message}`));
   }
 
-  /** Back from the background: the DHT node and discovery again, the workspace's devices dialled as at the start. */
+  /** Back from the background: each transport again, the workspace's devices dialled as at the start. */
   async resume(): Promise<void> {
     if (this.closing || !this.suspended) return;
     this.suspended = false;
     // Each stage of it said, with how long it has taken: reaching devices again waits for all of it (0327).
-    const started = Date.now();
-    await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
+    for (const t of this.transports()) {
+      if (this.closing) return;
+      await t.resume().catch((e: Error) => this.o.log(`peers: could not take up ${t.name} again: ${e.message}`));
+    }
     if (this.closing) return;
     for (const m of await this.devicesToDial()) this.dial(m.key);
     await this.connections.dialKnown();
@@ -1455,8 +1537,7 @@ export class PeerNode {
     this.transfer.close();
     this.connections.close();
     if (this.key) this.tunnels.unregister();
-    this.lan?.leave();
-    this.tcp?.stop();
+    await this.local?.close();
     await this.hintsStore.flush();
     for (const t of this.dialling.values()) clearTimeout(t);
     for (const link of this.links.values()) link.close();
@@ -1464,7 +1545,7 @@ export class PeerNode {
     // taken away) once this device is closed.
     await this.transfer.settled();
     await this.net.release();
-    await this.swarm?.destroy();
+    await this.swarmTransport.close();
     await this.bridge.close();
   }
 }

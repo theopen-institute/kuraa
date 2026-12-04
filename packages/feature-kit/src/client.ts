@@ -1097,12 +1097,22 @@ export interface CodeChunkRun {
   chunk: CodeChunkState;
   /** Its latest finished run, whose outputs are shown. */
   last: CodeRun | null;
-  /** A run waiting or under way: here, or on another device of the workspace (its `device` says which: 0062), not this one's to stop. */
+  /**
+   * A run waiting or under way: here, or on another device of the workspace (its `device` says which: 0062), not this
+   * one's to stop unless this one asked it there (`askedHere`, 0368).
+   */
   pending: CodeRun | null;
+  /** `pending` is a run this device asked another to run (0368): stopped from here as its own runs are. */
+  askedHere?: boolean;
   /** Its code has changed since `last` ran. */
   stale: boolean;
   /** Why code cannot run now, though an engine would run it (where it runs is not available), or null. */
   unavailable: string | null;
+  /**
+   * The device it is run on when run from here, where not this one (0368: one that runs it for this one), and whether
+   * it is online now (else the run waits for it); null: run here.
+   */
+  runsOn?: { device: string; online: boolean } | null;
   /** Why its latest run, clear or interrupt asked for here could not be done, or null. */
   error: string | null;
 }
@@ -1119,6 +1129,8 @@ export interface CodeRun {
   by: { name: string; color: string };
   /** The device of the workspace it ran on, where another than this one (0058). */
   device?: string;
+  /** Waiting on this device until `device`, which would run it, is online (0368). */
+  waiting?: boolean;
   queuedAt: string;
   finishedAt: string | null;
   ms: number | null;

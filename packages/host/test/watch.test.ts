@@ -1,13 +1,15 @@
 // Watching a folder for changes made outside the app (watch.ts): a file saved as
 // the host saves it (a temporary file renamed over it) is still watched, so an
 // edit made to it afterwards is seen (on Linux, Node's own recursive watching
-// misses it); folders made later are watched, with what was already in them;
+// misses it), and the temporary file itself, ignored as the host ignores its own
+// (0358), is never told; folders made later are watched, with what was already in them;
 // git's folders inside .git are not looked into. Both ways of watching: the
 // system's recursive one (macOS, Windows) and folder by folder (Linux).
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { TEMPORARY_NAME } from '../src/files.js';
 import { watchTree, type TreeWatcher } from '../src/watch.js';
 
 const ways = process.platform === 'linux' ? [{ name: 'folder by folder', folders: true }] : [{ name: 'the system’s', folders: false }, { name: 'folder by folder', folders: true }];
@@ -34,12 +36,16 @@ describe.each(ways)('watchTree, $name', ({ folders }) => {
     const seen: string[] = [];
     watcher = watchTree(dir, (rel) => seen.push(rel), (e) => {
       throw e;
-    }, { folders });
+    }, { folders, ignore: (rel) => TEMPORARY_NAME.test(rel) });
     await settle();
-    writeFileSync(join(dir, '.notes.md.kuraa-tmp-1'), 'two');
-    renameSync(join(dir, '.notes.md.kuraa-tmp-1'), join(dir, 'notes.md'));
-    await until(() => seen.includes('notes.md'));
+    writeFileSync(join(dir, '.notes.md.kuraa-tmp-0123abcd'), 'two');
+    renameSync(join(dir, '.notes.md.kuraa-tmp-0123abcd'), join(dir, 'notes.md'));
+    // And a new file, saved as the host saves one.
+    writeFileSync(join(dir, '.new.md.kuraa-tmp-89abcdef'), 'new');
+    renameSync(join(dir, '.new.md.kuraa-tmp-89abcdef'), join(dir, 'new.md'));
+    await until(() => seen.includes('notes.md') && seen.includes('new.md'));
     await settle();
+    expect(seen.filter((p) => p.includes('kuraa-tmp'))).toEqual([]);
     seen.length = 0;
     writeFileSync(join(dir, 'notes.md'), 'three, from outside');
     await until(() => seen.includes('notes.md'));

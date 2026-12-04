@@ -629,6 +629,11 @@ export const S = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'The two computers cannot connect directly (their networks are in the way), so they connect through another device of the workspace, which passes on what it cannot read.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
+    runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
+    /** The formats it renders to. */
+    renders: (formats: string) => `Renders to ${formats}.`,
+    offersTitle: 'What this device can do, as it said when it last connected. Another device can do for you what yours cannot, once it offers to.',
     network: {
       starting: '',
       open: '',
@@ -1359,6 +1364,8 @@ export const S = {
     allowsWrite: 'A workspace may ask to write to its own folder.',
     allowsNoWrite: 'Code reads its workspace’s files, and never writes them.',
     allowsInstalls: 'Packages and tools may be installed.',
+    /** The longest a run may take here (0137), in minutes; null: none. */
+    allowsLongestRun: (minutes: number | null) => (minutes === null ? 'A run may take as long as it takes.' : minutes === 60 ? 'A run may take an hour at most.' : `A run may take ${minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} minutes`} at most.`),
     allowsNoInstalls: 'Nothing may be installed.',
     running: 'Running code',
     run: 'Run R code in documents',
@@ -1368,6 +1375,13 @@ export const S = {
     runsIn: (label: string) => `Code runs ${label}.`,
     installs: 'Let documents install packages and download tools',
     installsHint: 'Installs use the network, apart from your documents; the code in them never gets it this way.',
+    runFor: 'Run code for other devices',
+    runForHint: 'A device of the workspace that cannot run a document’s code (a phone, a computer without Podman) can ask this computer to run it, in its sandbox, when this one is on. Always sandboxed, and only documents that device’s person may read.',
+    runForNobody: 'No one',
+    runForOwn: 'My other devices',
+    runForMembers: 'Everyone in the workspace',
+    renderFor: 'Render for other devices',
+    renderForHint: 'A device of the workspace that cannot render a document to a format (to PDF, say) can ask this computer to, when this one is on: documents that run no code, and only documents that device’s person may read. Those that run code are rendered only for the devices this computer runs code for.',
     renderWhereCodeRuns: 'Render Markdown where code runs',
     renderWhereCodeRunsHint: 'With the pandoc in Podman, as R Markdown is, rather than the one built in: slower to start, the same as R Markdown’s, and LaTeX for every PDF a header asks it for.',
     limits: 'Limits for each document’s code',

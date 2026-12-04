@@ -46,7 +46,7 @@ watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
 }, { immediate: true });
 
 /** The styles its owner added (0212, step 4), to say what they may do. */
-const { value: styles } = useForApi<NamedStyle[]>(() => props.api, (api) => api.styles(), () => []);
+const { value: styles } = useForApi<NamedStyle[]>('styles', () => props.api, (api) => api.styles(), () => []);
 
 /** Choosing a folder: the shell's own dialog, else the page's. */
 const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);
@@ -81,6 +81,7 @@ defineExpose({ picking });
             <template v-if="allows.runCode">
               <li data-testid="host-allows-network">{{ allows.network ? S.preferences.allowsNetwork : S.preferences.allowsNoNetwork }}</li>
               <li data-testid="host-allows-write">{{ allows.write ? S.preferences.allowsWrite : S.preferences.allowsNoWrite }}</li>
+              <li v-if="allows.longestRun !== undefined" data-testid="host-allows-longest">{{ S.preferences.allowsLongestRun(allows.longestRun === null ? null : Math.round(allows.longestRun / 60_000)) }}</li>
             </template>
             <li data-testid="host-allows-installs">{{ allows.installs ? S.preferences.allowsInstalls : S.preferences.allowsNoInstalls }}</li>
           </ul>
@@ -125,6 +126,24 @@ defineExpose({ picking });
             <label class="pref-check"><input v-model="f.renderWhereCodeRuns" type="checkbox" :disabled="flagged('renderWhereCodeRuns')" data-testid="pref-render-where-code-runs"> <span>{{ S.preferences.renderWhereCodeRuns }}<HelpTip :text="S.preferences.renderWhereCodeRunsHint" :about="S.preferences.renderWhereCodeRuns" /></span>
               <span v-if="flagged('renderWhereCodeRuns')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderWhereCodeRuns!) }}</span>
             </label>
+            <div class="pref-run-for">
+              <label for="pref-run-for" class="pref-note">{{ S.preferences.runFor }}</label><HelpTip :text="S.preferences.runForHint" :about="S.preferences.runFor" />
+              <select id="pref-run-for" v-model="f.runFor" :disabled="flagged('runFor')" data-testid="pref-run-for">
+                <option value="nobody">{{ S.preferences.runForNobody }}</option>
+                <option value="own">{{ S.preferences.runForOwn }}</option>
+                <option value="members">{{ S.preferences.runForMembers }}</option>
+              </select>
+              <span v-if="flagged('runFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runFor!) }}</span>
+            </div>
+            <div class="pref-run-for">
+              <label for="pref-render-for" class="pref-note">{{ S.preferences.renderFor }}</label><HelpTip :text="S.preferences.renderForHint" :about="S.preferences.renderFor" />
+              <select id="pref-render-for" v-model="f.renderFor" :disabled="flagged('renderFor')" data-testid="pref-render-for">
+                <option value="nobody">{{ S.preferences.runForNobody }}</option>
+                <option value="own">{{ S.preferences.runForOwn }}</option>
+                <option value="members">{{ S.preferences.runForMembers }}</option>
+              </select>
+              <span v-if="flagged('renderFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderFor!) }}</span>
+            </div>
             <details data-testid="pref-run-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
               <div>

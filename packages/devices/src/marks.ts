@@ -7,7 +7,7 @@
 // Placing a highlight: the device has the text as it was rendered (curly quotes, ligatures, a word broken over a line,
 // no Markdown), the document its source. So both are read as a reader sees them (the kernel's `readableOf`: the source
 // read by its type, with its markup left out, each character with where it is in the source), the highlight is looked for in that,
-// exactly or, failing that, approximately (approx-string-match, as Hypothesis finds passages), and what it matched is
+// exactly or, failing that, approximately (the kernel's `findQuote`), and what it matched is
 // taken back to the source: a passage as the annotations format names one (0082: the quote, 32 characters either
 // side, and where it starts and ends).
 //
@@ -15,8 +15,7 @@
 // (0242: `DeviceInk.about`): the words it is over (a circle, an underline), else the line beside it (a note in the
 // margin, an arrow), each then placed here as a highlight's text is; else it is about the page, and says what it was
 // near. Ink the device keeps relative to typed text (a page added on the tablet) is about the page it is on.
-import search from 'approx-string-match';
-import { readable, readableOf, readableQuote, type DocumentType } from '@kuraa/kernel';
+import { findQuote, readable, readableOf, readableQuote, type DocumentType } from '@kuraa/kernel';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, DevicesService, MarkedPage, PdfOrigin, SentItem } from '@kuraa/run-kit';
 
 /** A passage of the source, as an annotation names it (TextQuoteSelector and TextPositionSelector, in code points). */
@@ -59,16 +58,9 @@ export function placeHighlight(source: string, highlight: string, read: { text: 
   const quote = readableQuote(highlight);
   if (!quote) return null;
   const { text, at } = read;
-  let s = text.indexOf(quote);
-  let e = s + quote.length;
-  if (s < 0) {
-    if (quote.length < 12) return null;
-    const found = search(text, quote, Math.floor(quote.length / 8));
-    if (!found.length) return null;
-    const best = found.reduce((a, b) => (b.errors < a.errors || (b.errors === a.errors && b.start < a.start) ? b : a));
-    s = best.start;
-    e = best.end;
-  }
+  const found = findQuote(text, quote);
+  if (!found) return null;
+  let { start: s, end: e } = found;
   // A passage never starts or ends on a space.
   while (s < e && text[s] === ' ') s++;
   while (e > s && text[e - 1] === ' ') e--;

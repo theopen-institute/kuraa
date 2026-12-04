@@ -1,11 +1,15 @@
-// R packages for a workspace: declared per workspace, stored once per host.
+// R packages for a workspace: declared per workspace, stored for each workspace apart (0137, 0368): a workspace whose
+// documents install a broken or harmful package, or whose installs' build scripts write what they like, changes
+// nothing another workspace on this computer loads. More disk, and a package built again for each workspace using it.
 //
-// On the host, in the engine's data folder:
-//   cache/<name>_<version>_<hash>/<name>   each package version, once
-//   libs/<workspace>/<name>                links into the cache: the workspace's library
-//   downloads/                             pak's download cache
-// Inside an environment these are /rpkgs/cache, /rpkgs/libs/w and /rpkgs/downloads.
+// On the host, in the engine's data folder, for each workspace:
+//   workspaces/<workspace>/cache/<name>_<version>_<hash>/<name>   each package version, once
+//   workspaces/<workspace>/lib/<name>                              links into the cache: the workspace's library
+//   workspaces/<workspace>/downloads/                              pak's download cache
+// Inside an environment these are /rpkgs/cache, /rpkgs/lib and /rpkgs/downloads.
 // Sessions see the library and cache read-only; only the installer writes them.
+// (Before, one cache and one download cache served every workspace: cache/, libs/<workspace>/, downloads/. Those are
+// no longer read; a workspace's packages are installed again, from its manifest, on its first run.)
 //
 // In the workspace, .kuraa/r-packages.json says what the workspace uses, so a
 // fresh clone (or another machine) gets the same library on its first run:
@@ -95,10 +99,11 @@ export function checkRefs(refs: string[]): string | null {
 
 /** Where things are, on the host and inside. */
 export function layout(ctx: { dataDir: string; workspaceKey: string }) {
-  const lib = join(ctx.dataDir, 'libs', ctx.workspaceKey);
-  const cache = join(ctx.dataDir, 'cache');
-  const downloads = join(ctx.dataDir, 'downloads');
-  const inside = { lib: '/rpkgs/libs/w', cache: '/rpkgs/cache', downloads: '/rpkgs/downloads' };
+  const own = join(ctx.dataDir, 'workspaces', ctx.workspaceKey);
+  const lib = join(own, 'lib');
+  const cache = join(own, 'cache');
+  const downloads = join(own, 'downloads');
+  const inside = { lib: '/rpkgs/lib', cache: '/rpkgs/cache', downloads: '/rpkgs/downloads' };
   const mounts = (access: Mount['access']): Mount[] => [
     { host: lib, inside: inside.lib, access },
     { host: cache, inside: inside.cache, access },
@@ -218,7 +223,7 @@ async function saveManifest(ctx: PackageContext, m: Manifest, message: string): 
   await ctx.commit([MANIFEST], message);
 }
 
-const verifiedFile = (ctx: PackageContext) => join(layout(ctx).lib, '..', `${ctx.workspaceKey}.verified`);
+const verifiedFile = (ctx: PackageContext) => join(layout(ctx).lib, '..', 'verified');
 const fingerprint = (ctx: PackageContext) => createHash('sha1').update(formatManifest(readManifest(ctx.workspace))).update(JSON.stringify(ctx.requirements ?? null)).digest('hex');
 
 export const rPackages: PackageManager = {
@@ -263,7 +268,7 @@ export const rPackages: PackageManager = {
     for (const name of names) {
       const at = join(lib, name);
       try {
-        // Only the workspace's link: the cache entry may be used by other workspaces.
+        // Only the workspace's link: the cache entry stays, for an install of the same version again.
         if (lstatSync(at).isSymbolicLink()) {
           await unlink(at);
           gone.push(name);

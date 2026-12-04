@@ -1,6 +1,7 @@
 // A hub's list of workspaces on its disk (0099): saved one save after another, each as the list is when its turn
-// comes, so that an older save never lands after a newer one. A save is held at the moment it takes the list's place
-// (files.ts's renameOver, stood in for here), as a slow disk would hold it.
+// comes, so that an older save never lands after a newer one. A save is held once its list is written down, before it
+// takes the list's place (files.ts's writeAtomic, stood in for here: it renames inside files.ts, out of a mock's
+// reach), as a slow disk would hold it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,14 +13,14 @@ vi.mock('../src/files.js', async (importOriginal) => {
   const files = await importOriginal<typeof import('../src/files.js')>();
   return {
     ...files,
-    renameOver: async (from: string, to: string) => {
+    writeAtomic: async (to: string, text: string | Buffer, o?: { executable?: boolean; mode?: number }) => {
       const hold = held.next;
       if (hold && to.endsWith('.kuraa-workspaces.json')) {
         held.next = null;
         hold.reached();
         await hold.release;
       }
-      return files.renameOver(from, to);
+      return files.writeAtomic(to, text, o);
     },
   };
 });

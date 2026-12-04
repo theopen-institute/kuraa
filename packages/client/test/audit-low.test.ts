@@ -1,9 +1,16 @@
 // The audit's small findings in the page (0243), each shown fixed: the mounts kept for panes' tabs bounded, a version
 // asked for in a pane gone shown in none, and the peers read once for every section showing them.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// TanStack Query (0363) takes a page with no window for a server, and polls nothing there: a window, before it loads.
+vi.hoisted(() => {
+  (globalThis as { window?: unknown }).window ??= globalThis;
+});
 import { createRenderer, defineComponent, h, ref } from 'vue';
 import type { CommitInfo, HostApi, PeersInfo } from '../src/api.js';
 import { cachedMount, keepMount, MOUNTS_KEPT } from '../src/mountCache.js';
+import { VueQueryPlugin } from '@tanstack/vue-query';
+import { makeQueryClient } from '../src/forApi.js';
 import { usePeers } from '../src/polling.js';
 import { useVersions, type VersionsContext, type Viewing } from '../src/versions.js';
 
@@ -69,6 +76,8 @@ function mountBare(component: ReturnType<typeof defineComponent>) {
     patchProp: () => undefined,
   });
   const app = createApp(component);
+  // As the page does (index.ts): what Settings reads of a host kept by TanStack Query (0363).
+  app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
   app.mount(el());
   return app;
 }

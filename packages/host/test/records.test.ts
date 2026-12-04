@@ -28,6 +28,18 @@ const standing = (over: Partial<Standing> = {}): Standing => ({
 });
 
 describe('signed records', () => {
+  it('are refused with a name or workspace that holds their signed text’s separator, which could be read two ways (0361)', () => {
+    const at = Date.now();
+    // Signed as a device would have signed it by joining the fields by hand.
+    const text = (name: string, workspace = WS) => ['kuraa-record', 1, 'add', workspace, 'ee'.repeat(32), name, hex(bo), at, '', '', ''].join('\0');
+    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'add', workspace, subject: 'ee'.repeat(32), name, by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo) });
+    expect(readRecord(made('Desk'))).not.toBeNull();
+    expect(readRecord(made(`Desk\0${hex(cy)}`))).toBeNull();
+    expect(readRecord(made('Desk', `${WS}\0x`))).toBeNull();
+    // Nor made: what is signed is never a text that could be read two ways.
+    expect(() => signRecord({ kind: 'add', workspace: WS, subject: 'ee'.repeat(32), name: 'a\0b' }, bo)).toThrow('NUL');
+  });
+
   it('are taken only as signed, for this workspace; those not signed in themselves, only from a device in it', () => {
     const r = signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32) }, bo);
     expect(readRecord(JSON.parse(JSON.stringify(r)))).toEqual(r);

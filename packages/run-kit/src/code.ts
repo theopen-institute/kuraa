@@ -80,6 +80,8 @@ export interface RunRecord {
   by: { name: string; color: string };
   /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
   device?: string;
+  /** Waiting on the device that asked for it until `device`, which would run it, is online (0368). */
+  waiting?: boolean;
   queuedAt: string;
   finishedAt: string | null;
   ms: number | null;

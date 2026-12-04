@@ -7,6 +7,8 @@ allowBuilds:
   esbuild: true
   # Its script fetches only CUDA's libraries, for Linux; Kokoro (0254) runs on the CPU, from those in the package.
   onnxruntime-node: false
+  # @tanstack/vue-query's (0363): its script only switches it to Vue 2's files; what it ships is Vue 3's.
+  vue-demi: false
 # Bare's modules where any package finds them: the host packed for Bare (packages/host-bare, 0265) asks for Node's
 # modules by Node's names, mapped to Bare's by name (bare-node-runtime's map), as a flat node_modules would find them.
 publicHoistPattern:

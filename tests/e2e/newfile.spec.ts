@@ -424,6 +424,28 @@ test('right-clicking a folder deletes it, with what is in it; the open file in i
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveCount(0);
 });
 
+test('the open document deleted from its ⋯ menu, once the person says so; it closes (0374)', async ({ page }) => {
+  const file = `doomed-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path: file, content: '---\ntitle: Doomed\n---\n\nGoing.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await openApp(page);
+  await page.getByTestId(`file:${file}`).click();
+  await expect(page.getByTestId('editor')).toContainText('Going.');
+
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-delete').click();
+  await expect(dialog(page)).toContainText('Doomed');
+  await dialog(page).getByRole('button', { name: 'Delete' }).click();
+
+  await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
+  await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
+  await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveCount(0);
+});
+
 test('nothing open is a blank document: untouched, never written; written in, a file; the space below the files, a blank one again', async ({ page }) => {
   const stamp = Date.now().toString(36);
   const untitledRows = page.locator('[role="treeitem"][data-path^="untitled-"]');

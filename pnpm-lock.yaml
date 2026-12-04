@@ -291,6 +291,9 @@ importers:
       '@kuraa/formats':
         specifier: workspace:*
         version: link:../../packages/formats
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../../packages/kernel
       '@kuraa/render-pandoc':
         specifier: workspace:*
         version: link:../../packages/render-pandoc

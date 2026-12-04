@@ -5,6 +5,7 @@
 //
 // No framework, no Node: noble's Ed25519 and the browser's own WebCrypto.
 import { getPublicKeyAsync, keygenAsync, signAsync } from '@noble/ed25519';
+import { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa/kernel';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed then the public half, hex. */
 export interface KeyHex {
@@ -12,9 +13,8 @@ export interface KeyHex {
   secretKey: string;
 }
 
-export interface Inception { v: 1; t: 'icp'; key: string; next: string; at: number; sig: string }
-export interface Rotation { v: 1; t: 'rot'; id: string; seq: number; prior: string; key: string; next: string; keep: string[]; at: number; sig: string }
-export type KeyEvent = Inception | Rotation;
+// The events, and the texts they sign and are hashed by: the kernel's, as the host's (0339).
+export type { Inception, KeyEvent, Rotation };
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s: string) => Uint8Array.from(s.match(/../g) ?? [], (h) => parseInt(h, 16));
@@ -44,18 +44,14 @@ async function sha256(s: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(s))));
 }
 
-// The identity's log, as kel.ts makes it ---------------------------------------
+// The identity's log, as kel.ts makes it: the same texts (the kernel's), hashed and signed here ------------
 
-type Unsigned = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
+type Unsigned = UnsignedEvent;
+const body = eventBody;
 
-function body(e: Unsigned): string {
-  if (e.t === 'icp') return ['kuraa-identity', e.v, e.t, e.key, e.next, e.at].join('\0');
-  return ['kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, e.keep.join(','), e.at].join('\0');
-}
-
-export const nextDigest = (key: string) => sha256(`kuraa-next\0${key}`);
-export const eventHash = (e: KeyEvent) => sha256(`${body(e)}\0${e.sig}`);
-export const identityId = (icp: Inception) => sha256(`kuraa-identity-id\0${body(icp)}`);
+export const nextDigest = (key: string) => sha256(nextDigestText(key));
+export const eventHash = (e: KeyEvent) => sha256(eventHashText(e));
+export const identityId = (icp: Inception) => sha256(identityIdText(icp));
 
 async function signed<T extends KeyEvent>(e: Omit<T, 'sig'>, key: KeyHex): Promise<T> {
   return { ...e, sig: await sign(utf8(body(e as Unsigned)), key) } as T;
@@ -83,7 +79,7 @@ export async function rotate(log: KeyEvent[], recovery: KeyHex, nextRecoveryPubl
 // Vouching, as records.ts and person.ts sign it ----------------------------------
 
 /** What an identity signs (and the key itself) to say a signing key is theirs; `held`: by a server (0174). */
-export const vouchMessage = (key: string, person: string, name: string, held = false) => utf8(`${held ? 'kuraa-vouch-held' : 'kuraa-vouch'}\0${key}\0${person}\0${name}`);
+export const vouchMessage = (key: string, person: string, name: string, held = false) => utf8(vouchText(key, person, name, held));
 
 /** An identity's word that a key is theirs, as person.ts's Vouched: what a seat keeps, and says in each workspace. */
 export interface Vouched {

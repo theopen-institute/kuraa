@@ -25,7 +25,7 @@
 //                              then busy: files written meanwhile, five requests at a time, each committed
 //   soak [--minutes 20]        memory over a long session: a host under each runtime, side by side, each on its own copy
 //                              of a workspace of --files notes (2000), each given the same work: typing at 10 characters
-//                              a second, a file written every 2 s, the files listed every 10 s; resident memory every
+//                              a second, a file written every 2 s, the files listed every 10 s; memory (a Mac's footprint, else resident) every
 //                              15 s, said as it goes and summed up at the end
 //   summary <a.cpuprofile> [<b.cpuprofile>]
 //                              a profile's self time by where its code is from (a Bare module, a package, the host's
@@ -244,8 +244,17 @@ function serveHost(rt: Runtime, dir: string): Promise<Served> {
   });
 }
 
+/**
+ * A process's memory: on a Mac its footprint as the system reckons it (what Activity Monitor shows: dirty memory,
+ * compressed or not), since its resident size drops as macOS compresses idle pages under pressure from other work;
+ * elsewhere its resident size.
+ */
 const rss = (pid: number) => {
   try {
+    if (process.platform === 'darwin') {
+      const m = /Footprint: ([\d.]+) (KB|MB|GB)/.exec(execFileSync('footprint', [String(pid)], { encoding: 'utf8' }));
+      return m ? Number(m[1]) * 2 ** { KB: 10, MB: 20, GB: 30 }[m[2] as 'KB' | 'MB' | 'GB'] : 0;
+    }
     return Number(execFileSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).trim()) * 1024;
   } catch {
     return 0;
@@ -394,7 +403,7 @@ async function soak(): Promise<void> {
     const k = s.reduce((a, [m, y]) => a + (m - mx) * (y - my), 0) / s.reduce((a, [m]) => a + (m - mx) ** 2, 0);
     return k * 60;
   };
-  say(`\nResident memory over ${minutes} minutes (MB), load ${load()} at the end:\n`);
+  say(`\nMemory over ${minutes} minutes (MB; ${process.platform === 'darwin' ? 'footprint' : 'resident'}), load ${load()} at the end:\n`);
   say('| | Node | Bare |');
   say('|---|---:|---:|');
   for (const m of [1, 5, 10, 20, 30, 60].filter((m) => m <= minutes)) say(`| at ${m} min | ${at('node', m).toFixed(0)} | ${at('bare', m).toFixed(0)} |`);

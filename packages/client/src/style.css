@@ -743,7 +743,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .table-menu { position: fixed; }
 .context-menu:focus { outline: none; }
 .context-menu {
+  /* No taller than the room it has where it opens, scrolling within (0345: a finger's items, 0309, are tall). */
   z-index: 30; min-width: 160px; padding: var(--sp-4); display: grid;
+  max-height: calc(var(--reka-dropdown-menu-content-available-height, 100vh) - 8px); overflow: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
 }
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
@@ -1169,6 +1171,13 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   /* Each tab its whole name, the row scrolling where they do not fit (not squeezed over each other). */
   .settings-nav .settings-tab { flex: none; }
   .settings-content { border-radius: 0; }
+  /* On a phone, the whole screen (0345), as its settings are: within what the notch and the home bar leave. The row of
+     tabs fades at its right, where more of them are, scrolled to. */
+  dialog.modal-backdrop > .modal.settings {
+    width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .settings-nav { border-radius: 0; padding-right: var(--sp-32); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 }
 .settings-done { align-items: center; }
 /* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
@@ -1252,7 +1261,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .conflicts-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--sp-12); padding: var(--sp-5) var(--sp-56); background: var(--warn-soft); border-bottom: 1px solid var(--border); color: var(--text); font-size: var(--fs-13); }
 .conflicts-bar button { padding: var(--sp-2) var(--sp-10); font-size: var(--fs-13); }
 /* The document's ⋯ menu (0072): a menu like any other, its items in groups with a line between. */
-.document-menu { z-index: 30; display: flex; flex-direction: column; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: calc(100vh - 80px); overflow: auto; padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); font-size: var(--fs-13); }
+.document-menu { z-index: 30; display: flex; flex-direction: column; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: calc(min(100vh - 80px, var(--reka-dropdown-menu-content-available-height, 100vh)) - 8px); overflow: auto; padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); font-size: var(--fs-13); }
 .document-menu .menu-item { display: flex; align-items: center; gap: var(--sp-6); width: 100%; border: 0; border-radius: var(--r-5); background: none; color: var(--text); text-align: left; padding: var(--sp-5) var(--sp-10) var(--sp-5) var(--sp-6); font-size: var(--fs-13); }
 .document-menu:focus { outline: none; }
 .document-menu .menu-item:hover:not([data-disabled]), .document-menu .menu-item:focus-visible, .document-menu .menu-item[data-highlighted] { background: var(--selected); outline: none; }

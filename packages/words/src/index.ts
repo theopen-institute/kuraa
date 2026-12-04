@@ -33,3 +33,6 @@ export const wordsFeature = defineFeature({
     };
   },
 });
+
+// Its manifest's host module (0332): the feature, as a component from elsewhere gives one.
+export default wordsFeature;

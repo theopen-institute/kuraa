@@ -5,3 +5,6 @@ export { commentsClient, commentsKind } from './client/comments.js';
 import { commentsClient } from './client/comments.js';
 
 export const clients = { comments: commentsClient };
+
+// Its manifest's client module (0332): the feature's client half.
+export { commentsClient as default } from './client/comments.js';

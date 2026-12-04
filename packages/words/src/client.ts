@@ -57,3 +57,6 @@ export const wordsClient = defineClientFeature({
     return { text: S.footer(liveWords(view.state.doc), yours(ctx, day()).net), testid: 'words-footer', title: S.footerTitle, run: () => ctx.openPanel('words') };
   },
 });
+
+// Its manifest's client module (0332): the feature's client half.
+export default wordsClient;

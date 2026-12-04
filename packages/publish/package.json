@@ -4,6 +4,15 @@
   "description": "A document's pages published for anyone with a link: the Publish dialog, from the document's menu (0268, 0328).",
   "private": true,
   "type": "module",
+  "kuraa": {
+    "id": "publish",
+    "label": "Publish",
+    "host": "./src/index.ts",
+    "client": "./src/client.ts",
+    "contracts": {
+      "feature": "4.3"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts"

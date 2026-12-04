@@ -8,3 +8,6 @@ export const quickOpenFeature = defineFeature({
   description: 'Open a file by a few letters of its title or name (⌘P).',
   onByDefault: true,
 });
+
+// Its manifest's host module (0332): the feature, as a component from elsewhere gives one.
+export default quickOpenFeature;

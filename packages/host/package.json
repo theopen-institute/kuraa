@@ -45,6 +45,7 @@
   },
   "devDependencies": {
     "@kuraa/annotations": "workspace:*",
+    "@kuraa/blocks-mermaid": "workspace:*",
     "@kuraa/code": "workspace:*",
     "@kuraa/coding": "workspace:*",
     "@kuraa/comments": "workspace:*",

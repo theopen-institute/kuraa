@@ -4,6 +4,13 @@
   "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page.",
   "private": true,
   "type": "module",
+  "kuraa": {
+    "id": "blocks-mermaid",
+    "client": "./src/index.ts",
+    "contracts": {
+      "block": "1.1"
+    }
+  },
   "exports": {
     ".": "./src/index.ts"
   },

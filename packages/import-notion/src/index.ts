@@ -29,3 +29,6 @@ export const notionImportFeature = defineFeature({
     plan: (input) => (exportKind([...input.files.keys()]) === 'markdown' ? planMarkdownExport(input) : planNotion(input)),
   })],
 });
+
+// Its manifest's host module (0332): the feature, as a component from elsewhere gives one.
+export default notionImportFeature;

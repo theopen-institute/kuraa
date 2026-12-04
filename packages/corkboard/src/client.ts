@@ -20,3 +20,6 @@ export const corkboardClient = defineClientFeature({
     { id: 'outline', label: S.outline, mount: mountAs('rows') },
   ],
 });
+
+// Its manifest's client module (0332): the feature's client half.
+export default corkboardClient;

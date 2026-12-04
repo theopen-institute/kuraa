@@ -109,3 +109,6 @@ export const templatesClient = defineClientFeature({
     return folders.value.includes(folder) ? { label: S.mark, icon: PAGES, testid: `mark:templates:${folder}` } : null;
   },
 });
+
+// Its manifest's client module (0332): the feature's client half.
+export default templatesClient;

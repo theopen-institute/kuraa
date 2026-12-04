@@ -21,3 +21,6 @@ export const obsidianImportFeature = defineFeature({
   requires: ['import'],
   contributes: [contribute(PLANS, { plan: (input) => planVault(input) })],
 });
+
+// Its manifest's host module (0332): the feature, as a component from elsewhere gives one.
+export default obsidianImportFeature;

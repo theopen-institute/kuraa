@@ -1284,6 +1284,9 @@ importers:
       '@kuraa/annotations':
         specifier: workspace:*
         version: link:../annotations
+      '@kuraa/blocks-mermaid':
+        specifier: workspace:*
+        version: link:../blocks-mermaid
       '@kuraa/code':
         specifier: workspace:*
         version: link:../code

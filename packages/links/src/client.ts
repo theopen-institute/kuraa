@@ -392,3 +392,6 @@ function addStyles(): void {
 `;
   document.head.append(style);
 }
+
+// Its manifest's client module (0332): the feature's client half.
+export default linksClient;

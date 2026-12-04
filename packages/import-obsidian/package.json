@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "kuraa": {
+    "id": "import-obsidian",
+    "label": "Obsidian import",
+    "host": "./src/index.ts",
+    "client": "./src/client.ts",
+    "contracts": {
+      "feature": "4.3"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts"

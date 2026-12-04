@@ -32,6 +32,7 @@ import { useNewFiles } from './newFiles.js';
 import { usePanes } from './panes.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
+import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
@@ -762,7 +763,7 @@ const { mountEmbedded } = useEmbedEditor({
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout } = useTabPlaces({
+const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf } = useTabPlaces({
   api,
   chosen,
   layout,
@@ -905,6 +906,15 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   carriedEdits,
   coreMenu,
   narrow: () => oneAtATime.value,
+});
+// The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
+// Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
+useBrowserTrail({
+  layout,
+  workspace: () => (ready.value ? panesOf.value : null),
+  canSwitch: (id) => !!hub.value?.some((w) => w.id === id && !w.error),
+  switchTo: (id) => void switchWorkspace(id),
+  stillThere,
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { commandList } = useAppCommands({

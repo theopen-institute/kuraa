@@ -173,6 +173,43 @@ export function go(l: Layout, group: string, dir: -1 | 1, ok: (target: TabTarget
   return { ...withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? moved : x)) }), active: group };
 }
 
+/** Where something was seen (0395): in which pane, in which tab, what. */
+export interface Place {
+  group: string;
+  tab: string;
+  target: TabTarget;
+}
+
+/**
+ * The browser's Back or Forward to a place seen before (0395), shown again as near as the layout has it: in its own tab,
+ * where it is still there, the way it went back or forward through that tab's history (so the tab's ‹ › agree), else in
+ * place of what that tab shows; else in a tab showing it now; else in a tab of its own, in its pane if that is still
+ * there, else in the active one.
+ */
+export function showPlace(l: Layout, p: Place): Layout {
+  const g = l.groups[p.group];
+  const t = g?.tabs.find((x) => x.id === p.tab);
+  if (g && t) {
+    let moved: Tab = t;
+    if (!sameTarget(t, p.target)) {
+      const back = t.back ?? [];
+      const forward = t.forward ?? [];
+      const b = back.findLastIndex((x) => sameTarget(x, p.target));
+      const f = b < 0 ? forward.findLastIndex((x) => sameTarget(x, p.target)) : -1;
+      // Back to back[b]: those passed over ahead of it, the nearest last; forward to forward[f]: as much the other way.
+      if (b >= 0) moved = withTarget(t, back[b]!, back.slice(0, b), [...forward, targetOf(t), ...back.slice(b + 1).reverse()]);
+      else if (f >= 0) moved = withTarget(t, forward[f]!, [...back, targetOf(t), ...forward.slice(f + 1).reverse()], forward.slice(0, f));
+      else moved = withTarget(t, p.target, [...back, targetOf(t)], []);
+    }
+    return { ...withGroup(l, { ...g, tabs: g.tabs.map((x) => (x === t ? moved : x)), shown: t.id }), active: g.id };
+  }
+  for (const other of Object.values(l.groups)) {
+    const has = other.tabs.find((x) => sameTarget(x, p.target));
+    if (has) return activate(l, other.id, has.id);
+  }
+  return open(l, p.target, { group: g ? g.id : l.active, tab: true });
+}
+
 /** A tab made to show something else in its place (a folder in another of its views), its history as it was. */
 export function retarget(l: Layout, group: string, tab: string, target: TabTarget): Layout {
   const g = l.groups[group];

@@ -162,8 +162,8 @@ describe('devices on a host', () => {
     const { by, ...rest } = b as { by?: unknown };
     return api(path, { method: 'POST', body: JSON.stringify(moved(path) ? { body: rest, by } : b) });
   };
-  const start = async (o: { managePerson?: boolean } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
+  const start = async (o: { managePerson?: boolean; seatDevices?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, ...(o.seatDevices ? { seatDevices: o.seatDevices } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), features: [devicesFeature], run: { engines: [], components: [defineRunComponent({ name: 'test-devices', devices: [testDevice()], renderers: [testRenderer] })] } });
   };
   type Listed = { devices: { id: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
@@ -218,6 +218,48 @@ describe('devices on a host', () => {
     expect((await api('/api/devices')).status).toBe(404);
     expect((await post('/api/credentials', { name: 'devices/tablet', secret: CODE })).status).toBe(404);
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(404);
+  }, 30_000);
+
+  it('pairs in a seat that keeps its person’s devices, in the seat’s own folder, said to be on the server (0385)', async () => {
+    const seat = mkdtempSync(join(tmpdir(), 'kuraa-seat-'));
+    try {
+      await start({ managePerson: false, seatDevices: { folder: seat } });
+      const credentials = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string }[] };
+      expect(credentials).toMatchObject({ canConnect: true, onServer: true });
+      expect(credentials.credentials.map((c) => c.name)).toEqual(['devices/tablet']);
+      expect((await post('/api/credentials', { name: 'devices/tablet', secret: CODE })).status).toBe(200);
+      // Kept in the seat's folder, its component's own beside it: never with the server's own person's.
+      const file = join(seat, 'devices', 'tablet.json');
+      expect(readFileSync(file, 'utf8')).toContain(TOKEN);
+      expect(existsSync(join(dirname(personFile()), 'devices', 'tablet.json'))).toBe(false);
+      expect(cacheSeen).toBe(join(seat, 'devices', 'cache', 'tablet'));
+      // Listed by the Devices' part for the person, and its library browsed and read, as on a computer of theirs.
+      const listed = await (await api('/api/devices')).json() as Listed;
+      expect(listed.devices[0]!.account).toEqual({ name: 'ana@example.org', limits: 'Kept for a month.' });
+      const library = await (await api('/api/devices/library?device=tablet')).json() as { entries: { id: string }[] };
+      expect(library.entries.map((e) => e.id)).toContain('lib-pdf');
+      expect((await api('/api/devices/document?device=tablet&id=lib-pdf')).headers.get('content-type')).toBe('application/pdf');
+      // Shared with no other computer of theirs: a seat keeps none of their settings.
+      expect((await post('/api/credentials/share', { name: 'devices/tablet', on: true })).status).toBe(404);
+      expect((await api('/api/credentials?name=devices%2Ftablet', { method: 'DELETE' })).status).toBe(200);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      await running?.close().catch(() => undefined);
+      rmSync(seat, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  it('pairs nothing in a seat that keeps only its person’s backups', async () => {
+    const seat = mkdtempSync(join(tmpdir(), 'kuraa-seat-'));
+    try {
+      await start({ managePerson: false, seatBackups: { credentials: seat } });
+      expect((await api('/api/devices')).status).toBe(404);
+      expect((await post('/api/credentials', { name: 'devices/tablet', secret: CODE })).status).toBe(404);
+      expect(existsSync(join(seat, 'devices'))).toBe(false);
+    } finally {
+      await running?.close().catch(() => undefined);
+      rmSync(seat, { recursive: true, force: true });
+    }
   }, 30_000);
 
   it('sends the latest PDF, named by its title and when, saying in it where it came from, and writes nothing to the workspace', async () => {

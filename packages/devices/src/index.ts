@@ -5,8 +5,8 @@
 // What is done with the devices is this feature's (0196, step 10; the core's before): sending a document, the marks
 // made on what was sent placed in its document, the overview and the device's library, notebooks brought in and
 // linked. The devices and their pairings are the person's, the core's (Settings › Components › Devices), given to it
-// as the core's `devices` service (only on a host that is the person's own), with the PDF a document is sent as and a
-// PDF's text, which rendering makes.
+// as the core's `devices` service (only on a host that is the person's own, or their seat on a server: 0385), with the
+// PDF a document is sent as and a PDF's text, which rendering makes.
 //
 //   POST send       { device, path, comments? }: the document's latest PDF (a folder compiled: its path ending in `/`)
 //                   sent to the device, with the comments given drawn in: where it went
@@ -33,7 +33,7 @@ import { devicesPart } from './person-part.js';
 import { nameable, notebooks } from './notebooks.js';
 
 /** What is said where nobody's devices can be reached here. */
-const NOT_HERE = 'Devices are paired with your own account, only on the computer running this host, while it is not open to the network.';
+const NOT_HERE = 'Devices are paired with your own account, on a computer of yours or in your seat on a server that allows it, not on a host open to the network.';
 /** The folder beside a document where its annotations are (the annotations feature's, 0082). */
 const ANNOTATIONS = '.annotations';
 

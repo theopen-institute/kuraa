@@ -384,7 +384,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
       </section>
       <section v-else-if="subCredential" class="settings-part" :data-testid="`subpanel-${sub.kind}:${sub.id}`">
         <p class="pref-note">{{ featureSettingsYou }}</p>
-        <CredentialRow :api="api" :view="subCredential" :can-connect="!!credentials?.canConnect" />
+        <CredentialRow :api="api" :view="subCredential" :can-connect="!!credentials?.canConnect" :on-server="!!credentials?.onServer" />
         <FeatureMount v-for="b in besideCredential" :key="`${b.id}:${sub.kind}:${sub.id}`" :mount="b.mount" :testid="`beside-${b.id}`" />
       </section>
       <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">

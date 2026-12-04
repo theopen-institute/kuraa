@@ -46,7 +46,7 @@ watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
 }, { immediate: true });
 
 /** The styles its owner added (0212, step 4), to say what they may do. */
-const { value: styles } = useForApi<NamedStyle[]>(() => props.api, (api) => api.styles(), () => []);
+const { value: styles } = useForApi<NamedStyle[]>('styles', () => props.api, (api) => api.styles(), () => []);
 
 /** Choosing a folder: the shell's own dialog, else the page's. */
 const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);

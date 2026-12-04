@@ -114,13 +114,15 @@ watch(subPart, (p) => {
 });
 
 // ── Syncs (the online copy): each one's settings, for the open workspace.
-const { value: syncs } = useForApi<SyncInfo[]>(() => props.api, (api) => api.syncs().then((r) => r.syncs), () => []);
+// Kept under the host with the Syncs section's own (one answer for both: forApi.ts).
+const { value: syncsSaid } = useForApi<{ canManage: boolean; syncs: SyncInfo[] } | null>('syncs', () => props.api, (api) => api.syncs(), () => null);
+const syncs = computed(() => syncsSaid.value?.syncs ?? []);
 const subSync = computed(() => (sub.value?.kind === 'sync' ? syncs.value.find((x) => x.id === sub.value!.id) ?? null : null));
 
 // ── Credentials (0298): your key, pairing or token for each component that asks for one (a reference library, a
 // device, a cloud voice), in a subpanel (yours alone), the same row for every kind. A credential added or removed
 // there shows in its row.
-const { value: credentials, load: loadCredentials } = useForApi<CredentialsInfo | null>(() => props.api, (api) => api.credentials(), () => null);
+const { value: credentials, load: loadCredentials } = useForApi<CredentialsInfo | null>('credentials', () => props.api, (api) => api.credentials(), () => null);
 onMounted(() => window.addEventListener(CREDENTIALS_CHANGED, loadCredentials));
 onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, loadCredentials));
 type CredentialKind = 'references' | 'devices' | 'voices';

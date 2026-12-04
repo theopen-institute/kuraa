@@ -8,37 +8,32 @@
 // removing them is for whoever runs the host (the desktop app, pnpm dev), with
 // their own git credentials. Each leads with one target; any more added are
 // listed the same way. Its name and its words come from the component.
-import { ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import type { HostApi, SyncInfo, SyncTargetInfo } from './api.js';
+import { useForApi, useSetForApi } from './forApi.js';
 import { time } from './labels.js';
-import { usePolling } from './polling.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import SiteCredential from './SiteCredential.vue';
 
 const props = defineProps<{ api: HostApi; /** Only this sync (its subpanel, under Host's components). */ only?: string }>();
-const syncs = shallowRef<SyncInfo[]>([]);
-const canManage = ref(false);
+type Syncs = { canManage: boolean; syncs: SyncInfo[] };
+// Read every 3 s while shown (forApi.ts); not reachable for a while, what was read last stays.
+const { value: said } = useForApi<Syncs | null>('syncs', () => props.api, (api) => api.syncs(), () => null, { pollMs: 3000 });
+const setSaid = useSetForApi<Syncs | null>('syncs', () => props.api);
+const syncs = computed(() => said.value?.syncs ?? []);
+const canManage = computed(() => said.value?.canManage ?? false);
 const target = ref<Record<string, string>>({});
 const busy = ref(false);
 const error = shallowRef<{ id: string; error: unknown } | null>(null);
-
-async function load() {
-  try {
-    const r = await props.api.syncs();
-    syncs.value = r.syncs;
-    canManage.value = r.canManage;
-  } catch { /* not reachable now: read again on the next round */ }
-}
-// Read every 3 s while shown (polling.ts).
-usePolling(load, 3000);
 
 async function act(id: string, fn: () => Promise<SyncInfo>) {
   busy.value = true;
   error.value = null;
   try {
     const next = await fn();
-    syncs.value = syncs.value.map((s) => (s.id === next.id ? next : s));
+    // As the change returned it, for every part showing the syncs, until the next round reads them.
+    setSaid((was) => (was ? { ...was, syncs: was.syncs.map((s) => (s.id === next.id ? next : s)) } : null));
   } catch (e) {
     error.value = { id, error: e };
   } finally {

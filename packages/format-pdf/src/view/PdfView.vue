@@ -6,7 +6,8 @@
 // Read in pdf.js's worker (which evaluates nothing; its forms and scripts off). The viewer lays its pages out, draws
 // those in view and near it, lets the others' pictures and text go (a long PDF's canvases would grow without bound:
 // 0330), puts its text over each page to select and copy, its links to follow (within it, or out, as every outside
-// link opens), and its structure for a screen reader. Zoom: out, in, and to the width; or two fingers on a touch
+// link opens), and its structure for a screen reader. Find (0359): ⌘F with the focus in it, or its bar's Find, each
+// match highlighted, the next and previous gone to (↩, ⇧↩, ⌘G). Zoom: out, in, and to the width; or two fingers on a touch
 // screen (0345: the pages scaled as they move, drawn again at that zoom once they are lifted).
 //
 // With `places` (0202), places in it are named as offsets in its text (pdfText.ts): the passage selected is said
@@ -17,10 +18,10 @@
 // highlights): given an element over the page, and the page's size in points; what it returns is called when the
 // page is drawn again, let go, or the PDF closed. With `overlayActive`, that layer is above the page's text and takes
 // the pointer (drawing on it), else under the text, clear of the pointer.
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
 import { pdfjsLib } from './pdfjs.js';
-import { EventBus, LinkTarget, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
+import { EventBus, FindState, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs';
 import 'pdfjs-dist/web/pdf_viewer.css';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
@@ -36,7 +37,18 @@ const S = {
   zoomIn: 'Larger',
   fitWidth: 'Fit width',
   pdfFailed: (why: string) => `The PDF could not be shown: ${why}`,
+  find: 'Find',
+  findIn: 'Find in this PDF',
+  of: (current: number | string, total: number) => `${current} of ${total.toLocaleString()}`,
+  none: 'None',
+  matchCase: 'Match case',
+  previous: 'Previous match',
+  next: 'Next match',
+  close: 'Close',
 };
+const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+/** The keys its buttons' titles name, as people read them here. */
+const SAID = { find: mac ? '⌘F' : 'Ctrl+F', enter: mac ? '↩' : 'Enter', shiftEnter: mac ? '⇧↩' : 'Shift+Enter', escape: 'Esc' };
 
 const props = defineProps<{
   blob: Blob;
@@ -82,6 +94,8 @@ let pdf: PDFDocumentProxy | null = null;
 let task: PDFDocumentLoadingTask | null = null;
 let viewer: PDFViewer | null = null;
 let links: PDFLinkService | null = null;
+/** The viewer's events: what is found is asked for, and said, through them. */
+let bus: EventBus | null = null;
 const closing = new AbortController();
 let gone = false;
 /** With `places`: each page's text items, read once, so that the text and what is drawn over each page agree. */
@@ -231,44 +245,65 @@ function onPages() {
   laidOut();
 }
 
-// ── Offsets in a span: its text is pdf.js's as drawn (a ligature one character), the text counted is normalized. ──
+// ── Offsets in a span: its text is pdf.js's as drawn (a ligature one character), the text counted is normalized. A
+// span is one text item; while what is found is highlighted, its text is in several pieces (pdf.js's highlighter puts
+// each match in a span of its own), so a place in it is read from the span's start, whatever it is in. ──
 
 /** For each place in a span's text, where it is in the text as counted (pdf.js's normalizeUnicode, one character at a time). */
-const countedOf = new WeakMap<Text, number[]>();
-function counted(node: Text): number[] {
-  let at = countedOf.get(node);
+const countedOf = new WeakMap<HTMLElement, number[]>();
+function counted(span: HTMLElement): number[] {
+  let at = countedOf.get(span);
   if (at) return at;
   at = [0];
   let n = 0;
-  for (const ch of node.data) {
+  for (const ch of span.textContent ?? '') {
     for (let k = 1; k < ch.length; k++) at.push(n);
     n += normalizeUnicode(ch).length;
     at.push(n);
   }
-  countedOf.set(node, at);
+  countedOf.set(span, at);
   return at;
 }
-/** A place in a span's text, as counted. */
-const toCounted = (node: Text, k: number) => counted(node)[Math.min(k, node.data.length)] ?? k;
-/** A place counted, in a span's text: a character taken apart in the count (a ligature) taken whole, from its start or to its end. */
-function fromCounted(node: Text, c: number, end: boolean): number {
-  const at = counted(node);
+/** Where a place in a span (a node in it, and an offset there, as a selection names one) is in its text as drawn. */
+function drawnAt(span: HTMLElement, node: Node, offset: number): number {
+  const r = document.createRange();
+  r.setStart(span, 0);
+  r.setEnd(node, offset);
+  return r.toString().length;
+}
+/** A place in a span, as counted. */
+const toCounted = (span: HTMLElement, node: Node, offset: number) => {
+  const at = counted(span);
+  return at[Math.min(drawnAt(span, node, offset), at.length - 1)]!;
+};
+/** A place counted, in a span's text as drawn: a character taken apart in the count (a ligature) taken whole, from its start or to its end. */
+function fromCounted(span: HTMLElement, c: number, end: boolean): number {
+  const at = counted(span);
   if (end) {
     const i = at.findIndex((x) => x >= c);
-    return i < 0 ? node.data.length : i;
+    return i < 0 ? at.length - 1 : i;
   }
   let i = 0;
   while (i + 1 < at.length && at[i + 1]! <= c) i++;
   return i;
 }
+/** A place in a span's text as drawn, as a node of it and an offset there (the start of a piece, or at an end the end of one). */
+function pointIn(span: HTMLElement, k: number, end: boolean): [Text, number] | null {
+  const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+  let last: Text | null = null;
+  let n = 0;
+  for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+    if (k < n + t.data.length || (end && k === n + t.data.length)) return [t, k - n];
+    n += t.data.length;
+    last = t;
+  }
+  return last ? [last, last.data.length] : null;
+}
 
 /** The spans of the text drawn over pages, each with where it starts in the text. */
 const spansOf = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('.textLayer span[data-o]')];
 /** A span's text, as counted. */
-const countedLength = (span: HTMLElement) => {
-  const node = span.firstChild;
-  return node instanceof Text ? toCounted(node, node.data.length) : (span.textContent?.length ?? 0);
-};
+const countedLength = (span: HTMLElement) => counted(span).at(-1)!;
 
 /** A page's marks drawn again: each passage's lines, as boxes in its maker's colour. */
 function drawMarks(n: number) {
@@ -285,13 +320,14 @@ function drawMarks(n: number) {
   for (const m of marks) {
     for (const span of spans) {
       const o = Number(span.dataset.o);
-      const node = span.firstChild;
-      if (!(node instanceof Text)) continue;
       const a = Math.max(m.from, o);
       const b = Math.min(m.to, o + countedLength(span));
       if (a >= b) continue;
-      range.setStart(node, fromCounted(node, a - o, false));
-      range.setEnd(node, fromCounted(node, b - o, true));
+      const s = pointIn(span, fromCounted(span, a - o, false), false);
+      const e = pointIn(span, fromCounted(span, b - o, true), true);
+      if (!s || !e) continue;
+      range.setStart(...s);
+      range.setEnd(...e);
       for (const r of range.getClientRects()) {
         if (!r.width || !r.height) continue;
         const el = document.createElement('div');
@@ -326,8 +362,7 @@ function placesOf(r: Range): { from: number; to: number } | null {
   if (!spans.length) return null;
   const at = (span: HTMLElement, node: Node, offset: number, end: boolean) => {
     const o = Number(span.dataset.o);
-    if (node instanceof Text && span.contains(node)) return o + toCounted(node, offset);
-    if (node === span) return o + (offset > 0 ? countedLength(span) : 0);
+    if (span.contains(node)) return o + toCounted(span, node, offset);
     return end ? o + countedLength(span) : o;
   };
   const from = at(spans[0]!, r.startContainer, r.startOffset, false);
@@ -385,7 +420,7 @@ function offsetAt(x: number, y: number): number | null {
   }
   const span = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>('.textLayer span[data-o]');
   if (!span || !box.value?.contains(span)) return null;
-  return Number(span.dataset.o) + (node instanceof Text ? toCounted(node, at) : 0);
+  return Number(span.dataset.o) + (node ? toCounted(span, node, at) : 0);
 }
 
 /** A link of the PDF's to outside it: opened as every outside link is (the system's browser, in the desktop app). */
@@ -394,6 +429,69 @@ function clicked(e: MouseEvent) {
   if (!a || !/^(https?|mailto):/i.test(a.href)) return;
   e.preventDefault();
   if (e.button === 0) window.open(a.href, '_blank', 'noopener');
+}
+
+// ── Find (0359): pdf.js's find controller, asked through the viewer's events; its matches highlighted in the text. ──
+
+const finding = ref(false);
+const query = ref('');
+const caseSensitive = ref(false);
+/** The match gone to (from 1; 0 for none) and how many there are, as the controller says; pending while it looks. */
+const found = ref({ current: 0, total: 0, pending: false });
+const findInput = useTemplateRef<HTMLInputElement>('findInput');
+
+/** Looked for: afresh as what is typed changes (`''`), or the next or previous match (`again`). */
+function look(type: '' | 'again', previous = false) {
+  bus?.dispatch('find', { source: null, type, query: query.value, caseSensitive: caseSensitive.value, entireWord: false, highlightAll: true, findPrevious: previous, matchDiacritics: false });
+}
+watch([query, caseSensitive], () => {
+  if (finding.value) look('');
+});
+
+/** The bar opened, or its field selected again: what is selected in the PDF looked for, if anything is (as in a document). */
+function openFind() {
+  const sel = window.getSelection();
+  const words = sel && sel.rangeCount && box.value?.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.toString().trim() : '';
+  if (words && !words.includes('\n')) query.value = words;
+  if (!finding.value) {
+    finding.value = true;
+    if (query.value) look('');
+  }
+  void nextTick(() => findInput.value?.select());
+}
+function closeFind() {
+  finding.value = false;
+  bus?.dispatch('findbarclose', { source: null });
+  box.value?.focus({ preventScroll: true });
+}
+function go(dir: 1 | -1) {
+  if (query.value) look('again', dir < 0);
+}
+
+/** Its keys, with the focus in it: ⌘F finds in this PDF (not in a document beside it, nor the browser's own find). */
+function viewKey(e: KeyboardEvent) {
+  const mod = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
+  if (mod && !e.shiftKey && !e.altKey && key === 'f') {
+    e.preventDefault();
+    e.stopPropagation();
+    openFind();
+  } else if (mod && !e.altKey && key === 'g' && finding.value) {
+    e.preventDefault();
+    e.stopPropagation();
+    go(e.shiftKey ? -1 : 1);
+  } else if (finding.value && e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeFind();
+  } else if (e.key === 'Enter' && e.target === findInput.value) {
+    e.preventDefault();
+    go(e.shiftKey ? -1 : 1);
+  }
+}
+/** The bar's buttons leave the focus in its field, so Enter goes on finding. */
+function keepFocus(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('button')) e.preventDefault();
 }
 
 /** What of it is read aloud (0254), worked out once from its pages' text as it is drawn; null before it is read. */
@@ -481,13 +579,26 @@ onMounted(async () => {
     pages.value = pdf.numPages;
     if (!box.value || !inner.value) return;
     const eventBus = new EventBus();
+    bus = eventBus;
     links = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK, externalLinkRel: 'noopener noreferrer nofollow' });
+    // What is found (0359): looked for in its text by pdf.js (case and diacritics aside, unless asked), each match
+    // highlighted, the one gone to brought into view.
+    const findController = new PDFFindController({ linkService: links, eventBus });
+    const count = ({ matchesCount: m }: { matchesCount: { current: number; total: number } }) => {
+      found.value = { ...found.value, current: m.current, total: m.total };
+    };
+    eventBus.on('updatefindmatchescount', count);
+    eventBus.on('updatefindcontrolstate', (e: { state: number; matchesCount: { current: number; total: number } }) => {
+      count(e);
+      found.value = { ...found.value, pending: e.state === FindState.PENDING };
+    });
     // `abortSignal`: what it listens to let go on closing (pdf.js takes it; its types do not say so).
     const options: ConstructorParameters<typeof PDFViewer>[0] & { abortSignal: AbortSignal } = {
       container: box.value,
       viewer: inner.value,
       eventBus,
       linkService: links,
+      findController,
       // Its links, and nothing of its forms.
       annotationMode: AnnotationMode.ENABLE,
       removePageBorders: true,
@@ -561,13 +672,22 @@ const step = (by: number) => {
 </script>
 
 <template>
-  <div class="pdf-view" data-testid="pdf-view">
+  <div class="pdf-view" data-testid="pdf-view" @keydown="viewKey">
     <div class="pdf-bar">
       <span class="pdf-title" :title="title">{{ title }}</span>
       <span class="muted" data-testid="pdf-pages">{{ pages ? S.pdfPages(pages) : S.loading }}</span>
       <button type="button" :aria-label="S.zoomOut" @click="step(-0.25)">−</button>
       <button type="button" :aria-label="S.zoomIn" @click="step(0.25)">+</button>
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
+      <button type="button" :aria-expanded="finding" :title="`${S.findIn} (${SAID.find})`" data-testid="pdf-find" :disabled="!pages" @click="openFind">{{ S.find }}</button>
+    </div>
+    <div v-if="finding" class="pdf-bar pdf-find" role="search" :aria-label="S.findIn" data-testid="pdf-find-bar" @mousedown="keepFocus">
+      <input ref="findInput" v-model="query" data-testid="pdf-find-input" :placeholder="S.findIn" :aria-label="S.findIn" spellcheck="false">
+      <span class="pdf-find-count" data-testid="pdf-find-count" aria-live="polite">{{ !query ? '' : found.total ? S.of(found.current || '–', found.total) : found.pending ? '…' : S.none }}</span>
+      <button type="button" :class="{ active: caseSensitive }" :aria-pressed="caseSensitive" :title="S.matchCase" data-testid="pdf-find-case" @click="caseSensitive = !caseSensitive">Aa</button>
+      <button type="button" :title="`${S.previous} (${SAID.shiftEnter})`" :aria-label="S.previous" data-testid="pdf-find-previous" :disabled="!found.total" @click="go(-1)">↑</button>
+      <button type="button" :title="`${S.next} (${SAID.enter})`" :aria-label="S.next" data-testid="pdf-find-next" :disabled="!found.total" @click="go(1)">↓</button>
+      <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="pdf-find-close" @click="closeFind">✕</button>
     </div>
     <p v-if="failed" class="pdf-failed" role="alert">{{ S.pdfFailed(failed) }}</p>
     <!-- pdf.js's viewer scrolls a box placed absolutely (as it asks), in one that takes the room there is. -->
@@ -576,6 +696,7 @@ const step = (by: number) => {
         ref="box"
         class="pdf-pages"
         :class="{ 'pdf-overlay-active': overlayActive }"
+        tabindex="0"
         @pointerup="selected"
         @keyup="selected"
         @scroll.passive="scrolled"
@@ -593,6 +714,14 @@ const step = (by: number) => {
 .pdf-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .pdf-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+/* Find's row (0359), under the bar, as long as it is open. */
+.pdf-find input { flex: 1; min-width: 6rem; max-width: 20rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
+.pdf-find button.active { background: var(--accent-soft); }
+.pdf-find-count { min-width: 4.5em; color: var(--muted); }
+/* The pages take the focus (a click there, or Tab), so ⌘F finds in them: a ring only for the keyboard's. */
+.pdf-pages:focus:not(:focus-visible) { outline: none; }
+/* What is found: pdf.js's highlights, in find's colours in a document (0160), the one gone to darker. */
+.pdf-pages .textLayer .highlight { --highlight-bg-color: rgb(250 204 21 / 0.45); --highlight-selected-bg-color: rgb(250 160 21 / 0.75); }
 .pdf-failed { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--warn, #b45309); font-size: var(--fs-12); }
 .pdf-scroll { position: relative; flex: 1; min-height: 0; }
 /* A pinch is the view's own (0345): the page is not zoomed by one here, only moved by a finger. */

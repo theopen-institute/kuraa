@@ -197,8 +197,10 @@ export interface OutsideLinkView {
   field: string;
   /** Its source, as people know it: Zotero, reMarkable. */
   source: string;
-  what: 'note' | 'notebook';
-  /** The library it is in, or the notebook's name, where known. */
+  /** What it is linked to, in its feature's words (0329): the banner's few, and in full on hovering. */
+  label: string;
+  about: string;
+  /** Its name, shown beside the banner's words where it has no page of its feature's: a notebook's, where known. */
   name: string | null;
   /** Kept in step both ways; else from there only, and read only here. */
   both: boolean;

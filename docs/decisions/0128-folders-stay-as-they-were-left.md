@@ -1,5 +1,7 @@
 # 0128 · Folders stay open or closed as they were left
 
+*Since [0379](0379-folds-follow-you.md): folds are kept with your settings, by workspace id, and follow you to your other devices.*
+
 From feedback: every folder in the file tree opened again each time the app did, however it had
 been left. The file tree ([0087](0087-navigation-is-made-of-components.md)) kept which folders were
 closed only while the page was open.

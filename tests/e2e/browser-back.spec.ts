@@ -15,7 +15,7 @@ test('Back and Forward go through the places seen, across tabs, and leave Kuraa 
   expect((await doc(`${folder}/c.md`, 'Cliffs', 'High and white.')).status).toBe(201);
   expect((await doc(`${folder}/d.md`, 'Dunes', 'Sand to the horizon.')).status).toBe(201);
   // A page before Kuraa's to go back to: a new tab's blank one is not kept in its history by every browser (Firefox).
-  await page.goto('/favicon.ico');
+  await page.goto('/apple-touch-icon.png');
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   const title = page.getByTestId('pane').first().locator('h1.doc-title');
 
@@ -69,7 +69,7 @@ test('Back and Forward go through the places seen, across tabs, and leave Kuraa 
 
   // Past the first place: out of Kuraa, to the page before it.
   await page.goBack();
-  await expect(page).toHaveURL(/\/favicon\.ico$/);
+  await expect(page).toHaveURL(/\/apple-touch-icon\.png$/);
   // And Forward back into it, where it was.
   await page.goForward();
   await expect(title).toHaveText('Arrival');

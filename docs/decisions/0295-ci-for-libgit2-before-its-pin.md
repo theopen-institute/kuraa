@@ -3,8 +3,9 @@
 Interprets [0238](0238-tests-for-real-questions.md) (the whole suite is CI's) for libgit2 as the app's git
 ([0281](0281-libgit2-carried-by-the-app-and-the-server.md), [0288](0288-the-desktop-app-brings-no-git-program.md)).
 
-**Status: built.** The owner, after 0.22.0 took five rounds of CI to release: *"should I be approaching ci
-differently?"*, then, of what was proposed, *"yes, do all four after the release"*.
+**Status: built; changed by [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md)**, which has Check try the pin
+where it is the checkout's and run the macOS and Windows jobs only where a push reaches their tests. The owner, after
+0.22.0 took five rounds of CI to release: *"should I be approaching ci differently?"*, then, of what was proposed, *"yes, do all four after the release"*.
 
 ## What went wrong at 0.22.0
 

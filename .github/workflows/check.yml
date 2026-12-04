@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # What the libgit2 jobs on macOS and Windows run (and, on macOS, the host under Bare): the repository through libgit2
+  # against the git program, packs between devices, housekeeping.
+  PLATFORM_TESTS: packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -61,25 +66,65 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # libgit2: the pinned release where it is this checkout's (0337), the bytes a release carries; where not (before a
+      # pin, or with es-git.patch changed since), es-git built here, its build kept between runs (0295).
+      - id: libgit2
+        shell: bash
+        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.libgit2.outputs.pinned == 'true'
+        run: node packages/git-native/build/use-pin.mjs
+      - if: steps.libgit2.outputs.pinned != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
           key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
-      - run: node packages/git-native/build/build-es-git.mjs
+      - if: steps.libgit2.outputs.pinned != 'true'
+        run: node packages/git-native/build/build-es-git.mjs
       - run: pnpm test
         env:
           KURAA_GIT: ${{ matrix.git }}
           KURAA_PEER_PACKS: '1'
           KURAA_TEST_SLOW: '2'
 
-  # libgit2 on a Mac and on Windows, which the app carries it to (0281): es-git built on each, and the tests that hold
-  # it against the git program (the repository through both: the same answers, the same objects by the same ids), packs
-  # between devices, and housekeeping. Not the whole suite: the host's tests run on Linux alone, with either git.
+  # Whether the libgit2 jobs on macOS and Windows have anything to try (0337): what changed since the last push (a pull
+  # request's base) reaches one of their tests (scripts/reaches-tests.mjs, by vitest's module graph, as merge-to-main
+  # asks it). Always on a release candidate, whose every commit is tried in full.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.reach.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: reach
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/candidate/* ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            read -ra tests <<< "$PLATFORM_TESTS"
+            node scripts/reaches-tests.mjs "$BASE" "${tests[@]}" packages/host-bare/test/bare.test.ts >> "$GITHUB_OUTPUT"
+          fi
+
+  # libgit2 on a Mac and on Windows, which the app carries it to (0281): the pinned build on each (or es-git built there,
+  # 0337), and the tests that hold it against the git program (the repository through both: the same answers, the same
+  # objects by the same ids), packs between devices, and housekeeping. Not the whole suite: the host's tests run on
+  # Linux alone, with either git. Only where the push reaches those tests (the changes job, 0337).
   # Windows on Arm too: its C runtime compares names unlike x64's (0290), found only as 0.22.0 was released.
   libgit2-platforms:
+    needs: changes
+    if: needs.changes.outputs.platforms == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -103,15 +148,24 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # libgit2: the pinned release where it is this checkout's (0337), the bytes a release carries; where not (before a
+      # pin, or with es-git.patch changed since), es-git built here, its build kept between runs (0295).
+      - id: libgit2
+        shell: bash
+        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.libgit2.outputs.pinned == 'true'
+        run: node packages/git-native/build/use-pin.mjs
+      - if: steps.libgit2.outputs.pinned != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
           key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
-      - run: node packages/git-native/build/build-es-git.mjs
-      - run: pnpm exec vitest run packages/host/test/repository-libgit.test.ts packages/host/test/packs.test.ts packages/host/test/housekeeping.test.ts
+      - if: steps.libgit2.outputs.pinned != 'true'
+        run: node packages/git-native/build/build-es-git.mjs
+      - run: pnpm exec vitest run ${{ env.PLATFORM_TESTS }}
         env:
           KURAA_GIT: libgit2
           KURAA_PEER_PACKS: '1'

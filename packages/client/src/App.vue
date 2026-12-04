@@ -2,9 +2,10 @@
 // The client: a file tree, the main area's panes (0178: groups of tabs, split as people like, each a live editor
 // or a folder's view), and a history sidebar that starts closed. Everything else is in the menu, so the page is
 // mostly the document. The open document is the active pane's: menus, panels and keys are about it.
-import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, markRaw, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { otherVersion, type DocumentVersion, type FeaturePanel as FeaturePanelSpec, type OpenIn } from '@kuraa/feature-kit/client';
 import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
+import { PLATFORM_KEY } from './webPlatform.js';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -77,6 +78,8 @@ import { startTheme } from './theme.js';
 import { refreshLanguage } from './language.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, editors: () => ({}), views: () => ({}), features: () => ({}) });
+// What the device offers, for what the app draws (0369: `usePlatform()`).
+provide(PLATFORM_KEY, () => props.shell.platform ?? NO_PLATFORM);
 // The shell's block renderers (0242), taken as a component's are, before any component's.
 for (const r of props.blocks ?? []) addBlockRenderer(r, null);
 
@@ -578,7 +581,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
-const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked } = useNewFiles({
+const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -1174,7 +1177,6 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
-    <input ref="filesPicker" type="file" multiple hidden data-testid="add-files-file" @change="filesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
     <FilesList

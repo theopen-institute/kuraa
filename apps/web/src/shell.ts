@@ -7,7 +7,7 @@
 //   web           a host or hub serves this page; a link may carry ?token=… (with
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
-import { webPlatform, webShell, type FolderPurpose, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
+import { webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { makePlatform, type Platform } from '@kuraa/feature-kit/platform';
 import { leaveGuard } from './leave.js';
@@ -47,7 +47,6 @@ export function resolveShell(): ResolvedShell {
         // Its own workspaces again, with the hub's current address and access code.
         ...(config?.managesHost ? { reconnect: () => void bridge.home() } : {}),
         // The app's own folder dialog, and its menu's Preferences, Open Folder, Help and New Document.
-        ...(bridge.chooseFolder ? { chooseFolder: (purpose: FolderPurpose) => bridge.chooseFolder!(purpose) } : {}),
         ...(bridge.onPreferences ? { onPreferences: (show: () => void) => bridge.onPreferences!(show) } : {}),
         ...(bridge.onOpenFolder ? { onOpenFolder: (show: () => void) => bridge.onOpenFolder!(show) } : {}),
         // The app updating itself (decision 0051): Restart now, once an update is downloaded, and its release notes (0143).

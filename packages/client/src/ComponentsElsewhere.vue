@@ -28,8 +28,10 @@ const picking = shallowRef(false);
 
 async function add() {
   error.value = '';
-  if (props.shell.chooseFolder) {
-    const picked = await props.shell.chooseFolder('component');
+  // The system's dialog where the app has one for its host (0369), else the page's own picker.
+  const folder = props.shell.platform?.get('pick')?.folder;
+  if (folder) {
+    const picked = await folder('component');
     if (picked) await added(picked);
   } else {
     picking.value = true;

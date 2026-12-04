@@ -5,12 +5,12 @@
 // the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
 import { strToU8, zipSync } from 'fflate';
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
-import type { PlatformFile, ThemeEditorContext } from '@kuraa/feature-kit/client';
+import type { PickedFile, PlatformFile, ThemeEditorContext } from '@kuraa/feature-kit/client';
 import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { GROUPS, draftOf, fileName, fontFileOf, isColour, isFont, isSize, longHex, themeOf, themeText, withFamilyFirst } from './model.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: ThemeEditorContext; saveFile: (file: PlatformFile) => Promise<void> }>();
+const props = defineProps<{ ctx: ThemeEditorContext; saveFile: (file: PlatformFile) => Promise<void>; pickFiles: (o: { accept?: string[]; multiple?: boolean }) => Promise<PickedFile[]> }>();
 
 const draft = reactive(draftOf(props.ctx.start.theme));
 /** The scheme being edited: the theme's only one, if it gives one alone; else the system's. */
@@ -92,20 +92,15 @@ function chooseFace(f: ThemeFont, id: string) {
 // ── Fonts it brings (0212, step 3): for a document's text or its code, never the app's own; each added first in that
 // font's list, and checked as the core checks them.
 const fontProblem = ref<string | null>(null);
-const fontInput = ref<HTMLInputElement | null>(null);
 let addingTo: 'serif' | 'title' | 'mono' = 'serif';
 const brought = (f: ThemeFont) => draft.fontFiles.map((file, n) => ({ file, n })).filter(({ file }) => fontNames(draft.fonts[f] ?? '').some((name) => name.toLowerCase() === file.family.toLowerCase()));
-function askFont(f: 'serif' | 'title' | 'mono') {
+/** A font's files, chosen with the system's picker (0369). */
+async function askFont(f: 'serif' | 'title' | 'mono') {
   addingTo = f;
   fontProblem.value = null;
-  fontInput.value?.click();
-}
-async function fontChosen(e: Event) {
-  const input = e.target as HTMLInputElement;
-  const chosen = [...(input.files ?? [])];
-  input.value = '';
+  const chosen = await props.pickFiles({ accept: ['.woff2', '.ttf', '.otf', 'font/woff2', 'font/ttf', 'font/otf'], multiple: true });
   for (const f of chosen) {
-    const bytes = await f.arrayBuffer();
+    const bytes = await f.data.arrayBuffer();
     const why = !isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength))) ? S.notFont
       : bytes.byteLength > FONT_FILE_LIMITS.bytes ? S.tooLarge(FONT_FILE_LIMITS.bytes / 1e6)
       : fontBytes.value.reduce((n, b) => n + b.byteLength, bytes.byteLength) > FONT_FILE_LIMITS.total ? S.tooMuch(FONT_FILE_LIMITS.total / 1e6)
@@ -276,7 +271,6 @@ function saveToFile() {
           <button type="button" class="te-reset" :title="S.addFontAbout" :disabled="!fontsReady" :data-testid="`theme-editor-add-font-${f}`" @click="askFont(f)">{{ S.addFont }}</button>
         </div>
       </div>
-      <input ref="fontInput" type="file" accept=".woff2,.ttf,.otf,font/woff2,font/ttf,font/otf" multiple hidden data-testid="theme-editor-font-file" @change="fontChosen" />
       <p v-if="fontProblem" class="te-warn" role="alert" data-testid="theme-editor-font-problem">{{ fontProblem }}</p>
       <p v-if="fontsMissing" class="te-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
     </fieldset>

@@ -6,7 +6,10 @@
 //   share   `navigator.share`, where the browser has it (Safari, Chromium on Windows, ChromeOS and Android); none else
 //   open    an address in a window of its own (`window.open`): a browser's tab; the desktop app and the iOS app open
 //           it in the system's browser (or its own app). A file in another app: none (saved instead)
-import { bytesOf, type FileBytes, type OpenService, type PlatformFile, type PlatformServices, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
+//   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
+//           chooses folders. A folder by its path: the desktop app's dialog only
+import { inject, type InjectionKey } from 'vue';
+import { bytesOf, NO_PLATFORM, type FileBytes, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {
@@ -72,8 +75,54 @@ export const webOpen: OpenService = {
   },
 };
 
+/**
+ * The page's file picker (`<input type=file>`), which every browser and app shows as its system's (a computer's
+ * dialog, an iPhone's Files): made as it is asked, within the click that asks it. Cancelled: none.
+ */
+function chooseFiles(set: (input: HTMLInputElement) => void): Promise<PickedFile[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.hidden = true;
+    set(input);
+    const done = (files: PickedFile[]) => {
+      input.remove();
+      resolve(files);
+    };
+    input.addEventListener('change', () =>
+      done([...(input.files ?? [])].map((f) => ({ name: f.name, type: f.type, data: f, ...(f.webkitRelativePath ? { path: f.webkitRelativePath } : {}) }))),
+    );
+    input.addEventListener('cancel', () => done([]));
+    document.body.append(input);
+    input.click();
+  });
+}
+
+export const webPick: PickService = {
+  files: (o = {}) =>
+    chooseFiles((input) => {
+      if (o.accept?.length) input.accept = o.accept.join(',');
+      input.multiple = !!o.multiple;
+    }),
+  // A folder's files, where the browser chooses folders (`webkitdirectory`).
+  ...(typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype ? { folderFiles: () => chooseFiles((input) => (input.webkitdirectory = true)) } : {}),
+};
+
 /** What the page offers by itself. */
 export function webPlatform(): Partial<PlatformServices> {
   const share = webShare();
-  return { save: webSave, open: webOpen, ...(share ? { share } : {}) };
+  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}) };
+}
+
+/** The device's catalog, as the app gives it to what it draws (App.vue provides it): `usePlatform()`. */
+export const PLATFORM_KEY: InjectionKey<() => Platform> = Symbol('platform');
+
+/** What the device offers, in a component the app draws; nothing where none was provided (a test's). */
+export function usePlatform(): () => Platform {
+  return inject(PLATFORM_KEY, () => NO_PLATFORM);
+}
+
+/** A file chosen as the page's own `File`, for code that reads one (the page's picker gives one already). */
+export async function fileOf(p: PickedFile): Promise<File> {
+  return typeof File !== 'undefined' && p.data instanceof File ? p.data : new File([await p.data.arrayBuffer()], p.name, { type: p.type });
 }

@@ -1,7 +1,7 @@
 // The theme editor's page half (0212): a theme made or changed, in Settings › You › Theme. The core keeps the themes
 // and shows the page in one; this only edits it, through the themes' context (ThemeEditorContext).
 import { createApp } from 'vue';
-import { defineClientFeature, type FeatureClientContext, type PlatformFile } from '@kuraa/feature-kit/client';
+import { defineClientFeature, type FeatureClientContext, type PickedFile, type PlatformFile } from '@kuraa/feature-kit/client';
 import ThemeEditor from './ThemeEditor.vue';
 import { S } from './strings.js';
 
@@ -9,10 +9,12 @@ import { S } from './strings.js';
 let own: FeatureClientContext | null = null;
 /** A file saved where the person says (the desktop app asks where, an iPhone's share sheet). */
 const save = (file: PlatformFile): Promise<void> => own?.platform('save')?.save(file) ?? Promise.resolve();
+/** Files chosen with the system's picker (a font's). */
+const pick = (o: { accept?: string[]; multiple?: boolean }): Promise<PickedFile[]> => own?.platform('pick')?.files(o) ?? Promise.resolve([]);
 
 export const themeEditorClient = defineClientFeature({
   id: 'theme-editor',
-  uses: ['platform.save'],
+  uses: ['platform.save', 'platform.pick'],
   activate(ctx) {
     own = ctx;
     return () => {
@@ -22,7 +24,7 @@ export const themeEditorClient = defineClientFeature({
   themeEditor: {
     label: S.label,
     mount(element, ctx) {
-      const app = createApp(ThemeEditor, { ctx, saveFile: save });
+      const app = createApp(ThemeEditor, { ctx, saveFile: save, pickFiles: pick });
       app.mount(element);
       return () => app.unmount();
     },

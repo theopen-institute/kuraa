@@ -56,8 +56,6 @@ export interface Shell {
    * that runs the host knows them): after the host turned the access code down.
    */
   reconnect?(): void;
-  /** A folder the person picks with the shell's own dialog, or null; without it, the client's FolderPicker. */
-  chooseFolder?(purpose: FolderPurpose): Promise<string | null>;
   /** Be told when the shell's own menus ask for Settings (the desktop app's menu bar icon's Settings…, 0244). */
   onPreferences?(show: () => void): void;
   /**
@@ -105,8 +103,8 @@ export interface Shell {
   };
 }
 
-/** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools. */
-export type FolderPurpose = 'open' | 'workspaces' | 'data' | 'component';
+/** What a folder is being chosen for: to open as a workspace, for new workspaces, or for packages and tools (the platform's `pick.folder`, 0369). */
+export type { FolderPurpose } from '@kuraa/feature-kit/platform';
 
 /** You on this computer (the host's peers/person.ts, 0035). */
 export interface PersonInfo {
@@ -179,8 +177,6 @@ export interface ShellBridge {
   leave(): Promise<void>;
   /** Back to this app's own workspaces (from the launcher); also how the client reconnects. */
   home(): Promise<void>;
-  /** A folder picked with the app's own dialog, or null. */
-  chooseFolder?(purpose: FolderPurpose): Promise<string | null>;
   /** Called when the app's own menus ask for Settings (its menu bar icon's). */
   onPreferences?(show: () => void): void;
   /** Called when the app's menu asks to open a folder. */

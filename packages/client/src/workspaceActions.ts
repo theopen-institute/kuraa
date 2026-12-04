@@ -72,11 +72,11 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     chosen.value = id;
   }
 
-  /** Choosing a folder to open, in the page (where the shell has no folder dialog of its own). */
+  /** Choosing a folder to open: the system's dialog where the app has one for its host (0369: `pick.folder`), else in the page. */
   const pickingFolder = shallowRef<((path: string | null) => void) | null>(null);
   function pickFolder(): Promise<string | null> {
-    const shell = ctx.shell();
-    if (shell.chooseFolder) return shell.chooseFolder('open');
+    const folder = ctx.shell().platform?.get('pick')?.folder;
+    if (folder) return folder('open');
     return new Promise((resolve) => {
       pickingFolder.value = (path) => {
         pickingFolder.value = null;

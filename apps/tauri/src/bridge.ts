@@ -13,7 +13,7 @@
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import { accelerator } from './accelerator.js';
-import type { FolderPurpose, HeldUpdate, MenuBarMenu, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
+import type { HeldUpdate, MenuBarMenu, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
 declare global {
   interface Window {
@@ -122,6 +122,11 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     voices: () => invoke('system_voices'),
     speak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
   },
+  // A folder of this computer's, for the host on it, with the system's dialog (0369, step 4): only the app's own
+  // pages are told the app has it (below); the page chooses files with its own picker, the system's here too.
+  pick: {
+    folder: (purpose) => invoke<string | null>('choose_folder', { purpose: String(purpose) }),
+  },
   // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
@@ -151,7 +156,6 @@ if (isAppPage || config) {
     home: () => invoke('home'),
     ...(own
       ? {
-          chooseFolder: (purpose: FolderPurpose) => invoke<string | null>('choose_folder', { purpose }),
           // An update downloaded: its version, where its release notes are (0143), the notes (0262), or null, and the
           // notes of the releases since the version running (0296).
           onUpdateReady: (show: (update: UpdateReady) => void) => {
@@ -184,14 +188,17 @@ if (isAppPage || config) {
 }
 
 // What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
-// device's, in every page the window shows (a joined host's too: each service is one any page may ask).
+// device's, in every page the window shows (a joined host's too), but a folder by its path, which is for the host on
+// this computer: only its own pages (the shell's `choose_folder` answers no other).
+const ownPage = isAppPage || config?.managesHost === true;
+const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || service !== 'pick'));
 const platformOn: NonNullable<PlatformBridge['on']> = (service, event, fn) => {
   const key = `${service}:${event}`;
   const set = platformListeners.get(key) ?? new Set();
   platformListeners.set(key, set.add(fn));
   return () => void set.delete(fn);
 };
-const platform: PlatformBridge = Object.freeze({ report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall, on: platformOn });
+const platform: PlatformBridge = Object.freeze({ report: Object.freeze(report), call: platformCall, on: platformOn });
 Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
 
 // The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, and Quit Now.

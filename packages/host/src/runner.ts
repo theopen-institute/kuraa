@@ -30,6 +30,7 @@ import {
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
 import type { RunComponents } from './components.js';
+import type { OfferedFor } from './peers/offers.js';
 import { writeAtomic } from './files.js';
 import { ToolStore, type ToolEnv, type ToolInfo, type ToolResult } from './tools.js';
 import { downloadInfo, startDownload, startRemove } from './render-downloads.js';
@@ -67,6 +68,23 @@ export interface RunOptions {
   dataDir?: string;
   /** The longest a render of a document may take once its process has started, in ms (default: 10 minutes). */
   renderTimeoutMs?: number;
+  /**
+   * The longest a run of a chunk may take once its session has it, in ms (0137, 0368: default DEFAULT_MAX_RUN_MS, an
+   * hour; 0: none). Past it the run is interrupted, and its session stopped if that does not end it.
+   */
+  maxRunMs?: number;
+  /** A workspace may ask for longer runs than maxRunMs (`.kuraa/run.json`, `"longestRun"`, in minutes). */
+  allowLongerRuns?: boolean;
+  /**
+   * Whom this host runs code for besides its own people (0368): nobody (the default), its person's other devices, or
+   * anyone in the workspace. Only sandboxed, whatever it says.
+   */
+  runFor?: OfferedFor;
+  /**
+   * Whom this host renders documents for that need no code run (0368, step 4): its person's other devices (the
+   * default), anyone in the workspace, or nobody. A render that runs code is for those it runs code for (runFor).
+   */
+  renderFor?: OfferedFor;
   /** The most sessions at once, each a document's with an engine, and the most renders where code runs at once (default: DEFAULT_MAX_SESSIONS). */
   maxSessions?: number;
   /**
@@ -99,6 +117,8 @@ export async function markDataDir(dir: string): Promise<void> {
 /** What a workspace asks for, in .kuraa/run.json. */
 interface WorkspaceRunConfig {
   access?: { workspace?: unknown; network?: unknown };
+  /** The longest a run may take, in minutes (0137): less than the host's, always; more, where it allows longer runs. */
+  longestRun?: unknown;
   [engine: string]: unknown;
 }
 
@@ -110,6 +130,8 @@ export interface HostAllows {
   environment: { label: string; sandboxed: boolean } | null;
   /** A workspace may ask for the network while its code runs. */
   network: boolean;
+  /** The longest a run may take here, in ms (0137); null: no longest. @since 0368 */
+  longestRun?: number | null;
   /** A workspace may ask to write to its own folder. */
   write: boolean;
   /** People may install packages and download tools. */
@@ -127,7 +149,7 @@ export interface RunDescription {
 
 const MAX_TEXT = 200_000;
 /** A file's extension, lower case, with the dot; '' for none. */
-const extensionOf = (path: string): string => {
+export const extensionOf = (path: string): string => {
   const dot = path.lastIndexOf('.');
   return dot > path.lastIndexOf('/') ? path.slice(dot).toLowerCase() : '';
 };
@@ -161,6 +183,16 @@ interface Job {
 }
 
 const CANCELLED = Symbol('cancelled');
+/** A length of time in words: "30 seconds", "an hour", "90 minutes", "2 hours". */
+const minutes = (ms: number): string => {
+  if (ms < 60_000) return Math.round(ms / 1000) <= 1 ? 'a second' : `${Math.round(ms / 1000)} seconds`;
+  const m = Math.round(ms / 60_000);
+  return m === 60 ? 'an hour' : m % 60 === 0 ? `${m / 60} hours` : m === 1 ? 'a minute' : `${m} minutes`;
+};
+/** The longest a run of a chunk may take, unless the host's operator says otherwise (0137, 0368): an hour. */
+export const DEFAULT_MAX_RUN_MS = 60 * 60_000;
+/** How long an interrupted run that went past its longest time has to end before its session is stopped. */
+const OVERRUN_GRACE_MS = 15_000;
 
 /**
  * A document's session with an engine. Its history is what it has run, in order,
@@ -183,6 +215,11 @@ interface Session {
   whenGone: Set<() => void>;
   /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
   hide: string[] | null;
+  /**
+   * Which file on disk each hidden path was as it opened (hideStamps): a file replaced since (a save writes a new file
+   * and renames it over the old; a checkout does the same) is no longer covered by what hides it (0137).
+   */
+  hideStamps: string | null;
   /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
   usedAt: number;
   info: RunSessionInfo;
@@ -204,6 +241,12 @@ function addStep(history: RunStep[], step: RunStep, partial: boolean): void {
   history.push(step);
   if (history.length > MAX_STEPS) history.splice(0, history.length - MAX_STEPS);
 }
+
+/** A run's id, as this host makes them: its time, then six random hex digits. */
+export const RUN_ID = /^[0-9a-z]{1,12}-[0-9a-f]{6}$/;
+
+/** A new run's id. */
+export const newRunId = (): string => `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
 
 export class Runner {
   private readonly sessions = new Map<string, Session>();
@@ -232,6 +275,8 @@ export class Runner {
     idleMs?: number;
     /** How long an engine has to settle a run once its session has stopped (default SETTLE_MS; the tests' is shorter). */
     settleMs?: number;
+    /** How long a run past its longest time has, once interrupted, before its session is stopped (default OVERRUN_GRACE_MS; the tests' is shorter). */
+    overrunGraceMs?: number;
     /** Workspace files code run for a document must not see (0066: files not everyone who reads the document reads). */
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
@@ -343,13 +388,34 @@ export class Runner {
       checking = env.check(this.o.options?.options?.[env.id])
         .catch((e: Error): EnvironmentStatus => ({ available: false, message: e.message }))
         .then((status) => {
+          const was = this.checked.get(env.id)?.status.available;
           this.checked.set(env.id, { at: Date.now(), status });
+          // There, or no longer (Podman started or stopped): whoever listens is told (0368: what this device offers).
+          if (was !== status.available) for (const fn of this.availabilityListeners) fn();
           return status;
         })
         .finally(() => this.checking.delete(env.id));
       this.checking.set(env.id, checking);
     }
     return shown && hit ? hit.status : checking;
+  }
+
+  private readonly availabilityListeners = new Set<() => void>();
+
+  /** Be told when where code runs becomes available or no longer is (0368). Returns how to stop. */
+  onAvailability(fn: () => void): () => void {
+    this.availabilityListeners.add(fn);
+    return () => this.availabilityListeners.delete(fn);
+  }
+
+  /** The renderers that need no environment (0107), every one loaded. */
+  get standaloneRenderers(): Renderer[] {
+    return [...(this.o.components.renderers?.values() ?? [])];
+  }
+
+  /** The engines that are on and render documents (where code runs), with what they render. */
+  get engineRenderers(): { engine: Engine; renderer: DocumentRenderer }[] {
+    return this.enabled ? this.engines.flatMap((engine) => (engine.render ? [{ engine, renderer: engine.render }] : [])) : [];
   }
 
   async describe(): Promise<RunDescription> {
@@ -431,6 +497,36 @@ export class Runner {
   }
 
   /** The most sessions at once on this host (0136); as many renders where code runs (renders.ts). */
+  /** Whom this host renders for without running code, besides its own people (0368, step 4). */
+  get renderFor(): OfferedFor {
+    const f = this.o.options?.renderFor;
+    return f === 'nobody' || f === 'members' ? f : 'own';
+  }
+
+  /** Whom this host runs code for besides its own people (0368). */
+  get runFor(): OfferedFor {
+    const f = this.o.options?.runFor;
+    return f === 'own' || f === 'members' ? f : 'nobody';
+  }
+
+  /** The longest a run may take here, in ms; 0: none (0137). */
+  get maxRunMs(): number {
+    const ms = this.o.options?.maxRunMs ?? DEFAULT_MAX_RUN_MS;
+    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+  }
+
+  /** The longest a run of this workspace may take, in ms, as it asks within what the host allows (0137); 0: none. */
+  private async longestRun(): Promise<number> {
+    const host = this.maxRunMs;
+    const asked = (await this.config()).longestRun;
+    if (typeof asked !== 'number' || !Number.isFinite(asked) || asked <= 0) return host;
+    const ms = asked * 60_000;
+    if (host && ms <= host) return ms;
+    if (this.o.options?.allowLongerRuns) return ms;
+    this.o.log(`the workspace asks for runs of up to ${asked} minutes; this host allows ${host ? `${Math.round(host / 60_000)}` : 'any number of'} minutes`);
+    return host;
+  }
+
   get maxSessions(): number {
     return this.o.options?.maxSessions ?? DEFAULT_MAX_SESSIONS;
   }
@@ -495,6 +591,7 @@ export class Runner {
       network: !!o?.allowNetwork,
       write: !!o?.allowWorkspaceWrite,
       installs: !!o?.allowInstalls,
+      longestRun: this.maxRunMs || null,
     };
   }
 
@@ -868,9 +965,11 @@ export class Runner {
   }
 
   /** Queue code from a chunk of the document at `path`. */
-  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser }): RunRecord {
+  run(path: string, req: { engine: Engine; code: string; header: string; chunk: ChunkRef; by: PresenceUser; id?: string }): RunRecord {
+    // An id the asking device gave it (0368: a run that waited there, shown under it), where none here has it.
+    const given = req.id && RUN_ID.test(req.id) && !this.pending(path).some((r) => r.id === req.id) ? req.id : null;
     const record: RunRecord = {
-      id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+      id: given ?? newRunId(),
       path, chunk: req.chunk, engine: req.engine.id, state: 'queued', outputs: [],
       by: { name: req.by.name, color: req.by.color },
       queuedAt: new Date().toISOString(), finishedAt: null, ms: null,
@@ -972,7 +1071,7 @@ export class Runner {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -1015,6 +1114,7 @@ export class Runner {
     const ctx = this.context(engine, config);
     const hide = await this.hiddenNow(path);
     s.hide = hide;
+    s.hideStamps = await hideStamps(this.o.root, hide);
     // Restarted, left idle or closed while that was asked (0136): opened now, its process would be nobody's to stop.
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const session = engine.open({
@@ -1105,14 +1205,17 @@ export class Runner {
     // A session opened for an earlier run was shown the workspace as it might be read then. If what
     // this document's code may not see has changed since (a file put in a space fewer people read,
     // a reader added to the document), it is no session for this run: a fresh one, and the run says so (0136).
-    let afresh = false;
+    let afresh: string | null = null;
     if (s.hide) {
       const hide = await this.unlessCancelled(job, this.hiddenNow(path));
-      if (this.sessions.get(s.key) === s && (hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]))) {
-        this.forget(s, 'stopped', 'Stopped: which files this document’s code may read has changed.');
+      const changed = hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]);
+      // Or a file it hides was replaced on disk since it opened (0137): what hid the old one does not cover the new.
+      const replaced = !changed && s.hideStamps !== null && (await this.unlessCancelled(job, hideStamps(this.o.root, hide))) !== s.hideStamps;
+      if (this.sessions.get(s.key) === s && (changed || replaced)) {
+        this.forget(s, 'stopped', changed ? 'Stopped: which files this document’s code may read has changed.' : 'Stopped: a file this document’s code may not read was saved, so its session starts afresh.');
         await this.stopSession(s);
-        this.o.log(`stopped the ${s.engine.id} session for ${path}: what it may not see has changed`);
-        afresh = true;
+        this.o.log(`stopped the ${s.engine.id} session for ${path}: ${changed ? 'what it may not see has changed' : 'a file it may not see was replaced'}`);
+        afresh = changed ? 'which files this document’s code may read has changed' : 'a file this document’s code may not read was saved';
       }
       s = this.sessionFor(path, job.engine);
     }
@@ -1133,15 +1236,39 @@ export class Runner {
     // Interrupted as it was about to start (0136): it never starts. Given to the session now, it would run whole, the
     // interrupt having gone to an engine with nothing to stop.
     if (job.interrupted) throw CANCELLED;
+    const longest = await this.unlessCancelled(job, this.longestRun());
+    if (job.interrupted) throw CANCELLED;
     this.setInfo(s, 'busy');
     job.reached = true;
+    // Past its longest time (0137): interrupted; and where that does not end it (code that does not listen), its
+    // session stopped, the run said to have been, and the next run starting afresh.
+    let overran = false;
+    let grace: NodeJS.Timeout | undefined;
+    const limit = longest ? setTimeout(() => {
+      overran = true;
+      this.o.log(`a run of ${path} went past ${minutes(longest)}: interrupted`);
+      session.interrupt();
+      grace = setTimeout(() => {
+        if (this.sessions.get(s.key) !== s) return;
+        this.forget(s, 'stopped', `Stopped: a run went past ${minutes(longest)}, the longest a run may take here.`);
+        void this.stopSession(s);
+      }, this.o.overrunGraceMs ?? OVERRUN_GRACE_MS);
+      grace.unref();
+    }, longest) : undefined;
+    limit?.unref();
     try {
-      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) }));
+      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) })).catch((e: unknown) => {
+        if (overran) return { outputs: [], interrupted: true } as RunResult;
+        throw e;
+      });
       record.outputs = tidy(result.outputs);
-      if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
-      record.state = result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
-      if (result.interrupted) record.outputs.push({ type: 'note', text: 'Interrupted.' });
+      if (overran) record.outputs.push({ type: 'error', text: `Stopped after ${minutes(longest)}, the longest a run may take here.` });
+      if (afresh) record.outputs.unshift({ type: 'note', text: `Started afresh for this run: ${afresh}. Nothing run before it is defined now.` });
+      record.state = overran ? 'failed' : result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
+      if (result.interrupted && !overran) record.outputs.push({ type: 'note', text: 'Interrupted.' });
     } finally {
+      clearTimeout(limit);
+      clearTimeout(grace);
       const { label, index, codeHash, partial } = record.chunk;
       addStep(s.history, { label, index, codeHash, complete: !partial && record.state === 'done' }, !!partial);
       this.setInfo(s, 'ready');
@@ -1238,6 +1365,20 @@ export class Runner {
     this.sessions.clear();
     await Promise.all(sessions.map((s) => this.stopSession(s)));
   }
+}
+
+/**
+ * Which file or folder on disk each hidden path is now (its device and inode), in one string to compare (0137): a path
+ * replaced (a new file renamed over it, a folder moved away and made again) is another, and what was put over the old
+ * one in a session no longer covers it. One gone is said as gone.
+ */
+async function hideStamps(root: string, hide: string[]): Promise<string> {
+  const out: string[] = [];
+  for (const rel of hide) {
+    const st = await lstat(join(root, rel)).catch(() => null);
+    out.push(st ? `${st.dev}:${st.ino}` : '-');
+  }
+  return out.join(',');
 }
 
 /** The most folders looked into to find those hidden whole: past it, each file is hidden by its own name. */

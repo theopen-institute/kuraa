@@ -115,24 +115,54 @@ export class ChunkRunner {
     this.emit();
   }
 
-  /** Whether chunks of `engine` are run here at all (an engine handles them), available now or not. */
+  /**
+   * Whether chunks of `engine` are run at all (an engine handles them), available now or not: here, or by another
+   * device that would run them for this one (0368).
+   */
   canRun(engine: string): boolean {
     return this.engineId(engine) !== undefined;
   }
 
+  /** Whether this device runs chunks of `engine` itself, where it runs code now (else they are sent: 0368). */
+  private runsHere(engine: string): boolean {
+    return !!this.info.environment?.available && this.info.engines.some((e) => e.handles.includes(engine.toLowerCase()));
+  }
+
   /**
-   * Why code cannot run now, though an engine would run it: where it runs is
-   * not available (Podman missing or stopped), in the environment's own words.
-   * Null if it can.
+   * The device a chunk of `engine` is sent to (0368), where this device does not run it itself: the first online one
+   * that would run it for this one; else the first that would once online (the run waits for it). Null: run here, or
+   * by none.
+   */
+  runsOn(engine: string): { device: string; online: boolean } | null {
+    if (this.runsHere(engine)) return null;
+    const e = engine.toLowerCase();
+    const them = this.info.runsFor?.filter((d) => d.engines.some((x) => x.handles.includes(e))) ?? [];
+    const d = them.find((x) => x.online) ?? them[0];
+    return d ? { device: d.device, online: d.online } : null;
+  }
+
+  /**
+   * Why code cannot run now, though an engine would run it: where it runs here is not available (Podman missing or
+   * stopped), in the environment's own words, and no other device would run it for this one, online or once online
+   * (0368: a run waits for one that is not); with which device could. Null if it can.
    */
   get unavailable(): string | null {
     const env = this.info.environment;
-    return env && !env.available ? env.message || S.code.cannotRun : null;
+    if (env?.available) return null;
+    if (this.info.runsFor?.length) return null;
+    if (!env) return null;
+    return [env.message || S.code.cannotRun, this.info.elsewhere].filter(Boolean).join(' ');
   }
 
-  /** The id of the engine that runs chunks of `engine` (a chunk's engine, e.g. `r`). */
+  /** The id of the engine that runs chunks of `engine` (a chunk's engine, e.g. `r`): this device's, or another's (0368). */
   private engineId(engine: string): string | undefined {
-    return this.info.engines.find((e) => e.handles.includes(engine.toLowerCase()))?.id;
+    const e = engine.toLowerCase();
+    return (this.info.engines.find((x) => x.handles.includes(e)) ?? this.elsewhereEngines.find((x) => x.handles.includes(e)))?.id;
+  }
+
+  /** The engines other devices would run for this one (0368). */
+  private get elsewhereEngines(): { id: string; label: string; handles: string[] }[] {
+    return this.info.runsFor?.flatMap((d) => d.engines) ?? [];
   }
 
   /** The chunks above `c` that the same engine runs: those whose code its session shares. */
@@ -142,8 +172,9 @@ export class ChunkRunner {
 
   /** The engine's name for the session's engine, or for the document's chunks: 'R'. */
   get engineLabel(): string {
-    const byId = this.info.engines.find((e) => e.id === this.session.engine);
-    const used = this.info.engines.find((e) => this.chunks.some((c) => e.handles.includes(c.engine)));
+    const engines = [...this.info.engines, ...this.elsewhereEngines];
+    const byId = engines.find((e) => e.id === this.session.engine);
+    const used = engines.find((e) => this.chunks.some((c) => e.handles.includes(c.engine)));
     return (byId ?? used)?.label ?? S.code.engine;
   }
 
@@ -151,9 +182,20 @@ export class ChunkRunner {
     return this.chunks.some((c) => this.canRun(c.engine));
   }
 
-  /** Whether this device runs or has queued anything for the document (another device's runs are its own to stop). */
+  /**
+   * Whether this device runs or has queued anything for the document, or asked another device to (0368): those it can
+   * stop. Another device's own runs are its own to stop.
+   */
   get busy(): boolean {
-    return [...this.runs.values()].some((r) => !r.device && PENDING.has(r.state));
+    return [...this.runs.values()].some((r) => (!r.device || this.askedElsewhere.has(r.id)) && PENDING.has(r.state));
+  }
+
+  /** The runs this device asked another to run (0368), by id: stopped from here as its own are. */
+  private readonly askedElsewhere = new Set<string>();
+
+  /** Whether this device asked another to run this run (0368). */
+  askedHere(id: string): boolean {
+    return this.askedElsewhere.has(id);
   }
 
   subscribe(fn: () => void): () => void {
@@ -230,7 +272,7 @@ export class ChunkRunner {
     for (const c of this.chunks) {
       const list = (mine.get(c.pos) ?? []).sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
       const last = [...list].reverse().find((r) => FINISHED.has(r.state)) ?? null;
-      const pending = [...list].reverse().find((r) => !r.device && PENDING.has(r.state)) ?? [...list].reverse().find((r) => PENDING.has(r.state)) ?? null;
+      const pending = [...list].reverse().find((r) => (!r.device || this.askedElsewhere.has(r.id)) && PENDING.has(r.state)) ?? [...list].reverse().find((r) => PENDING.has(r.state)) ?? null;
       this.states.set(c.pos, { last, pending, stale: !!last && !last.chunk.partial && last.chunk.codeHash !== c.codeHash });
     }
   }
@@ -243,6 +285,7 @@ export class ChunkRunner {
   async run(c: Chunk, part?: string): Promise<void> {
     const code = part ?? c.code;
     const run = await this.api.run({ path: this.path, engine: c.engine, code, header: c.header, chunk: this.ref(c, code, part !== undefined), by: this.user() });
+    if (run.device) this.askedElsewhere.add(run.id);
     // The host's broadcast may have arrived first, with a later state.
     if (!this.runs.has(run.id)) {
       this.runs.set(run.id, run);

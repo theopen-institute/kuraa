@@ -64,7 +64,15 @@ describe.skipIf(!READY)('R packages', () => {
     throw new Error('timed out');
   }
 
-  const cacheEntries = () => readdirSync(join(dataDir, 'engines/r/cache')).filter((n) => n.startsWith('hellno_'));
+  /** Each workspace's cache entries for hellno (0137: a cache to each workspace), all of them. */
+  const workspacesDir = () => join(dataDir, 'engines/r/workspaces');
+  const cacheEntries = () => readdirSync(workspacesDir()).flatMap((ws) => {
+    try {
+      return readdirSync(join(workspacesDir(), ws, 'cache')).filter((n) => n.startsWith('hellno_')).map((n) => `${ws}/${n}`);
+    } catch {
+      return [];
+    }
+  });
 
   beforeAll(() => undefined);
   afterAll(async () => {
@@ -85,9 +93,8 @@ describe.skipIf(!READY)('R packages', () => {
     expect(manifest.packages.hellno.ref).toMatch(/^hellno@\d/);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/^R packages: install hellno\nCo-authored-by: Ada <ada@example.org>/);
 
-    // The library is a link into the shared cache.
-    const libs = join(dataDir, 'engines/r/libs');
-    const wsLib = join(libs, readdirSync(libs).find((n) => !n.endsWith('.verified'))!);
+    // The library is a link into the workspace's own cache.
+    const wsLib = join(workspacesDir(), readdirSync(workspacesDir())[0]!, 'lib');
     expect(lstatSync(join(wsLib, 'hellno')).isSymbolicLink()).toBe(true);
     expect(await run(h, 'suppressPackageStartupMessages(library(hellno)); is.function(hellno::data.frame)')).toBe('[1] TRUE\n');
     expect((await call(h, '/api/packages?engine=r')).body.packages).toEqual([{ name: 'hellno', version: manifest.packages.hellno.version, source: 'workspace' }]);
@@ -100,10 +107,13 @@ describe.skipIf(!READY)('R packages', () => {
     expect(after.environment).toHaveProperty('jsonlite');
   }, 300_000);
 
-  it('install.packages() in a chunk asks the host, and another workspace reuses the cache', async () => {
+  it('install.packages() in a chunk asks the host, and another workspace has a cache of its own (0137)', async () => {
     const h = await host(repo());
     expect(await run(h, 'install.packages("hellno"); suppressPackageStartupMessages(library(hellno)); "loaded"')).toContain('[1] "loaded"');
-    expect(cacheEntries()).toHaveLength(1); // the same version, stored once
+    // The same version, once in each workspace's cache: what one workspace built is never another's to load.
+    const entries = cacheEntries();
+    expect(entries).toHaveLength(2);
+    expect(new Set(entries.map((e) => e.split('/')[0])).size).toBe(2);
   }, 300_000);
 
   it('a fresh machine gets the manifest’s packages before the first run', async () => {
@@ -112,10 +122,13 @@ describe.skipIf(!READY)('R packages', () => {
     await call(h, '/api/packages/install', { engine: 'r', refs: ['hellno'] });
     // Lose this workspace's library (as on another computer), keep the manifest.
     await h.close();
-    const libs = join(dataDir, 'engines/r/libs');
     // Emptied, not deleted: Podman on a Mac shares folders into its VM, which can
     // keep a folder deleted and made again moments later as missing.
-    for (const ws of readdirSync(libs)) for (const n of readdirSync(join(libs, ws))) rmSync(join(libs, ws, n), { recursive: true, force: true });
+    for (const ws of readdirSync(workspacesDir())) {
+      const lib = join(workspacesDir(), ws, 'lib');
+      for (const n of readdirSync(lib)) rmSync(join(lib, n), { recursive: true, force: true });
+      rmSync(join(workspacesDir(), ws, 'verified'), { force: true });
+    }
     h = await host(dir);
     expect(await run(h, 'suppressPackageStartupMessages(library(hellno)); "back"')).toBe('[1] "back"\n');
   }, 300_000);

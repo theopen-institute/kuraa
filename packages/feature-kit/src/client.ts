@@ -12,10 +12,13 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
+import type { PlatformServiceName, PlatformServiceRef, PlatformServices, SpeechService } from './platform.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
 export * from './storage.js';
+/** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
+export type { Platform, PlatformServiceName, PlatformServiceRef, PlatformServices, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
@@ -107,10 +110,17 @@ export interface ClientFeature {
    */
   activate?(ctx: FeatureClientContext): (() => void) | void;
   /**
-   * The services it uses (0091): the host's own (CoreHost: only these are given it), and other features' client
-   * halves' by name (`ctx.service`, 0298), each under its feature's id ('devices.pdf-links').
+   * The services it uses (0091): the host's own (CoreHost: only these are given it), other features' client halves'
+   * by name (`ctx.service`, 0298), each under its feature's id ('devices.pdf-links'), and what the device offers
+   * (`ctx.platform`, 0369: 'platform.speech'), which may be absent on a device: asked, and null there.
    */
-  uses?: (CoreService | FeatureServiceName)[];
+  uses?: (CoreService | FeatureServiceName | PlatformServiceRef)[];
+  /**
+   * What the device must offer for it to be any use (0369): 'platform.menuBar'. Where this device lacks one, it is not
+   * started here, though on for the workspace, and Settings › Components says why; on a device that has them, it is.
+   * Each is in `uses` too, or is taken to be. @since 4.4
+   */
+  needs?: PlatformServiceRef[];
   /**
    * Services it offers other features' client halves in the page (0298, step 2), each by a name under its own id
    * ('devices.pdf-links'), its type published from its `/contract` entry (0146). Each is made once, from this
@@ -464,36 +474,22 @@ export type SettingsPlace =
   | { section: 'you' | 'document' | 'workspace' | 'host' }
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
-/** One of the system's voices (0254), as the shell gives it. @since 3.2 */
-export interface SystemVoice {
-  id: string;
-  name: string;
-  /** BCP 47: `en-US`. */
-  language: string;
-  quality: 'default' | 'enhanced' | 'premium';
-}
-
-/**
- * A passage said by a voice (0254), rendered: its audio, and its marks as ranges of the passage it was given
- * (UTF-16 units, as a string is indexed here), each at seconds from the audio's start. @since 3.2
- */
-export interface SpokenPassage {
-  sampleRate: number;
-  /** 16-bit PCM, little-endian, one channel, as base64. */
-  audio: string;
-  marks: { from: number; to: number; at: number; kind: 'word' | 'sentence' }[];
-}
-
-/** The system's voices, where the app's shell offers them (0254: the desktop app's, on a Mac). @since 3.2 */
-export interface SystemSpeech {
-  voices(): Promise<SystemVoice[]>;
-  speak(voice: string, text: string): Promise<SpokenPassage>;
-}
+/** The system's voices and what they say (0254), now the platform contract's (0369). @since 3.2 */
+export type { SpeechService as SystemSpeech, SpokenPassage, SystemVoice } from './platform.js';
 
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
-  /** The system's voices, where the shell offers them (0254); null in a browser. @since 3.2 */
-  systemSpeech(): SystemSpeech | null;
+  /**
+   * The system's voices, where the shell offers them (0254); null in a browser. @since 3.2
+   * @deprecated `platform('speech')` (0369), which this is; it goes at the contract's next major version.
+   */
+  systemSpeech(): SpeechService | null;
+  /**
+   * A service of the device's (0369): its spell checker, its voices, … as the app it runs in (or the browser) offers it;
+   * null where this device has none, which a feature does without (hiding what needs it). Ask each time it is wanted:
+   * a page may be shown by another app (a joined host). Throws for one it does not say it uses (`uses`). @since 4.4
+   */
+  platform<K extends PlatformServiceName>(name: K): PlatformServices[K] | null;
   /**
    * Open Settings at a place (0183): where something it says is to be set (a key to add, a library to switch on).
    *
@@ -1101,12 +1097,22 @@ export interface CodeChunkRun {
   chunk: CodeChunkState;
   /** Its latest finished run, whose outputs are shown. */
   last: CodeRun | null;
-  /** A run waiting or under way: here, or on another device of the workspace (its `device` says which: 0062), not this one's to stop. */
+  /**
+   * A run waiting or under way: here, or on another device of the workspace (its `device` says which: 0062), not this
+   * one's to stop unless this one asked it there (`askedHere`, 0368).
+   */
   pending: CodeRun | null;
+  /** `pending` is a run this device asked another to run (0368): stopped from here as its own runs are. */
+  askedHere?: boolean;
   /** Its code has changed since `last` ran. */
   stale: boolean;
   /** Why code cannot run now, though an engine would run it (where it runs is not available), or null. */
   unavailable: string | null;
+  /**
+   * The device it is run on when run from here, where not this one (0368: one that runs it for this one), and whether
+   * it is online now (else the run waits for it); null: run here.
+   */
+  runsOn?: { device: string; online: boolean } | null;
   /** Why its latest run, clear or interrupt asked for here could not be done, or null. */
   error: string | null;
 }
@@ -1123,6 +1129,8 @@ export interface CodeRun {
   by: { name: string; color: string };
   /** The device of the workspace it ran on, where another than this one (0058). */
   device?: string;
+  /** Waiting on this device until `device`, which would run it, is online (0368). */
+  waiting?: boolean;
   queuedAt: string;
   finishedAt: string | null;
   ms: number | null;

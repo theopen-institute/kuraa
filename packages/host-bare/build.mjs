@@ -203,7 +203,7 @@ function addonsOf(file) {
 
 // Node's globals, as bare-node-runtime/global sets them, but those the host does not use at its start (fetch, web
 // crypto, MessageChannel and WebSocket: 135 ms of modules loaded from files, 13 ms from the bundle, 0358) loaded when
-// first asked for (0369). With --eager-globals (for profile.ts to compare), bare-node-runtime/global itself.
+// first asked for (0370). With --eager-globals (for profile.ts to compare), bare-node-runtime/global itself.
 const NODE_VERSION = /process\.versions\.node = '([^']+)'/.exec(readFileSync(join(HERE, 'node_modules/bare-node-runtime/global.js'), 'utf8'))?.[1];
 if (!NODE_VERSION) throw new Error('bare-node-runtime/global sets the globals otherwise than build.mjs knows: look at it');
 const GLOBALS = !argv.includes('--eager-globals')

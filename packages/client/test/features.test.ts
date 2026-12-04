@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { contribute, contributionsTo, defineClientFeature, extensionPoint, type ClientFeature, type FeatureStatus } from '@kuraa/feature-kit/client';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, marginLayout, servicesFor, trackedContext, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa/feature-kit/client';
+import { makePlatform } from '@kuraa/feature-kit/platform';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
-const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined, systemSpeech: () => null } as FeatureApp;
+const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
 
 describe('features in the client', () => {
   it('are used where the host has them on, the workspace too, and the person has not hidden them', () => {
@@ -147,13 +148,45 @@ describe('features in the client', () => {
       { ...status('old', true), label: 'Old', contributes: ['nest.split@1'] },
     ];
     const r = featureRelations(all, { files, nest, old });
-    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null });
+    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [] });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
     expect(r.get('old')!.addsTo).toEqual(['Nesting']);
     expect(r.get('old')!.passedOver).toEqual([
       { point: 'files.rows', version: 1, offered: [2], owner: 'Files' },
       { point: 'nowhere.x', version: 1, offered: [], owner: null },
     ]);
+  });
+
+  it('are given what the device offers that they use, and not started where it lacks what they need (0369)', async () => {
+    const said: unknown[][] = [];
+    const mac = makePlatform({ speech: 1 }, async (service, method, args) => {
+      said.push([service, method, ...args]);
+      return method === 'voices' ? [{ id: 'v', name: 'V', language: 'en', quality: 'default' }] : null;
+    });
+    const onMac: FeatureApp = { ...app, platform: () => mac };
+    const reader = defineClientFeature({ id: 'reader', uses: ['platform.speech'] });
+    const speller = defineClientFeature({ id: 'speller', needs: ['platform.spelling'] });
+    const newer = { ...defineClientFeature({ id: 'newer' }), needs: ['platform.menuBar'] } as unknown as ClientFeature;
+    const quiet = defineClientFeature({ id: 'quiet' });
+    const all = [status('reader', true), status('speller', true), status('newer', true), status('quiet', true)];
+    const list = activeFeatures({ reader, speller, newer, quiet }, all, [], new FeatureContexts(onMac, new FeatureMessages(), () => all));
+    // What it needs this device lacks (the spell checker), or this page does not know (a newer contract's): not started.
+    expect(list.map((f) => f.feature.id)).toEqual(['reader', 'quiet']);
+    const [r, q] = list;
+    expect(await r!.ctx.platform('speech')!.voices()).toEqual([{ id: 'v', name: 'V', language: 'en', quality: 'default' }]);
+    expect(said).toEqual([['speech', 'voices']]);
+    // The same by its name as a service; and none where the device has none.
+    expect(r!.ctx.service('platform.speech')).toBe(r!.ctx.platform('speech'));
+    expect(() => r!.ctx.platform('spelling')).toThrow(/reader uses the device's spelling without saying so/);
+    expect(() => q!.ctx.platform('speech')).toThrow(/quiet uses the device's speech without saying so/);
+    // Settings says why, in people's words.
+    const relations = featureRelations(all, { reader, speller, newer, quiet }, [], mac);
+    expect(relations.get('speller')!.lacks).toEqual(["the system's spell checker"]);
+    expect(relations.get('newer')!.lacks).toEqual(["the system's menuBar"]);
+    expect(relations.get('reader')!.lacks).toEqual([]);
+    // In a browser that offers nothing: the reader is used, and has no system voices.
+    const inBrowser = activeFeatures({ reader }, [status('reader', true)], [], new FeatureContexts(app, new FeatureMessages(), () => all));
+    expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();
   });
 
   it('say of a client half written for another version of the feature API that it is not used (0189)', () => {

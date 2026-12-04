@@ -6,6 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ControlMessage } from './link.js';
 import { dhtNodeAt } from './dht.js';
+import { readOffers, sameOffers, type OffersHeard } from './offers.js';
 import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
 
@@ -16,6 +17,8 @@ export interface Hints {
   seen: Record<string, number>;
   /** What each of the workspace's servers last said of its kuraa, by its key (noteServer, 0293). */
   servers: Record<string, ServerHeard>;
+  /** What each member's device last said it offers to do (0368), by its key (noteOffers). */
+  offers: Record<string, OffersHeard>;
 }
 
 /** What a server last said of its kuraa in its hello (0293): an update of this device that would not sync with it is warned of. */
@@ -31,7 +34,7 @@ export interface ServerHeard {
   at: number;
 }
 
-const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, servers: {} });
+const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, servers: {}, offers: {} });
 
 /** What the hints reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface HintsContext {
@@ -60,7 +63,7 @@ export class HintsStore {
   private async readHints(): Promise<Hints> {
     try {
       const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
-      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {} };
+      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers) };
     } catch {
       return NONE();
     }
@@ -97,6 +100,15 @@ export class HintsStore {
   /** DHT nodes named that the DHT cannot take (noteHints), said once each. */
   private readonly dhtPassedOver = new Set<string>();
 
+  /** What a member's device says it offers (0368): kept, with when, if it changed (and its time, at most once an hour if not). */
+  noteOffers(key: string, offers: unknown): void {
+    const now = readOffers(offers);
+    const was = this.data.offers[key];
+    if (was && sameOffers(was.offers, now) && Date.now() - was.at < 3600_000) return;
+    this.data.offers[key] = { offers: now, at: Date.now() };
+    this.save();
+  }
+
   /** What a member's hello says about reaching it: its servers' TCP addresses, relays named in its settings, its DHT node to start from. */
   noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): void {
     const before = JSON.stringify([this.data.tcp[key] ?? [], this.data.relays]);
@@ -125,4 +137,15 @@ export class HintsStore {
       }).catch((e: Error) => this.ctx.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
     }
   }
+}
+
+/** What was kept of devices' offers (0368): each read as another device's would be, bounded. */
+function readHeard(v: unknown): Record<string, OffersHeard> {
+  const out: Record<string, OffersHeard> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [key, h] of Object.entries(v as Record<string, unknown>).slice(0, 1024)) {
+    const x = h as { offers?: unknown; at?: unknown } | null;
+    if (/^[0-9a-f]{64}$/.test(key) && x && typeof x.at === 'number') out[key] = { offers: readOffers(x.offers), at: x.at };
+  }
+  return out;
 }

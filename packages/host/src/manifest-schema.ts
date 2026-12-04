@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf } from '@kuraa/feature-kit/host';
 import { STYLE_API_MINOR, STYLE_API_VERSION, THEME_API_MINOR, THEME_API_VERSION } from '@kuraa/feature-kit/theme';
 import { LANGUAGE_API_MINOR, LANGUAGE_API_VERSION } from '@kuraa/feature-kit/language';
+import { PLATFORM_API_MINOR, PLATFORM_API_VERSION } from '@kuraa/feature-kit/platform';
 import { RUN_API_MINOR, RUN_API_VERSION, RUN_KINDS as RUN_KIND_VERSIONS } from '@kuraa/run-kit';
 import { BLOCK_API_MINOR, BLOCK_API_VERSION, FORMAT_API_MINOR, FORMAT_API_VERSION } from '@kuraa/editor-kit';
 
@@ -20,6 +21,8 @@ export const CONTRACTS: { [contract: string]: { major: number; minor: number; la
   theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
   style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
   language: { major: LANGUAGE_API_VERSION, minor: LANGUAGE_API_MINOR, label: 'language pack format' },
+  // What the device offers (0369): its services, as the app it runs in reports them.
+  platform: { major: PLATFORM_API_VERSION, minor: PLATFORM_API_MINOR, label: 'platform API' },
 };
 
 const VERSION = /^(\d+)\.(\d+)$/;

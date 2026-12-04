@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa/session/server';
 import type { Host } from './host.js';
+import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
@@ -143,6 +144,31 @@ export function sameToken(given: string | null | undefined, token: string): bool
   return sameSecret(digest(given), digest(token));
 }
 
+/**
+ * What this host runs, for the page: as the runner describes it, and where code cannot run here (off, or where it runs
+ * not there), which other device could (0368), in words.
+ */
+async function runInfo(host: Host): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
+  const run = await host.runner.describe();
+  // The devices that would run code for this one (0368): chunks they run get controls here too, sent to them.
+  const runsFor = (await host.peers?.runningFor().catch(() => []) ?? []).map((d) => ({
+    device: d.name,
+    online: d.online,
+    engines: d.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])),
+  }));
+  const withThem = runsFor.length ? { ...run, runsFor } : run;
+  if (run.enabled && run.environment?.available) return withThem;
+  const elsewhere = await host.whoRuns(run.engines.flatMap((e) => e.handles)).catch(() => null);
+  return elsewhere ? { ...withThem, elsewhere } : withThem;
+}
+
+/** A device that would run code for this one (0368), as the page is told: online now or not, and what it runs. */
+interface RunsFor {
+  device: string;
+  online: boolean;
+  engines: { id: string; label: string; handles: string[] }[];
+}
+
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 function lexists(abs: string): boolean {
   try {
@@ -224,7 +250,7 @@ const workspaceRoutes: Route[] = [
     head: await host.git.head(),
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
-    run: await host.runner.describe(),
+    run: await runInfo(host),
     // Whether a file may be opened in this computer's own app for its kind (0301).
     opensFiles: !!host.options.opensFiles,
   })),
@@ -298,27 +324,41 @@ const runRoutes: Route[] = [
   }),
 
   route('POST', '/api/runs', async ({ host, req, res }) => {
-    requireRunning(host, ' Whoever runs the host can turn it on.');
     const b = await readChecked(req, body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
     const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
     if (!isDocument(host, path)) throw new HttpError(404, `There is no document ${path} to run code for.`);
-    const engine = host.runner.engineFor(String(b.engine ?? ''));
-    if (!engine) throw new HttpError(400, `Nothing on this host runs ${String(b.engine)} chunks.`);
+    const language = String(b.engine ?? '');
+    const engine = host.runner.enabled ? host.runner.engineFor(language) : undefined;
     const { environment } = await host.runner.describe();
-    if (!environment?.available) throw new HttpError(503, environment?.message ?? 'No environment to run code in.');
-    const record = host.runner.run(path, { engine, code: b.code, header: b.header, chunk: checked(RunChunkIn, b.chunk), by: personOf(b.by, 'Anonymous')! });
-    send(res, 202, record);
+    const chunk = checked(RunChunkIn, b.chunk);
+    const by = personOf(b.by, 'Anonymous')!;
+    if (engine && environment?.available) {
+      send(res, 202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
+      return;
+    }
+    // Not here: a device of the workspace that offers to run it, asked (0368). Its run comes back as that device's.
+    const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
+    if ('record' in there) {
+      send(res, 202, there.record);
+      return;
+    }
+    // Nowhere: why not here, and why not there (or who could, once online).
+    const here = !host.runner.enabled ? 'Running code is off on this host.' : !engine ? `Nothing on this host runs ${language} chunks.` : environment?.message ?? 'No environment to run code in.';
+    throw new HttpError(host.runner.enabled && engine ? 503 : 403, [here, there.why].filter(Boolean).join(' '));
   }),
 
   ...(['interrupt', 'restart', 'clear'] as const).map((op) => route('POST', `/api/runs/${op}`, async ({ host, req, res }) => {
-    // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code.
-    if (op !== 'clear') requireRunning(host, ' Whoever runs the host can turn it on.');
+    // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code. And
+    // an interrupt reaches the devices this one asked to run code for the document (0368), code running here or not.
+    if (op === 'restart') requireRunning(host, ' Whoever runs the host can turn it on.');
     const b = await readChecked(req, body({ path: given('path'), chunk: ChunkRefIn }));
     const path = host.relPath(b.path);
-    if (op === 'interrupt') host.runner.interrupt(path);
-    else if (op === 'restart') await host.runner.restart(path);
+    if (op === 'interrupt') {
+      if (host.runner.enabled) host.runner.interrupt(path);
+      host.peers?.stopElsewhere(path);
+    } else if (op === 'restart') await host.runner.restart(path);
     else await host.clearRuns(path, b.chunk);
     send(res, 200, { ok: true });
   })),

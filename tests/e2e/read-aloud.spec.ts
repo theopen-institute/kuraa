@@ -130,7 +130,7 @@ test('a document read aloud: each word marked as it is said, a click moving the 
 });
 
 /**
- * A stand-in for the desktop app's shell with system voices (window.kuraa: systemVoices, systemSpeak): each passage
+ * A stand-in for the desktop app's shell with system voices (window.kuraa.platform's speech, 0369): each passage
  * rendered as a quiet tone, `per` seconds a word, with a mark at each word, as the shell renders a system voice.
  */
 async function fakeShell(page: Page, per = 0.2) {
@@ -144,19 +144,22 @@ async function fakeShell(page: Page, per = 0.2) {
       join: async () => null,
       leave: async () => undefined,
       home: async () => undefined,
-      systemVoices: async () => [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }],
-      systemSpeak: async (_voice: string, text: string) => {
-        spoken.push(text);
-        const words = [...text.matchAll(/\S+/g)];
-        const samples = Math.round((words.length * per + 0.1) * rate);
-        let bin = '';
-        for (let i = 0; i < samples; i++) {
-          const v = Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 300);
-          bin += String.fromCharCode(v & 0xff, (v >> 8) & 0xff);
-        }
-        return { sampleRate: rate, audio: btoa(bin), marks: words.map((m, i) => ({ from: m.index, to: m.index + m[0].length, at: i * per, kind: 'word' as const })) };
-      },
+      platform: { report: { speech: 1 }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) },
     };
+    function voices() {
+      return [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }];
+    }
+    function speak(_voice: string, text: string) {
+      spoken.push(text);
+      const words = [...text.matchAll(/\S+/g)];
+      const samples = Math.round((words.length * per + 0.1) * rate);
+      let bin = '';
+      for (let i = 0; i < samples; i++) {
+        const v = Math.round(Math.sin((i / rate) * 2 * Math.PI * 220) * 300);
+        bin += String.fromCharCode(v & 0xff, (v >> 8) & 0xff);
+      }
+      return { sampleRate: rate, audio: btoa(bin), marks: words.map((m, i) => ({ from: m.index, to: m.index + m[0].length, at: i * per, kind: 'word' as const })) };
+    }
     Object.defineProperty(window, 'kuraa', { value: bridge, configurable: false, writable: false });
     const marked: string[] = [];
     new MutationObserver(() => {

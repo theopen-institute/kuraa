@@ -142,3 +142,67 @@ describe('which run is which chunk’s', () => {
     expect(runner.state(0).last).toBeNull();
   });
 });
+
+describe('chunks another device runs for this one (0368)', () => {
+  const user = () => ({ name: 'Bo', email: 'bo@example.org', color: '#33d' });
+  const R = { id: 'r', label: 'R', handles: ['r'] };
+  const podman = (available: boolean) => ({ id: 'podman', label: 'Podman', sandboxed: true, available, message: available ? '' : 'Podman is not running.' });
+  const phone: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
+  const c = chunk(0, 'x <- 1');
+
+  function runner(info: RunInfo, device?: string) {
+    const api = {
+      run: async (req: { chunk: RunRecord['chunk'] }) => ({
+        id: 'q1', path: 'doc.Rmd', chunk: req.chunk, engine: 'r', state: 'queued', outputs: [], by: { name: 'Bo', color: '#33d' },
+        queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, ...(device ? { device } : {}),
+      }),
+    } as unknown as HostApi;
+    const r = new ChunkRunner(api, 'doc.Rmd', info, user);
+    r.setChunks([c]);
+    return r;
+  }
+
+  it('can be run on a device that runs no code, sent to the first online device that runs it', () => {
+    const r = runner({ ...phone, runsFor: [{ device: 'laptop', online: false, engines: [R] }, { device: 'Mac mini', online: true, engines: [R] }] });
+    expect(r.canRun('r')).toBe(true);
+    expect(r.canRun('python')).toBe(false);
+    expect(r.unavailable).toBeNull();
+    expect(r.runsOn('r')).toEqual({ device: 'Mac mini', online: true });
+    expect(r.engineLabel).toBe('R');
+    expect(r.chunkState(c.pos)?.chunk.engine).toBe('r');
+  });
+
+  it('are run here where this device runs them now, else sent', () => {
+    const runsFor = [{ device: 'Mac mini', online: true, engines: [R] }];
+    expect(runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(true), runsFor }).runsOn('r')).toBeNull();
+    expect(runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(false), runsFor }).runsOn('r')).toEqual({ device: 'Mac mini', online: true });
+  });
+
+  it('wait for a device that runs them while every one is away (step 5)', () => {
+    const away = runner({ ...phone, runsFor: [{ device: 'Mac mini', online: false, engines: [R] }], elsewhere: 'Mac mini can run R; it was last online 3 hours ago.' });
+    expect(away.canRun('r')).toBe(true);
+    expect(away.runsOn('r')).toEqual({ device: 'Mac mini', online: false });
+    expect(away.unavailable).toBeNull();
+    // None at all: nothing to run, nothing to say.
+    expect(runner(phone).canRun('r')).toBe(false);
+    expect(runner(phone).unavailable).toBeNull();
+  });
+
+  it('cannot be run where code cannot run here and no device would run them, saying which could', () => {
+    const stopped = runner({ enabled: true, engines: [{ ...R, packages: true }], allowInstalls: false, environment: podman(false), elsewhere: 'Mac mini can run R, and is online.' });
+    expect(stopped.unavailable).toBe('Podman is not running. Mac mini can run R, and is online.');
+    expect(stopped.runsOn('r')).toBeNull();
+  });
+
+  it('are this device’s to stop once it asked for them, though they run on another', async () => {
+    const r = runner({ ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] }, 'Mac mini');
+    await r.run(c);
+    expect(r.busy).toBe(true);
+    expect(r.askedHere('q1')).toBe(true);
+    expect(r.state(c.pos).pending).toMatchObject({ id: 'q1', device: 'Mac mini' });
+    // Another device's own run is not.
+    const other = runner({ ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] });
+    other.receive({ type: 'run', run: { id: 'o1', path: 'doc.Rmd', chunk: { label: null, index: 0, codeHash: c.codeHash }, engine: 'r', state: 'running', outputs: [], by: { name: 'Ada', color: '#d33' }, queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, device: 'Mac mini' } as RunRecord });
+    expect(other.busy).toBe(false);
+  });
+});

@@ -55,7 +55,7 @@ each mark the host's entry (`src/start-main.ts`) says.
   globals (`bare-node-runtime/global`: fetch, web crypto, workers, WebSocket, streams, process), which take 135 ms when
   loaded from files (`bare-worker` 48, `bare-fetch` 41, `bare-crypto` 20, `bare-process` 14) but much less from the
   bundle: loading the four the host does not need at its start only when first asked for (`build.mjs --measure
-  --lazy-globals`) gained 13 ms. (The default since 0369; `--eager-globals` for the old way.)
+  --lazy-globals`) gained 13 ms. (The default since 0370; `--eager-globals` for the old way.)
 - **Evaluating the host's code** is faster under Bare (V8 15.9 against Node 24's 13.6).
 - **Making the workspace and serving (+71 ms) is mostly waiting for libgit2's thread** (0266) to start: a second V8
   with the git worker's bundle and Node's globals loaded again in it, where Node starts a worker in a few tens of

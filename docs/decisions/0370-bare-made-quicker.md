@@ -1,4 +1,4 @@
-# 0369 · Bare made quicker where it was slower
+# 0370 · Bare made quicker where it was slower
 
 [0358](0358-where-bares-time-goes.md) measured where the host under Bare is slower than under Node once the runtime's
 fixed start is set aside, and the owner chose Bare for phones (2026-12-04). Four of its findings, taken in turn at the

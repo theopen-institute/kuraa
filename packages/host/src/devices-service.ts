@@ -6,13 +6,19 @@
 // starts, before that table is there.
 import type { DevicesService } from '@kuraa/run-kit';
 import type { Host } from './host.js';
-import { keptFile } from './kept-files.js';
+import { keptFile, personFolderOf } from './kept-files.js';
 import { personDevices, titleOf, workspaceOrigin } from './devices.js';
 import { HttpError } from './errors.js';
 import { notAWorkspace } from './references-service.js';
 
-const devicesOf = (host: Host) => personDevices((m) => host.log(m), () => host.shown);
+/** The person folder of a host given the service: its person's own, or its seat's (0385). */
+function folderOf(host: Host): string {
+  const folder = personFolderOf(host);
+  if (folder === null) throw new HttpError(404, 'This host keeps nobody’s devices.');
+  return folder;
+}
 
+const devicesOf = (host: Host) => personDevices(folderOf(host), (m) => host.log(m), () => host.shown);
 
 /** A document's path, or a folder's to compile (ending in `/`, the top level `/`), as the workspace has it. */
 function pathOf(host: Host, v: string): string {
@@ -21,7 +27,7 @@ function pathOf(host: Host, v: string): string {
   return host.relPath(v);
 }
 
-/** The service, for one host: given (Host.coreServices) only where it manages its person. */
+/** The service, for one host: given (Host.coreServices) only where it manages its person, or is a seat that keeps its person's devices (0385). */
 export function devicesService(host: Host): DevicesService {
   const device = (id: string) => {
     const d = host.devices.get(id);
@@ -59,7 +65,7 @@ export function devicesService(host: Host): DevicesService {
       return { pdf: new Uint8Array(pdf), title: await titleOf(host, path), workspace: host.name, origin };
     },
     workspace: () => workspaceOrigin(host),
-    kept: (name, o) => keptFile('devices', 'your pairings', name, o?.workspace ? host.dir : null),
+    kept: (name, o) => keptFile(folderOf(host), 'devices', 'your pairings', name, o?.workspace ? host.dir : null),
   };
 }
 

@@ -257,8 +257,10 @@ export interface CredentialView {
 }
 
 export interface CredentialsInfo {
-  /** Credentials are added here: the host manages its person (0047). */
+  /** Credentials are added here: the host manages its person (0047), or is a seat that keeps some (0382, 0385). */
   canConnect: boolean;
+  /** A seat on a server (0382, 0385): what is added is kept there, where the server can read it. */
+  onServer?: boolean;
   credentials: CredentialView[];
   /** Asked with an address: the names kept for that address's site (one for each component that keeps one by site). */
   forUrl?: string[];

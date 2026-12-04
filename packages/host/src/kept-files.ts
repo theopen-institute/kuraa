@@ -8,17 +8,29 @@ import { dirname, join } from 'node:path';
 import type { KeptFile } from '@kuraa/run-kit';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
+import type { Host } from './host.js';
+
+/**
+ * The folder a host keeps its person's things in (their pairings, what features keep for them): beside their key where
+ * it manages its person; a seat's own where the seat keeps its person's devices (0385), apart from the server's own
+ * person's and every other seat's; null where it keeps nobody's.
+ */
+export function personFolderOf(host: Host): string | null {
+  if (host.options.managePerson) return dirname(personFile());
+  return host.options.seatDevices?.folder ?? null;
+}
 
 /** A name for a kept file: lowercase words, digits and dashes, in folders. */
 const KEPT_NAME = /^[a-z0-9][a-z0-9-]{0,80}(?:\/[a-z0-9][a-z0-9-]{0,80}){0,2}$/;
 
 /**
- * `beside`: the folder of what it is kept with ('references', 'devices'); `withWhat`, what that is, said where the
- * name is refused ('your key'); `workspace`: the folder of the workspace it is kept for, if one.
+ * `folder`: the person's (personFolderOf); `beside`: the folder of what it is kept with ('references', 'devices');
+ * `withWhat`, what that is, said where the name is refused ('your key'); `workspace`: the folder of the workspace it is
+ * kept for, if one.
  */
-export function keptFile(beside: string, withWhat: string, name: string, workspace: string | null): KeptFile {
+export function keptFile(folder: string, beside: string, withWhat: string, name: string, workspace: string | null): KeptFile {
   if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept with ${withWhat}`);
-  const base = join(dirname(personFile()), beside);
+  const base = join(folder, beside);
   const file = workspace ? join(base, name, `${hashing('sha256').update(workspace).digest('hex').slice(0, 24)}.json`) : join(base, `${name}.json`);
   return {
     read: () => readFile(file, 'utf8').catch(() => null),

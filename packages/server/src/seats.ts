@@ -115,6 +115,11 @@ export interface SeatsOptions {
    * theirs does, with tokens they give it, kept in the seat's folder, to https addresses on the internet alone.
    */
   backups?: boolean;
+  /**
+   * Whether each seat keeps its person's devices (0385; the server's `--no-seat-devices` turns it off): a reMarkable
+   * paired in the seat as on a computer of theirs, the pairing kept in the seat's folder, which the server can read.
+   */
+  devices?: boolean;
   /** Tests: how soon a seat's hub stops, and its hosts' timings. */
   idleMs?: number;
   timings?: Record<string, number>;
@@ -622,6 +627,8 @@ export class Seats {
       create: false,
       // Its person's backups (0382): their tokens in the seat's own folder, beside its keys.
       ...(this.o.backups ? { seatBackups: { credentials: join(dir, 'credentials') } } : {}),
+      // Its person's devices (0385): their pairings, and what the Devices feature keeps for them, in the same folder.
+      ...(this.o.devices ? { seatDevices: { folder: join(dir, 'credentials') } } : {}),
       deviceName: `On ${this.o.name}`,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
       deviceKeyFor: (workspace) => {
@@ -629,8 +636,13 @@ export class Seats {
         return keptKey(join(dir, 'devices', `${workspace}.json`));
       },
       // Formats and features to read with; no code run on a server (0099), so none for its seats either. The personal
-      // backup where seats keep one (0382).
-      hosts: { features: standardFeatures, languages: standardLanguages, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: this.o.backups ? standardRunComponents : standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+      // backup where seats keep one (0382), and the devices where they keep those (0385).
+      hosts: {
+        features: standardFeatures,
+        languages: standardLanguages,
+        ...(this.o.timings ? { timings: this.o.timings } : {}),
+        run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.backups ? {} : { syncs: [] }), ...(this.o.devices ? {} : { devices: [] }) })) },
+      },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });

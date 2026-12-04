@@ -15,8 +15,10 @@ import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 const props = defineProps<{
   api: HostApi;
   view: CredentialView;
-  /** Whether credentials are added here (the host manages its person, 0047). */
+  /** Whether credentials are added here (the host manages its person, 0047, or a seat keeps some, 0382, 0385). */
   canConnect: boolean;
+  /** A seat on a server (0385): what is added is kept there, where the server can read it. */
+  onServer?: boolean;
 }>();
 
 const shown = shallowRef<CredentialView>(props.view);
@@ -112,7 +114,7 @@ async function remove() {
         </form>
         <p v-if="shown.credential.help" class="muted components-note">{{ shown.credential.help }}</p>
       </template>
-      <p class="muted components-note">{{ S.credentials.about }}</p>
+      <p class="muted components-note" data-testid="credential-about">{{ onServer ? S.credentials.aboutOnServer : S.credentials.about }}</p>
     </template>
     <p v-else class="muted components-note">{{ S.credentials.notHere }}</p>
     <ErrorBanner v-if="error" :error="error" inline />

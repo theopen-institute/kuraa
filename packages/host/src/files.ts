@@ -112,6 +112,9 @@ export async function readText(abs: string, path: string): Promise<string> {
   return bytes.toString('utf8');
 }
 
+/** A temporary name of writeAtomic's (`.<name>.kuraa-tmp-<8 hex>`), a path's last part or the whole path. */
+export const TEMPORARY_NAME = /(^|\/)\.[^/]+\.kuraa-tmp-[0-9a-f]{8}$/;
+
 /**
  * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
  * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or

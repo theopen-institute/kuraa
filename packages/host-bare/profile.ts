@@ -6,7 +6,8 @@
 //   micro [--runs 3]           the parts a runtime gives the host, each timed alone (src/micro.ts), under each runtime
 //                              in turn --runs times (alternating which goes first); plus HTTP: 2000 POSTs of 3 kB, ten
 //                              at a time, from this process (Node's fetch, as measure.ts's) to a server under each
-//   start [--runs 5]           a process started to serving a new workspace (src/start-main.ts), with its marks: the
+//   start [--runs 5] [--existing]  a process started to serving a new workspace (with --existing, one it made before, as
+//                              an app opens one) (src/start-main.ts), with its marks: the
 //                              runtime up, the host's code evaluated, serving; and the runtime alone (`-e 0`)
 //   bench [--files N] [--rounds N] [--profile]
 //                              src/bench.ts in one process under each runtime (as 0327 ran it on a phone); with
@@ -167,8 +168,11 @@ async function start(): Promise<void> {
   table(rows);
 }
 
+/** With --existing, each runtime's starts open one workspace, made by its first start (the warm-up), as an app opens one. */
+const homes: Partial<Record<Runtime, string>> = {};
+
 async function startOnce(rt: Runtime, note: (name: string, ms: number) => void, profile?: string): Promise<void> {
-  const home = mkdtempSync(join(ROOT, `start-${rt}-`));
+  const home = flag('existing') ? (homes[rt] ??= mkdtempSync(join(ROOT, `start-${rt}-`))) : mkdtempSync(join(ROOT, `start-${rt}-`));
   const marks: Record<string, number> = {};
   const settings: Record<string, string> = { KURAA_HOST_DIR: join(home, 'w'), KURAA_PERSON: join(home, 'person.json'), KURAA_PROFILE_EXIT: '1' };
   if (profile) settings.KURAA_PROFILE = profile;
@@ -178,7 +182,7 @@ async function startOnce(rt: Runtime, note: (name: string, ms: number) => void, 
   } });
   note('to the entry running (runtime and bundle loaded)', marks.entry! - r.started);
   note('to the host’s code evaluated', marks.evaluated! - r.started);
-  note('to serving (a workspace made)', marks.serving! - r.started);
+  note(flag('existing') ? 'to serving (a workspace opened)' : 'to serving (a workspace made)', marks.serving! - r.started);
 }
 
 async function bench(): Promise<void> {

@@ -11,8 +11,8 @@ this does not change that. It answers four questions asked after it:
 4. How components from elsewhere could be loaded without Node's resolve hook, in a way that also fits the App Store's
    rule against downloaded code (2.5.2).
 
-**Status: investigated; nothing in the host changed.** Measurement tooling only (`packages/host-bare/profile.ts`, below).
-The desktop's move stays held; what is proposed here waits for the owner.
+**Status: measured; decided (the owner, 2026-12-04): Bare on phones, Node on servers, the desktop decided once the
+pieces below are built.** The two fixes for both runtimes are built (§5); the rest is to come, each a change of its own.
 
 ## 1 · Where the time goes
 
@@ -241,7 +241,8 @@ From the repository, with libgit2 built or pinned for the computer (`pnpm instal
 - `pnpm exec tsx packages/host-bare/measure.ts [--files 5000] [--rounds 3]`: 0323's table.
 - `pnpm exec tsx packages/host-bare/profile.ts micro [--runs 5]`: the parts timed alone (`KURAA_MICRO_ONLY=<pattern>`
   for some).
-- `… profile.ts start [--runs 7] [--lazy-globals]`: the start, taken apart.
+- `… profile.ts start [--runs 7] [--lazy-globals] [--existing]`: the start, taken apart; with `--existing`, opening a
+  workspace made before rather than making one.
 - `… profile.ts bench [--no-watch] [--profile]`: bench.ts in one process under each; with `--profile`, a CPU profile of
   each (`packages/host-bare/profiles/`, opened by Chrome's DevTools or speedscope) and a summary.
 - `… profile.ts measureprofile`: measure.ts's open and writes, profiled throughout. `… profile.ts startprofile`.
@@ -340,11 +341,50 @@ services alone) is B, without a change to components' manifests. Whether page ha
 under 4.7, with its index, reporting and age limits, stays undecided (0221's "Not decided"): until then the iOS app
 carries the components it offers.
 
-## For the owner
+## Decided
 
-- The desktop's move stays held. On a Mac speed does not argue against it (§1); on Linux writes are a quarter slower
-  until bare-fs and bare-crypto are faster (§2). The five gaps are its cost (§3): about two to three weeks together,
-  most of it the entry, the build and Windows.
-- Worth doing whatever is decided, for both runtimes: libgit2's thread started with the process, and the watcher not
-  rescanning for the host's own writes. Upstream, for Bare: bare-fs's listing.
-- §4's choice, A, is for the owner to take or not; nothing is built.
+The owner, 2026-12-04, on this record:
+
+- **Phones: Bare**, as now (0221, 0327).
+- **Servers: Node.** Not for its networking: Bare's is level with Node's (HTTP and live editing, §1, §2; Holepunch's
+  peer-to-peer stack is Bare's own). For what servers do and Bare does less well: Linux, where Bare is slowest (§2);
+  programs started (Podman, the git program: gap 3); and nothing to gain there from a smaller download or a quicker
+  start.
+- **The desktop: decided once the pieces are built** that it would need and phones need anyway: components from
+  elsewhere through one loading function (gap 1, §4's A, shaped for B), Brotli without Node (gap 2), the programs
+  module offered to components (gap 3), the Bare tests on Linux and Windows in CI. Then the move is the entry, the build
+  and signing (gap 5), about a week.
+- **Improving Bare for phones first**, beginning with the two fixes for both runtimes (§5).
+
+## 5 · The two fixes for both runtimes
+
+**The watcher no longer reads a folder again for each of the host's own writes.** The host writes a file as a temporary
+file (`.<name>.kuraa-tmp-<8 hex>`, 0338) renamed over it. Told of the temporary name, chokidar 6 looks at it; by then it
+is gone, and a name it never knew that is gone has it read the whole folder again to learn what became of it (its
+`reconcileNativeTrigger`: `readDirectory` of the parent). In a folder of 5,000 notes that is 5,000 entries listed,
+checked against `ignored` and compared, for every file written. Now the watcher is given the host's temporary names to
+ignore (`watchTree`'s `ignore`, from `TEMPORARY_NAME` in files.ts, which the leftover sweep uses too), and chokidar
+never looks at them; the file's own name is still told when the rename lands (watch.test.ts, both ways of watching).
+`bench.ts`'s 200 writes, the watcher on, on the Mac (load 4):
+
+| | before | after |
+|---|---:|---:|
+| Node | 12.3 s (one round 32.6 s) | 7.1 s |
+| Bare | 7.6 s | 5.8 s |
+
+`measure.ts`'s writes, a process started for them, did not have it and are as they were.
+
+**libgit2's thread starts before the host's code is evaluated.** It started at the first call, and that call waited
+for it: a second engine, and the worker's bundle loaded in it. Now each entry (the phone's hub, the host of one
+workspace, the desktop's host, the server) imports `@kuraa/host/early` (libgitEarly.ts) before anything else; where a
+build names the worker (`KURAA_GIT_WORKER`) it starts it there, while the host's code is evaluated, and the thread
+takes it at its first call (one that failed meanwhile is not taken: the call starts another). `startHost` and
+`startHub` start it too, for hosts started otherwise. Opening a workspace that exists (`profile.ts start --existing`,
+medians of nine starts, two sets each, the starts alternating; load 6–14):
+
+| to serving | before | after |
+|---|---:|---:|
+| Node | 262, 250 ms | 242, 224 ms |
+| Bare | 397, 388 ms | 345, 313 ms |
+
+Some 25 ms sooner under Node and 60 under Bare: Bare's start is now some 90 ms behind Node's rather than 140.

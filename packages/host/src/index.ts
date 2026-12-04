@@ -2,6 +2,7 @@ import { randomBytes } from './crypto.js';
 import { Host, type CloseOptions, type HostOptions } from './host.js';
 import { withComponents } from './component-packages.js';
 import { localUrl } from './http.js';
+import { startLibgitThread } from './repositoryThreaded.js';
 
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './errors.js';
@@ -87,6 +88,7 @@ export interface RunningHost {
 
 /** Start a host on a git working tree. */
 export async function startHost(given: Omit<HostOptions, 'token'> & { token?: string }): Promise<RunningHost> {
+  startLibgitThread();
   // The components named by package (0196): their features and run components, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');

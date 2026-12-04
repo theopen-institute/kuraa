@@ -27,6 +27,8 @@
 // folder (preferences.json, workspaces.json), so moving from that app to this one
 // keeps everything; KURAA_USER_DATA puts it elsewhere (tests), KURAA_TIMINGS
 // shortens the host's timings (tests). It brings no git program of its own (0288).
+// First: libgit2's thread starts while the rest is evaluated (0358).
+import '@kuraa/host/early';
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type WriteStream } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';

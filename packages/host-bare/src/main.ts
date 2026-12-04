@@ -9,6 +9,8 @@
 //   KURAA_HOST_TIMINGS   JSON: how soon it writes and commits (HostTimings), for tests
 //   KURAA_PERSON         the person's file (person.ts), and their signing key beside it; made where there is none
 // Once serving it says `KURAA_READY <url> <token>` on a line of its own; failing, `KURAA_FAILED <why>`.
+// First: libgit2's thread starts while the rest is evaluated (0358).
+import '@kuraa/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { initWorkspace, joinWorkspace, personKeys, startHost, type HostTimings } from '@kuraa/host';
 

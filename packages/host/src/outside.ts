@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { mergeLines, type DocumentType, type MergeSide } from '@kuraa/kernel';
 import { encodeDoc, type Relay, type RoomMessage } from '@kuraa/session/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa/feature-kit/host';
-import { isFolder, present, readNoFollow, writeAtomic } from './files.js';
+import { isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
 import type { Host } from './host.js';
@@ -63,6 +63,9 @@ export class OutsideChanges {
         // Where folders are watched one by one (Linux): git's own folder, not the thousands inside it (objects, refs);
         // what matters there (HEAD, an operation's files and folders) is in .git itself.
         skip: (rel) => rel.startsWith('.git/'),
+        // The host's own temporary files, gone (renamed over their file) before the watcher can look: each would have it
+        // read the whole folder again, to learn what became of a name it never knew (chokidar 6).
+        ignore: (rel) => TEMPORARY_NAME.test(rel),
       });
     } catch (err) {
       this.host.log(`file watching unavailable: ${err}`);

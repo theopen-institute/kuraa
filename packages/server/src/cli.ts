@@ -36,6 +36,8 @@
 // server new-key [--force]             a new key (0112): run while it runs, it blocks its own key in every
 //                                      workspace it holds; run again once stopped, it puts the old key aside
 //                                      and deletes every copy, to be invited again with the new one
+// First: libgit2's thread starts while the rest is evaluated (0358).
+import '@kuraa/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

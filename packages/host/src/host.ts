@@ -15,7 +15,7 @@ import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
 import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
-import { writeAtomic } from './files.js';
+import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
@@ -766,7 +766,7 @@ export class Host {
   /** Temporary files a write left when the host stopped half-way (writeAtomic): in the workspace and the room cache. */
   private async removeLeftovers(): Promise<void> {
     const listed = await this.git.files({ tracked: false, others: true, pattern: '*.kuraa-tmp-*' });
-    const tmp = /(^|\/)\.[^/]+\.kuraa-tmp-[0-9a-f]{8}$/;
+    const tmp = TEMPORARY_NAME;
     const found = listed.filter((p) => tmp.test(p)).map((p) => join(this.dir, p));
     for (const f of await readdir(this.cacheDir).catch(() => [] as string[])) if (tmp.test(f)) found.push(join(this.cacheDir, f));
     for (const f of found) await rm(f, { force: true }).catch(() => undefined);

@@ -5,7 +5,8 @@
 // shares): a PDF of the workspace (0198: this format's view module), a reference
 // library item's file (0178, 0185), a document of a device's library (0181). Read in pdf.js's worker (which evaluates nothing; its
 // forms off). Its pages drawn as they come into view, each with its text
-// over it, to select and copy. Zoom: out, in, and to the width. A page's picture
+// over it, to select and copy. Zoom: out, in, and to the width; or two fingers on a touch screen (0345: the pages
+// scaled as they move, drawn again at that zoom once they are lifted). A page's picture
 // (its canvas, the memory it takes) is let go once it is far out of view, and
 // drawn again as it comes back near; its text, marks and overlay stay (0330).
 //
@@ -20,6 +21,7 @@
 // the PDF closed. With `overlayActive`, that layer is above the page's text and takes
 // the pointer (drawing on it), else under the text, clear of the pointer.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { PinchGesture } from '@use-gesture/vanilla';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
@@ -90,6 +92,12 @@ let labels: string[] | null = null;
 /** Its pages laid out the first time: a place is brought into view (`reveal`) once they are, asked before or after. */
 let laidOut!: () => void;
 const laid = new Promise<void>((resolve) => (laidOut = resolve));
+
+/** The least and the most a page is zoomed. */
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 4;
+/** The scale a page was last drawn at: where a pinch begins. */
+let shownScale = 1;
 
 /** The scale a page is drawn at: the zoom chosen, else as wide as the view. */
 async function scaleOf(n: number): Promise<number> {
@@ -218,6 +226,7 @@ async function drawPage(n: number) {
   if (!slot || !pdf) return;
   const page = await pdf.getPage(n);
   const scale = await scaleOf(n);
+  shownScale = scale;
   const vp = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
   canvas.style.width = `${Math.floor(vp.width)}px`;
@@ -516,7 +525,33 @@ watch(zoom, () => {
     if (p && !gone) emit('place', p);
   });
 });
+// Two fingers drawn apart or together (0345): the pages scaled about the point between them as they move (their
+// pictures as they are, larger or smaller), then drawn again at that zoom, once the fingers are lifted.
+let pinch: PinchGesture | null = null;
+onMounted(() => {
+  const el = box.value;
+  if (!el) return;
+  pinch = new PinchGesture(el, ({ first, last, offset: [ratio], origin: [x, y] }) => {
+    if (first) {
+      const r = el.getBoundingClientRect();
+      el.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
+    }
+    if (!last) {
+      el.style.transform = `scale(${ratio})`;
+      return;
+    }
+    el.style.transform = '';
+    el.style.transformOrigin = '';
+    if (Math.abs(ratio - 1) > 0.02) zoom.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(shownScale * ratio * 100) / 100));
+  }, {
+    from: () => [1, 0],
+    scaleBounds: () => ({ min: MIN_ZOOM / shownScale, max: MAX_ZOOM / shownScale }),
+    pinchOnWheel: false,
+    pointer: { touch: true },
+  });
+});
 onBeforeUnmount(() => {
+  pinch?.destroy();
   sayWaiting();
   gone = true;
   clearTimeout(saying);
@@ -531,7 +566,7 @@ onBeforeUnmount(() => {
 
 const step = (by: number) => {
   const now = zoom.value ?? 1;
-  zoom.value = Math.min(4, Math.max(0.25, Math.round((now + by) * 100) / 100));
+  zoom.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((now + by) * 100) / 100));
 };
 </script>
 
@@ -555,7 +590,8 @@ const step = (by: number) => {
 .pdf-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .pdf-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
 .pdf-failed { margin: 0; padding: var(--sp-8) var(--sp-12); color: var(--warn, #b45309); font-size: var(--fs-12); }
-.pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-16); display: flex; flex-direction: column; align-items: center; gap: var(--sp-12); }
+/* A pinch is the view's own (0345): the page is not zoomed by one here, only moved by a finger. */
+.pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-16); display: flex; flex-direction: column; align-items: center; gap: var(--sp-12); touch-action: pan-x pan-y; }
 .pdf-page { position: relative; flex: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .pdf-page canvas { display: block; }
 /* Marks over the page (0202): under its text, so the text is still selected over them; each line of a passage a box in its maker's colour. */

@@ -227,6 +227,11 @@ function onKey(e: KeyboardEvent) {
 .onetext-open { position: absolute; right: max(8px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 28px)); top: 6px; z-index: 2; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: var(--fs-13); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); opacity: 0; }
 .onetext-section:hover .onetext-open, .onetext-open:focus-visible { opacity: 1; }
 .onetext-open:hover { background: var(--accent-soft); color: var(--text); }
+/* A touch screen points at nothing (0345): a document's ↗ always there; the seams' actions about the document being
+   edited (a row of them between every two, always, would crowd the text). */
+@media (hover: none) {
+  .onetext-open, .onetext-section:focus-within > .onetext-seam { opacity: 1; }
+}
 .onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: 0 var(--sp-32); min-height: 9rem; display: flex; flex-direction: column; gap: var(--sp-6); }
 .onetext-waiting-title { font-size: 2em; font-weight: 700; }
 .onetext-waiting-note { color: var(--muted); font-size: var(--fs-13); }

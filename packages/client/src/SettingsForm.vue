@@ -11,8 +11,9 @@
 // saved one; an email that is not one is not saved. With `deferred` (the host and access code, in Settings),
 // there is no button either: the window asks what changed as it closes
 // (pending), and uses it then.
-import { computed, onBeforeUnmount, reactive, useId, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, useId, useTemplateRef, watch } from 'vue';
 import DeviceOverride from './DeviceOverride.vue';
+import { suggestDeviceName } from './deviceName.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
@@ -36,9 +37,14 @@ const props = withDefaults(defineProps<{
    * as 0241 shows it), and setting one so or giving that up. Absent where they are this device's alone anyway.
    */
   here?: DeviceOverrides | null;
+  /**
+   * This device's name asked too (0332: Kuraa's first start on it), under yours, a suggestion made from your name and
+   * the device's kind until it is changed; given with the settings saved.
+   */
+  askDevice?: boolean;
 }>(), { part: 'all' });
 /** `change` (autosave): your name, email and colour, alone, as the rest may have changed since the form was shown. */
-const emit = defineEmits<{ save: [settings: Settings]; change: [profile: Profile]; cancel: [] }>();
+const emit = defineEmits<{ save: [settings: Settings, deviceName?: string]; change: [profile: Profile]; cancel: [] }>();
 type Profile = Pick<Settings, 'name' | 'email' | 'color'>;
 
 const s = reactive({ ...props.initial });
@@ -61,8 +67,17 @@ function focusField(field: string) {
 
 const cleaned = (): Settings => ({ ...s, name: s.name.trim(), email: s.email.trim(), hostUrl: s.hostUrl.trim().replace(/\/$/, ''), token: s.token.trim() });
 
+/** This device's name as typed (askDevice); null while it is the suggestion, which follows your name. */
+const typedDevice = ref<string | null>(null);
+const deviceName = computed({
+  get: () => typedDevice.value ?? suggestDeviceName(s.name),
+  set: (v: string) => (typedDevice.value = v),
+});
+
 function submit() {
-  emit('save', cleaned());
+  const device = deviceName.value.trim();
+  if (props.askDevice) emit('save', cleaned(), device || suggestDeviceName(s.name));
+  else emit('save', cleaned());
 }
 
 const emailInput = useTemplateRef<HTMLInputElement>('emailInput');
@@ -169,6 +184,13 @@ onBeforeUnmount(() => {
         </div>
         <input :id="`${id}-color`" v-model="s.color" name="color" type="color">
         <DeviceOverride v-if="here" setting="color" :overrides="here" part="note" kind="colour" />
+      </div>
+      <div v-if="askDevice" class="field">
+        <div class="field-head">
+          <label :for="`${id}-device`">{{ S.device.label }}</label>
+        </div>
+        <input :id="`${id}-device`" v-model="deviceName" name="deviceName" autocomplete="off" maxlength="60" data-testid="device-name">
+        <p class="menu-facts">{{ S.device.about }}</p>
       </div>
     </template>
     <template v-if="part !== 'profile' && !shell.managesHost">

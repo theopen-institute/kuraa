@@ -1091,8 +1091,11 @@ const peerRoutes: Route[] = [
 
   route('POST', '/api/peers/name', async ({ host, req, res }) => {
     const peers = await host.peersForInvites();
+    const { name } = await readChecked(req, body({ name: given('name') }));
     try {
-      await peers.rename((await readChecked(req, body({ name: given('name') }))).name);
+      // The device's, in every workspace, where a hub keeps its name (0332); this one's took it with the others.
+      if (host.options.renameDevice) await host.options.renameDevice(name);
+      else await peers.rename(name);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }

@@ -19,6 +19,8 @@ import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 import PersonKey from './PersonKey.vue';
 import SettingsForm from './SettingsForm.vue';
+import DeviceNameField from './DeviceNameField.vue';
+import type { HubApi } from './hubApi.js';
 import SubpanelLink from './SubpanelLink.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import StyleChooser from './StyleChooser.vue';
@@ -32,6 +34,8 @@ import { keepSmartPunctuation, smartPunctuationOn } from './smartPunctuation.js'
 
 const props = defineProps<{
   api: HostApi;
+  /** The hub, for this device's name (0332), where the shell runs it. */
+  hub?: HubApi;
   shell: Shell;
   settings: Settings;
   /** Components' theme editors (0212): a theme made or changed, in the chooser's place. */
@@ -96,6 +100,8 @@ defineExpose({ pending });
     </div>
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
+      <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
+      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" />
     </section>
     <!-- The language of the app's words, chosen here for this person alone (0269). -->
     <section v-show="!sub" class="settings-part">

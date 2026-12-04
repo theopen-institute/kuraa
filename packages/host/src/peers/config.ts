@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, reservedName } from '../files.js';
 import { keptKey, type KeyPair } from '../keys.js';
+import { DEVICE_NAME_MAX } from '../settings.js';
 
 export interface Member {
   /** The remote's name: `laptop`. */
@@ -36,6 +37,11 @@ export const KURAA_SCHEME = 'kuraa://';
 export const hex = /^[0-9a-f]+$/;
 
 /** A name a git remote can have: letters, digits, dots, dashes; not empty. */
+/** A device's name as its person wrote it, made safe to keep and show (0332): one line, trimmed, not too long. */
+export function deviceLabel(name: string): string {
+  return name.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, DEVICE_NAME_MAX);
+}
+
 export function remoteName(name: string): string {
   const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
   // None git refuses (0136): two dots together, an ending in `.lock`, more than a folder's name may be
@@ -163,8 +169,12 @@ export class WorkspaceConfig {
     return (await this.get('kuraa.devicename')) ?? remoteName(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, ''));
   }
 
+  /**
+   * Called so from now on: as its person wrote it ("Ada's iPhone", 0332), without control characters and at most
+   * DEVICE_NAME_MAX long; where a device's name becomes a remote, it is made one there (Identity.addRemote).
+   */
   async setDeviceName(name: string): Promise<void> {
-    await this.write((g) => g.setSetting('kuraa.devicename', remoteName(name)));
+    await this.write((g) => g.setSetting('kuraa.devicename', deviceLabel(name)));
   }
 
   /** This device's key pair, made the first time it is asked for (keys.ts): never where the workspace is gone (0151). */

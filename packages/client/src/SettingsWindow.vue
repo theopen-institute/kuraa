@@ -219,6 +219,7 @@ function onEscape() {
             v-show="section === 'you'"
             ref="you"
             :api="api"
+            :hub="hub"
             :shell="shell"
             :settings="settings"
             :theme-editors="themeEditors ?? []"

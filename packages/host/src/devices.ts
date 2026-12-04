@@ -5,7 +5,8 @@
 // - The pairing is the person's: a setting of theirs, not workspace data, kept on
 //   this computer beside their key (`devices/<device>.json`, readable only by its
 //   owner: credentials.ts), never in a workspace, a commit, a log or a page. The
-//   page is told only whose account it reaches.
+//   page is told only whose account it reaches. In a seat on a server (0385), in
+//   the seat's own folder, which the server can read.
 // - A device's data stays with the device. Sending adds a document there; nothing
 //   of the device comes into the workspace by sending, and the workspace keeps no
 //   record of what was sent: the PDF itself says where it came from, written in by
@@ -23,12 +24,11 @@
 // What is done with the devices (sending, the marks made on what was sent, their
 // libraries, notebooks brought in and linked) is the Devices feature's (0196, step
 // 10), given them as the core's `devices` service (devices-service.ts).
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { shownTypeFor, type ShownType } from '@kuraa/kernel';
 import { type Device, type DeviceAccount, type DeviceConnection, type DeviceContext } from '@kuraa/run-kit';
 import { readWorkspaceFile } from '@kuraa/run-kit/node';
 import { PersonCredentials, type CredentialKeeper } from './credentials.js';
-import { personFile } from './peers/person.js';
 import { bookName } from './renders.js';
 import type { Host } from './host.js';
 
@@ -158,6 +158,12 @@ export class PersonDevices {
     }));
   }
 
+  /** Every device let go of: what listened hears nothing more, each connection closed. */
+  close(): void {
+    for (const id of new Set([...this.open.keys(), ...this.hearing.keys()])) this.forget(id);
+    this.listeners.clear();
+  }
+
   /** The device opened with its pairing, once; null if it is not paired. */
   async connection(device: Device): Promise<DeviceConnection | null> {
     const have = this.open.get(device.id);
@@ -179,15 +185,26 @@ const PDF_TEXT_MS = 60_000;
 
 const people = new Map<string, PersonDevices>();
 /**
- * This computer's person's devices, shared by every workspace a process serves (beside their key); `shown`, the
- * formats of the host asking, which PDFs given to a device's component are read with.
+ * A person's devices, shared by every workspace a process serves for them: kept in their person folder, `folder`
+ * (personFolderOf: beside their key, or a seat's own, 0385); `shown`, the formats of the host asking, which PDFs given
+ * to a device's component are read with.
  */
-export function personDevices(log?: (m: string) => void, shown?: () => readonly ShownType[]): PersonDevices {
-  const dir = join(dirname(personFile()), 'devices');
+export function personDevices(folder: string, log?: (m: string) => void, shown?: () => readonly ShownType[]): PersonDevices {
+  const dir = join(folder, 'devices');
   let p = people.get(dir);
   if (!p) people.set(dir, (p = new PersonDevices(dir, log)));
   if (shown) p.shown = shown;
   return p;
+}
+
+/**
+ * A person's devices let go of, each connection closed (0385: a seat stopped, its person not using it). Opened again
+ * from what is kept when they next are.
+ */
+export function letGoOfDevices(folder: string): void {
+  const dir = join(folder, 'devices');
+  people.get(dir)?.close();
+  people.delete(dir);
 }
 
 // ---------------------------------------------------------------------------

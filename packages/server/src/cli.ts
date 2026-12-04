@@ -24,6 +24,8 @@
 //     [--static <folder>]              the web client (default: the one it came with)
 //     [--no-seat-backups]              seats keep no personal backups (0382: by default each person's seat
 //                                      may, to https addresses, with tokens they give it)
+//     [--no-seat-devices]              seats keep no devices' pairings (0385: by default each person may pair
+//                                      their reMarkable in their seat, kept in its folder)
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
@@ -202,7 +204,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-devices'] as const;
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
@@ -224,6 +226,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['acme-staging'] ? { staging: true } : {}),
         ...(values.name ? { name: values.name } : {}),
         ...(values['no-seat-backups'] ? { seatBackups: false } : {}),
+        ...(values['no-seat-devices'] ? { seatDevices: false } : {}),
       }
     : undefined;
   const started = startServer({
@@ -336,6 +339,7 @@ function parse(argv: string[]) {
       name: { type: 'string' },
       static: { type: 'string' },
       'no-seat-backups': { type: 'boolean' },
+      'no-seat-devices': { type: 'boolean' },
       engine: { type: 'string', multiple: true },
       env: { type: 'string' },
       'run-for': { type: 'string' },

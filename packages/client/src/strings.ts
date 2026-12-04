@@ -897,6 +897,8 @@ export const S = {
     add: 'Add',
     adding: 'Checking…',
     about: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others add their own.',
+    /** In a seat on a server (0382, 0385): kept there, where whoever runs the server can read it. */
+    aboutOnServer: 'Kept on this server, for you alone: never in a workspace, and never shown again. Whoever runs the server can read it, as they can your workspaces there. Others add their own.',
     notHere: 'Added on the computer running this host, while it is not open to the network.',
   },
 

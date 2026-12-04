@@ -54,26 +54,38 @@ function seatKeeper(dir: string): CredentialKeeper {
 
 /**
  * Whether a credential is given and used here: where the host manages its person (the desktop app, the command line's
- * own host), every one; in a seat (0382), its backups' tokens alone. Elsewhere none: nobody uses its owner's key.
+ * own host), every one; in a seat, its backups' tokens (0382) and its devices' pairings (0385), where it keeps them.
+ * Elsewhere none: nobody uses its owner's key.
  */
-export const keepsHere = (host: Host, a: Asker): boolean => !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'syncs');
+export const keepsHere = (host: Host, a: Asker): boolean =>
+  !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'syncs') || (!!host.options.seatDevices && a.kind === 'devices');
 
-/** Every component here that asks for a credential, in the order Settings lists them. In a seat, its syncs' alone. */
+/** Whether this host is a seat, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
+export const inSeat = (host: Host): boolean => !host.options.managePerson && !!(host.options.seatBackups || host.options.seatDevices);
+
+/**
+ * Every component here that asks for a credential, in the order Settings lists them. In a seat, its devices' (0385)
+ * and its syncs' (0382), where it keeps each: no reference library's key or voice's.
+ */
 export function askers(host: Host): Asker[] {
-  const seat = host.options.seatBackups;
-  if (seat && !host.options.managePerson) {
-    return [...host.syncs.values()].filter(({ sync }) => sync.credential).map(({ sync }) => ({
-      kind: 'syncs' as const, folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential!, keeper: seatKeeper(join(seat.credentials, sync.id)),
-    }));
+  const log = (m: string) => host.log(m);
+  const devices = (folder: string): Asker[] => [...host.devices.values()].map((d) => ({
+    kind: 'devices' as const, folder: 'devices', id: d.id, label: d.label, description: d.description ?? '', declared: d.credential, keeper: personDevices(folder, log, () => host.shown).keeper(d),
+  }));
+  if (inSeat(host)) {
+    const { seatBackups: backups, seatDevices: kept } = host.options;
+    return [
+      ...(kept ? devices(kept.folder) : []),
+      ...(backups ? [...host.syncs.values()].filter(({ sync }) => sync.credential).map(({ sync }) => ({
+        kind: 'syncs' as const, folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential!, keeper: seatKeeper(join(backups.credentials, sync.id)),
+      })) : []),
+    ];
   }
   const out: Asker[] = [];
-  const log = (m: string) => host.log(m);
   for (const s of host.referenceSources.values()) {
     out.push({ kind: 'references', folder: 'references', id: s.id, label: s.label, description: s.description ?? '', declared: s.credential, keeper: personReferences(log).keeper(s) });
   }
-  for (const d of host.devices.values()) {
-    out.push({ kind: 'devices', folder: 'devices', id: d.id, label: d.label, description: d.description ?? '', declared: d.credential, keeper: personDevices(log, () => host.shown).keeper(d) });
-  }
+  out.push(...devices(personDir()));
   for (const v of host.voiceSources.values()) {
     if (v.credential) out.push({ kind: 'voices', folder: 'voices', id: v.id, label: v.label, description: v.description, declared: v.credential, keeper: plainAt('voices') });
   }

@@ -70,6 +70,7 @@ import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
+import { letGoOfDevices } from './devices.js';
 import { errorBody } from './error-kinds.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
@@ -156,6 +157,11 @@ export interface HubOptions {
    * kept in `credentials` (HostOptions.seatBackups).
    */
   seatBackups?: { credentials: string };
+  /**
+   * A seat's (0385): its person's devices paired in it, as on a computer of theirs, kept in `folder`
+   * (HostOptions.seatDevices); let go of as the hub stops.
+   */
+  seatDevices?: { folder: string };
   /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
@@ -765,6 +771,8 @@ export class Hub {
         // Backups: the owner's, with their git sign-in; a seat's person's, with tokens they give it (0382).
         manageOnline: this.owner || !!this.o.seatBackups,
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
+        // A seat's person's devices, paired in it (0385).
+        ...(this.o.seatDevices ? { seatDevices: this.o.seatDevices } : {}),
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
         youSource: async () => (await this.you?.source()) ?? null,
@@ -1916,6 +1924,8 @@ export class Hub {
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
+    // A seat's person's devices (0385): not heard or held open while nobody uses the seat.
+    if (this.o.seatDevices) letGoOfDevices(this.o.seatDevices.folder);
   }
 }
 

@@ -162,7 +162,9 @@ panel's **Send to reMarkable with comments** sends the document with its comment
 the workspace's menu, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
-([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+([decision 0181](docs/decisions/0181-devices.md)). In a browser signed in to a server, you pair it in
+your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
+off: `--no-seat-devices`; [decision 0385](docs/decisions/0385-a-seat-keeps-its-persons-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).

@@ -19,6 +19,7 @@ import { readChecked, send } from './http.js';
 import { body, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
+import { personFolderOf } from './kept-files.js';
 import type { ShownOutsideLink } from './features.js';
 
 export type { OutsideLinkView } from '@kuraa/feature-kit/host';
@@ -54,7 +55,7 @@ export const outsideLinkRoutes: Route[] = [
   }),
 
   route('POST', '/api/outside-links/sync', async ({ host, res }) => {
-    if (!host.options.managePerson) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
+    if (personFolderOf(host) === null) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
     for (const l of host.features.outsideLinks()) await l.sync();
     send(res, 200, { links: await allStatuses(host) });
   }),
@@ -68,7 +69,7 @@ export const outsideLinkRoutes: Route[] = [
   }),
 
   route('POST', '/api/outside-links/take-over', async ({ host, req, res }) => {
-    if (!host.options.managePerson) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
+    if (personFolderOf(host) === null) throw new HttpError(404, 'Links are kept in step by a Kuraa that has a person of its own.');
     const b = await readChecked(req, body({ path: given('path'), by: opaque }));
     const path = host.relPath(b.path);
     const by = personOf(b.by);

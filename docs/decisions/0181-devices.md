@@ -109,7 +109,8 @@ A workspace holds no pairing and no record of what was sent. On a server seat
 ([0170](0170-signing-in-to-a-server-from-a-browser.md)) the pairing is kept on the server, which can
 read it, and the subpanel says so where it is made. Pairing, sending and showing or keeping marks happen only
 where the host manages its person, as reference libraries' keys do: on a host open to the network,
-nobody uses its owner's pairing.
+nobody uses its owner's pairing. (A seat keeps its own person's pairing, in its folder, since
+[0385](0385-a-seat-keeps-its-persons-devices.md).)
 
 ### What the contract gives
 

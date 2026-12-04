@@ -365,6 +365,18 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       ['stage', ['drafts/skip.log']],
       ['stage', ['notes.md']],
     ]);
+    // The same back again, among many files new to the index: past the first few, what the index holds is read from
+    // its entries at once (0370).
+    inBoth([pd, nd], (d) => {
+      rmSync(join(d, 'drafts', 'deeper'));
+      mkdirSync(join(d, 'drafts', 'deeper'));
+      writeFileSync(join(d, 'drafts', 'deeper', 'c.md'), 'A folder again.\n');
+      rmSync(join(d, 'notes.md'), { recursive: true });
+      writeFileSync(join(d, 'notes.md'), 'A file again.\n');
+      mkdirSync(join(d, 'many'));
+      for (let i = 0; i < 80; i++) writeFileSync(join(d, 'many', `m${i}.md`), `${i}\n`);
+    });
+    await take([['stage', [...Array.from({ length: 80 }, (_, i) => `many/m${i}.md`), 'drafts/deeper/c.md', 'notes.md']]]);
   });
 
   it('makes a tree of the working tree\'s files without touching the index', async () => {

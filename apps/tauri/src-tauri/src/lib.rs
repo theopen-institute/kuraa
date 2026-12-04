@@ -1,0 +1,52 @@
+// Kuraa as a Tauri app (0127; on iOS, 0399): one crate, two entries.
+//
+//   desktop  the desktop app (desktop.rs): the window, the hub in the Node it carries, menus, the menu bar, updates;
+//            started by main.rs, the program
+//   mobile   the iOS app (mobile.rs): started by Xcode's app, which links this crate as a static library
+//            (`start_app`, Tauri's mobile entry); its host is the phone's, in a bare-kit worklet (0275)
+//
+// The desktop's modules are the desktop's alone: on a phone there is no Node to start, no menu bar, no updater (the
+// App Store updates it), and no program of the system's that most of them call.
+
+#[cfg(desktop)]
+mod bridge;
+#[cfg(desktop)]
+mod code;
+#[cfg(desktop)]
+mod desktop;
+#[cfg(desktop)]
+mod device;
+#[cfg(desktop)]
+mod haptics;
+#[cfg(desktop)]
+mod host;
+#[cfg(desktop)]
+mod links;
+#[cfg(desktop)]
+mod menu;
+#[cfg(desktop)]
+mod notifications;
+#[cfg(desktop)]
+mod shell;
+#[cfg(desktop)]
+mod speech;
+#[cfg(desktop)]
+mod spelling;
+#[cfg(desktop)]
+mod spotlight;
+#[cfg(desktop)]
+mod strings;
+#[cfg(desktop)]
+mod testing;
+#[cfg(desktop)]
+mod tray;
+#[cfg(desktop)]
+mod updates;
+
+#[cfg(desktop)]
+pub use desktop::run;
+#[cfg(desktop)]
+pub(crate) use desktop::{failed_to_start, plain};
+
+#[cfg(mobile)]
+mod mobile;

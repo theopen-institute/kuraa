@@ -1,6 +1,6 @@
 // The desktop app's hub, in the Node the Tauri app carries (decision 0127): what
 // the Electron app's main process does with the host, without its windows. The
-// shell (src-tauri/src/main.rs) starts it, and asks it things over stdin, one
+// shell (src-tauri/src/desktop.rs) starts it, and asks it things over stdin, one
 // JSON line each ({ id, op, ... }); it answers on stdout, on lines starting
 // `@kuraa ` ({ id, ok } or { id, error }; or { event }, unasked). Every other
 // line it writes is its log, which it also keeps in a file (log.ts's rules, as

@@ -17,9 +17,9 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389).
+ * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394).
  */
-export const PLATFORM_API_MINOR = 6;
+export const PLATFORM_API_MINOR = 7;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -180,6 +180,11 @@ export interface PopupMenuItem {
   label: string;
   disabled?: boolean;
   checked?: boolean;
+  /**
+   * The keys that do the same, shown at its right, as the app spells keys ('Mod-1': ⌘1, Ctrl+1); for the system to
+   * show, not to take. @since 1.7
+   */
+  keys?: string;
 }
 
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. @since 1.4 */

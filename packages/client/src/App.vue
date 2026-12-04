@@ -39,6 +39,7 @@ import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
+import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
@@ -553,13 +554,24 @@ function setEditorsOff(ids: string[]) {
   you.change({ editorsOff: ids });
 }
 
+// Workspaces' keys (0394): none until given in Settings › You; a setting of yours, kept in step as the rest are.
+const workspaceKeys = useWorkspaceKeys({
+  // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
+  inBrowser: !!props.shell.unsent,
+  workspaces: () => hub.value,
+  current: () => (ready.value ? chosen.value : null),
+  open: (id) => void switchWorkspace(id),
+  changed: (keys) => you.change({ workspaceKeys: keys }),
+});
+provide(WORKSPACE_KEYS, workspaceKeys.state);
+
 // Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, workspaceKeys: workspaceKeys.state.keys.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -571,6 +583,7 @@ const you = useYou({
       saveEditorsOff(s.editorsOff);
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
+    if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
   },
 });
 function setHiddenFeatures(ids: string[]) {
@@ -604,6 +617,7 @@ useAppKeys({
   openFolder: () => openFolder(),
   toggleBeside: () => toggleBeside(),
   goTab: (dir, group) => goTab(dir, group),
+  workspaceKey: (e) => workspaceKeys.onKey(e),
   commandKey: (e) => fh.commandKey(e),
 });
 
@@ -684,6 +698,7 @@ const { link, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   ready,
   canAdd,
   workspaceTitle: () => workspaceTitle.value,
+  keyOf: (w) => workspaceKeys.state.keyOf(w),
   coreMenu,
   notice,
   refreshTree: () => refreshTree(),
@@ -1259,7 +1274,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
-    <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
+    <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" :workspace-keys="workspaceKeys.help.value" @close="helpOpen = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />

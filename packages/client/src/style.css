@@ -648,6 +648,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .tab-close, .pane-close { opacity: 1; }
   /* A menu's keys (⌥⌘O) are for a keyboard a touch screen mostly lacks (0349): its items' names alone. */
   .document-menu .menu-keys { display: none; }
+  .context-menu .context-keys { display: none; }
 }
 @media (pointer: coarse) {
   /* 16px at least, whatever the theme's factor: iOS zooms into a field written smaller (0294). */
@@ -775,6 +776,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .context-menu .context-item { display: grid; }
 /* The column for ✓ (the open workspace), at the left of every item in a menu that has one, so the words stay aligned. */
 .context-menu .context-check { display: inline-block; width: 1em; margin-right: 4px; text-align: center; }
+/* Settings › You › Workspace keys (0394): each workspace's name, and its key's chooser. */
+.workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An item's keys (0394: a workspace's), at the right of its row. */
+.context-menu .context-keys { float: right; margin-left: var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
 /* An item with icons at the right of its row (a workspace's sync). */
 .context-menu .context-row { display: flex; align-items: center; gap: var(--sp-2); }
 .context-menu .context-row > button:first-child { flex: 1; }

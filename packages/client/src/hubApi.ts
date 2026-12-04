@@ -19,6 +19,8 @@ export interface HubWorkspace {
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
   cloud?: string;
+  /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
+  workspace?: string;
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */

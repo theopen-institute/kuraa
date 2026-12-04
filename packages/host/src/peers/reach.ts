@@ -103,6 +103,20 @@ export class Reaching {
     this.dialling.set(key, t);
   }
 
+  /**
+   * Every dial let go of (the app going to the background, 0327): Hyperswarm forgets whom it was dialling as it
+   * suspends, and a dial still in its time here would keep the one made on coming back from being made at all; the
+   * device would then be found only by the schedule's first lookup, 15 s on (a round in the background has 20).
+   */
+  letGo(): void {
+    const swarm = this.ctx.swarm();
+    for (const [key, t] of this.dialling) {
+      clearTimeout(t);
+      swarm?.leavePeer(Buffer.from(key, 'hex'));
+    }
+    this.dialling.clear();
+  }
+
   /** Whether a member has no connection here that it was let in on. */
   private async missing(): Promise<boolean> {
     return (await this.ctx.identity.members()).some((m) => !this.ctx.links().get(m.key)?.accepted);

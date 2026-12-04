@@ -3,6 +3,8 @@
 // (packages/host-bare/src/phone.ts): where its page is and its access code, or why it could not start; each line of
 // its log; that it has saved and let its devices go, once the app is going to the background. Beside the page, hidden,
 // its render page (render.html, 0300), where the host has pandoc and Typst run: the host's V8 runs no WebAssembly.
+// Now and then, while it is in the background, the system wakes it for a while to sync (0327).
+import BackgroundTasks
 import BareKit
 import OSLog
 import SwiftUI
@@ -15,7 +17,8 @@ let hostLog = Logger(subsystem: "org.kuraa.ios", category: "host")
 
 @main
 struct KuraaApp: App {
-  @StateObject private var host = KuraaHost()
+  /** The one host, which the system's wake-ups to sync reach too (they come with no view to hold it). */
+  @ObservedObject private var host = KuraaHost.shared
   @Environment(\.scenePhase) private var phase
 
   var body: some Scene {
@@ -34,6 +37,9 @@ struct KuraaApp: App {
             // smaller above it, as the page does for itself in a browser.
             Page(url: page).id(page).ignoresSafeArea(.container, edges: .all)
           }
+        } else if let measured = host.measured {
+          // The host measured (KURAA_BENCH, 0327), in place of the page.
+          ScrollView { Text(measured).font(.footnote.monospaced()).textSelection(.enabled).padding() }
         } else if let failed = host.failed {
           VStack(spacing: 12) {
             Text("Kuraa could not start").font(.headline)
@@ -56,6 +62,10 @@ struct KuraaApp: App {
       default: break
       }
     }
+    // Woken by the system to sync (0327): the round done, or the time the system gave over (the task cancelled).
+    .backgroundTask(.appRefresh(KuraaHost.syncTask)) {
+      await KuraaHost.shared.syncRound()
+    }
   }
 }
 
@@ -66,10 +76,17 @@ struct KuraaApp: App {
  */
 @MainActor
 final class KuraaHost: ObservableObject {
+  static let shared = KuraaHost()
+  /** The system's task that wakes the app to sync (0327), as the Info.plist permits it (apps/ios/build.mjs). */
+  nonisolated static let syncTask = "org.kuraa.ios.sync"
   @Published var page: URL?
   /** The render page (0300), at the same host, with its access code after the #. */
   @Published var renderPage: URL?
   @Published var failed: String?
+  /** What the host measured, when launched to measure it (KURAA_BENCH, 0327). */
+  @Published var measured: String?
+  /** The app's footprint at each of the bench's steps, as the host said them. */
+  private var footprints: [String] = []
   private var worklet: Worklet?
   private var ipc: IPC?
   /** Where the host serves its page, once it says (asked again on coming back). */
@@ -81,6 +98,17 @@ final class KuraaHost: ObservableObject {
 
   /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
   private static let lingerMs: Int32 = 25_000
+  /** How long a round woken to sync may run (Bare's deadline, after which the worklet idles): under the system's ~30 s. */
+  private static let roundMs: Int32 = 25_000
+  /** How soon after it goes to the background, or after a round, the app asks to be woken to sync: the system decides when. */
+  private static let syncEvery: TimeInterval = 15 * 60
+  /** What the host has said so far that a round waits on: that it suspended, that a round was done (a count of each). */
+  private var suspends = 0
+  private var rounds = 0
+  /** A round tried by hand already (KURAA_TRY_ROUND, a build for trying it): once a launch. */
+  private var triedRound = false
+
+  private init() {}
 
   func start() {
     guard worklet == nil else { return }
@@ -118,6 +146,11 @@ final class KuraaHost: ObservableObject {
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
       self.worklet = worklet
       self.ipc = ipc
+      // Measuring (KURAA_BENCH, 0327): the screen kept on, as the phone locking would send the app to the background
+      // and the host to sleep halfway.
+      if CommandLine.arguments.contains(where: { $0.hasPrefix("KURAA_BENCH=") }) {
+        UIApplication.shared.isIdleTimerDisabled = true
+      }
       appLog.info("host starting: \(Memory.said, privacy: .public)")
       Task { await listen(ipc) }
     } catch {
@@ -150,7 +183,29 @@ final class KuraaHost: ObservableObject {
       }
     } else if told["suspended"] as? Bool == true {
       appLog.info("host saved and suspended: \(Memory.said, privacy: .public)")
+      suspends += 1
+      #if DEBUG
+      // Trying a round by hand (KURAA_TRY_ROUND, a build for trying it): as the system's task would, at once, in the
+      // background time the app already has, which it then gives back.
+      if CommandLine.arguments.contains("KURAA_TRY_ROUND"), !triedRound {
+        triedRound = true
+        Task {
+          await syncRound()
+          endBackground()
+        }
+        return
+      }
+      #endif
       endBackground()
+    } else if told["round"] as? Bool == true {
+      appLog.info("host synced in the background\(told["back"] as? Bool == true ? " (and the app is back)" : ""): \(Memory.said, privacy: .public)")
+      rounds += 1
+    } else if let label = told["memory"] as? String {
+      appLog.info("bench: memory, \(label, privacy: .public): \(Memory.said, privacy: .public)")
+      footprints.append("\(label): \(Memory.said)")
+    } else if let table = told["bench"] as? String {
+      appLog.info("bench: done: \(Memory.said, privacy: .public)\n\(table, privacy: .public)")
+      measured = ([table, "", "The app's memory:"] + footprints + ["done: \(Memory.said)"]).joined(separator: "\n")
     } else if let why = told["failed"] as? String {
       failed = why
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
@@ -172,6 +227,66 @@ final class KuraaHost: ObservableObject {
     }
     appLog.info("to the background: \(Memory.said, privacy: .public)")
     worklet.suspend(linger: Self.lingerMs)
+    Self.scheduleSync()
+  }
+
+  /** Ask the system to wake the app to sync, no sooner than syncEvery from now (one asked for replaces the last). */
+  static func scheduleSync() {
+    let request = BGAppRefreshTaskRequest(identifier: syncTask)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: syncEvery)
+    do {
+      try BGTaskScheduler.shared.submit(request)
+    } catch {
+      // The Simulator, or Background App Refresh turned off for the app in Settings: no rounds, as asked.
+      appLog.info("not woken to sync: \(String(describing: error), privacy: .public)")
+    }
+  }
+
+  /**
+   * A round woken by the system to sync (0327): the host woken (Bare's wakeup) for as long as roundMs, to reach its
+   * devices, take their work and give them its own, then save and idle again; done once it says so, or once the system
+   * takes back the time it gave (this task cancelled; the host idles at its deadline whatever it is doing). Started by
+   * the system with the app (none running yet): the host started, and suspended as going to the background would.
+   */
+  func syncRound() async {
+    Self.scheduleSync()
+    let began = ProcessInfo.processInfo.systemUptime
+    appLog.info("woken to sync: \(Memory.said, privacy: .public)")
+    if worklet == nil {
+      start()
+      guard await waitFor(seconds: 20, { self.served != nil || self.failed != nil }), served != nil else {
+        appLog.error("woken to sync, but the host did not start")
+        return
+      }
+    }
+    guard let worklet else { return }
+    // In front (the person opened it as the round came): nothing to wake.
+    guard UIApplication.shared.applicationState != .active else { return }
+    if !suspended {
+      let was = suspends
+      suspended = true
+      worklet.suspend(linger: Self.lingerMs)
+      guard await waitFor(seconds: 10, { self.suspends > was }) else { return }
+    }
+    let was = rounds
+    worklet.wakeup(deadline: Self.roundMs)
+    let done = await waitFor(seconds: TimeInterval(Self.roundMs) / 1000 + 3, { self.rounds > was })
+    let took = Int((ProcessInfo.processInfo.systemUptime - began) * 1000)
+    if done {
+      appLog.info("round done in \(took) ms")
+    } else {
+      appLog.warning("round not done in \(took) ms\(Task.isCancelled ? ": the system took its time back" : "")")
+    }
+  }
+
+  /** Whether `holds` came to hold within so long, looked at every tenth of a second; no longer once this task is cancelled. */
+  private func waitFor(seconds: TimeInterval, _ holds: () -> Bool) async -> Bool {
+    let until = ProcessInfo.processInfo.systemUptime + seconds
+    while !holds() {
+      if Task.isCancelled || ProcessInfo.processInfo.systemUptime >= until { return false }
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+    return true
   }
 
   /** Back: the host resumed (Bare's resume), and started anew if its page no longer answers. */

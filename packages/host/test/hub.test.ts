@@ -350,6 +350,27 @@ describe('a hub', () => {
     await until(() => existsSync(join(root, 'thesis', '.git', 'kuraa', 'bin', 'git-remote-kuraa')), 10_000, 'syncing started');
   });
 
+  it('back from the background while it was still saving: its devices kept, not let go of once the saving ends (0327)', async () => {
+    const root = temp('kuraa-hub-');
+    let h = await hub(root);
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    git(join(root, 'thesis'), 'config', 'kuraa.workspace', 'ab'.repeat(16));
+    git(join(root, 'thesis'), 'config', 'kuraa.secret', 'cd'.repeat(32));
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    h = await hub(root, h.token);
+    await h.hub.opened();
+    const node = () => (h.hub as unknown as { hosts: Map<string, { host: RunningHost['host'] }> }).hosts.get('thesis')!.host.peers!.node as unknown as { suspended: boolean };
+    // Away, and back before the saving is done (on a phone it takes a second or two).
+    const away = h.hub.suspend();
+    await h.hub.resume();
+    await away;
+    expect(node().suspended).toBe(false);
+    // And away for good: let go of.
+    await h.hub.suspend();
+    expect(node().suspended).toBe(true);
+  });
+
   it('answers as soon as it listens, its workspaces opening meanwhile: what is asked of one waits for it (0103)', async () => {
     const root = temp('kuraa-hub-');
     let h = await hub(root);

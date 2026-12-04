@@ -236,6 +236,11 @@ export class GitTransfer {
     clearInterval(this.healthTimer);
   }
 
+  /** Whether anything is being fetched from a device, or served to one, now (a round in the background, 0327). */
+  busy(): boolean {
+    return this.fetches.size > 0 || this.uploads.size > 0;
+  }
+
   /** Once every fetch under way has ended (the node closing waits for them, its links closed). */
   async settled(): Promise<void> {
     await Promise.allSettled([...this.fetches.values()]);

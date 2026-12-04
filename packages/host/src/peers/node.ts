@@ -1383,6 +1383,7 @@ export class PeerNode {
   async suspend(): Promise<void> {
     if (this.closing || this.suspended) return;
     this.suspended = true;
+    this.reaching.letGo();
     for (const link of this.links.values()) link.close();
     await this.swarm?.suspend();
   }
@@ -1391,11 +1392,45 @@ export class PeerNode {
   async resume(): Promise<void> {
     if (this.closing || !this.suspended) return;
     this.suspended = false;
-    await this.swarm?.resume();
+    // Each stage of it said, with how long it has taken: reaching devices again waits for all of it (0327).
+    const started = Date.now();
+    await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
     if (this.closing) return;
     for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
     await this.connections.dialKnown();
     this.lookAgain();
+  }
+
+  /**
+   * A round in the background (a phone woken to sync, 0327), once resumed: done when this workspace's devices and this
+   * one have, as far as can be told, taken each other's work: one of those it has to meet let in (or none to meet), and
+   * nothing fetched or served, and no device let in or gone, for `quiet` ms. At `deadline` (ms since 1970), done
+   * whatever stands. Says how many devices it was linked with at the end, and whether it was done before the deadline.
+   */
+  async settle(deadline: number, quiet = 2000): Promise<{ met: number; settled: boolean; metMs: number | null; busyMs: number }> {
+    const started = Date.now();
+    const toMeet = (await this.identity.devicesToMeet()).filter((m) => m.key !== this.myKey).length;
+    let met = -1;
+    let still = started;
+    // How long until a device was first let in, and for how long something was fetched or served (what a round's
+    // time went on: 0327).
+    let metMs: number | null = null;
+    let busyMs = 0;
+    let last = started;
+    for (;;) {
+      const now = [...this.links.values()].filter((l) => l.accepted).length;
+      const busy = this.transfer.busy();
+      if (busy) busyMs += Date.now() - last;
+      last = Date.now();
+      if (now > 0 && metMs === null) metMs = Date.now() - started;
+      if (now !== met || busy) {
+        met = now;
+        still = Date.now();
+      }
+      if ((toMeet === 0 || met > 0) && Date.now() - still >= quiet) return { met, settled: true, metMs, busyMs };
+      if (this.closing || this.suspended || Date.now() >= deadline) return { met, settled: false, metMs, busyMs };
+      await new Promise((r) => setTimeout(r, Math.max(0, Math.min(250, deadline - Date.now()))));
+    }
   }
 
   async close(): Promise<void> {

@@ -89,6 +89,8 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
 const SAY_BEHIND_MS = 2 * 60_000;
 /** Behind for this long, members no longer rely on it to pass work on (peers.ts, SERVER_BEHIND_MS). */
 export const LONG_BEHIND_MS = 10 * 60_000;
+/** How long no other device may be connected before it is said this device may have been removed. */
+export const NO_CONTACT_MS = 30 * 60_000;
 /**
  * Whether a server holds this device's latest work (0112), from its devices
  * connected here: 'holds', 'behind' (since when) once for more than a moment, or

@@ -92,7 +92,6 @@ export const S = {
     devices: (online: number, total: number, servers = 0) => (total === 1 && servers === 1 ? (online ? 'Syncing with the server' : 'The server is not connected') : total === 1 ? (online ? 'Syncing with your other device' : 'Your other device is not connected') : `Syncing with ${online.toLocaleString()} of ${total.toLocaleString()} devices`),
     alone: 'Not shared with other devices',
     onlineSyncing: 'Personal backup: syncing…',
-    onlineFailed: 'Personal backup: the last sync did not go through',
     onlinePending: (n: number) => `Personal backup: ${count(n, 'save', 'saves')} not there yet`,
     onlineUpToDate: 'Personal backup: up to date',
   },
@@ -1446,11 +1445,22 @@ export const S = {
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
     allSettings: 'Settings…',
-    syncNow: 'Sync now',
-    syncPending: (n: number) => `Sync now (${count(n, 'save', 'saves')} not in your backup yet)`,
-    syncing: 'Syncing…',
-    /** How syncing a workspace that is not open went, said with its name. */
-    syncedOther: (name: string, message: string) => `${quote(name)}: ${message}`,
+  },
+
+  /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */
+  syncTrouble: {
+    online: (error: string) => `Personal backup: the last sync did not go through (${error}). It is tried again by itself.`,
+    removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
+    newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
+    older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
+    serverBehind: (server: string, since: string) => `The server ${server} has not taken in your work since ${since}.`,
+    serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
+    offline: 'This computer is offline: your work syncs once it is back online.',
+    noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
+    /** The light's words for what clicking it does. */
+    more: 'Click to try again and see more.',
+    /** A workspace not open: clicking its warning opens it. */
+    open: 'Click to open it.',
   },
 
   errors: {

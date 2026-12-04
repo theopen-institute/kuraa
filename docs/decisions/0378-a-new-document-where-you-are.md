@@ -24,7 +24,7 @@ had no row until something was written in it.
 - **Not beside a file you may not change** (0066, 0069): there the new document goes at the top level, as its folder
   is likely closed to you too.
 - **＋ says where**: its tooltip is *New document in Essays (⌥⌘N)*, or *New document (⌥⌘N)* at the top level. The core
-  tells layouts so: `LayoutContext.newDocumentIn()` (feature contract 4.8), the folder's path, '' for the top level.
+  tells layouts so: `LayoutContext.newDocumentIn()` (feature contract 4.9), the folder's path, '' for the top level.
 - **A new document has its row at once**: one asked for (＋, the keys, a folder's New file, the tabs' ＋) is drawn in
   the file tree from the moment it opens, in its folder (opened by the reveal it already had), marked as the open one,
   called by when it was made (0270) and then by its title as it is typed. It is still a draft (0097): no file until

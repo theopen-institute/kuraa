@@ -10,6 +10,7 @@ import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { EditorStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
+import { syncTrouble } from './syncTrouble.js';
 
 /** What the app gives navigation: its state, as it is now, and what it does. */
 export interface NavigationApp {
@@ -18,6 +19,7 @@ export interface NavigationApp {
   workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[]): void;
   menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   settings(): void;
+  syncTrouble(): void;
   newMenu(at: HTMLElement): void;
   newMenuOpen(): boolean;
   newDocument(): void;
@@ -98,6 +100,7 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     workspaceMenu: (at, more) => app.workspaceMenu(at, more),
     menu: (at, items) => app.menu(at, items),
     settings: () => app.settings(),
+    syncTrouble: () => app.syncTrouble(),
     newMenu: (at) => app.newMenu(at),
     newMenuOpen: () => app.newMenuOpen(),
     newDocument: () => app.newDocument(),
@@ -182,9 +185,9 @@ export function viewNewItems(items: (() => FeatureMenuItem[])[]): FeatureMenuIte
 
 /**
  * How a workspace syncs, asked of its host: its other devices (how many are
- * connected) and its online copies (the saves they lack, whether one is
- * syncing, whether the last sync failed). The open workspace's, every few
- * seconds; the others', as the workspaces' menu opens (0101).
+ * connected), its online copies (the saves they lack, whether one is syncing),
+ * and what keeps it from syncing as it should (0377). The open workspace's,
+ * every few seconds; the others', as the workspaces' menu opens (0101).
  */
 export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
   try {
@@ -194,21 +197,25 @@ export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
     return {
       reachable: true,
       devices: devices.length ? { online: devices.filter((d) => d.online).length, total: devices.length, servers: devices.filter((d) => d.server).length } : null,
-      online: targets.length ? { pending: targets.reduce((n, t) => n + (t.pending ?? 0), 0), busy: targets.some((t) => t.busy), failed: targets.some((t) => !!t.error) } : null,
+      online: targets.length ? { pending: targets.reduce((n, t) => n + (t.pending ?? 0), 0), busy: targets.some((t) => t.busy), failed: syncs?.syncs.find((s) => s.targets.some((t) => t.error))?.id ?? null } : null,
+      trouble: syncTrouble(peers, targets),
     };
   } catch (e) {
     // Answered, but refused (not allowed here, say): reachable all the same.
-    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null };
+    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null, trouble: [] };
   }
 }
 
-/** How a workspace syncs, in words: a line for its devices, and one for its online copy if it has one. */
+/**
+ * How a workspace syncs, in words: a line for its devices, one for its online copy if it has one, then what keeps it
+ * from syncing as it should (a backup's failed sync is said there, with why).
+ */
 export function syncLines(link: WorkspaceLink): string[] {
   if (!link.reachable) return [];
   const lines = [link.devices ? S.connection.devices(link.devices.online, link.devices.total, link.devices.servers) : S.connection.alone];
   const o = link.online;
-  if (o) lines.push(o.busy ? S.connection.onlineSyncing : o.failed ? S.connection.onlineFailed : o.pending ? S.connection.onlinePending(o.pending) : S.connection.onlineUpToDate);
-  return lines;
+  if (o && (o.busy || !o.failed)) lines.push(o.busy ? S.connection.onlineSyncing : o.pending ? S.connection.onlinePending(o.pending) : S.connection.onlineUpToDate);
+  return [...lines, ...link.trouble];
 }
 
 /**
@@ -228,8 +235,9 @@ export function connectionInfo(status: EditorStatus | null, hasDocument: boolean
   return {
     state,
     label,
-    title: [first, ...syncing].join('\n'),
+    title: [first, ...syncing, ...(link?.trouble.length ? [S.syncTrouble.more] : [])].join('\n'),
     syncing,
+    trouble: link?.reachable ? link.trouble : [],
     peers: peers.map((p) => `${p.name || S.common.anonymous}${p.self ? S.common.you : ''}`),
   };
 }

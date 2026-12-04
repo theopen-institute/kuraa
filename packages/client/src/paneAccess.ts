@@ -15,6 +15,8 @@ export interface AccessPane {
 
 export interface PaneAccessContext {
   api: Readonly<Ref<HostApi>>;
+  /** The device saves its battery (0379): rules asked again less often. */
+  savingBattery: () => boolean;
   /** Whether the workspace is open. */
   ready: Readonly<Ref<boolean>>;
   layout: Readonly<Ref<L.Layout>>;
@@ -146,12 +148,17 @@ export function usePaneAccess(ctx: PaneAccessContext) {
     loadAllAccess();
     loadAllLinks();
   });
-  // Rules come from other devices too: asked again now and then.
-  const accessTimer = setInterval(() => {
-    loadAllAccess();
-    loadAllLinks();
-  }, 10_000);
-  onBeforeUnmount(() => clearInterval(accessTimer));
+  // Rules come from other devices too: asked again now and then, a minute apart while the device saves its battery (0379).
+  let accessTimer: ReturnType<typeof setTimeout> | undefined;
+  const askAgain = () => {
+    accessTimer = setTimeout(() => {
+      loadAllAccess();
+      loadAllLinks();
+      askAgain();
+    }, ctx.savingBattery() ? 60_000 : 10_000);
+  };
+  askAgain();
+  onBeforeUnmount(() => clearTimeout(accessTimer));
 
   // Whether it syncs with other devices: asked of each workspace as it opens.
   watch([api, ctx.ready], () => {

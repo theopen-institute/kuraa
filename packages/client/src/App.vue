@@ -7,6 +7,7 @@ import { otherVersion, type DocumentVersion, type FeaturePanel as FeaturePanelSp
 import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
+import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -110,6 +111,12 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
+// What the device may spend now (0379): from what its system says and this device's choices, kept by its hub. The
+// page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
+const deviceBudget = useDeviceBudget({ platform: () => props.shell.platform ?? NO_PLATFORM, hub: () => hubApi.value, owner: () => canChangeSettings.value });
+onBeforeUnmount(deviceBudget.stop);
+provide(BUDGET, deviceBudget);
+const savingBattery = () => deviceBudget.budget().battery === 'save';
 
 // You on this computer: an identity made for you from your name, the first time there is one (0038).
 watch(() => [settings.value.name, ready.value] as const, ([name, isReady]) => {
@@ -160,6 +167,8 @@ const person = () => ({ name: settings.value.name, email: settings.value.email, 
 const commandListeners = new Set<() => void>();
 const fh = useFeatureHost({
   clients: () => props.features,
+  budget: () => deviceBudget.budget(),
+  onBudget: (fn) => deviceBudget.onBudget(fn),
   // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
   you: {
     get: (feature) => you.featureSettings(feature),
@@ -363,7 +372,8 @@ const navApp: NavigationApp = {
   openConflicts: (p) => showConflicts(p),
   // A file shown as it is (0198) has no room to get ready.
   // Nor a new document's row before it has a file (0378): it is open already.
-  prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
+  // Not while the device saves its battery or its data (0379): a room opened on a hover is a guess.
+  prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : savingBattery() || deviceBudget.budget().data === 'save' ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
   addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
@@ -452,6 +462,7 @@ async function openMatch(p: string, target: MatchTarget) {
 // whether a pane's document is shown or edited (paneAccess.ts).
 const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
   api,
+  savingBattery,
   ready,
   layout,
   paneOf,
@@ -652,6 +663,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
 // (workspaceSync.ts).
 const { link, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
+  savingBattery,
   api,
   hub,
   chosen,

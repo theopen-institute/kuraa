@@ -504,6 +504,22 @@ describe('a hub', () => {
     expect((await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '   ' }) })).status).toBe(400);
   });
 
+  it('keeps what this device saves (0379) at once, apart from the settings: a page’s settings saved after never undo it', async () => {
+    const root = temp('kuraa-hub-');
+    const settings = join(temp('kuraa-hub-saving-settings-'), 'settings.json');
+    const h = await startHub({ root, settings: new SettingsStore(settings), hosts: { timings: FAST } });
+    running.push(h);
+    const saving = async () => (await (await call(h, '/hub/api/saving')).json()) as Record<string, string>;
+    expect(await saving()).toEqual({ saveBattery: 'system', saveData: 'system' });
+    const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
+    const put = await call(h, '/hub/api/saving', { method: 'PUT', body: JSON.stringify({ saveData: 'always' }) });
+    expect(await put.json()).toEqual({ saveBattery: 'system', saveData: 'always' });
+    await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, saveSeconds: 30 }) });
+    expect(await saving()).toEqual({ saveBattery: 'system', saveData: 'always' });
+    expect(JSON.parse(readFileSync(settings, 'utf8'))).toMatchObject({ saveData: 'always' });
+    expect((await call(h, '/hub/api/saving', { method: 'PUT', body: JSON.stringify({ saveBattery: 'sometimes' }) })).status).toBe(400);
+  });
+
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {
     const source = temp('kuraa-hub-src-');
     git(source, 'init', '-q', '-b', 'main');

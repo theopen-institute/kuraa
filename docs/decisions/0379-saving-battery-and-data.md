@@ -192,3 +192,26 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   `webPlatform.test.ts` (online everywhere, Data Saver and the battery where the browser has them), `tauri.spec.ts`
   (a Mac's report and facts). The path monitor's C interface was tried on its own first; the iPhone's facts not yet
   on a phone.
+
+**Step 2: the budget, and the page** (the feature contract 4.12).
+
+- **The budget** is the feature kit's (`budget.ts`), so the page and the host make it alike: `budgetOf(facts, choices)`
+  gives `{ battery, data, online }`, each half `spend` or `save`. Battery is saved in Low Power Mode or battery saver,
+  data on a costly network or in Low Data Mode; being on battery counts for nothing. *Always* and *Never* override
+  what the system says; `online` is false only where the device says so.
+- **The person's say** is a setting of the device's host (`saveBattery`, `saveData`: `system`, `always`, `never`),
+  kept apart from the settings that open every workspace again: `GET` and `PUT /hub/api/saving`, the owner's alone,
+  taken at once (nothing reopened, the page not reloaded); a general save keeps them, as it keeps the device's name.
+  Shown in Settings › This computer as **Battery and data**, the two choices and what the device saves now, to the
+  page that may change the host's settings; any other page follows its system alone.
+- **The page's budget** (`useDeviceBudget`): the platform's `device` facts and the hub's choices, one budget for the
+  page, provided to whatever is under it (`useBudget()`), told on only when it changes.
+- **The feature contract** (4.12): `ctx.budget()` and `ctx.onBudget(fn)` for client halves, so a component paces
+  what it does on its own as the core does; `spend` throughout where the app has no budget to give.
+- **The page's own pacing**: an open link asked again every 30 s while saving battery, as while the window is hidden
+  (5 s otherwise); a pane's sharing rules and links, and an embedded document's, every minute (10 s otherwise); no
+  document fetched ahead on a hover while saving battery or data.
+- **Tests**: the budget's rules (`feature-kit/test/budget.test.ts`), the page's budget (`client/test/budget.test.ts`:
+  told only of a change, the hub's choices, none for a page not the owner's), the hub keeping the choices
+  (`hub.test.ts`: kept, kept through a general save, a wrong value refused), and Settings
+  (`preferences.spec.ts`: chosen, said, kept, no reload).

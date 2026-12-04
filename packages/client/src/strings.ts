@@ -1403,6 +1403,18 @@ export const S = {
     dataDir: 'Packages and tools folder',
     dataDirHint: 'Where packages and tools are kept, shared by all workspaces. Moving it does not take what is already installed: packages are installed again as documents need them. Choose an empty folder.',
     workspaces: 'New workspaces',
+    /** Battery and data (0379): what this device saves, when its system asks, always, or never. */
+    batteryAndData: 'Battery and data',
+    batteryAndDataHint: 'Saving battery, Kuraa does less on its own: it looks for your other devices and syncs online copies less often, and opens nothing ahead of time. Saving data, it downloads no updates and fetches nothing it does not need now. Your edits still reach your other devices as soon as they can. When the system asks means Low Power Mode or battery saver, and a costly network such as a phone’s hotspot, or Low Data Mode.',
+    saveBattery: 'Save battery',
+    saveData: 'Save data',
+    saveWhenAsked: 'When the system asks',
+    saveAlways: 'Always',
+    saveNever: 'Never',
+    /** What the device saves now, said under the choices. */
+    savingNow: (battery: boolean, data: boolean) =>
+      battery && data ? 'Saving battery and data now.' : battery ? 'Saving battery now.' : data ? 'Saving data now.' : 'Saving neither now.',
+    savingFailed: (why: string) => `This could not be kept: ${why}`,
     saving: 'Saving',
     saveSeconds: 'Write to the file after a pause of (seconds)',
     versionSeconds: 'Save a version after a pause of (seconds)',

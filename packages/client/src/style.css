@@ -594,6 +594,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .pane-right > .pane-header { padding-top: var(--sp-14); touch-action: none; }
   .pane-right > .pane-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
   .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
+  /* The sidebar's button, at the lower left, would lie over the sheet's fields (0349): gone while a sheet is open. The
+     drawer is still drawn out from the left edge, and the button is back as the sheet goes. */
+  .panes:has(.pane-right) .nav-show { display: none; }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
   .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
@@ -635,6 +638,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
    so iOS does not zoom the page into it. */
 @media (hover: none) {
   .tab-close, .pane-close { opacity: 1; }
+  /* A menu's keys (⌥⌘O) are for a keyboard a touch screen mostly lacks (0349): its items' names alone. */
+  .document-menu .menu-keys { display: none; }
 }
 @media (pointer: coarse) {
   /* 16px at least, whatever the theme's factor: iOS zooms into a field written smaller (0294). */
@@ -1077,6 +1082,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .help-head { flex-wrap: wrap; }
   .help-filter { width: 100%; order: 3; }
   .help-body { grid-template-columns: minmax(0, 1fr); }
+  /* A phone's width (0349): what is typed and its keys wrap, as the row's own words do, not past the sheet's edge. */
+  .help-does, .help-cue { padding-right: var(--sp-8); }
+  .help-cue, .help-keys { white-space: normal; }
+  .help-cue code { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .no-workspace kbd { margin-left: 4px; }
 
@@ -1374,6 +1383,15 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
 .app.page-alone .document-menu-button { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-menu-button:hover, .app.page-alone .document-menu-button:focus-visible { opacity: 1; }
+/* Left on a touch screen by Done at the upper right (0349), in place of the ⋯ that only a hover shows; Escape elsewhere. */
+.page-alone-leave { display: none; }
+@media (hover: none) {
+  .app.page-alone .page-alone-leave {
+    display: block; position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + var(--viewport-top, 0px) + 6px); right: calc(env(safe-area-inset-right) + 10px);
+    padding: var(--sp-4) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14);
+  }
+  .app.page-alone .document-menu-button { display: none; }
+}
 /* At the page's foot (0120). */
 .foot-panels { display: flex; justify-content: center; gap: var(--sp-16); padding: var(--sp-4) var(--sp-12) var(--sp-6); color: var(--muted); font-size: var(--fs-12); }
 .app.page-alone .foot-panels { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--surface) 40%); padding-top: var(--sp-14); }

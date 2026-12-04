@@ -7,7 +7,8 @@ screen where the platform allows: nothing but what is being written. As each per
 - the document's **words and target** at the foot of the page;
 - the **other paragraphs faded**.
 
-Escape leaves it, and so do the same keys again.
+Escape leaves it, and so do the same keys again; on a touch screen, which has no Escape, Done at the upper right
+([0349](0349-what-a-sweep-at-a-phones-width-found.md)).
 
 The owner, of what was next for writing long works: "yes, start composition mode. Make typewriter
 scrolling a setting, along with displaying word count/target. Make this as a component if at all

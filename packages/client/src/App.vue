@@ -1003,6 +1003,8 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
 
 <template>
   <div :class="['app', { 'page-alone': pageAlone }]">
+    <!-- The page alone (0120) left on a touch screen (0349): its keyboard has no Escape, and an iPhone no full screen to leave. -->
+    <button v-if="pageAlone" type="button" class="page-alone-leave" :aria-label="S.app.leavePageAloneLabel" data-testid="page-alone-leave" @click="fh.setPageAlone(false)">{{ S.app.leavePageAlone }}</button>
     <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner">
       <template v-if="shell.managesHost">{{ S.offline.rejectedManaged }} <button type="button" data-testid="reconnect" @click="reconnect">{{ S.offline.reconnect }}</button></template>
       <template v-else>{{ S.offline.rejected }} <button type="button" data-testid="change-code" @click="openSettings('you')">{{ S.offline.changeCode }}</button></template>

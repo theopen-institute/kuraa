@@ -829,3 +829,52 @@ test('held and then moved, a row is dragged (0347): its menu gone, a copy follow
   await holdAndDraw(page, row('a'), b.x + 40, b.y + 3);
   await expect.poll(order).toEqual(['a.md', 'b.md', 'c.md']);
 });
+
+test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet hides the sidebar\'s button; the shortcuts\' help no wider than the screen', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `alone-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nJust the page.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  await expect(page.getByTestId('editor')).toContainText('Just the page.');
+
+  // Composition mode: the page alone; Done in place of the ⋯ (shown on a hover alone), no keys in the menu.
+  await page.getByTestId('document-menu-button').tap();
+  await expect(page.locator('.document-menu .menu-keys').first()).toBeAttached();
+  await expect(page.locator('.document-menu .menu-keys').first()).toBeHidden();
+  await page.getByTestId('menu-composition').tap();
+  await expect(page.locator('.app')).toHaveClass(/\bpage-alone\b/);
+  const done = page.getByTestId('page-alone-leave');
+  await expect(done).toBeVisible();
+  await expect(page.getByTestId('document-menu-button')).toBeHidden();
+  const box = (await done.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // Done: everything again.
+  await done.tap();
+  await expect(page.locator('.app')).not.toHaveClass(/\bpage-alone\b/);
+  await expect(done).toHaveCount(0);
+  await expect(page.getByTestId('document-menu-button')).toBeVisible();
+
+  // A sheet open (the history): the sidebar's button, which would lie over it, gone; closed, back.
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+  await page.getByTestId('document-menu-button').tap();
+  await page.locator('.document-menu [role^="menuitem"]', { hasText: 'History' }).tap();
+  await expect(page.locator('.pane-right')).toBeVisible();
+  await expect(page.getByTestId('show-navigation')).toBeHidden();
+  await page.locator('.pane-right .pane-header button').last().tap();
+  await expect(page.locator('.pane-right')).toHaveCount(0);
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+
+  // The Markdown and shortcuts help: nothing in it past the screen's edge.
+  await page.getByTestId('document-menu-button').tap();
+  await page.getByTestId('menu-help').tap();
+  const sheet = page.locator('.modal.help-sheet');
+  await expect(sheet).toBeVisible();
+  const past = await sheet.evaluate((el) => {
+    const right = el.getBoundingClientRect().right;
+    return [...el.querySelectorAll('.help-row > *')].filter((c) => c.getBoundingClientRect().right > right + 1).map((c) => c.textContent);
+  });
+  expect(past).toEqual([]);
+});

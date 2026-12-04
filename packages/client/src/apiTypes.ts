@@ -146,30 +146,8 @@ export interface PermissionsInfo {
   readersLocked?: boolean;
 }
 
-/** A file's pages published (0268), for its Publish dialog. */
-export interface PublicationsInfo {
-  path: string;
-  /** Whether you may publish it (and update or unpublish its pages); else why not. */
-  may: boolean;
-  why: string | null;
-  /** It is in a space (0066): read by some people in the workspace, not all. */
-  inSpace: boolean;
-  /** The web sides of the workspace's servers, where its pages are. */
-  servers: string[];
-  pages: {
-    id: string;
-    version: string;
-    /** When the version it shows was saved (ms since 1970). */
-    at: number | null;
-    /** Who last published it: their name, or 'you'. */
-    by: string;
-    mine: boolean;
-    links: string[];
-    /** Versions of the file saved since; whether its text is other now. */
-    changes: number;
-    changed: boolean;
-  }[];
-}
+/** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
+export type { Publications as PublicationsInfo } from '@kuraa/feature-kit/client';
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {

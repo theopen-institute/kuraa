@@ -880,6 +880,9 @@ importers:
       '@kuraa/preview':
         specifier: workspace:*
         version: link:../preview
+      '@kuraa/publish':
+        specifier: workspace:*
+        version: link:../publish
       '@kuraa/quickopen':
         specifier: workspace:*
         version: link:../quickopen
@@ -1635,6 +1638,15 @@ importers:
       '@kuraa/devices':
         specifier: workspace:*
         version: link:../devices
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
+  packages/publish:
+    dependencies:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

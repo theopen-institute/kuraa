@@ -1,0 +1,15 @@
+{
+  "name": "@kuraa/publish",
+  "version": "0.1.0",
+  "description": "A document's pages published for anyone with a link: the Publish dialog, from the document's menu (0268, 0328).",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*",
+    "vue": "^3.5.45"
+  }
+}

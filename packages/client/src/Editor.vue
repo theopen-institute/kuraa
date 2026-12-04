@@ -62,6 +62,12 @@ const props = defineProps<{
   readOnly?: boolean;
   /** Features on (0082): what each adds to the document (plugins, the margin, actions on a selection). */
   features?: ActiveFeature[];
+  /**
+   * The host has said which features are on (featureHost's `known`). Until then the document is not opened, for a few
+   * seconds at most (FEATURES_WAIT_MS): opened before, it was opened again as they came, and what the person did in
+   * between (a click, Enter) was put back where they had been. Unset: known.
+   */
+  featuresKnown?: boolean;
   /** Features' `editor` commands with keys (0091): bound here, done by each one's FeatureEditor. */
   featureCommands?: BoundCommand[];
   /** A feature's menu entries as items to draw (commands named by their label and keys). */
@@ -831,16 +837,36 @@ onBeforeUnmount(() => {
   tellPlaceNow();
   clearTimeout(placeTimer);
 });
+/** How long a document waits for the host to say which features are on before it opens without them (0341). */
+const FEATURES_WAIT_MS = 3000;
+let featuresWait: (() => void) | null = null;
 onMounted(() => {
   // Of the same kind of file only: a document renamed into another kind (notes.md to notes.txt) is read differently.
   const given = props.carried && props.carried.type === props.type.id ? { base: props.carried.base, ours: props.carried.ours } : null;
   if (props.carried) emit('carryTaken');
-  close = open(given);
+  if (props.featuresKnown !== false) {
+    close = open(given);
+    return;
+  }
+  // Opened once, with its features: not without them and again as they come (0341).
+  const start = () => {
+    featuresWait?.();
+    featuresWait = null;
+    close = open(given);
+  };
+  const timer = setTimeout(start, FEATURES_WAIT_MS);
+  const stop = watch(() => props.featuresKnown, (known) => known && start());
+  featuresWait = () => {
+    clearTimeout(timer);
+    stop();
+  };
 });
 // The features on that do something in a document, by id: one turned on or off opens the document again, with it
 // or without it. One that does nothing here (a layout, a view of the files) leaves the open document alone (0136).
 const featureKey = computed(() => (props.features ?? []).filter((f) => f.feature.editor).map((f) => f.feature.id).join(' '));
 watch([() => props.api, () => props.path, () => props.type, () => props.settings.token, () => props.formatEditor, featureKey], (now, was) => {
+  // Not opened yet (waiting for its features): it opens with what there is then.
+  if (featuresWait) return;
   // Another document: opened afresh. The same one (its features, its format's editing, or the access code changed): where the person was.
   if (now[0] === was[0] && now[1] === was[1] && now[2] === was[2]) reopen();
   else {
@@ -850,6 +876,8 @@ watch([() => props.api, () => props.path, () => props.type, () => props.settings
 });
 watch(runKey, () => runInfoChanged?.(runInfo()));
 onBeforeUnmount(() => {
+  featuresWait?.();
+  featuresWait = null;
   handOver();
   close?.();
   close = null;

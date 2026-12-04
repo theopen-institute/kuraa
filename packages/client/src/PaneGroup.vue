@@ -74,7 +74,7 @@ export interface PaneGroupApp {
   readonly openDocument: { path: string; writtenAt: string | null; unsynced: number } | null;
   readonly pastFeatures: ReturnType<FeatureHost['pastEditors']>;
   readonly drops: PaneDrops;
-  fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'messages' | 'closePanel'>;
+  fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'messages' | 'closePanel' | 'known'>;
   paneStyle: (group: string) => Record<string, string | undefined>;
   activateGroup: (group: string) => void;
   shownTabs: (group: string) => ShownTab[];
@@ -247,6 +247,7 @@ defineProps<{
             :format-editor="app.editorFor(v.type.id)"
             :read-only="app.readOnlyIn(v.id)"
             :features="app.features"
+            :features-known="app.fh.known.value"
             :feature-commands="app.fh.editorCommands.value"
             :feature-items="app.fh.menuItems"
             :spelling="app.shell.spelling"

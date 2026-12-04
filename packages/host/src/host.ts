@@ -1529,7 +1529,7 @@ export class Host {
   }
 
   /** New files, all or none, in one commit for each space they go into (0116: importing). */
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
 

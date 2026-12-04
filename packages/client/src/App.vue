@@ -111,6 +111,19 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
+// The host's other workspaces, open, which Move to… offers (0393): none for a host of one workspace.
+const moveElsewhere = computed(() => {
+  const here = hub.value?.find((w) => w.id === chosen.value);
+  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  if (!here || !others.length) return undefined;
+  const from = here.id;
+  return {
+    workspace: here.name,
+    workspaces: others.map((w) => ({ id: w.id, name: w.name })),
+    files: async (id: string) => (await hubApi.value.workspaceApi(id).tree()).files,
+    move: (path: string, to: string, folder: string) => hubApi.value.moveAcross(from, path, to, folder),
+  };
+});
 // What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
 // page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
 const deviceBudget = useDeviceBudget({ platform: () => props.shell.platform ?? NO_PLATFORM, hub: () => hubApi.value, owner: () => canChangeSettings.value });
@@ -1205,6 +1218,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :new-items="viewItems"
       :orders="orders"
       :narrow="oneAtATime"
+      :elsewhere="moveElsewhere"
       @document-settings="openDocumentSettings"
       @side="openToSide"
       @tab="(p) => select(p, { in: 'tab' })"

@@ -1105,6 +1105,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 /* The first run's welcome. */
 .welcome-question { margin: 0; font-size: var(--fs-15); }
 .modal.settings-dialog > p.muted { margin: 0; font-size: var(--fs-13); }
+/* Signing in from another device instead (0386): below the welcome's questions, set apart from them. */
+.welcome-other-device { margin-top: var(--sp-4); }
+.welcome-sign-in .welcome-question { margin: 0; }
 
 /* Notes with something to do (an outside edit to open or compare, an update to restart for): the buttons on a
    line below the words, the first at the left and the last (the one to do) at the right. */

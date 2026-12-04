@@ -1304,8 +1304,10 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :initial="settings"
       :shell="shell"
       :cancellable="isComplete(settings)"
+      :api="api"
+      :hub="hubApi"
       @cancel="editingSettings = false"
-      @save="(s, device) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); }"
+      @save="(s, device) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); }"
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />

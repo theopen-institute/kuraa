@@ -4,6 +4,9 @@
 > feature-ui's PDF viewer. Changes how [0198](0198-pdfs-a-format-shown-as-it-is.md)'s viewer (`PdfView.vue`, shared by the
 > PDF format, the Library and the Devices feature) keeps its pages.
 
+> Changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md): pdf.js's own viewer lays out the pages and lets go of
+> far ones by its count (the last ten or so drawn), their text with them.
+
 **Status: built.** The owner: *"merge and move to section 4"*.
 
 ## Why

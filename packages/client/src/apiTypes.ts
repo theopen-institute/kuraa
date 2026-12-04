@@ -41,6 +41,8 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
+  formatBar?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;
   /** The workspaces you gave a key to (0394): by number, "1" to "9", each a workspace's ref (workspaceKeys.ts). */

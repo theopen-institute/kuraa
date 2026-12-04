@@ -12,7 +12,7 @@ import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
-import { saveEditorsOff } from './editor-choices.js';
+import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -32,6 +32,7 @@ import { useNewFiles } from './newFiles.js';
 import { usePanes } from './panes.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
+import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
@@ -548,6 +549,13 @@ const header = computed(() => {
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
+/** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
+const formatBar = ref(loadFormatBar());
+function setFormatBar(shown: boolean) {
+  formatBar.value = shown;
+  saveFormatBar(shown);
+  you.change({ formatBar: shown });
+}
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
@@ -571,7 +579,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, workspaceKeys: workspaceKeys.state.keys.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -584,6 +592,10 @@ const you = useYou({
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
+    if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
+      formatBar.value = s.formatBar;
+      saveFormatBar(s.formatBar);
+    }
   },
 });
 function setHiddenFeatures(ids: string[]) {
@@ -763,7 +775,7 @@ const { mountEmbedded } = useEmbedEditor({
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout } = useTabPlaces({
+const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf } = useTabPlaces({
   api,
   chosen,
   layout,
@@ -907,6 +919,15 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   coreMenu,
   narrow: () => oneAtATime.value,
 });
+// The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
+// Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
+useBrowserTrail({
+  layout,
+  workspace: () => (ready.value ? panesOf.value : null),
+  canSwitch: (id) => !!hub.value?.some((w) => w.id === id && !w.error),
+  switchTo: (id) => void switchWorkspace(id),
+  stillThere,
+});
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { commandList } = useAppCommands({
   layout,
@@ -925,6 +946,8 @@ const { commandList } = useAppCommands({
   viewing: () => viewing.value,
   editor: () => editor.value,
   showSource,
+  formatBar,
+  setFormatBar,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
   openSettings: (section) => openSettings(section),
@@ -1027,6 +1050,7 @@ const paneApp: PaneGroupApp = {
   get docMenu() { return docMenu.value; },
   get conflictJump() { return conflictJump.value; },
   get textFocus() { return textFocus.value; },
+  get formatBar() { return formatBar.value; },
   get drafts() { return drafts.value; },
   get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
@@ -1267,9 +1291,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :type="type"
       :status="status"
       :show-source="showSource"
+      :format-bar="formatBar"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
       @toggle-source="showSource = !showSource"
+      @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"

@@ -534,7 +534,7 @@ const header = computed(() => {
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
-/** The formatting bar over the text, on a computer (0393): shown or hidden by this person, on all their devices. */
+/** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
 const formatBar = ref(loadFormatBar());
 function setFormatBar(shown: boolean) {
   formatBar.value = shown;

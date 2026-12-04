@@ -85,7 +85,7 @@ const props = defineProps<{
    * page's padding the view's; ⌘F finds in it only while it has the focus.
    */
   embedded?: boolean;
-  /** The formatting bar over the text on a computer (0393): shown, while the person has it so. */
+  /** The formatting bar over the text on a computer (0396): shown, while the person has it so. */
   formatBar?: boolean;
   /**
    * In the active pane (0178), where there are several: ⌘F finds in it. False: one of the other panes', which finds
@@ -1067,7 +1067,7 @@ const barShown = computed(() => {
   return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus();
 });
 
-// The formatting bar over the text, on a computer (0393): while the person has it shown, where the document may be
+// The formatting bar over the text, on a computer (0396): while the person has it shown, where the document may be
 // changed, in the rich view, for a format that gives buttons (a source file gives none). In the pane's top band, over
 // the editor (its `.format-bar-place`), so what features float over the text's top (Find, the Outline) is under it. On a
 // touch screen the bar is at the foot (above). A part of a page of several has none yet.

@@ -320,7 +320,7 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .format-bar-done { border-left: 1px solid var(--border); border-radius: 0; padding: 0 var(--sp-6); }
 /* What features offer with the selection (0343: Comment, Code), by name, first. */
 .format-bar-action { font: 15px var(--font); color: var(--accent); padding: 0 var(--sp-10); }
-/* Over the text, on a computer (0393): in the pane's top band, between Back and Forward (left) and ⋯ (right), its
+/* Over the text, on a computer (0396): in the pane's top band, between Back and Forward (left) and ⋯ (right), its
    buttons centred over the column; the document's crumbs there, it goes below them. Smaller than a finger's. */
 .format-bar-place { flex: none; }
 .format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: var(--bg); padding: 0 var(--sp-48) 0 var(--sp-48); }

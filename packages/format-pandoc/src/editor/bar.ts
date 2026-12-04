@@ -63,7 +63,7 @@ const insertRule = (type: NodeType): Command => (state, dispatch) => {
 };
 
 /**
- * The text's styles, chosen by name where the bar has room for a list (0393): Normal text, each heading's level, code.
+ * The text's styles, chosen by name where the bar has room for a list (0396): Normal text, each heading's level, code.
  * What size text is in Markdown is what kind of text it is: a heading is larger, by its level.
  */
 function styles(schema: Schema, keys: Record<string, Command>): FormatBarChoice[] {
@@ -93,7 +93,7 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
     m.em ? { id: 'italic', label: 'Italic', glyph: 'I', style: 'italic', keys: 'Mod-i', run: keys['Mod-i']!, active: (s) => markOn(s, m.em!) } : null,
     m.strike ? { id: 'strike', label: 'Struck through', glyph: 'S', style: 'strike', keys: 'Mod-Shift-x', run: keys['Mod-Shift-x']!, active: (s) => markOn(s, m.strike!) } : null,
     m.code ? { id: 'code', label: 'Code', glyph: '</>', style: 'mono', keys: 'Mod-e', run: keys['Mod-e']!, active: (s) => markOn(s, m.code!) } : null,
-    // Raised and lowered (0393): no keys of their own, typed as ^this^ and ~this~.
+    // Raised and lowered (0396): no keys of their own, typed as ^this^ and ~this~.
     m.superscript ? { id: 'superscript', label: 'Superscript', glyph: 'x²', run: toggleMark(m.superscript), active: (s) => markOn(s, m.superscript!) } : null,
     m.subscript ? { id: 'subscript', label: 'Subscript', glyph: 'x₂', run: toggleMark(m.subscript), active: (s) => markOn(s, m.subscript!) } : null,
     m.link ? {
@@ -104,7 +104,7 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
     n.heading && n.paragraph ? {
       id: 'heading', label: 'Heading (1, 2, 3, then none)', glyph: 'H', divided: true,
       active: (s) => s.selection.$from.parent.type === n.heading,
-      // Where there is room for a list (0393, the bar over the text): the text's style, chosen by name.
+      // Where there is room for a list (0396, the bar over the text): the text's style, chosen by name.
       choices: styles(schema, keys),
       run: (state, dispatch, view) => {
         const parent = state.selection.$from.parent;

@@ -119,7 +119,7 @@ export const S = {
     hideSidebar: 'Hide the sidebar',
     source: 'Show the source',
     text: 'Show the text, not its source',
-    /** The formatting bar over the text, on a computer (0393). */
+    /** The formatting bar over the text, on a computer (0396). */
     showFormatBar: 'Show the formatting bar',
     hideFormatBar: 'Hide the formatting bar',
     insertTable: 'Insert a table',
@@ -247,7 +247,7 @@ export const S = {
 
   menu: {
     source: 'Source',
-    /** The formatting bar over the text, on a computer (0393), shown or not. */
+    /** The formatting bar over the text, on a computer (0396), shown or not. */
     formatBar: 'Formatting bar',
     documentSettings: 'Document settings…',
     /** Over the panels a document's menu shows (0192). */

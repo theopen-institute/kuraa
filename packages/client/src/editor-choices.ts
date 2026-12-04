@@ -21,7 +21,7 @@ export function saveEditorsOff(ids: string[]): void {
 
 const BAR_KEY = 'kuraa:format-bar';
 
-/** The formatting bar over the text, on a computer (0393): shown unless this person hid it. */
+/** The formatting bar over the text, on a computer (0396): shown unless this person hid it. */
 export function loadFormatBar(): boolean {
   return browserStorage().local.get(BAR_KEY) !== 'hidden';
 }

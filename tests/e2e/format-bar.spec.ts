@@ -1,4 +1,4 @@
-// The formatting bar over the text, on a computer (0393): shown at first, what the keys and the markdown do a click
+// The formatting bar over the text, on a computer (0396): shown at first, what the keys and the markdown do a click
 // away, a style chosen by name (Normal text, Heading 1, 2, …); the file gets the markdown; hidden from the document's
 // menu, and still hidden once the page is opened again.
 import { expect, test } from '@playwright/test';

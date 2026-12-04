@@ -1,4 +1,4 @@
-# 0393 · A formatting bar over the text
+# 0396 · A formatting bar over the text
 
 Changes [0008](0008-markdown-cues.md) on a computer, extends [0315](0315-a-formatting-bar-on-touch-screens.md). 0008 has
 no toolbar: formatting comes from typing markdown, and from the keys (⌘B, ⌘I, …). That asks a person to learn both

@@ -65,7 +65,7 @@ export interface PaneGroupApp {
   readonly docMenu: { anchor: HTMLElement } | null;
   readonly conflictJump: string | null;
   readonly textFocus: string | null;
-  /** The formatting bar over the text, on a computer (0393): shown. */
+  /** The formatting bar over the text, on a computer (0396): shown. */
   readonly formatBar: boolean;
   readonly drafts: Set<string>;
   readonly carriedEdits: { path: string; edits: CarriedEdits } | null;
@@ -243,7 +243,7 @@ defineProps<{
           data-testid="document-menu-button"
           @click="app.openDocMenu"
         >⋯</button>
-        <!-- The formatting bar's place (0393): the pane's top band, over the editor, which puts its bar here. -->
+        <!-- The formatting bar's place (0396): the pane's top band, over the editor, which puts its bar here. -->
         <div v-show="!v.pane.viewing" class="format-bar-place" />
         <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
           <AccessBar v-if="v.access" :access="v.access" @show="app.showNotKept" />

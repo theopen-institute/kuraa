@@ -31,7 +31,7 @@ const props = defineProps<{
   type: DocumentType;
   status: EditorStatus | null;
   showSource: boolean;
-  /** The formatting bar over the text (0393): shown. */
+  /** The formatting bar over the text (0396): shown. */
   formatBar?: boolean;
   /** What it opens under (the ⋯ button), its right edge with the button's. */
   anchor: HTMLElement;
@@ -116,7 +116,7 @@ const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
   if (!layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
-  // The formatting bar over the text (0393), on a computer: a touch screen has its own at the foot while typing.
+  // The formatting bar over the text (0396), on a computer: a touch screen has its own at the foot while typing.
   if (!layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });
   const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));
   const features: Item[][] = (props.featureMenu?.groups ?? []).map((g) => g.map((i) => ('note' in i

@@ -4,7 +4,7 @@
 // them, and the keyboard put away after. A tap keeps the text's focus (the keyboard stays up): the bar takes none.
 // What features offer with the selection (Comment, Code) first, by name, while there is one (0343): in the bar, not
 // over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too.
-// On a computer (0393), the same bar over the text, while the person has it shown: no keyboard to put away, the
+// On a computer (0396), the same bar over the text, while the person has it shown: no keyboard to put away, the
 // selection's actions beside the selection as before, a list of the text's styles where the format gives one
 // (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them.
 import { computed, nextTick } from 'vue';
@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<{
   tick: number;
   /** What features offer with the selection (0082), by name. */
   actions?: { label: string; run: () => void; testid?: string }[];
-  /** At the editor's foot, a touch screen's (0315); or over the text, a computer's (0393). */
+  /** At the editor's foot, a touch screen's (0315); or over the text, a computer's (0396). */
   place?: 'foot' | 'top';
 }>(), { place: 'foot', actions: () => [] });
 
@@ -123,7 +123,7 @@ function done() {
       </template>
       <template v-for="b in buttons" :key="b.id">
         <span v-if="b.divided" class="format-bar-divider" aria-hidden="true" />
-        <!-- A list to choose from (0393): the text's style. It takes the focus to open, so the bar's own press is not prevented for it. -->
+        <!-- A list to choose from (0396): the text's style. It takes the focus to open, so the bar's own press is not prevented for it. -->
         <select
           v-if="b.choices"
           class="format-bar-choices"

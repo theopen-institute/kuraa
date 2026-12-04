@@ -225,14 +225,14 @@ export interface FormatBarItem {
   /** Its keys, as key bindings write them (`Mod-b`): shown in its tooltip, so the bar teaches them. @since 3.2 */
   keys?: string;
   /**
-   * Where the bar has room for a list to choose from (the bar over the text on a computer, 0393), what it may be made
+   * Where the bar has room for a list to choose from (the bar over the text on a computer, 0396), what it may be made
    * instead of a tap's `run`: a text's style (Normal text, Heading 1, 2, …), each with what it does and whether it is
    * what is where the cursor is. A bar with no room for one (a touch screen's) taps `run`. @since 3.2
    */
   choices?: FormatBarChoice[];
 }
 
-/** One of a bar item's `choices` (0393): a text's style, say. @since 3.2 (the format contract) */
+/** One of a bar item's `choices` (0396): a text's style, say. @since 3.2 (the format contract) */
 export interface FormatBarChoice {
   /** Its id among the item's (`h2`), for tests (`format-bar:style` chosen `h2`). */
   id: string;
@@ -277,7 +277,7 @@ export interface FormatEditor {
   commands?(ctx: EditorContext): FormatCommands;
   /**
    * The formatting bar's buttons, in order (0315): shown on a touch screen above its keyboard while the text is edited,
-   * and on a computer over the text, while the person has it shown (0393). Without it, the bar has the client's own
+   * and on a computer over the text, while the person has it shown (0396). Without it, the bar has the client's own
    * alone (undo, redo, the keyboard put away). @since 2.4 (the format contract)
    */
   bar?(ctx: EditorContext): FormatBarItem[];
@@ -556,7 +556,7 @@ export const FORMAT_API_VERSION = 3;
  * checker. Before it, 2.1: a shown type's `glyphs` (0251); 2.2: a view's places' `speech()` and `onPoint` (0254); 2.3:
  * what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 2.4: the formatting
  * bar's buttons (0315: `bar`). 3.1: the core's line under the title, `EditorContext.underTitle` (0375). 3.2: the bar's
- * buttons' keys and a list to choose from (0393: `FormatBarItem.keys`, `choices`), for the bar over the text.
+ * buttons' keys and a list to choose from (0396: `FormatBarItem.keys`, `choices`), for the bar over the text.
  */
 export const FORMAT_API_MINOR = 2;
 

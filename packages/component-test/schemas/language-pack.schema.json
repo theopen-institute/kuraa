@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A Kuraa language pack: the app’s and its components’ words in a language",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema, for an editor: ignored by Kuraa."
+    },
+    "locale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 35,
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$",
+      "description": "The language, as a BCP 47 tag in its usual form: fr, pt-BR, sr-Latn."
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "\\S",
+      "description": "The language’s name, in itself, up to 60 characters."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "What it covers, or who made it, in a phrase."
+    },
+    "direction": {
+      "enum": [
+        "ltr",
+        "rtl"
+      ],
+      "description": "Which way its text runs; else as its script does."
+    },
+    "messages": {
+      "type": "object",
+      "description": "Messages by component (its id; core for the app’s own), each by key. A message is ICU MessageFormat, with the same values as the English.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,40}(\\.[a-z][a-z0-9-]{0,40})?$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "pattern": "^[A-Za-z0-9_-]{1,60}(\\.[A-Za-z0-9_-]{1,60}){0,5}$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      }
+    }
+  },
+  "required": [
+    "locale",
+    "label",
+    "messages"
+  ]
+}

@@ -20,14 +20,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, FEATURE_ID, publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
-import { FONT_FILE_LIMITS, isFontFile, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, THEME_API_MINOR, THEME_API_VERSION, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
-import { LANGUAGE_API_MINOR, LANGUAGE_API_VERSION, LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
-import { RUN_API_MINOR, RUN_API_VERSION, RUN_KINDS as RUN_KIND_VERSIONS, type RunComponent } from '@kuraa/run-kit';
-import { BLOCK_API_MINOR, BLOCK_API_VERSION, FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
+import { publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
+import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
+import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
+import type { RunComponent } from '@kuraa/run-kit';
+import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
 import { shareWithComponents } from './host-shared.js';
+import { manifestProblem } from './manifest-schema.js';
 
 /** What a component's package.json says of it (its `kuraa` field). */
 export interface ComponentManifest {
@@ -133,18 +134,6 @@ export interface ComponentClient {
 export const clientUrl = (c: ComponentClient) => `/components/${encodeURIComponent(c.id)}/${encodeURIComponent(c.version)}/${c.module.split('/').map(encodeURIComponent).join('/')}`;
 
 /** The contracts a manifest may name, and the version this host speaks of each. */
-const CONTRACTS: { [contract: string]: { major: number; minor: number; label: string } } = {
-  feature: { major: FEATURE_API_VERSION, minor: FEATURE_API_MINOR, label: 'feature API' },
-  run: { major: RUN_API_VERSION, minor: RUN_API_MINOR, label: 'run component API' },
-  // Each kind of run component by its own version (0326): "run.devices": "1.0".
-  ...Object.fromEntries(Object.entries(RUN_KIND_VERSIONS).map(([kind, v]) => [`run.${kind}`, { ...v, label: `run.${kind} API` }])),
-  format: { major: FORMAT_API_VERSION, minor: FORMAT_API_MINOR, label: 'format API' },
-  block: { major: BLOCK_API_VERSION, minor: BLOCK_API_MINOR, label: 'block renderer API' },
-  theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
-  style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
-  language: { major: LANGUAGE_API_VERSION, minor: LANGUAGE_API_MINOR, label: 'language pack format' },
-};
-
 const RUN_KINDS = ['engines', 'environments', 'tools', 'syncs', 'renderers', 'references', 'devices', 'voices'] as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -196,31 +185,8 @@ async function locate(spec: string): Promise<{ dir: string; pkg: Record<string, 
   }
 }
 
-/** A manifest checked: what is wrong with it, in words, or null. */
-export function manifestProblem(m: unknown, packageName: string | null): string | null {
-  if (!isObject(m)) return 'its "kuraa" field in package.json is not an object';
-  if (typeof m.id !== 'string' || !FEATURE_ID.test(m.id)) return `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
-  if (publisherOf(m.id) === null && !packageName?.startsWith('@kuraa/')) return `its id "${m.id}" is one of Kuraa's own, with no publisher: one from elsewhere is its publisher's, a dot, and its own (acme.${m.id})`;
-  for (const part of ['host', 'client', 'theme', 'style'] as const) {
-    if (m[part] !== undefined && (typeof m[part] !== 'string' || !m[part])) return `its "${part}" is the path of a file in its package`;
-  }
-  if (m.languages !== undefined && (!Array.isArray(m.languages) || !m.languages.length || m.languages.some((f) => typeof f !== 'string' || !f))) return 'its "languages" are the paths of files in its package: ["./fr.json"]';
-  if (m.host === undefined && m.client === undefined && m.theme === undefined && m.style === undefined && m.languages === undefined) return 'it names nothing it brings: "host", "client", "theme", "style", "languages"';
-  if (m.label !== undefined && (typeof m.label !== 'string' || !m.label.trim() || m.label.length > 60)) return 'its "label" is its name for people, up to 60 characters';
-  if (m.contracts !== undefined) {
-    if (!isObject(m.contracts)) return 'its "contracts" are an object, each a version: { "feature": "2.0" }';
-    for (const [name, version] of Object.entries(m.contracts)) {
-      const c = CONTRACTS[name];
-      if (!c) return `it was written for a contract this host does not have ("${name}"; it has ${Object.keys(CONTRACTS).join(', ')})`;
-      const v = typeof version === 'string' ? /^(\d+)\.(\d+)$/.exec(version) : null;
-      if (!v) return `its version of the ${c.label} is major.minor ("${String(version)}")`;
-      if (Number(v[1]) !== c.major || Number(v[2]) > c.minor) {
-        return `it was written for version ${version} of the ${c.label}; this host speaks version ${c.major}.${c.minor}${Number(v[1]) === c.major ? ': it needs a newer Kuraa' : ''}`;
-      }
-    }
-  }
-  return null;
-}
+// What is wrong with a manifest (0342: its schema, and what the schema cannot say): manifest-schema.ts.
+export { manifestProblem };
 
 /** Every id a component brings: its features', its formats', and each thing its run components bring. */
 function idsOf(item: Record<string, unknown>): string[] {

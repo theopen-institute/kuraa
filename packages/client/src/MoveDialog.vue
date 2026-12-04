@@ -2,8 +2,9 @@
 // Move to… (0312): a file or folder moved into a folder chosen from the workspace's, as a drag onto it moves it, for
 // whoever does not drag (a finger on a phone, the keyboard). The top level first, then each folder under its parent,
 // indented; a filter when there are many, which shows each folder by its whole path. The folder it is in now is shown,
-// not offered; a folder is not offered inside itself. Chosen, it is moved: one press, as a drop is one.
-import { computed, ref } from 'vue';
+// not offered; a folder is not offered inside itself. Chosen, it is moved: one press, as a drop is one. Where the host
+// has other workspaces, one of them can be chosen first (0393): its folders are offered then, every one.
+import { computed, ref, watch } from 'vue';
 import { S } from './strings.js';
 import ModalDialog from './ModalDialog.vue';
 
@@ -14,36 +15,70 @@ const props = defineProps<{
   name: string;
   /** Every folder of the workspace, by its path. */
   folders: string[];
+  /** This workspace's name, and the host's others it may go to (0393): none, and none is offered. */
+  workspace?: string;
+  workspaces?: { id: string; name: string }[];
+  /** Every folder of another workspace, by its path. */
+  foldersIn?: (id: string) => Promise<string[]>;
 }>();
-const emit = defineEmits<{ chosen: [folder: string]; cancel: [] }>();
+const emit = defineEmits<{ chosen: [folder: string, workspace?: string]; cancel: [] }>();
 
 /** Where a filter is offered: more folders than a screen shows at once. */
 const FILTER_FROM = 9;
 
-const here = props.from.includes('/') ? props.from.slice(0, props.from.lastIndexOf('/')) : '';
+/** The workspace chosen: '' this one. */
+const into = ref('');
+/** Its folders, once read (null meanwhile); what it was, if reading them failed. */
+const elsewhere = ref<string[] | null>(null);
+const failed = ref<string | null>(null);
+watch(into, async (id) => {
+  elsewhere.value = null;
+  failed.value = null;
+  if (!id || !props.foldersIn) return;
+  try {
+    const folders = await props.foldersIn(id);
+    if (into.value === id) elsewhere.value = folders;
+  } catch (e) {
+    if (into.value === id) failed.value = (e as Error).message;
+  }
+});
+const folders = computed(() => (into.value ? elsewhere.value ?? [] : props.folders));
+/** Where it is now: in this workspace only. */
+const here = computed(() => (into.value ? null : props.from.includes('/') ? props.from.slice(0, props.from.lastIndexOf('/')) : ''));
 const typed = ref('');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const depthOf = (p: string) => (p ? p.split('/').length : 0);
 
 /** The folders it may go into, the top level ('') first: not itself, nor one inside it. */
 const places = computed(() => {
-  const inside = (f: string) => f === props.from || f.startsWith(`${props.from}/`);
-  const all = ['', ...[...props.folders].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))];
+  const inside = (f: string) => !into.value && (f === props.from || f.startsWith(`${props.from}/`));
+  const all = ['', ...[...folders.value].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))];
   const want = typed.value.trim().toLowerCase();
   return all.filter((f) => !inside(f) && (!want || (f ? f.toLowerCase().includes(want) : S.moveTo.top.toLowerCase().includes(want))));
 });
 const filtering = computed(() => !!typed.value.trim());
+const loading = computed(() => !!into.value && elsewhere.value === null && !failed.value);
+const choose = (f: string) => emit('chosen', f, into.value || undefined);
 </script>
 
 <template>
   <ModalDialog labelledby="move-to-title" @escape="emit('cancel')" @backdrop="emit('cancel')">
-    <form class="modal move-to" data-testid="move-to" @submit.prevent="filtering && places[0] !== undefined && places[0] !== here && emit('chosen', places[0])">
+    <form class="modal move-to" data-testid="move-to" @submit.prevent="filtering && !loading && places[0] !== undefined && places[0] !== here && choose(places[0])">
       <h2 id="move-to-title">{{ S.moveTo.title(name) }}</h2>
+      <label v-if="workspaces?.length" class="field">
+        <span class="move-to-label">{{ S.moveTo.workspace }}</span>
+        <select v-model="into" data-testid="move-to-workspace">
+          <option value="">{{ S.moveTo.thisWorkspace(workspace ?? '') }}</option>
+          <option v-for="w in workspaces" :key="w.id" :value="w.id">{{ w.name }}</option>
+        </select>
+      </label>
       <label v-if="folders.length >= FILTER_FROM" class="field">
         <span class="sr-only">{{ S.moveTo.filter }}</span>
         <input v-model="typed" type="search" :placeholder="S.moveTo.filter" spellcheck="false" autocomplete="off" data-testid="move-to-filter">
       </label>
-      <ul class="move-to-list" :aria-label="S.moveTo.folders">
+      <p v-if="failed" class="error-line" role="alert">{{ failed }}</p>
+      <p v-else-if="loading" class="muted">{{ S.moveTo.loading }}</p>
+      <ul v-else class="move-to-list" :aria-label="S.moveTo.folders">
         <li v-for="f in places" :key="f">
           <button
             type="button"
@@ -51,7 +86,7 @@ const filtering = computed(() => !!typed.value.trim());
             :style="filtering ? undefined : { paddingLeft: `calc(${depthOf(f)} * 14px + 10px)` }"
             :title="f || S.moveTo.top"
             :data-testid="`move-to:${f}`"
-            @click="emit('chosen', f)"
+            @click="choose(f)"
           >
             <span class="move-to-name">{{ f ? (filtering ? f : nameOf(f)) : S.moveTo.top }}</span>
             <span v-if="f === here" class="move-to-here">{{ S.moveTo.here }}</span>
@@ -77,7 +112,8 @@ const filtering = computed(() => !!typed.value.trim());
 .move-to-here { flex: none; color: var(--muted); font-size: var(--fs-12); }
 .move-to-list .muted { padding: var(--sp-8) var(--sp-10); }
 .move-to .field { display: block; margin-bottom: 8px; }
-.move-to .field input { width: 100%; }
+.move-to .field input, .move-to .field select { width: 100%; }
+.move-to-label { display: block; margin-bottom: var(--sp-4); color: var(--muted); font-size: var(--fs-12); }
 @media (pointer: coarse) {
   .move-to-list button { min-height: 44px; }
 }

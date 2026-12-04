@@ -298,6 +298,14 @@ export class HubApi extends HostApi {
     return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/move`, { method: 'POST' })).workspace;
   }
 
+  /**
+   * Move a file or folder of one workspace into a folder ('' the top) of another (0393): where it went, the documents
+   * left linking to it, and others' own files beside it that stayed.
+   */
+  moveAcross(from: string, path: string, to: string, folder: string) {
+    return this.json<{ path: string; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
+  }
+
   /** The API of one of the hub's workspaces. */
   workspaceApi(id: string): HostApi {
     return new HostApi(`${this.baseUrl.replace(/\/$/, '')}/w/${encodeURIComponent(id)}`, this.token);

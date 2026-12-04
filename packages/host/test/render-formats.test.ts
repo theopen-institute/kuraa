@@ -67,7 +67,7 @@ describe('a renderer’s own format, on a host', () => {
     expect(file.status).toBe(200);
     expect(await file.text()).toBe('<section>Slide one</section>');
     expect(file.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    expect(file.headers.get('content-disposition')).toContain("filename*=UTF-8''talk.slides.html");
+    expect(file.headers.get('content-disposition')).toContain('filename=talk.slides.html');
     // HTML, so opened alone it may run nothing.
     expect(file.headers.get('content-security-policy')).toContain('sandbox');
   });

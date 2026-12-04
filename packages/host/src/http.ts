@@ -39,6 +39,7 @@ import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, followOrders, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
 import { errorBody } from './error-kinds.js';
+import { create as contentDisposition } from 'content-disposition';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 const MAX_BODY = 64 * 1024 * 1024;
@@ -65,7 +66,9 @@ export async function sendFeatureFile(res: ServerResponse, status: number, file:
     'x-content-type-options': 'nosniff',
     'content-security-policy': "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:",
     ...(file.size !== undefined ? { 'content-length': file.size } : {}),
-    ...(file.download ? { 'content-disposition': `attachment${name ? `; filename*=UTF-8''${encodeURIComponent(name)}` : ''}` } : name ? { 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}` } : {}),
+    // Its name as RFC 6266 says (the content-disposition library: a plain name where one will do, else one encoded
+    // with a plain fallback; by hand, a name with an apostrophe was not one a browser could read).
+    ...(file.download || name ? { 'content-disposition': contentDisposition(name || undefined, { type: file.download ? 'attachment' : 'inline' }) } : {}),
   });
   if (file.data instanceof Uint8Array) {
     res.end(file.data);

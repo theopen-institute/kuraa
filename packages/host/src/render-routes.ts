@@ -11,6 +11,7 @@ import { bookName, FORMAT_ID, type RenderFormat } from './renders.js';
 import { STANDARD_FORMATS } from '@kuraa/run-kit';
 import { MAX_DRAWING } from '@kuraa/drawing-check';
 import type { Json } from '@kuraa/feature-kit';
+import { create as contentDisposition } from 'content-disposition';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
@@ -80,7 +81,7 @@ export const renderRoutes: Route[] = [
     const name = `${path.endsWith('/') ? bookName(path) : basename(path).replace(/\.[^.]*$/, '')}${info.extension}`;
     c.res.writeHead(200, {
       'content-type': info.mediaType, 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
-      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'content-disposition': contentDisposition(name),
       ...(/^text\/html\b/i.test(info.mediaType) ? { 'content-security-policy': RENDER_CSP } : {}),
     });
     c.res.end(bytes);
@@ -104,7 +105,7 @@ export const renderRoutes: Route[] = [
     const bytes = await c.host.madeFromZip(made, name);
     c.res.writeHead(200, {
       'content-type': 'application/zip', 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
-      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.zip`)}`,
+      'content-disposition': contentDisposition(`${name}.zip`),
     });
     c.res.end(bytes);
   }),

@@ -752,6 +752,9 @@ export class Web {
     if (page) delete headers['accept-encoding'];
     const out = request({ host: target.hostname, port: target.port, method: req.method, path: url.pathname + url.search, headers }, (up) => {
       const h = { ...up.headers };
+      // The seat's answer cut off part way: so is the browser's, which would otherwise wait for the rest for ever.
+      up.on('aborted', () => res.destroy());
+      up.on('error', () => res.destroy());
       if (!page || !String(h['content-type'] ?? '').includes('text/html')) {
         res.writeHead(up.statusCode ?? 502, h);
         up.pipe(res);
@@ -770,7 +773,17 @@ export class Web {
         res.end(html);
       });
     });
-    out.on('error', () => (res.headersSent ? res.destroy() : send(res, 502, { error: 'Your seat on the server did not answer' })));
+    out.on('error', () => {
+      if (res.destroyed || res.writableEnded) return;
+      if (res.headersSent) res.destroy();
+      else send(res, 502, { error: 'Your seat on the server did not answer' });
+    });
+    // The browser gone (a clone or a download cancelled, a page left with a long poll open): so is the request to the
+    // seat, whose work for it stops then, not when it would have finished (as the hub's own proxy does).
+    res.on('close', () => {
+      if (!res.writableFinished) out.destroy();
+    });
+    req.on('aborted', () => out.destroy());
     req.pipe(out);
   }
 

@@ -294,7 +294,9 @@ class CodeView implements NodeView {
     // A chunk just made is not among the runner's until its chunks are next read: its place guessed till then.
     const chunk = runner.chunkState(pos) ?? runner.chunkState(pos, this.chunk() ?? undefined);
     if (!chunk) return null;
-    return { chunk, ...runner.state(pos), unavailable: runner.unavailable, error: this.error };
+    const st = runner.state(pos);
+    const c = runner.chunkAt(pos) ?? this.chunk();
+    return { chunk, ...st, unavailable: runner.unavailable, runsOn: c ? runner.runsOn(c.engine) : null, askedHere: !!st.pending && runner.askedHere(st.pending.id), error: this.error };
   }
 
   private tell(): void {

@@ -34,6 +34,7 @@ import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
+import { readOffers, sameOffers, type Offer } from './offers.js';
 import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
@@ -183,6 +184,12 @@ export interface NodeEvents {
   refs?(link: PeerLink): void;
   /** A message about rooms. */
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
+  /** Work asked of this device, its answer, or a stop (0368, work.ts). */
+  work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  /** A device of this workspace said what it offers to do (0368), in a hello. */
+  offers?(link: PeerLink): void;
+  /** Work whose result is a file, asked over a stream (0368: a render). */
+  workStream?(link: PeerLink, ask: Record<string, unknown>, stream: Duplex): void;
   /** A component's device data as it happens on the device (deviceData.ts, 0319). */
   data?(link: PeerLink, shelf: string, frame: DataFrame): void;
   /** The answer of the device that let this one in, when joining; `fromServer`: a server's (0099), its copy to be checked. */
@@ -284,6 +291,37 @@ export class PeerNode {
     return this.hintsStore.data;
   }
 
+  /** What this device offers to do (0368), as its hello says: set by its host's peers (sayOffers). */
+  private offered: Offer[] = [];
+  /** What each link's device was last told this one offers, in a hello. */
+  private readonly offersSent = new WeakMap<PeerLink, unknown>();
+
+  /** A hello for a link's device, sent, noting what it said this device offers. */
+  private sendHello(link: PeerLink): Promise<void> {
+    return this.helloFor(link).then((h) => {
+      this.offersSent.set(link, (h as { offers?: unknown }).offers);
+      link.send(h);
+    });
+  }
+
+  /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */
+  sayOffers(offers: Offer[]): void {
+    if (sameOffers(this.offered, offers)) return;
+    this.offered = offers;
+    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e));
+  }
+
+  /**
+   * What another device of the workspace offers to do (0368): as its hello says, connected; else as it last said,
+   * with when; null where it never said.
+   */
+  offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
+    const link = this.links.get(key);
+    if (link?.accepted && !link.closed && Array.isArray(link.hello?.offers)) return { offers: readOffers(link.hello.offers), at: Date.now(), live: true };
+    const heard = this.hints.offers[key];
+    return heard ? { ...heard, live: false } : null;
+  }
+
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
@@ -331,6 +369,7 @@ export class PeerNode {
       heads: () => this.heads(),
       signingKeyNow: () => this.signingKeyNow(),
       turnedAway: (link) => this.turnedAway.has(link),
+      offers: () => this.offered,
     });
     // Who is in, passed on between devices, and what it reaches of this node.
     this.gossiping = new Gossip({
@@ -976,9 +1015,14 @@ export class PeerNode {
     link.serve((m) => this.message(link, m), (e) => this.o.log(`peers: ${e.message}`));
     link.onGit((service, protocol, stream) => this.serveGit(link, service, protocol, stream));
     link.onTunnel((ask, stream) => this.tunnels.tunnelAsked(link, ask, stream));
+    // Work whose result is a file (0368), only between devices of this workspace, let in.
+    link.onWork((ask, stream) => {
+      if (link.accepted && link.hello?.workspace === this.ws.id && this.events.workStream) this.events.workStream(link, ask, stream);
+      else stream.destroy();
+    });
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
-    link.said = this.helloFor(link).then((h) => link.send(h), (e: Error) => this.o.log(`peers: ${e.message}`));
+    link.said = this.sendHello(link).catch((e: Error) => this.o.log(`peers: ${e.message}`));
   }
 
   /**
@@ -1040,6 +1084,10 @@ export class PeerNode {
       this.events.refs?.(link);
     }
     else if (m.type === 'room') this.events.room?.(link, m);
+    else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
+      // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
+      if (link.accepted && link.hello?.workspace === this.ws.id) this.events.work?.(link, m);
+    }
     else if (m.type === 'data') {
       if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);
     }
@@ -1110,6 +1158,13 @@ export class PeerNode {
       else this.releases.delete(link.key);
     }
     if (inWorkspace) heardRelease(h.version);
+    // What it offers to do (0368), kept to say who could do what this device cannot, while it is away. Only where it
+    // says (a hello to a device it is paired with).
+    if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) {
+      this.hintsStore.noteOffers(link.key, h.offers);
+      // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
+      setTimeout(() => this.events.offers?.(link), 0);
+    }
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device
@@ -1260,6 +1315,11 @@ export class PeerNode {
     this.events.accepted?.(link);
     this.reaching.tellPresence();
     this.sayAlso(link);
+    // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
+    void link.said.then(() => {
+      const sent = this.offersSent.get(link);
+      if (!link.closed && sent !== undefined && !sameOffers(readOffers(sent), this.offered)) return this.sendHello(link);
+    }).catch((e: Error) => this.logUnlessClosing(e));
   }
 
   /** Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the link no longer carries (0050). */

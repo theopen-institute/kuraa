@@ -13,6 +13,10 @@ export interface WorkspaceInfo {
   /** Whether the host opens a workspace file in this computer's own app for its kind (0301): a hub on this computer. */
   opensFiles?: boolean;
 }
+/** A kind of work a device can do (0368: the host's peers/offers.ts, Offer). */
+export type DeviceOffer =
+  | { work: 'render'; extensions: string[]; formats: string[]; code: boolean; for: 'nobody' | 'own' | 'members' }
+  | { work: 'run'; engines: { id: string; label: string; handles: string[] }[]; environment: { id: string; label: string }; for: 'nobody' | 'own' | 'members' };
 export interface RunInfo {
   enabled: boolean;
   engines: { id: string; label: string; handles: string[]; packages: boolean }[];
@@ -20,6 +24,13 @@ export interface RunInfo {
   allowInstalls: boolean;
   /** Where this workspace's code runs, and whether that is available. */
   environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
+  /** Where code cannot run here: which other device of the workspace could (0368), in words. */
+  elsewhere?: string;
+  /**
+   * The devices that would run code for this one (0368), the first to be asked first: what they run, and whether they
+   * are online. A chunk none here runs is sent to them.
+   */
+  runsFor?: { device: string; online: boolean; engines: { id: string; label: string; handles: string[] }[] }[];
 }
 /** Your settings as the hub keeps them (0205): each absent where never set. */
 export interface YouSettings {
@@ -50,6 +61,8 @@ export interface HostAllows {
   network: boolean;
   write: boolean;
   installs: boolean;
+  /** The longest a run may take here, in ms (0137); null: no longest. */
+  longestRun?: number | null;
 }
 export interface PackageInfo { name: string; version: string; source: 'workspace' | 'environment' }
 /** A tool (TeX, say): downloaded on request, kept once per computer (the host's tools.ts). */
@@ -107,7 +120,7 @@ export type PeersInfo =
       /** What this computer's network is like for connecting (0053). */
       network?: { kind: 'starting' | 'open' | 'router' | 'hard' | 'unreachable'; tcp: string | null; lan: boolean };
       workspace: { id: string; forkedFrom: string | null };
-      devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** Another copy of the workspace on this computer (0138): it signs with this computer's key, so it is not removed from here. */ thisComputer?: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** The release it said it runs, last it connected (0155). */ release?: string | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null }[];
+      devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** Another copy of the workspace on this computer (0138): it signs with this computer's key, so it is not removed from here. */ thisComputer?: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** The release it said it runs, last it connected (0155). */ release?: string | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null; /** What it offers to do (0368), as it says or last said. */ offers?: DeviceOffer[] }[];
       /** This device was removed from the workspace, and no longer syncs. */
       removed?: boolean;
       /** Removed, with no way back in (0138): this copy may start afresh, a workspace of its own. */

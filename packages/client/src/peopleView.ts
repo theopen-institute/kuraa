@@ -56,6 +56,21 @@ export const kuraaOf = (ds: Device[]) => ds.find((d) => d.kuraa)?.kuraa ?? null;
 /** The release a server's device said it runs (0155), for its line: a server has one device. */
 export const releaseOf = (ds: Device[]) => ds.find((d) => d.release)?.release ?? null;
 
+/** A format as people know it (`docx`: Word). */
+const FORMAT_NAMES: Record<string, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB', odt: 'OpenDocument', rtf: 'RTF', md: 'Markdown' };
+/** A list in words: "a, b and c". */
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+/** What a device can do, in words (0368): the code it runs and where, and the formats it renders to; '' if nothing. */
+export function offersOf(d: Device): string {
+  const offers = d.offers ?? [];
+  const out: string[] = [];
+  for (const o of offers) if (o.work === 'run') out.push(S.devices.runs(listed([...new Set(o.engines.map((e) => e.label))]), o.environment.label));
+  const formats = [...new Set(offers.flatMap((o) => (o.work === 'render' ? o.formats : [])))].map((f) => FORMAT_NAMES[f] ?? f.toUpperCase());
+  if (formats.length) out.push(S.devices.renders(listed(formats)));
+  return out.join(' ');
+}
+
 /** The devices a device not connected here is reached through, by name. */
 export const via = (i: Info, d: Device) => d.through.map((k) => i.devices.find((x) => x.key === k)).filter((x) => !!x).map(label).join(', ');
 /** How a computer is now, in words (0053): how it is connected, or when it was last seen. */

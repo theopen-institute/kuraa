@@ -35,7 +35,7 @@ describe('an order file', () => {
     expect(ordersAfterDelete(orders, 'drafts/nothing.md')).toEqual(new Map());
   });
 
-  it('takes back a deleted name where it stood, at the start where its neighbour has gone, never twice (0396)', () => {
+  it('takes back a deleted name where it stood, at the start where its neighbour has gone, never twice (0397)', () => {
     const orders = new Map([['novel', ['b.md', 'c.md']], ['', ['novel']]]);
     expect(ordersAfterRestore(orders, 'novel', 'a.md', 'b.md')).toEqual(new Map([['novel', ['b.md', 'a.md', 'c.md']]]));
     expect(ordersAfterRestore(orders, 'novel', 'a.md', null)).toEqual(new Map([['novel', ['a.md', 'b.md', 'c.md']]]));

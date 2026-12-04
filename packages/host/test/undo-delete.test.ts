@@ -1,4 +1,4 @@
-// A delete undone (docs/decisions/0396-undo-for-files.md): what a delete took away held by the host, outside the
+// A delete undone (docs/decisions/0397-undo-for-files.md): what a delete took away held by the host, outside the
 // working tree, and put back on undo, committed, where it stood in its folder's order; refused where it is no longer
 // held or something is there again.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

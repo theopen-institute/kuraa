@@ -32,7 +32,7 @@ export interface AppKeysContext {
   goTab: (dir: -1 | 1, group?: string) => void;
   /** A workspace's key (0394): that workspace opened; true where it was one. */
   workspaceKey: (e: KeyboardEvent) => boolean;
-  /** The last file action undone, or done again (0396); whether there was one. */
+  /** The last file action undone, or done again (0397); whether there was one. */
   fileUndo: (redo: boolean) => boolean;
   /** A feature's command or panel, by its keys. */
   commandKey: (e: KeyboardEvent) => void;
@@ -86,7 +86,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       e.preventDefault();
       ctx.goTab(k(APP_KEYS.back) ? -1 : 1);
     } else if ((k(APP_KEYS.undo) || k(APP_KEYS.redo) || k(REDO_ELSEWHERE)) && ready.value && !typesText(e.target) && ctx.fileUndo(!k(APP_KEYS.undo))) {
-      // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0396).
+      // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0397).
       e.preventDefault();
     } else if (ctx.workspaceKey(e)) {
       // A workspace given a key (0394), opened.

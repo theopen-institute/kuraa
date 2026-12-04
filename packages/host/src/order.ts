@@ -56,7 +56,7 @@ export function ordersAfterDelete(orders: ReadonlyMap<string, readonly string[]>
 }
 
 /**
- * How the orders change when a deleted file or folder is put back (0396): `name` in `folder`'s order again, after
+ * How the orders change when a deleted file or folder is put back (0397): `name` in `folder`'s order again, after
  * `after` (null: first), where the folder is still arranged and does not name it already; at the start where `after`
  * is no longer named.
  */

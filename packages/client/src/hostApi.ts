@@ -138,9 +138,9 @@ export class HostApi {
   createFile(path: string, content = '') { return this.json('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
   renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }
-  /** Delete a file or folder; `undo`, what puts it back while the host holds it (0396), null where it could not. */
+  /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
   deleteFile(path: string) { return this.json<{ path: string; commit: string | null; undo?: string | null }>(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); }
-  /** A delete undone (0396): what it took away put back, by the `undo` it gave. */
+  /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
   restoreDeleted(undo: string) { return this.json<{ path: string; paths: string[]; commit: string | null }>('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) }); }
   version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }
   history(path: string) { return this.json<{ commits: CommitInfo[] }>(`/api/history?path=${encodeURIComponent(path)}`).then((r) => r.commits); }

@@ -18,7 +18,7 @@ const FADES_MS = 6000;
 // are shown again (0136: a second "Saved version", a second outside edit merged, were not).
 const hidden = shallowRef<Notice | null>(null);
 const stays = computed(() => props.notice?.kind === 'warn' || (!!props.notice?.actions?.length && !props.notice.fades));
-/** How long a note that fades with something to do in it is shown (0396: Undo): long enough to reach it. */
+/** How long a note that fades with something to do in it is shown (0397: Undo): long enough to reach it. */
 const ACTS_FADES_MS = 10_000;
 /** Each note a toast of its own, so a new one starts its time afresh. */
 const ids = new WeakMap<Notice, number>();

@@ -359,7 +359,7 @@ export const S = {
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
-    /** Where no text is typed, ⌘Z undoes a change to files (0396). */
+    /** Where no text is typed, ⌘Z undoes a change to files (0397). */
     undoNote: 'in text; elsewhere, the last change to files',
     /** What an empty document says: little (the cues and keys are in Markdown and shortcuts, ⌘/). */
     placeholder: 'Start writing…',
@@ -440,7 +440,7 @@ export const S = {
     untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
   },
 
-  /** File actions undone and redone (0396): what each was, as the note after ⌘Z says it. */
+  /** File actions undone and redone (0397): what each was, as the note after ⌘Z says it. */
   fileUndo: {
     undo: 'Undo',
     redo: 'Redo',

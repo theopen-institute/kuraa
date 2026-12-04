@@ -348,7 +348,7 @@ workspace name to move it to the top level; each move is committed. Right-click 
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
 Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
-changed, and ⇧⌘Z does it again ([decision 0396](docs/decisions/0396-undo-for-files.md)).
+changed, and ⇧⌘Z does it again ([decision 0397](docs/decisions/0397-undo-for-files.md)).
 
 A Markdown or R Markdown document's **header** (the YAML block at the top: title, authors, date,
 bibliography, PDF and HTML settings, …) is not shown in the page, except its **title**, which is the page's top

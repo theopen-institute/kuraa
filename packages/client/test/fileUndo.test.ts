@@ -1,4 +1,4 @@
-// The file actions' undo and redo (docs/decisions/0396-undo-for-files.md): each step undone by its opposite, which
+// The file actions' undo and redo (docs/decisions/0397-undo-for-files.md): each step undone by its opposite, which
 // does it again.
 import { describe, expect, it } from 'vitest';
 import { FileUndo, type FileStep } from '../src/fileUndo.js';

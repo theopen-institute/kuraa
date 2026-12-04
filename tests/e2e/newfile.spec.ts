@@ -430,7 +430,7 @@ test('right-clicking a folder deletes it, with what is in it; the open file in i
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveCount(0);
 });
 
-test('the open document deleted from its ⋯ menu at once, and it closes (0374); Undo, then ⌘Z where no text is typed, bring it back (0396)', async ({ page }) => {
+test('the open document deleted from its ⋯ menu at once, and it closes (0374); Undo, then ⌘Z where no text is typed, bring it back (0397)', async ({ page }) => {
   const file = `doomed-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',

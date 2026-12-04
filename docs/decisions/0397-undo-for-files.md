@@ -1,4 +1,4 @@
-# 0396 · Undo for files
+# 0397 · Undo for files
 
 > Revises [0374](0374-delete-from-the-documents-menu.md) and the file tree's Delete… (asked first: now
 > done at once, with Undo). Adds to [0093](0093-order-and-compile-over-folders.md) (a deleted name put

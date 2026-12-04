@@ -155,7 +155,7 @@ const TEXT_INPUTS = new Set(['', 'text', 'search', 'url', 'tel', 'email', 'passw
 
 /**
  * Whether text is typed where a key went: an editor, a text field, a text area, a list to choose from. ⌘Z there is the
- * text's own undo, never the files' (0396), even where the text has nothing left to undo.
+ * text's own undo, never the files' (0397), even where the text has nothing left to undo.
  */
 export function typesText(target: EventTarget | null): boolean {
   const t = target as Partial<HTMLInputElement> | null;

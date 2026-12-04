@@ -1,4 +1,4 @@
-// The file actions done, to undo and redo (0396): a delete, a rename or move, an order changed, a folder or file made,
+// The file actions done, to undo and redo (0397): a delete, a rename or move, an order changed, a folder or file made,
 // in the sidebar or a document's menu. Each step is undone by doing its opposite, which gives the step that does it
 // again: undoing a delete puts its files back, and redoing that deletes them again. Text has its own undo, the
 // document's, and never comes here. Kept for the window and the workspace open in it: another workspace, another stack.

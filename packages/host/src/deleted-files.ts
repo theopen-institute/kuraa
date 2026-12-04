@@ -1,4 +1,4 @@
-// What a delete took away, kept a while so it can be undone (0396): the files and folders moved out of the working
+// What a delete took away, kept a while so it can be undone (0397): the files and folders moved out of the working
 // tree into the repository's own folder (`.git/kuraa/deleted/<id>/`), which nothing syncs, and moved back on undo.
 // Moving keeps everything git does not: files it ignores or was never told of, a space's files with their space's
 // history beside them, links as links. A rename on one disk costs nothing however much is held; where the repository's

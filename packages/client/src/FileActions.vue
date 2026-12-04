@@ -55,7 +55,7 @@ const emit = defineEmits<{
   error: [error: unknown];
   /** Something to say in passing (0109: references a move left as they were). */
   notice: [text: string];
-  /** A note to show as it is (0396: a delete, with Undo; what ⌘Z undid, with Redo). */
+  /** A note to show as it is (0397: a delete, with Undo; what ⌘Z undid, with Redo). */
   say: [notice: Notice];
   /** Open this file and its Document settings. */
   documentSettings: [path: string];
@@ -102,7 +102,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 /** A file or folder as people know it: a document's title, else its name. */
 const labelOf = (p: string) => props.files.find((f) => f.path === p)?.title || nameOf(p);
 
-// Undo and redo of what is done here (0396): each action, once done, a step whose undoing does its opposite. ⌘Z where
+// Undo and redo of what is done here (0397): each action, once done, a step whose undoing does its opposite. ⌘Z where
 // no text is typed (App.vue's keys), and a delete's note, undo the last.
 const undoing = new FileUndo();
 // Another workspace, another stack: this one's steps would act on the wrong host.
@@ -198,7 +198,7 @@ function deletedStep(said: string, path: string, folder: boolean, undo: string):
 }
 
 /**
- * ⌘Z where no text is typed (0396): the last file action undone, or (`redo`) the last undone done again, and said,
+ * ⌘Z where no text is typed (0397): the last file action undone, or (`redo`) the last undone done again, and said,
  * with what does the opposite. Whether there was one.
  */
 function undo(redo = false): boolean {
@@ -450,7 +450,7 @@ function rename(path: string) {
   else void renameFile(path);
 }
 
-/** Delete a file, at once (0396): not asked first, but said, with Undo, as ⌘Z undoes it too. */
+/** Delete a file, at once (0397): not asked first, but said, with Undo, as ⌘Z undoes it too. */
 async function remove(path: string) {
   if (path.endsWith('/')) return removeFolder(path.replace(/\/+$/, ''));
   await deleted(path, labelOf(path), false);
@@ -465,7 +465,7 @@ async function removeFolder(folder: string) {
   if (await askConfirm(S.tree.deleteFolderAsk(nameOf(folder), inside), S.common.delete, true)) await deleted(folder, nameOf(folder), true);
 }
 
-/** Delete a file or folder, and say so, with Undo where the host held what it took (0396). */
+/** Delete a file or folder, and say so, with Undo where the host held what it took (0397). */
 async function deleted(path: string, name: string, folder: boolean): Promise<void> {
   const was = props.selected;
   const gone = isIn(path);

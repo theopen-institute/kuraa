@@ -297,7 +297,7 @@ export interface LayoutContext extends FeatureClientContext {
   newDocumentKeys(): string;
   /**
    * Where `newDocument` makes it (0378): where the person is, the folder shown or the open file's folder, as a path
-   * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so. @since 4.9
+   * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so. @since 4.12
    */
   newDocumentIn(): string;
   /** The workspace's panels with an icon, to offer as buttons. */
@@ -415,6 +415,12 @@ export interface NavigationView {
 export interface NavigationContext extends FeatureClientContext {
   /** The open workspace's name. */
   workspaceName(): string;
+  /**
+   * The open workspace's id ('' on a host of one folder alone; none while none is open): steady while its name settles
+   * or is changed, and the same on every device of its people, so what a view keeps for a workspace in its settings for
+   * you (`you`) is kept by this (0379). @since 4.12
+   */
+  workspaceId(): string | undefined;
   files(): NavigationFile[];
   /** Folders with permissions of their own (0069), by path ending in `/`: who reads, who may change, in words. */
   folders(): { path: string; readers?: string; writers?: string }[];

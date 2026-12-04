@@ -126,6 +126,7 @@ export function navigationContext(base: FeatureClientContext, app: NavigationApp
   return {
     ...base,
     workspaceName: () => app.workspaceName(),
+    workspaceId: () => app.workspace().id,
     files: () => app.files(),
     folders: () => app.folders(),
     selected: () => app.selected(),

@@ -1050,9 +1050,10 @@ const paneApp: PaneGroupApp = {
   restoreVersion: () => void restoreVersion(),
 };
 
-// What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
+// What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
+// one, and of the workspace (its name, its id: 0379).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder], () => navEvents.layout.tell());
-watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
+watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>

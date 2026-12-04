@@ -73,9 +73,10 @@ export const FEATURE_API_VERSION = 4;
  * 4.8: what keeps a workspace from syncing (0377), `ConnectionInfo.trouble`, and `LayoutContext.syncTrouble`.
  * 4.9: where ＋ makes a new document (0378), `LayoutContext.newDocumentIn`. 4.10: the page's menus drawn by a component (0369, step 4: the
  * System pop-up menus), `ClientFeature.popupMenus`. 4.11: moments a person may feel (0369, step 4: haptics),
- * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`).
+ * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`). 4.12: the open workspace's id to a navigation
+ * view (0379), `NavigationContext.workspaceId`.
  */
-export const FEATURE_API_MINOR = 11;
+export const FEATURE_API_MINOR = 12;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

@@ -9,7 +9,7 @@
     "host": "./src/index.ts",
     "client": "./src/client.ts",
     "contracts": {
-      "feature": "4.11"
+      "feature": "4.12"
     }
   },
   "exports": {

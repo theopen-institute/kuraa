@@ -2,8 +2,8 @@
 // the client (acknowledgments.ts), and each component's beside them, said by the component (its run component, its
 // feature or its block renderer: `acknowledges`), so that a project comes and goes with what brings it.
 
-/** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa. */
-export const ACKNOWLEDGMENT_GROUPS = ['editing', 'fonts', 'together', 'documents', 'platform', 'programs'] as const;
+/** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
+export const ACKNOWLEDGMENT_GROUPS = ['editing', 'together', 'documents', 'fonts', 'platform', 'programs'] as const;
 export type AcknowledgmentGroup = (typeof ACKNOWLEDGMENT_GROUPS)[number];
 
 export interface Acknowledgment {

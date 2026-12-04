@@ -1182,9 +1182,9 @@ export const S = {
   acknowledgments: {
     groups: {
       editing: 'Writing and editing',
-      fonts: 'Fonts',
       together: 'Working together, and keeping versions',
       documents: 'Documents, search and reading aloud',
+      fonts: 'Fonts',
       platform: 'Where Kuraa runs',
       programs: 'Programs Kuraa works with',
     },

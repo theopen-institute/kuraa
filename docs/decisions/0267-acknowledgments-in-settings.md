@@ -16,10 +16,12 @@ the major open source components of Kuraa."*
   the projects instead of saying who it applies to. Beneath its name in the list, "Open source".
 - **Not a place a component can open Settings at.** `SettingsPlace`, the published contract (0183), keeps its five
   sections. The client's own `SettingsSection` adds `acknowledgments` to them.
-- **The larger projects only**, in groups by what they do: writing and editing, the fonts a document is set in, working
-  together and keeping versions, documents, search and reading aloud, where Kuraa runs, and the programs it works with. A project is
+- **The larger projects only**, in groups by what they do: writing and editing, working together and keeping versions,
+  documents, search and reading aloud, the fonts a document is set in, where Kuraa runs, and the programs it works with. A project is
   listed when a part of the app rests on it (the editor, sync, history, rendering, reading aloud), not for every
-  library in the lockfile. A library that serves a listed one is named in its line: Lezer with CodeMirror,
+  library in the lockfile. Groups, and the core's projects in each, go most important first: by how
+  central each is to what Kuraa is and does (ProseMirror before Vue), not by how much of the app it makes up; a
+  component's goes in the place the core keeps for it by name (Pandoc first among documents, R first among programs), or else last in its group. A library that serves a listed one is named in its line: Lezer with CodeMirror,
   y-prosemirror with Yjs, es-git with libgit2, typst.ts with Typst, ONNX Runtime and misaki with Kokoro.
 - **Programs Kuraa works with are a group of their own**: Git, R, TinyTeX, LibreOffice and Podman are not part of
   the app. Each is used where it is installed, and the group says so. Pandoc is listed with documents, as its

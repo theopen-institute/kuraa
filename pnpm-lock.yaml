@@ -799,10 +799,6 @@ importers:
         version: 1.42.9
 
   packages/feature-ui:
-    dependencies:
-      pdfjs-dist:
-        specifier: ^6.5.438
-        version: 6.5.438
     devDependencies:
       '@kuraa/kernel':
         specifier: workspace:*
@@ -1082,9 +1078,6 @@ importers:
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit
-      '@kuraa/feature-ui':
-        specifier: workspace:*
-        version: link:../feature-ui
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel
@@ -1549,6 +1542,9 @@ importers:
       '@kuraa/feature-ui':
         specifier: workspace:*
         version: link:../feature-ui
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
       '@kuraa/kernel':
         specifier: workspace:*
         version: link:../kernel

@@ -4,8 +4,8 @@
 // is read, the places in it offered (0202: FilePlaces), for features to mark.
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
 import type { FilePlaces, FileSelection, FormatViewContext, PassageMark } from '@kuraa/editor-kit';
-import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '@kuraa/feature-ui';
-import PdfView from '@kuraa/feature-ui/PdfView.vue';
+import { pageAt, type PdfMark, type PdfSelection, type PdfText } from '../pdfText.js';
+import PdfView from './PdfView.vue';
 
 /** What it says. */
 const S = {

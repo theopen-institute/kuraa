@@ -13,11 +13,11 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./view": "./src/view/index.ts"
+    "./view": "./src/view/index.ts",
+    "./PdfView.vue": "./src/view/PdfView.vue"
   },
   "dependencies": {
     "@kuraa/editor-kit": "workspace:*",
-    "@kuraa/feature-ui": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "@pdf-lib/standard-fonts": "1.0.0",
     "pdf-lib": "1.17.1",

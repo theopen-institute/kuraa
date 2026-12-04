@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // A PDF shown, by pdf.js, Mozilla's renderer: the same in every engine and in
-// the desktop app, nothing of the browser's own viewer. Shared by components
-// (@kuraa/feature-ui/PdfView.vue): a reference library item's file (0178, 0185),
-// a document of a device's library (0181), a PDF of the workspace (0198: the PDF
-// format's view module). Read in pdf.js's worker (which evaluates nothing; its
+// the desktop app, nothing of the browser's own viewer. The PDF format's (0334),
+// and shared with components (@kuraa/format-pdf/PdfView.vue, a module the page
+// shares): a PDF of the workspace (0198: this format's view module), a reference
+// library item's file (0178, 0185), a document of a device's library (0181). Read in pdf.js's worker (which evaluates nothing; its
 // forms off). Its pages drawn as they come into view, each with its text
 // over it, to select and copy. Zoom: out, in, and to the width. A page's picture
 // (its canvas, the memory it takes) is let go once it is far out of view, and
@@ -22,7 +22,7 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentLoadingTask, type PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from './pdfText.js';
+import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
 import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
 
 /** What it says. */

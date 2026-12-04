@@ -3,7 +3,8 @@
 // (packages/host-bare/src/phone.ts): where its page is and its access code, or why it could not start; each line of
 // its log; that it has saved and let its devices go, once the app is going to the background. Beside the page, hidden,
 // its render page (render.html, 0300), where the host has pandoc and Typst run: the host's V8 runs no WebAssembly.
-// Now and then, while it is in the background, the system wakes it for a while to sync (0327).
+// Now and then, while it is in the background, the system wakes it for a while to sync (0327), and for longer while
+// it is charging (0400).
 import BackgroundTasks
 import BareKit
 import CoreSpotlight
@@ -25,6 +26,8 @@ struct KuraaApp: App {
   init() {
     // Told of a notification's click, one that starts the app too (0391): the centre's delegate set before it is told.
     SystemNotifications.shared.listen()
+    // The longer round while charging (0400): registered before the app has finished launching, as the system asks.
+    KuraaHost.registerLongRound()
   }
 
   var body: some Scene {
@@ -89,6 +92,8 @@ final class KuraaHost: ObservableObject {
   static let shared = KuraaHost()
   /** The system's task that wakes the app to sync (0327), as the Info.plist permits it (apps/ios/build.mjs). */
   nonisolated static let syncTask = "org.kuraa.ios.sync"
+  /** The system's task for a longer round while the phone is charging (0400): a first copy, a long fetch. */
+  nonisolated static let longTask = "org.kuraa.ios.sync-long"
   @Published var page: URL?
   /** The render page (0300), at the same host, with its access code after the #. */
   @Published var renderPage: URL?
@@ -111,9 +116,17 @@ final class KuraaHost: ObservableObject {
   /** How long the worklet may run once suspended before it idles: what is left of the system's ~30 s, and a margin. */
   private static let lingerMs: Int32 = 25_000
   /** How long a round woken to sync may run (Bare's deadline, after which the worklet idles): under the system's ~30 s. */
-  private static let roundMs: Int32 = 25_000
+  nonisolated static let roundMs: Int32 = 25_000
   /** How soon after it goes to the background, or after a round, the app asks to be woken to sync: the system decides when. */
   private static let syncEvery: TimeInterval = 15 * 60
+  /**
+   * How long a round while charging may run (0400): the system gives a processing task minutes, not a fixed number,
+   * and takes them back when it likes; three is well within what it gives, and what a first copy of a large workspace
+   * or a long fetch needs is most of it.
+   */
+  nonisolated private static let longRoundMs: Int32 = 180_000
+  /** How soon after a long round, or after going to the background, the next is asked for: the system waits for power. */
+  nonisolated private static let longEvery: TimeInterval = 60 * 60
   /** What the host has said so far that a round waits on: that it suspended, that a round was done (a count of each). */
   private var suspends = 0
   private var rounds = 0
@@ -270,6 +283,36 @@ final class KuraaHost: ObservableObject {
     appLog.info("to the background: \(Memory.said, privacy: .public)")
     worklet.suspend(linger: Self.lingerMs)
     Self.scheduleSync()
+    Self.scheduleLongRound()
+  }
+
+  /**
+   * The longer round while charging (0400, the system's BGProcessingTask, which SwiftUI's `backgroundTask` does not
+   * offer): registered as the app starts; run as syncRound is, with minutes in place of seconds; cut short where the
+   * system takes its time back (the round's wait ends, and the host idles at its deadline whatever it is doing).
+   */
+  nonisolated static func registerLongRound() {
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: longTask, using: .main) { task in
+      let round = Task { @MainActor in
+        await KuraaHost.shared.syncRound(ms: longRoundMs)
+        scheduleLongRound()
+        task.setTaskCompleted(success: !Task.isCancelled)
+      }
+      task.expirationHandler = { round.cancel() }
+    }
+  }
+
+  /** Ask the system for a longer round, once the phone is on power and has the network (one asked for replaces the last). */
+  nonisolated static func scheduleLongRound() {
+    let request = BGProcessingTaskRequest(identifier: longTask)
+    request.requiresExternalPower = true
+    request.requiresNetworkConnectivity = true
+    request.earliestBeginDate = Date(timeIntervalSinceNow: longEvery)
+    do {
+      try BGTaskScheduler.shared.submit(request)
+    } catch {
+      appLog.info("no longer round asked for: \(String(describing: error), privacy: .public)")
+    }
   }
 
   /** Ask the system to wake the app to sync, no sooner than syncEvery from now (one asked for replaces the last). */
@@ -290,8 +333,8 @@ final class KuraaHost: ObservableObject {
    * takes back the time it gave (this task cancelled; the host idles at its deadline whatever it is doing). Started by
    * the system with the app (none running yet): the host started, and suspended as going to the background would.
    */
-  func syncRound() async {
-    Self.scheduleSync()
+  func syncRound(ms: Int32 = KuraaHost.roundMs) async {
+    if ms == Self.roundMs { Self.scheduleSync() }
     let began = ProcessInfo.processInfo.systemUptime
     appLog.info("woken to sync: \(Memory.said, privacy: .public)")
     if worklet == nil {
@@ -311,8 +354,8 @@ final class KuraaHost: ObservableObject {
       guard await waitFor(seconds: 10, { self.suspends > was }) else { return }
     }
     let was = rounds
-    worklet.wakeup(deadline: Self.roundMs)
-    let done = await waitFor(seconds: TimeInterval(Self.roundMs) / 1000 + 3, { self.rounds > was })
+    worklet.wakeup(deadline: ms)
+    let done = await waitFor(seconds: TimeInterval(ms) / 1000 + 3, { self.rounds > was })
     let took = Int((ProcessInfo.processInfo.systemUptime - began) * 1000)
     if done {
       appLog.info("round done in \(took) ms")

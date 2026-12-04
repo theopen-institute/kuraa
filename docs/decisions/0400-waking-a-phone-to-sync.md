@@ -5,7 +5,7 @@
 > [0327](0327-a-phone-syncs-in-the-background.md) (a round when the system wakes the app) and
 > [0389](0389-saving-battery-and-data.md) (what a device spends).
 
-**Status: proposed.** Options and a recommendation; nothing built until the owner answers the questions at the end.
+**Status: decided; being built.** The owner chose A and B as recommended (below).
 
 ## What there is today
 
@@ -112,3 +112,30 @@ the only one there is to wake). C leaves most workspaces out; D after B, if want
    function?
 4. **The longer task while charging** (A's `BGProcessingTask`): build it now, whatever else is chosen?
 
+
+## Decided
+
+The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
+
+1. **A service run by the owner**: B, a wake relay holding the app's push key, beside A.
+2. **Who wakes a phone**: any device with work it lacks, servers among them.
+3. **Where the relay runs**: a mode of the server program, on a server of the owner's.
+4. **The longer task while charging**: built now.
+
+Built in this order: (1) the longer task while charging; (2) the relay; (3) the phone
+registering, its wake token in its hello, and the devices that have work for it waking it.
+
+## Built
+
+### Step 1: the longer round while charging
+
+- **The task** `org.kuraa.ios.sync-long` (`BGProcessingTask`: on power, with the network; the Info.plist's
+  `UIBackgroundModes` gains `processing`), asked for as the app goes to the background and after each, no sooner than
+  an hour on; registered with the system as the app starts (SwiftUI's `backgroundTask` has no such kind).
+- **The round** is 0327's, with three minutes in place of 25 seconds (Bare's deadline): the host's round already ends
+  once its devices are quiet, or at its deadline, so a short sync ends as soon as before, and a first copy or a long
+  fetch has the time. Where the system takes the time back sooner, the round's wait ends and the host idles at its
+  deadline, as 0327's does.
+
+Untried on a phone: the system chooses when it runs (Xcode's debugger can start it by hand, with BGTaskScheduler's
+`_simulateLaunchForTaskWithIdentifier:`).

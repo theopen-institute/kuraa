@@ -317,6 +317,17 @@ export const S = {
     saveConnection: 'Save connection',
     save: 'Save settings',
     start: 'Start writing',
+    /** Welcome to Kuraa, for someone who uses it on another device already (0385). */
+    haveKuraa: 'I use Kuraa on another device',
+    haveKuraaAbout: 'Sign in here as you, with three words from it: your name and settings come with you.',
+    signInQuestion: 'Sign in from your other device',
+    signInAbout: 'On your other device, open Settings › You › Sign in from another device and choose Show as words. Type the three words here while it stays open, or paste the identity you copied there.',
+    signingIn: 'Signing in…',
+    signInNone: 'Nothing arrived that signs you in. Try again with new words from your other device.',
+    newHere: 'I am new to Kuraa',
+    signedInAs: (name: string) => `Signed in as ${name}`,
+    bringing: 'Bringing your settings from your other device…',
+    broughtAbout: 'Your name, email and colour are the ones from your other devices, and change there too when you change them here.',
   },
 
   help: {

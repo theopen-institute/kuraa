@@ -136,6 +136,84 @@ test('the first run in the app running its host asks what to call this device to
   await expect.poll(() => given).toEqual([{ name: 'Ada’s laptop' }]);
 });
 
+test('the first run signs you in from another device of yours instead, with no identity made here (0385)', async ({ page }) => {
+  await page.addInitScript(({ url, token }) => {
+    (window as unknown as { kuraa: unknown }).kuraa = {
+      config: () => ({ hostUrl: url, token, name: '', email: '', managesHost: true }),
+      openFolder: async () => undefined,
+      join: async () => null,
+      leave: async () => undefined,
+      home: async () => undefined,
+    };
+  }, { url: E2E.url, token: E2E.token });
+  // You on this computer, and your settings, as a host with no identity yet answers, then one whose identity arrived
+  // from another computer: answered here, so the shared test host keeps its own.
+  let identity: { name: string; id: string; key: string; recovery: 'saved' } | null = null;
+  const created: unknown[] = [];
+  const imported: unknown[] = [];
+  const named: unknown[] = [];
+  const yours = { name: 'Ada Lovelace', email: 'ada@example.org', color: '#30a46c' };
+  await page.route('**/api/person', async (route) => {
+    if (route.request().method() === 'POST') {
+      created.push(route.request().postDataJSON());
+      return route.fulfill({ status: 500, json: { error: 'no identity is made here' } });
+    }
+    await route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys: [{ key: 'f'.repeat(64), thisComputer: true }] } } });
+  });
+  await page.route('**/api/person/import', async (route) => {
+    const { line } = route.request().postDataJSON() as { line: string };
+    imported.push(line);
+    if (line !== 'maple guitar sunset') return route.fulfill({ status: 400, json: { error: 'No offer answered those words.' } });
+    identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'saved' };
+    await route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys: [] } } });
+  });
+  // Your settings: kept by the hub only once the identity is here (0205), taken from the other device.
+  await page.route('**/hub/api/you', async (route) => {
+    if (!identity) return route.fulfill({ status: 404, json: { error: 'no settings of yours here' } });
+    await route.fulfill({ json: { settings: yours } });
+  });
+  await page.route('**/hub/api/device', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const body = route.request().postDataJSON() as { name: string };
+    named.push(body);
+    await route.fulfill({ json: { name: body.name, chosen: true } });
+  });
+
+  await page.goto('/');
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+  await expect(welcome.getByLabel('Your name')).toBeVisible();
+  await welcome.getByTestId('welcome-other-device').click();
+  // In place of the questions: the words, and a way back to them.
+  await expect(welcome.getByLabel('Your name')).toHaveCount(0);
+  await expect(welcome.getByText('Sign in from your other device')).toBeVisible();
+  const line = welcome.getByTestId('welcome-line');
+  await expect(line).toBeFocused();
+  await welcome.getByTestId('welcome-new').click();
+  await expect(welcome.getByLabel('Your name')).toBeVisible();
+  await welcome.getByTestId('welcome-other-device').click();
+
+  // Words not answered: said, and tried again.
+  await line.fill('maple guitar sunrise');
+  await line.press('Enter');
+  await expect(welcome.getByTestId('welcome-sign-in-error')).toHaveText('No offer answered those words.');
+  await line.fill('maple guitar sunset');
+  await welcome.getByTestId('welcome-sign-in-button').click();
+
+  // Signed in: the identity's name, and this device's name suggested from it.
+  await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');
+  const mac = /Macintosh|Mac OS X/.test(await page.evaluate(() => navigator.userAgent));
+  await expect(welcome.getByLabel('This device')).toHaveValue(mac ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
+  await welcome.getByTestId('welcome-start').click();
+  await expect(welcome).toHaveCount(0);
+
+  // Your name, email and colour are the ones your settings brought; no identity was made here to be replaced.
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; email?: string; color?: string });
+  expect(kept).toMatchObject(yours);
+  expect(created).toEqual([]);
+  expect(imported).toEqual(['maple guitar sunrise', 'maple guitar sunset']);
+  await expect.poll(() => named).toEqual([{ name: mac ? 'Ada’s Mac' : expect.stringMatching(/^Ada’s (PC|computer)$/) }]);
+});
+
 test('the desktop menu’s Open Folder waits while a dialog is open: no other workspace beneath it', async ({ page }) => {
   // The desktop app's bridge (window.kuraa), as its preload gives it: its menu's Open Folder told to the page here.
   await page.addInitScript(({ url, token }) => {

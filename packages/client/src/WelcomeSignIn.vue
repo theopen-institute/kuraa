@@ -1,0 +1,128 @@
+<script setup lang="ts">
+// Welcome to Kuraa, for someone who already uses it on another device (0385): signed in here from the start, by the
+// three words that device shows (0171) or the identity copied there (0038), in place of being asked a name and made a
+// new identity, then replaced in Settings › You. The name is the identity's (0292), and the email and colour come
+// with your settings (0205), taken from the other device as the identity arrives; this device's name is still asked
+// (0332), suggested from the name.
+import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
+import type { HubApi } from './hubApi.js';
+import type { PersonShell } from './shell.js';
+import type { Settings } from './settings.js';
+import { suggestDeviceName } from './deviceName.js';
+import { S } from './strings.js';
+import { vFocus } from './vue.js';
+
+const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings; askDevice: boolean }>();
+const emit = defineEmits<{ save: [settings: Settings, deviceName?: string]; back: [] }>();
+
+const id = useId();
+const line = ref('');
+const importing = ref(false);
+const error = ref<string | null>(null);
+/** Signed in: the identity's name, and the email and colour your settings brought, as they arrive. */
+const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
+/** Your settings still on their way from the other device. */
+const bringing = ref(false);
+
+/** This device's name as typed; null while it is the suggestion. */
+const typedDevice = ref<string | null>(null);
+const deviceName = computed({
+  get: () => typedDevice.value ?? suggestDeviceName(signedIn.value?.name ?? ''),
+  set: (v: string) => (typedDevice.value = v),
+});
+
+let stopped = false;
+onBeforeUnmount(() => (stopped = true));
+
+async function signIn() {
+  const typed = line.value.trim();
+  if (!typed || importing.value) return;
+  importing.value = true;
+  error.value = null;
+  try {
+    const failed = await props.person.import(typed);
+    if (failed) {
+      error.value = failed;
+      return;
+    }
+    const me = await props.person.get();
+    if (!me.identity) {
+      error.value = S.settings.signInNone;
+      return;
+    }
+    signedIn.value = { name: me.identity.name };
+    void bringSettings();
+  } finally {
+    importing.value = false;
+  }
+}
+
+/**
+ * Your settings, taken from the other device in the background as the identity arrived (0205): asked for until they
+ * are here, for a while, so the email and colour are yours when you start. Not here by then (the other device has no
+ * store of them, or is slow), they still come, applied as they arrive.
+ */
+async function bringSettings() {
+  bringing.value = true;
+  const until = Date.now() + 10_000;
+  try {
+    while (!stopped && Date.now() < until) {
+      const s = await props.hub.you().catch(() => null);
+      if (s?.name) {
+        signedIn.value = { name: signedIn.value!.name, email: s.email, color: s.color };
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  } finally {
+    bringing.value = false;
+  }
+}
+
+function start() {
+  const me = signedIn.value!;
+  const settings: Settings = { ...props.initial, name: me.name, email: me.email ?? props.initial.email, color: me.color ?? props.initial.color };
+  if (props.askDevice) emit('save', settings, deviceName.value.trim() || suggestDeviceName(me.name));
+  else emit('save', settings);
+}
+</script>
+
+<template>
+  <div class="welcome-sign-in" data-testid="welcome-sign-in">
+    <form v-if="!signedIn" class="settings-form" @submit.prevent="signIn">
+      <p class="welcome-question">{{ S.settings.signInQuestion }}</p>
+      <p class="menu-facts">{{ S.settings.signInAbout }}</p>
+      <div class="person-row">
+        <input
+          v-model="line"
+          v-focus="true"
+          :placeholder="S.person.linePlaceholder"
+          :aria-label="S.person.lineLabel"
+          :disabled="importing"
+          spellcheck="false"
+          autocomplete="off"
+          data-testid="welcome-line"
+        >
+        <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
+      </div>
+      <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>
+      <div class="modal-actions">
+        <button type="button" data-testid="welcome-new" @click="emit('back')">{{ S.settings.newHere }}</button>
+      </div>
+    </form>
+    <form v-else class="settings-form" @submit.prevent="start">
+      <p class="welcome-question" data-testid="welcome-signed-in">{{ S.settings.signedInAs(signedIn.name) }}</p>
+      <p class="menu-facts" role="status">{{ bringing ? S.settings.bringing : S.settings.broughtAbout }}</p>
+      <div v-if="askDevice" class="field">
+        <div class="field-head">
+          <label :for="`${id}-device`">{{ S.device.label }}</label>
+        </div>
+        <input :id="`${id}-device`" v-model="deviceName" v-focus="true" name="deviceName" autocomplete="off" maxlength="60" data-testid="device-name">
+        <p class="menu-facts">{{ S.device.about }}</p>
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="primary" data-testid="welcome-start">{{ S.settings.start }}</button>
+      </div>
+    </form>
+  </div>
+</template>

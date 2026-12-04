@@ -10,6 +10,9 @@ const PLACE: { readonly [id: string]: string } = {
   'core:settings': 'app',
   'core:new-document': 'file',
   'core:close-tab': 'file',
+  // In place of the webview's own (0398): the text's undo where it is typed, else the files'.
+  'core:undo': 'edit',
+  'core:redo': 'edit',
   'core:sidebar': 'view',
   'core:beside': 'view',
   'core:source': 'view',

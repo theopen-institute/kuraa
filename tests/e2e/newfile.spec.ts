@@ -466,6 +466,20 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
+
+  // Redo and Undo as commands too (0398: Edit › Undo's, in Go to file's list): done where the focus is once the list
+  // has closed, outside the text, so the files'.
+  const command = async (id: string, words: string) => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('ControlOrMeta+P');
+    await page.keyboard.type(`>${words}`);
+    await page.getByTestId(`quick-open-command:${id}`).click();
+  };
+  await command('core:redo', 'redo');
+  await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
+  await command('core:undo', 'undo');
+  await expect(page.getByTestId(`file:${file}`)).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
 });
 
 test('nothing open is a blank document: untouched, never written; written in, a file; the space below the files, a blank one again', async ({ page }) => {

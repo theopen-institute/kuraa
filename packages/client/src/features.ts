@@ -32,7 +32,7 @@ export function saveHiddenFeatures(ids: string[]): void {
 export interface FeatureApp {
   api(): HostApi;
   person(): Person;
-  notify(text: string, kind?: 'info' | 'warn'): void;
+  notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   ui: EditorUi;
   openPanel(feature: string, panel: string): void;
   closePanel(feature: string, panel: string): void;
@@ -289,7 +289,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
         if (id === feature.id) fn(app.youSettings(feature.id));
       }),
     },
-    notify: (text, kind) => app.notify(text, kind),
+    notify: (text, kind, options) => app.notify(text, kind, options),
     ui: app.ui,
     openPanel: (id) => app.openPanel(feature.id, id),
     closePanel: (id) => app.closePanel(feature.id, id),

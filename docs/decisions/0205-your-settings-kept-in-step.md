@@ -148,6 +148,7 @@ settle.
 2. **Kept in step**: the store synced as a workspace, among your computers; let in by your vouch; out
    when a key is revoked, the secret made anew.
 3. **Seats**: a seat given the store with its vouch; a browser on a server sees your settings.
+   *Built as [0384](0384-a-seat-keeps-your-settings.md): the owner chose that the browser founds it.*
    *Not built: a question first.* For someone with the app, the approval that vouches for their seat
    can carry the store, and the seat copy it as a second computer does. For someone who only uses a
    browser there is no store of theirs to copy: the seat would found one, and what a key a server holds

@@ -60,7 +60,7 @@ export function personKeys() {
 }
 export type { Person, Vouched } from './peers/person.js';
 export { personFile } from './peers/person.js';
-export { youDir } from './youStore.js';
+export { forSeat, youDir, type YouSource } from './youStore.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
 export { vouchMessage } from './peers/records.js';

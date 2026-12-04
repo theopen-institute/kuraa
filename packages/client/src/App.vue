@@ -533,7 +533,8 @@ function setEditorsOff(ids: string[]) {
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   hub: () => hubApi.value,
-  owner: () => canChangeSettings.value,
+  // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
+  owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };

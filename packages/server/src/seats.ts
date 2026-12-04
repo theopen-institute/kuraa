@@ -19,6 +19,8 @@
 //   seats/<id>/passkeys.json      the passkeys that sign in to it
 //   seats/<id>/sessions.json      its sessions, by the hash of each one's token
 //   seats/<id>/workspaces/        its hub's folder; devices/ its device keys, by workspace
+//   seats/<id>/you/               its person's settings' store (0384): taken from their computer, or founded by their browser
+//   seats/<id>/you-source.json    where to take it from: their computer's word, with their approval (nothing sealed)
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
@@ -26,7 +28,7 @@ import { join } from 'node:path';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import { standardRunComponents } from '@kuraa/run-components';
-import { keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched } from '@kuraa/host';
+import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched, type YouSource } from '@kuraa/host';
 
 /**
  * How a seat is its person's: their identity elsewhere vouched for its key (their computer: `vouched`; their browser,
@@ -227,9 +229,10 @@ export class Seats {
    * A person's seat approved from their own computer (0170): their identity's word
    * for its key. Made, with `pending` as its key, if they have none; else its vouch
    * is replaced (their name, or their identity's key, changed). Running, it is
-   * started again, to say so in each workspace.
+   * started again, to say so in each workspace. `you`: their settings' store, as their computer gave it (0384), for the
+   * seat to take from it; kept until approved again with another.
    */
-  async approve(v: Vouched, pending: KeyPair): Promise<SeatEntry> {
+  async approve(v: Vouched, pending: KeyPair, you: YouSource | null = null): Promise<SeatEntry> {
     const { checkVouched } = await personKeys();
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
@@ -246,6 +249,7 @@ export class Seats {
       }
       e.name = v.name;
       await writePrivate(join(this.dir(e.id), 'vouch.json'), JSON.stringify(v));
+      if (you) await writePrivate(join(this.dir(e.id), 'you-source.json'), JSON.stringify(you));
       await this.save();
       return e;
     });
@@ -601,6 +605,15 @@ export class Seats {
     if (socket) r.sockets = Math.max(0, r.sockets + socket);
   }
 
+  /** Where a seat takes its person's settings' store from (0384): what their computer gave with its approval, checked again. */
+  private async youSource(id: string): Promise<YouSource | null> {
+    try {
+      return forSeat(JSON.parse(await readFile(join(this.dir(id), 'you-source.json'), 'utf8')));
+    } catch {
+      return null;
+    }
+  }
+
   private async startHub(id: string): Promise<RunningHub> {
     const e = this.get(id);
     if (!e) throw new Error('No such seat');
@@ -644,6 +657,9 @@ export class Seats {
         run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, ...(this.o.backups ? {} : { syncs: [] }), ...(this.o.devices ? {} : { devices: [] }) })) },
       },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
+      // Its person's settings (0384): taken from their computer where they approved the seat from one; founded by their
+      // browser's key, once they confirm, where they only use a browser. A seat from before 0174 (`held`) keeps none.
+      ...(e.kind === 'held' ? {} : { you: { dir: join(dir, 'you'), seat: { found: e.kind === 'browser', source: () => this.youSource(id) } } }),
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });
     this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });

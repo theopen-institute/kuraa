@@ -219,5 +219,24 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       await until(() => existsSync(join(dir, 'from-phone.md')), Boolean, 30_000, 'the phone’s file on the computer');
       await until(() => git(dir, 'rev-parse', 'HEAD') === git(phone.dir, 'rev-parse', 'HEAD'), Boolean, 30_000, 'the same commit on both');
     });
+
+    it('finds it on the local network with no DHT to reach, joins, and syncs (0324: what a phone does once Apple grants multicast)', async () => {
+      // A DHT node no one runs: devices meet only by saying where they are on the local network (lan.ts).
+      const nowhere = [{ host: '127.0.0.1', port: 9 }];
+      const dir = join(temp('kuraa-node-lan-'), 'notes');
+      mkdirSync(dir);
+      await initWorkspace(dir, 'Field notes');
+      const keys = await personKeys();
+      const person = await keys.createPerson('Ada', join(temp('kuraa-node-person-'), 'person.json'));
+      const node = await startHost({ dir, timings: FAST, peers: { bootstrap: nowhere as never, person, signing: crypto.keyPair() } });
+      hosts.push(node);
+      const invitation = await node.host.peers!.inviteLink({ hours: 1, once: true });
+      const phone = await startBare({ KURAA_INVITE: invitation, KURAA_BOOTSTRAP: '127.0.0.1:9' }, 60_000);
+
+      await make(node, 'from-computer.md', '# From the computer\n');
+      await until(async () => (await api(phone, '/api/files?path=from-computer.md')).status, (s) => s === 200, 30_000, 'the computer’s file on the phone');
+      await make(phone, 'from-phone.md', '# From the phone\n');
+      await until(() => existsSync(join(dir, 'from-phone.md')), Boolean, 30_000, 'the phone’s file on the computer');
+    });
   });
 });

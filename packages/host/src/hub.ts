@@ -29,7 +29,7 @@
 // holds up only itself. The list says which are still opening, and a request to
 // one waits for it.
 import { publishedPage, type PublishedPage } from './publications.js';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, open as openFile, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -64,6 +64,7 @@ import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withCom
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
+import { programsHere } from './programs.js';
 import { YouKeeper } from './youStore.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
@@ -648,7 +649,8 @@ export class Hub {
         // The owner's own features: only while the hub listens on this computer alone (0047).
         // A server has no identity to manage (0099).
         managePerson: this.owner && !this.o.server,
-        opensFiles: this.owner && !this.o.server,
+        // Opened in their apps only where a program starts (0321: not a phone's, whose page downloads them).
+        opensFiles: this.owner && !this.o.server && programsHere(),
         manageOnline: this.owner,
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),

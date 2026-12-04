@@ -15,7 +15,7 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
-import { createHash, randomBytes } from 'node:crypto';
+import { hashing, randomBytes } from '../crypto.js';
 import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
@@ -215,7 +215,7 @@ export class Identity {
     const ws = await this.workspace();
     const before = await this.settings.getAll('kuraa.removed');
     // Worked out once for the same records: asked for at every hello.
-    const key = createHash('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${before.join(',')}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${before.join(',')}\0`).update(records.map((r) => r.sig).join('\n')).digest('hex');
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const value = this.devicesBy(records, await this.policy(records), ws?.id ?? '', new Set(before));
     this.devicesMemo = { key, value };
@@ -629,7 +629,7 @@ export class Identity {
     // Nothing in it depends on this computer's clock.
     // By the records it is worked out from alone (0099): operations, and who people are (their logs, vouches and
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
-    const key = createHash('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) return this.policyMemo.policy;
     const policy = this.evaluatePolicy(records, ws?.id ?? '', pin);
     this.policyMemo = { key, policy };
@@ -874,7 +874,7 @@ export class Identity {
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!policy.founded || !policy.heads.length || !(await this.devices(records)).in.has(self)) return false;
     if ((latestBy('ack', self, records)?.policyHeads ?? []).join() === policy.heads.join()) return false;
-    await this.decide('ack', createHash('sha256').update(`kuraa-ack\0${policy.heads.join(',')}`).digest('hex'), { policyHeads: policy.heads });
+    await this.decide('ack', hashing('sha256').update(`kuraa-ack\0${policy.heads.join(',')}`).digest('hex'), { policyHeads: policy.heads });
     return true;
   }
 

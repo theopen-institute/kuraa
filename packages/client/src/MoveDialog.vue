@@ -69,13 +69,13 @@ const filtering = computed(() => !!typed.value.trim());
 <style scoped>
 .move-to { width: min(420px, calc(100vw - 32px)); }
 .move-to-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: min(50vh, 420px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-6); }
-.move-to-list button { display: flex; align-items: baseline; gap: var(--sp-8); width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
+.move-to-list button { display: flex; align-items: baseline; gap: var(--sp-8); width: 100%; min-height: 34px; padding: var(--sp-6) var(--sp-10); border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
 .move-to-list button:hover:not(:disabled), .move-to-list button:focus-visible { background: var(--selected); outline: none; }
 .move-to-list button:disabled { color: var(--muted); }
 .move-to-list li + li button { border-top: 1px solid var(--border); }
 .move-to-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .move-to-here { flex: none; color: var(--muted); font-size: var(--fs-12); }
-.move-to-list .muted { padding: 8px 10px; }
+.move-to-list .muted { padding: var(--sp-8) var(--sp-10); }
 .move-to .field { display: block; margin-bottom: 8px; }
 .move-to .field input { width: 100%; }
 @media (pointer: coarse) {

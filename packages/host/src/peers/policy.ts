@@ -80,7 +80,7 @@
 // Groups: `workspace` (everyone in it), and any an admin of the workspace makes
 // by putting someone in it. A group may hold people (identity IDs) and, as
 // members, other groups (`group:<name>`).
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { z } from 'zod';
@@ -180,7 +180,7 @@ export interface Clash {
 
 export const WORKSPACE = 'workspace';
 const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 
 /** Whether a name is one a group can have. */
 export const isGroupName = (name: string) => groupName.test(name);

@@ -17,7 +17,7 @@
 // .kuraa/run.json, for what its engines need (an image, packages) and for more
 // access (writing the workspace, the network); it gets more access only where
 // the operator allows it. If the environment is unavailable, nothing runs.
-import { createHash, randomBytes } from 'node:crypto';
+import { hashing, randomBytes } from './crypto.js';
 import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -243,7 +243,7 @@ export class Runner {
     const most = o.options?.maxSessions;
     if (most !== undefined && (!Number.isInteger(most) || most < 1)) throw new Error(`--max-sessions takes a whole number of at least 1, not "${most}".`);
     this.dataDir = o.options?.dataDir ?? defaultDataDir();
-    this.workspaceKey = createHash('sha1').update(resolve(o.root)).digest('hex').slice(0, 16);
+    this.workspaceKey = hashing('sha1').update(resolve(o.root)).digest('hex').slice(0, 16);
     this.tools = ToolStore.at(this.dataDir);
     this.unsubscribeTools = this.tools.subscribe(() => o.broadcastAll({ type: 'tools', at: new Date().toISOString() }));
   }
@@ -756,7 +756,7 @@ export class Runner {
   }
 
   private cacheFile(path: string): string {
-    return join(this.o.stateDir, 'outputs', createHash('sha1').update(path).digest('hex') + '.json');
+    return join(this.o.stateDir, 'outputs', hashing('sha1').update(path).digest('hex') + '.json');
   }
 
   /** The latest run of each chunk, as cached. */
@@ -1010,7 +1010,7 @@ export class Runner {
     const byNow = () => this.active.get(path)?.record.by ? { ...this.active.get(path)!.record.by, email: '' } : null;
     // Scratch of its own, emptied: what an earlier session left (all it was allowed to write, say) is not this one's.
     // Another folder if that one cannot be emptied (0136): what code left never stops the document's next session.
-    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'scratch', `${createHash('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
+    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'scratch', `${hashing('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
     if (s.dropped) throw new Error('The session was stopped before it started.');
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.context(engine, config);

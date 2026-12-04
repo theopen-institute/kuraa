@@ -314,10 +314,14 @@ test('what is new in an arranged folder goes at its top and stays there, given a
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('cork-title')).toHaveText(folder);
   await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await expect(page.getByTestId('editor').locator('h1.doc-title')).toBeFocused();
-  await page.keyboard.type('Middle');
+  // The cursor in its text (0303): written first, which makes the draft; its title typed once it is made.
+  await expect(page.getByTestId('editor')).toBeFocused();
+  await page.keyboard.type('In the middle of it.');
   await expect.poll(orderOf(folder)).toMatch(/^untitled-\S+ zebra\.md b\.md a\.md$/);
   await expect.poll(rowsIn(page, folder)).toMatch(/^untitled-\S+ zebra\.md b\.md a\.md$/);
+  await page.getByTestId('editor').locator('h1.doc-title').click();
+  await page.keyboard.type('Middle');
+  await expect(page.getByTestId('editor').locator('h1.doc-title')).toHaveText('Middle');
   await page.getByTestId(`file:${folder}/a.md`).click();
   await expect.poll(orderOf(folder)).toBe('middle.md zebra.md b.md a.md');
   await expect.poll(rowsIn(page, folder)).toBe('middle.md zebra.md b.md a.md');

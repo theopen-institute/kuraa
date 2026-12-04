@@ -18,7 +18,7 @@
 // under way joins it. A tool is removed once no render is using it. Parts
 // (LaTeX packages) are added in place: tlmgr adds files and rewrites its own
 // list, so a render running meanwhile at worst misses what is being added.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from './crypto.js';
 import { existsSync, type Dirent } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';

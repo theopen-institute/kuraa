@@ -5,7 +5,7 @@
 // The connection itself is Hyperswarm's: encrypted (Noise), and the other end
 // proved it holds the key it claims (`remotePublicKey`).
 import { Duplex } from 'node:stream';
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';

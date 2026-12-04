@@ -6,12 +6,12 @@ import { libgit, libgitError, libgitPath } from '@kuraa/git-native';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
-import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { randomBytes } from './crypto.js';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { devNull } from 'node:os';
 import { Git, gitEnv, gitProblem, gitVersion, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
+import type { Program } from './programs.js';
 import { libgitThreads, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';
 import {
@@ -111,7 +111,7 @@ function parseRaw(fields: string[], start = 0): { changes: Change[]; next: numbe
  * so it never keeps the process from ending.
  */
 class ObjectReader {
-  private child: ChildProcessWithoutNullStreams | null = null;
+  private child: Program | null = null;
   private waiting: { name: string; done(v: { type: string; data: Buffer } | null): void; fail(e: Error): void }[] = [];
   private buf: Buffer = Buffer.alloc(0);
 
@@ -126,7 +126,7 @@ class ObjectReader {
     return Promise.all(answers);
   }
 
-  private started(): ChildProcessWithoutNullStreams {
+  private started(): Program {
     if (this.child) return this.child;
     const child = this.git.start(['cat-file', '--batch']);
     this.child = child;

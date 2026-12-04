@@ -1,7 +1,7 @@
 // Block renderers' contract (0196, step 12): a block's language read from its info string, its text as drawings are
 // kept by it, and what a renderer draws checked before it is shown or kept.
 import { describe, expect, it } from 'vitest';
-import { blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer } from '../src/index.js';
+import { BLOCK_API_MINOR, BLOCK_API_VERSION, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer } from '../src/index.js';
 import { checkDrawing } from '../src/drawing.js';
 
 const ID = 'kd-1a2b3c';
@@ -45,7 +45,7 @@ describe('a block’s text, as drawings are kept by it', () => {
 describe('a block renderer', () => {
   it('is stamped with the contract’s version, and known as one', () => {
     const r = defineBlockRenderer({ id: 'acme.abc', label: 'ABC', version: '1.0.0', languages: ['abc'], render: async () => ({ svg: '<svg/>' }) });
-    expect(r).toMatchObject({ apiVersion: 1, apiMinor: 0, kind: 'block-renderer' });
+    expect(r).toMatchObject({ apiVersion: BLOCK_API_VERSION, apiMinor: BLOCK_API_MINOR, kind: 'block-renderer' });
     expect(isBlockRenderer(r)).toBe(true);
     expect(isBlockRenderer({ id: 'x', apiVersion: 1 })).toBe(false);
   });

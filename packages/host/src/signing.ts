@@ -10,7 +10,7 @@
 // Merge commits are not signed: every device must make the same merge commit for
 // the same two commits (merging.ts), and a signature would differ by device.
 // A device checks each merge it is brought by making it again (peers.ts).
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -46,7 +46,7 @@ export function sshPublicKey(pub: Buffer): string {
 
 /** What SSHSIG signs: the magic, namespace, reserved, hash name, and the message's hash. */
 function signedData(message: Buffer): Buffer {
-  const digest = createHash(HASH).update(message).digest();
+  const digest = hashing(HASH).update(message).digest();
   return Buffer.concat([Buffer.from('SSHSIG'), sshString(NAMESPACE), sshString(''), sshString(HASH), sshString(digest)]);
 }
 

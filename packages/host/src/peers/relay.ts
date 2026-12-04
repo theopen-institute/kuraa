@@ -16,7 +16,7 @@
 //
 // One relay for the process (0071), as there is one DHT node (dht.ts): every
 // workspace's node offers the same one, rather than each running its own.
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from '../crypto.js';
 import { useDht } from './dht.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';

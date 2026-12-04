@@ -3,7 +3,7 @@
 // says how each stands.
 import { onBeforeUnmount, ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { ApiError, type HostApi, type HubApi, type HubWorkspace } from './api.js';
+import { ApiError, type HostApi, type HubApi, type HubWorkspace, type YourWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import { loadWorkspaceLink, syncLines } from './navigation.js';
 import type { SettingsSection } from './settingsSections.js';
@@ -27,6 +27,8 @@ export interface WorkspaceSyncContext {
   refreshTree: () => Promise<void>;
   switchWorkspace: (id: string) => Promise<void>;
   addWorkspace: () => void;
+  /** A workspace on another computer of yours copied here (0376), asked first. */
+  openYours: (w: YourWorkspace) => Promise<void>;
   openSettings: (section?: SettingsSection) => void;
 }
 
@@ -83,12 +85,13 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       if (sync) syncs[w.id] = sync;
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, syncs },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, syncs, elsewhere: elsewhere.value },
       {
         switch: (id) => void ctx.switchWorkspace(id),
         add: () => ctx.addWorkspace(),
         settings: () => ctx.openSettings(ready.value ? 'workspace' : 'you'),
         sync: (id) => void (id === current ? syncNow() : syncOther(id)),
+        openHere: (w) => void ctx.openYours(w),
       },
     );
   };
@@ -102,6 +105,18 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
+    loadElsewhere();
+  }
+
+  // Your workspaces on your other computers and not here (0376): asked as the menu opens, where workspaces may be
+  // added here; the menu drawn again with them. Kept between openings, so it does not jump each time.
+  const elsewhere = shallowRef<YourWorkspace[]>([]);
+  function loadElsewhere() {
+    if (!ctx.canAdd.value) return;
+    void hubApi.value.yours().then((list) => {
+      elsewhere.value = list ?? [];
+      redrawWorkspaceMenu();
+    }, () => undefined);
   }
 
   // The other workspaces' syncing (0101): asked of each as the menu opens, so it

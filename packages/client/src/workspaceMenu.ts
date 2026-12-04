@@ -11,7 +11,9 @@
 // opened (App.vue); the sidebar's views are no longer among them (0232).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
-import type { HubWorkspace } from './api.js';
+// Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
+// each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked.
+import type { HubWorkspace, YourWorkspace } from './api.js';
 import type { ContextIcon, ContextItem } from './ContextMenu.vue';
 import { S } from './strings.js';
 
@@ -28,6 +30,8 @@ export interface WorkspaceMenuState {
    * sync is going on now or the last one failed, and how it stands in words.
    */
   syncs: Record<string, WorkspaceSync>;
+  /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
+  elsewhere?: YourWorkspace[];
 }
 
 export interface WorkspaceSync {
@@ -45,6 +49,8 @@ export interface WorkspaceMenuActions {
   settings(): void;
   /** Sync a workspace now, the open one or another. */
   sync(id: string): void;
+  /** Copy a workspace on another computer of yours here (0376), by its own id. */
+  openHere(w: YourWorkspace): void;
 }
 
 export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActions): ContextItem[] {
@@ -76,6 +82,13 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ...(icons.length ? { icons } : {}),
       };
     }),
+    // Yours, on your other computers (0376): only where workspaces may be added here.
+    ...(s.canAdd ? (s.elsewhere ?? []).map((w, i) => ({
+      label: S.workspaceSwitcher.elsewhere(w.name, w.on),
+      run: () => act.openHere(w),
+      testid: `workspace-yours:${w.id}`,
+      divided: i === 0 && s.workspaces.length > 0,
+    })) : []),
     ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', divided: s.workspaces.length > 0 }] : []),
     // With none open, Settings (at You) has no row of its own to sit on.
     ...(s.current === null ? [{ label: S.workspaceSwitcher.allSettings, run: () => act.settings(), testid: 'workspace-settings', divided: s.workspaces.length > 0 && !s.canAdd }] : []),

@@ -3,6 +3,7 @@
 // sync icon, saying how it stands; one in step has none.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
+import type { YourWorkspace } from '../src/api.js';
 import { syncLines } from '../src/navigation.js';
 
 const workspaces = [
@@ -13,13 +14,14 @@ const workspaces = [
   { id: 'e', name: 'Letters', path: '/e', peers: true },
 ];
 
-function menu(synced: string[] = []) {
-  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, settings: () => undefined, sync: (id) => synced.push(id) };
+function menu(synced: string[] = [], o: { elsewhere?: YourWorkspace[]; canAdd?: boolean; opened?: string[] } = {}) {
+  const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, settings: () => undefined, sync: (id) => synced.push(id), openHere: (w) => o.opened?.push(w.id) };
   return workspaceMenuItems({
     workspaces,
     current: 'a',
     name: 'Thesis',
-    canAdd: true,
+    canAdd: o.canAdd ?? true,
+    ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
     syncs: {
       a: { pending: 0, busy: true, failed: false, lines: ['Syncing with your other device'] },
       b: { pending: 3, busy: false, failed: true, lines: ['Not shared with other devices', 'Personal backup: the last sync did not go through'] },
@@ -55,6 +57,19 @@ describe('the workspaces menu', () => {
     items[1]!.icons![0]!.run();
     items[0]!.icons![0]!.run();
     expect(synced).toEqual(['b', 'a']);
+  });
+
+  it('offers, apart below them, your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
+    const opened: string[] = [];
+    const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] }];
+    const items = menu([], { elsewhere, opened });
+    const offered = items.find((i) => i.testid === 'workspace-yours:f00dfeedf00dfeed')!;
+    expect(items.indexOf(offered)).toBe(workspaces.length);
+    expect(offered.label).toBe('Open “Grant” here… (on MacBook and iPhone)');
+    expect(offered.divided).toBe(true);
+    offered.run();
+    expect(opened).toEqual(['f00dfeedf00dfeed']);
+    expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
   });
 });
 

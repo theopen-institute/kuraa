@@ -20,7 +20,7 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
-import { changeSealed, changeYou, mergeYouFile, readSealed, readYou, YOU_FILE, type YouSettings } from './you.js';
+import { changeSealed, changeWorkspaces, changeYou, mergeYouFile, readSealed, readWorkspaces, readYou, YOU_FILE, type YouSettings } from './you.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -288,6 +288,26 @@ export class YouKeeper {
       await r.host.commitPaths([YOU_FILE], 'Change which credentials your computers share');
     });
     this.o.changed?.();
+  }
+
+  /** The workspaces your store lists for your computers (0376), sealed; null where this host does not keep it. */
+  async workspaces(): Promise<ReturnType<typeof readWorkspaces> | null> {
+    if (!this.running) return null;
+    return readWorkspaces(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+  }
+
+  /** Workspaces' entries and their holders written into your store (0376), committed at once. */
+  async changeWorkspaces(change: Parameters<typeof changeWorkspaces>[1]): Promise<void> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const after = changeWorkspaces(before, change, Date.now());
+      if (after === before) return;
+      await writeAtomic(file, after);
+      await r.host.commitPaths([YOU_FILE], 'Change which workspaces your computers know of');
+    });
   }
 
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */

@@ -1451,6 +1451,15 @@ export const S = {
     syncing: 'Syncing…',
     /** How syncing a workspace that is not open went, said with its name. */
     syncedOther: (name: string, message: string) => `${quote(name)}: ${message}`,
+    /** A workspace of yours on another computer and not here (0376): chosen, it is copied here (asked first). */
+    elsewhere: (name: string, on: string[]) => `Open ${quote(name)} here… (on ${list(on)})`,
+    openHereAsk: (name: string, on: string[]) => {
+      const from = on.length < 2 ? on.join('') : `${on.slice(0, -1).join(', ')} or ${on.at(-1)}`;
+      return `Copy ${quote(name)} to this computer? It is copied from ${from}${on.length > 1 ? ', one of which' : ', which'} must be on, and syncs here from then on.`;
+    },
+    openHere: 'Copy here',
+    copying: (name: string, from: string) => `Copying ${quote(name)} from ${from}…`,
+    copied: (name: string) => `${quote(name)} is on this computer now, and syncs here.`,
   },
 
   errors: {

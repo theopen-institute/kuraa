@@ -1,4 +1,4 @@
-# 0342 · What a component's author writes, checked by zod and published as JSON Schema
+# 0344 · What a component's author writes, checked by zod and published as JSON Schema
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): step 2 of its section 9,
 > "zod for manifests, themes, language packs and server bodies, with published JSON Schemas", and its section 5 row on

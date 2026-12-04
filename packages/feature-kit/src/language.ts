@@ -60,7 +60,7 @@ export interface NamedLanguagePack {
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const COMPONENT = /^[a-z][a-z0-9-]{0,40}(\.[a-z][a-z0-9-]{0,40})?$/;
 const KEY = /^[A-Za-z0-9_-]{1,60}(\.[A-Za-z0-9_-]{1,60}){0,5}$/;
-/** The patterns a pack's components and keys are named by, for the JSON Schema published for its authors (0342). */
+/** The patterns a pack's components and keys are named by, for the JSON Schema published for its authors (0344). */
 export const LANGUAGE_PATTERNS = { component: COMPONENT, key: KEY } as const;
 
 /** A BCP 47 tag in its usual form (`pt-br` → `pt-BR`), or null where it is not one. */

@@ -1,4 +1,4 @@
-// A component's manifest ("kuraa" in its package.json, 0196) as a schema (0342): checked with zod, its words for the
+// A component's manifest ("kuraa" in its package.json, 0196) as a schema (0344): checked with zod, its words for the
 // author as they were, and published as JSON Schema (scripts/json-schemas.mjs) so an author's editor checks it as they
 // write it. What the schema cannot say (an id of Kuraa's own taken by a package from elsewhere, a contract this host
 // does not speak) is checked after it, from the same table.

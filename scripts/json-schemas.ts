@@ -1,4 +1,4 @@
-// The JSON Schemas of what a component's author writes (0342), made from the schemas the host checks it with, into the
+// The JSON Schemas of what a component's author writes (0344), made from the schemas the host checks it with, into the
 // published test kit (packages/component-test/schemas/), where an author's editor or own checks find them; a theme or a
 // language pack may name its own at its top:
 //   "$schema": "./node_modules/@kuraa/component-test/schemas/theme.schema.json"

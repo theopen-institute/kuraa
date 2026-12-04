@@ -1,4 +1,4 @@
-// The JSON Schemas published for components' authors (0342) are as the host's schemas make them: one changed without
+// The JSON Schemas published for components' authors (0344) are as the host's schemas make them: one changed without
 // `pnpm schemas` fails here.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

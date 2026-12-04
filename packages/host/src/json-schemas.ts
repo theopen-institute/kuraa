@@ -1,4 +1,4 @@
-// What a component's author writes, as JSON Schema files (0342): each file's name and text. Written by `pnpm schemas`
+// What a component's author writes, as JSON Schema files (0344): each file's name and text. Written by `pnpm schemas`
 // (scripts/json-schemas.ts) into the published test kit, where an author's editor or their own checks find them.
 //
 // - The manifest's is made from the zod schema the host checks a manifest with (manifest-schema.ts).

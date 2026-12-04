@@ -185,7 +185,7 @@ async function locate(spec: string): Promise<{ dir: string; pkg: Record<string, 
   }
 }
 
-// What is wrong with a manifest (0342: its schema, and what the schema cannot say): manifest-schema.ts.
+// What is wrong with a manifest (0344: its schema, and what the schema cannot say): manifest-schema.ts.
 export { manifestProblem };
 
 /** Every id a component brings: its features', its formats', and each thing its run components bring. */

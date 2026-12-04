@@ -221,7 +221,7 @@ const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/;
 const FONT_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\.(?:woff2|ttf|otf)$/;
 const WEIGHT = /^[1-9]00(?: [1-9]00)?$/;
-/** The patterns a theme's values are checked by, for the JSON Schema published for its authors (0342). */
+/** The patterns a theme's values are checked by, for the JSON Schema published for its authors (0344). */
 export const THEME_PATTERNS = { colour: COLOUR, font: FONT, family: FAMILY, fontFile: FONT_FILE, weight: WEIGHT } as const;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 

@@ -318,3 +318,34 @@ platform contract 1.0).
 - **Tests**: `platform.test.ts` (the encoder, files carried by name, type and bytes, a failure never a success),
   `webPlatform.test.ts` (the browser's share: none where absent, files of their kinds, closed is false). The share
   sheet and Open In… were built for the Simulator, not tried on the phone.
+
+**Step 4, first part: the menu bar** (the platform contract 1.2, the feature contract 4.6).
+
+- **The contract**: `menuBar` 1 (`set(menus)`, `onChoose(fn)`): Kuraa's items, all at once, each menu named by id,
+  the app's own (`app`, `file`, `edit`, `view`, `window`, `help`) where it has one, else one of Kuraa's under its
+  label, before Window; `null` a line between items. The app's own items stay the app's (About, Check for Updates,
+  Services, Hide, Quit, Your Workspaces, Open Folder, Edit's, Reload and zoom, Window's, Show Log File), as decided.
+  The app **tells the page** for the first time: `PlatformListen` (`window.kuraaPlatform.on(service, event, fn)`), which
+  `makePlatform` takes as a fourth argument; a menu bar whose choices the page would never hear of is none.
+- **The feature contract 4.6** (main had taken 4.5 meanwhile, 0373): `onCommandListChange(fn)`, told when what `commandList()` gives may have changed (by
+  each command's id, words and keys), so a menu bar keeps in step with what can be done now.
+- **The System menu bar** (`@kuraa/menu-bar`, on by default) `needs` `platform.menuBar`, so it runs only where the app
+  reports one, and says so in its row elsewhere. It puts `commandList()` in the menus (`menus.ts`): Settings in the
+  app's menu (in File elsewhere), New Document and Close Tab in File, the sidebar, a pane beside and Source in View,
+  Back and Forward in a Go menu, the shortcuts in Help, the open document's own (a table, the next conflict, its
+  settings) in a Document menu, and every component's commands in Tools, each component's together. Only what can be
+  done now is there; chosen, the command is done as Go to file does it (0192). New Document has ⌘N in the menu, as a
+  computer's apps have it, the page's ⌥⌘N on the shortcuts sheet.
+- **The hooks it replaces**: `Shell.onHelp` and `onNewDocument` are gone, and the desktop app's fixed Settings…, New
+  Document and Markdown and Shortcuts items with them. **Two stay the app's**: `onOpenFolder` (⌘O opens a workspace,
+  which is the app's, as `home` and `leave` are) and `onPreferences`, which the menu bar icon's Settings… still asks
+  (its menu is the app's, 0244). The start screen has no Kuraa items (no page of Kuraa's runs there): its Settings…
+  went with the rest.
+- **The desktop app** reports `menuBar` on every system; `menu_bar_set` (any page of the window's, a joined host's
+  too) puts the items in, rebuilding the menu (`menu.rs`: a line only between items, never two), and a page loading
+  takes them away. An item chosen is `kuraa:<id>`, told to the page as the `menuBar` service's `choose`. Keys go as the
+  menus write them (`accelerator.ts`: `Mod-Shift-z` → `CmdOrCtrl+Shift+Z`; none for a sequence). The page has a key
+  first (the webview gives the menu only those its page leaves), so a key never does a command twice: WebKit's way on
+  a Mac, which the old menu's ⌘/ relied on too; on Windows and Linux not yet tried.
+- **Tests**: `platform.test.ts` (set, told, stopped; none without `listen`), `menus.test.ts` (where each goes),
+  `accelerator.test.ts`, and `tauri.spec.ts` choosing Settings and the shortcuts from the menu bar's items.

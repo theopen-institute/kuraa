@@ -1,23 +1,147 @@
-// The app's menu, as the Electron app's (main.ts's buildMenu): on a Mac, the
-// app's menu (About, Check for Updates…, Settings…, Services, Hide, Quit); File
-// (New Document ⌘N, the page's ＋: 0156; Your Workspaces, Open Folder… ⌘O); Edit's standard items, which the webview
-// needs for ⌘C, ⌘V and the like; View (Reload, the developer tools on ⌥⌘J, not
-// ⌥⌘I, which is the page's own: a new R chunk; zoom; full screen); Window; Help
-// (Markdown and Shortcuts on ⌘/, the page's own key for it, and Show Log File).
-// Settings takes ⌥⌘, (decision 0044): ⌘, is the page's own. Find (⌘F) is the
-// page's own, so no item takes its key. Keep Kuraa in the Menu Bar (0244, tray.rs)
-// follows Settings… (before it, in File elsewhere), where a tray can be.
+// The app's menu, as the Electron app's (main.ts's buildMenu), with Kuraa's items in it (0369, step 4): the app's own
+// are fixed here; Kuraa's are the page's commands, which the System menu bar component puts in it through the
+// platform's `menuBar` (`set_kuraa`), each in the menu it names, beside the app's own. Chosen, the page is told
+// (`kuraa:<id>`); a page leaving takes them away.
+//
+// The app's own: on a Mac, the app's menu (About, Check for Updates…, Services, Hide, Quit; Kuraa's Settings among
+// them); File (Kuraa's New Document first; Your Workspaces, Open Folder… ⌘O); Edit's standard items, which the webview
+// needs for ⌘C, ⌘V and the like; View (Kuraa's first; Reload, the developer tools on ⌥⌘J, not ⌥⌘I, which is the page's
+// own: a new R chunk; zoom; full screen); Kuraa's menus of their own (Go, Document, Tools); Window; Help (Kuraa's
+// Markdown and Shortcuts, and Show Log File). Find (⌘F) is the page's own, so no item of the app's takes its key. Keep
+// Kuraa in the Menu Bar (0244, tray.rs) follows Kuraa's items in the app's menu (in File elsewhere), where a tray can be.
+//
+// A key of Kuraa's: the page has it first (the webview gives a menu only the keys its page leaves), so an item's keys
+// never do a command twice; one the page leaves (⌘N, New Document's here) is the menu's.
 use crate::shell::{self, Shared};
 use crate::strings::menu as M;
-use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use serde_json::Value;
+use std::sync::Mutex;
+use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Wry};
+
+/// An item of Kuraa's: what the page is told when it is chosen, its words, its keys as the menus write them.
+#[derive(Clone)]
+struct KuraaItem {
+    id: String,
+    label: String,
+    accelerator: Option<String>,
+}
+
+/// One of the menus Kuraa's items go in: the app's own (`app`, `file`, `edit`, `view`, `window`, `help`), else one of
+/// Kuraa's, under its label, before Window. `None` is a line between items.
+#[derive(Clone)]
+struct KuraaMenu {
+    id: String,
+    label: String,
+    items: Vec<Option<KuraaItem>>,
+}
+
+/// Kuraa's items, as the page last set them.
+static KURAA: Mutex<Vec<KuraaMenu>> = Mutex::new(Vec::new());
+/// Before an item's id where the menu says it was chosen, apart from the app's own ids.
+const PREFIX: &str = "kuraa:";
+/// The menus the app has of its own, which Kuraa's items join.
+const OWN: [&str; 6] = ["app", "file", "edit", "view", "window", "help"];
+/// The most the page may put in: menus, items in all, the length of words.
+const MOST_MENUS: usize = 12;
+const MOST_ITEMS: usize = 400;
+const LONGEST: usize = 200;
+
+/// Kuraa's menus as the page says them (`[{ id, label, items: [{ id, label, accelerator? } | null] }]`): what is
+/// not one left out, within the limits.
+fn kuraa_menus(said: &Value) -> Vec<KuraaMenu> {
+    let text = |v: &Value| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= LONGEST).map(String::from);
+    let mut left = MOST_ITEMS;
+    let mut out = Vec::new();
+    for m in said.as_array().into_iter().flatten().take(MOST_MENUS) {
+        let (Some(id), Some(label)) = (text(&m["id"]), text(&m["label"])) else { continue };
+        let mut items = Vec::new();
+        for i in m["items"].as_array().into_iter().flatten() {
+            if left == 0 {
+                break;
+            }
+            left -= 1;
+            if i.is_null() {
+                items.push(None);
+            } else if let (Some(id), Some(label)) = (text(&i["id"]), text(&i["label"])) {
+                items.push(Some(KuraaItem { id, label, accelerator: text(&i["accelerator"]) }));
+            }
+        }
+        out.push(KuraaMenu { id, label, items });
+    }
+    out
+}
+
+/// Put Kuraa's items in the menu bar, in place of those before (0369, step 4).
+pub fn set_kuraa(app: &AppHandle, said: &Value) -> tauri::Result<()> {
+    let menus = kuraa_menus(said);
+    {
+        let mut kuraa = KURAA.lock().unwrap();
+        if kuraa.is_empty() && menus.is_empty() {
+            return Ok(());
+        }
+        *kuraa = menus;
+    }
+    app.set_menu(build(app)?)?;
+    Ok(())
+}
+
+/// Take Kuraa's items away: the page that set them is leaving.
+pub fn clear_kuraa(app: &AppHandle) {
+    let had = !std::mem::take(&mut *KURAA.lock().unwrap()).is_empty();
+    if had {
+        if let Ok(menu) = build(app) {
+            let _ = app.set_menu(menu);
+        }
+    }
+}
+
+/// A menu's items as they are put in: lines only between items, never two together, none at either end.
+struct Items(Vec<(bool, Box<dyn IsMenuItem<Wry>>)>);
+
+impl Items {
+    fn new() -> Self {
+        Items(Vec::new())
+    }
+    fn item(&mut self, item: impl IsMenuItem<Wry> + 'static) -> &mut Self {
+        self.0.push((false, Box::new(item)));
+        self
+    }
+    fn line(&mut self, app: &AppHandle) -> tauri::Result<&mut Self> {
+        if matches!(self.0.last(), Some((false, _))) {
+            self.0.push((true, Box::new(PredefinedMenuItem::separator(app)?)));
+        }
+        Ok(self)
+    }
+    /// Kuraa's items for the menu of this id.
+    fn kuraa(&mut self, app: &AppHandle, menu: &str) -> tauri::Result<&mut Self> {
+        let menus = KURAA.lock().unwrap().clone();
+        for m in menus.iter().filter(|m| m.id == menu) {
+            for i in &m.items {
+                match i {
+                    Some(i) => {
+                        self.item(MenuItem::with_id(app, format!("{PREFIX}{}", i.id), &i.label, true, i.accelerator.as_deref())?);
+                    }
+                    None => {
+                        self.line(app)?;
+                    }
+                }
+            }
+        }
+        Ok(self)
+    }
+    fn submenu(mut self, app: &AppHandle, label: &str) -> tauri::Result<Submenu<Wry>> {
+        while matches!(self.0.last(), Some((true, _))) {
+            self.0.pop();
+        }
+        let refs: Vec<&dyn IsMenuItem<Wry>> = self.0.iter().map(|(_, i)| i.as_ref()).collect();
+        Submenu::with_items(app, label, true, &refs)
+    }
+}
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mac = cfg!(target_os = "macos");
     let item = |id: &str, text: &str, accelerator: Option<&str>| MenuItem::with_id(app, id, text, true, accelerator);
-    let separator = || PredefinedMenuItem::separator(app);
-    let updates = item("updates", M::CHECK_UPDATES, None)?;
-    let preferences = item("preferences", M::PREFERENCES, Some("CmdOrCtrl+Alt+,"))?;
     let keep = match app.try_state::<crate::tray::MenuBar>() {
         Some(bar) => bar.app_item(app)?,
         None => None,
@@ -28,94 +152,95 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         let name = app.package_info().name.clone();
         // The version of the code running: the app's own, or code downloaded since (0145).
         let about = AboutMetadata { name: Some(name.clone()), version: Some(crate::code::running(app).version.clone()), ..Default::default() };
-        let kuraa = Submenu::with_items(
-            app,
-            &name,
-            true,
-            &[
-                &PredefinedMenuItem::about(app, None, Some(about))?,
-                &updates,
-                &separator()?,
-                &preferences,
-                &separator()?,
-                &PredefinedMenuItem::services(app, None)?,
-                &separator()?,
-                &PredefinedMenuItem::hide(app, None)?,
-                &PredefinedMenuItem::hide_others(app, None)?,
-                &PredefinedMenuItem::show_all(app, None)?,
-                &separator()?,
-                &PredefinedMenuItem::quit(app, None)?,
-            ],
-        )?;
-        // After Settings… (About, Check for Updates…, a line, Settings…).
-        if let Some(keep) = &keep {
-            kuraa.insert(keep, 4)?;
+        let mut kuraa = Items::new();
+        kuraa.item(PredefinedMenuItem::about(app, None, Some(about))?).item(item("updates", M::CHECK_UPDATES, None)?).line(app)?;
+        // Kuraa's Settings…, and Keep Kuraa in the Menu Bar after it.
+        kuraa.kuraa(app, "app")?;
+        if let Some(keep) = keep.clone() {
+            kuraa.item(keep);
         }
-        menus.push(kuraa);
+        kuraa
+            .line(app)?
+            .item(PredefinedMenuItem::services(app, None)?)
+            .line(app)?
+            .item(PredefinedMenuItem::hide(app, None)?)
+            .item(PredefinedMenuItem::hide_others(app, None)?)
+            .item(PredefinedMenuItem::show_all(app, None)?)
+            .line(app)?
+            .item(PredefinedMenuItem::quit(app, None)?);
+        menus.push(kuraa.submenu(app, &name)?);
     }
 
-    let new_document = item("new-document", M::NEW_DOCUMENT, Some("CmdOrCtrl+N"))?;
-    let workspaces = item("workspaces", M::YOUR_WORKSPACES, None)?;
-    let open = item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?;
-    let file = Submenu::with_items(app, M::FILE, true, &[&new_document, &separator()?, &workspaces, &open])?;
+    let mut file = Items::new();
+    file.kuraa(app, "file")?.line(app)?.item(item("workspaces", M::YOUR_WORKSPACES, None)?).item(item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?);
     if !mac {
-        file.append(&separator()?)?;
-        if let Some(keep) = &keep {
-            file.append(keep)?;
+        file.line(app)?;
+        if let Some(keep) = keep {
+            file.item(keep);
         }
-        file.append(&preferences)?;
+        // What a Mac has in the app's menu (Settings…).
+        file.kuraa(app, "app")?;
     }
-    file.append_items(&[&separator()?])?;
+    file.line(app)?;
     if mac {
-        file.append(&PredefinedMenuItem::close_window(app, None)?)?;
+        file.item(PredefinedMenuItem::close_window(app, None)?);
     } else {
-        file.append(&PredefinedMenuItem::quit(app, None)?)?;
+        file.item(PredefinedMenuItem::quit(app, None)?);
     }
-    menus.push(file);
+    menus.push(file.submenu(app, M::FILE)?);
 
-    menus.push(Submenu::with_items(
-        app,
-        M::EDIT,
-        true,
-        &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
-            &separator()?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
-        ],
-    )?);
+    let mut edit = Items::new();
+    edit.item(PredefinedMenuItem::undo(app, None)?)
+        .item(PredefinedMenuItem::redo(app, None)?)
+        .line(app)?
+        .item(PredefinedMenuItem::cut(app, None)?)
+        .item(PredefinedMenuItem::copy(app, None)?)
+        .item(PredefinedMenuItem::paste(app, None)?)
+        .item(PredefinedMenuItem::select_all(app, None)?)
+        .line(app)?
+        .kuraa(app, "edit")?;
+    menus.push(edit.submenu(app, M::EDIT)?);
 
-    menus.push(Submenu::with_items(
-        app,
-        M::VIEW,
-        true,
-        &[
-            &item("reload", M::RELOAD, Some("CmdOrCtrl+R"))?,
-            &item("devtools", M::DEVTOOLS, Some("Alt+CmdOrCtrl+J"))?,
-            &separator()?,
-            &item("zoom-reset", M::ACTUAL_SIZE, Some("CmdOrCtrl+0"))?,
-            &item("zoom-in", M::ZOOM_IN, Some("CmdOrCtrl+Plus"))?,
-            &item("zoom-out", M::ZOOM_OUT, Some("CmdOrCtrl+-"))?,
-            &separator()?,
-            &PredefinedMenuItem::fullscreen(app, None)?,
-        ],
-    )?);
+    let mut view = Items::new();
+    view.kuraa(app, "view")?
+        .line(app)?
+        .item(item("reload", M::RELOAD, Some("CmdOrCtrl+R"))?)
+        .item(item("devtools", M::DEVTOOLS, Some("Alt+CmdOrCtrl+J"))?)
+        .line(app)?
+        .item(item("zoom-reset", M::ACTUAL_SIZE, Some("CmdOrCtrl+0"))?)
+        .item(item("zoom-in", M::ZOOM_IN, Some("CmdOrCtrl+Plus"))?)
+        .item(item("zoom-out", M::ZOOM_OUT, Some("CmdOrCtrl+-"))?)
+        .line(app)?
+        .item(PredefinedMenuItem::fullscreen(app, None)?);
+    menus.push(view.submenu(app, M::VIEW)?);
 
-    let window = Submenu::with_items(app, M::WINDOW, true, &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::maximize(app, None)?])?;
+    // Kuraa's own menus, in the order the page gave them.
+    let own: Vec<(String, String)> = KURAA.lock().unwrap().iter().filter(|m| !OWN.contains(&m.id.as_str())).map(|m| (m.id.clone(), m.label.clone())).collect();
+    for (id, label) in own {
+        let mut items = Items::new();
+        items.kuraa(app, &id)?;
+        if !items.0.is_empty() {
+            menus.push(items.submenu(app, &label)?);
+        }
+    }
+
+    let mut window = Items::new();
+    window.item(PredefinedMenuItem::minimize(app, None)?).item(PredefinedMenuItem::maximize(app, None)?);
     if mac {
-        window.append_items(&[&separator()?, &PredefinedMenuItem::bring_all_to_front(app, None)?])?;
+        window.line(app)?.item(PredefinedMenuItem::bring_all_to_front(app, None)?);
     } else {
-        window.append(&PredefinedMenuItem::close_window(app, None)?)?;
+        window.item(PredefinedMenuItem::close_window(app, None)?);
     }
+    window.line(app)?.kuraa(app, "window")?;
+    let window = window.submenu(app, M::WINDOW)?;
     menus.push(window.clone());
 
-    let help = Submenu::with_items(app, M::HELP, true, &[&item("help", M::SHORTCUTS, Some("CmdOrCtrl+/"))?, &item("log", M::SHOW_LOG, None)?])?;
+    let mut help = Items::new();
+    help.kuraa(app, "help")?.line(app)?.item(item("log", M::SHOW_LOG, None)?);
     if !mac {
-        help.append_items(&[&separator()?, &updates])?;
+        help.line(app)?.item(item("updates", M::CHECK_UPDATES, None)?);
     }
+    let help = help.submenu(app, M::HELP)?;
     menus.push(help.clone());
 
     let refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = menus.iter().map(|m| m as &dyn tauri::menu::IsMenuItem<Wry>).collect();
@@ -134,6 +259,12 @@ pub fn chose(app: &AppHandle, id: &str) {
     if crate::tray::chose(app, id) {
         return;
     }
+    // One of Kuraa's (0369, step 4): the page does it.
+    if let Some(kuraa) = id.strip_prefix(PREFIX) {
+        let shell = app.state::<Shared>();
+        shell.emit(app, "platform", serde_json::json!({ "service": "menuBar", "event": "choose", "value": kuraa }));
+        return;
+    }
     let shell = app.state::<Shared>().inner().clone();
     let app = app.clone();
     match id {
@@ -147,14 +278,9 @@ pub fn chose(app: &AppHandle, id: &str) {
         "open" => {
             tauri::async_runtime::spawn(async move { shell.pick_folder(&app).await });
         }
-        "preferences" => {
-            tauri::async_runtime::spawn(async move { shell.show_preferences(&app).await });
-        }
         "updates" => {
             tauri::async_runtime::spawn(async move { shell::show_updates(&app).await });
         }
-        "help" => shell.show_help(&app),
-        "new-document" => shell.new_document(&app),
         "log" => {
             if let Some(file) = shell.log_file() {
                 use tauri_plugin_opener::OpenerExt;

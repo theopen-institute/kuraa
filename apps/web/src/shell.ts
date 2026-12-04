@@ -32,7 +32,7 @@ const TAB_KEY = 'kuraa:connection';
 function platformOf(): Platform {
   const app = (window as { kuraaPlatform?: PlatformBridge }).kuraaPlatform;
   // Else what the page does by itself, only what a web standard really does (@kuraa/client's webPlatform).
-  return makePlatform(app?.report, app?.call, webPlatform());
+  return makePlatform(app?.report, app?.call, webPlatform(), app?.on);
 }
 
 export function resolveShell(): ResolvedShell {
@@ -50,8 +50,6 @@ export function resolveShell(): ResolvedShell {
         ...(bridge.chooseFolder ? { chooseFolder: (purpose: FolderPurpose) => bridge.chooseFolder!(purpose) } : {}),
         ...(bridge.onPreferences ? { onPreferences: (show: () => void) => bridge.onPreferences!(show) } : {}),
         ...(bridge.onOpenFolder ? { onOpenFolder: (show: () => void) => bridge.onOpenFolder!(show) } : {}),
-        ...(bridge.onHelp ? { onHelp: (show: () => void) => bridge.onHelp!(show) } : {}),
-        ...(bridge.onNewDocument ? { onNewDocument: (make: () => void) => bridge.onNewDocument!(make) } : {}),
         // The app updating itself (decision 0051): Restart now, once an update is downloaded, and its release notes (0143).
         ...(bridge.onUpdateReady ? { onUpdateReady: (show: (update: UpdateReady) => void) => bridge.onUpdateReady!(show) } : {}),
         ...(bridge.restartToUpdate ? { restartToUpdate: () => bridge.restartToUpdate!() } : {}),

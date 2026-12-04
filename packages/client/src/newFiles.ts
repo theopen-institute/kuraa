@@ -5,7 +5,7 @@ import { ref, useTemplateRef, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
-import { APP_KEYS, DESKTOP_NEW_DOCUMENT } from './keys.js';
+import { APP_KEYS } from './keys.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
@@ -72,8 +72,11 @@ export function useNewFiles(ctx: NewFilesContext) {
     const left = [...drafts.value].filter((p) => !made.has(p));
     if (left.length !== drafts.value.size) drafts.value = new Set(left);
   });
-  /** The keys for a new document (0156), the first the one to show: the desktop app's ⌘N (its File menu's), and ⌥⌘N, a browser's. */
-  const newDocumentKeys = ctx.shell.onNewDocument ? [DESKTOP_NEW_DOCUMENT, APP_KEYS.newDocument] : [APP_KEYS.newDocument];
+  /**
+   * The keys for a new document (0156), the first the one to show: ⌥⌘N, as a browser keeps ⌘N for a window. Where the
+   * System menu bar puts New Document in the app's File menu (0369, step 4), it gives it ⌘N there too.
+   */
+  const newDocumentKeys = [APP_KEYS.newDocument];
   /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its text (0303). */
   function newDocument() {
     void ctx.fileActions()?.create(ctx.shownFolder() ?? '');

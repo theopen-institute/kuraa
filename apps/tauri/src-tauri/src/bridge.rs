@@ -30,6 +30,8 @@ pub fn platform_report() -> Value {
     if speech::offered() {
         report.insert("speech".into(), json!(1));
     }
+    // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
+    report.insert("menuBar".into(), json!(1));
     Value::Object(report)
 }
 
@@ -130,6 +132,14 @@ pub async fn spelling(app: AppHandle, webview: Webview, word: String) -> Result<
     })
     .map_err(|e| e.to_string())?;
     rx.await.map_err(|e| e.to_string())
+}
+
+/// Kuraa's items in the app's menu bar (0369, step 4), in place of those before: from the main window's page, whichever
+/// it is (a joined host's too, as the System menu bar is any page's); chosen, that page is told.
+#[tauri::command]
+pub fn menu_bar_set(app: AppHandle, webview: Webview, menus: Value) -> Result<(), String> {
+    only(&app, &webview, ANY)?;
+    crate::menu::set_kuraa(&app, &menus).map_err(|e| e.to_string())
 }
 
 /// Take a word as spelled right from now on, in the system's dictionary.

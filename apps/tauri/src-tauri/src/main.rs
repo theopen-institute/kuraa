@@ -316,6 +316,7 @@ fn main() {
             bridge::restart_to_update,
             bridge::spelling,
             bridge::learn_word,
+            bridge::menu_bar_set,
             bridge::system_voices,
             bridge::system_speak,
             bridge::updates_ready,
@@ -375,7 +376,11 @@ fn main() {
                     let _ = w.set_title(if title.is_empty() { "Kuraa" } else { &title });
                 })
                 .on_page_load(move |w, payload| match payload.event() {
-                    PageLoadEvent::Started => loading.page_loading(),
+                    PageLoadEvent::Started => {
+                        loading.page_loading();
+                        // Kuraa's items in the menu bar were the page's that is leaving (0369, step 4).
+                        crate::menu::clear_kuraa(w.app_handle());
+                    }
                     PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
                 })
                 .on_download(move |_, event| download(&downloads, event))

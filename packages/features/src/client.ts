@@ -15,6 +15,7 @@ import { sidebarClient } from '@kuraa/sidebar/client';
 import { outlineClient } from '@kuraa/outline/client';
 import { findClient } from '@kuraa/find/client';
 import { historyClient } from '@kuraa/history/client';
+import { menuBarClient } from '@kuraa/menu-bar/client';
 import { publishClient } from '@kuraa/publish/client';
 import { previewClient } from '@kuraa/preview/client';
 import { searchClient } from '@kuraa/search/client';
@@ -48,6 +49,7 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   find: findClient,
   history: historyClient,
   publish: publishClient,
+  'menu-bar': menuBarClient,
   words: wordsClient,
   details: detailsClient,
   inspector: inspectorClient,

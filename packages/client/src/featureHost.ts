@@ -58,6 +58,7 @@ export interface FeatureHostOptions {
   openMatch(path: string, target: MatchTarget): void;
   /** What can be done now, by name (0192): the core's and the features'. */
   commandList?(): PaletteCommand[];
+  onCommandListChange?(fn: () => void): () => void;
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files?(): NavigationFile[];
   onFilesChange?(fn: () => void): () => void;
@@ -315,6 +316,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     },
     openFile: (p, at, how) => o.openFile(p, at, how),
     commandList: () => o.commandList?.() ?? [],
+    onCommandListChange: (fn) => o.onCommandListChange?.(fn) ?? (() => undefined),
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),

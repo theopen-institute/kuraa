@@ -291,6 +291,8 @@ binding, loaded under Bare 1.39 by `require.addon`, its JavaScript bundled, ran 
 it. Left: loading the fetched binding by `require.addon` (the app's bundle patches its `require` today, stage.mjs's
 `bindingPlugin`), the Bare entitlements on a Mac as Node has them (`allow-jit`, `allow-unsigned-executable-memory`;
 loading a library signed by another team, as the fetched runtime is, to be checked), and Linux and Windows. **Small**.
+(Built, [0367](0367-kokoro-under-bare.md): the app's plain `require` of the binding loads it under Bare unchanged;
+espeak run by a runner packed for Bare; the entitlements left with gap 5.)
 
 **5. The desktop's host entry and its build.** `apps/tauri/src/host.ts` (300 lines: the shell's messages on stdin, a
 log file, `util.parseArgs`, which bare-utils lacks); `stage.mjs` bundling it for Bare as `host-bare/build.mjs` does
@@ -354,7 +356,7 @@ The owner, 2026-12-04, on this record:
   start.
 - **The desktop: decided once the pieces are built** that it would need and phones need anyway: components from
   elsewhere through one loading function (gap 1, §4's A, shaped for B: built, 0364), Brotli without Node (gap 2: built, 0365), the programs
-  module offered to components (gap 3: built otherwise, 0366), the Bare tests on Linux and Windows in CI (Linux's were already there, in the
+  module offered to components (gap 3: built otherwise, 0366), Kokoro's voices (gap 4: built, 0367), the Bare tests on Linux and Windows in CI (Linux's were already there, in the
   libgit2 job's whole suite; Windows' added, warning until they first pass). Then the move is the entry, the build
   and signing (gap 5), about a week.
 - **Improving Bare for phones first**, beginning with the two fixes for both runtimes (§5).

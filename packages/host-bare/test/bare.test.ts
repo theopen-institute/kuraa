@@ -16,6 +16,7 @@ import { libgit } from '@kuraa/git-native';
 import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa/host';
+import { kokoroDir, languagesDir } from '../../voice-kokoro/src/download.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BUNDLE = join(HERE, '..', 'dist', 'host.bundle');
@@ -168,6 +169,23 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(underNode).toMatchObject({ ran: { stdout: 'out', stderr: 'err' }, failed: { code: 3 }, missing: { code: 'ENOENT' }, timedOut: { killed: true }, sync: 'said', alive: 'there' });
     expect(underBare).toEqual(underNode);
   });
+
+  // Where Kokoro's model is on this computer (as kokoro.test.ts asks it); in French too where its other languages are.
+  it.runIf(kokoroDir())('says a passage with Kokoro as Node does, ONNX Runtime loaded and espeak run under Bare (0367)', () => {
+    const languages = languagesDir();
+    const env = { ...process.env, ...(languages ? { KURAA_KOKORO_LANGUAGES: languages } : {}) };
+    const probe = (cmd: string, file: string) => {
+      const out = execFileSync(cmd, [join(HERE, '../dist', file)], { encoding: 'utf8', timeout: 120_000 * SLOW, env });
+      const saw = JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, { words: string[]; seconds: number; ms?: number }>;
+      for (const said of Object.values(saw)) delete said.ms;
+      return saw;
+    };
+    const underNode = probe(process.execPath, 'kokoro-probe.cjs');
+    const underBare = probe(BARE, 'kokoro-probe.bundle');
+    expect(underNode.english!.words).toEqual(['Dr.', 'Okafor', 'wound', 'the', 'clock', 'at', '3', '30', 'We', 'had', 'to', 'wind', 'the', 'rope']);
+    if (languages) expect(underNode.french!.words).toEqual(['Les', 'archives', 'enfin', 'ouvertes', 'étaient', 'là']);
+    expect(underBare).toEqual(underNode);
+  }, 300_000);
 
   it('takes live editing over its WebSocket, writes the file and commits it', async () => {
     const h = await startBare({});

@@ -1,7 +1,8 @@
 // Kokoro's other languages (0254): pronounced by espeak-ng, as Kokoro's own pipeline does for them (misaki's
 // EspeakG2P, as Kokoro v1.0 calls it): espeak's IPA, a few of its sounds written as Kokoro writes them. espeak is
 // GPL-3.0: it is fetched on its own, at the person's asking, and run in a process of its own (`node` on a script
-// written beside it), told what to pronounce and answering in lines, never part of Kokoro's code.
+// written beside it; under Bare, `bare` on the runner host-bare packs, 0367), told what to pronounce and answering in
+// lines, never part of Kokoro's code.
 //
 // One call a passage: its clauses, so that words run together as they are said (a liaison: les‿archives), and
 // each word alone, so that the clause's sounds can be shared out among its words (espeak runs some together).
@@ -153,11 +154,25 @@ export class Espeak {
   private readonly waiting = new Map<number, { resolve: (lines: string[]) => void; reject: (e: Error) => void }>();
   constructor(private readonly dir: string) {}
 
-  private async start(): Promise<ChildProcessWithoutNullStreams> {
-    if (this.child) return this.child;
+  /**
+   * What this host's own program runs espeak in: under Node, the script above, written beside espeak; under Bare
+   * (whose program is Bare, 0367), the runner host-bare packs for it, where the host's entry says (KURAA_ESPEAK_RUNNER).
+   */
+  private async runner(): Promise<string> {
+    if ('Bare' in globalThis) {
+      const packed = process.env.KURAA_ESPEAK_RUNNER;
+      if (!packed || !existsSync(packed)) throw new Error('espeak cannot run here: this host under Bare has no runner for it.');
+      return packed;
+    }
     const script = join(this.dir, 'kuraa-espeak.mjs');
     if (!existsSync(script)) await writeFile(script, RUNNER);
-    const child = spawn(process.execPath, [script, pathToFileURL(join(this.dir, 'espeak', 'espeak-ng.js')).href], { stdio: ['pipe', 'pipe', 'pipe'] });
+    return script;
+  }
+
+  private async start(): Promise<ChildProcessWithoutNullStreams> {
+    if (this.child) return this.child;
+    const espeak = pathToFileURL(join(this.dir, 'espeak', 'espeak-ng.js')).href;
+    const child = spawn(process.execPath, [await this.runner(), espeak], { stdio: ['pipe', 'pipe', 'pipe'] });
     let buffer = '';
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       buffer += chunk;

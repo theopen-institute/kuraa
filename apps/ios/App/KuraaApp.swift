@@ -21,6 +21,11 @@ struct KuraaApp: App {
   @ObservedObject private var host = KuraaHost.shared
   @Environment(\.scenePhase) private var phase
 
+  init() {
+    // Told of a notification's click, one that starts the app too (0391): the centre's delegate set before it is told.
+    SystemNotifications.shared.listen()
+  }
+
   var body: some Scene {
     WindowGroup {
       Group {
@@ -144,6 +149,8 @@ final class KuraaHost: ObservableObject {
         // app, "iPhone" or "iPad" (the name its person gave it is Apple's to grant, and not asked: 0324); the host's own
         // would be "localhost".
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
+        // What the app offers its host of the platform (0391): the host takes those its side has, and asks them here.
+        "KURAA_PLATFORM=\(PlatformServices.reportJson)",
       ] + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
       self.worklet = worklet
@@ -187,9 +194,24 @@ final class KuraaHost: ObservableObject {
     }
   }
 
+  /** An answer to the host's call (0391), a line of its own. */
+  private func answer(_ call: Int, _ ok: Any?, _ error: String?) {
+    var said: [String: Any] = ["answer": call]
+    if let error { said["error"] = error } else { said["ok"] = ok ?? NSNull() }
+    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: said) else { return }
+    line.append(10)
+    Task { try? await ipc.write(line) }
+  }
+
   private func heard(_ line: Data) {
     guard let told = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
-    if let text = told["log"] as? String {
+    if let call = told["call"] as? Int, let service = told["service"] as? String, let method = told["method"] as? String {
+      // The host asking the app's platform (0391), from a round in the background too.
+      let args = told["args"] as? [Any] ?? []
+      PlatformServices.hostCall(service, method, args) { [weak self] ok, error in
+        MainActor.assumeIsolated { self?.answer(call, ok, error) }
+      }
+    } else if let text = told["log"] as? String {
       switch told["level"] as? String {
       case "error": hostLog.error("\(text, privacy: .public)")
       case "warn": hostLog.warning("\(text, privacy: .public)")

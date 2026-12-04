@@ -44,9 +44,24 @@ pub fn platform_report() -> Value {
     if crate::menu::popup_offered() {
         report.insert("popupMenus".into(), json!(1));
     }
+    // The system's notifications (0391), from the app as it is bundled.
+    if crate::notifications::offered() {
+        report.insert("notify".into(), json!(1));
+    }
     // A folder by the system's dialog (choose_folder), for the host on this computer: bridge.ts tells only its own pages.
     report.insert("pick".into(), json!(1));
     Value::Object(report)
+}
+
+/// What the app's own host asks of the platform (0391: the platform for the host), as the page's calls are answered:
+/// only the host's side of what the app offers.
+pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<Value>) -> Result<Value, String> {
+    match (service, method) {
+        ("notify", "show") if crate::notifications::offered() => Ok(json!(crate::notifications::show(app, args.into_iter().next().unwrap_or(Value::Null)).await)),
+        ("notify", "allow") if crate::notifications::offered() => Ok(json!(crate::notifications::allow().await)),
+        ("device", "facts") if crate::device::offered() => Ok(crate::device::facts()),
+        _ => Err(format!("The app gives its host no {service}.{method}.")),
+    }
 }
 
 /// Only from the main window's pages, and those of `allowed`.
@@ -184,6 +199,21 @@ pub fn haptic(app: AppHandle, webview: Webview, kind: String) -> Result<(), Stri
 pub fn device_facts(app: AppHandle, webview: Webview) -> Result<Value, String> {
     only(&app, &webview, ANY)?;
     Ok(crate::device::facts())
+}
+
+/// A notification shown (0391: `notify`), from this app's own pages alone (a joined page's would speak for another's
+/// workspaces): whether it was (not where the person has not allowed them, nor while Kuraa is in front).
+#[tauri::command]
+pub async fn notify_show(app: AppHandle, webview: Webview, notification: Value) -> Result<bool, String> {
+    only(&app, &webview, OWN)?;
+    Ok(crate::notifications::show(&app, notification).await)
+}
+
+/// Whether the person allows the system's notifications (0391), asked the first time: from this app's own pages.
+#[tauri::command]
+pub async fn notify_allow(app: AppHandle, webview: Webview) -> Result<bool, String> {
+    only(&app, &webview, OWN)?;
+    Ok(crate::notifications::allow().await)
 }
 
 /// Take a word as spelled right from now on, in the system's dictionary.

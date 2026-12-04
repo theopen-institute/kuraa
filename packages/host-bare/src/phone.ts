@@ -26,7 +26,7 @@ import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import pandocComponent from '@kuraa/render-pandoc';
 import backupComponent from '@kuraa/sync-git';
-import { DeviceBudget, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { appPlatform, DeviceBudget, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
 import { bench } from './bench.js';
 import { followMoved } from './folders.js';
 
@@ -97,7 +97,14 @@ if (ipc) {
 /** What the device saves (0389): the app tells the device's facts, from before the hub starts. */
 const budget = new DeviceBudget();
 
-/** What the app says, a JSON object a line: `{ device }`, the device's facts. */
+/**
+ * What the app offers its host of the platform (0391), as it said starting the worklet (KURAA_PLATFORM): each call a
+ * line to the app (`{ call, service, method, args }`), answered on a line of its own (`{ answer, ok }`). None outside an
+ * app.
+ */
+const fromApp = appPlatform(ipc ? env.KURAA_PLATFORM : undefined, (call) => tell({ ...call }));
+
+/** What the app says, a JSON object a line: `{ device }`, the device's facts; `{ answer }`, its answer to a call. */
 function heard(text: string): void {
   let o: unknown;
   try {
@@ -106,6 +113,7 @@ function heard(text: string): void {
     return;
   }
   if (o && typeof o === 'object' && 'device' in o) budget.setFacts((o as { device: unknown }).device);
+  else fromApp.answered(o);
 }
 
 if (ipc?.on) {
@@ -171,6 +179,8 @@ async function main(): Promise<void> {
     defaultRoot: root,
     settings,
     budget,
+    // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
+    platform: fromApp.platform,
     host: '127.0.0.1',
     port,
     // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer).

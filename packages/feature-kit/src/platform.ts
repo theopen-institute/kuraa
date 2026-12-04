@@ -17,9 +17,9 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389).
+ * 1.6 `device` (0389); 1.7 `notify` (0391).
  */
-export const PLATFORM_API_MINOR = 6;
+export const PLATFORM_API_MINOR = 7;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -244,6 +244,38 @@ export interface DeviceService {
   onChange(fn: (facts: DeviceFacts) => void): () => void;
 }
 
+/**
+ * A notification (0391): what the system shows the person while Kuraa is not in front, in its own place for them
+ * (Notification Centre, the lock screen). @since 1.7
+ */
+export interface SystemNotification {
+  /** Its first line: what happened. */
+  title: string;
+  /** A line or two more. */
+  body?: string;
+  /** One of a kind at a time: showing another with the same tag takes the last one's place (sync trouble, say). */
+  tag?: string;
+  /** What clicking it opens: a document of a workspace, by the workspace's id and the document's path; else the app. */
+  open?: { workspace: string; path?: string };
+}
+
+/**
+ * The system's notifications (0391), shown only while Kuraa is not in front (the system's own rule in an app; a
+ * browser's page while it is not focused). Asked of the person the first time one would be shown. A click opens what it
+ * is about: the page is told (`onOpen`) where it is open, the app opened first where it is not. @since 1.7
+ */
+export interface NotifyService {
+  /** Show it: whether it was (false: the person has not allowed them, or Kuraa is in front). */
+  show(notification: SystemNotification): Promise<boolean>;
+  /**
+   * Ask the person now whether Kuraa may show them, while Kuraa is in front (a phone asks only then, and `show` is for
+   * while it is not; a browser asks only from a click): whether they allow them. Asked once; after, what they said.
+   */
+  allow(): Promise<boolean>;
+  /** Told when one is clicked, with what it opens. Returns how to stop. Absent on the host's side: the app opens it. */
+  onOpen?(fn: (open: { workspace: string; path?: string }) => void): () => void;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -256,6 +288,7 @@ export interface PlatformServices {
   popupMenus: PopupMenuService;
   haptics: HapticsService;
   device: DeviceService;
+  notify: NotifyService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -290,6 +323,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   popupMenus: { version: 1, sides: ['page'], anyPage: true, label: "the system's menus" },
   haptics: { version: 1, sides: ['page'], anyPage: true, label: 'touch feedback' },
   device: { version: 1, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
+  notify: { version: 1, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -406,6 +440,20 @@ const FROM_CALLS: {
       set: async (menus) => void (await call('set', menuBarJson(menus))),
       onChoose: (fn) => listen('choose', (id) => typeof id === 'string' && fn(id)),
     },
+  // A click is told to the page where the app can tell it (`open`); on the host's side, the app opens it itself.
+  notify: (call, listen) => ({
+    show: (n) => call('show', notificationJson(n)).then((v) => v === true, () => false),
+    allow: () => call('allow').then((v) => v === true, () => false),
+    ...(listen
+      ? {
+          onOpen: (fn: (open: { workspace: string; path?: string }) => void) =>
+            listen('open', (said) => {
+              const o = openedOf(said);
+              if (o) fn(o);
+            }),
+        }
+      : {}),
+  }),
   // Asked once, then told of each change: none where the app could not tell the page of one.
   device: (call, listen) => {
     if (!listen) return null;
@@ -426,6 +474,22 @@ const FROM_CALLS: {
     };
   },
 };
+
+/** A notification as the app is given it: only what the contract names, each word a string. */
+export function notificationJson(n: SystemNotification): Json {
+  const out: { [k: string]: Json } = { title: String(n.title) };
+  if (typeof n.body === 'string') out.body = n.body;
+  if (typeof n.tag === 'string') out.tag = n.tag;
+  if (n.open && typeof n.open.workspace === 'string') out.open = { workspace: n.open.workspace, ...(typeof n.open.path === 'string' ? { path: n.open.path } : {}) };
+  return out;
+}
+
+/** What a click opens, as the app says it: null where it says nothing that can be opened. */
+export function openedOf(said: unknown): { workspace: string; path?: string } | null {
+  const o = (said ?? {}) as { [k: string]: unknown };
+  if (typeof o.workspace !== 'string' || !o.workspace) return null;
+  return { workspace: o.workspace, ...(typeof o.path === 'string' && o.path ? { path: o.path } : {}) };
+}
 
 /** The facts as the app says them: only what the contract names, each a boolean. */
 export function deviceFacts(said: unknown): DeviceFacts {

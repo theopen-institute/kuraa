@@ -11,6 +11,7 @@
 // as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
 import Network
 import UIKit
+import UserNotifications
 import WebKit
 
 final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
@@ -29,8 +30,31 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "haptics": 1,
     // The device's power and network (0389): Low Power Mode, the battery, the network's path.
     "device": 1,
+    // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
+    "notify": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
+
+  /** The report as JSON, for the host (0391: KURAA_PLATFORM), which takes the services its side has. */
+  static var reportJson: String {
+    (try? JSONSerialization.data(withJSONObject: report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+  }
+
+  /** What the app's own host asks of the platform (0391), answered on the main thread: the host's side alone. */
+  static func hostCall(_ service: String, _ method: String, _ args: [Any], reply: @escaping (Any?, String?) -> Void) {
+    switch (service, method) {
+    case ("notify", "show"):
+      DispatchQueue.main.async {
+        SystemNotifications.shared.show(args.first as? [String: Any] ?? [:]) { reply($0, nil) }
+      }
+    case ("notify", "allow"):
+      DispatchQueue.main.async { SystemNotifications.shared.allow { reply($0, nil) } }
+    case ("device", "facts"):
+      DispatchQueue.main.async { reply(DeviceWatch.shared.facts, nil) }
+    default:
+      DispatchQueue.main.async { reply(nil, "The app gives its host no \(service).\(method).") }
+    }
+  }
 
   /** The page's side: `window.kuraaPlatform`, before the page's own scripts, in its own frame only. */
   static var script: WKUserScript {
@@ -59,11 +83,13 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
   /** The page it tells (0389: the device's facts as they change), once shown. */
   weak var view: WKWebView?
   private var watching: DeviceWatch.Token?
+  private var opening: SystemNotifications.Token?
 
   init(page: URL) {
     self.page = page
     super.init()
     watching = DeviceWatch.shared.onChange { [weak self] facts in self?.tell("device", "change", facts) }
+    opening = SystemNotifications.shared.onOpen { [weak self] open in self?.tell("notify", "open", open) }
   }
 
   /** Tell the page something, as its `on` hears it. */
@@ -105,6 +131,10 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     case ("haptics", "notice"):
       Haptics.notice(args.first as? String ?? "")
       replyHandler(NSNull(), nil)
+    case ("notify", "show"):
+      SystemNotifications.shared.show(args.first as? [String: Any] ?? [:]) { replyHandler($0, nil) }
+    case ("notify", "allow"):
+      SystemNotifications.shared.allow { replyHandler($0, nil) }
     case ("spelling", "suggest"):
       replyHandler(Spelling.suggest(args.first as? String ?? "") ?? NSNull(), nil)
     case ("spelling", "learn"):
@@ -229,6 +259,98 @@ final class DeviceWatch {
     guard now != told else { return }
     told = now
     for fn in listeners.values { fn(now) }
+  }
+}
+
+/**
+ * The system's notifications (0391: `notify`), local ones (UNUserNotificationCenter, no server): the person asked the
+ * first time one would be shown; none while Kuraa is in front (the system shows none for the app in front unless asked,
+ * and this never asks), so `show` says false then. What a click opens goes with the notification (its userInfo): told
+ * to the page as it listens (`notify`'s `open`), or kept for the page to come, when the click started the app. Its
+ * delegate is set as the app starts (KuraaApp), as the system tells a click only to a delegate set by then.
+ */
+final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = SystemNotifications()
+
+  /** Told no more once let go. */
+  final class Token {
+    let id = UUID()
+    private let drop: (UUID) -> Void
+    init(_ drop: @escaping (UUID) -> Void) { self.drop = drop }
+    deinit { drop(id) }
+  }
+
+  /** The key in a notification's userInfo for what it opens. */
+  private static let openKey = "kuraaOpen"
+
+  private var listeners: [UUID: ([String: String]) -> Void] = [:]
+  /** A click told before any page listened (it started the app): told to the first that does. */
+  private var unheard: [String: String]?
+
+  /** Set as the centre's delegate: as the app starts. */
+  func listen() {
+    UNUserNotificationCenter.current().delegate = self
+  }
+
+  /** What a click opens, as the contract says it: `{ workspace, path? }`, or nil. */
+  static func opened(_ said: Any?) -> [String: String]? {
+    guard let o = said as? [String: Any], let workspace = o["workspace"] as? String, !workspace.isEmpty else { return nil }
+    var out = ["workspace": workspace]
+    if let path = o["path"] as? String, !path.isEmpty { out["path"] = path }
+    return out
+  }
+
+  /** Whether the person allows them, asked the first time (a prompt only while the app is in front). */
+  func allow(done: @escaping (Bool) -> Void) {
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+      DispatchQueue.main.async { done(granted) }
+    }
+  }
+
+  /** Shown, once allowed and while Kuraa is not in front: whether it was, on the main thread. */
+  func show(_ n: [String: Any], done: @escaping (Bool) -> Void) {
+    let reply = { (shown: Bool) in DispatchQueue.main.async { done(shown) } }
+    guard let title = n["title"] as? String, !title.isEmpty else { return reply(false) }
+    guard UIApplication.shared.applicationState != .active else { return reply(false) }
+    let center = UNUserNotificationCenter.current()
+    center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+      guard granted else { return reply(false) }
+      let content = UNMutableNotificationContent()
+      content.title = String(title.prefix(200))
+      if let body = n["body"] as? String { content.body = String(body.prefix(1000)) }
+      let tag = n["tag"] as? String
+      if let tag { content.threadIdentifier = tag }
+      if let open = Self.opened(n["open"]) { content.userInfo = [Self.openKey: open] }
+      // A tag's takes the last one's place; any other is its own.
+      let id = tag.map { "kuraa-tag:\($0)" } ?? "kuraa:\(UUID().uuidString)"
+      center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in reply(error == nil) }
+    }
+  }
+
+  /** Be told of each click (on the main thread), while the token is kept; one that started the app, at once. */
+  func onOpen(_ fn: @escaping ([String: String]) -> Void) -> Token {
+    let token = Token { [weak self] id in DispatchQueue.main.async { self?.listeners[id] = nil } }
+    listeners[token.id] = fn
+    if let open = unheard {
+      unheard = nil
+      DispatchQueue.main.async { fn(open) }
+    }
+    return token
+  }
+
+  /** In front: shown nowhere (the person is looking at Kuraa). */
+  func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+    done([])
+  }
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
+    let open = Self.opened(response.notification.request.content.userInfo[Self.openKey])
+    DispatchQueue.main.async { [self] in
+      if let open {
+        if listeners.isEmpty { unheard = open } else { for fn in listeners.values { fn(open) } }
+      }
+      done()
+    }
   }
 }
 

@@ -48,6 +48,8 @@ objc2-app-kit = { version = "0.3", features = ["NSSpellChecker", "NSHapticFeedba
 # The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 block2 = "0.6"
+# The system's notifications (src/notifications.rs, decision 0391).
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "UNUserNotificationCenter", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger"] }
 
 # The code tests pack archives as code-package.mjs does.
 [dev-dependencies]

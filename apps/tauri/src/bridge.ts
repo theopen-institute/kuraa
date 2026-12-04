@@ -142,6 +142,12 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   device: {
     facts: () => invoke('device_facts'),
   },
+  // The system's notifications (0391), for the app's own pages alone (below): whether one was shown; a click is told
+  // (the shell's `notify` `open`), the window shown first.
+  notify: {
+    show: (notification) => invoke<boolean>('notify_show', { notification }),
+    allow: () => invoke<boolean>('notify_allow'),
+  },
   // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
@@ -204,9 +210,11 @@ if (isAppPage || config) {
 
 // What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
 // device's, in every page the window shows (a joined host's too), but a folder by its path, which is for the host on
-// this computer: only its own pages (the shell's `choose_folder` answers no other).
+// this computer, and the system's notifications, which speak for its workspaces: only its own pages (the shell's
+// `choose_folder` and `notify_show` answer no other).
 const ownPage = isAppPage || config?.managesHost === true;
-const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || service !== 'pick'));
+const OWN_ONLY = new Set(['pick', 'notify']);
+const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || !OWN_ONLY.has(service)));
 const platformOn: NonNullable<PlatformBridge['on']> = (service, event, fn) => {
   const key = `${service}:${event}`;
   const set = platformListeners.get(key) ?? new Set();

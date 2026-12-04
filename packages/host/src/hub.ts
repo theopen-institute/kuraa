@@ -51,6 +51,7 @@ import { isPairCode } from './words.js';
 import { body, checked, opaque } from './input.js';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
+import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -92,6 +93,11 @@ export interface HubOptions {
    * its person's choices in, and gives it to every workspace's host. Default: one of its own, told nothing.
    */
   budget?: DeviceBudget;
+  /**
+   * What the device's own app offers its host of the platform (0391: the platform for the host, `appPlatform`): the
+   * system's notifications, shown while no page is in front. Default: nothing (a server, a run without an app).
+   */
+  platform?: Platform;
   /**
    * A hub of this one folder (--dir): the only workspace, nothing added or
    * removed from the app, and no list kept. `init` makes it a git repository if it is not.
@@ -373,6 +379,7 @@ export class Hub {
     // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
     this.budget = o.budget ?? new DeviceBudget();
+    this.platform = o.platform ?? NO_PLATFORM;
     this.budget.setChoices(this.saveChoices());
     // Said in the log as it changes: what the host does on its own is paced by it.
     this.budget.onBudget((b) => {
@@ -383,6 +390,9 @@ export class Hub {
 
   /** What the device saves (0389): the app's facts and this device's choices, given to every workspace's host. */
   readonly budget: DeviceBudget;
+
+  /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
+  readonly platform: Platform;
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
   get root(): string {

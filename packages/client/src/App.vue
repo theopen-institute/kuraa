@@ -483,7 +483,7 @@ function leaveWorkspace() {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, removeWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, renameWorkspace } = useWorkspaceActions({
   hubApi,
   api,
   hub,
@@ -1307,7 +1307,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :api="api"
       :hub="hubApi"
       @cancel="editingSettings = false"
-      @save="(s, device) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); }"
+      @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />

@@ -5,7 +5,8 @@
 // it exists, so each annotation's key is made from the mark it is made from: written twice, from anywhere, it is made
 // once. 0251's spike tried each of these against Zotero itself.
 import { createHash } from 'node:crypto';
-import type { PdfAnnotation, PdfAnnotationWrite } from '@kuraa/run-kit';
+import type { PdfAnnotation } from '@kuraa/run-kit';
+import type { DrawnMark } from './pdf-marks.js';
 
 /** The characters Zotero makes keys of: no 0, 1 or O. */
 const KEY_CHARS = '23456789ABCDEFGHIJKLMNPQRSTUVWXYZ';
@@ -48,14 +49,14 @@ export function nearestColour(hex: string): string {
 const pad = (n: number, width: number) => String(Math.max(0, Math.floor(n))).padStart(width, '0');
 
 /** Its place in the page's order, as Zotero writes it: page (5) | offset (6) | top (5). */
-export const sortIndex = (a: PdfAnnotationWrite) => `${pad(a.page, 5)}|${pad(a.order.offset, 6)}|${pad(a.order.top, 5)}`;
+export const sortIndex = (a: DrawnMark) => `${pad(a.page, 5)}|${pad(a.order.offset, 6)}|${pad(a.order.top, 5)}`;
 
 /**
  * What of an annotation Kuraa writes (on making it, and each time its mark changes): its kind, place, order, page
  * label, text, and its colour where given (a highlight's the nearest of Zotero's eight; ink's as drawn). Never its
  * comment or tags, which are Zotero's.
  */
-export function written(a: PdfAnnotationWrite): Record<string, unknown> {
+export function written(a: DrawnMark): Record<string, unknown> {
   const position = a.kind === 'highlight'
     ? { pageIndex: a.page, rects: a.rects ?? [] }
     : { pageIndex: a.page, width: a.width ?? 1, paths: a.paths ?? [] };
@@ -70,7 +71,7 @@ export function written(a: PdfAnnotationWrite): Record<string, unknown> {
 }
 
 /** A new annotation on an attachment, made from a mark: its key, version 0, its parent, an empty comment and no tags. */
-export function made(file: string, a: PdfAnnotationWrite): Record<string, unknown> {
+export function made(file: string, a: DrawnMark): Record<string, unknown> {
   return { key: keyFor(a.from), version: 0, itemType: 'annotation', parentItem: file, annotationComment: '', tags: [], annotationColor: nearestColour(a.colour ?? ''), ...written(a) };
 }
 

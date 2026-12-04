@@ -12,5 +12,8 @@
     "@kuraa/run-kit": "workspace:*",
     "linkedom": "^0.18.15",
     "prosemirror-model": "^1.25.13"
+  },
+  "devDependencies": {
+    "@kuraa/format-pdf": "workspace:*"
   }
 }

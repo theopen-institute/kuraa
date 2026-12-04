@@ -41,6 +41,12 @@ export interface ClientFeature {
   /** Panels beside the document, its own or the workspace's. */
   panels?: FeaturePanel[];
   /**
+   * What it draws on the line under the open document's title (0375: a set's fields, changed there), where the
+   * document's format draws a title. The line is the core's: one for the page, its features' parts side by side in
+   * the order components are listed, hidden while none draws anything. @since 4.7
+   */
+  underTitle?: UnderTitle[];
+  /**
    * What it does, by name (0091): each command's label and keys said once, for
    * its menus (an item `{ command: id }`), the keys the core binds, and the
    * shortcuts sheet. Each panel is a command too, made by the core
@@ -745,6 +751,34 @@ export interface DocumentHeader {
   get(key: string): unknown;
   /** Set fields (undefined or null takes one away), as one edit; the rest of the header, its comments among it, as it is. */
   set(fields: { [key: string]: unknown }): void;
+}
+
+/**
+ * A part of the line under the open document's title (0375), drawn for each document opened (and drawn again when
+ * the feature goes in or out of use). Drawing nothing (an element left empty) takes no room: the line is hidden while
+ * all its parts are empty. It is not part of the document: not in its source, its rendering or a book of it.
+ * @since 4.7
+ */
+export interface UnderTitle {
+  id: string;
+  /** Whether it is drawn for this document; absent, for every one. Asked as the document is opened. */
+  shows?(path: string): boolean;
+  /** Draw it into `element`; returns how to take it down. */
+  mount(element: HTMLElement, ctx: UnderTitleContext): () => void;
+}
+
+/** What a part of the line under the title (0375) is given: the document it is drawn for, and its header. */
+export interface UnderTitleContext extends FeatureClientContext {
+  /** The document it is drawn for. */
+  path(): string;
+  /** Its live view, while it is ready. */
+  view(): EditorView | null;
+  /** Its header, as panels have it (0094), while it is ready; changing it is an edit everyone sees, undone as any. */
+  header(): DocumentHeader | null;
+  /** Whether the person may not change it here (what they set is not kept): show, do not offer to change. */
+  readOnly(): boolean;
+  /** Be told when it is edited, or whether it may be changed changes. Returns how to stop. */
+  onDocument(fn: () => void): () => void;
 }
 
 /** A view of a folder in the main area (0096). */

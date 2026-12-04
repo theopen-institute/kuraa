@@ -1,11 +1,13 @@
 // Document sets' client half (0142): a set's folder marked in the file tree and
 // shown, when clicked, as a list (a folder view offered only for sets, and
 // first for them); a folder made a set, or an ordinary folder again, from its
-// menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156).
+// menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156);
+// the columns a set puts under each document's title, there (0375).
 import { createApp } from 'vue';
 import { contribute, defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
 import { SECTIONS } from '@kuraa/inspector/contract';
 import SetSection from './SetSection.vue';
+import SetUnderTitle from './SetUnderTitle.vue';
 import SetView from './SetView.vue';
 import { SET_FILE } from './set.js';
 import { forget, load, sets, setKnown } from './store.js';
@@ -53,6 +55,16 @@ export const setsClient = defineClientFeature({
       return () => app.unmount();
     },
   })],
+  // Under a document's title (0375): the columns the set puts there, edited there.
+  underTitle: [{
+    id: 'fields',
+    shows: inSet,
+    mount(element, ctx) {
+      const app = createApp(SetUnderTitle, { ctx, folder: folderOf(ctx.path()) });
+      app.mount(element);
+      return () => app.unmount();
+    },
+  }],
   activate(ctx) {
     active = ctx;
     forget();

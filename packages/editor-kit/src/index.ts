@@ -89,6 +89,13 @@ export interface EditorContext {
    * Absent: as it would be by default, on. @since 2.3 (the format contract)
    */
   typing?(): { smartPunctuation: boolean };
+  /**
+   * The core's line under the title (0375: features' parts, a set's fields), where the editor draws the document's
+   * title: put right below it, in whatever draws the title (moved there again when that is drawn anew), and left as
+   * it is, its events not the editor's. Absent where there is none (a past version, a document inside another).
+   * @since 3.1 (the format contract)
+   */
+  underTitle?: HTMLElement;
 }
 
 /**
@@ -525,9 +532,9 @@ export const FORMAT_API_VERSION = 3;
  * The format contract's minor version (FORMAT_API_VERSION is its major). 3.0 (0331): what 2.4 had, but the drawing
  * checker. Before it, 2.1: a shown type's `glyphs` (0251); 2.2: a view's places' `speech()` and `onPoint` (0254); 2.3:
  * what a format says of itself (0298: `defaultNew`, …), and `FormatCommands.editLink` (0316); 2.4: the formatting
- * bar's buttons (0315: `bar`).
+ * bar's buttons (0315: `bar`). 3.1: the core's line under the title, `EditorContext.underTitle` (0375).
  */
-export const FORMAT_API_MINOR = 0;
+export const FORMAT_API_MINOR = 1;
 
 /** A format, as a component gives it. */
 export interface Format {

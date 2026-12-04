@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { readChecked, send } from './http.js';
 import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
-import { bookName, FORMAT_ID, type RenderFormat } from './renders.js';
+import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';
 import { STANDARD_FORMATS } from '@kuraa/run-kit';
 import { MAX_DRAWING } from '@kuraa/drawing-check';
 import type { Json } from '@kuraa/feature-kit';
@@ -15,14 +15,6 @@ import { create as contentDisposition } from 'content-disposition';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
-/** A document's comments put into its Word render (0216), as the annotations feature gives them: bounded, as any request is. */
-const Comments = z.array(z.object({
-  quote: z.object({ exact: z.string().min(1).max(20_000), prefix: z.string().max(200).optional(), suffix: z.string().max(200).optional() }).nullable(),
-  by: z.string().max(200),
-  text: z.string().max(20_000),
-  highlightOnly: z.boolean().optional(),
-  replies: z.array(z.object({ by: z.string().max(200), text: z.string().max(20_000) })).max(500),
-})).max(2_000).optional();
 
 
 /** A document's path, or a folder's to compile it (0093): ending in `/`, the top level `/`. */

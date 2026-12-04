@@ -26,6 +26,7 @@
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
 //                                      in minutes (0: none); [--podman <path>] the Podman to use
+//   [--render-for members]             render for the members' devices what needs no code run (0368)
 //   [--auto-update]                    a release, installed, updates itself (0052), to each release as
 //                                      it comes out, whatever protocol it speaks (0284; --auto-update-all
 //                                      is the same now)
@@ -239,6 +240,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     version: o.released?.build.version ?? null,
     updates: !(o.autoUpdate || values['auto-update'] || values['auto-update-all']) || !o.released ? 'off' : 'on',
     ...(web ? { web } : {}),
+    // Rendering for the members' devices, without code (0368, step 4).
+    ...(values['render-for'] === undefined ? {} : { renderFor: values['render-for'] === 'members' ? 'members' as const : fail(`--render-for takes members, not "${values['render-for']}"`) }),
     // Running code for the members' devices (0368): --engine r (and --env podman), whom for with --run-for.
     ...(values.engine?.some((e) => e !== 'none') ? {
       runCode: {
@@ -333,6 +336,7 @@ function parse(argv: string[]) {
       env: { type: 'string' },
       'run-for': { type: 'string' },
       'max-run': { type: 'string' },
+      'render-for': { type: 'string' },
       podman: { type: 'string' },
     },
   });

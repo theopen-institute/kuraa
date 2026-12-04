@@ -128,6 +128,12 @@ const GIT = 'kuraa/git/1';
  * none of them), or to another of this computer's workspaces.
  */
 const TUNNEL = 'kuraa/tunnel/1';
+/**
+ * Work whose result is a file (0368: a render made for another device): the asker's request first, as JSON; then
+ * the doer's answer, its progress and its result, then the file's bytes (work.ts). A stream, as a render may be far
+ * larger than a message.
+ */
+const WORK = 'kuraa/work/1';
 const ROOMS = 'kuraa/rooms/1';
 /**
  * Components' device data as it happens (deviceData.ts, 0319: run outputs, 0062). Sent on only once the other
@@ -379,6 +385,7 @@ export class PeerLink {
   private readonly listeners = new Set<(m: ControlMessage) => void>();
   private gitHandler: ((service: string, protocol: string, stream: Duplex) => void) | null = null;
   private tunnelHandler: ((ask: TunnelAsk, stream: Duplex) => void) | null = null;
+  private workHandler: ((ask: Record<string, unknown>, stream: Duplex) => void) | null = null;
   closed = false;
   /** Set once the other end's hello has been accepted. */
   accepted = false;
@@ -451,6 +458,9 @@ export class PeerLink {
     this.mux.pair({ protocol: GIT }, (id) => this.acceptGit(id));
     this.mux.pair({ protocol: TUNNEL }, (id) => {
       if (id && this.accepted && this.streams < MAX_STREAMS) this.byteChannel(TUNNEL, id, null, true);
+    });
+    this.mux.pair({ protocol: WORK }, (id) => {
+      if (id && this.accepted && this.streams < MAX_STREAMS) this.byteChannel(WORK, id, null, true);
     });
     conn.on('error', () => this.close());
     conn.on('close', () => this.close());
@@ -583,6 +593,16 @@ export class PeerLink {
     return this.byteChannel(TUNNEL, randomBytes(16), ask);
   }
 
+  /** Answer work the other end asks for over a stream (node.ts, work.ts: 0368). */
+  onWork(fn: (ask: Record<string, unknown>, stream: Duplex) => void): void {
+    this.workHandler = fn;
+  }
+
+  /** A stream asking the other end for work whose result is a file (0368): `ask` first, its answer then read from it. */
+  openWork(ask: Record<string, unknown>): Duplex {
+    return this.byteChannel(WORK, randomBytes(16), ask);
+  }
+
   /**
    * A stream over its own channel (git, a tunnel); the opening side sends what it asks for
    * first. Each end tells the other how much it has taken (ack), and a writer
@@ -675,6 +695,9 @@ export class PeerLink {
           // The protocol the other end asks for, as git says it (`version=2`, and the like): passed to nothing else.
           const protocol = typeof r.protocol === 'string' && /^[a-z0-9=:._-]{0,100}$/i.test(r.protocol) ? r.protocol : '';
           if (this.gitHandler && typeof r.service === 'string') this.gitHandler(r.service, protocol, stream);
+          else stream.destroy();
+        } else if (protocol === WORK) {
+          if (this.workHandler && m && typeof m === 'object' && !Array.isArray(m)) this.workHandler(m as Record<string, unknown>, stream);
           else stream.destroy();
         } else {
           const r = m as { to?: unknown; from?: unknown };

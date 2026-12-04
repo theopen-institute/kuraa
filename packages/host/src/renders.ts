@@ -23,6 +23,7 @@
 // it loads). One that needs a tool this computer does not have says so, with
 // what to offer people (`needs`).
 import { constants } from 'node:fs';
+import { z } from 'zod';
 import { copyFile, lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { hashing } from './crypto.js';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -171,6 +172,15 @@ export interface CompiledBook {
   anchors?: { [path: string]: string };
 }
 
+/** A document's comments put into its Word render (0216), as the annotations feature gives them: bounded, as any request is. */
+export const Comments = z.array(z.object({
+  quote: z.object({ exact: z.string().min(1).max(20_000), prefix: z.string().max(200).optional(), suffix: z.string().max(200).optional() }).nullable(),
+  by: z.string().max(200),
+  text: z.string().max(20_000),
+  highlightOnly: z.boolean().optional(),
+  replies: z.array(z.object({ by: z.string().max(200), text: z.string().max(20_000) })).max(500),
+})).max(2_000).optional();
+
 /** What renders a path: a folder (ending in `/`: 0093) is compiled to Markdown, and rendered as that. */
 const asRendered = (path: string): string => (path.endsWith('/') ? `${path === '/' ? '' : path}book.md` : path);
 
@@ -178,12 +188,32 @@ const asRendered = (path: string): string => (path.endsWith('/') ? `${path === '
 export const bookName = (path: string): string => (path === '/' ? 'book' : path.replace(/\/$/, '').split('/').pop() || 'book');
 
 /** How a render is made: by a renderer with no environment (0107), by an engine where code runs, or why not. */
-type RenderRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> } | { why: string };
+type RenderRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> } | { remote: true } | { why: string };
 
 /** What one render was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216). */
 interface Asked {
   compile?: Json;
   comments?: readonly SentComment[];
+  /** Rendered for another device (0368, step 4): by this device's own renderers only, with code only where it may. */
+  served?: Served;
+}
+
+/** A render made for another device (0368, step 4): whether it may run code for that device. */
+export interface Served {
+  mayRunCode: boolean;
+}
+
+/**
+ * Renders sent to another device of the workspace where this one cannot make them (0368, step 4): the host's, through
+ * its peers.
+ */
+export interface RemoteRenders {
+  /** Whether a device online now would render a document of this path's kind to `format` for this one. */
+  can(path: string, format: RenderFormat): Promise<boolean>;
+  /** The formats the devices online now would render a document of this path's kind to, for this one. */
+  formats(path: string): Promise<RenderFormat[]>;
+  /** Render it there, as it is now committed here: what was made, and on which device; or why not. */
+  render(path: string, format: RenderFormat, comments: readonly SentComment[], progress: (m: string) => void, signal: AbortSignal): Promise<{ device: string; ok: boolean; message: string; log: string; output: Buffer | null } | { why: string | null }>;
 }
 
 export class Renders {
@@ -216,6 +246,8 @@ export class Renders {
     webAssembly?: WebAssemblyJobs;
     /** Which other device could render a file of this extension (`.md`) to `format`, where this one cannot, in words (0368); null: none. */
     elsewhere?: (extension: string, format: RenderFormat) => Promise<string | null>;
+    /** Renders sent to another device that would make them for this one, where this one cannot (0368, step 4). */
+    remote?: RemoteRenders;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
@@ -292,9 +324,15 @@ export class Renders {
    * unless it would rather an engine did (`prefersEngine`, asked once the input
    * is there) and one can; else by an engine, where code runs; else why not.
    */
-  private async route(path: string, format: RenderFormat, input?: string): Promise<RenderRoute> {
+  private async route(path: string, format: RenderFormat, input?: string, served?: Served): Promise<RenderRoute> {
     const here = await this.routeHere(path, format, input);
-    if (!('why' in here) || !this.o.elsewhere) return here;
+    // For another device: this one's own renderers only, never sent on; with code only for those it runs code for.
+    if (served) return 'engine' in here && !served.mayRunCode ? { why: 'This device renders documents with code only for the devices it runs code for.' } : here;
+    if (!('why' in here)) return here;
+    // Not here: sent to a device online that would make it for this one (0368, step 4). Not a folder's book: its
+    // documents are joined here, from this device's copies.
+    if (this.o.remote && !path.endsWith('/') && (await this.o.remote.can(path, format).catch(() => false))) return { remote: true };
+    if (!this.o.elsewhere) return here;
     // Not here: which other device of the workspace could (0368), said after why not.
     const there = await this.o.elsewhere(extensionOf(asRendered(path)), format).catch(() => null);
     return there ? { why: `${here.why} ${there}` } : here;
@@ -328,7 +366,9 @@ export class Renders {
   async info(path: string): Promise<RenderInfo> {
     const alone = this.o.runner.standaloneFor(asRendered(path));
     const found = this.o.runner.rendererFor(asRendered(path));
-    const described = formatsOf([alone, found?.renderer]);
+    // And those a device online would make for this one (0368, step 4): Kuraa's own formats, as only those are described.
+    const remote = this.o.remote && !path.endsWith('/') ? await this.o.remote.formats(path).catch(() => []) : [];
+    const described = formatsOf([alone, found?.renderer, remote.length ? { formats: remote } : null]);
     const formats = described.map((f) => f.id);
     const renders: RenderState[] = [];
     for (const format of formats) {
@@ -381,7 +421,7 @@ export class Renders {
    * Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has
    * finished. A document's Word render may put in its comments, as Word's (0216).
    */
-  async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[]): Promise<{ state: RenderState; done: Promise<RenderState> }> {
+  async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[], served?: Served): Promise<{ state: RenderState; done: Promise<RenderState> }> {
     const by = person?.name ?? null;
     const key = `${path}\0${format}`;
     const under = this.current.get(key);
@@ -400,10 +440,10 @@ export class Renders {
       if (this.current.get(key) === entry) this.current.delete(key);
     };
     // What it was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216): this render's own.
-    const asked: Asked = path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {};
+    const asked: Asked = { ...(path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {}), ...(served ? { served } : {}) };
     let route: RenderRoute;
     try {
-      route = await this.route(path, format);
+      route = await this.route(path, format, undefined, served);
       state.output = (await this.saved(path, format))?.output ?? null;
     } catch (e) {
       over();
@@ -505,19 +545,32 @@ export class Renders {
     try {
       let result: RenderResult;
       const input = await prepare();
-      const route = await this.route(path, format, input);
+      const route = await this.route(path, format, input, asked.served);
       const renderer = 'alone' in route ? route.alone : 'engine' in route ? route.engine.renderer : null;
-      const takes = !!comments?.length && !!renderer?.takesComments?.includes(format);
+      // Sent elsewhere, the comments go with it: what renders it there puts them in, or says it did not.
+      const takes = !!comments?.length && (!!renderer?.takesComments?.includes(format) || 'remote' in route);
+      /** What another device made (0368, step 4): its bytes, kept here as if made here. */
+      let made: Buffer | null = null;
       const resources = joined ? { resources: joined.resources } : {};
       const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!] } : {}) };
-      if (!('why' in route)) {
+      if (!('why' in route) && !('remote' in route)) {
         // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
         // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
         release = await ('alone' in route ? this.alone : this.engines).take(this.closing.signal, () => progress('Waiting for another render…'));
         state.progress = null;
       }
       if ('why' in route) result = { ok: false, message: route.why, log: '' };
-      else if ('alone' in route) {
+      else if ('remote' in route) {
+        // Made on another device (0368, step 4), from what this one committed (flushed above).
+        const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal);
+        if ('why' in got) {
+          const who = await this.o.elsewhere?.(extensionOf(asRendered(path)), format).catch(() => null);
+          result = { ok: false, message: [got.why ?? 'No other device would render it now.', who].filter(Boolean).join(' '), log: '' };
+        } else {
+          made = got.output;
+          result = { ok: got.ok && !!made, message: `${got.message} Rendered on ${got.device}.`.trim(), log: got.log };
+        }
+      } else if ('alone' in route) {
         // Rendered with no environment (0107): given what it reads, as the host lets it have it.
         const r = route.alone;
         result = await this.backstop(0, (signal) => r.render({
@@ -561,10 +614,10 @@ export class Renders {
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;
       const put = takes ? result.comments : undefined;
       // Asked for, but what rendered it puts comments into no format: said, not left to be found missing.
-      const without = result.ok && comments?.length && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.' : '';
+      const without = result.ok && comments?.length && !takes && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.' : '';
       state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
-      if (result.ok && result.output) {
-        const bytes = await readOutput(scratch, result.output);
+      if (result.ok && (made || result.output)) {
+        const bytes = made ?? (await readOutput(scratch, result.output!));
         if (!bytes) {
           state.state = 'failed';
           state.message = 'The render finished, but what it made could not be read.';

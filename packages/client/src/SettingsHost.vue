@@ -135,6 +135,15 @@ defineExpose({ picking });
               </select>
               <span v-if="flagged('runFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runFor!) }}</span>
             </div>
+            <div class="pref-run-for">
+              <label for="pref-render-for" class="pref-note">{{ S.preferences.renderFor }}</label><HelpTip :text="S.preferences.renderForHint" :about="S.preferences.renderFor" />
+              <select id="pref-render-for" v-model="f.renderFor" :disabled="flagged('renderFor')" data-testid="pref-render-for">
+                <option value="nobody">{{ S.preferences.runForNobody }}</option>
+                <option value="own">{{ S.preferences.runForOwn }}</option>
+                <option value="members">{{ S.preferences.runForMembers }}</option>
+              </select>
+              <span v-if="flagged('renderFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderFor!) }}</span>
+            </div>
             <details data-testid="pref-run-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
               <div>

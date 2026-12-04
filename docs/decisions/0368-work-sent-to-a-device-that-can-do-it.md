@@ -9,7 +9,7 @@
 > [0263](0263-devices-sync-with-a-phone.md) and [0322](0322-a-chunks-run-controls-the-code-components.md). Beside
 > the first mobile thread's record (what the platform offers a device's own page, not yet merged).
 
-**Status: accepted; steps 1–3 built.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
+**Status: accepted; steps 1–4 built.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
 this. It looks good."* So: work by name (C); servers, and a person's own computers for that person's other devices,
 each as its operator turns it on; renders without code on for one's own devices by default; offers said and shown
 first.
@@ -350,3 +350,33 @@ offers first.
 - Tests: `work.test.ts` (asked, refused for whom and why, bounded, answered only by the device asked, stopped),
   `offers.test.ts` (`chunkHolding`), the client's `runs.test.ts` (controls, *Run on…*, stopping), and `peers.test.ts`
   (Bo's device, which runs no code, runs a chunk on Ada's, which refuses code the document lacks).
+
+## Step 4, as built (renders elsewhere)
+
+- **A stream for work whose result is a file:** a third kind of byte stream on the link (`kuraa/work/1`), with the same
+  flow control as git's and the tunnels'. It is opened only between devices of the workspace that have been let in.
+  The asker sends its request first. The doer answers in lines of JSON: its progress, *refused* with why, or *done*
+  with its message, log and the file's size. The file's bytes follow (`work.ts`, `answerReader`). A render may be
+  up to 256 MiB, as one made here may be.
+- **What is asked:** a document (never a folder's book, whose documents are joined from the asker's own copies), a
+  format, the comments for a format that takes them, and a SHA-256 of the document as the asker has it committed.
+  The doer renders only once its own copy has that content, waiting up to twenty seconds for it to sync. Otherwise
+  it refuses, and the next device is asked.
+- **For whom:** a render that runs no code is for the devices the operator renders for (`renderFor`). That is its
+  own person's other devices by default, as decided, and it can be set to everyone or no one in Settings › Host or
+  with `--render-for`. A server renders for its members only with `--render-for members`. A render that runs code
+  (R Markdown, LaTeX where code runs) is for the devices the operator runs code for (`runFor`), and is refused for
+  the others, saying so. The doer renders with its own renderers only (`Renders.render`'s `served`), and never sends
+  the work on.
+- **The asker:** where it cannot render a document to a format, and a device online would render it for it
+  (`Peers.renderingFor`), the render takes a third route, `remote`, beside *alone* and *engine*. Everything else
+  about a render is unchanged. The document is flushed and committed first. The progress shows *"Rendering on Mac
+  mini…"*, then the doer's own progress. The file is kept in the asker's `.git/kuraa/renders/` as if made here, its
+  message ending *"Rendered on Mac mini."* The formats offered for a document include those a device online would
+  make for this one (Kuraa's own formats only, as only those are described), so a device with no renderers at all
+  offers them. Where none is online, the failure says who could, as step 1 has it.
+- **Not yet (step 5):** the doer keeping a finished render for an asker that went away, and waiting for a device
+  that is offline. A render stopped at the asker closes the stream, but the doer finishes it for its own store.
+- Tests: `work.test.ts` (the request read bounded, the answer read in any pieces, refused or lost, plain renders for
+  its own person and code only where it runs code), and `peers.test.ts` (Bo's device, which renders nothing, gets
+  Ada's formats and a render from it, kept as its own).

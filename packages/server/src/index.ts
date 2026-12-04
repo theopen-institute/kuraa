@@ -80,6 +80,8 @@ export interface ServerOptions {
    * None: no code runs here, as before.
    */
   runCode?: { engines: string[]; environment?: string; for?: 'own' | 'members'; maxRunMinutes?: number; podman?: string };
+  /** Renders made for the members' devices that run no code (0368, step 4): none unless `members`, as a server has no person. */
+  renderFor?: 'members';
 }
 
 /** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
@@ -218,6 +220,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       run: {
         engines: o.runCode?.engines ?? [],
         components: standardRunComponents.map((c) => ({ ...c, syncs: [] })),
+        renderFor: o.renderFor ?? 'nobody',
         // Code run for the members' devices where its operator turned it on (0368): sandboxed only (a server never takes
         // --allow-unsandboxed), for the members (a server has no person, so "its own" devices are none).
         ...(o.runCode ? {

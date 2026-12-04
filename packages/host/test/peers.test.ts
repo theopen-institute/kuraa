@@ -582,6 +582,28 @@ describe('run outputs between devices (0058)', () => {
     expect((await runsOn(b)).some((r) => r.id === id)).toBe(false);
   });
 
+  it('render a document on a device that renders for the members, from one that renders nothing, kept there as its own (0368)', async () => {
+    const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
+    const { a, b } = await pair({ run: { engines: ['paper'], environment: 'fake', components: [PAPER, ENVS], runFor: 'members' } }, { run: { engines: [], components: [] } });
+    const adaKey = (await a.host.peers!.status()).device.key;
+    await until(async () => (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to render heard');
+    // Bo's device renders nothing itself: the formats Ada's would make for it are offered.
+    const info = (await (await api(b, '/api/renders?path=notes.md')).json()) as { formats: string[]; unavailable: string | null };
+    expect(info.formats).toEqual(expect.arrayContaining(['html', 'docx']));
+    expect(info.unavailable).toBeNull();
+    const asked = await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO }) });
+    expect(asked.status).toBe(202);
+    type State = { state: string; message: string; output: { size: number } | null };
+    const state = async () => ((await (await api(b, '/api/renders?path=notes.md')).json()) as { renders: (State & { format: string })[] }).renders.find((r) => r.format === 'html');
+    await until(async () => (await state())?.state !== 'rendering', 20_000, 'the render done');
+    const done = (await state())!;
+    expect(done).toMatchObject({ state: 'done', message: expect.stringContaining('Rendered on') });
+    // Kept on Bo's device as if made there.
+    const file = await api(b, '/api/renders/file?path=notes.md&format=html');
+    expect(file.status).toBe(200);
+    expect(await file.text()).toContain('The tide was out.');
+  });
+
   it('run a chunk on a device that runs code for the members, from one that runs none, only as the document has it (0368)', async () => {
     const { a, b, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING }, { features: SHARING });
     const adaKey = (await a.host.peers!.status()).device.key;

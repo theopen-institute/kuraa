@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
 import type { OfferedFor } from '../src/peers/offers.js';
-import { readWorkRun, Work, type Asker, type WorkAnswer, type WorkContext, type WorkRun } from '../src/peers/work.js';
+import { answerReader, readRenderAsk, readWorkRun, Work, type Asker, type RenderAnswer, type WorkAnswer, type WorkContext, type WorkRun } from '../src/peers/work.js';
 
 const ADA = 'a'.repeat(64);
 const BO = 'b'.repeat(64);
@@ -20,6 +20,7 @@ function pairOf(doer: Partial<WorkContext> & { forWhom?: OfferedFor; askerPerson
   const base = (): WorkContext => ({
     runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true,
     run: async () => ({ ok: false, why: 'no' }), stop: () => undefined, log: () => undefined,
+    renderFor: () => 'nobody', render: async () => ({ refused: 'no' }),
   });
   const asking = new Work(base());
   const doing = new Work({
@@ -94,7 +95,7 @@ describe('a run asked of another device', () => {
 
   it('is answered as not done where the device goes, or does not answer in time', async () => {
     const silent = { key: BO, send: () => undefined } as unknown as PeerLink;
-    const asking = new Work({ runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, run: async () => ({ ok: true, record: {} }), stop: () => undefined, log: () => undefined });
+    const asking = new Work({ runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, run: async () => ({ ok: true, record: {} }), stop: () => undefined, log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }) });
     const gone = asking.ask(silent, RUN);
     asking.gone(BO);
     expect(await gone).toEqual({ ok: false, why: 'The other device went offline.' });
@@ -125,5 +126,60 @@ describe('a run asked of another device', () => {
     unread.asking.stopAsked('notes.Rmd', () => unread.toDoer);
     await new Promise((r) => setTimeout(r, 0));
     expect(unread.stopped).toEqual([]);
+  });
+});
+
+describe('a render asked of another device', () => {
+  const ASK = { kind: 'render', path: 'notes.Rmd', format: 'pdf', hash: 'c'.repeat(64) };
+
+  it('is read bounded: a document (not a folder), a format, the content’s hash', () => {
+    expect(readRenderAsk(ASK)).toEqual({ path: 'notes.Rmd', format: 'pdf', hash: 'c'.repeat(64) });
+    expect(readRenderAsk({ ...ASK, comments: [{ by: 'Bo' }] })).toMatchObject({ comments: [{ by: 'Bo' }] });
+    for (const bad of [{ ...ASK, kind: 'run' }, { ...ASK, path: 'book/' }, { ...ASK, format: 'PDF!' }, { ...ASK, hash: 'abc' }, { ...ASK, comments: 'x' }]) expect(readRenderAsk(bad)).toBeNull();
+  });
+
+  it('has its answer read as it comes, in any pieces: progress, then what was made', () => {
+    const told: string[] = [];
+    let answer: RenderAnswer | null = null;
+    const r = answerReader((m) => told.push(m), (a) => (answer = a));
+    const file = Buffer.from('%PDF-1.7 made');
+    const all = Buffer.concat([Buffer.from(`${JSON.stringify({ progress: 'Building…' })}\n${JSON.stringify({ done: true, ok: true, message: 'Rendered.', log: 'ok', size: file.length })}\n`), file]);
+    for (let i = 0; i < all.length; i += 7) r.take(all.subarray(i, i + 7));
+    expect(told).toEqual(['Building…']);
+    expect(answer).toEqual({ ok: true, message: 'Rendered.', log: 'ok', output: file });
+  });
+
+  it('is refused, or lost, as the doer says or stops', () => {
+    let answer: RenderAnswer | null = null;
+    answerReader(() => undefined, (a) => (answer = a)).take(Buffer.from(`${JSON.stringify({ refused: 'Not yet synced.' })}\n`));
+    expect(answer).toEqual({ refused: 'Not yet synced.' });
+    // A file shorter than said: the stream ended first.
+    const r = answerReader(() => undefined, () => undefined);
+    r.take(Buffer.from(`${JSON.stringify({ done: true, ok: true, message: '', log: '', size: 100 })}\nshort`));
+    expect(r.ended()).toEqual({ refused: 'The other device stopped answering.' });
+    // Too large, or not JSON.
+    const big = answerReader(() => undefined, (a) => (answer = a));
+    big.take(Buffer.from(`${JSON.stringify({ done: true, ok: true, size: 1e12 })}\n`));
+    expect(answer).toEqual({ refused: 'The other device stopped answering.' });
+    answer = null;
+    answerReader(() => undefined, (a) => (answer = a)).take(Buffer.from('nonsense\n'));
+    expect(answer).toEqual({ refused: 'The other device stopped answering.' });
+  });
+
+  it('is rendered plainly for its own person’s devices by default, with code only for those it runs code for', async () => {
+    const asked: boolean[] = [];
+    const serve = async (o: { renderFor: 'nobody' | 'own' | 'members'; runFor: 'nobody' | 'own' | 'members'; person: string }) => {
+      const work = new Work({
+        runFor: () => o.runFor, renderFor: () => o.renderFor, myPerson: () => 'p-ada',
+        asker: async (key) => ({ key, person: o.person, name: 'Bo' }), mayRead: () => true,
+        run: async () => ({ ok: false, why: '' }), stop: () => undefined, log: () => undefined,
+        render: async (_a, _ask, mayRunCode) => (asked.push(mayRunCode), { ok: true, message: 'Rendered.', log: '', output: Buffer.from('x') }),
+      });
+      return (work as unknown as { serveRender: (l: PeerLink, v: object, p: () => void, s: AbortSignal) => Promise<RenderAnswer> }).serveRender({ key: ADA } as PeerLink, ASK, () => undefined, new AbortController().signal);
+    };
+    expect(await serve({ renderFor: 'own', runFor: 'nobody', person: 'p-ada' })).toMatchObject({ ok: true });
+    expect(await serve({ renderFor: 'own', runFor: 'nobody', person: 'p-bo' })).toEqual({ refused: 'This device does not render for other devices.' });
+    expect(await serve({ renderFor: 'own', runFor: 'members', person: 'p-bo' })).toMatchObject({ ok: true });
+    expect(asked).toEqual([false, true]);
   });
 });

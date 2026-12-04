@@ -80,6 +80,11 @@ export interface RunOptions {
    * anyone in the workspace. Only sandboxed, whatever it says.
    */
   runFor?: OfferedFor;
+  /**
+   * Whom this host renders documents for that need no code run (0368, step 4): its person's other devices (the
+   * default), anyone in the workspace, or nobody. A render that runs code is for those it runs code for (runFor).
+   */
+  renderFor?: OfferedFor;
   /** The most sessions at once, each a document's with an engine, and the most renders where code runs at once (default: DEFAULT_MAX_SESSIONS). */
   maxSessions?: number;
   /**
@@ -486,6 +491,12 @@ export class Runner {
   }
 
   /** The most sessions at once on this host (0136); as many renders where code runs (renders.ts). */
+  /** Whom this host renders for without running code, besides its own people (0368, step 4). */
+  get renderFor(): OfferedFor {
+    const f = this.o.options?.renderFor;
+    return f === 'nobody' || f === 'members' ? f : 'own';
+  }
+
   /** Whom this host runs code for besides its own people (0368). */
   get runFor(): OfferedFor {
     const f = this.o.options?.runFor;

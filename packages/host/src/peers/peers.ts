@@ -37,7 +37,7 @@ import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import { offersHere } from '../offers.js';
-import { Work, type WorkRun } from './work.js';
+import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import type { RunRecord } from '@kuraa/session/server';
 import type { Publications } from '@kuraa/feature-kit/client';
 
@@ -451,6 +451,7 @@ export class Peers {
     },
     room: (link, m) => this.rooms.message(link, m),
     work: (link, m) => this.work.received(link, m),
+    workStream: (link, ask, stream) => this.work.receivedStream(link, ask, stream),
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
   };
 
@@ -503,6 +504,8 @@ export class Peers {
     },
     mayRead: (key, path) => this.node.mayReadSpace(key, this.host.spaceOf(path)),
     run: (asker, run) => this.host.runFor(asker, run),
+    renderFor: () => this.host.runner?.renderFor ?? 'nobody',
+    render: (asker, ask, mayRunCode, progress, signal) => this.host.renderFor(asker, ask, mayRunCode, progress, signal),
     stop: (path) => {
       if (this.host.runner?.enabled) this.host.runner.interrupt(path);
     },
@@ -543,6 +546,46 @@ export class Peers {
     return (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own)));
   }
 
+  /**
+   * The devices that would render a file of this extension (`.rmd`) to `format` for this one (0368, step 4), in
+   * Peers.offering's order: by an offer for the members, or for their own person's devices and this is one.
+   */
+  async renderingFor(extension: string, format: string): Promise<OfferingDevice[]> {
+    const ext = extension.toLowerCase();
+    const forMe = (o: Offer, own: boolean) => o.work === 'render' && (o.for === 'members' || (o.for === 'own' && own)) && o.extensions.includes(ext) && o.formats.includes(format);
+    return (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own)));
+  }
+
+  /** The formats the devices online would render a file of this extension to for this one (0368, step 4). */
+  async renderFormatsFor(extension: string): Promise<string[]> {
+    const ext = extension.toLowerCase();
+    const forMe = (o: Offer, own: boolean) => o.work === 'render' && (o.for === 'members' || (o.for === 'own' && own)) && o.extensions.includes(ext);
+    const out = new Set<string>();
+    for (const d of await this.offering((offers) => offers.some((o) => forMe(o, true)))) {
+      if (!d.online) continue;
+      for (const o of d.offers) if (forMe(o, d.own) && o.work === 'render') for (const f of o.formats) out.add(f);
+    }
+    return [...out];
+  }
+
+  /**
+   * A render asked of another device (0368, step 4): of those online that would render it for this one, each in turn
+   * until one does not refuse. What it made (or why it could not), and which device; or why none would.
+   */
+  async renderElsewhere(extension: string, ask: RenderAsk, progress: (m: string) => void, signal: AbortSignal): Promise<{ device: string; answer: Exclude<RenderAnswer, { refused: string }> } | { why: string | null }> {
+    const devices = (await this.renderingFor(extension, ask.format)).filter((d) => d.online);
+    let why: string | null = null;
+    for (const d of devices) {
+      const link = this.node.links.get(d.key);
+      if (!link?.accepted || link.closed || signal.aborted) continue;
+      progress(`Rendering on ${d.name}…`);
+      const answer = await this.work.askRender(link, ask, progress, signal);
+      if (!('refused' in answer)) return { device: d.name, answer };
+      why = `${d.name}: ${answer.refused}`;
+    }
+    return { why };
+  }
+
   /** Stop what runs for a document on the devices this one asked to run it (0368). */
   stopElsewhere(path: string): void {
     this.work.stopAsked(path, (key) => {
@@ -558,7 +601,7 @@ export class Peers {
   private async sayOffers(): Promise<void> {
     if (this.closed || !this.host.runner) return;
     try {
-      this.node.sayOffers(await offersHere(this.host.runner, { render: 'nobody', run: this.host.runner.runFor }));
+      this.node.sayOffers(await offersHere(this.host.runner, { render: this.host.runner.renderFor, run: this.host.runner.runFor }));
     } catch (e) {
       this.host.log(`peers: what this device offers could not be worked out: ${(e as Error).message}`);
     }

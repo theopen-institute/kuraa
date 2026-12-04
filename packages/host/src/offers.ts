@@ -2,9 +2,9 @@
 // each to the formats it can make here; and, where code runs and that place is there and sandboxed, the engines' renders
 // and their chunks. Never typed in by anyone: a program that goes (Podman stopped) takes its offer with it.
 //
-// For whom (`for`): as its operator says (`runFor`: nobody by default, its own person's devices, or the members), for
-// runs; renders are offered to nobody until they are sent between devices too (0368's step 4). Offered to nobody, it
-// is still said, so the others can say who could do what they cannot.
+// For whom (`for`): as its operator says. Runs, and renders that run code: `runFor` (nobody by default). Renders that
+// run none: `renderFor` (its own person's devices by default). Offered to nobody, it is still said, so the others can
+// say who could do what they cannot.
 import type { Offer, OfferedFor } from './peers/offers.js';
 import type { Runner } from './runner.js';
 

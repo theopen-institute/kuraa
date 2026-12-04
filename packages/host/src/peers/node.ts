@@ -186,6 +186,8 @@ export interface NodeEvents {
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
   /** Work asked of this device, its answer, or a stop (0368, work.ts). */
   work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  /** Work whose result is a file, asked over a stream (0368: a render). */
+  workStream?(link: PeerLink, ask: Record<string, unknown>, stream: Duplex): void;
   /** A component's device data as it happens on the device (deviceData.ts, 0319). */
   data?(link: PeerLink, shelf: string, frame: DataFrame): void;
   /** The answer of the device that let this one in, when joining; `fromServer`: a server's (0099), its copy to be checked. */
@@ -1001,6 +1003,11 @@ export class PeerNode {
     link.serve((m) => this.message(link, m), (e) => this.o.log(`peers: ${e.message}`));
     link.onGit((service, protocol, stream) => this.serveGit(link, service, protocol, stream));
     link.onTunnel((ask, stream) => this.tunnels.tunnelAsked(link, ask, stream));
+    // Work whose result is a file (0368), only between devices of this workspace, let in.
+    link.onWork((ask, stream) => {
+      if (link.accepted && link.hello?.workspace === this.ws.id && this.events.workStream) this.events.workStream(link, ask, stream);
+      else stream.destroy();
+    });
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
     link.said = this.helloFor(link).then((h) => link.send(h), (e: Error) => this.o.log(`peers: ${e.message}`));

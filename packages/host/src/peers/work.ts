@@ -8,9 +8,46 @@
 // many runs one device may have waiting here, are this module's to say; the run itself is the host's runner's, shared
 // as any run there is (its progress to the devices with the document open, its outputs on this device's shelf: 0062,
 // 0319), so the asking device shows it as another device's run.
+//
+// A render (0368's step 4) is asked over a stream of its own (link.ts, `kuraa/work/1`), as what it makes may be far
+// larger than a message: the request, then the doer's answer as lines of JSON (its progress; refused, and why; or done,
+// with what it said and the file's size), then the file's bytes.
+import type { Duplex } from 'node:stream';
 import { randomBytes } from '../crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { OfferedFor } from './offers.js';
+
+/** A render asked of another device (0368, step 4): a document, as the asker has it committed, to a format. */
+export interface RenderAsk {
+  path: string;
+  format: string;
+  /** The document's content as the asker committed it, by its SHA-256: rendered only once the doer's is that. */
+  hash: string;
+  /** Its comments, for a format that takes them (0216). */
+  comments?: unknown[];
+}
+
+/** What a render asked of another device came to: refused (another may be asked), or done, well or not. */
+export type RenderAnswer =
+  | { refused: string }
+  | { ok: boolean; message: string; log: string; output: Buffer | null };
+
+/** The largest render taken from another device: as large as one kept here. */
+const MOST_OUTPUT = 256 * 1024 * 1024;
+/** The longest line of a doer's answer: a render's log (200,000 characters) and what it said, as JSON. */
+const MOST_LINE = 4 * 1024 * 1024;
+/** The most comments sent with a render. */
+const MOST_COMMENTS = 5000;
+
+/** A render asked, as this device reads what another said: bounded, of the right shape; null where it is not. */
+export function readRenderAsk(v: Record<string, unknown>): RenderAsk | null {
+  if (v.kind !== 'render') return null;
+  if (typeof v.path !== 'string' || !v.path || v.path.length > MOST_PATH || v.path.endsWith('/')) return null;
+  if (typeof v.format !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/.test(v.format)) return null;
+  if (typeof v.hash !== 'string' || !/^[0-9a-f]{64}$/.test(v.hash)) return null;
+  if (v.comments !== undefined && (!Array.isArray(v.comments) || v.comments.length > MOST_COMMENTS)) return null;
+  return { path: v.path, format: v.format, hash: v.hash, ...(Array.isArray(v.comments) && v.comments.length ? { comments: v.comments } : {}) };
+}
 
 /** A chunk run asked of another device (0368). */
 export interface WorkRun {
@@ -46,6 +83,13 @@ export interface WorkContext {
   mayRead(key: string, path: string): boolean;
   /** Run it, as the host would for a person here, where this device's copy holds the code. */
   run(asker: Asker, run: WorkRun): Promise<WorkAnswer>;
+  /** Whom this device renders for without running code (its operator's: 0368; its own person's devices by default). */
+  renderFor(): OfferedFor;
+  /**
+   * Render it, as the host would for a person here, with this device's own renderers only, once its copy of the
+   * document is the asker's; with code only where `mayRunCode`. Refused (why) where it will not; else what it made.
+   */
+  render(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer>;
   /** Stop what runs for a document. */
   stop(path: string): void;
   log(m: string): void;
@@ -140,6 +184,97 @@ export class Work {
     );
   }
 
+  /**
+   * Ask `link`'s device to render a document (0368, step 4): its progress told as it goes; what it made, or why not.
+   * Aborted (`signal`): the stream closed, which the doer takes as no longer wanted.
+   */
+  askRender(link: PeerLink, ask: RenderAsk, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+    return new Promise<RenderAnswer>((resolve) => {
+      let settled = false;
+      const settle = (a: RenderAnswer) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', aborted);
+        resolve(a);
+      };
+      const aborted = () => {
+        stream?.destroy();
+        settle({ ok: false, message: 'The render was stopped.', log: '', output: null });
+      };
+      let stream: Duplex | null = null;
+      if (signal.aborted) return aborted();
+      signal.addEventListener('abort', aborted, { once: true });
+      stream = link.openWork({ kind: 'render', ...ask });
+      const s = stream;
+      const reader = answerReader(progress, (a) => {
+        settle(a);
+        s.destroy();
+      });
+      s.on('data', (b: Buffer) => reader.take(b));
+      for (const e of ['end', 'error', 'close']) s.on(e, () => settle(reader.ended()));
+    });
+  }
+
+  /** A render asked of this device over a stream (node.ts), answered on it. */
+  receivedStream(link: PeerLink, v: Record<string, unknown>, stream: Duplex): void {
+    const line = (o: object) => {
+      if (!stream.destroyed) stream.write(`${JSON.stringify(o)}\n`);
+    };
+    const stop = new AbortController();
+    let answered = false;
+    // Closed before it was answered: no longer wanted.
+    stream.on('close', () => {
+      if (!answered) stop.abort();
+    });
+    stream.on('error', () => undefined);
+    // Nothing more is read from the asker: its request was all.
+    stream.resume();
+    const end = () => {
+      answered = true;
+      if (!stream.destroyed) stream.end();
+    };
+    void this.serveRender(link, v, (m) => line({ progress: m.slice(0, 2000) }), stop.signal).then(
+      (a) => {
+        if ('refused' in a) line({ refused: a.refused.slice(0, 2000) });
+        else {
+          line({ done: true, ok: a.ok, message: a.message.slice(0, 20_000), log: a.log.slice(-200_000), size: a.output?.length ?? 0 });
+          if (a.output?.length && !stream.destroyed) stream.write(a.output);
+        }
+        end();
+      },
+      (e: Error) => {
+        line({ refused: e.message.slice(0, 2000) });
+        end();
+      },
+    );
+  }
+
+  /** A render asked of this device: whether it renders for that device, then the host's to do. */
+  private async serveRender(link: PeerLink, v: Record<string, unknown>, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+    const ask = readRenderAsk(v);
+    if (!ask) return { refused: 'That is not work this device understands.' };
+    const asker = await this.ctx.asker(link.key);
+    if (!asker?.person) return { refused: 'This device renders only for people in the workspace.' };
+    const mine = asker.person === this.ctx.myPerson();
+    const allows = (f: OfferedFor) => f === 'members' || (f === 'own' && mine);
+    const plain = allows(this.ctx.renderFor());
+    const withCode = allows(this.ctx.runFor());
+    if (!plain && !withCode) return { refused: 'This device does not render for other devices.' };
+    if (!this.ctx.mayRead(link.key, ask.path)) return { refused: 'You may not read that document.' };
+    const now = this.answering.get(link.key) ?? 0;
+    if (now >= MOST_ASKED) return { refused: 'This device has enough of your work waiting: try again once it is done.' };
+    this.answering.set(link.key, now + 1);
+    try {
+      this.ctx.log(`peers: rendering ${ask.path} to ${ask.format} for ${asker.name} (${link.key.slice(0, 8)}…)`);
+      // With code only for those it runs code for: a render that needs code is refused for the others, saying so.
+      return await this.ctx.render(asker, ask, withCode, progress, signal);
+    } finally {
+      const left = (this.answering.get(link.key) ?? 1) - 1;
+      if (left > 0) this.answering.set(link.key, left);
+      else this.answering.delete(link.key);
+    }
+  }
+
   /** Work asked of this device: whether it does it for that device, then the host's to do. */
   private async serve(link: PeerLink, id: string, v: unknown): Promise<WorkAnswer> {
     const run = readWorkRun(v);
@@ -163,4 +298,67 @@ export class Work {
       else this.answering.delete(link.key);
     }
   }
+}
+
+/**
+ * The doer's answer read as it comes (0368): its lines of JSON (progress, told; refused; done, with the file's size),
+ * then the file's bytes. `answered` once it is all there; `ended` says what it came to where the stream ended first.
+ */
+export function answerReader(progress: (m: string) => void, answered: (a: RenderAnswer) => void): { take(b: Buffer): void; ended(): RenderAnswer } {
+  let head = Buffer.alloc(0);
+  let done: { ok: boolean; message: string; log: string; size: number } | null = null;
+  const body: Buffer[] = [];
+  let got = 0;
+  let over: RenderAnswer | null = null;
+  const finish = (a: RenderAnswer) => {
+    if (over) return;
+    over = a;
+    answered(a);
+  };
+  const lost = (): RenderAnswer => ({ refused: 'The other device stopped answering.' });
+  const bodyIn = (b: Buffer) => {
+    if (!done || over) return;
+    const piece = b.subarray(0, done.size - got);
+    body.push(piece);
+    got += piece.length;
+    if (got >= done.size) finish({ ok: done.ok, message: done.message, log: done.log, output: Buffer.concat(body) });
+  };
+  return {
+    take(b: Buffer) {
+      if (over) return;
+      if (done) return bodyIn(b);
+      head = Buffer.concat([head, b]);
+      for (;;) {
+        const nl = head.indexOf(10);
+        if (nl < 0) {
+          if (head.length > MOST_LINE) finish(lost());
+          return;
+        }
+        const text = head.subarray(0, nl).toString('utf8');
+        head = head.subarray(nl + 1);
+        let m: Record<string, unknown>;
+        try {
+          m = JSON.parse(text) as Record<string, unknown>;
+        } catch {
+          return finish(lost());
+        }
+        if (!m || typeof m !== 'object') return finish(lost());
+        if (typeof m.progress === 'string') progress(m.progress.slice(0, 2000));
+        else if (typeof m.refused === 'string') return finish({ refused: m.refused.slice(0, 2000) });
+        else if (m.done === true) {
+          const size = typeof m.size === 'number' && Number.isInteger(m.size) && m.size >= 0 && m.size <= MOST_OUTPUT ? m.size : -1;
+          if (size < 0) return finish(lost());
+          const message = typeof m.message === 'string' ? m.message.slice(0, 20_000) : '';
+          const log = typeof m.log === 'string' ? m.log.slice(-200_000) : '';
+          if (!size) return finish({ ok: false, message: message || 'The other device made nothing.', log, output: null });
+          done = { ok: m.ok === true, message, log, size };
+          const rest = head;
+          head = Buffer.alloc(0);
+          if (rest.length) bodyIn(rest);
+          return;
+        }
+      }
+    },
+    ended: () => over ?? lost(),
+  };
 }

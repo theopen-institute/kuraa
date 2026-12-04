@@ -21,12 +21,13 @@ import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
-import { Runner, type RunOptions } from './runner.js';
+import { extensionOf, Runner, type RunOptions } from './runner.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './peers/deviceData.js';
-import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { Comments, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { chunkHolding, whoCould } from './offers.js';
-import type { Asker, WorkAnswer, WorkRun } from './peers/work.js';
+import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peers/work.js';
+import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
@@ -64,7 +65,7 @@ import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -556,8 +557,20 @@ export class Host {
       ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
       elsewhere: async (extension, format) => {
-        const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? format.toUpperCase();
+        const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
         return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
+      },
+      // Sent to a device that would make it for this one, where this one cannot (0368, step 4).
+      remote: {
+        can: async (path, format) => !!this.peers && (await this.peers.renderingFor(extensionOf(path), format)).some((d) => d.online),
+        formats: async (path) => (this.peers ? this.peers.renderFormatsFor(extensionOf(path)) : []),
+        render: async (path, format, comments, progress, signal) => {
+          if (!this.peers) return { why: null };
+          const text = await readFile(this.resolvePath(path));
+          const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
+          const got = await this.peers.renderElsewhere(extensionOf(path), ask, progress, signal);
+          return 'why' in got ? got : { device: got.device, ...got.answer };
+        },
       },
       log: (m) => this.log(m),
     });
@@ -989,6 +1002,47 @@ export class Host {
     if (header === null) return { ok: false, why: `This device’s copy of ${run.path} does not have that code yet. Try again once it has synced.` };
     const record = this.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' } });
     return { ok: true, record: { ...record } };
+  }
+
+  /**
+   * A render asked of this host by another device of the workspace (0368, step 4; peers/work.ts has checked that this
+   * host renders for it and that its person may read the document): made as a person here would have it made, by this
+   * host's own renderers, once this host's copy of the document is the one the asker committed; with code only where
+   * `mayRunCode`. Its progress told as it goes; what it made, or why not. Waits a while for the document to reach it.
+   */
+  async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+    let abs: string;
+    try {
+      abs = this.resolvePath(ask.path);
+    } catch {
+      return { refused: 'There is no such document.' };
+    }
+    if (!this.typeFor(ask.path)) return { refused: 'There is no such document.' };
+    const comments = Comments.safeParse(ask.comments);
+    if (!comments.success) return { refused: 'Those comments could not be read.' };
+    const end = Date.now() + RUN_SYNC_MS;
+    for (;;) {
+      if (signal.aborted) return { refused: 'No longer wanted.' };
+      await this.writeForRender(ask.path).catch(() => undefined);
+      const text = await readFile(abs).catch(() => null);
+      if (text && hashing('sha256').update(text).digest('hex') === ask.hash) break;
+      if (Date.now() > end) return { refused: `This device’s copy of ${ask.path} is not yet the one you have. Try again once it has synced.` };
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    const { state, done } = await this.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode });
+    // Its progress, as it goes, to the device that asked.
+    let said = '';
+    const tell = setInterval(() => {
+      const now = state.progress ?? state.message;
+      if (now && now !== said) progress((said = now));
+    }, 500);
+    try {
+      const final = await done;
+      if (final.state !== 'done') return { ok: false, message: final.message, log: final.log, output: null };
+      return { ok: true, message: final.message, log: final.log, output: await this.renders.output(ask.path, ask.format) };
+    } finally {
+      clearInterval(tell);
+    }
   }
 
   async startPeers(options: PeerOptions): Promise<Peers> {

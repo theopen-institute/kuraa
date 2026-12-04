@@ -1378,6 +1378,8 @@ export const S = {
     runForNobody: 'No one',
     runForOwn: 'My other devices',
     runForMembers: 'Everyone in the workspace',
+    renderFor: 'Render for other devices',
+    renderForHint: 'A device of the workspace that cannot render a document to a format (to PDF, say) can ask this computer to, when this one is on: documents that run no code, and only documents that device’s person may read. Those that run code are rendered only for the devices this computer runs code for.',
     renderWhereCodeRuns: 'Render Markdown where code runs',
     renderWhereCodeRunsHint: 'With the pandoc in Podman, as R Markdown is, rather than the one built in: slower to start, the same as R Markdown’s, and LaTeX for every PDF a header asks it for.',
     limits: 'Limits for each document’s code',

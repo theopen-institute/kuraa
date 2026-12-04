@@ -343,6 +343,8 @@ export interface NavigationFile {
   /** Who reads it, in words, if not everyone (0066); who may change it, if not anyone (0069). */
   readers?: string;
   writers?: string;
+  /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
+  notSynced?: string;
 }
 
 /**

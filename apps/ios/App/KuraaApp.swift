@@ -110,8 +110,9 @@ final class KuraaHost: ObservableObject {
         "KURAA_PANDOC_WASM=\(resources.appendingPathComponent("render/pandoc/pandoc.wasm").path)",
         "KURAA_TYPST_WASM=\(resources.appendingPathComponent("render/typst").path)",
         "KURAA_TYPST_FONTS=\(resources.appendingPathComponent("render/typst-fonts").path)",
-        // This device's name to the others: "iPhone" or "iPad", as iOS tells an app (the name its person gave it needs
-        // an entitlement Apple grants on request); the host's own would be "localhost". Renamed in the app as anywhere.
+        // This device's name to the others, as iOS tells an app: the name its person gave it ("Ada's iPhone") where Apple
+        // has granted the app the entitlement for it (0324), else "iPhone" or "iPad"; the host's own would be
+        // "localhost". Renamed in the app as anywhere.
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
       ] + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)

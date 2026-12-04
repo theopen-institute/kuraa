@@ -314,7 +314,8 @@ itself).
 - **Going to the background** saves and commits, as quitting does on a computer; coming back connects
   again; a background refresh syncs now and then.
 - **Not on a phone at first:** finding devices on the local network (Apple grants multicast only on
-  request: asked for, then turned on).
+  request: asked for, then turned on). Asked for, with the device's name, in [0324](0324-what-apple-grants-on-request.md):
+  in the app once granted.
 
 ### Step 9 · What a server does for a phone
 

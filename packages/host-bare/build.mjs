@@ -19,8 +19,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { argv, execPath, stdout } from 'node:process';
+import { arch, argv, execPath, platform, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { binDir, bindingPlugin } from '../voice-kokoro/build/onnxruntime.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');
@@ -127,8 +128,8 @@ writeFileSync(join(OUT, 'imports.json'), `${JSON.stringify(imports, null, 2)}\n`
 // Optional dependencies of ws, tried and done without where they are not there.
 const deferred = ['bufferutil', 'utf-8-validate'];
 
-/** One of the entries: `source` bundled as `name`.cjs, with its entry (`start`: what runs before it). */
-async function bundle(name, source, start) {
+/** One of the entries: `source` bundled as `name`.cjs, with its entry (`start`: what runs before it); `more` plugins. */
+async function bundle(name, source, start, more = []) {
   say(`bundling ${name}`);
   await build({
     entryPoints: [source],
@@ -141,7 +142,7 @@ async function bundle(name, source, start) {
     // import.meta, as CommonJS has it.
     define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
-    plugins: [fills, halves],
+    plugins: [fills, halves, ...more],
     logLevel: 'warning',
   });
   writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));
@@ -224,11 +225,20 @@ const start = [
   '  if (m) process.env[m[1]] = m[2]',
   '}',
   "if (!process.env.KURAA_GIT_WORKER && Bare.argv[1]) process.env.KURAA_GIT_WORKER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'git-worker.bundle')",
+  // espeak's runner (src/espeak-runner.ts, 0367), beside it.
+  "if (!process.env.KURAA_ESPEAK_RUNNER && Bare.argv[1]) process.env.KURAA_ESPEAK_RUNNER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'espeak.bundle')",
 ];
 await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.
 if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/programs-probe.ts'), start);
+// espeak's process under Bare (src/espeak-runner.ts, 0367), and Kokoro saying a passage (src/kokoro-probe.ts), for
+// bare.test.ts: ONNX Runtime's binding from onnxruntime-node's own folder for this computer, as the app's bundle loads it
+// from where it was fetched (its bindingPlugin). On a computer: a phone starts no program, and speaks with its own.
+if (!argv.includes('--ios')) {
+  await bundle('espeak', join(HERE, 'src/espeak-runner.ts'), GLOBALS);
+  await bundle('kokoro-probe', join(HERE, 'src/kokoro-probe.ts'), start, [bindingPlugin(JSON.stringify(binDir(`${platform}-${arch}`)))]);
+}
 // libgit2's thread (repositoryThreaded.ts, 0266): Node's globals, then the worker.
 await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
   "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
@@ -243,7 +253,7 @@ if (measured.length) {
   await bundle('start', join(HERE, 'src/start-main.ts'), start);
   await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
 }
-if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', ...measured]) pack(name, OUT);
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
 else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry

@@ -1,6 +1,6 @@
 # 0369 · What the platform offers, through one interface
 
-**Status: decided by the owner (2026-12-04, *Decided*, below); step 1 being built.**
+**Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*), step 5 next.**
 
 The owner (2026-12-04), the first of six threads on mobile: *"Design one interface through which Kuraa's features
 ask for what the platform offers. … Features would ask what is available rather than which device they are on. Each
@@ -398,3 +398,29 @@ platform contract 1.0).
   `featureHost.test.ts` (the first drawer that draws it; one that fails passed over; none: the page's). The menus
   themselves were not tried by hand: switching the component on in Settings › Components and right-clicking a file
   in the desktop app tries them.
+
+**Step 4, fourth part: haptics** (the platform contract 1.5, the feature contract 4.9).
+
+- **The contract**: `haptics` 1: `impact(weight)` (`light`, `medium`, `heavy`), `selection()`, `notice(kind)`
+  (`success`, `warning`, `error`); said and forgotten, a tap the device could not give none.
+- **Moments, the feature contract 4.9**: `Moment` is `menu` (a menu opened), `dropped` (set down in its place by a
+  drag), `done` (something asked for, done) or `refused` (refused or failed). Anyone says one (`ctx.moment`); every
+  feature in use with `onMoment` is told, one that throws said and passed over. What is felt is a component's, as
+  decided: the core names moments, never taps.
+- **The core says its own**: `menu` when a long press opens a menu (`longPress.ts`; a right-click is felt already,
+  as a click); `refused` for a warning or an error said just after the person did something (the page's transient
+  activation, `navigator.userActivation`), so one said on its own (the connection lost) is not felt; `dropped` for a
+  row dropped in the file list, or files from the computer (the Files component, now 4.9). `done` is for components
+  to say; none says it yet.
+- **Haptics** (`@kuraa/haptics`, **on by default**: it is felt only where the device can, and changes nothing else;
+  the owner may turn it the other way) `needs` `platform.haptics`: a menu a firm tap (`medium`), a drop a light one,
+  done and refused a notice's (`success`, `error`).
+- **Where it is felt**: the iOS app's `UIImpactFeedbackGenerator`, `UISelectionFeedbackGenerator` and
+  `UINotificationFeedbackGenerator` (the phone's Taptic Engine, as System Haptics allows); the desktop app on a Mac,
+  the Force Touch trackpad's (`NSHapticFeedbackManager`: a generic tap, an alignment's, a level's change), felt only
+  under a finger on it; the page's own, `navigator.vibrate`, only where the primary pointer is a touch screen (a
+  computer's browser has `vibrate` with nothing to vibrate, and would pretend): Chromium on Android, not Safari, which
+  has none. Windows and Linux report none.
+- **Tests**: `platform.test.ts` (said, and a failure swallowed), `webPlatform.test.ts` (only on a touch screen with
+  vibration; each feel's pattern), `featureHost.test.ts` (every feature told, the core's moments and a feature's),
+  `feel.test.ts`. Not felt by hand: the iPhone's and the trackpad's taps wait for the owner's trying.

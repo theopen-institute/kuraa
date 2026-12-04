@@ -1,0 +1,24 @@
+{
+  "name": "@kuraa/haptics",
+  "version": "0.1.0",
+  "description": "Moments felt as the device's taps, where it has them (0369, step 4).",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "haptics",
+    "label": "Haptics",
+    "host": "./src/index.ts",
+    "client": "./src/client.ts",
+    "contracts": {
+      "feature": "4.9",
+      "platform": "1.5"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*"
+  }
+}

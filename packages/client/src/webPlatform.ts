@@ -9,7 +9,7 @@
 //   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
 //           chooses folders. A folder by its path: the desktop app's dialog only
 import { inject, type InjectionKey } from 'vue';
-import { bytesOf, NO_PLATFORM, type FileBytes, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
+import { bytesOf, NO_PLATFORM, type FileBytes, type HapticsService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {
@@ -109,9 +109,38 @@ export const webPick: PickService = {
 };
 
 /** What the page offers by itself. */
+/** How long each feel vibrates, in milliseconds (a list: on, off, on…), short as a phone's own taps are. */
+const VIBRATIONS = {
+  impact: { light: 8, medium: 15, heavy: 25 },
+  selection: 5,
+  notice: { success: [10, 60, 10], warning: [20, 80, 20], error: [30, 60, 30, 60, 30] },
+} as const;
+
+/**
+ * The browser's vibration, as touch feedback (0369, step 4), where it has one on a device held in the hand: a touch
+ * screen its pointer (a computer's browser has `vibrate` with nothing to vibrate, and would pretend). Chromium on
+ * Android; not Safari, which has none.
+ */
+export function webHaptics(nav: Navigator | undefined = typeof navigator === 'undefined' ? undefined : navigator, touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches): HapticsService | null {
+  if (!nav || typeof nav.vibrate !== 'function' || !touch) return null;
+  const vibrate = (pattern: number | readonly number[]) => {
+    try {
+      nav.vibrate(pattern as number | number[]);
+    } catch {
+      // Not now (no activation yet): none.
+    }
+  };
+  return {
+    impact: (weight) => vibrate(VIBRATIONS.impact[weight] ?? VIBRATIONS.impact.medium),
+    selection: () => vibrate(VIBRATIONS.selection),
+    notice: (kind) => vibrate(VIBRATIONS.notice[kind] ?? VIBRATIONS.notice.success),
+  };
+}
+
 export function webPlatform(): Partial<PlatformServices> {
   const share = webShare();
-  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}) };
+  const haptics = webHaptics();
+  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}), ...(haptics ? { haptics } : {}) };
 }
 
 /** A menu of the page's drawn another way (0369, step 4), as App.vue provides it: the id chosen, or null (not drawn: the page's). */

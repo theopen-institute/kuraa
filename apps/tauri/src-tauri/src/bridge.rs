@@ -32,6 +32,10 @@ pub fn platform_report() -> Value {
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
     report.insert("menuBar".into(), json!(1));
+    // A Mac's trackpad, felt under a finger (0369, step 4).
+    if crate::haptics::offered() {
+        report.insert("haptics".into(), json!(1));
+    }
     // The system's own menus for the page's, where they say when they close (0369, step 4).
     if crate::menu::popup_offered() {
         report.insert("popupMenus".into(), json!(1));
@@ -157,6 +161,17 @@ pub async fn popup_menu(app: AppHandle, webview: Webview, menu: Value) -> Result
         return Err("The app draws no menus here.".into());
     }
     crate::menu::popup(&app, webview.window(), &menu).await
+}
+
+/// A tap felt (0369, step 4: `haptics`), from the main window's page, whichever it is: `impact`, `selection` or
+/// `notice`, the trackpad's nearest; on the main thread, as AppKit asks.
+#[tauri::command]
+pub fn haptic(app: AppHandle, webview: Webview, kind: String) -> Result<(), String> {
+    only(&app, &webview, ANY)?;
+    if !crate::haptics::offered() {
+        return Ok(());
+    }
+    app.run_on_main_thread(move || crate::haptics::tap(&kind)).map_err(|e| e.to_string())
 }
 
 /// Take a word as spelled right from now on, in the system's dictionary.

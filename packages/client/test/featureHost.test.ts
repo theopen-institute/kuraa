@@ -143,3 +143,27 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     expect(host.drawMenu(menu)).toBeNull();
   });
 });
+
+describe('moments a person may feel (0369, step 4)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('are told to every feature in use that hears them, one that fails passed over, as the core or a feature says them', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
+    const heard: string[] = [];
+    const clients = {
+      a: defineClientFeature({ id: 'a', onMoment: (m) => void heard.push(`a ${m}`) }),
+      b: defineClientFeature({ id: 'b', onMoment: () => { throw new Error('no'); } }),
+      c: defineClientFeature({ id: 'c', onMoment: (m) => void heard.push(`c ${m}`) }),
+    };
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.waitFor(() => expect(host.features.value.length).toBe(3));
+    host.moment('menu');
+    host.features.value[0]!.ctx.moment('dropped');
+    expect(heard).toEqual(['a menu', 'c menu', 'a dropped', 'c dropped']);
+    expect(console.error).toHaveBeenCalledTimes(2);
+  });
+});

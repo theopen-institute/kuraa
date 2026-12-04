@@ -842,6 +842,9 @@ importers:
       '@kuraa/find':
         specifier: workspace:*
         version: link:../find
+      '@kuraa/haptics':
+        specifier: workspace:*
+        version: link:../haptics
       '@kuraa/history':
         specifier: workspace:*
         version: link:../history
@@ -1162,6 +1165,12 @@ importers:
         version: link:../office
 
   packages/git-native: {}
+
+  packages/haptics:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/history:
     dependencies:

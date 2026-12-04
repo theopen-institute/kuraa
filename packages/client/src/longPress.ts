@@ -22,7 +22,13 @@
 // `touchDrag` of the browser's drag events, its own having been turned away for the menu. Meanwhile the page does not
 // scroll under the finger (its `touchmove`s taken), and the finger's pointer moves go to no one else: the drag library
 // takes a pointer's move as a sign that its drag is over.
+//
+// A press taken by a menu is said on the page (`LONG_PRESS_MENU`, on `root`): a moment a person may feel (0369, step 4:
+// haptics), as a phone's own long press is felt.
 import { touchDrag, type TouchDrag } from './touchDrag.js';
+
+/** Said on the document when a long press opened a menu. */
+export const LONG_PRESS_MENU = 'kuraa-long-press-menu';
 
 const HOLD_MS = 450;
 const SLOP = 10;
@@ -80,6 +86,7 @@ export function longPress(root: Document = document): () => void {
     });
     if (h.target.dispatchEvent(menu)) return;
     swallowing = h.id;
+    root.dispatchEvent(new Event(LONG_PRESS_MENU));
     pressed = { x: h.x, y: h.y, target: h.target };
     dragging = null;
     // A click the platform makes of the press comes just after it is let go; none comes on its own later.

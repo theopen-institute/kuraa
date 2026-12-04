@@ -100,6 +100,22 @@ describe("the system's menus (0369, step 4)", () => {
   });
 });
 
+describe('touch feedback (0369, step 4)', () => {
+  it('is said to the app and forgotten: a tap it could not give is none', async () => {
+    const said: unknown[] = [];
+    const h = makePlatform({ haptics: 1 }, async (service, method, args) => {
+      said.push([service, method, ...args]);
+      if (method === 'notice') throw new Error('no engine');
+      return null;
+    }).get('haptics')!;
+    h.impact('heavy');
+    h.selection();
+    expect(() => h.notice('warning')).not.toThrow();
+    await Promise.resolve();
+    expect(said).toEqual([['haptics', 'impact', 'heavy'], ['haptics', 'selection'], ['haptics', 'notice', 'warning']]);
+  });
+});
+
 describe('saving, sharing and opening elsewhere (0369, step 3)', () => {
   it('carries bytes as base64, as any encoder would', () => {
     for (let n = 0; n < 40; n++) {

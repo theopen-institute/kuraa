@@ -155,7 +155,7 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
 
 ### Step 1: notifications
 
-- **The platform's `notify`** (platform contract 1.7, page and host): `show({ title, body?, tag?, open? })`, whether
+- **The platform's `notify`** (platform contract 1.8, page and host; main took 1.7 for 0394): `show({ title, body?, tag?, open? })`, whether
   it was shown; `allow()`, asking the person while Kuraa is in front; `onOpen`, told what a click opens (`{ workspace,
   path? }`). Shown only while Kuraa is not in front, everywhere.
   - *A Mac*: the desktop app, through the Notification Centre (`notifications.rs`, objc2-user-notifications), offered

@@ -17,9 +17,9 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389); 1.7 `notify` (0391).
+ * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391).
  */
-export const PLATFORM_API_MINOR = 7;
+export const PLATFORM_API_MINOR = 8;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -246,7 +246,7 @@ export interface DeviceService {
 
 /**
  * A notification (0391): what the system shows the person while Kuraa is not in front, in its own place for them
- * (Notification Centre, the lock screen). @since 1.7
+ * (Notification Centre, the lock screen). @since 1.8
  */
 export interface SystemNotification {
   /** Its first line: what happened. */
@@ -262,7 +262,7 @@ export interface SystemNotification {
 /**
  * The system's notifications (0391), shown only while Kuraa is not in front (the system's own rule in an app; a
  * browser's page while it is not focused). Asked of the person the first time one would be shown. A click opens what it
- * is about: the page is told (`onOpen`) where it is open, the app opened first where it is not. @since 1.7
+ * is about: the page is told (`onOpen`) where it is open, the app opened first where it is not. @since 1.8
  */
 export interface NotifyService {
   /** Show it: whether it was (false: the person has not allowed them, or Kuraa is in front). */

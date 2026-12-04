@@ -3,6 +3,7 @@
 // 'Shift-F10'), so one spelling serves the key bindings, the handlers here and
 // the Markdown and shortcuts sheet (HelpSheet.vue): what the sheet lists is
 // what the keys do.
+import { CODE_RUN_KEYS } from '@kuraa/feature-kit/client';
 
 /** Whether this is a Mac (⌘ rather than Ctrl). */
 export const isMac = (): boolean =>
@@ -31,8 +32,9 @@ export const APP_KEYS = {
   forward: isMac() ? 'Ctrl-Mod-ArrowRight' : 'Alt-ArrowRight',
   undo: 'Mod-z',
   redo: 'Mod-Shift-z',
-  runChunk: 'Mod-Shift-Enter',
-  runLine: 'Mod-Enter',
+  /** A code chunk's, where a component draws it (0322): the contract's, as it says them. */
+  runChunk: CODE_RUN_KEYS.chunk,
+  runLine: CODE_RUN_KEYS.line,
 } as const;
 
 /** A new document in the desktop app: its File menu's New Document, which the shell tells the page of (Shell.onNewDocument). */

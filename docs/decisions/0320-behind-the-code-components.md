@@ -4,7 +4,9 @@
 > its section 2 ("code chunks' behind logic … to `@kuraa/code`"). Interprets [0092](0092-running-code-is-a-component.md)
 > (running code is a component).
 
-**Status: built.** The owner: *"then do the behind marker"*.
+**Status: built; amended by [0322](0322-a-chunks-run-controls-the-code-components.md)**, which gives the code component
+the whole of a chunk's run controls (`CodeService.drawChunks`) in place of `adviseChunks`. The owner: *"then do the
+behind marker"*.
 
 ## Why
 
@@ -16,7 +18,7 @@ now (the review's "later").
 
 ## What the contract gains (unreleased)
 
-- **`CodeService.adviseChunks(advise)`** (feature 4.2): a component says what is shown with each code chunk. It is
+- **`CodeService.adviseChunks(advise)`** (feature 4.3): a component says what is shown with each code chunk. It is
   asked as each chunk is drawn, with a `CodeChunkState`: the chunk (`CodeChunkKey` and its engine), the chunks above
   it that its engine runs as they now read, what its output's session had run before it (`outputAfter`, null where
   there is no output or it is from before that was kept), and what its engine's session here will have run, runs queued

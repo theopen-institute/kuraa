@@ -312,7 +312,9 @@ test('a document added under filters takes what they set; a default stands as a 
 test('a set moved into another folder is still a set', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `todo-${id}`;
-  const home = `home-${id}`;
+  // Named to sort just after the set, so that both rows are on screen together, however many folders earlier specs
+  // left: a drag that has to scroll the tree on its way is not one Playwright's drag survives.
+  const home = `${folder}-home`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
   expect((await doc(`${home}/note.md`, '---\ntitle: A note\n---\n')).status).toBe(201);
   expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties: [{ key: 'done', type: 'checkbox', default: false }] } }) })).status).toBe(200);

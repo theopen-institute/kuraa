@@ -8,13 +8,13 @@
 //
 //   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files
 //   POST /api/open-file?path=   opened so
-import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import type { Context, Route } from './http.js';
 import { given, query } from './input.js';
+import { runProgram } from './programs.js';
 import { workspaceFile } from './writing.js';
 
 const NOT_HERE = 'Files are opened in their own apps only on the computer running this host, while it is not open to the network.';
@@ -72,12 +72,9 @@ export const openFileRoutes: Route[] = [
     handle: async (c) => {
       const { abs, how } = howToOpen(c);
       const [program, args] = opener(abs, how);
-      await new Promise<void>((resolve, reject) => {
+      await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
         // Explorer says 1 when it has done what it was asked; the others 0.
-        execFile(program, args, { timeout: 15_000, windowsHide: true }, (err) => {
-          if (err && !(process.platform === 'win32' && err.code === 1)) reject(new HttpError(500, `The file could not be opened: ${err.message}`));
-          else resolve();
-        });
+        if (!(process.platform === 'win32' && err.code === 1)) throw new HttpError(500, `The file could not be opened: ${err.message}`);
       });
       c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       c.res.end(JSON.stringify({ how }));

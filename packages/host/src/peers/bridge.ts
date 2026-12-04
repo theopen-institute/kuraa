@@ -7,7 +7,7 @@
 // device's `git upload-pack`, and passes git's protocol through it. Only fetching
 // is possible: a device never writes to another's repository; each brings what
 // it fetched into its own branches.
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, sameSecret } from '../crypto.js';
 import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
@@ -138,7 +138,7 @@ export class GitBridge {
       }
       const rest = head.subarray(nl + 1);
       // Compared in constant time (0071), so its prefix cannot be learned by timing.
-      if (typeof req.token !== 'string' || req.token.length !== this.token.length || !timingSafeEqual(Buffer.from(req.token), Buffer.from(this.token))) return void sock.destroy();
+      if (typeof req.token !== 'string' || req.token.length !== this.token.length || !sameSecret(Buffer.from(req.token), Buffer.from(this.token))) return void sock.destroy();
       const url = String(req.url ?? '');
       const service = String(req.service ?? '');
       if (!url.startsWith(KURAA_SCHEME)) return void sock.end(`error not a kuraa:// URL: ${url}\n`);

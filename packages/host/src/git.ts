@@ -1,6 +1,6 @@
 // Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
-import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
+import { runProgramSync, startProgram, type Program } from './programs.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { delimiter, join, resolve } from 'node:path';
@@ -123,7 +123,7 @@ export function gitVersion(): string {
   if (v === undefined) {
     try {
       if (macStub(program.command)) throw new Error('no developer tools');
-      v = execFileSync(program.command, ['--version'], { env: gitEnv(), encoding: 'utf8', timeout: 10_000 }).trim().replace(/^git version /, '').replace(/\s+/g, '-');
+      v = runProgramSync(program.command, ['--version'], { env: gitEnv(), timeout: 10_000 }).trim().replace(/^git version /, '').replace(/\s+/g, '-');
     } catch {
       v = 'unknown';
     }
@@ -142,7 +142,7 @@ function macStub(command: string): boolean {
   const found = (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, 'git')).find((p) => existsSync(p));
   if (found !== '/usr/bin/git') return false;
   try {
-    execFileSync('/usr/bin/xcode-select', ['-p'], { stdio: 'ignore', timeout: 5000 });
+    runProgramSync('/usr/bin/xcode-select', ['-p'], { quiet: true, timeout: 5000 });
     return false;
   } catch {
     return true;
@@ -177,8 +177,8 @@ function notStarted(e: NodeJS.ErrnoException, dir: string | undefined): Error {
 }
 
 /** Start git with `args`, its input and output piped. */
-export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; detached?: boolean } = {}): ChildProcessWithoutNullStreams {
-  return spawn(program.command, [...AS_STORED, ...args], { detached: OWN_GROUP, ...opts });
+export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; detached?: boolean } = {}): Program {
+  return startProgram(program.command, [...AS_STORED, ...args], { detached: OWN_GROUP, ...opts });
 }
 
 /**
@@ -188,7 +188,7 @@ export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.Proc
 /** A text's (or a file's bytes') git blob id, as `git hash-object` gives it. */
 export function blobId(text: string | Buffer): string {
   const bytes = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
-  return createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+  return hashing('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
 
 export const NON_INTERACTIVE: Record<string, string> = {
@@ -198,7 +198,7 @@ export const NON_INTERACTIVE: Record<string, string> = {
 };
 
 /** Stop a git process and what it started (it has its own process group, where it can). */
-export function killGroup(child: ChildProcessWithoutNullStreams): void {
+export function killGroup(child: Program): void {
   try {
     if (OWN_GROUP && child.pid) process.kill(-child.pid, 'SIGTERM');
     else child.kill('SIGTERM');
@@ -370,7 +370,7 @@ export class Git {
   }
 
   /** Start git to keep running (a reader of objects), with this git's settings and environment, as `run` would. */
-  start(args: string[]): ChildProcessWithoutNullStreams {
+  start(args: string[]): Program {
     return spawnGit([...NO_NESTED, ...this.settings, ...args], { cwd: this.dir, env: gitEnv(this.env) });
   }
 }

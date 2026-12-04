@@ -18,7 +18,7 @@
 // What it hands to the git program, where the computer has it (`program`), and says it cannot do (NotHere)
 // where not: serving other devices by git's protocol (`/git`, upload-pack: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
@@ -1099,7 +1099,18 @@ export class LibgitRepository implements Repository {
     const out: string[] = [];
     // As ls-files says them: untracked first, then the index's, each once.
     if (o.others) {
-      for (const s of repo.statuses(UNTRACKED).iter()) {
+      // libgit2 finds what is untracked only by comparing every tracked file too: cheap where the index's record of
+      // each file's time and size is current, a read of every file where it is not (a workspace copied, restored, or
+      // synced by a cloud service), on each listing, as long as nothing brings it up to date. So brought up to date
+      // here, as `git status` does (0323: a write in a copied workspace of 5,000 files 0.37 s, else 0.05 s); not where
+      // the index is locked (another git writing it), listed all the same.
+      let statuses;
+      try {
+        statuses = repo.statuses({ ...UNTRACKED, updateIndex: true });
+      } catch {
+        statuses = repo.statuses(UNTRACKED);
+      }
+      for (const s of statuses.iter()) {
         const path = s.path();
         if (s.status().wtNew && wanted(path)) out.push(path);
       }
@@ -1126,8 +1137,8 @@ export class LibgitRepository implements Repository {
 
   async stage(paths: string[]): Promise<void> {
     if (!paths.length) return;
-    const { index } = await this.index();
-    this.stageInto(index, paths);
+    const { repo, index } = await this.index();
+    this.stageInto(repo, index, paths);
     this.locked(() => index.write());
   }
 
@@ -1137,24 +1148,40 @@ export class LibgitRepository implements Repository {
    * would go with the old one's), then those here added, a folder's files under it, its files gone taken out.
    * A repository inside the workspace is left out (0136), and what is ignored.
    */
-  private stageInto(index: EsIndex, paths: string[]): void {
+  private stageInto(repo: EsRepository, index: EsIndex, paths: string[]): void {
     const all = paths.map(workspacePath);
     const present = all.filter((p) => !p || existsExactly(resolvePath(this.dir, p)));
     const gone = all.filter((p) => !present.includes(p));
-    if (gone.length) removeFrom(index, within(gone));
+    if (gone.length) removeNamed(index, gone);
     if (!present.length) return;
     const nested = nestedRepos(this.dir, present.map((p) => p || '.'));
     const inNested = within(nested);
     const mine = present.filter((p) => !nested.includes(p));
     if (!mine.length) return;
-    const everything = mine.includes('');
-    // Under each, the files no longer there.
-    const under = within(mine);
+    // A file named, read by itself, as `add -A` takes it: one already tracked, or one not ignored. (Asked of addAll,
+    // libgit2 walks the whole working tree to find it, and the index's every entry was looked at for what is gone
+    // under it: 0.4 s a commit in a workspace of 5,000 files, 0323.) Where it was not tracked, a folder of its name
+    // may have been, or a file where one of its folders is: taken out, as `add -A` does.
+    const folders: string[] = [];
+    for (const p of mine) {
+      if (p && !lstatSync(join(this.dir, p)).isDirectory()) {
+        const tracked = index.getByPath(p);
+        if (!tracked || entryPath(tracked) !== p) {
+          for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) removeExactly(index, p.slice(0, at));
+          removeUnder(index, p);
+        }
+        if (tracked || !repo.isPathIgnored(p)) index.addPath(p);
+      } else folders.push(p);
+    }
+    if (!folders.length) return;
+    const everything = folders.includes('');
+    // A folder: under it, the files no longer there taken out; then each of its files, as its name alone (no
+    // pattern), never into a repository inside, nor a folder as one. The whole workspace as `*` (any path, as a
+    // pattern), not as no paths: git2-rs reads the pattern a path matched as it calls onMatch, and with none it reads
+    // nothing there and the process falls over.
+    const under = within(folders);
     removeFrom(index, (path) => under(path) && !inNested(path) && !existsExactly(join(this.dir, path)));
-    // What is here: each as its name alone (no pattern), never into a repository inside, nor a folder as one.
-    // The whole workspace as `*` (any path, as a pattern), not as no paths: git2-rs reads the pattern a path
-    // matched as it calls onMatch, and with none it reads nothing there and the process falls over.
-    index.addAll(everything ? ['*'] : mine, {
+    index.addAll(everything ? ['*'] : folders, {
       disablePathspecMatch: !everything,
       onMatch: ({ path }) => (path.endsWith('/') || inNested(path) || !under(path) ? 1 : 0),
     });
@@ -1167,17 +1194,28 @@ export class LibgitRepository implements Repository {
   }
 
   async staged(paths: string[]): Promise<boolean> {
-    const wanted = within(paths.map(workspacePath));
+    const all = paths.map(workspacePath);
+    const wanted = within(all);
     const { index } = await this.index();
     const head = await this.head();
     const inHead = new Map<string, string>();
-    if (head) for (const e of await this.list(head, { recursive: true })) if (wanted(e.path)) inHead.set(e.path, `${e.mode} ${e.oid}`);
+    // HEAD's at these paths, found by them (not the whole tree listed for a file or two: 0323).
+    if (head) for (const e of await this.list(head, { recursive: true, ...(all.includes('') ? {} : { paths: all }) })) if (wanted(e.path)) inHead.set(e.path, `${e.mode} ${e.oid}`);
+    const asEntry = (e: IndexEntry) => `${e.mode.toString(8).padStart(6, '0')} ${e.id}`;
+    // Files named, each found in the index by its path, as it is (none being merged, no folder of its name in HEAD);
+    // anything else, by looking at each entry.
+    const files = all.map((p) => {
+      const e = p ? index.getByPath(p) : null;
+      const alone = e && entryPath(e) === p && STAGES.slice(1).every((stage) => !index.getByPath(p, stage)) && ![...inHead.keys()].some((h) => h.startsWith(`${p}/`));
+      return alone ? e : null;
+    });
+    if (files.every(Boolean)) return files.some((e, i) => inHead.get(all[i]!) !== asEntry(e!)) || inHead.size !== new Set(all).size;
     let count = 0;
     for (const e of index.entries()) {
       const path = entryPath(e);
       if (!wanted(path)) continue;
       // An entry being merged is a change of its own.
-      if (stageOf(e) !== 0 || inHead.get(path) !== `${e.mode.toString(8).padStart(6, '0')} ${e.id}`) return true;
+      if (stageOf(e) !== 0 || inHead.get(path) !== asEntry(e)) return true;
       count++;
     }
     return count !== inHead.size;
@@ -1196,7 +1234,7 @@ export class LibgitRepository implements Repository {
     const index = this.lg.Index.inMemory();
     if (tree) index.readTree(repo.getTree(tree));
     repo.setIndex(index);
-    this.stageInto(index, paths);
+    this.stageInto(repo, index, paths);
     return index.writeTree();
   }
 
@@ -1247,8 +1285,8 @@ export class LibgitRepository implements Repository {
     // workspace staged as `.` read every file of it and asked JavaScript of each (230 ms for 3,000, where git's add -A
     // took 36: 0266).
     const changed = [...new Set((await this.status()).map((s) => s.path))];
-    const { index } = await this.index();
-    if (changed.length) this.stageInto(index, changed);
+    const { repo, index } = await this.index();
+    if (changed.length) this.stageInto(repo, index, changed);
     this.locked(() => index.write());
     const head = await this.head();
     const tree = index.writeTree();
@@ -1484,6 +1522,39 @@ function removeFrom(index: EsIndex, wanted: (path: string) => boolean): boolean 
   }
   for (const [path, stage] of gone) index.removePath(path, { stage: STAGES[stage]! });
   return gone.length > 0;
+}
+
+/**
+ * The index's entries at these paths taken out, every stage: a file's found by its path (a file's entry has none
+ * under it); a folder's, or a name the index holds only in another case (as a file system that ignores case finds
+ * it), by looking at each entry.
+ */
+function removeNamed(index: EsIndex, paths: string[]): void {
+  const rest: string[] = [];
+  for (const p of paths) {
+    const found = p ? STAGES.map((stage) => index.getByPath(p, stage)) : [];
+    if (found.some(Boolean) && found.every((e) => !e || entryPath(e) === p)) found.forEach((e, i) => e && index.removePath(p, { stage: STAGES[i]! }));
+    else rest.push(p);
+  }
+  if (rest.length) removeFrom(index, within(rest));
+}
+
+/** The index's entries at exactly this path taken out, every stage (none of another case, nor under it). */
+function removeExactly(index: EsIndex, path: string): void {
+  STAGES.forEach((stage) => {
+    const e = index.getByPath(path, stage);
+    if (e && entryPath(e) === path) index.removePath(path, { stage });
+  });
+}
+
+/**
+ * The index's entries under a folder's path taken out: found by libgit2 where the path, as a pathspec, means itself
+ * (it has none of a pattern's characters); else by looking at each entry.
+ */
+function removeUnder(index: EsIndex, folder: string): void {
+  const inside = (path: string) => path.startsWith(`${folder}/`);
+  if (/[*?[\\]/.test(folder)) removeFrom(index, inside);
+  else index.removeAll([folder], { onMatch: ({ path }) => (inside(path) ? 0 : 1) });
 }
 
 /** A file's state as `git status --porcelain` says it: the index against HEAD, then the working tree against the index. */

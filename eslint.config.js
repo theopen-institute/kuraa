@@ -39,10 +39,22 @@ const contractOnly = (f) => ({ 'no-restricted-imports': ['error', { patterns: [{
 const featureCore = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@codemirror/*'], 'Features reach the core only through @kuraa/feature-kit (and the kernel, editor-kit, feature-ui and formats; run-kit for the services it defines).');
 const featureClient = restrict(['@kuraa/host*', '@kuraa/client*', '@kuraa/session*', '@kuraa/run-kit', '@codemirror/*', 'node:*'], 'A feature’s client half runs in the browser, and reaches the client only through @kuraa/feature-kit/client.');
 // Files of a feature's that run in the browser besides its client half (annotations' format, read there too).
-const CLIENT_EXTRA = { annotations: ['format.ts'] };
+const CLIENT_EXTRA = { annotations: ['format.ts'], code: ['behind.ts', 'chunks.ts'] };
 // The core imports no feature: whoever starts it passes them, as run components. Their contract
 // (@kuraa/feature-kit) and what they draw with (@kuraa/feature-ui) it may.
 const noFeatures = { 'no-restricted-imports': ['error', { patterns: [{ regex: `^@kuraa/(${[...FEATURES, 'features'].join('|')}|feature-(?!(kit|ui)(/|$))[^/]+)(/.*)?$`, message: 'The core imports no feature: whoever starts it passes them (@kuraa/features). Their contract, @kuraa/feature-kit, and @kuraa/feature-ui, it may.' }] }] };
+
+// What the host core may not import (its blocks below).
+// What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
+const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, ./crypto.ts (0321): Node's on a computer, Bare's on a phone.");
+const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
+const hostCore = [
+  restrict(['@kuraa/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
+  restrict(['@kuraa/engine-*', '@kuraa/env-*', '@kuraa/tool-*', '@kuraa/sync-*', '@kuraa/run-components'], 'The host imports no run component; the program that starts it passes them.'),
+  restrict(['@kuraa/format-*'], 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa/formats.'),
+  noFeatures,
+  noYjs,
+];
 
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**','.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**', 'packages/git-native/build/work/**'] },
@@ -207,14 +219,18 @@ export default tseslint.config(
     // The host core knows no language, no place to run code and no online copy: run components are
     // passed in by whoever starts it (the command line here, the desktop app, tests).
     files: ['packages/host/src/**'],
-    ignores: ['packages/host/src/cli.ts'],
-    rules: merge(
-      restrict(['@kuraa/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
-      restrict(['@kuraa/engine-*', '@kuraa/env-*', '@kuraa/tool-*', '@kuraa/sync-*', '@kuraa/run-components'], 'The host imports no run component; the program that starts it passes them.'),
-      restrict(['@kuraa/format-*'], 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa/formats.'),
-      noFeatures,
-      noYjs,
-    ),
+    ignores: ['packages/host/src/cli.ts', 'packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
+    rules: merge(...hostCore, noCrypto, noPrograms),
+  },
+  {
+    // Its interfaces to what a runtime may have or lack (0321): the one module of the host's that asks a runtime's
+    // crypto itself, and the one that starts programs.
+    files: ['packages/host/src/crypto.ts'],
+    rules: merge(...hostCore, noPrograms),
+  },
+  {
+    files: ['packages/host/src/programs.ts'],
+    rules: merge(...hostCore, noCrypto),
   },
   {
     files: ['packages/host/src/cli.ts'],

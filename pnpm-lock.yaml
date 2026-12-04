@@ -464,6 +464,9 @@ importers:
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa/run-kit':
+        specifier: workspace:*
+        version: link:../run-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1270,6 +1273,9 @@ importers:
       '@kuraa/annotations':
         specifier: workspace:*
         version: link:../annotations
+      '@kuraa/code':
+        specifier: workspace:*
+        version: link:../code
       '@kuraa/coding':
         specifier: workspace:*
         version: link:../coding

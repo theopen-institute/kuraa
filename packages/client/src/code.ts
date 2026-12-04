@@ -1,9 +1,37 @@
 // The open document's code session as components see it (0092): the chunk
-// runner (runs.ts) behind the contract's CodeSession. Running a chunk from the
-// document stays the core's; running all, stopping, restarting and the
+// runner (runs.ts) behind the contract's CodeSession, and the component that
+// draws chunks' run controls and outputs (0322). The chunks and their run keys
+// stay the core's; their controls, running all, stopping, restarting and the
 // workspace's packages are a component's (@kuraa/code), through this.
-import type { CodeSession } from '@kuraa/feature-kit/client';
+import type { CodeChunkView, CodeSession } from '@kuraa/feature-kit/client';
 import type { ChunkRunner } from './runs.js';
+
+type ChunkDrawer = (chunk: CodeChunkView) => () => void;
+
+/** The components that draw chunks' run controls and outputs (0322: CodeService.drawChunks), first first. */
+const drawers: ChunkDrawer[] = [];
+const drawersChanged = new Set<() => void>();
+
+/** A component's drawing of chunks, until stopped. */
+export function addChunkDrawer(fn: ChunkDrawer): () => void {
+  drawers.push(fn);
+  for (const f of [...drawersChanged]) f();
+  return () => {
+    const i = drawers.indexOf(fn);
+    if (i < 0) return;
+    drawers.splice(i, 1);
+    for (const f of [...drawersChanged]) f();
+  };
+}
+
+/** Be told when the component that draws chunks may be another (one came or went). Returns how to stop. */
+export function onChunkDrawers(fn: () => void): () => void {
+  drawersChanged.add(fn);
+  return () => void drawersChanged.delete(fn);
+}
+
+/** What draws chunks now: the first component's to say it does, or none. */
+export const chunkDrawer = (): ChunkDrawer | null => drawers[0] ?? null;
 
 const made = new WeakMap<ChunkRunner, CodeSession>();
 

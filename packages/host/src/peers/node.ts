@@ -43,7 +43,7 @@ import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
-import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readOutputs, type ControlMessage, type OutputsFrame } from './link.js';
+import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -181,8 +181,8 @@ export interface NodeEvents {
   refs?(link: PeerLink): void;
   /** A message about rooms. */
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
-  /** Run outputs as they happen on the device (outputs.ts, 0062). */
-  outputs?(link: PeerLink, frame: OutputsFrame): void;
+  /** A component's device data as it happens on the device (deviceData.ts, 0319). */
+  data?(link: PeerLink, shelf: string, frame: DataFrame): void;
   /** The answer of the device that let this one in, when joining; `fromServer`: a server's (0099), its copy to be checked. */
   welcome?(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>, fromServer?: boolean): void;
   /** The members changed (a device paired or removed). */
@@ -953,7 +953,7 @@ export class PeerNode {
    * A hello for a device (hellos.ts, helloFor): as the node sends it at connecting, after a change and once the
    * network is known, and as the tests ask for it.
    */
-  private helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; outputs: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+  private helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
     return this.hellos.helloFor(link, same, proving);
   }
 
@@ -1004,12 +1004,12 @@ export class PeerNode {
     if (m.type === 'refs') {
       link.heads = readHeads(m.heads);
       link.spaces = readHeads(m.spaces);
-      link.outputs = readOutputs(m.outputs);
+      link.data = readData(m.data);
       this.events.refs?.(link);
     }
     else if (m.type === 'room') this.events.room?.(link, m);
-    else if (m.type === 'outputs') {
-      if (link.hello?.workspace === this.ws.id) this.events.outputs?.(link, m.frame);
+    else if (m.type === 'data') {
+      if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);
     }
     else if (m.type === 'records') {
       if (link.hello?.workspace === this.ws.id && Array.isArray(m.records)) await this.takeRecords(link, m.records.slice(0, MAX_RECORDS));
@@ -1112,7 +1112,7 @@ export class PeerNode {
       link.hello = h;
       link.heads = readHeads(h.heads);
       link.spaces = readHeads(h.spaces);
-      link.outputs = readOutputs(h.outputs);
+      link.data = readData(h.data);
       if (h.workspace === this.ws.id && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ws.id) await this.gossiping.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071). And
@@ -1217,7 +1217,7 @@ export class PeerNode {
     link.hello = h;
     link.heads = readHeads(h.heads);
     link.spaces = readHeads(h.spaces);
-    link.outputs = readOutputs(h.outputs);
+    link.data = readData(h.data);
     if (same) await this.gossiping.asked(link, { gossip: true });
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
@@ -1350,9 +1350,9 @@ export class PeerNode {
     return this.transfer.fetch(remote, o);
   }
 
-  /** Fetch the run outputs a paired device has (transfer.ts, fetchOutputs). */
-  fetchOutputs(remote: string): Promise<boolean> {
-    return this.transfer.fetchOutputs(remote);
+  /** Fetch the device data a paired device has (transfer.ts, fetchData). */
+  fetchData(remote: string): Promise<boolean> {
+    return this.transfer.fetchData(remote);
   }
 
   /** Something that went wrong in the background, logged; not once this device is closing (what it worked on may be gone). */
@@ -1360,11 +1360,11 @@ export class PeerNode {
     if (!this.closing) this.o.log(`peers: ${e.message}`);
   }
 
-  /** Tell every connected device where this one's branches and outputs are, and the spaces each may read (0066). */
-  async broadcastRefs(heads: Record<string, string>, outputs: Record<string, string>): Promise<void> {
+  /** Tell every connected device where this one's branches and device data are, and the spaces each may read (0066). */
+  async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
-    for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, outputs, spaces: await this.access.spaceHeads(link.key, listed) });
+    for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
   }
 
   /** Tell every connected device something. */

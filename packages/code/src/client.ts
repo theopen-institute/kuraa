@@ -1,10 +1,12 @@
 // Running code's client half (0092): the open document's code session in its ⋯
 // menu (how it stands, Run all, Interrupt, Restart, Packages…), the Packages
-// dialog, and a way to it in Settings › Components, in its row. All through the host's code
-// service (CodeService), the session the core follows for the open document.
+// dialog, a way to it in Settings › Components, in its row, and each chunk's run controls and output (0322,
+// chunks.ts), with what is said beside one whose output or session misses the code above (0320, behind.ts). All
+// through the host's code service (CodeService), the session the core follows for the open document.
 import { createApp } from 'vue';
-import { defineClientFeature, type CodeSession, type FeatureClientContext, type FeatureMenuEntry } from '@kuraa/feature-kit/client';
+import { CODE_RUN_KEYS, defineClientFeature, type CodeSession, type FeatureClientContext, type FeatureMenuEntry } from '@kuraa/feature-kit/client';
 import PackagesPanel from './PackagesPanel.vue';
+import { drawChunk } from './chunks.js';
 import { S } from './strings.js';
 
 const swallow = (p: Promise<unknown>) => void p.catch(() => undefined);
@@ -89,6 +91,13 @@ export const codeClient = defineClientFeature({
     return lines;
   },
   settings: { workspace: { label: S.settings.label, inline: true, mount: mountSettings } },
+  // The run keys are the core's, in a chunk's code, where this draws it.
+  help: [
+    { group: S.help.group, does: S.help.runChunk, keys: [CODE_RUN_KEYS.chunk] },
+    { group: S.help.group, does: S.help.runLine, keys: [CODE_RUN_KEYS.line] },
+  ],
+  // Each chunk's run controls and output, and whether they miss the code above as it reads (0320, 0322).
+  activate: (ctx) => ctx.host.code.drawChunks((chunk) => drawChunk(chunk, ctx.keyLabel)),
 });
 
 export const clients = { code: codeClient };

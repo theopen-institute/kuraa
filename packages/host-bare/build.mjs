@@ -34,8 +34,9 @@ const say = (m) => stdout.write(`build (host under Bare): ${m}\n`);
 // Node's modules, by either name, for which fills.ts has something Bare's lack, and what (null: not here at all).
 const FILLED = {
   zlib: { crc32: 'f.crc32', createBrotliDecompress: "f.notUnderBare('zlib.createBrotliDecompress')" },
-  crypto: { randomInt: 'f.randomInt', hkdfSync: 'f.hkdfSync', createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
-  child_process: { execFile: 'f.execFile', execFileSync: 'f.execFileSync' },
+  // (A random integer and HKDF, the host makes itself: its one crypto interface, 0321.)
+  crypto: { createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
+  // (Starting a program: the host's own module says none starts under Bare, 0321.)
   module: { register: "f.notUnderBare('module.register')" },
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
 };

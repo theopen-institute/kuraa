@@ -6,7 +6,7 @@
 // Any page with the workspace's access may send one, as any may render: what it sends is checked to be data, and it
 // could have written the block's text, or an image, as well. The latest sent for a text is kept. What renders have not
 // used for longest goes, past MAX_KEPT.
-import { createHash } from 'node:crypto';
+import { hashing } from './crypto.js';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { checkDrawing } from '@kuraa/editor-kit/drawing';
@@ -40,7 +40,7 @@ export class Drawings {
   constructor(private readonly dir: string) {}
 
   private key(language: string, text: string): string {
-    return createHash('sha256').update(JSON.stringify([language, drawingText(text)])).digest('hex').slice(0, 40);
+    return hashing('sha256').update(JSON.stringify([language, drawingText(text)])).digest('hex').slice(0, 40);
   }
 
   /** A drawing kept, checked again first; else why not. */

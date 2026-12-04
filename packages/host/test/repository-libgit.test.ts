@@ -334,16 +334,36 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       ['unstage', ['nothing.md']],
       ['stage', ['.']],
     ];
-    for (const [what, paths] of steps) {
-      await p[what as 'stage'](paths);
-      await n[what as 'stage'](paths);
-      const at = `${what} ${paths.join(', ')}`;
-      expect(await n.indexTree(), at).toBe(await p.indexTree());
-      expect(gitStatus(nd), at).toBe(gitStatus(pd));
-      for (const q of [['notes.md'], ['new1.md'], ['drafts'], ['chapter one'], ['run.sh', 'plot']]) {
-        expect(await n.staged(q), `${at}: staged ${q.join(', ')}`).toBe(await p.staged(q));
+    const take = async (steps: [string, string[]][]) => {
+      for (const [what, paths] of steps) {
+        await p[what as 'stage'](paths);
+        await n[what as 'stage'](paths);
+        const at = `${what} ${paths.join(', ')}`;
+        expect(await n.indexTree(), at).toBe(await p.indexTree());
+        expect(gitStatus(nd), at).toBe(gitStatus(pd));
+        for (const q of [['notes.md'], ['new1.md'], ['drafts'], ['chapter one'], ['run.sh', 'plot'], ['drafts/deeper'], ['drafts/skip.log'], ['notes.md', 'new [1].md']]) {
+          expect(await n.staged(q), `${at}: staged ${q.join(', ')}`).toBe(await p.staged(q));
+        }
       }
-    }
+    };
+    await take(steps);
+    // A file named is taken by itself (0323): a folder become a file of its name, a file become a folder, and a file
+    // kept though it is of a kind ignored, changed.
+    inBoth([pd, nd], (d) => git(d, 'add', '-f', 'drafts/skip.log'));
+    inBoth([pd, nd], (d) => {
+      rmSync(join(d, 'drafts', 'deeper'), { recursive: true });
+      writeFileSync(join(d, 'drafts', 'deeper'), 'Now a file.\n');
+      rmSync(join(d, 'notes.md'));
+      mkdirSync(join(d, 'notes.md'));
+      writeFileSync(join(d, 'notes.md', 'part.md'), 'Now a folder.\n');
+      writeFileSync(join(d, 'drafts', 'skip.log'), 'Kept, changed.\n');
+    });
+    await take([
+      ['stage', ['drafts/deeper']],
+      ['stage', ['notes.md/part.md']],
+      ['stage', ['drafts/skip.log']],
+      ['stage', ['notes.md']],
+    ]);
   });
 
   it('makes a tree of the working tree\'s files without touching the index', async () => {

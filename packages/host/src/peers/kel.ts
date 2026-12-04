@@ -18,7 +18,7 @@
 // it"). Two different events at the same place in one identity's log (only a
 // leaked recovery key could make that so) leave the identity in dispute, and
 // nothing its keys sign counts.
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
@@ -59,7 +59,7 @@ export interface Rotation {
 
 export type KeyEvent = Inception | Rotation;
 
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 
 type Unsigned = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
 

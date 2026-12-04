@@ -36,7 +36,7 @@
 //
 // The git config this layer has always used (remotes, kuraa.removed,
 // kuraa.revokedlinks) stays: it is what the records taken say, applied.
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { z } from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
@@ -140,7 +140,7 @@ export function recordKey(r: MemberRecord): string {
 }
 
 /** A record's key, short (node.ts, want): 64 bits of its hash. */
-export const shortKey = (r: MemberRecord) => createHash('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
+export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
 
 /**
  * How far ahead of this device's clock a record may say it was made (0071):

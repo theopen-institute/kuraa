@@ -9,8 +9,9 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languageSupport } from './languages.js';
-import { chunkOf, describeRun, engineOf, renderOutputs, type Chunk, type ChunkRunner, type Rebuild } from './runs.js';
-import { chunkName, describeBehind } from './upstream.js';
+import type { CodeChunkRun, CodeChunkView } from '@kuraa/feature-kit/client';
+import { chunkOf, engineOf, type Chunk, type ChunkRunner } from './runs.js';
+import { chunkDrawer, onChunkDrawers } from './code.js';
 import { askText } from './ask.js';
 import { defaultBlock } from './blocks.js';
 import { APP_KEYS } from './keys.js';
@@ -41,8 +42,9 @@ export function editableChanged(view: PMView): void {
 
 /**
  * A text block edited in CodeMirror, kept in sync with ProseMirror (and so with
- * the room). A runnable block (a knitr chunk) also gets run controls in its
- * header and its latest output below; outputs are not part of the document.
+ * the room). A runnable block (a knitr chunk) also has room for run controls in
+ * its header and its latest output below, which a component draws (0322); outputs
+ * are not part of the document.
  */
 class CodeView implements NodeView {
   dom: HTMLElement;
@@ -56,9 +58,14 @@ class CodeView implements NodeView {
   private runner: ChunkRunner | null = null;
   private actions: HTMLElement | null = null;
   private output: HTMLElement | null = null;
-  private shownRun: string | null = null;
   private unsubscribe: (() => void) | null = null;
-  private ticker: ReturnType<typeof setInterval> | null = null;
+  /** What draws its run controls and output (0322), how to stop that, and who is told as it changes. */
+  private drawnBy: ((chunk: CodeChunkView) => () => void) | null = null;
+  private stopDrawn: (() => void) | null = null;
+  private stopDrawers: (() => void) | null = null;
+  private readonly changed = new Set<() => void>();
+  /** Why the latest run, clear or interrupt asked for here could not be done. */
+  private error: string | null = null;
   /** Its drawing, where a block renderer claims its language (0196, step 12). */
   private drawing: HTMLElement | null = null;
   private drawTimer: ReturnType<typeof setTimeout> | null = null;
@@ -91,7 +98,7 @@ class CodeView implements NodeView {
       this.label = Object.assign(document.createElement('span'), { className: 'code-node-label', textContent: h.prefix });
       header.append(this.label);
     }
-    // At the header's right: a chunk's run controls, then Copy, which every block has.
+    // At the header's right: a chunk's run controls (a component's to draw), then Copy, which every block has.
     const tools = document.createElement('span');
     tools.className = 'code-node-tools';
     if (hint.run && ctx.runner) {
@@ -125,11 +132,11 @@ class CodeView implements NodeView {
     mine.add(this);
     if (this.runner) {
       this.output = document.createElement('div');
-      this.output.className = 'chunk-output';
       this.output.contentEditable = 'false';
       this.dom.append(this.output);
-      this.unsubscribe = this.runner.subscribe(() => this.renderRun());
-      this.renderRun();
+      this.unsubscribe = this.runner.subscribe(() => this.tell());
+      this.stopDrawers = onChunkDrawers(() => this.drawRun());
+      this.drawRun();
     }
   }
 
@@ -226,31 +233,96 @@ class CodeView implements NodeView {
     return !!this.hint.run && this.getPos() !== undefined && !!this.runner?.canRun(engineOf(this.node, this.hint));
   }
 
-  private report(p: Promise<unknown>): void {
+  /**
+   * Its run controls and output, drawn by the component that draws chunks (0322), drawn anew when that is another.
+   * Where none draws them, the block has neither, and its run keys do nothing.
+   */
+  private drawRun(): void {
+    if (!this.actions || !this.output) return;
+    this.stopDrawn?.();
+    this.stopDrawn = null;
+    this.changed.clear();
+    this.actions.replaceChildren();
+    this.output.replaceChildren();
+    this.output.className = 'chunk-output';
+    this.output.hidden = true;
+    this.drawnBy = chunkDrawer();
+    if (!this.drawnBy) return;
+    try {
+      this.stopDrawn = this.drawnBy(this.chunkView());
+    } catch (e) {
+      console.error('[kuraa] a component could not draw a code chunk', e);
+    }
+  }
+
+  /** The block as the component drawing it is given it. */
+  private chunkView(): CodeChunkView {
+    const runner = this.runner!;
+    const at = (fn: (pos: number) => Promise<unknown>) => {
+      const pos = this.getPos();
+      if (pos !== undefined) this.attempt(fn(pos));
+    };
+    return {
+      actions: this.actions!,
+      output: this.output!,
+      state: () => this.runState(),
+      onChange: (fn) => {
+        this.changed.add(fn);
+        return () => void this.changed.delete(fn);
+      },
+      run: () => void this.runChunk(),
+      runFirst: (chunks) => at((pos) => runner.runFirst(pos, chunks)),
+      interrupt: () => this.attempt(runner.interrupt()),
+      clear: () => at((pos) => runner.clear(pos)),
+    };
+  }
+
+  /** How it stands, for the component drawing it: null where it cannot run here. */
+  private runState(): CodeChunkRun | null {
+    const runner = this.runner;
+    const pos = this.getPos();
+    if (!runner || pos === undefined || !this.runnable()) return null;
+    // A chunk just made is not among the runner's until its chunks are next read: its place guessed till then.
+    const chunk = runner.chunkState(pos) ?? runner.chunkState(pos, this.chunk() ?? undefined);
+    if (!chunk) return null;
+    return { chunk, ...runner.state(pos), unavailable: runner.unavailable, error: this.error };
+  }
+
+  private tell(): void {
+    for (const fn of [...this.changed]) fn();
+  }
+
+  /** A run, clear or interrupt asked for here: what stops it is said in its state until the next. */
+  private attempt(p: Promise<unknown>): void {
+    if (this.error) {
+      this.error = null;
+      this.tell();
+    }
     p.catch((e: Error) => {
-      if (this.output) this.output.prepend(Object.assign(document.createElement('pre'), { className: 'out-error', textContent: e.message }));
+      this.error = e.message;
+      this.tell();
     });
   }
 
   private runChunk(): boolean {
     const c = this.chunk();
-    if (!c || !this.runner?.canRun(c.engine) || this.runner.unavailable) return false;
-    this.report(this.runner.run(c));
+    if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable) return false;
+    this.attempt(this.runner.run(c));
     return true;
   }
 
   /** ⌘↩: run the selection, or the current line and move to the next one. */
   private runLine(): boolean {
     const c = this.chunk();
-    if (!c || !this.runner?.canRun(c.engine) || this.runner.unavailable) return false;
+    if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable) return false;
     const { state } = this.cm;
     const { main } = state.selection;
     if (!main.empty) {
-      this.report(this.runner.run(c, state.sliceDoc(main.from, main.to)));
+      this.attempt(this.runner.run(c, state.sliceDoc(main.from, main.to)));
       return true;
     }
     const line = state.doc.lineAt(main.head);
-    if (line.text.trim()) this.report(this.runner.run(c, line.text));
+    if (line.text.trim()) this.attempt(this.runner.run(c, line.text));
     if (line.number < state.doc.lines) this.cm.dispatch({ selection: { anchor: state.doc.line(line.number + 1).from }, scrollIntoView: true });
     return true;
   }
@@ -287,81 +359,6 @@ class CodeView implements NodeView {
     }, 'copy');
     b.dataset.testid = 'code-copy';
     return b;
-  }
-
-  private renderRun(): void {
-    const runner = this.runner;
-    const pos = this.getPos();
-    if (!runner || !this.actions || !this.output || pos === undefined) return;
-    if (this.ticker) clearInterval(this.ticker);
-    this.ticker = null;
-    if (!this.runnable()) {
-      this.actions.replaceChildren();
-      this.output.replaceChildren();
-      this.output.hidden = true;
-      this.shownRun = null;
-      return;
-    }
-    const { last, pending, stale, upstream } = runner.state(pos);
-
-    // How a run waiting or under way stands: here, or on another device (0062), which this one cannot stop.
-    const status = pending && Object.assign(document.createElement('span'), { className: 'chunk-status' });
-    if (pending && status) {
-      const where = pending.device;
-      const tick = () => {
-        const secs = Math.round((Date.now() - Date.parse(pending.queuedAt)) / 1000);
-        status.textContent = pending.state === 'queued' ? (where ? S.code.queuedOn(where) : S.code.queued) : where ? S.code.runningOn(where, secs) : S.code.running(secs);
-      };
-      tick();
-      if (pending.state === 'running') this.ticker = setInterval(tick, 1000);
-    }
-    if (pending && status && !pending.device) {
-      this.actions.replaceChildren(status, this.button(S.code.stop, S.code.stopTitle, () => this.report(runner.interrupt()), 'stop'));
-    } else if (runner.unavailable) {
-      // Where code runs is not there (Podman missing, say): Run is offered, but not to press, saying why as its tooltip.
-      const run = this.button(S.code.run, runner.unavailable, () => undefined, 'run');
-      run.disabled = true;
-      this.actions.replaceChildren(...(status ? [status] : []), run);
-    } else {
-      // Offered only when the session does not have the chunks above as they now read.
-      const rebuild = runner.rebuild(pos);
-      this.actions.replaceChildren(
-        ...(status ? [status] : []),
-        ...(rebuild ? [this.button(rebuild.fresh ? S.code.runAbove : S.code.rebuildAbove, rebuildTitle(rebuild), () => this.report(runner.rebuildAbove(pos)), 'rebuild')] : []),
-        this.button(S.code.run, S.code.runTitle, () => this.runChunk(), 'run'),
-      );
-    }
-
-    this.output.hidden = !last;
-    this.output.classList.toggle('pending', !!pending);
-    this.output.classList.toggle('stale', stale || !!upstream);
-    if (!last) {
-      this.output.replaceChildren();
-      this.shownRun = null;
-      return;
-    }
-    const meta = document.createElement('div');
-    meta.className = 'chunk-meta';
-    meta.append(Object.assign(document.createElement('span'), { textContent: describeRun(last) }));
-    if (stale) meta.append(Object.assign(document.createElement('span'), { className: 'chunk-stale', textContent: S.code.codeChanged, title: S.code.codeChangedTitle }));
-    else if (upstream) {
-      meta.append(Object.assign(document.createElement('span'), {
-        className: 'chunk-stale upstream',
-        textContent: describeBehind(upstream),
-        title: S.code.upstreamTitle(chunkName(upstream.chunk), upstream.why),
-      }));
-    }
-    meta.append(this.button('×', S.code.clear, () => this.report(runner.clear(pos)), 'clear'));
-    if (this.shownRun === last.id && this.output.firstChild) {
-      this.output.firstChild.replaceWith(meta);
-      return;
-    }
-    this.shownRun = last.id;
-    const body = document.createElement('div');
-    body.className = 'chunk-outputs';
-    const rendered = renderOutputs(last.outputs);
-    body.append(...(rendered.length ? rendered : [Object.assign(document.createElement('div'), { className: 'out-none', textContent: S.code.noOutput })]));
-    this.output.replaceChildren(meta, body);
   }
 
   /** The code and its header are to be typed in only where the document is (0136). */
@@ -412,7 +409,7 @@ class CodeView implements NodeView {
       { key: 'ArrowDown', run: () => this.escape('line', 1) },
       { key: 'ArrowRight', run: () => this.escape('char', 1) },
       // In a runnable chunk ⌘↩ runs the line (as in RStudio); elsewhere it leaves the block.
-      { key: APP_KEYS.runLine, run: () => (this.runnable() ? this.runLine() : this.exitBelow()) },
+      { key: APP_KEYS.runLine, run: () => (this.drawnBy && this.runnable() ? this.runLine() : this.exitBelow()) },
       { key: APP_KEYS.runChunk, run: () => this.runChunk() },
       {
         // The markdown cue: a closing fence on the last line, then Enter, ends the block.
@@ -512,7 +509,9 @@ class CodeView implements NodeView {
   ignoreMutation() { return true; }
   destroy() {
     this.unsubscribe?.();
-    if (this.ticker) clearInterval(this.ticker);
+    this.stopDrawers?.();
+    this.stopDrawn?.();
+    this.changed.clear();
     if (this.drawTimer) clearTimeout(this.drawTimer);
     if (this.keepTimer) clearTimeout(this.keepTimer);
     for (const stop of this.stopDrawing) stop();
@@ -561,8 +560,3 @@ export function buildNodeViews(hints: Record<string, NodeViewHint>, ctx: NodeVie
   return out;
 }
 
-/** What Rebuild above does, and why it is offered. */
-function rebuildTitle(r: Rebuild): string {
-  const n = r.chunks.length;
-  return r.fresh ? S.code.rebuildFresh(n) : S.code.rebuildWhy(chunkName(r.chunk), r.why, n);
-}

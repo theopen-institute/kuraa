@@ -714,7 +714,7 @@ revealFolderOf(selected.value);
 .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A name typed in its row (0310): where the name was, as tall as the row. */
 .tree-naming {
-  flex: 1; min-width: 0; margin: -2px 0; padding: 1px 4px; font: inherit; font-weight: normal; color: var(--text);
+  flex: 1; min-width: 0; margin: -2px 0; padding: var(--sp-1) var(--sp-4); font: inherit; font-weight: normal; color: var(--text);
   background: var(--bg); border: 1px solid var(--accent); border-radius: var(--r-2); outline: none; cursor: text;
 }
 .tree-file.untitled .tree-name { color: var(--muted); font-style: italic; }
@@ -738,4 +738,9 @@ revealFolderOf(selected.value);
 .tree [draggable='true'] { cursor: grab; }
 /* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
 .tree-conflict { margin-left: 4px; color: var(--warn); font-size: var(--fs-11); cursor: pointer; text-decoration: underline dotted; }
-.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }</style>
+.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }/* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
+@media (pointer: coarse) {
+  .tree-row, .tree-dir-row { min-height: 44px; align-items: center; }
+  .tree-fold { align-self: stretch; justify-content: center; min-width: 32px; }
+}
+</style>

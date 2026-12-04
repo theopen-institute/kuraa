@@ -306,7 +306,6 @@ export const S = {
     or: 'or',
     findYourWay: 'Finding your way',
     app: 'Undo, settings, help',
-    code: 'Code chunks',
     tree: 'File list',
     newDocument: 'New document',
     navigation: 'Hide or show the sidebar',
@@ -319,8 +318,6 @@ export const S = {
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
-    runChunk: 'Run the chunk',
-    runLine: 'Run the line or selection',
     /** What an empty document says: little (the cues and keys are in Markdown and shortcuts, ⌘/). */
     placeholder: 'Start writing…',
   },
@@ -329,6 +326,8 @@ export const S = {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
+    /** The formatting bar on a touch screen (0315). */
+    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away' },
     opening: (name: string) => `Opening ${name}…`,
     couldNotOpen: (name: string) => `Could not open ${name}.`,
     outsideMerged: 'A change made outside the app was combined with this document.',
@@ -1137,44 +1136,10 @@ export const S = {
   code: {
     /** What runs the code, where no engine's own name is known. */
     engine: 'Code',
-    run: '▶ Run',
-    runTitle: `Run this chunk (${keyLabel('Mod-Shift-Enter')}). ${keyLabel('Mod-Enter')} runs the current line or selection.`,
     cannotRun: 'Code cannot run here now.',
     copyTitle: 'Copy all of this code',
-    stop: 'Stop',
-    stopTitle: 'Interrupt R, and drop queued runs',
-    queued: 'Queued…',
-    running: (secs: number) => `Running… ${secs > 0 ? `${secs} s` : ''}`,
-    /** A run on another device of the workspace, waiting or under way there (0062). */
-    queuedOn: (device: string) => `Queued on ${device}…`,
-    runningOn: (device: string, secs: number) => `Running on ${device}… ${secs > 0 ? `${secs} s` : ''}`,
-    runAbove: 'Run above',
-    rebuildAbove: 'Rebuild above',
-    codeChanged: 'code changed since',
-    codeChangedTitle: 'The chunk has been edited since this output was produced',
-    upstreamTitle: (name: string, why: 'not-run' | 'changed' | 'incomplete') =>
-      `This output was produced before ${name} ${why === 'not-run' ? 'had run' : why === 'changed' ? 'was last edited' : 'had run in full'}, so it may not match the code above. Run the chunks above and this one again to bring it up to date.`,
-    clear: 'Clear this output',
-    noOutput: 'No output.',
     drawingTitle: 'Click to change what it draws',
     drawingUnreadable: 'What was drawn could not be shown.',
-    plot: 'Plot',
-    ranPart: 'Ran part · ',
-    /** Where a run from another device of the workspace ran. */
-    onDevice: (device: string) => `on ${device}`,
-    rows: (shown: number, all: number, cols: number) => `${shown < all ? `${shown.toLocaleString()} of ` : ''}${count(all, 'row', 'rows')} · ${count(cols, 'column', 'columns')}`,
-    chunkLabel: (label: string) => `chunk “${label}”`,
-    chunkIndex: (n: number) => `chunk ${n}`,
-    behindChanged: (name: string) => `${name} changed since`,
-    behindNotRun: (name: string) => `ran without ${name}`,
-    behindIncomplete: (name: string) => `${name} had not run in full`,
-    rebuildFresh: (n: number) => `Nothing has run in this session yet: run ${n === 1 ? 'the chunk above' : `the ${n} chunks above`}, so this chunk has what they define.`,
-    rebuildWhy: (name: string, why: 'not-run' | 'changed' | 'incomplete', n: number) => {
-      const reason = why === 'not-run' ? `${name} has not run in this session`
-        : why === 'changed' ? `${name} has changed since it ran in this session`
-          : `${name} did not run in full`;
-      return `${reason[0]!.toUpperCase()}${reason.slice(1)}: run ${n === 1 ? 'it' : `it and the ${n - 1} below it`} again, so this chunk sees the code above as it now reads.`;
-    },
     language: 'language',
     editAtom: (what: string) => `Edit ${what}`,
     doubleClick: 'Double-click to edit',

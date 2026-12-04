@@ -22,6 +22,8 @@ import { RoomCache } from './room-cache.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { Runner, type RunOptions } from './runner.js';
+import { HostRuns } from './runs-service.js';
+import { DeviceShelves } from './peers/deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
@@ -59,7 +61,7 @@ import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { DEVICES_SERVICE, REFERENCES_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
+import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
@@ -486,6 +488,8 @@ export class Host {
     this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
     this.coreServices.set(WORKSPACE_INDEX_SERVICE, () => this.workspaceIndex.service());
+    // This device's runs, for the component that shares them with the other devices (0319).
+    this.coreServices.set(RUNS_SERVICE, () => this.runs.service());
     await this.features.refresh();
     const run = this.options.run;
     const components = await loadRunComponents(run?.components);
@@ -527,6 +531,7 @@ export class Host {
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
     });
+    this.runs.attach(this.runner);
     this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
     this.renders = new Renders({
       root: this.dir,
@@ -798,11 +803,11 @@ export class Host {
 
   /**
    * A document's runs as people see them: the latest of each chunk run here,
-   * and those the workspace's other devices published (0058), less those
-   * cleared anywhere.
+   * and those the workspace's other devices published (0058), as the component
+   * sharing them has them (0319), less those cleared anywhere.
    */
   async runsOf(path: string): Promise<RunRecord[]> {
-    const shared = this.peers?.outputs;
+    const shared = this.runs.shared;
     const hidden = shared ? await shared.hidden() : new Set<string>();
     const own = (await this.runner.outputs(path)).filter((r) => !hidden.has(r.id));
     return shared ? [...own, ...(await shared.runs(path))] : own;
@@ -810,15 +815,15 @@ export class Host {
 
   /** Runs of a document waiting or under way: this device's, and other devices' as they tell (0062). */
   async pendingOf(path: string): Promise<RunRecord[]> {
-    return [...this.runner.pending(path), ...((await this.peers?.outputs?.pending(path)) ?? [])];
+    return [...this.runner.pending(path), ...((await this.runs.shared?.pending(path)) ?? [])];
   }
 
   /** Clear one chunk's outputs, or all of a document's: this device's, and those other devices published (for every device). */
   async clearRuns(path: string, chunk?: ChunkRef): Promise<void> {
     const own = await this.runner.clear(path, chunk);
     // The other devices connected stop showing this device's at once (0062); the rest, once it publishes.
-    this.peers?.outputs?.cleared(own);
-    const ids = [...own, ...((await this.peers?.outputs?.hide(path, chunk)) ?? [])];
+    this.runs.shared?.cleared(own);
+    const ids = [...own, ...((await this.runs.shared?.hide(path, chunk)) ?? [])];
     if (ids.length) this.broadcastPath(path, { type: 'runs-removed', path, ids });
   }
 
@@ -1269,6 +1274,15 @@ export class Host {
    * now. Filled by what the core offers (the person's references and devices).
    */
   readonly coreServices = new Map<string, () => object | null>();
+  /** This device's runs for the component sharing them, and theirs shown with them (0319). */
+  readonly runs = new HostRuns({
+    runner: () => this.runner as Runner | undefined,
+    spaceOf: (path) => this.spaceOf(path),
+    broadcastPath: (path, message) => this.broadcastPath(path, message),
+    log: (m) => this.log(m),
+  });
+  /** Each component's shelf of the device's data (0319), joined to it while syncing runs (Peers). */
+  readonly shelves = new DeviceShelves((m) => this.log(m));
 
   /** A document's own files (0109) made these, and those in its folder not among them taken away (file-making.ts). Call inside serial(). */
   replaceOwnFiles(doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]> {
@@ -1299,7 +1313,7 @@ export class Host {
     // A folder made with them: nothing in it but what was made now.
     const isNewFolder = (folder: string) => all.every((p) => !p.startsWith(`${folder}/`) || made(p));
     const hidden = (p: string) => this.belongsTo(p) !== null;
-    await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`);
+    await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`, all);
   }
 
   /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */
@@ -1418,6 +1432,7 @@ export class Host {
         const make = this.coreServices.get(name);
         return make ? make() : undefined;
       },
+      deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

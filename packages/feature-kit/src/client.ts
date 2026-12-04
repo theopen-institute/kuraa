@@ -974,16 +974,117 @@ export interface RenderService {
 
 /**
  * The open document's code session (0011, 0092), where its type runs code: the
- * session on the host that runs its chunks, as this client follows it. Running
- * a chunk from the document is the core's (its node views); a component offers
- * the rest: running everything, stopping, starting again, the packages.
+ * session on the host that runs its chunks, as this client follows it. The
+ * chunks, their code and their run keys are the core's (its node views); a
+ * component offers the rest: each chunk's run controls and output (0322),
+ * running everything, stopping, starting again, the packages.
  */
 export interface CodeService {
   /** The open document's session, or null (none open, or its type runs no code). */
   session(): CodeSession | null;
   /** Be told when the open document's session is another (a document opened, closed). Returns how to stop. */
   onSession(fn: () => void): () => void;
+  /**
+   * Draw each runnable code chunk's run controls and output (0322): asked as each is shown, it fills `chunk.actions`
+   * and `chunk.output` until the stop it returns is called (the chunk gone, or drawing stopped). The first component's
+   * to draw takes every chunk; where none does, a chunk has neither, and its run keys (CODE_RUN_KEYS) do nothing.
+   * Returns how to stop drawing. @since 4.3
+   */
+  drawChunks(draw: (chunk: CodeChunkView) => () => void): () => void;
 }
+
+/**
+ * The keys that run a code chunk where a component draws it (CodeService.drawChunks), as key bindings write them:
+ * the chunk, and the line or selection in it (as RStudio's). The core handles them, in the chunk's code. @since 4.3
+ */
+export const CODE_RUN_KEYS = { chunk: 'Mod-Shift-Enter', line: 'Mod-Enter' } as const;
+
+/** Which chunk it is, as runs name chunks (CodeChunkState). @since 4.3 */
+export interface CodeChunkKey {
+  label: string | null;
+  /** Its place among the document's runnable chunks. */
+  index: number;
+  /** The hash of its code as it now reads. */
+  codeHash: string;
+}
+
+/** A step a session ran: which version of which chunk, and whether in full. @since 4.3 */
+export interface CodeStep extends CodeChunkKey {
+  complete: boolean;
+}
+
+/** A code chunk's place among the others, and what ran before its output and in its session (CodeChunkRun.chunk). @since 4.3 */
+export interface CodeChunkState {
+  chunk: CodeChunkKey & { engine: string };
+  /** The chunks above it that its engine runs, in document order, as they now read. */
+  above: CodeChunkKey[];
+  /** What its session had run before its output shown was made, or null (no output, or one from before this was kept). */
+  outputAfter: CodeStep[] | null;
+  /** What its engine's session here will have run once the runs queued are done; null where that is not known here. */
+  session: CodeStep[] | null;
+}
+
+/**
+ * A runnable code chunk, for a component to draw its run controls and output (CodeService.drawChunks). What its run
+ * calls cannot start (the host refuses, say) is said in `state().error` until the next. @since 4.3
+ */
+export interface CodeChunkView {
+  /** In its header, before Copy: its run controls. */
+  readonly actions: HTMLElement;
+  /** Below its code (hidden as it is given): its output. */
+  readonly output: HTMLElement;
+  /** How it stands; null while it cannot run here (no engine runs its language). */
+  state(): CodeChunkRun | null;
+  /** Be told when how it stands may have changed. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /** Run it, as it now reads. */
+  run(): void;
+  /** Run the chunks above it with these places (CodeChunkKey.index), in order: those to run first. */
+  runFirst(chunks: number[]): void;
+  /** Interrupt its session on this device, and drop the runs queued there. */
+  interrupt(): void;
+  /** Clear its output, for everyone. */
+  clear(): void;
+}
+
+/** How a code chunk stands (CodeChunkView.state). @since 4.3 */
+export interface CodeChunkRun {
+  /** Which it is, the chunks above it, and what its output and its session ran after (0320). */
+  chunk: CodeChunkState;
+  /** Its latest finished run, whose outputs are shown. */
+  last: CodeRun | null;
+  /** A run waiting or under way: here, or on another device of the workspace (its `device` says which: 0062), not this one's to stop. */
+  pending: CodeRun | null;
+  /** Its code has changed since `last` ran. */
+  stale: boolean;
+  /** Why code cannot run now, though an engine would run it (where it runs is not available), or null. */
+  unavailable: string | null;
+  /** Why its latest run, clear or interrupt asked for here could not be done, or null. */
+  error: string | null;
+}
+
+/** A run of a code chunk (CodeChunkRun), as the host reports it. @since 4.3 */
+export interface CodeRun {
+  id: string;
+  /** Which chunk it ran, as it read then, and whether only part of it (a line or a selection). */
+  chunk: { label: string | null; index: number; codeHash: string; partial?: boolean };
+  state: 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
+  /** What it produced, in order. */
+  outputs: CodeOutput[];
+  /** Who ran it. */
+  by: { name: string; color: string };
+  /** The device of the workspace it ran on, where another than this one (0058). */
+  device?: string;
+  queuedAt: string;
+  finishedAt: string | null;
+  ms: number | null;
+}
+
+/** A piece of a chunk's output (CodeRun.outputs). @since 4.3 */
+export type CodeOutput =
+  | { type: 'text' | 'message' | 'warning' | 'error' | 'note'; text: string }
+  | { type: 'image'; mime: string; data: string; width: number; height: number }
+  | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
 
 export interface CodeSession {
   /** How it stands now (read anew when onChange says). */

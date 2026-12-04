@@ -3,7 +3,7 @@
 // the one link they have (also). End to end, the two run Noise inside: the device in between reads nothing. Part of
 // a workspace's node (node.ts), which it reaches through TunnelsContext; this computer's nodes find each other's
 // tunnels here.
-import { createHmac } from 'node:crypto';
+import { keyedHashing } from '../crypto.js';
 import { pipeline, type Duplex } from 'node:stream';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { KeyPair } from '../keys.js';
@@ -147,8 +147,8 @@ export class Tunnels {
     for (const n of localNodes(this.ctx.computer()).values()) {
       if (n === this || !n.ctx.ws()?.secret) continue;
       const k = lanKeyFor(n.ctx.ws()!.secret);
-      const pad = createHmac('sha256', k).update(`kuraa also key\0${this.ctx.myKey()}\0${link.key}`).digest();
-      entries.push({ t: createHmac('sha256', k).update(`kuraa also\0${this.ctx.myKey()}\0${link.key}`).digest('hex').slice(0, 32), k: xor(Buffer.from(n.ctx.myKey(), 'hex'), pad).toString('hex') });
+      const pad = keyedHashing('sha256', k).update(`kuraa also key\0${this.ctx.myKey()}\0${link.key}`).digest();
+      entries.push({ t: keyedHashing('sha256', k).update(`kuraa also\0${this.ctx.myKey()}\0${link.key}`).digest('hex').slice(0, 32), k: xor(Buffer.from(n.ctx.myKey(), 'hex'), pad).toString('hex') });
     }
     if (entries.length) link.send({ type: 'also', entries: entries.slice(0, MAX_ALSO) });
   }
@@ -163,9 +163,9 @@ export class Tunnels {
     for (const n of localNodes(this.ctx.computer()).values()) {
       if (n === this || !n.ctx.ws()?.secret || n.ctx.closing()) continue;
       const k = lanKeyFor(n.ctx.ws()!.secret);
-      const enc = said.get(createHmac('sha256', k).update(`kuraa also\0${link.key}\0${this.ctx.myKey()}`).digest('hex').slice(0, 32));
+      const enc = said.get(keyedHashing('sha256', k).update(`kuraa also\0${link.key}\0${this.ctx.myKey()}`).digest('hex').slice(0, 32));
       if (!enc) continue;
-      const pad = createHmac('sha256', k).update(`kuraa also key\0${link.key}\0${this.ctx.myKey()}`).digest();
+      const pad = keyedHashing('sha256', k).update(`kuraa also key\0${link.key}\0${this.ctx.myKey()}`).digest();
       const theirs = xor(Buffer.from(enc, 'hex'), pad).toString('hex');
       if (theirs === n.ctx.myKey() || n.ctx.live(theirs)) continue;
       if (n.ctx.myKey() < theirs) n.tunnelTo(theirs, link, true);

@@ -6,7 +6,7 @@
 // go on without it in a session of their own (a fork). The lead stays where it is while its holder is with the others;
 // the order of devices (rank) only says who is next: those passed over last, then by a hash of the session's id and
 // the device's key, so that no key made in advance comes first.
-import { createHash } from 'node:crypto';
+import { hashing } from '../crypto.js';
 
 /** What a device of a session says it sees: the devices of the session it is linked to, and whether it holds the lead. */
 export interface View {
@@ -21,7 +21,7 @@ export const VIEW_MOST = 64;
 
 /** A device's place in the order of a session's devices (lower is first): a hash of the session's id and its key. */
 export function rank(session: string, device: string): string {
-  return createHash('sha256').update(`${session}\0${device}`).digest('hex');
+  return hashing('sha256').update(`${session}\0${device}`).digest('hex');
 }
 
 /**

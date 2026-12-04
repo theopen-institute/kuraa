@@ -138,7 +138,7 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     selection: () => invoke('haptic', { kind: 'selection' }),
     notice: () => invoke('haptic', { kind: 'notice' }),
   },
-  // The device's power and network (0379): asked once, then told of each change (the shell's `device` `change`).
+  // The device's power and network (0389): asked once, then told of each change (the shell's `device` `change`).
   device: {
     facts: () => invoke('device_facts'),
   },

@@ -494,7 +494,7 @@ export class Peers {
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.gate(x, y, space ?? null, o?.ours ?? false);
     // Whether each server connected holds this device's work (0112), looked at each minute, window open or not (every
-    // five while the device saves its battery: 0379).
+    // five while the device saves its battery: 0389).
     this.holdingClock = paced(() => {
       for (const l of this.node.links.values()) if (l.accepted && !l.closed && this.node.can(l.key, 'relay')) void this.serverHolding(l).catch(() => undefined);
     }, () => (this.savingBattery() ? SAVING_BATTERY.holdingMs : 60_000), 60_000);
@@ -504,7 +504,7 @@ export class Peers {
     });
   }
 
-  /** Whether the device saves its battery (0379): what this does on its own, less often. */
+  /** Whether the device saves its battery (0389): what this does on its own, less often. */
   private savingBattery(): boolean {
     return this.host.budget.budget().battery === 'save';
   }
@@ -811,12 +811,12 @@ export class Peers {
     else await this.node.start(true);
     this.stopRefs = this.host.onRefsChanged(() => this.announce());
     // What this device offers to do (0368): said in its hello, made again when where code runs comes or goes, and
-    // every five minutes (a renderer's program fetched, say; every fifteen while the device saves its battery: 0379).
+    // every five minutes (a renderer's program fetched, say; every fifteen while the device saves its battery: 0389).
     void this.sayOffers();
     this.stopOffers = this.host.runner?.onAvailability(() => void this.sayOffers());
     this.offersClock = paced(() => this.sayOffers(), () => (this.savingBattery() ? SAVING_BATTERY.offersMs : 5 * 60_000), 5 * 60_000);
     // Runs waiting for a device that is offline (0368, step 5): tried as devices come, and each minute (their day up;
-    // every five while the device saves its battery: 0379).
+    // every five while the device saves its battery: 0389).
     this.waitingRuns = new WaitingRuns(join(this.stateDir, 'waiting-runs.json'), {
       send: (run) => this.runElsewhere(run),
       tell: (path, record) => this.host.broadcastPath(path, { type: 'run', run: record }),

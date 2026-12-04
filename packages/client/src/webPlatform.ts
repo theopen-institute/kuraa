@@ -143,7 +143,7 @@ type Connection = EventTarget & { saveData?: boolean };
 type Battery = EventTarget & { charging: boolean };
 
 /**
- * What the browser tells of the device's power and network (0379): whether it is online, in every browser; Data
+ * What the browser tells of the device's power and network (0389): whether it is online, in every browser; Data
  * Saver and the battery, where it has them (Chromium). Low Power Mode and a costly network it never tells: not said,
  * rather than guessed.
  */

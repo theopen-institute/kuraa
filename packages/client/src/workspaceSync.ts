@@ -19,7 +19,7 @@ export interface WorkspaceSyncContext {
   chosen: Readonly<Ref<string | null>>;
   ready: Readonly<Ref<boolean>>;
   canAdd: Readonly<Ref<boolean>>;
-  /** The device saves its battery (0379): the link asked as seldom as while the window is hidden. */
+  /** The device saves its battery (0389): the link asked as seldom as while the window is hidden. */
   savingBattery: () => boolean;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;

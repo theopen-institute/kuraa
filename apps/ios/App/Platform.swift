@@ -7,7 +7,7 @@
 // Only the page's own frame, at the host's own address, is answered: nothing else is shown in this web view, as links
 // elsewhere open in their own apps (Page's PageDelegate).
 //
-// The app tells the page too (0379: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
+// The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
 import Network
 import UIKit
@@ -27,7 +27,7 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "open": 1,
     // A tap felt (UIFeedbackGenerator's): an impact, a selection, a notice (0369, step 4).
     "haptics": 1,
-    // The device's power and network (0379): Low Power Mode, the battery, the network's path.
+    // The device's power and network (0389): Low Power Mode, the battery, the network's path.
     "device": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
@@ -56,7 +56,7 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
 
   /** The page it answers: its address's host and port. */
   private let page: URL
-  /** The page it tells (0379: the device's facts as they change), once shown. */
+  /** The page it tells (0389: the device's facts as they change), once shown. */
   weak var view: WKWebView?
   private var watching: DeviceWatch.Token?
 
@@ -153,7 +153,7 @@ enum Spelling {
 }
 
 /**
- * What the device says of its power and its network (0379, the platform's `device`): Low Power Mode (told when it
+ * What the device says of its power and its network (0389, the platform's `device`): Low Power Mode (told when it
  * changes), whether it runs on its battery, and the network's path (offline, a costly one such as cellular, Low Data
  * Mode), each kept as last told. Told to whoever listens: each page's PlatformServices, and the host (KuraaHost).
  */

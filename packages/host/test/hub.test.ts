@@ -504,7 +504,7 @@ describe('a hub', () => {
     expect((await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '   ' }) })).status).toBe(400);
   });
 
-  it('keeps what this device saves (0379) at once, apart from the settings: a page’s settings saved after never undo it', async () => {
+  it('keeps what this device saves (0389) at once, apart from the settings: a page’s settings saved after never undo it', async () => {
     const root = temp('kuraa-hub-');
     const settings = join(temp('kuraa-hub-saving-settings-'), 'settings.json');
     const h = await startHub({ root, settings: new SettingsStore(settings), hosts: { timings: FAST } });

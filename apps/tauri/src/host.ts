@@ -15,12 +15,12 @@
 //   log        a line from the shell, for the log
 //   leftBehind which servers of the workspaces a release (its `protocol`, `min`) would no longer sync with, and that
 //              do not update themselves (0293): [{ workspace, server, release }], none if the hub is not running
-//   device     what the device says of its power and network (0379: the platform's `device` facts), told by the
+//   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
-//   budget     what the device may spend now (0379): { battery, data, online }, the facts with this device's choices
+//   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
 //   quit       the hub stopped, and this process gone
 //
-// Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `data` (data may be spent again, 0379:
+// Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `data` (data may be spent again, 0389:
 // an update not downloaded while it was saved is downloaded now); `saved`
 // (quitting, every workspace's edits are written and committed: what is left may be cut short, 0131).
 // Its stdin closing (the shell gone) stops it as `quit` does.
@@ -71,7 +71,7 @@ function logFolder(data: string): string {
 }
 
 const DATA = appDataFolder();
-/** What the device saves (0379): the shell tells it the device's facts (`device`), before the hub starts as after. */
+/** What the device saves (0389): the shell tells it the device's facts (`device`), before the hub starts as after. */
 const budget = new DeviceBudget();
 const LOG_MAX = 5 * 1024 * 1024;
 /** Where the log is (once kept). */
@@ -163,7 +163,7 @@ async function startOwnHub(): Promise<RunningHub> {
     port: address.port,
     token: address.token,
     settings,
-    // What the device saves (0379): told by the shell, kept across the hub's stops and starts.
+    // What the device saves (0389): told by the shell, kept across the hub's stops and starts.
     budget,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
@@ -297,7 +297,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   );
 }).on('close', () => void quit());
 
-// Data may be spent again (0379): the shell told, which downloads an update it did not while data was saved.
+// Data may be spent again (0389): the shell told, which downloads an update it did not while data was saved.
 let dataSaved = budget.budget().data === 'save';
 budget.onBudget((b) => {
   if (dataSaved && b.data !== 'save') tell({ event: 'data' });

@@ -17,7 +17,7 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0379).
+ * 1.6 `device` (0389).
  */
 export const PLATFORM_API_MINOR = 6;
 
@@ -217,13 +217,13 @@ export interface HapticsService {
 }
 
 /**
- * What the device says of its power and its network (0379), each fact only where it tells it (a browser tells little),
+ * What the device says of its power and its network (0389), each fact only where it tells it (a browser tells little),
  * never guessed. @since 1.6
  */
 export interface DeviceFacts {
   /** The system asked every app to save battery: Low Power Mode, battery saver, a power-saver profile. */
   lowPower?: boolean;
-  /** Running on its battery. Said, never counted: a laptop on battery is how a laptop is used (0379, *Decided* 2). */
+  /** Running on its battery. Said, never counted: a laptop on battery is how a laptop is used (0389, *Decided* 2). */
   onBattery?: boolean;
   /** The network costs: cellular, a phone's hotspot, a metered connection. */
   expensive?: boolean;
@@ -234,7 +234,7 @@ export interface DeviceFacts {
 }
 
 /**
- * The device's power and network as its system says them (0379): the facts the core makes its budget from (save
+ * The device's power and network as its system says them (0389): the facts the core makes its budget from (save
  * battery, save data). What is paced reads the budget, not these; a component that shows them may read them. @since 1.6
  */
 export interface DeviceService {

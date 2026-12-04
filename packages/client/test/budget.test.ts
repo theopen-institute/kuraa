@@ -1,4 +1,4 @@
-// The page's budget (0379, step 2): the device's facts and this device's choices, kept by its hub, made one.
+// The page's budget (0389, step 2): the device's facts and this device's choices, kept by its hub, made one.
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { makePlatform, type DeviceFacts, type DeviceService } from '@kuraa/feature-kit/platform';
@@ -22,7 +22,7 @@ function hub(kept: SaveChoices | null) {
   } as unknown as HubApi;
 }
 
-describe("the page's budget (0379)", () => {
+describe("the page's budget (0389)", () => {
   it('saves as the system asks, tells of a change only when the budget changes, and takes the choices the hub keeps', async () => {
     const d = device();
     const owner = ref(true);

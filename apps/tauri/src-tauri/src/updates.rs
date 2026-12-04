@@ -72,11 +72,11 @@ enum Found {
     /// A release not downloaded, as it would leave these servers behind (0293): what it says of itself ({ version,
     /// notes, text, earlier }, 0296), and the host's `leftBehind`.
     Held(Value, Value),
-    /// A release not downloaded on its own while the device saves data (0379): what it says of itself.
+    /// A release not downloaded on its own while the device saves data (0389): what it says of itself.
     Waiting(Value),
 }
 
-/// Whether the device saves its data now (0379), as the host's budget says: the facts and this device's choices. Not
+/// Whether the device saves its data now (0389), as the host's budget says: the facts and this device's choices. Not
 /// known (the host not running, or older): not saved, as before this.
 async fn saving_data(app: &AppHandle) -> bool {
     let Ok(host) = app.state::<crate::shell::Shared>().host() else { return false };
@@ -346,7 +346,7 @@ impl Updates {
             }
             Ok(Found::Waiting(about)) => {
                 let version = about["version"].as_str().unwrap_or_default().to_string();
-                crate::shell::log(app, format!("[updates] {version} not downloaded: this device saves data; downloaded when asked, or once data may be spent (0379)"));
+                crate::shell::log(app, format!("[updates] {version} not downloaded: this device saves data; downloaded when asked, or once data may be spent (0389)"));
                 let mut status = about;
                 status["kind"] = json!("waiting");
                 self.set(app, status);
@@ -379,7 +379,7 @@ impl Updates {
         }
     }
 
-    /// Data may be spent again (0379): a release not downloaded while it was saved, downloaded now.
+    /// Data may be spent again (0389): a release not downloaded while it was saved, downloaded now.
     pub async fn data_free(&self, app: &AppHandle) {
         if self.kind().as_deref() == Some("waiting") {
             self.check(app, true).await;
@@ -463,7 +463,7 @@ impl Updates {
             "text": text_of(&update.raw_json),
             "earlier": earlier_of(&update.raw_json, since.as_ref(), &found),
         });
-        // Not on its own while the device saves data (0379): said, and downloaded when asked or once data may be spent.
+        // Not on its own while the device saves data (0389): said, and downloaded when asked or once data may be spent.
         if !asked && saving_data(app).await {
             return Ok(Found::Waiting(about));
         }

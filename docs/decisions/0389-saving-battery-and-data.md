@@ -1,4 +1,4 @@
-# 0379 · Saving the device's battery and data
+# 0389 · Saving the device's battery and data
 
 > The sixth of the owner's threads on mobile (2026-12-04): *one network and battery budget signal from the shell,
 > through the platform's one interface* ([0369](0369-what-the-platform-offers.md), whose step 5 it is).
@@ -193,7 +193,7 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   (a Mac's report and facts). The path monitor's C interface was tried on its own first; the iPhone's facts not yet
   on a phone.
 
-**Step 2: the budget, and the page** (the feature contract 4.12).
+**Step 2: the budget, and the page** (the feature contract 4.13).
 
 - **The budget** is the feature kit's (`budget.ts`), so the page and the host make it alike: `budgetOf(facts, choices)`
   gives `{ battery, data, online }`, each half `spend` or `save`. Battery is saved in Low Power Mode or battery saver,
@@ -206,7 +206,7 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   page that may change the host's settings; any other page follows its system alone.
 - **The page's budget** (`useDeviceBudget`): the platform's `device` facts and the hub's choices, one budget for the
   page, provided to whatever is under it (`useBudget()`), told on only when it changes.
-- **The feature contract** (4.12): `ctx.budget()` and `ctx.onBudget(fn)` for client halves, so a component paces
+- **The feature contract** (4.13): `ctx.budget()` and `ctx.onBudget(fn)` for client halves, so a component paces
   what it does on its own as the core does; `spend` throughout where the app has no budget to give.
 - **The page's own pacing**: an open link asked again every 30 s while saving battery, as while the window is hidden
   (5 s otherwise); a pane's sharing rules and links, and an embedded document's, every minute (10 s otherwise); no
@@ -216,7 +216,7 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   (`hub.test.ts`: kept, kept through a general save, a wrong value refused), and Settings
   (`preferences.spec.ts`: chosen, said, kept, no reload).
 
-**Step 3: the host** (the feature contract 4.12's host side).
+**Step 3: the host** (the feature contract 4.13's host side).
 
 - **Told by its app**: the desktop shell tells its host the facts on its channel (a `device` line on its stdin, once
   the host has started and then as they change); the iOS app tells its Bare host the same, a JSON line on Bare's IPC,
@@ -226,7 +226,7 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   `budgetOf`, as the page makes its own; the hub keeps one, puts the choices in as they are kept, gives it to every
   workspace's host, and says each change in its log ("this device saves battery now"). Each host hears it through
   a relay of its own, let go of as it closes.
-- **The feature contract's host side** (4.12): `FeatureContext.budget()` and `onBudget(fn)`, and the same for person
+- **The feature contract's host side** (4.13): `FeatureContext.budget()` and `onBudget(fn)`, and the same for person
   parts (`PersonContext`), with `roundDue(budget, last)` for a round on a clock: due whenever the clock says while
   spending, once a quarter of an hour (`RESTING_MS`) while saving battery, never offline. News of a change and a
   commit still start a round.

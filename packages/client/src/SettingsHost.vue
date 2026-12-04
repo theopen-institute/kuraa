@@ -24,7 +24,7 @@ import HelpTip from './HelpTip.vue';
 import { useBudget } from './budget.js';
 import type { SaveChoice, SaveChoices } from '@kuraa/feature-kit/client';
 
-/** What this device saves (0379), changed here at once. */
+/** What this device saves (0389), changed here at once. */
 const budget = useBudget();
 const savingError = shallowRef('');
 function chooseSaving(key: keyof SaveChoices, value: SaveChoice) {
@@ -110,7 +110,7 @@ defineExpose({ picking });
           <ErrorBanner v-if="loadError" :error="loadError" inline />
           <p v-if="!view && !loadError" class="muted">{{ S.common.loading }}</p>
         </template>
-        <!-- What this device saves (0379): kept at once by its hub, apart from the settings that open workspaces again. -->
+        <!-- What this device saves (0389): kept at once by its hub, apart from the settings that open workspaces again. -->
         <fieldset v-if="budget.choices()" class="settings-part pref-group" data-testid="pref-battery-data">
           <legend>{{ S.preferences.batteryAndData }}<HelpTip :text="S.preferences.batteryAndDataHint" :about="S.preferences.batteryAndData" /></legend>
           <div v-for="key in (['saveBattery', 'saveData'] as const)" :key="key" class="pref-run-for">

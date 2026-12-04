@@ -61,7 +61,7 @@ export interface FeatureHostOptions {
   /** What can be done now, by name (0192): the core's and the features'. */
   commandList?(): PaletteCommand[];
   onCommandListChange?(fn: () => void): () => void;
-  /** What the device may spend now (0379), and being told when it changes; everything, where not given (a test's). */
+  /** What the device may spend now (0389), and being told when it changes; everything, where not given (a test's). */
   budget?(): Budget;
   onBudget?(fn: (budget: Budget) => void): () => void;
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */

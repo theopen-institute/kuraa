@@ -505,13 +505,13 @@ export interface FeatureContext {
    */
   cacheDir(): string;
   /**
-   * What the device may spend now (0379), as the client half has it (`FeatureClientContext.budget`): from what the
+   * What the device may spend now (0389), as the client half has it (`FeatureClientContext.budget`): from what the
    * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
    * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
-   * (`roundDue`), none offline. @since 4.12
+   * (`roundDue`), none offline. @since 4.13
    */
   budget(): Budget;
-  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.12 */
+  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
   onBudget(fn: (budget: Budget) => void): () => void;
   /**
    * What the components on contribute to one of its own points (0146), in the
@@ -639,13 +639,13 @@ export interface PersonContext {
   /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
   cacheDir(): string;
   /**
-   * What the device may spend now (0379), as `FeatureContext.budget` gives it: from what the
+   * What the device may spend now (0389), as `FeatureContext.budget` gives it: from what the
    * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
    * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
-   * (`roundDue`), none offline. @since 4.12
+   * (`roundDue`), none offline. @since 4.13
    */
   budget(): Budget;
-  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.12 */
+  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
   onBudget(fn: (budget: Budget) => void): () => void;
   /**
    * Tell its client halves in every page of the person's, on every host that manages them here, a document open or

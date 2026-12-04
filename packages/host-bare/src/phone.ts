@@ -1,7 +1,7 @@
 // Kuraa's host in the iOS app (0221's step 8, 0275): the hub, as the desktop app runs it, its folders in the app's own,
 // the page served on loopback. Once it serves, where it is and its access code go to the app over Bare's channel to it
 // (Bare.IPC), which shows the page; and on a line of their own, for a run outside an app. From the app, on the same
-// channel, a JSON object a line: what the device says of its power and network (`device`, 0379), as it changes, which
+// channel, a JSON object a line: what the device says of its power and network (`device`, 0389), as it changes, which
 // the hub's budget is made from. Its settings, from the app
 // as NAME=value arguments (the build's entry puts them in the environment):
 //   KURAA_APP_DIR      the app's own folder, kept from its person (iOS: Application Support): the list of workspaces,
@@ -93,7 +93,7 @@ if (ipc) {
   }
 }
 
-/** What the device saves (0379): the app tells the device's facts, from before the hub starts. */
+/** What the device saves (0389): the app tells the device's facts, from before the hub starts. */
 const budget = new DeviceBudget();
 
 /** What the app says, a JSON object a line: `{ device }`, the device's facts. */

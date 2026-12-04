@@ -46,7 +46,7 @@ export interface FeatureApp {
   onCommandListChange(fn: () => void): () => void;
   /** A moment a person may feel (0369, step 4), told to every feature in use. */
   moment(m: Moment): void;
-  /** What the device may spend now (0379), and being told when it changes. */
+  /** What the device may spend now (0389), and being told when it changes. */
   budget(): Budget;
   onBudget(fn: (budget: Budget) => void): () => void;
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */

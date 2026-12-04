@@ -372,7 +372,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       })
     : null;
   // The clock's rounds: none while they rest (0287); at their resting pace while the device saves its battery, and
-  // none offline (0379).
+  // none offline (0389).
   const timer = here ? setInterval(() => Date.now() >= restUntil && roundDue(ctx.budget(), lastRound) && keep(), NOTEBOOK_SYNC_MS) : null;
   timer?.unref?.();
   const first = here ? setTimeout(keep, 5000) : null;

@@ -29,7 +29,7 @@ export type UpdateStatus =
    */
   | { kind: 'downloading'; version: string; progress: UpdateProgress | null; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   | { kind: 'ready'; version: string; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
-  /** Not downloaded on its own while the device saves data (0379): downloaded when asked, or once data may be spent. */
+  /** Not downloaded on its own while the device saves data (0389): downloaded when asked, or once data may be spent. */
   | { kind: 'waiting'; version: string; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }
   /** Not downloaded, as it would no longer sync with these servers, which do not update themselves (0293). */
   | { kind: 'held'; version: string; servers: HeldServer[]; notes?: string | null; text?: string | null; earlier?: EarlierNotes[] }

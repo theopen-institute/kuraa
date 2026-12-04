@@ -55,7 +55,7 @@ async function loadAccess() {
 }
 void loadAccess();
 // Rules come from other devices too: asked again now and then, as for the open document (a minute apart while the
-// device saves its battery: 0379).
+// device saves its battery: 0389).
 const budget = useBudget();
 let timer: ReturnType<typeof setTimeout> | undefined;
 const askAgain = () => {

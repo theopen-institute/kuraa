@@ -21,7 +21,7 @@ export const D = {
     /** A server, as the warning names it: hub (Notes, 0.19.2). */
     server: (name: string, workspace: string, release: string | null) => `${name} (${workspace}${release ? `, ${release}` : ''})`,
     anyway: 'Update Anyway',
-    /** A release not downloaded on its own while the device saves data (0379). */
+    /** A release not downloaded on its own while the device saves data (0389). */
     waitingDetail: 'It was not downloaded, as this device is saving data (a costly network, such as a phone’s hotspot, or Low Data Mode). Download it now, or it downloads once the network costs nothing.',
     download: 'Download Now',
     failedTitle: 'Could not update Kuraa.',

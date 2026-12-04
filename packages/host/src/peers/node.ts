@@ -93,7 +93,7 @@ export interface NodeOptions {
   dialMs?: number;
   /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
   lookupsMs?: number[];
-  /** Whether the device saves its battery (0379): looked up again less often (SAVING_BATTERY), unless `lookupsMs` says. */
+  /** Whether the device saves its battery (0389): looked up again less often (SAVING_BATTERY), unless `lookupsMs` says. */
   savingBattery?: () => boolean;
   /** Relays run by someone (relay.ts, `kuraa-host relay`), by key: gone through when no member offers one. */
   relays?: string[];

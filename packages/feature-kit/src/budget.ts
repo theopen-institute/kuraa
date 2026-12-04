@@ -1,17 +1,17 @@
-// The device's budget (0379): whether to save its battery, whether to save its data, and whether it is online, made
+// The device's budget (0389): whether to save its battery, whether to save its data, and whether it is online, made
 // once from what the system says (the platform's `device` facts) and what the person chose for this device (Save
 // battery, Save data: *When the system asks*, *Always*, *Never*). Everything paced on its own reads this, never the
 // facts, so the judgement is made here, the same on every device and on both sides (the page's, the host's).
 //
 // Saving battery is fewer wake-ups (longer between rounds); saving data is fewer bytes (no large downloads, no
 // prefetching). Being on battery alone saves nothing: only Low Power Mode or battery saver, the system's word for
-// every app (0379, *Decided* 2).
+// every app (0389, *Decided* 2).
 import type { DeviceFacts } from './platform.js';
 
 /** Spend as usual, or save. */
 export type Spend = 'spend' | 'save';
 
-/** What the device may spend now (0379). @since 4.12 */
+/** What the device may spend now (0389). @since 4.13 */
 export interface Budget {
   battery: Spend;
   data: Spend;
@@ -47,14 +47,14 @@ export function budgetOf(facts: DeviceFacts, choices: SaveChoices = DEFAULT_SAVE
 /** Whether two budgets are the same. */
 export const sameBudget = (a: Budget, b: Budget): boolean => a.battery === b.battery && a.data === b.data && a.online === b.online;
 
-/** A round on a clock's resting pace while the device saves its battery (0379): a quarter of an hour. @since 4.12 */
+/** A round on a clock's resting pace while the device saves its battery (0389): a quarter of an hour. @since 4.13 */
 export const RESTING_MS = 15 * 60_000;
 
 /**
  * Whether a round on a clock (looking at a device, a library) is due now, `lastMs` after the last one began (ms since
  * the epoch, 0 for none): never offline; while saving battery, only once RESTING_MS has passed; else whenever the
  * clock says. News of a change, or a commit, starts a round whatever this says: only the clock's rounds are paced.
- * @since 4.12
+ * @since 4.13
  */
 export function roundDue(budget: Budget, lastMs: number, now = Date.now()): boolean {
   if (!budget.online) return false;

@@ -1,4 +1,4 @@
-// The device's budget as the page has it (0379, step 2): what the system says (the platform's `device`) and what the
+// The device's budget as the page has it (0389, step 2): what the system says (the platform's `device`) and what the
 // person chose for this device (Save battery, Save data, kept by its hub: GET and PUT /hub/api/saving), made one budget
 // (`budgetOf`). App.vue makes it and provides it (`BUDGET`); the page's own pacing reads it (a workspace's link asked
 // less often, no prefetching, panes' rules asked less often), features through `ctx.budget()`, Settings › This

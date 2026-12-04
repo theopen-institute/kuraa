@@ -89,7 +89,7 @@ final class KuraaHost: ObservableObject {
   private var footprints: [String] = []
   private var worklet: Worklet?
   private var ipc: IPC?
-  /** The device's facts told the host as they change (0379, step 3), while this is kept. */
+  /** The device's facts told the host as they change (0389, step 3), while this is kept. */
   private var deviceWatching: DeviceWatch.Token?
   /** Where the host serves its page, once it says (asked again on coming back). */
   private var served: URL?
@@ -155,7 +155,7 @@ final class KuraaHost: ObservableObject {
       }
       appLog.info("host starting: \(Memory.said, privacy: .public)")
       Task { await listen(ipc) }
-      // What the device says of its power and network (0379): the host told at once, then as it changes, and makes
+      // What the device says of its power and network (0389): the host told at once, then as it changes, and makes
       // its budget from it (what it does on its own, paced).
       tellDevice(DeviceWatch.shared.facts)
       deviceWatching = DeviceWatch.shared.onChange { [weak self] facts in
@@ -167,7 +167,7 @@ final class KuraaHost: ObservableObject {
     }
   }
 
-  /** The device's facts to the host (0379, step 3): a JSON line on Bare's channel, `{ "device": facts }`. */
+  /** The device's facts to the host (0389, step 3): a JSON line on Bare's channel, `{ "device": facts }`. */
   private func tellDevice(_ facts: [String: Bool]) {
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["device": facts]) else { return }
     line.append(10)

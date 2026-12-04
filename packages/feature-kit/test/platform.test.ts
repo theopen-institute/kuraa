@@ -100,7 +100,7 @@ describe("the system's menus (0369, step 4)", () => {
   });
 });
 
-describe("the device's power and network (0379)", () => {
+describe("the device's power and network (0389)", () => {
   it('is asked once and told of each change, only what the contract names taken; none where the app cannot tell', async () => {
     const listeners = new Map<string, (value: unknown) => void>();
     const listen = (service: string, event: string, fn: (value: unknown) => void) => (listeners.set(`${service}:${event}`, fn), () => void listeners.delete(`${service}:${event}`));

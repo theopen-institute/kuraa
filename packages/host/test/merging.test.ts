@@ -391,7 +391,7 @@ describe('Sync', () => {
     expect(tree.files.find((f) => f.path === 'gone.md')).not.toHaveProperty('conflicts');
   });
 
-  it('syncs with an online copy on its own clock, on none while saving data, and at once when data may be spent again (0379)', async () => {
+  it('syncs with an online copy on its own clock, on none while saving data, and at once when data may be spent again (0389)', async () => {
     const dir = repo();
     const remote = mkdtempSync(join(tmpdir(), 'kuraa-remote-'));
     const work = mkdtempSync(join(tmpdir(), 'kuraa-work-'));

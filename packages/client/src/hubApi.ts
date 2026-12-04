@@ -274,7 +274,7 @@ export class HubApi extends HostApi {
     return this.json<{ name: string; chosen: boolean }>('/hub/api/device', { method: 'PUT', body: JSON.stringify({ name }) });
   }
 
-  /** What this device saves (0379): its person's choices; null where the hub keeps no settings or the page is not its owner's. */
+  /** What this device saves (0389): its person's choices; null where the hub keeps no settings or the page is not its owner's. */
   async saveChoices(): Promise<SaveChoices | null> {
     try {
       return await this.json<SaveChoices>('/hub/api/saving');
@@ -283,7 +283,7 @@ export class HubApi extends HostApi {
       throw e;
     }
   }
-  /** Change what this device saves (0379): kept at once. */
+  /** Change what this device saves (0389): kept at once. */
   setSaveChoices(choices: Partial<SaveChoices>) {
     return this.json<SaveChoices>('/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
   }

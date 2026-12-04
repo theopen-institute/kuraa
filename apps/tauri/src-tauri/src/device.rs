@@ -1,4 +1,4 @@
-// What the device says of its power and its network (0379, step 1: the platform's `device`): the facts the core makes
+// What the device says of its power and its network (0389, step 1: the platform's `device`): the facts the core makes
 // its budget from (save battery, save data). On a Mac: Low Power Mode (NSProcessInfo, told when it changes) and the
 // network's path (Network.framework's path monitor: offline, a costly network such as an iPhone's hotspot, Low Data
 // Mode). Told to the page as they change (`device`'s `change`), and asked by it (`device_facts`); told to the app's own
@@ -56,7 +56,7 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Facts)) {
     }
 }
 
-/// The facts, to the app's own host (0379, step 3), which makes its budget from them.
+/// The facts, to the app's own host (0389, step 3), which makes its budget from them.
 pub fn tell_host(host: &crate::host::Host) {
     host.tell("device", json!({ "facts": facts() }));
 }

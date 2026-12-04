@@ -58,7 +58,7 @@ const CORE_STORED = new Set(CORE_FILES.map(asStored));
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
   log(message: string): void;
-  /** What the device may spend now (0379); spending where absent. */
+  /** What the device may spend now (0389); spending where absent. */
   budget?(): Budget;
   /** Told when it changes, until the host closes. */
   onBudget?(fn: (b: Budget) => void): () => void;

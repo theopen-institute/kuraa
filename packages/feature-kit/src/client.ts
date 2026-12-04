@@ -606,13 +606,13 @@ export interface FeatureClientContext {
    */
   moment(moment: Moment): void;
   /**
-   * What the device may spend now (0379): whether to save its battery (fewer wake-ups: longer between what it does on
+   * What the device may spend now (0389): whether to save its battery (fewer wake-ups: longer between what it does on
    * its own), whether to save its data (no large downloads, no prefetching), whether it is online; from what the
    * system says and the person's choices for this device. What a component does on its own schedule reads it.
-   * @since 4.12
+   * @since 4.13
    */
   budget(): Budget;
-  /** Told when the budget changes. Returns how to stop. @since 4.12 */
+  /** Told when the budget changes. Returns how to stop. @since 4.13 */
   onBudget(fn: (budget: Budget) => void): () => void;
   /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */
   openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;

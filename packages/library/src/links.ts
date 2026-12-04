@@ -551,7 +551,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   // Kept in step while the host runs: every minute, and, while the workspace has any, a moment after a source tells
   // of a change (Zotero's streaming API, through the `references` service, with the person's key), or a linked
   // document is committed here (0236). The minute's rounds at their resting pace while the device saves its battery,
-  // and none offline (0379: roundDue); news of a change still starts one.
+  // and none offline (0389: roundDue); news of a change still starts one.
 
   /** When the last round began. */
   let lastRound = 0;

@@ -105,7 +105,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('settings-tab-host').click();
     await prefs.getByTestId('pref-run-advanced').locator('summary').click();
     await expect(prefs.getByTestId('pref-memory')).toHaveValue('3g');
-    // Battery and data (0379): as the system asks, until chosen; a choice kept at once, nothing opened again.
+    // Battery and data (0389): as the system asks, until chosen; a choice kept at once, nothing opened again.
     const saving = prefs.getByTestId('pref-battery-data');
     await expect(saving.getByTestId('pref-saveBattery')).toHaveValue('system');
     await expect(saving.getByTestId('pref-saving-now')).toHaveText('Saving neither now.');

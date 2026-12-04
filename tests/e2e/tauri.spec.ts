@@ -783,7 +783,7 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
       const suggestions = await app.evaluate<string[] | null>(`window.kuraaPlatform.call('spelling', 'suggest', ['recieve'])`);
       expect(suggestions).toContain('receive');
       expect(await app.evaluate(`window.kuraaPlatform.call('spelling', 'suggest', ['receive'])`)).toBeNull();
-      // The device's power and network (0379): Low Power Mode and the network's path, as the system says them.
+      // The device's power and network (0389): Low Power Mode and the network's path, as the system says them.
       expect(report.device).toBe(1);
       const facts = await app.evaluate<Record<string, unknown>>(`window.kuraaPlatform.call('device', 'facts', [])`);
       expect(typeof facts.lowPower).toBe('boolean');

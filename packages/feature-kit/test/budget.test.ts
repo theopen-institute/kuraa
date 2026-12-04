@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { budgetOf, RESTING_MS, roundDue, SPEND } from '../src/budget.js';
 
-describe("the device's budget (0379)", () => {
+describe("the device's budget (0389)", () => {
   it('saves battery in Low Power Mode, data on a costly network or in Low Data Mode, and nothing for being on battery', () => {
     expect(budgetOf({})).toEqual({ battery: 'spend', data: 'spend', online: true });
     expect(budgetOf({ onBattery: true })).toEqual({ battery: 'spend', data: 'spend', online: true });

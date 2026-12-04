@@ -130,7 +130,7 @@ export interface HostOptions {
    */
   requests?: RequestGate;
   /**
-   * What the device saves (0379): its hub's, told by the app what the device says and kept with its person's choices.
+   * What the device saves (0389): its hub's, told by the app what the device says and kept with its person's choices.
    * Default: one of its own, told nothing (spending).
    */
   budget?: DeviceBudget;
@@ -262,12 +262,12 @@ export class Host {
   /** Who may talk to it from a web page (origins.ts). */
   readonly requests: RequestGate;
   readonly timings: HostTimings;
-  /** What the device saves (0379): what the host does on its own is paced by it. */
+  /** What the device saves (0389): what the host does on its own is paced by it. */
   readonly budget: DeviceBudget;
   /** Told of the budget's changes (onBudget) until this host closes, through one listener to the hub's budget. */
   private readonly budgetHeard = new Set<(b: Budget) => void>();
   private readonly stopBudget: () => void;
-  /** Online copies synced on their own (0379: paced by the budget), and what stops it. */
+  /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
   private onlineClock: Paced | undefined;
   private stopOnlineBudget: (() => void) | undefined;
   /**
@@ -550,7 +550,7 @@ export class Host {
         git: syncGitOf(this.git, this.options.managePerson ? (url) => siteSignIn(this, sync.id, url) : undefined),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
-        // Synced on its own by the host's clock, below, as the budget paces it (0379).
+        // Synced on its own by the host's clock, below, as the budget paces it (0389).
         everyMs: 0,
         log: (m) => this.log(m),
         serial: (fn) => this.serial(fn),
@@ -561,7 +561,7 @@ export class Host {
       session.changed();
       session.start();
     }
-    // Online copies synced on their own (0379): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
+    // Online copies synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
     // while saving data, nor offline, and at once when the network is back or data may be spent again. A push after a
     // commit goes as it did: the person's work leaves the device as soon as it can.
     if (this.syncs.size && this.timings.onlineSyncMs) {
@@ -615,7 +615,7 @@ export class Host {
         const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
         return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
       },
-      // Sent first to one that would while the device saves its battery (0379), made here if none does.
+      // Sent first to one that would while the device saves its battery (0389), made here if none does.
       savingBattery: () => this.budget.budget().battery === 'save',
       // Sent to a device that would make it for this one, where this one cannot (0368, step 4).
       remote: {
@@ -1644,7 +1644,7 @@ export class Host {
   }
 
   /** What features (features.ts) are given of the host: as little as they need. */
-  /** Told when the device's budget changes (0379), until this host closes. Returns how to stop. */
+  /** Told when the device's budget changes (0389), until this host closes. Returns how to stop. */
   onBudget(fn: (b: Budget) => void): () => void {
     this.budgetHeard.add(fn);
     return () => void this.budgetHeard.delete(fn);

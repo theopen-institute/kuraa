@@ -1,11 +1,11 @@
-// The host's budget (0379, step 3): the app's facts and the device's choices made one, and what is paced by it.
+// The host's budget (0389, step 3): the app's facts and the device's choices made one, and what is paced by it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Budget } from '@kuraa/feature-kit';
 import { DeviceBudget, paced } from '../src/budget.js';
 
 afterEach(() => void vi.useRealTimers());
 
-describe("the host's budget (0379)", () => {
+describe("the host's budget (0389)", () => {
   it('takes only the facts the contract names, puts the choices in, and tells of a change only when the budget changes', () => {
     const b = new DeviceBudget();
     const told: Budget[] = [];

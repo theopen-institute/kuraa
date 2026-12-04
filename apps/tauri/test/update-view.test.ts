@@ -35,7 +35,7 @@ describe('the updates window', () => {
     expect(two.detail).toBe('It would no longer sync with hub (Notes, 0.19.2), box (Book) until those servers are updated. Update anyway, or wait for them: after a week it updates as usual.');
   });
 
-  it('says a release not downloaded while the device saves data, Download Now first, its notes too (0379)', () => {
+  it('says a release not downloaded while the device saves data, Download Now first, its notes too (0389)', () => {
     const view = updateView({ kind: 'waiting', version: '0.23.0', notes: 'https://github.com/someone/kuraa/releases/tag/v0.23.0' }, '0.22.0');
     expect(view).toMatchObject({ message: 'Kuraa 0.23.0 is out.', tone: 'info', notes: 'Release Notes', buttons: [{ choice: 'download', label: 'Download Now' }, { choice: 'later', label: 'Later' }] });
     expect(view.detail).toContain('this device is saving data');

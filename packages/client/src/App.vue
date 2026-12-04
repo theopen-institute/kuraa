@@ -111,7 +111,7 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
-// What the device may spend now (0379): from what its system says and this device's choices, kept by its hub. The
+// What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
 // page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
 const deviceBudget = useDeviceBudget({ platform: () => props.shell.platform ?? NO_PLATFORM, hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceBudget.stop);
@@ -372,7 +372,7 @@ const navApp: NavigationApp = {
   openConflicts: (p) => showConflicts(p),
   // A file shown as it is (0198) has no room to get ready.
   // Nor a new document's row before it has a file (0378): it is open already.
-  // Not while the device saves its battery or its data (0379): a room opened on a hover is a guess.
+  // Not while the device saves its battery or its data (0389): a room opened on a hover is a guess.
   prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : savingBattery() || deviceBudget.budget().data === 'save' ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),

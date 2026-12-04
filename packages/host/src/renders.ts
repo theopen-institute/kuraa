@@ -190,7 +190,7 @@ export const bookName = (path: string): string => (path === '/' ? 'book' : path.
 /** How a render is made: by a renderer with no environment (0107), by an engine where code runs, or why not. */
 /** Made here: by a renderer with no environment, or by an engine where code runs. */
 type LocalRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> };
-/** Made here, or sent to another device (made here if none makes it, `here`: the device saving its battery, 0379), or why not. */
+/** Made here, or sent to another device (made here if none makes it, `here`: the device saving its battery, 0389), or why not. */
 type RenderRoute = LocalRoute | { remote: true; here?: LocalRoute } | { why: string };
 
 /** What one render was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216). */
@@ -251,7 +251,7 @@ export class Renders {
     elsewhere?: (extension: string, format: RenderFormat) => Promise<string | null>;
     /** Renders sent to another device that would make them for this one, where this one cannot (0368, step 4). */
     remote?: RemoteRenders;
-    /** Whether the device saves its battery (0379): a render another device would make sent there first, made here if none does. */
+    /** Whether the device saves its battery (0389): a render another device would make sent there first, made here if none does. */
     savingBattery?(): boolean;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
@@ -334,7 +334,7 @@ export class Renders {
     // For another device: this one's own renderers only, never sent on; with code only for those it runs code for.
     if (served) return 'engine' in here && !served.mayRunCode ? { why: 'This device renders documents with code only for the devices it runs code for.' } : here;
     if (!('why' in here)) {
-      // Saving battery (0379): sent to a device online that would make it, first; made here if none does.
+      // Saving battery (0389): sent to a device online that would make it, first; made here if none does.
       const local = here as LocalRoute;
       if (this.o.savingBattery?.() && this.o.remote && !path.endsWith('/') && (await this.o.remote.can(path, format).catch(() => false))) return { remote: true, here: local };
       return local;
@@ -556,7 +556,7 @@ export class Renders {
       let result: RenderResult;
       const input = await prepare();
       let route = await this.route(path, format, input, asked.served);
-      // Saving battery (0379): another device's first; where none makes it, here, as ever.
+      // Saving battery (0389): another device's first; where none makes it, here, as ever.
       let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
       if ('remote' in route && route.here) {
         const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal);

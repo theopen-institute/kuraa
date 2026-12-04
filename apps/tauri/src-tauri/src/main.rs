@@ -82,7 +82,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
                     shell.updates.check(&app, false).await;
                 });
             } else if event == "data" {
-                // Data may be spent again (0379): an update not downloaded while it was saved, downloaded now.
+                // Data may be spent again (0389): an update not downloaded while it was saved, downloaded now.
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
                     let shell = app.state::<Shared>().inner().clone();
@@ -125,7 +125,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     };
     let host = Host::spawn(&node(), &script, &args, &env, on_event, on_exit).map_err(|e| format!("Kuraa's host could not start: {e}"))?;
     let _ = shell.host.set(host.clone());
-    // What the device says of its power and network, said so far (0379): the host told at once, then as it changes.
+    // What the device says of its power and network, said so far (0389): the host told at once, then as it changes.
     device::tell_host(&host);
     for note in code::notes() {
         shell::log(app, note);
@@ -353,7 +353,7 @@ fn main() {
                 tray::started_hidden(app.handle());
             }
             spelling::check_as_you_type();
-            // The device's power and network, told to the page as they change (0379).
+            // The device's power and network, told to the page as they change (0389).
             device::watch(app.handle());
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;

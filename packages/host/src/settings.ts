@@ -75,7 +75,7 @@ export interface Settings {
    */
   deviceName: string | null;
   /**
-   * Whether this device saves its battery and its data (0379): when the system asks (Low Power Mode, battery saver; a
+   * Whether this device saves its battery and its data (0389): when the system asks (Low Power Mode, battery saver; a
    * costly network, Low Data Mode), always, or never. Kept as the device's name is, apart from the rest (PUT
    * /hub/api/saving): changed at once, nothing opened again.
    */

@@ -47,7 +47,7 @@ describe("the page's own touch feedback (0369, step 4)", () => {
   });
 });
 
-describe("what the browser tells of the device (0379)", () => {
+describe("what the browser tells of the device (0389)", () => {
   it('says online everywhere, Data Saver and the battery where it has them, and tells of their changes', async () => {
     const win = new EventTarget() as EventTarget & { navigator: unknown };
     const connection = Object.assign(new EventTarget(), { saveData: false });

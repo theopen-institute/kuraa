@@ -1,9 +1,9 @@
-// What this device saves (0379, step 3): the facts its app tells its host (the platform's `device`, as the page has
+// What this device saves (0389, step 3): the facts its app tells its host (the platform's `device`, as the page has
 // it), and its person's choices, kept by its hub, made one budget, as the page makes its own (budgetOf). One for the
 // hub, given to each of its workspaces' hosts; a host on its own (a server, a test) has one of its own, with nothing
 // told it: spending, unless its choices say otherwise.
 //
-// What saving does is the core's (the owner's lists, 0379): here are its paces, read where each thing is paced.
+// What saving does is the core's (the owner's lists, 0389): here are its paces, read where each thing is paced.
 import { budgetOf, sameBudget, DEFAULT_SAVE_CHOICES, type Budget, type SaveChoices } from '@kuraa/feature-kit';
 import { deviceFacts, type DeviceFacts } from '@kuraa/feature-kit/platform';
 
@@ -55,7 +55,7 @@ export class DeviceBudget {
   }
 }
 
-/** The core's paces while saving battery (0379), beside what they are otherwise. */
+/** The core's paces while saving battery (0389), beside what they are otherwise. */
 export const SAVING_BATTERY = {
   /** Looking for missing devices: 1, 4, 15 minutes, then every 30 (else 15 s, 1, 2, 4, 8 minutes: reach.ts). */
   lookupsMs: [60_000, 4 * 60_000, 15 * 60_000, 30 * 60_000],

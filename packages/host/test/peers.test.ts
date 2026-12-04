@@ -661,7 +661,7 @@ describe('run outputs between devices (0058)', () => {
     expect(shown.device).toBeTruthy();
   });
 
-  it('saving battery, send a run and a render first to a device that offers them, though this one could make them (0379)', async () => {
+  it('saving battery, send a run and a render first to a device that offers them, though this one could make them (0389)', async () => {
     const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
     const both = (runFor: 'members' | 'nobody') => ({ run: { engines: ['echo', 'paper'], environment: 'fake', components: [ECHO, PAPER, ENVS], runFor }, features: SHARING });
     const { a, b, dirB } = await pair(both('members'), both('nobody'));

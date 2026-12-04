@@ -1,6 +1,6 @@
 # 0369 · What the platform offers, through one interface
 
-**Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*); step 5 decided and built in [0379](0379-saving-battery-and-data.md).**
+**Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*); step 5 decided and built in [0389](0389-saving-battery-and-data.md).**
 
 The owner (2026-12-04), the first of six threads on mobile: *"Design one interface through which Kuraa's features
 ask for what the platform offers. … Features would ask what is available rather than which device they are on. Each
@@ -193,7 +193,7 @@ haptics are then components that use these (the iOS component the owner has in m
 them, a Mac's too). *Decided*, 4.
 
 **Step 5, the device's power and network state**, as the sixth thread decides it means, on both sides: decided and
-built in [0379](0379-saving-battery-and-data.md), the first service the host side carries (its budget, told by each
+built in [0389](0389-saving-battery-and-data.md), the first service the host side carries (its budget, told by each
 app over its channel to its own host).
 
 **Later, the host side**: the system's search (CoreSpotlight on iOS and macOS, fed by 0196's shared index of the
@@ -427,7 +427,7 @@ platform contract 1.0).
   vibration; each feel's pattern), `featureHost.test.ts` (every feature told, the core's moments and a feature's),
   `feel.test.ts`. Not felt by hand: the iPhone's and the trackpad's taps wait for the owner's trying.
 
-**A fix to step 4** (with 0379's step 1): the desktop app's new commands (`menu_bar_set`, `popup_menu`, `haptic`) were
+**A fix to step 4** (with 0389's step 1): the desktop app's new commands (`menu_bar_set`, `popup_menu`, `haptic`) were
 never given a permission (`build.rs`, `capabilities/`), so Tauri refused them from every page: Kuraa's items never
 reached the menu bar, nor a menu the system's draw, nor a tap the trackpad. The tests had not seen it, as a test's
 choice of a menu item (`testing.rs`) reached the page whether the item was in the menu or not. Now each has its

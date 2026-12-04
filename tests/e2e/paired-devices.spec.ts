@@ -543,7 +543,7 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   await expect(first.locator('.pdf-overlay path')).toHaveCount(14);
   // A highlight where its words are: the line of the text holding them runs through it.
   const mark = (await first.locator('.pdf-overlay rect.page-ink-highlight').filter({ hasText: 'I never trusted the council' }).boundingBox())!;
-  const words = (await first.locator('.textLayer span').filter({ hasText: 'I never trusted the c' }).first().boundingBox())!;
+  const words = (await first.locator('.textLayer span:not(.markedContent)').filter({ hasText: 'I never trusted the c' }).first().boundingBox())!;
   expect(mark.y + mark.height / 2).toBeGreaterThan(words.y);
   expect(mark.y + mark.height / 2).toBeLessThan(words.y + words.height);
   expect(mark.x).toBeGreaterThan(words.x);
@@ -687,7 +687,7 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     await markers.click();
     await expect(bar.getByTestId('ink-marker:#3faa4f')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
-    const line = first.locator('.textLayer span').filter({ hasText: 'Three themes run through every interview' }).first();
+    const line = first.locator('.textLayer span:not(.markedContent)').filter({ hasText: 'Three themes run through every interview' }).first();
     const b = (await line.boundingBox())!;
     await page.mouse.move(b.x + 1, b.y + b.height / 2);
     await page.mouse.down();

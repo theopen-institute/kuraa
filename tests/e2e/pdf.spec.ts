@@ -67,22 +67,60 @@ test('a long PDF lets go of the pictures of pages far out of view, and draws the
   const pdf = page.getByTestId('shown-file').getByTestId('pdf-view');
   await expect(pdf.getByTestId('pdf-pages')).toHaveText('40 pages');
   const first = pdf.getByTestId('pdf-page:1');
-  const width = (n: number) => pdf.getByTestId(`pdf-page:${n}`).locator('canvas').evaluate((c: HTMLCanvasElement) => c.width).catch(() => -1);
+  // A page's picture's width: -1 once its canvas is taken away (evaluateAll, as evaluate would wait for one).
+  const width = (n: number) =>
+    pdf.getByTestId(`pdf-page:${n}`).locator('canvas').evaluateAll((cs) => (cs.length ? (cs[0] as HTMLCanvasElement).width : -1));
   await expect.poll(() => width(1)).toBeGreaterThan(0);
 
-  // Scrolled to the end: the last page drawn, the first page's picture let go, its text still there.
+  // Read through to the end: each page drawn as it comes into view; the first page's picture let go once more than the
+  // viewer keeps have been drawn since (pdf.js keeps the last ten or so: 0357), its canvas taken away.
   const box = pdf.locator('.pdf-pages');
-  await box.evaluate((b) => (b.scrollTop = b.scrollHeight));
-  await expect.poll(() => width(40)).toBeGreaterThan(0);
-  await expect.poll(() => width(1)).toBe(0);
-  await expect(first.locator('.textLayer')).toContainText('Page 1 of the long one');
-  // At most a few screens of pictures kept, whatever was scrolled past.
+  for (let n = 4; n <= 40; n += 4) {
+    await pdf.getByTestId(`pdf-page:${n}`).scrollIntoViewIfNeeded();
+    await expect.poll(() => width(n)).toBeGreaterThan(0);
+  }
+  await expect.poll(() => width(1)).toBeLessThanOrEqual(0);
+  // At most a few screens of pictures kept, however much was scrolled through.
   const kept = await pdf.locator('.pdf-page canvas').evaluateAll((cs) => cs.filter((c) => (c as HTMLCanvasElement).width > 0).length);
-  expect(kept).toBeLessThan(40);
+  expect(kept).toBeLessThanOrEqual(15);
 
   // Back to the start: drawn again.
   await box.evaluate((b) => (b.scrollTop = 0));
   await expect.poll(() => width(1)).toBeGreaterThan(0);
-  await expect.poll(() => width(40)).toBe(0);
+  await expect(first.locator('.textLayer')).toContainText('Page 1 of the long one');
   expect(errors).toEqual([]);
+});
+
+test('a PDF’s links are followed: to a page of it, brought into view; outside it, opened as every outside link is (0357)', async ({ page }) => {
+  const path = `sources/linked-${Date.now().toString(36)}.pdf`;
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(join(E2E.dir, path), pagesPdf([['The project site', 'See the appendix'], ['Methods'], ['Appendix: the interview guide']], {
+    height: 700,
+    links: [{ page: 1, line: 0, uri: 'https://example.org/kuraa-pdf-link' }, { page: 1, line: 1, toPage: 3 }],
+  }));
+  // Outside links open where window.open sends them (the system's browser, in the desktop app): noted here instead.
+  await page.addInitScript(() => {
+    const w = window as unknown as { opened: string[] };
+    w.opened = [];
+    window.open = ((url?: string | URL) => {
+      w.opened.push(String(url));
+      return null;
+    }) as typeof window.open;
+  });
+
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=reader%40example.org`);
+  await page.getByTestId(`file:${path}`).click({ timeout: 15_000 });
+  const pdf = page.getByTestId('shown-file').getByTestId('pdf-view');
+  await expect(pdf.getByTestId('pdf-pages')).toHaveText('3 pages');
+  const links = pdf.getByTestId('pdf-page:1').locator('.annotationLayer a');
+  await expect(links).toHaveCount(2);
+
+  await links.nth(0).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { opened: string[] }).opened)).toEqual(['https://example.org/kuraa-pdf-link']);
+  // The app stays where it was.
+  await expect(pdf).toBeVisible();
+
+  await expect(pdf.getByTestId('pdf-page:3')).not.toBeInViewport();
+  await links.nth(1).click();
+  await expect(pdf.getByTestId('pdf-page:3')).toBeInViewport();
 });

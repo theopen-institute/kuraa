@@ -54,8 +54,20 @@ const publish = () => act(() => ctx.host.publications.publish(path), S.published
 const update = (id: string) => act(() => ctx.host.publications.publish(path, id), S.updatedNotice);
 const unpublish = (id: string) => act(() => ctx.host.publications.unpublish(path, id), S.unpublishedNotice);
 
-/** In the browser (the desktop app's own opens it there too). */
-const open = (link: string) => window.open(link, '_blank', 'noopener');
+/** In the system's browser (0369): a browser's tab, the desktop app's and the iOS app's browser. */
+const opener = ctx.platform('open');
+const open = (link: string) => opener?.link(link);
+
+/** The system's sharing, where the device has it (0369): an iPhone's share sheet, a browser's. */
+const sharing = ctx.platform('share');
+const canShare = (link: string) => !!sharing?.can({ url: link, title: name });
+async function share(link: string) {
+  try {
+    await sharing?.share({ url: link, title: name });
+  } catch (e) {
+    error.value = ctx.explain(e).text;
+  }
+}
 
 async function copy(link: string) {
   try {
@@ -80,7 +92,8 @@ async function copy(link: string) {
         <div v-for="link in page.links" :key="link" class="publish-link">
           <input :value="link" :data-link="link" readonly spellcheck="false" data-testid="publish-link" @focus="($event.target as HTMLInputElement).select()">
           <button type="button" data-testid="publish-copy" @click="copy(link)">{{ copied === link ? S.copied : S.copy }}</button>
-          <button type="button" data-testid="publish-open" @click="open(link)">{{ S.open }}</button>
+          <button v-if="canShare(link)" type="button" data-testid="publish-share" @click="share(link)">{{ S.share }}</button>
+          <button v-if="opener" type="button" data-testid="publish-open" @click="open(link)">{{ S.open }}</button>
         </div>
         <p class="naming-hint" data-testid="publish-as-of">
           {{ S.asOf(when(page.at), page.by) }}

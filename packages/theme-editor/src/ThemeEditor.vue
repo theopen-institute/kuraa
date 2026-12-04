@@ -5,12 +5,12 @@
 // the core), or saved as a file. A colour or a scheme left as Kuraa's is not written into the theme.
 import { strToU8, zipSync } from 'fflate';
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
-import type { ThemeEditorContext } from '@kuraa/feature-kit/client';
+import type { PlatformFile, ThemeEditorContext } from '@kuraa/feature-kit/client';
 import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa/feature-kit/theme';
 import { GROUPS, draftOf, fileName, fontFileOf, isColour, isFont, isSize, longHex, themeOf, themeText, withFamilyFirst } from './model.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: ThemeEditorContext }>();
+const props = defineProps<{ ctx: ThemeEditorContext; saveFile: (file: PlatformFile) => Promise<void> }>();
 
 const draft = reactive(draftOf(props.ctx.start.theme));
 /** The scheme being edited: the theme's only one, if it gives one alone; else the system's. */
@@ -158,22 +158,16 @@ async function save() {
 }
 
 /**
- * Hand the theme to the browser to save (the desktop app asks where): its JSON, or where it brings fonts a .zip of it
- * with them beside it, as Add a theme from a file… and a host's package take it.
+ * The theme saved to a file where the person says (0369: the desktop app asks where): its JSON, or where it brings
+ * fonts a .zip of it with them beside it, as Add a theme from a file… and a host's package take it.
  */
-function saveFile() {
+function saveToFile() {
   const t = theme.value;
-  const blob = t.fontFiles?.length
-    ? new Blob([zipSync({ 'theme.json': strToU8(themeText(t)), ...Object.fromEntries(t.fontFiles.map((f, n) => [f.file, new Uint8Array(fontBytes.value[n]!)])) }, { level: 0 })], { type: 'application/zip' })
-    : new Blob([themeText(t)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName(t, t.fontFiles?.length ? 'zip' : 'json');
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const zipped = !!t.fontFiles?.length;
+  const data = zipped
+    ? zipSync({ 'theme.json': strToU8(themeText(t)), ...Object.fromEntries(t.fontFiles!.map((f, n) => [f.file, new Uint8Array(fontBytes.value[n]!)])) }, { level: 0 })
+    : strToU8(themeText(t));
+  void props.saveFile({ name: fileName(t, zipped ? 'zip' : 'json'), type: zipped ? 'application/zip' : 'application/json', data });
 }
 </script>
 
@@ -341,7 +335,7 @@ function saveFile() {
     <p v-if="problem || saveProblem" class="te-warn" role="status" data-testid="theme-editor-problem">{{ saveProblem ?? S.notSaved(problem!) }}</p>
     <div class="menu-actions">
       <button type="button" class="primary" :disabled="!!problem || !fontsReady || saving" :title="S.saveAbout" data-testid="theme-editor-save" @click="save">{{ S.save }}</button>
-      <button type="button" :disabled="!!problem || !fontsReady" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveFile">{{ S.saveFile }}</button>
+      <button type="button" :disabled="!!problem || !fontsReady" :title="S.saveFileAbout" data-testid="theme-editor-save-file" @click="saveToFile">{{ S.saveFile }}</button>
       <button type="button" data-testid="theme-editor-cancel" @click="ctx.done()">{{ S.cancel }}</button>
     </div>
   </div>

@@ -80,7 +80,8 @@ export const subdocumentsFeature = defineFeature({
   id: 'subdocuments',
   label: S.label,
   description: S.description,
-  onByDefault: true,
+  // Off by default (0371): turned on, a folder's index.md is shown as the folder.
+  onByDefault: false,
   // A folder's own text (0147): its index.md, for every view through the core.
   folderText: (_folder, names) => folderTextName(names),
   open(ctx) {

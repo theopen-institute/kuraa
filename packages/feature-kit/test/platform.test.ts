@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, type SpeechService } from '../src/platform.js';
+import { base64, makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, type SpeechService } from '../src/platform.js';
 
 describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
@@ -43,5 +43,40 @@ describe('what the device offers (0369)', () => {
     expect(platformServiceOf('platform.speech')).toBe('speech');
     expect(platformServiceOf('platform.toString')).toBeNull();
     expect(platformServiceOf('speech')).toBeNull();
+  });
+});
+
+describe('saving, sharing and opening elsewhere (0369, step 3)', () => {
+  it('carries bytes as base64, as any encoder would', () => {
+    for (let n = 0; n < 40; n++) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 97 + n) & 255);
+      expect(base64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
+    }
+  });
+
+  it("hands the app files by name, type and bytes, whichever they were given as; the app's answer is the share's", async () => {
+    const said: unknown[][] = [];
+    const p = makePlatform({ save: 1, share: 1, open: 1 }, async (service, method, args) => {
+      said.push([service, method, ...args]);
+      return service === 'share' ? method === 'share' : null;
+    });
+    expect(p.offered()).toEqual(['save', 'share', 'open']);
+    await p.get('save')!.save({ name: 'a.txt', type: 'text/plain', data: new TextEncoder().encode('hi') });
+    expect(await p.get('share')!.share({ title: 'T', url: 'https://example.org/', files: [{ name: 'b.bin', data: new Blob([new Uint8Array([1, 2, 3])], { type: 'application/x-b' }) }] })).toBe(true);
+    expect(p.get('share')!.can({ files: [] })).toBe(true);
+    p.get('open')!.link('mailto:x@example.org');
+    await p.get('open')!.file!({ name: 'c.pdf', data: new Uint8Array([0]) });
+    expect(said).toEqual([
+      ['save', 'save', { name: 'a.txt', type: 'text/plain', base64: 'aGk=' }],
+      ['share', 'share', { files: [{ name: 'b.bin', type: 'application/x-b', base64: 'AQID' }], title: 'T', url: 'https://example.org/' }],
+      ['open', 'link', 'mailto:x@example.org'],
+      ['open', 'file', { name: 'c.pdf', type: '', base64: 'AA==' }],
+    ]);
+  });
+
+  it('rejects a save or a share the app could not make, never saying it was made', async () => {
+    const p = makePlatform({ save: 1, share: 1 }, () => Promise.reject(new Error('no room')));
+    await expect(p.get('save')!.save({ name: 'a', data: new Uint8Array() })).rejects.toThrow('no room');
+    await expect(p.get('share')!.share({ text: 'x' })).rejects.toThrow('no room');
   });
 });

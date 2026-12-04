@@ -21,6 +21,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "share": 1,
     // An address in its own app (UIApplication.open), a file in another app (Open In…).
     "open": 1,
+    // A tap felt (UIFeedbackGenerator's): an impact, a selection, a notice (0369, step 4).
+    "haptics": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
 
@@ -67,6 +69,15 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       replyHandler(NSNull(), nil)
     case ("open", "file"):
       Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { replyHandler($0, $1) }
+    case ("haptics", "impact"):
+      Haptics.impact(args.first as? String ?? "")
+      replyHandler(NSNull(), nil)
+    case ("haptics", "selection"):
+      Haptics.selection()
+      replyHandler(NSNull(), nil)
+    case ("haptics", "notice"):
+      Haptics.notice(args.first as? String ?? "")
+      replyHandler(NSNull(), nil)
     case ("spelling", "suggest"):
       replyHandler(Spelling.suggest(args.first as? String ?? "") ?? NSNull(), nil)
     case ("spelling", "learn"):
@@ -111,6 +122,27 @@ enum Spelling {
   static func learn(_ word: String) {
     guard !word.isEmpty, word.count <= longest else { return }
     UITextChecker.learnWord(word)
+  }
+}
+
+/**
+ * The system's touch feedback (0369, step 4: `haptics`), as its own apps give it: a tap of a weight, a selection's
+ * tick, a notice's pattern. Felt where the phone has a Taptic Engine and the person has not turned System Haptics off;
+ * nothing else (an iPad), as the system decides.
+ */
+enum Haptics {
+  static func impact(_ weight: String) {
+    let style: UIImpactFeedbackGenerator.FeedbackStyle = weight == "light" ? .light : weight == "heavy" ? .heavy : .medium
+    UIImpactFeedbackGenerator(style: style).impactOccurred()
+  }
+
+  static func selection() {
+    UISelectionFeedbackGenerator().selectionChanged()
+  }
+
+  static func notice(_ kind: String) {
+    let type: UINotificationFeedbackGenerator.FeedbackType = kind == "warning" ? .warning : kind == "error" ? .error : .success
+    UINotificationFeedbackGenerator().notificationOccurred(type)
   }
 }
 

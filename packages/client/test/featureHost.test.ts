@@ -117,3 +117,53 @@ describe('the features in use, as the host says', () => {
     host.dispose();
   });
 });
+
+describe("a menu of the page's drawn another way (0369, step 4)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is drawn by the first feature in use that draws it; the page draws it where none does', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
+    const drawers = { a: () => null as Promise<string | null> | null, b: (): Promise<string | null> | null => { throw new Error('no'); }, c: (): Promise<string | null> | null => Promise.resolve('1') };
+    const clients = {
+      a: defineClientFeature({ id: 'a', popupMenus: { draw: () => drawers.a() } }),
+      b: defineClientFeature({ id: 'b', popupMenus: { draw: () => drawers.b() } }),
+      c: defineClientFeature({ id: 'c', popupMenus: { draw: () => drawers.c() } }),
+    };
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.waitFor(() => expect(host.features.value.length).toBe(3));
+    const menu = { at: { x: 1, y: 2 }, items: [{ id: '0', label: 'Cut' }, { id: '1', label: 'Copy' }] };
+    // a draws none, b fails (said, and passed over): c's.
+    expect(await host.drawMenu(menu)).toBe('1');
+    expect(console.error).toHaveBeenCalledTimes(1);
+    drawers.c = () => null;
+    expect(host.drawMenu(menu)).toBeNull();
+  });
+});
+
+describe('moments a person may feel (0369, step 4)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('are told to every feature in use that hears them, one that fails passed over, as the core or a feature says them', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const api = shallowRef<HostApi>({ features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
+    const heard: string[] = [];
+    const clients = {
+      a: defineClientFeature({ id: 'a', onMoment: (m) => void heard.push(`a ${m}`) }),
+      b: defineClientFeature({ id: 'b', onMoment: () => { throw new Error('no'); } }),
+      c: defineClientFeature({ id: 'c', onMoment: (m) => void heard.push(`c ${m}`) }),
+    };
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      ui: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.waitFor(() => expect(host.features.value.length).toBe(3));
+    host.moment('menu');
+    host.features.value[0]!.ctx.moment('dropped');
+    expect(heard).toEqual(['a menu', 'c menu', 'a dropped', 'c dropped']);
+    expect(console.error).toHaveBeenCalledTimes(2);
+  });
+});

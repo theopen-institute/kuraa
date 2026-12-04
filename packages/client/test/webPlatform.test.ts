@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { webShare } from '../src/webPlatform.js';
+import { webHaptics, webShare } from '../src/webPlatform.js';
 
 /** A browser's navigator, as far as sharing goes. */
 const browser = (share?: (data: ShareData) => Promise<void>, canShare?: (data: ShareData) => boolean) => ({ share, canShare }) as unknown as Navigator;
@@ -27,5 +27,22 @@ describe("the page's own sharing (0369, step 3)", () => {
     await expect(webShare(browser(() => Promise.reject(new DOMException('no', 'NotAllowedError'))))!.share({ text: 'x' })).rejects.toThrow('no');
     // A browser that shares no files says so.
     expect(webShare(browser(async () => undefined))!.can({ files: [{ name: 'a', data: new Uint8Array() }] })).toBe(false);
+  });
+});
+
+describe("the page's own touch feedback (0369, step 4)", () => {
+  it("vibrates only on a touch screen whose browser has vibration, and never throws for one refused", () => {
+    const felt: unknown[] = [];
+    const nav = { vibrate: (p: number | number[]) => (felt.push(p), true) } as unknown as Navigator;
+    // A computer's browser has vibrate with nothing to vibrate; Safari has none.
+    expect(webHaptics(nav, false)).toBeNull();
+    expect(webHaptics({} as Navigator, true)).toBeNull();
+    const h = webHaptics(nav, true)!;
+    h.impact('light');
+    h.selection();
+    h.notice('error');
+    expect(felt).toEqual([8, 5, [30, 60, 30, 60, 30]]);
+    const refusing = webHaptics({ vibrate: () => { throw new Error('no activation'); } } as unknown as Navigator, true)!;
+    expect(() => refusing.impact('heavy')).not.toThrow();
   });
 });

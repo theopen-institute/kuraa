@@ -198,7 +198,6 @@ onBeforeUnmount(() => {
   for (const s of stopLink) s?.();
 });
 
-let saved: string | null = null;
 onBeforeUnmount(() => {
   stop?.abort();
   clearInterval(timer);
@@ -207,7 +206,6 @@ onBeforeUnmount(() => {
   // Edits still waiting are written as it closes.
   ink.stop();
   for (const s of stops) s?.();
-  if (saved) URL.revokeObjectURL(saved);
 });
 
 const pdf = computed(() => (doc.value?.format === 'pdf' ? doc.value.blob : null));
@@ -215,12 +213,8 @@ const pdf = computed(() => (doc.value?.format === 'pdf' ? doc.value.blob : null)
 function saveCopy() {
   const d = doc.value;
   if (!d || d.format === 'notebook') return;
-  if (saved) URL.revokeObjectURL(saved);
-  saved = URL.createObjectURL(d.blob);
-  const a = document.createElement('a');
-  a.href = saved;
-  a.download = `${d.name}.${d.format}`;
-  a.click();
+  // Saved where the person says (0369).
+  void props.ctx.platform('save')?.save({ name: `${d.name}.${d.format}`, data: d.blob });
 }
 
 /** A notebook brought in (a copy) or linked, at the workspace's top level: what was made, or why it could not be. */

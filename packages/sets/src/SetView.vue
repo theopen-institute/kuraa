@@ -5,15 +5,16 @@
 // (0144), all in one grid, each column lined up; its text below. Each value is
 // the document's own field, else the set's default, its placeholder (taken, not
 // written; 0278); a value set here is written into the document's header, open
-// or not, and only then. A row's title opens the document; a new one is added at
+// or not, and only then. A row's ↗ (or its text) opens the document; a new one is added at
 // the foot by its title, given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
-// (the folder's order, the file tree's too), while no sort is chosen.
+// (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
+// (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set.
 import { computed, onBeforeUnmount, ref, shallowRef, type Directive } from 'vue';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
-import { openIn, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
+import { FILE_DRAG, openIn, type FolderViewContext, type NavigationFile } from '@kuraa/feature-kit/client';
 import { buildTree, placeName, type Folder } from '@kuraa/files/contract';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
@@ -325,7 +326,8 @@ async function makeAgain() {
 const arrangeable = computed(() => !set.value?.list.sort);
 // The drag is Pragmatic drag and drop's (0161): what is dragged is kept in the page, by this list, so only its own
 // rows are taken; the row last pointed at stays where it lands while the pointer is between two (sticky), as long as
-// it is on the list (a drop target itself, for that).
+// it is on the list (a drop target itself, for that). A row carries a file's drag too (FILE_DRAG), sorted or not, so
+// what takes the file tree's takes it: the tree (out of the set, to where it is dropped), a pane, a document's text.
 const list = Symbol('set');
 const dragging = ref<string | null>(null);
 const dropAt = ref<{ path: string; side: 'before' | 'after' } | null>(null);
@@ -337,10 +339,10 @@ const vArrange: Directive<HTMLElement, string> = {
   mounted(el, { value }) {
     pathOf.set(el, value);
     stops.set(el, combine(
-      draggable({ element: el, canDrag: () => arrangeable.value, getInitialData: () => ({ set: list, path: pathOf.get(el) }) }),
+      draggable({ element: el, getInitialData: () => ({ set: list, kind: FILE_DRAG, path: pathOf.get(el) }) }),
       dropTargetForElements({
         element: el,
-        canDrop: ({ source }) => ours(source.data) && source.data.path !== pathOf.get(el),
+        canDrop: ({ source }) => arrangeable.value && ours(source.data) && source.data.path !== pathOf.get(el),
         getIsSticky: () => true,
         getData: ({ input, element }) => attachClosestEdge({ path: pathOf.get(el) }, { input, element, allowedEdges: ['top', 'bottom'] }),
       }),
@@ -362,7 +364,7 @@ const vRows: Directive<HTMLElement> = {
     stops.get(el)?.();
   },
 };
-/** Not from a row's field, where dragging selects its text. */
+/** Not from a row's field, where dragging selects its text (not its title's until it is clicked: editTitle). */
 function fromField(e: DragEvent) {
   if ((e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault();
 }
@@ -404,6 +406,39 @@ function nudge(e: KeyboardEvent, i: SetItem) {
   const other = rows.value[at + (e.key === 'ArrowUp' ? -1 : 1)];
   if (!other) return;
   void ctx.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
+}
+/**
+ * A row's title, clicked: typed in, the caret where it was clicked. Until then it is the row's grip, to drag it (its
+ * field takes no pointer, so a drag from it is the row's, not a selection of its text), so nothing else on the screen
+ * is needed to drag a document out of the set.
+ */
+function editTitle(e: MouseEvent) {
+  const input = (e.currentTarget as HTMLElement).querySelector('input');
+  if (!input || document.activeElement === input) return;
+  input.focus();
+  const at = caretAt(input, e.clientX);
+  input.setSelectionRange(at, at);
+}
+let measure: CanvasRenderingContext2D | null = null;
+/** Where in a field's text a point across it falls: the nearest place between two characters, by their widths. */
+function caretAt(input: HTMLInputElement, clientX: number): number {
+  const v = input.value;
+  measure ??= document.createElement('canvas').getContext('2d');
+  if (!measure) return v.length;
+  const s = getComputedStyle(input);
+  measure.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+  const x = clientX - input.getBoundingClientRect().left - parseFloat(s.borderLeftWidth) - parseFloat(s.paddingLeft) + input.scrollLeft;
+  let best = 0;
+  let off = Math.abs(x);
+  let at = 0;
+  for (const ch of v) {
+    at += ch.length;
+    const d = Math.abs(measure.measureText(v.slice(0, at)).width - x);
+    if (d > off) break;
+    best = at;
+    off = d;
+  }
+  return best;
 }
 const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropAt.value.side}` : '');
 </script>
@@ -471,7 +506,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           @contextmenu.prevent="ctx.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
           <template v-for="p in columns" :key="p?.key ?? ' title'">
-            <span v-if="!p" role="cell" class="set-cell set-item-title">
+            <span v-if="!p" role="cell" class="set-cell set-item-title" @click="editTitle">
               <input
                 :value="titleText(i)"
                 :aria-label="S.title"
@@ -605,7 +640,10 @@ button.set-chip { cursor: pointer; padding-right: var(--sp-8); }
 .set-rows-head .num { text-align: right; }
 .set-rows-head .check { text-align: center; }
 .set-rows-head .check button { padding: var(--sp-2) 0; }
-.set-rows.arrangeable > .set-row[data-path] { cursor: grab; }
+.set-rows > .set-row[data-path] { cursor: grab; }
+/* A row's title, until clicked: its grip (editTitle), the pointer passing through its field to the row. */
+.set-item-title { cursor: text; }
+.set-item-title input:not(:focus) { pointer-events: none; }
 .set-row.dragging { opacity: 0.45; }
 .set-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .set-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
@@ -614,7 +652,7 @@ button.set-chip { cursor: pointer; padding-right: var(--sp-8); }
 .set-check input { width: 15px; height: 15px; margin: 0; cursor: pointer; }
 /* As wide as what it holds (its placeholder too), its column as wide as its widest; filling the column. */
 .set-cell input:not([type='checkbox']) { width: 100%; min-width: 0; box-sizing: border-box; field-sizing: content; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); color: var(--text); }
-.set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus { border-color: var(--border); background: var(--surface, var(--panel)); }
+.set-cell input:not([type='checkbox']):hover, .set-cell input:not([type='checkbox']):focus, .set-item-title:hover input { border-color: var(--border); background: var(--surface, var(--panel)); }
 .set-innate { padding: var(--sp-2) var(--sp-5); color: var(--muted); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .set-cell.num input { text-align: right; font-variant-numeric: tabular-nums; }
 /* A default, taken and not written: faint, until set. */

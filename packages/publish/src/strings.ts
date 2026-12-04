@@ -15,6 +15,7 @@ export const S = {
   unpublishSure: 'Unpublish this page? Its link will show nothing from now on, for good: publishing again makes a new link.',
   copy: 'Copy link',
   copied: 'Link copied.',
+  share: 'Share…',
   open: 'Open',
   done: 'Done',
   cancel: 'Cancel',

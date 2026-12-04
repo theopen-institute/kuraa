@@ -1,16 +1,28 @@
 // The theme editor's page half (0212): a theme made or changed, in Settings › You › Theme. The core keeps the themes
 // and shows the page in one; this only edits it, through the themes' context (ThemeEditorContext).
 import { createApp } from 'vue';
-import { defineClientFeature } from '@kuraa/feature-kit/client';
+import { defineClientFeature, type FeatureClientContext, type PlatformFile } from '@kuraa/feature-kit/client';
 import ThemeEditor from './ThemeEditor.vue';
 import { S } from './strings.js';
 
+/** Its own context while in use: what the device offers, for saving a theme to a file (0369). */
+let own: FeatureClientContext | null = null;
+/** A file saved where the person says (the desktop app asks where, an iPhone's share sheet). */
+const save = (file: PlatformFile): Promise<void> => own?.platform('save')?.save(file) ?? Promise.resolve();
+
 export const themeEditorClient = defineClientFeature({
   id: 'theme-editor',
+  uses: ['platform.save'],
+  activate(ctx) {
+    own = ctx;
+    return () => {
+      if (own === ctx) own = null;
+    };
+  },
   themeEditor: {
     label: S.label,
     mount(element, ctx) {
-      const app = createApp(ThemeEditor, { ctx });
+      const app = createApp(ThemeEditor, { ctx, saveFile: save });
       app.mount(element);
       return () => app.unmount();
     },

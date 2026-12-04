@@ -42,8 +42,8 @@ export const S = {
   imputed: (name: string) => `${name}: the set’s default (not written in the document)`,
   clear: (name: string, d: string) => (d ? `Clear ${name}: the set’s default (${d}) again` : `Clear ${name}`),
   saveFailed: (why: string) => `Not saved: ${why}`,
-  dragHint: 'Drag to arrange, or press Alt+↑ or Alt+↓ on one: the file tree follows',
-  sortedHint: 'Sorted: choose Sort › Folder order to arrange them by hand',
+  dragHint: 'Drag to arrange, or press Alt+↑ or Alt+↓ on one: the file tree follows. Drag one into the file tree to take it out of the set',
+  sortedHint: 'Sorted: choose Sort › Folder order to arrange them by hand. Drag one into the file tree to take it out of the set',
   // The toolbar.
   filter: 'Filter',
   filters: (x: number) => (x ? `Filter · ${n(x)}` : 'Filter'),

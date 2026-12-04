@@ -197,10 +197,16 @@ export interface ShellBridge {
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293). */
   updateAnyway?(): void;
-  /**
-   * The platform's services (0369): what the app gives, each by name at the version its side speaks
-   * (`{ spelling: 1, speech: 1 }`), read when the page starts; and one call to any of them (a service, a method, its
-   * arguments). The page makes the catalog features are given from these (feature-kit's `makePlatform`).
-   */
-  platform?: { report: PlatformReport; call: PlatformCall };
+}
+
+/**
+ * What an app offers of the platform's services (0369), as `window.kuraaPlatform`, put in its page before the page's
+ * own scripts: the device's, apart from how the page reaches its host (the ShellBridge, a desktop app's alone), so the
+ * iOS app gives it as the desktop app does. Each service it gives, by name, at the version its side speaks
+ * (`{ spelling: 1, speech: 1 }`); and one call to any of them (a service, a method, its arguments). The page makes the
+ * catalog features are given from these (feature-kit's `makePlatform`); a browser has none.
+ */
+export interface PlatformBridge {
+  report: PlatformReport;
+  call: PlatformCall;
 }

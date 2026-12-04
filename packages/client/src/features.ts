@@ -5,7 +5,8 @@
 // gives: the host's API, you, notices, dialogs, and opening panels and files.
 // The editor (Editor.vue) adds the open document's part; App.vue draws panels,
 // menus and settings from what the features contribute.
-import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type SystemSpeech } from '@kuraa/feature-kit/client';
+import { FEATURE_API_MINOR, FEATURE_API_VERSION, browserStorage, otherVersion, versionText, inUseWith, passedOver, type ClientFeature, type Contributed, type EmbeddedEditor, type EmbedOptions, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureClientContext, type TextEditorHandle, type TextEditorOptions, type NavigationFile, type FeatureStatus, type Json, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace } from '@kuraa/feature-kit/client';
+import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa/feature-kit/platform';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import type { FeatureSettings } from '@kuraa/feature-kit';
 import type { EditorUi } from '@kuraa/editor-kit';
@@ -85,8 +86,8 @@ export interface FeatureApp {
   mountEditor(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177). */
   mountTextEditor(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
-  /** The system's voices, where the shell offers them (0254). */
-  systemSpeech(): SystemSpeech | null;
+  /** What this device offers (0353): the app's services, or the browser's; none where not given. */
+  platform?(): Platform;
 }
 
 /** What hosts tell features' client halves, passed on to whoever listens (Editor.vue hears it from rooms). */
@@ -158,6 +159,11 @@ export class FeatureContexts {
     return m.service;
   }
 
+  /** What this device offers (0353), for which features it can start. */
+  platform(): Platform {
+    return this.app.platform?.() ?? NO_PLATFORM;
+  }
+
   /** The feature in use, `status` being how it stands where the host has not said (yet). */
   of(feature: ClientFeature, status: FeatureStatus): ActiveFeature {
     let m = this.made.get(feature.id);
@@ -181,7 +187,8 @@ const saidOtherVersion = new Set<string>();
  * The client halves to use: written for this contract, with their host half
  * loaded and on for the workspace, and not hidden by this person, nor any
  * feature it requires (0146: the host has already counted those that are
- * off). In the order the host lists them.
+ * off), and with all this device offers that it `needs` (0353). In the order
+ * the host lists them.
  */
 export function activeFeatures(clients: Record<string, ClientFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts): ActiveFeature[] {
   const by = new Map(status.map((s) => [s.id, s]));
@@ -195,6 +202,8 @@ export function activeFeatures(clients: Record<string, ClientFeature>, status: F
       console.warn(`[kuraa] the feature ${s.id}'s client half was written for version ${other} of the feature API; this client speaks ${versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)}: not used`);
     }
     if (!feature || other !== null || !inUse(s.id)) continue;
+    // What it needs of the device, where this one lacks it: not started here, never pretended (0353). Settings says why.
+    if (platformLacks(feature.needs, contexts.platform()).length) continue;
     out.push(contexts.of(feature, s));
   }
   return out;
@@ -214,6 +223,8 @@ export interface FeatureRelations {
   passedOver: { point: string; version: number; offered: number[]; owner: string | null }[];
   /** The version of the feature API its client half was written for, where it is not this client's (0189): it is not used. */
   otherVersion: string | null;
+  /** What its client half needs of the device that this one does not offer (0353), as people read it: it is not used here. */
+  lacks: string[];
 }
 
 /** `files.rows@1` as a point. */
@@ -225,7 +236,7 @@ const fromKey = (key: string): { id: string; version: number } => ({ id: key.sli
  * client half's (as the page has it). Host points and client points are
  * apart: a contribution reaches only a point on its own half.
  */
-export function featureRelations(status: FeatureStatus[], clients: Record<string, ClientFeature>, hidden: string[] = []): Map<string, FeatureRelations> {
+export function featureRelations(status: FeatureStatus[], clients: Record<string, ClientFeature>, hidden: string[] = [], platform: Platform = NO_PLATFORM): Map<string, FeatureRelations> {
   const label = (id: string) => status.find((s) => s.id === id)?.label ?? id;
   const owner = (point: string) => point.slice(0, point.indexOf('.'));
   const hostHalves: Extending[] = status.map((s) => ({
@@ -257,7 +268,8 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
       .filter((x) => x.from === s.id)
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? otherVersion(client) : null });
+    const lacks = client ? platformLacks(client.needs, platform).map(platformServiceLabel) : [];
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? otherVersion(client) : null, lacks });
   }
   return out;
 }
@@ -265,6 +277,13 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
 /** What a client half is given, wherever it is used; `services`, other features' services by name (0298), where they are in use. */
 export function clientContext(feature: ClientFeature, status: () => FeatureStatus, app: FeatureApp, messages: FeatureMessages, services: (name: string) => object | null = () => null): FeatureClientContext {
   const uses = new Set<string>(feature.uses ?? []);
+  // What it needs of the device it uses too (0353).
+  for (const n of feature.needs ?? []) uses.add(n);
+  const platform = (name: string): object | null => {
+    if (!uses.has(`platform.${name}`)) throw new Error(`The feature ${feature.id} uses the device's ${name} without saying so (uses: ['platform.${name}']).`);
+    const service = platformServiceOf(`platform.${name}`);
+    return service ? (app.platform?.() ?? NO_PLATFORM).get(service) : null;
+  };
   return {
     status,
     person: () => app.person(),
@@ -309,6 +328,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     host: servicesFor(feature, app.host, app.api),
     // Another feature's service (0298): only one it says it uses, as on the host; asked anew each time, as features go in and out of use.
     service: <T extends object>(name: string) => {
+      // The device's, by the same name (0353): 'platform.speech'.
+      if (name.startsWith('platform.')) return platform(name.slice('platform.'.length)) as T | null;
       if (!uses.has(name)) throw new Error(`The feature ${feature.id} uses the service ${name} without saying so (uses: ['${name}']).`);
       return services(name) as T | null;
     },
@@ -331,7 +352,9 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     deleteFile: (path) => app.deleteFile(path),
     mountEditor: (element, path, o) => app.mountEditor(element, path, o),
     mountTextEditor: (element, o) => app.mountTextEditor(element, o),
-    systemSpeech: () => app.systemSpeech(),
+    // Deprecated (0353): platform('speech'), without saying so in `uses`, as it was given before.
+    systemSpeech: () => (app.platform?.() ?? NO_PLATFORM).get('speech'),
+    platform: (<K extends PlatformServiceName>(name: K) => platform(name)) as FeatureClientContext['platform'],
   };
 }
 

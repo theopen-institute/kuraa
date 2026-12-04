@@ -3,7 +3,8 @@
 // main window shows, before the page's own scripts (the shell's initialization
 // script, bundled into build/bridge.js). The launcher page uses home and openFolder
 // (joining a shared host is the command line's, --join: 0249, 0311); the client reads config at start-up, uses leave from Settings, picks
-// folders with the system's dialog, asks the system's spell checker and its voices, and is told
+// folders with the system's dialog, asks what the app offers of the platform's services (0353: the system's spell
+// checker and voices), and is told
 // when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
 // an update is ready. Everything else goes through the hub's API, as in a browser
 // (decision 0047). The shell (src-tauri/src/bridge.rs) answers each call only from
@@ -14,11 +15,16 @@
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import type { FolderPurpose, HeldUpdate, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
+/** The platform's services as the bridge gives them (0353): what the app reports, and one call to any of them. */
+type PlatformBridge = NonNullable<ShellBridge['platform']>;
+
 declare global {
   interface Window {
     __TAURI_INTERNALS__?: { invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> };
     /** Where the shell's calls to the page arrive (shell.rs's emit). */
     __kuraaShell?: { emit(event: string, value: unknown): void };
+    /** What the app offers of the platform's services (0353), put before this script by the shell (main.rs): `{ spelling: 1, speech: 1 }` on a Mac. */
+    __kuraaPlatform?: PlatformBridge['report'];
   }
 }
 
@@ -97,6 +103,27 @@ function listen(event: string, fn: (value: unknown) => void): void {
   waiting.delete(event);
 }
 
+/**
+ * The platform's services (0353), each method a command of the shell's (bridge.rs), which answers any page: a joined
+ * host's too, as none of them reaches the app's own (each is `anyPage` in the contract).
+ */
+const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) => Promise<unknown> } } = {
+  // The system's spell checker, for the editor's own menus (a table's), which take the place of the webview's.
+  spelling: {
+    suggest: (word) => invoke<string[] | null>('spelling', { word: String(word) }),
+    learn: (word) => invoke('learn_word', { word: String(word) }),
+  },
+  // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays.
+  speech: {
+    voices: () => invoke('system_voices'),
+    speak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
+  },
+};
+const platformCall: PlatformBridge['call'] = (service, method, args) => {
+  const f = Object.hasOwn(PLATFORM, service) && Object.hasOwn(PLATFORM[service]!, method) ? PLATFORM[service]![method]! : null;
+  return f ? f(...args) : Promise.reject(new Error(`The app has no ${service}.${method}.`));
+};
+
 const isAppPage = location.protocol === 'tauri:' || location.hostname === 'tauri.localhost';
 // The app's own pages have no connection; the client's has one (none in the address: not a page the shell sent here).
 const config = isAppPage ? null : readConfig();
@@ -140,12 +167,8 @@ if (isAppPage || config) {
     onOpenFolder: (show) => listen('open-folder', () => show()),
     onHelp: (show) => listen('help', () => show()),
     onNewDocument: (make) => listen('new-document', () => make()),
-    // The system's spell checker, for the editor's own menus (a table's), which take the place of the webview's.
-    spellingSuggestions: (word) => invoke<string[] | null>('spelling', { word: String(word) }).catch(() => null),
-    addToDictionary: (word) => void invoke('learn_word', { word: String(word) }).catch(() => undefined),
-    // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays.
-    systemVoices: () => invoke('system_voices'),
-    systemSpeak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
+    // What it offers of the platform's services (0353), as the shell reports them, and how each is asked.
+    platform: { report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall },
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }

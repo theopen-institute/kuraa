@@ -19,6 +19,20 @@ fn page(app: &AppHandle, webview: &Webview) -> Page {
     }
 }
 
+/// What the app offers of the platform's services (0353), each at the version its side speaks (the contract's
+/// PLATFORM_SERVICES): put in each page before bridge.js (main.rs), which gives it the page as window.kuraa.platform.
+/// The page makes its catalog from it; a service named here is asked through the commands below.
+pub fn platform_report() -> Value {
+    let mut report = serde_json::Map::new();
+    if spelling::offered() {
+        report.insert("spelling".into(), json!(1));
+    }
+    if speech::offered() {
+        report.insert("speech".into(), json!(1));
+    }
+    Value::Object(report)
+}
+
 /// Only from the main window's pages, and those of `allowed`.
 fn only(app: &AppHandle, webview: &Webview, allowed: &[Page]) -> Result<(), String> {
     if webview.label() == "main" && allowed.contains(&page(app, webview)) {

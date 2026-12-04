@@ -356,7 +356,7 @@ fn main() {
                 .min_inner_size(640.0, 480.0)
                 .visible(!hidden && !background)
                 .devtools(true)
-                .initialization_script(shell::BRIDGE_JS)
+                .initialization_script(format!("window.__kuraaPlatform={};\n{}", bridge::platform_report(), shell::BRIDGE_JS))
                 // Files dropped on the page are the page's (images into the editor), not the shell's.
                 .disable_drag_drop_handler()
                 .on_navigation(move |url| {

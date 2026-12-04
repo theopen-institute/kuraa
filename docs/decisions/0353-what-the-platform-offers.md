@@ -177,8 +177,8 @@ partly there says what it can (`share.can({ files: true })`).
 ## Which services come first
 
 **Step 1, the catalog, with what exists moved in.** `ctx.platform`, `uses: ['platform.…']`, `needs`, the version
-report; `spelling` and `speech` moved in (`ctx.systemSpeech()` and `Shell.spelling`/`speech` gone, read aloud and the
-editor changed with them); the bridge's members by service, one list, not two.
+report; `spelling` and `speech` moved in (`Shell.spelling`/`speech` gone, read aloud and the editor changed with them;
+`ctx.systemSpeech()` deprecated, *Built*, below); the bridge's members by service, one list, not two.
 
 **Step 2, the iOS bridge**, and links checked on the phone (`open`'s links, fixed there if they are broken).
 
@@ -231,3 +231,35 @@ The owner (2026-12-04), to the four questions this record asked:
 
    The core then has no interface of its own tied to any platform: it offers the catalog and the commands; components
    decide what to do with them.
+
+## Built
+
+**Step 1: the catalog, with the spell checker and the system's voices moved in** (the feature contract 4.4, the
+platform contract 1.0).
+
+- **The contract**, `@kuraa/feature-kit/platform` (a shared module of the page, published with the feature kit):
+  `PlatformServices` (`spelling`, `speech`), `PLATFORM_SERVICES` (each one's version on the app's side, its sides, whether
+  any page may ask, its name for people), `makePlatform(report, call, web)` (the catalog: a service the app reports at
+  the version this contract speaks, made from calls; else the page's own; else null), `platformLacks`. It names no
+  DOM type, and knows no transport: the host side, later, makes the same catalog from the app's channel to it. A
+  manifest may name it: `"platform": "1.0"`.
+- **The feature contract 4.4**: `ctx.platform(name)`, typed, null where the device has none, throwing for one not in
+  `uses` (`'platform.speech'`; `ctx.service('platform.speech')` the same); `ClientFeature.needs`, each taken as used too.
+  `ctx.systemSpeech()` is `platform('speech')`, kept, **deprecated**: removing a member is a major version (0196 §3),
+  every component's manifest changed for one method; it goes with the next major. The speech types (`SystemSpeech`,
+  `SystemVoice`, `SpokenPassage`) are the platform contract's, re-exported under their names.
+- **`needs`, not faked**: a client half that needs a service this device lacks, or one this page does not know (a
+  newer contract's), is not started here (`activeFeatures`), and its row in Settings › Components says so on every tier
+  ("Needs the system's voices, which this device does not offer: not used here."; `feature-lacks-<id>`).
+- **The shell**: `Shell.platform` (the catalog) in place of `spelling` and `speech`; `ShellBridge.platform`
+  (`{ report, call }`) in place of `spellingSuggestions`, `addToDictionary`, `systemVoices`, `systemSpeak`. The web
+  shell makes the catalog in every case (`apps/web/src/shell.ts`): the app's where there is a bridge, the browser's
+  (none yet: no web standard does these two) where not.
+- **The Tauri app** reports what it really has (`bridge.rs`'s `platform_report`, put in each page before `bridge.js` as
+  `window.__kuraaPlatform`): the spell checker and the voices on a Mac (the voices from macOS 14, which renders with
+  marks), nothing elsewhere, where before Windows and Linux offered both and answered with nothing. Each service's
+  methods are the shell's commands as before (`spelling`, `learn_word`, `system_voices`, `system_speak`).
+- **Read aloud** `uses: ['platform.speech']`; the editor's spell checker comes from `Shell.platform`.
+- **Tests**: `packages/feature-kit/test/platform.test.ts` (the catalog: versions, failures, the page's own, what is
+  lacked), `packages/client/test/features.test.ts` (given, refused, not started, said why); `tauri.spec.ts` and
+  `read-aloud.spec.ts` ask through `window.kuraa.platform`.

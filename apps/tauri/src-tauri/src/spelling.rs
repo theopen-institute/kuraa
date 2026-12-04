@@ -26,6 +26,11 @@ pub fn check_as_you_type() {
 #[cfg(not(target_os = "macos"))]
 pub fn check_as_you_type() {}
 
+/// Whether the app offers the spell checker's suggestions to the page (0353): a Mac's.
+pub fn offered() -> bool {
+    cfg!(target_os = "macos")
+}
+
 /// A misspelled word's suggestions (perhaps none), or None if it is spelled right. On the main thread.
 #[cfg(target_os = "macos")]
 pub fn suggest(word: &str) -> Option<Vec<String>> {

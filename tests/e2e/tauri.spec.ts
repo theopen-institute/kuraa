@@ -773,12 +773,17 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
     await openNotes(app);
-    // Misspelled: its suggestions; spelled right: none. Only a Mac's can be asked yet (0127): elsewhere the editor's
-    // menus offer none, as if every word were spelled right (the webview still checks as you type).
-    const suggestions = await app.evaluate<string[] | null>(`window.kuraa.spellingSuggestions('recieve')`);
-    if (process.platform === 'darwin') expect(suggestions).toContain('receive');
-    else expect(suggestions).toBeNull();
-    expect(await app.evaluate(`window.kuraa.spellingSuggestions('receive')`)).toBeNull();
+    // Misspelled: its suggestions; spelled right: none. Only a Mac's is offered yet (0127, 0353): elsewhere the app
+    // reports none, and the editor's menus offer no suggestions (the webview still checks as you type).
+    const report = await app.evaluate<Record<string, number>>(`window.kuraa.platform.report`);
+    if (process.platform === 'darwin') {
+      expect(report).toMatchObject({ spelling: 1 });
+      const suggestions = await app.evaluate<string[] | null>(`window.kuraa.platform.call('spelling', 'suggest', ['recieve'])`);
+      expect(suggestions).toContain('receive');
+      expect(await app.evaluate(`window.kuraa.platform.call('spelling', 'suggest', ['receive'])`)).toBeNull();
+    } else {
+      expect(report.spelling).toBeUndefined();
+    }
     // Help › Markdown and Shortcuts: the page's own sheet.
     await app.menu('help');
     await app.waitFor(inPage(`return shown($t('help'));`));
@@ -793,7 +798,8 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
     await openNotes(app);
-    const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraa.systemVoices()`);
+    expect(await app.evaluate<Record<string, number>>(`window.kuraa.platform.report`)).toMatchObject({ speech: 1 });
+    const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraa.platform.call('speech', 'voices', [])`);
     expect(voices.length).toBeGreaterThan(0);
     // Rendered: its audio, and a mark at each word, as ranges of the passage, in order. Not every voice says where its
     // words are (the spike: Eloquence's Japanese gives no ranges), and a CI runner's Mac had only voices that gave none:
@@ -803,7 +809,7 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
     const english = voices.filter((v) => v.language.startsWith('en'));
     let said: Said | null = null;
     for (const voice of (english.length ? english : voices).slice(0, 6)) {
-      said = await app.evaluate<Said>(`window.kuraa.systemSpeak(${JSON.stringify(voice.id)}, ${JSON.stringify(text)})`);
+      said = await app.evaluate<Said>(`window.kuraa.platform.call('speech', 'speak', [${JSON.stringify(voice.id)}, ${JSON.stringify(text)}])`);
       expect(said.sampleRate).toBeGreaterThanOrEqual(8000);
       expect((said.audio.length * 0.75) / 2 / said.sampleRate).toBeGreaterThan(1);
       if (said.marks.some((m) => m.kind === 'word')) break;

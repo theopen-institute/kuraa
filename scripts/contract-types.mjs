@@ -17,7 +17,7 @@ import { dts } from 'rollup-plugin-dts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KITS = {
-  'feature-kit': ['index', 'host', 'client', 'storage', 'theme', 'language'],
+  'feature-kit': ['index', 'host', 'client', 'storage', 'theme', 'language', 'platform'],
   'run-kit': ['index', 'code', 'syncs', 'references', 'devices', 'voices', 'formats', 'node'],
   'editor-kit': ['index'],
   // The type of lines (0245): published as the contracts are, though no contract.

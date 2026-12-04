@@ -35,6 +35,8 @@ function mountPlayer(el: HTMLElement, ctx: FeaturePanelContext): () => void {
 export const readAloudClient = defineClientFeature({
   id: 'read-aloud',
   helpGroup: S.label,
+  // The system's voices, where the device offers them (0353): a Mac's in the desktop app; else the browser's and the host's.
+  uses: ['platform.speech'],
   commands: [{ id: 'read', label: S.menu, keys: KEYS, about: 'editor', help: S.help }],
   documentMenu: (ctx) => (ctx.source ? [] : [{ label: S.menu, keys: KEYS, testid: 'menu-read-aloud', run: () => void read(ctx.view()) }]),
   editor: () => ({
@@ -55,7 +57,7 @@ export const readAloudClient = defineClientFeature({
   activate(ctx) {
     page = ctx;
     // The host's voices (Kokoro) through this feature's host half, beside the system's.
-    reader.use(ctx.systemSpeech(), (method, path, body) => ctx.request(method, path, body as Json | undefined));
+    reader.use(ctx.platform('speech'), (method, path, body) => ctx.request(method, path, body as Json | undefined));
     reader.language = () => {
       const lang = header?.()?.get('lang');
       return typeof lang === 'string' && lang.trim() ? lang.trim() : navigator.language || 'en';

@@ -8,8 +8,7 @@
 // better (its own folder dialog, its menus); those are optional here, and the
 // client falls back to its own where the shell has none.
 
-import type { Spelling } from '@kuraa/editor-kit';
-import type { SpokenPassage, SystemSpeech, SystemVoice } from '@kuraa/feature-kit/client';
+import type { Platform, PlatformCall, PlatformReport } from '@kuraa/feature-kit/platform';
 
 /** A release's notes (0262): its version, its page (an https address) if it says, and the notes, Markdown. */
 export interface ReleaseNotes {
@@ -75,10 +74,11 @@ export interface Shell {
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293): the update held, downloaded now. */
   updateAnyway?(): void;
-  /** The shell's spell checker, for the editor's own menus (a table's): the desktop app's. */
-  spelling?: Spelling;
-  /** The system's voices, for reading aloud (0254): the desktop app's, on a Mac. */
-  speech?: SystemSpeech;
+  /**
+   * What this device offers (0353): the app's services as it reports them (the system's spell checker and voices, the
+   * desktop app's on a Mac), and the browser's own. None: it offers nothing.
+   */
+  platform?: Platform;
   /**
    * Be told how many edits to the open document are not yet sent to the host, as that changes: the
    * page in a browser asks before its tab is closed with any (0136). The desktop apps take none
@@ -197,12 +197,10 @@ export interface ShellBridge {
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293). */
   updateAnyway?(): void;
-  /** A misspelled word's suggestions (perhaps none), or null if it is spelled right: of the app's spell checker, at once (Electron's) or once it answers (the system's, in the Tauri app). */
-  spellingSuggestions?(word: string): string[] | null | Promise<string[] | null>;
-  /** Add a word to the spell checker's dictionary. */
-  addToDictionary?(word: string): void;
-  /** The system's voices (0254): each by its id, name, language (BCP 47) and quality. */
-  systemVoices?(): Promise<SystemVoice[]>;
-  /** A passage said by a system voice (0254), rendered: its audio (16-bit PCM, mono, base64) and its marks, as ranges of the passage in UTF-16 units, at seconds from the start. */
-  systemSpeak?(voice: string, text: string): Promise<SpokenPassage>;
+  /**
+   * The platform's services (0353): what the app gives, each by name at the version its side speaks
+   * (`{ spelling: 1, speech: 1 }`), read when the page starts; and one call to any of them (a service, a method, its
+   * arguments). The page makes the catalog features are given from these (feature-kit's `makePlatform`).
+   */
+  platform?: { report: PlatformReport; call: PlatformCall };
 }

@@ -21,13 +21,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fontkit from '@pdf-lib/fontkit';
-import search from 'approx-string-match';
 import {
   PDFDocument, PDFHexString, PDFName, PDFString, rgb, type PDFArray, type PDFFont, type PDFOperator, type PDFPage, type PDFRef,
   beginText, endText, fill, moveText, popGraphicsState, pushGraphicsState, rectangle, setFillingRgbColor, setFontAndSize, setGraphicsState,
   setLineWidth, setStrokingRgbColor, showText, stroke,
 } from 'pdf-lib';
-import { readable } from '@kuraa/kernel';
+import { findQuote, readable } from '@kuraa/kernel';
 import type { PdfPage, SentComment } from '@kuraa/run-kit';
 import { lineText } from './place.js';
 
@@ -132,16 +131,9 @@ function findIn(pages: PdfPage[], exact: string): Found | null {
     });
     const r = readable(joined, false);
     const at = (i: number) => where[r.at[i]!]!;
-    let s = r.text.indexOf(quote);
-    let e = s + quote.length;
-    let errors = 0;
-    if (s < 0) {
-      if (quote.length < 12) continue;
-      const m = search(r.text, quote, Math.floor(quote.length / 8));
-      if (!m.length) continue;
-      const b = m.reduce((a, x) => (x.errors < a.errors ? x : a));
-      [s, e, errors] = [b.start, b.end, b.errors];
-    }
+    const found = findQuote(r.text, quote);
+    if (!found) continue;
+    const { start: s, end: e, errors } = found;
     if (!best || errors < best.errors) {
       const from = at(s);
       const to = at(e - 1);

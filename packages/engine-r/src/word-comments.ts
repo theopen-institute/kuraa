@@ -13,9 +13,8 @@
 // whoever wrote them, after it. A comment on the whole document, or one whose
 // passage is not in this version, is on the start of the text, saying so. A
 // highlight with nothing written is left out: a Word comment has words.
-import search from 'approx-string-match';
 import type { SentComment } from '@kuraa/run-kit';
-import { readable } from '@kuraa/kernel';
+import { findQuote, readable } from '@kuraa/kernel';
 
 /** Where a comment's marks go in the source, and how many were placed on their words and how many at the start. */
 export interface Commented {
@@ -65,28 +64,11 @@ function findPassage(source: string, read: { text: string; at: number[] }, q: No
   if (!exact) return null;
   const prefix = q.prefix ? readable(q.prefix, false).text : '';
   const suffix = q.suffix ? readable(q.suffix, false).text : '';
-  let best: { s: number; e: number; score: number } | null = null;
-  // Exactly: each occurrence, scored by how much of its prefix and suffix agree.
-  for (let s = read.text.indexOf(exact); s >= 0; s = read.text.indexOf(exact, s + 1)) {
-    const e = s + exact.length;
-    let score = 0;
-    const before = read.text.slice(Math.max(0, s - prefix.length), s);
-    const after = read.text.slice(e, e + suffix.length);
-    while (score < before.length && before[before.length - 1 - score] === prefix[prefix.length - 1 - score]) score++;
-    for (let k = 0; k < after.length && after[k] === suffix[k]; k++) score++;
-    if (!best || score > best.score) best = { s, e, score };
-  }
-  // Else approximately, where it is long enough to tell.
-  if (!best && exact.length >= 12) {
-    const m = search(read.text, exact, Math.floor(exact.length / 8));
-    if (m.length) {
-      const b = m.reduce((a, x) => (x.errors < a.errors ? x : a));
-      best = { s: b.start, e: b.end, score: 0 };
-    }
-  }
-  if (!best || best.e <= best.s) return null;
-  const from = read.at[best.s]!;
-  const last = read.at[best.e - 1]!;
+  // Exactly, the occurrence its prefix and suffix agree with best; else approximately (the kernel's findQuote).
+  const best = findQuote(read.text, exact, { prefix, suffix });
+  if (!best || best.end <= best.start) return null;
+  const from = read.at[best.start]!;
+  const last = read.at[best.end - 1]!;
   const to = last + ((source.codePointAt(last) ?? 0) > 0xffff ? 2 : 1);
   return [from, to];
 }

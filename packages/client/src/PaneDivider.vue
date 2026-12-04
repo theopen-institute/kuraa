@@ -4,6 +4,7 @@
 // it, as shares of the main area; what it says is its split's shares, changed.
 import { computed, ref } from 'vue';
 import { shareBetween, type Rect } from './layout.js';
+import { followPointer } from './followPointer.js';
 import { S } from './strings.js';
 
 const props = defineProps<{
@@ -46,22 +47,14 @@ function down(e: PointerEvent | MouseEvent) {
   e.preventDefault();
   dragging.value = true;
   const box = area.getBoundingClientRect();
-  // Followed on the window, wherever the pointer goes (over a pane, an editor), until it is let go.
   const move = (m: MouseEvent) => {
     const at = row.value ? (m.clientX - box.left) / box.width : (m.clientY - box.top) / box.height;
     emit('sizes', shareBetween(props.sizes, props.index, (at - pair.value.start) / pair.value.length));
   };
-  const events = ['pointermove', 'mousemove'] as const;
-  const ends = ['pointerup', 'pointercancel', 'mouseup'] as const;
-  const up = () => {
-    if (!dragging.value) return;
+  followPointer(move, () => {
     dragging.value = false;
-    for (const t of events) window.removeEventListener(t, move);
-    for (const t of ends) window.removeEventListener(t, up);
     emit('done');
-  };
-  for (const t of events) window.addEventListener(t, move);
-  for (const t of ends) window.addEventListener(t, up);
+  });
 }
 
 function key(e: KeyboardEvent) {

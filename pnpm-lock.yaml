@@ -664,9 +664,6 @@ importers:
       '@pdf-lib/fontkit':
         specifier: 1.1.1
         version: 1.1.1
-      approx-string-match:
-        specifier: 2.0.3
-        version: 2.0.3
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -692,9 +689,6 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
-      approx-string-match:
-        specifier: 2.0.3
-        version: 2.0.3
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -738,9 +732,6 @@ importers:
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
-      approx-string-match:
-        specifier: 2.0.3
-        version: 2.0.3
     devDependencies:
       '@kuraa/render-pandoc':
         specifier: workspace:*
@@ -1222,9 +1213,6 @@ importers:
       '@serenity-kit/opaque':
         specifier: ^1.1.0
         version: 1.1.0
-      approx-string-match:
-        specifier: 2.0.3
-        version: 2.0.3
       b4a:
         specifier: ^1.9.0
         version: 1.9.0
@@ -1518,6 +1506,9 @@ importers:
       any-ascii:
         specifier: 0.3.3
         version: 0.3.3
+      approx-string-match:
+        specifier: 2.0.3
+        version: 2.0.3
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -1733,15 +1724,15 @@ importers:
       '@bjorn3/browser_wasi_shim':
         specifier: 0.4.2
         version: 0.4.2
+      '@kuraa/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa/run-kit':
         specifier: workspace:*
         version: link:../run-kit
       '@myriaddreamin/typst-ts-web-compiler':
         specifier: 0.8.0-rc4
         version: 0.8.0-rc4
-      approx-string-match:
-        specifier: 2.0.3
-        version: 2.0.3
       fflate:
         specifier: ^0.8.3
         version: 0.8.3

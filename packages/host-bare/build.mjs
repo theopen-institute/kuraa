@@ -69,6 +69,37 @@ const fills = {
   },
 };
 
+// What a component's host half is given by name under Bare (src/host-halves.ts, 0364): the host's own copy of each
+// shared module (packages/host/src/shared-modules.json), resolved as the host resolves it (from the host, else through
+// the feature contract, as host-shared.ts does), so that it is the one module the host itself uses; and Node's modules,
+// by both names, as Bare has them (filled as for the host). Each got when first asked for.
+const SHARED = JSON.parse(readFileSync(join(ROOT, 'packages/host/src/shared-modules.json'), 'utf8')).modules;
+const halves = {
+  name: 'host-halves-table',
+  setup(b) {
+    b.onResolve({ filter: /^kuraa:host-halves-table$/ }, () => ({ path: 'table', namespace: 'host-halves' }));
+    b.onLoad({ filter: /.*/, namespace: 'host-halves' }, async () => {
+      const entries = [];
+      for (const name of SHARED) {
+        let found = null;
+        for (const from of ['packages/host/src', 'packages/feature-kit/src']) {
+          const r = await b.resolve(name, { resolveDir: join(ROOT, from), kind: 'import-statement' });
+          if (!r.errors.length) {
+            found = r.path;
+            break;
+          }
+        }
+        if (!found) throw new Error(`host-halves-table: ${name}, a shared module, is not found from the host or the feature contract`);
+        entries.push([name, `require(${JSON.stringify(found)})`]);
+      }
+      for (const n of BUILTINS) for (const name of [n, `node:${n}`]) entries.push([name, `require(${JSON.stringify(`node:${n}`)})`]);
+      const lines = ['export const builtins = {};'];
+      for (const [name, get] of entries) lines.push(`Object.defineProperty(builtins, ${JSON.stringify(name)}, { enumerable: true, get: () => ${get} });`);
+      return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
+    });
+  },
+};
+
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 // bare-node-runtime's map, Bare's choice taken in each (`bare`, else the name as it is): the packer is given names alone.
@@ -92,7 +123,7 @@ async function bundle(name, source, start) {
     // import.meta, as CommonJS has it.
     define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
-    plugins: [fills],
+    plugins: [fills, halves],
     logLevel: 'warning',
   });
   writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));

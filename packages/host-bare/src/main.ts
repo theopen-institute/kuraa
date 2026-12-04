@@ -8,15 +8,19 @@
 //   KURAA_HOST_PORT      where it serves (default: any free port), KURAA_HOST_TOKEN its access code
 //   KURAA_HOST_TIMINGS   JSON: how soon it writes and commits (HostTimings), for tests
 //   KURAA_PERSON         the person's file (person.ts), and their signing key beside it; made where there is none
+//   KURAA_COMPONENTS     components to load, by their packages' folders (comma between): their host halves by Bare's
+//                        loader (host-halves.ts, 0364)
 // Once serving it says `KURAA_READY <url> <token>` on a line of its own; failing, `KURAA_FAILED <why>`.
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { initWorkspace, joinWorkspace, personKeys, startHost, type HostTimings } from '@kuraa/host';
+import { useBareHostHalves } from './host-halves.js';
 
 const env = process.env;
 
 async function main(): Promise<void> {
+  useBareHostHalves();
   const dir = env.KURAA_HOST_DIR;
   if (!dir) throw new Error('KURAA_HOST_DIR, the workspace’s folder, is not set');
   const bootstrap = env.KURAA_BOOTSTRAP ? env.KURAA_BOOTSTRAP.split(',') : undefined;
@@ -40,6 +44,7 @@ async function main(): Promise<void> {
     token: env.KURAA_HOST_TOKEN,
     ...(timings ? { timings } : {}),
     ...(peers ? { peers: { person, signing, bootstrap } } : {}),
+    ...(env.KURAA_COMPONENTS ? { run: { engines: [], components: env.KURAA_COMPONENTS.split(',') } } : {}),
     log: say,
   });
   say(`KURAA_READY ${h.url} ${h.token}`);

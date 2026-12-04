@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // A pane's tabs (0178, 0192), along its top: each what it shows, by its title and its type's icon; the one shown
-// marked. Clicked, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
-// moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). ← and → go between them. At the
+// marked. Pressed, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
+// moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). On reka-ui's tabs (0353): ← and →,
+// Home and End go between them, showing each; Delete closes one, Shift+F10 opens its menu. At the
 // right, while there is one pane, the button that opens one beside. Where one pane is seen at a time (0343: a phone,
 // a narrow window), none beside: ＋, a file opened in a new tab, and, with two panes, the other one shown.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
+import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FileIcon as Icon } from '@kuraa/kernel';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import type { PaneDrops } from './paneDrops.js';
@@ -75,15 +77,9 @@ onBeforeUnmount(() => {
   for (const down of cleanups.values()) down();
 });
 
+/** The keys reka-ui's tabs leave: Delete closes the tab, Shift+F10 opens its menu. */
 function onKey(e: KeyboardEvent, i: number) {
-  const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? props.tabs.length - 1 : null;
-  if (to !== null) {
-    const t = props.tabs[(to + props.tabs.length) % props.tabs.length];
-    if (!t) return;
-    e.preventDefault();
-    emit('show', t.id);
-    strip.value?.querySelector<HTMLElement>(`[data-tab="${t.id}"]`)?.focus();
-  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();
     emit('close', props.tabs[i]!.id);
   } else if (e.key === 'F10' && e.shiftKey) {
@@ -97,37 +93,38 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
 </script>
 
 <template>
-  <div :class="['tab-strip', { active }]" data-testid="tab-strip">
-    <div ref="strip" class="tab-strip-tabs" role="tablist" :aria-label="S.panes.tabs" @dblclick.self="beside && emit('beside')">
-      <div
-        v-for="(t, i) in tabs"
-        :key="t.id"
-        :data-tab="t.id"
-        :class="['tab', { shown: t.id === shown }]"
-        role="tab"
-        :aria-selected="t.id === shown"
-        :tabindex="t.id === shown ? 0 : -1"
-        :title="t.where"
-        :data-testid="`tab:${t.where}`"
-        @click="emit('show', t.id)"
-        @auxclick.prevent="(e) => e.button === 1 && emit('close', t.id)"
-        @mousedown="(e) => e.button === 1 && e.preventDefault()"
-        @contextmenu.prevent="(e) => emit('menu', t.id, { x: e.clientX, y: e.clientY })"
-        @keydown="onKey($event, i)"
-      >
-        <FileIcon :icon="t.icon" />
-        <span class="tab-title">{{ t.title }}</span>
-        <button
-          type="button"
-          class="tab-close"
-          tabindex="-1"
-          :title="S.panes.close(t.title)"
-          :aria-label="S.panes.close(t.title)"
-          data-testid="tab-close"
-          @click.stop="emit('close', t.id)"
-        >×</button>
+  <!-- A tab is shown as it is pressed (a browser's tabs are) or reached by the keys; tapped, by its click. -->
+  <TabsRoot :class="['tab-strip', { active }]" data-testid="tab-strip" :model-value="shown ?? undefined" @update:model-value="(id) => emit('show', String(id))">
+    <TabsList as-child loop :aria-label="S.panes.tabs">
+      <div ref="strip" class="tab-strip-tabs" @dblclick.self="beside && emit('beside')">
+        <TabsTrigger v-for="(t, i) in tabs" :key="t.id" :value="t.id" as-child>
+          <div
+            :data-tab="t.id"
+            :class="['tab', { shown: t.id === shown }]"
+            :title="t.where"
+            :data-testid="`tab:${t.where}`"
+            @click="emit('show', t.id)"
+            @auxclick.prevent="(e) => e.button === 1 && emit('close', t.id)"
+            @mousedown="(e) => e.button === 1 && e.preventDefault()"
+            @contextmenu.prevent="(e) => emit('menu', t.id, { x: e.clientX, y: e.clientY })"
+            @keydown="onKey($event, i)"
+          >
+            <FileIcon :icon="t.icon" />
+            <span class="tab-title">{{ t.title }}</span>
+            <button
+              type="button"
+              class="tab-close"
+              tabindex="-1"
+              :title="S.panes.close(t.title)"
+              :aria-label="S.panes.close(t.title)"
+              data-testid="tab-close"
+              @mousedown.stop
+              @click.stop="emit('close', t.id)"
+            >×</button>
+          </div>
+        </TabsTrigger>
       </div>
-    </div>
+    </TabsList>
     <template v-if="narrow">
       <button
         v-if="others"
@@ -157,5 +154,5 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
       data-testid="pane-beside"
       @click="emit('beside')"
     ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75v10.5" stroke="currentColor" stroke-width="1.2" /></svg></button>
-  </div>
+  </TabsRoot>
 </template>

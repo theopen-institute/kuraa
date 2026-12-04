@@ -1186,6 +1186,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"
+      @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />

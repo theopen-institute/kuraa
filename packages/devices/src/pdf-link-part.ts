@@ -47,6 +47,7 @@ export function worldOf(ctx: PersonContext, devices: DevicesService, refs: Refer
         for (const stop of stops) stop();
       };
     },
+    budget: () => ctx.budget(),
     log: (m) => ctx.log(m),
   };
 }

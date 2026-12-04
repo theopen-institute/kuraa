@@ -1,7 +1,8 @@
 // What the device says of its power and its network (0379, step 1: the platform's `device`): the facts the core makes
 // its budget from (save battery, save data). On a Mac: Low Power Mode (NSProcessInfo, told when it changes) and the
 // network's path (Network.framework's path monitor: offline, a costly network such as an iPhone's hotspot, Low Data
-// Mode). Told to the page as they change (`device`'s `change`), and asked by it (`device_facts`). Elsewhere none yet:
+// Mode). Told to the page as they change (`device`'s `change`), and asked by it (`device_facts`); told to the app's own
+// host too (step 3: its `device` request), as they change and once it has started (`tell_host`). Elsewhere none yet:
 // Windows' battery saver and metered connections, Linux's power profile and NetworkManager's, are for later, where they
 // can be built and tried; the page's own (`navigator.onLine`) stands in there.
 use serde_json::{json, Map, Value};
@@ -48,8 +49,16 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Facts)) {
         use tauri::Manager;
         if let Some(shell) = app.try_state::<crate::shell::Shared>() {
             shell.emit(app, "platform", json!({ "service": "device", "event": "change", "value": facts() }));
+            if let Some(host) = shell.host.get() {
+                tell_host(host);
+            }
         }
     }
+}
+
+/// The facts, to the app's own host (0379, step 3), which makes its budget from them.
+pub fn tell_host(host: &crate::host::Host) {
+    host.tell("device", json!({ "facts": facts() }));
 }
 
 /// Begin listening to the system, for as long as the app runs.

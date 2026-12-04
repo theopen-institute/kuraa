@@ -65,6 +65,7 @@ import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa/render-pandoc/wire';
 import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
+import { DeviceBudget } from './budget.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper } from './youStore.js';
@@ -85,6 +86,11 @@ export interface HubOptions {
   root?: string;
   /** Where new workspaces go when neither `root` nor the settings say (defaultWorkspacesFolder). */
   defaultRoot?: string;
+  /**
+   * What the device saves (0379): the app that runs the hub tells it what the device says (`setFacts`); the hub puts
+   * its person's choices in, and gives it to every workspace's host. Default: one of its own, told nothing.
+   */
+  budget?: DeviceBudget;
   /**
    * A hub of this one folder (--dir): the only workspace, nothing added or
    * removed from the app, and no list kept. `init` makes it a git repository if it is not.
@@ -353,7 +359,17 @@ export class Hub {
     this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: renderPagePrograms }) : null;
     // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
     if (o.settings) useGitProgram(o.settings.current.gitProgram);
+    this.budget = o.budget ?? new DeviceBudget();
+    this.budget.setChoices(this.saveChoices());
+    // Said in the log as it changes: what the host does on its own is paced by it.
+    this.budget.onBudget((b) => {
+      const saving = [b.battery === 'save' ? 'battery' : null, b.data === 'save' ? 'data' : null].filter(Boolean).join(' and ');
+      this.log(`this device saves ${saving || 'nothing'} now${b.online ? '' : ', and is offline'}`);
+    });
   }
+
+  /** What the device saves (0379): the app's facts and this device's choices, given to every workspace's host. */
+  readonly budget: DeviceBudget;
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
   get root(): string {
@@ -665,12 +681,13 @@ export class Hub {
     if (!parsed.success) throw new HttpError(400, 'Save battery and Save data are each system, always or never.');
     const store = this.o.settings;
     await this.serial(() => store.save({ ...store.saved, ...parsed.data }));
+    this.budget.setChoices(this.saveChoices());
     return this.saveChoices();
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = { ...this.o.hosts, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
+    const base = { ...this.o.hosts, budget: this.budget, ...(this.renderPage ? { webAssembly: this.renderPage } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };

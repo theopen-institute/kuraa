@@ -118,6 +118,8 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     };
     let host = Host::spawn(&node(), &script, &args, &env, on_event, on_exit).map_err(|e| format!("Kuraa's host could not start: {e}"))?;
     let _ = shell.host.set(host.clone());
+    // What the device says of its power and network, said so far (0379): the host told at once, then as it changes.
+    device::tell_host(&host);
     for note in code::notes() {
         shell::log(app, note);
     }

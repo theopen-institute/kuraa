@@ -46,3 +46,17 @@ export function budgetOf(facts: DeviceFacts, choices: SaveChoices = DEFAULT_SAVE
 
 /** Whether two budgets are the same. */
 export const sameBudget = (a: Budget, b: Budget): boolean => a.battery === b.battery && a.data === b.data && a.online === b.online;
+
+/** A round on a clock's resting pace while the device saves its battery (0379): a quarter of an hour. @since 4.12 */
+export const RESTING_MS = 15 * 60_000;
+
+/**
+ * Whether a round on a clock (looking at a device, a library) is due now, `lastMs` after the last one began (ms since
+ * the epoch, 0 for none): never offline; while saving battery, only once RESTING_MS has passed; else whenever the
+ * clock says. News of a change, or a commit, starts a round whatever this says: only the clock's rounds are paced.
+ * @since 4.12
+ */
+export function roundDue(budget: Budget, lastMs: number, now = Date.now()): boolean {
+  if (!budget.online) return false;
+  return budget.battery !== 'save' || now - lastMs >= RESTING_MS;
+}

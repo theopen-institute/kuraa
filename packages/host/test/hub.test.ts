@@ -518,6 +518,13 @@ describe('a hub', () => {
     expect(await saving()).toEqual({ saveBattery: 'system', saveData: 'always' });
     expect(JSON.parse(readFileSync(settings, 'utf8'))).toMatchObject({ saveData: 'always' });
     expect((await call(h, '/hub/api/saving', { method: 'PUT', body: JSON.stringify({ saveBattery: 'sometimes' }) })).status).toBe(400);
+    // The hub's budget (step 3): the choices in it at once, the app's facts with them; its workspaces' hosts pace by it.
+    expect(h.hub.budget.budget()).toEqual({ battery: 'spend', data: 'save', online: true });
+    h.hub.budget.setFacts({ lowPower: true });
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'save', data: 'save', online: true });
+    await call(h, '/hub/api/saving', { method: 'PUT', body: JSON.stringify({ saveBattery: 'never', saveData: 'system' }) });
+    expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'spend', data: 'spend', online: true });
   });
 
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {

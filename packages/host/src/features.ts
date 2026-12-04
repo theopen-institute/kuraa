@@ -26,6 +26,7 @@ import {
   type FeatureContext, type FeatureEvent, type FeatureEvents, type FeatureRequest, type FeatureResponse, type FeatureSession, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type FeatureStore, type HostFeature, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
 } from '@kuraa/feature-kit/host';
+import { SPEND, type Budget } from '@kuraa/feature-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -57,6 +58,10 @@ const CORE_STORED = new Set(CORE_FILES.map(asStored));
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
   log(message: string): void;
+  /** What the device may spend now (0379); spending where absent. */
+  budget?(): Budget;
+  /** Told when it changes, until the host closes. */
+  onBudget?(fn: (b: Budget) => void): () => void;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
   /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
@@ -1041,6 +1046,8 @@ export class HostFeatures {
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
       log: (m) => this.port.log(`${f.id}: ${m}`),
       cacheDir: () => featureCacheDir(f.id),
+      budget: () => this.port.budget?.() ?? SPEND,
+      onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
       // Its own points' contributions, from the features on (0146), each guarded.
       // One made from its component's own context (contributeOpened): once for as long as that is open here.
       contributions: (point) => contributionsTo(f, point, [...this.loaded.values()].filter((x) => this.isOn(x.id)), (from, e) => {

@@ -215,3 +215,34 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
   told only of a change, the hub's choices, none for a page not the owner's), the hub keeping the choices
   (`hub.test.ts`: kept, kept through a general save, a wrong value refused), and Settings
   (`preferences.spec.ts`: chosen, said, kept, no reload).
+
+**Step 3: the host** (the feature contract 4.12's host side).
+
+- **Told by its app**: the desktop shell tells its host the facts on its channel (a `device` line on its stdin, once
+  the host has started and then as they change); the iOS app tells its Bare host the same, a JSON line on Bare's IPC,
+  from the one watcher its pages hear (`DeviceWatch`). A host no app runs (a server, `pnpm host`) is told nothing:
+  it spends, unless its choices say otherwise.
+- **The host's budget** (`DeviceBudget`, `@kuraa/host`): the facts and the choices made one with the feature kit's
+  `budgetOf`, as the page makes its own; the hub keeps one, puts the choices in as they are kept, gives it to every
+  workspace's host, and says each change in its log ("this device saves battery now"). Each host hears it through
+  a relay of its own, let go of as it closes.
+- **The feature contract's host side** (4.12): `FeatureContext.budget()` and `onBudget(fn)`, and the same for person
+  parts (`PersonContext`), with `roundDue(budget, last)` for a round on a clock: due whenever the clock says while
+  spending, once a quarter of an hour (`RESTING_MS`) while saving battery, never offline. News of a change and a
+  commit still start a round.
+- **Paced by it, while saving battery** (`SAVING_BATTERY`): looking for missing devices at 1, 4, 15, then every
+  30 minutes; whether servers hold this device's work every 5 minutes (else 1); what this device offers to run, every
+  15 (else 5); runs waiting for an offline device, every 5 (else 1); online copies every 30 minutes (else 5); the
+  Devices feature's notebook and PDF-link rounds and the Library's linked notes at their resting pace. Each clock
+  reads its pace anew each time (`paced`) and starts its wait anew when the budget changes.
+- **Online copies** are synced on their own by the host's clock now, not the sync component's (`everyMs` 0, as the
+  command line already gave): on no clock while saving data or offline, and at once when the network is back or data
+  may be spent again. A push after a commit goes as before.
+- **Sent elsewhere first**, while saving battery: a chunk run, where a device of the workspace offers to run it (0368);
+  a render, where one would make it, made here if none does.
+- **Not paced**: the references watch's minute (it reads the person's key files, nothing over the network); lookups
+  go on offline, as they are the LAN's too and the DHT's fail at once with no network.
+- **Tests**: the budget and its clocks (`host/test/budget.test.ts`), `roundDue` (`feature-kit/test/budget.test.ts`),
+  the hub's budget and its workspaces' hosts (`hub.test.ts`), online copies on no clock while saving data and at once
+  after (`merging.test.ts`), a run and a render sent to a device that offers them first (`peers.test.ts`). The shells'
+  channels typecheck; neither app's host has been told the facts on a device yet.

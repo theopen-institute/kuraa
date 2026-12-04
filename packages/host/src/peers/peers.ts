@@ -42,6 +42,7 @@ import { WaitingRuns } from './waiting.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa/session/server';
 import type { Publications } from '@kuraa/feature-kit/client';
+import { paced, SAVING_BATTERY, type Paced } from '../budget.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -471,6 +472,7 @@ export class Peers {
       deviceName: opts.deviceName,
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
+      savingBattery: () => host.budget.budget().battery === 'save',
       relays: opts.relays,
       offerRelay: opts.offerRelay,
       lan: opts.lan,
@@ -491,14 +493,24 @@ export class Peers {
     this.stateDir = stateDir;
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.gate(x, y, space ?? null, o?.ours ?? false);
-    // Whether each server connected holds this device's work (0112), looked at each minute, window open or not.
-    this.holdingTimer = setInterval(() => {
+    // Whether each server connected holds this device's work (0112), looked at each minute, window open or not (every
+    // five while the device saves its battery: 0379).
+    this.holdingClock = paced(() => {
       for (const l of this.node.links.values()) if (l.accepted && !l.closed && this.node.can(l.key, 'relay')) void this.serverHolding(l).catch(() => undefined);
-    }, 60_000);
-    this.holdingTimer.unref();
+    }, () => (this.savingBattery() ? SAVING_BATTERY.holdingMs : 60_000), 60_000);
+    // The budget changed: each clock's wait made anew, at its new pace.
+    this.stopBudget = host.budget.onBudget(() => {
+      for (const c of [this.holdingClock, this.offersClock, this.waitingClock]) c?.again();
+    });
   }
 
-  private readonly holdingTimer: NodeJS.Timeout;
+  /** Whether the device saves its battery (0379): what this does on its own, less often. */
+  private savingBattery(): boolean {
+    return this.host.budget.budget().battery === 'save';
+  }
+
+  private readonly holdingClock: Paced;
+  private readonly stopBudget: () => void;
   /** Work asked of other devices, and asked of this one (0368, work.ts). */
   private readonly work = new Work({
     runFor: () => this.host.runner?.runFor ?? 'nobody',
@@ -601,8 +613,8 @@ export class Peers {
     });
   }
 
-  private offersTimer: NodeJS.Timeout | undefined;
-  private waitingTimer: NodeJS.Timeout | undefined;
+  private offersClock: Paced | undefined;
+  private waitingClock: Paced | undefined;
   /** Runs waiting for a device that is offline (0368, step 5). */
   waitingRuns: WaitingRuns | null = null;
   private stopOffers: (() => void) | undefined;
@@ -799,20 +811,19 @@ export class Peers {
     else await this.node.start(true);
     this.stopRefs = this.host.onRefsChanged(() => this.announce());
     // What this device offers to do (0368): said in its hello, made again when where code runs comes or goes, and
-    // every five minutes (a renderer's program fetched, say).
+    // every five minutes (a renderer's program fetched, say; every fifteen while the device saves its battery: 0379).
     void this.sayOffers();
     this.stopOffers = this.host.runner?.onAvailability(() => void this.sayOffers());
-    this.offersTimer = setInterval(() => void this.sayOffers(), 5 * 60_000);
-    this.offersTimer.unref();
-    // Runs waiting for a device that is offline (0368, step 5): tried as devices come, and each minute (their day up).
+    this.offersClock = paced(() => this.sayOffers(), () => (this.savingBattery() ? SAVING_BATTERY.offersMs : 5 * 60_000), 5 * 60_000);
+    // Runs waiting for a device that is offline (0368, step 5): tried as devices come, and each minute (their day up;
+    // every five while the device saves its battery: 0379).
     this.waitingRuns = new WaitingRuns(join(this.stateDir, 'waiting-runs.json'), {
       send: (run) => this.runElsewhere(run),
       tell: (path, record) => this.host.broadcastPath(path, { type: 'run', run: record }),
       log: (m) => this.host.log(m),
     });
     void this.waitingRuns.tryAll();
-    this.waitingTimer = setInterval(() => void this.waitingRuns?.tryAll(), 60_000);
-    this.waitingTimer.unref();
+    this.waitingClock = paced(() => this.waitingRuns?.tryAll(), () => (this.savingBattery() ? SAVING_BATTERY.waitingMs : 60_000), 60_000);
     const identity = this.node.identity;
     this.data = new DeviceData({
       git: this.host.git,
@@ -1960,9 +1971,10 @@ export class Peers {
   async close(judging?: Promise<unknown>): Promise<void> {
     this.closed = true;
     clearTimeout(this.announceTimer);
-    clearInterval(this.holdingTimer);
-    clearInterval(this.offersTimer);
-    clearInterval(this.waitingTimer);
+    this.holdingClock.stop();
+    this.offersClock?.stop();
+    this.waitingClock?.stop();
+    this.stopBudget();
     this.stopOffers?.();
     for (const t of this.catchingUp.values()) clearTimeout(t);
     for (const t of this.retries.values()) clearTimeout(t);

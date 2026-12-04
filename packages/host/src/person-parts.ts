@@ -33,6 +33,8 @@ function contextFor(host: Host, f: HostFeature, hosts: () => readonly Host[]): P
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => featureCacheDir(f.id),
+    budget: () => host.budget.budget(),
+    onBudget: (fn) => host.onBudget(fn),
     tell: (message) => {
       for (const h of hosts()) h.changes?.feature(f.id, message);
     },

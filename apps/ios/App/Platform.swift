@@ -155,7 +155,7 @@ enum Spelling {
 /**
  * What the device says of its power and its network (0379, the platform's `device`): Low Power Mode (told when it
  * changes), whether it runs on its battery, and the network's path (offline, a costly one such as cellular, Low Data
- * Mode), each kept as last told. Told to whoever listens: each page's PlatformServices, and later the host.
+ * Mode), each kept as last told. Told to whoever listens: each page's PlatformServices, and the host (KuraaHost).
  */
 final class DeviceWatch {
   static let shared = DeviceWatch()

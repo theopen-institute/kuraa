@@ -4,6 +4,7 @@
 // standard list in @kuraa/features), as run components are.
 import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
+import type { Budget } from './budget.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -504,6 +505,15 @@ export interface FeatureContext {
    */
   cacheDir(): string;
   /**
+   * What the device may spend now (0379), as the client half has it (`FeatureClientContext.budget`): from what the
+   * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
+   * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
+   * (`roundDue`), none offline. @since 4.12
+   */
+  budget(): Budget;
+  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.12 */
+  onBudget(fn: (budget: Budget) => void): () => void;
+  /**
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or
    * rejects is logged and says nothing (undefined). Throws if it does not
@@ -628,6 +638,15 @@ export interface PersonContext {
   log(message: string): void;
   /** Its own folder in this computer's cache, as `FeatureContext.cacheDir` gives it. */
   cacheDir(): string;
+  /**
+   * What the device may spend now (0379), as `FeatureContext.budget` gives it: from what the
+   * system told the app running this host, and its person's choices for the device; spending on a host told nothing (a
+   * server). What the part does on its own clock reads it: rounds at their resting pace while saving battery
+   * (`roundDue`), none offline. @since 4.12
+   */
+  budget(): Budget;
+  /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.12 */
+  onBudget(fn: (budget: Budget) => void): () => void;
   /**
    * Tell its client halves in every page of the person's, on every host that manages them here, a document open or
    * not (FeatureClientContext.onMessage, with no path): a device that synced, say.

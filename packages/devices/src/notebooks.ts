@@ -13,6 +13,7 @@
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
 // step and the notebook's text then, each character with its id) is beside the person's pairings (`devices/links/`:
 // the `devices` service's `kept`), never in the workspace.
+import { roundDue } from '@kuraa/feature-kit';
 import { LINKED_DOCUMENTS_SERVICE, type FeatureContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa/kernel';
 import type { Capture, DeviceCaptures, DevicesService, DrawnDocument, PageTextEdit } from '@kuraa/run-kit';
@@ -345,7 +346,10 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
   // devices), and every two minutes (less often after rounds that failed: NOTEBOOK_REST). Only on a host that is the person's own: on any other, their pairing is not
   // reached. Each round first tells whoever asked (`onRound`): the devices are listened to as they are first seen.
   const rounds = new Set<() => void>();
+  /** When the last round began. */
+  let lastRound = 0;
   const keep = () => {
+    lastRound = Date.now();
     for (const fn of rounds) fn();
     void sync().catch((e: Error) => ctx.log(`could not keep linked notebooks in step: ${e.message}`));
   };
@@ -367,8 +371,9 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
         if (docs.some((d) => paths.includes(d.path))) nudge();
       })
     : null;
-  // The clock's rounds: none while they rest (0287).
-  const timer = here ? setInterval(() => Date.now() >= restUntil && keep(), NOTEBOOK_SYNC_MS) : null;
+  // The clock's rounds: none while they rest (0287); at their resting pace while the device saves its battery, and
+  // none offline (0379).
+  const timer = here ? setInterval(() => Date.now() >= restUntil && roundDue(ctx.budget(), lastRound) && keep(), NOTEBOOK_SYNC_MS) : null;
   timer?.unref?.();
   const first = here ? setTimeout(keep, 5000) : null;
   first?.unref?.();

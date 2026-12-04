@@ -1,6 +1,8 @@
 // Kuraa's host in the iOS app (0221's step 8, 0275): the hub, as the desktop app runs it, its folders in the app's own,
 // the page served on loopback. Once it serves, where it is and its access code go to the app over Bare's channel to it
-// (Bare.IPC), which shows the page; and on a line of their own, for a run outside an app. Its settings, from the app
+// (Bare.IPC), which shows the page; and on a line of their own, for a run outside an app. From the app, on the same
+// channel, a JSON object a line: what the device says of its power and network (`device`, 0379), as it changes, which
+// the hub's budget is made from. Its settings, from the app
 // as NAME=value arguments (the build's entry puts them in the environment):
 //   KURAA_APP_DIR      the app's own folder, kept from its person (iOS: Application Support): the list of workspaces,
 //                      settings, your identity and keys, what the DHT and relays need
@@ -23,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import pandocComponent from '@kuraa/render-pandoc';
-import { gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { DeviceBudget, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
 import { bench } from './bench.js';
 import { followMoved } from './folders.js';
 
@@ -31,7 +33,7 @@ const env = process.env;
 
 /** Bare, as an app's worklet has it: its channel to the app, and the app going to the background and back. */
 const bare = (globalThis as {
-  Bare?: { IPC?: { write(data: Uint8Array): void }; on?(event: 'suspend' | 'resume' | 'wakeup', fn: (ms?: number) => void): void };
+  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void }; on?(event: 'suspend' | 'resume' | 'wakeup', fn: (ms?: number) => void): void };
 }).Bare;
 /** The app's side of Bare's channel, in an app (bare-kit's worklet); none in a process of Bare's own. */
 const ipc = bare?.IPC;
@@ -91,6 +93,31 @@ if (ipc) {
   }
 }
 
+/** What the device saves (0379): the app tells the device's facts, from before the hub starts. */
+const budget = new DeviceBudget();
+
+/** What the app says, a JSON object a line: `{ device }`, the device's facts. */
+function heard(text: string): void {
+  let o: unknown;
+  try {
+    o = JSON.parse(text);
+  } catch {
+    return;
+  }
+  if (o && typeof o === 'object' && 'device' in o) budget.setFacts((o as { device: unknown }).device);
+}
+
+if (ipc?.on) {
+  let said = Buffer.alloc(0);
+  ipc.on('data', (data) => {
+    said = Buffer.concat([said, data]);
+    for (let end = said.indexOf(10); end >= 0; end = said.indexOf(10)) {
+      heard(said.subarray(0, end).toString('utf8'));
+      said = said.subarray(end + 1);
+    }
+  });
+}
+
 async function main(): Promise<void> {
   const app = env.KURAA_APP_DIR;
   if (!app) throw new Error('KURAA_APP_DIR, the app’s own folder, is not set');
@@ -142,6 +169,7 @@ async function main(): Promise<void> {
     registry,
     defaultRoot: root,
     settings,
+    budget,
     host: '127.0.0.1',
     port,
     // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer).

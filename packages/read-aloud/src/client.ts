@@ -35,7 +35,7 @@ function mountPlayer(el: HTMLElement, ctx: FeaturePanelContext): () => void {
 export const readAloudClient = defineClientFeature({
   id: 'read-aloud',
   helpGroup: S.label,
-  // The system's voices, where the device offers them (0353): a Mac's in the desktop app; else the browser's and the host's.
+  // The system's voices, where the device offers them (0369): a Mac's in the desktop app; else the browser's and the host's.
   uses: ['platform.speech'],
   commands: [{ id: 'read', label: S.menu, keys: KEYS, about: 'editor', help: S.help }],
   documentMenu: (ctx) => (ctx.source ? [] : [{ label: S.menu, keys: KEYS, testid: 'menu-read-aloud', run: () => void read(ctx.view()) }]),

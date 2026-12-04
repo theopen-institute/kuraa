@@ -17,7 +17,7 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 
 export * from './index.js';
 export * from './storage.js';
-/** What the device offers (0353): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
+/** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
 export type { Platform, PlatformServiceName, PlatformServiceRef, PlatformServices, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
@@ -112,11 +112,11 @@ export interface ClientFeature {
   /**
    * The services it uses (0091): the host's own (CoreHost: only these are given it), other features' client halves'
    * by name (`ctx.service`, 0298), each under its feature's id ('devices.pdf-links'), and what the device offers
-   * (`ctx.platform`, 0353: 'platform.speech'), which may be absent on a device: asked, and null there.
+   * (`ctx.platform`, 0369: 'platform.speech'), which may be absent on a device: asked, and null there.
    */
   uses?: (CoreService | FeatureServiceName | PlatformServiceRef)[];
   /**
-   * What the device must offer for it to be any use (0353): 'platform.menuBar'. Where this device lacks one, it is not
+   * What the device must offer for it to be any use (0369): 'platform.menuBar'. Where this device lacks one, it is not
    * started here, though on for the workspace, and Settings › Components says why; on a device that has them, it is.
    * Each is in `uses` too, or is taken to be. @since 4.4
    */
@@ -474,18 +474,18 @@ export type SettingsPlace =
   | { section: 'you' | 'document' | 'workspace' | 'host' }
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
-/** The system's voices and what they say (0254), now the platform contract's (0353). @since 3.2 */
+/** The system's voices and what they say (0254), now the platform contract's (0369). @since 3.2 */
 export type { SpeechService as SystemSpeech, SpokenPassage, SystemVoice } from './platform.js';
 
 /** What the client gives a feature wherever it is used. */
 export interface FeatureClientContext {
   /**
    * The system's voices, where the shell offers them (0254); null in a browser. @since 3.2
-   * @deprecated `platform('speech')` (0353), which this is; it goes at the contract's next major version.
+   * @deprecated `platform('speech')` (0369), which this is; it goes at the contract's next major version.
    */
   systemSpeech(): SpeechService | null;
   /**
-   * A service of the device's (0353): its spell checker, its voices, … as the app it runs in (or the browser) offers it;
+   * A service of the device's (0369): its spell checker, its voices, … as the app it runs in (or the browser) offers it;
    * null where this device has none, which a feature does without (hiding what needs it). Ask each time it is wanted:
    * a page may be shown by another app (a joined host). Throws for one it does not say it uses (`uses`). @since 4.4
    */

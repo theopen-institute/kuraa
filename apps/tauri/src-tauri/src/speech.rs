@@ -15,7 +15,7 @@
 
 use serde_json::Value;
 
-/// Whether the app offers the system's voices to the page (0353): a Mac's, from macOS 14, which renders with marks.
+/// Whether the app offers the system's voices to the page (0369): a Mac's, from macOS 14, which renders with marks.
 #[cfg(not(target_os = "macos"))]
 pub fn offered() -> bool {
     false

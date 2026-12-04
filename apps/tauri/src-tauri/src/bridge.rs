@@ -19,7 +19,7 @@ fn page(app: &AppHandle, webview: &Webview) -> Page {
     }
 }
 
-/// What the app offers of the platform's services (0353), each at the version its side speaks (the contract's
+/// What the app offers of the platform's services (0369), each at the version its side speaks (the contract's
 /// PLATFORM_SERVICES): put in each page before bridge.js (main.rs), which gives it the page as window.kuraa.platform.
 /// The page makes its catalog from it; a service named here is asked through the commands below.
 pub fn platform_report() -> Value {

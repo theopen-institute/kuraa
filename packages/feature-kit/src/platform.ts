@@ -1,4 +1,4 @@
-// The platform contract (0353): what the device a page runs on offers (the system's spell checker, its voices; later
+// The platform contract (0369): what the device a page runs on offers (the system's spell checker, its voices; later
 // sharing, saving, menus, haptics…), through one interface, whichever app or browser that is. Features ask what is
 // there, never which device they are on.
 //
@@ -6,15 +6,15 @@
 // service it gives, at a whole-number version (as extension points have, 0146). The page makes the catalog from that
 // report and one way of calling the app, and gives a feature each service it `uses` (`platform.<name>`) by
 // `ctx.platform(name)`, or null where this device has none. A feature that is nothing without one says it `needs` it,
-// and is not started where it is not offered (0353, *Decided* 2): a device never pretends to have what it has not.
+// and is not started where it is not offered (0369, *Decided* 2): a device never pretends to have what it has not.
 //
 // Nothing here names the page (no DOM type): the same catalog is to be given to the device's own host later (the
-// desktop app's hub, the phone's host, never a server's), over the app's own channel to it (0353, *Decided* 1).
+// desktop app's hub, the phone's host, never a server's), over the app's own channel to it (0369, *Decided* 1).
 import type { Json } from './index.js';
 
 /** The platform contract's major version: a component names it in its manifest's `contracts` as `"platform": "1.0"`. */
 export const PLATFORM_API_VERSION = 1;
-/** Its minor version: 1.0 (0353, step 1) has `spelling` and `speech`. */
+/** Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`. */
 export const PLATFORM_API_MINOR = 0;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */

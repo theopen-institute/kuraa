@@ -75,7 +75,7 @@ export interface Shell {
   /** Update Anyway (0293): the update held, downloaded now. */
   updateAnyway?(): void;
   /**
-   * What this device offers (0353): the app's services as it reports them (the system's spell checker and voices, the
+   * What this device offers (0369): the app's services as it reports them (the system's spell checker and voices, the
    * desktop app's on a Mac), and the browser's own. None: it offers nothing.
    */
   platform?: Platform;
@@ -198,7 +198,7 @@ export interface ShellBridge {
   /** Update Anyway (0293). */
   updateAnyway?(): void;
   /**
-   * The platform's services (0353): what the app gives, each by name at the version its side speaks
+   * The platform's services (0369): what the app gives, each by name at the version its side speaks
    * (`{ spelling: 1, speech: 1 }`), read when the page starts; and one call to any of them (a service, a method, its
    * arguments). The page makes the catalog features are given from these (feature-kit's `makePlatform`).
    */

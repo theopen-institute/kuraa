@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, type SpeechService } from '../src/platform.js';
 
-describe('what the device offers (0353)', () => {
+describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
     const said: unknown[][] = [];
     const p = makePlatform({ spelling: 1, speech: 2, unknown: 1 }, async (service, method, args) => {

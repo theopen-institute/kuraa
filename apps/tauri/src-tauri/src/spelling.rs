@@ -26,7 +26,7 @@ pub fn check_as_you_type() {
 #[cfg(not(target_os = "macos"))]
 pub fn check_as_you_type() {}
 
-/// Whether the app offers the spell checker's suggestions to the page (0353): a Mac's.
+/// Whether the app offers the spell checker's suggestions to the page (0369): a Mac's.
 pub fn offered() -> bool {
     cfg!(target_os = "macos")
 }

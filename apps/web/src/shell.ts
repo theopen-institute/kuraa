@@ -26,7 +26,7 @@ export interface ResolvedShell {
 const TAB_KEY = 'kuraa:connection';
 
 /**
- * What the browser itself offers of the platform's services (0353): only what a web standard really does, never a
+ * What the browser itself offers of the platform's services (0369): only what a web standard really does, never a
  * stand-in. None yet: the services so far (the spell checker's suggestions, the system's voices) are the apps'.
  */
 const WEB: Partial<PlatformServices> = {};
@@ -57,7 +57,7 @@ export function resolveShell(): ResolvedShell {
         // An update held, as it would leave servers behind, and Update Anyway (0293).
         ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
         ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),
-        // What it offers of the platform's services (0353): its spell checker, its voices, as it reports them.
+        // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.
         platform: platformOf(bridge),
       },
       overrides: config ? { hostUrl: config.hostUrl, token: config.token } : {},

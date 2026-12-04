@@ -157,7 +157,7 @@ describe('features in the client', () => {
     ]);
   });
 
-  it('are given what the device offers that they use, and not started where it lacks what they need (0353)', async () => {
+  it('are given what the device offers that they use, and not started where it lacks what they need (0369)', async () => {
     const said: unknown[][] = [];
     const mac = makePlatform({ speech: 1 }, async (service, method, args) => {
       said.push([service, method, ...args]);

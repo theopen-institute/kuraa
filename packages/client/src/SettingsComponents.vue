@@ -537,7 +537,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                         <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, versionText(FEATURE_API_VERSION, FEATURE_API_MINOR)) }}</span>
                         <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                       </template>
-                      <!-- What this device lacks that it needs (0353): not used here, whichever tier is shown, as it is this device's. -->
+                      <!-- What this device lacks that it needs (0369): not used here, whichever tier is shown, as it is this device's. -->
                       <span v-if="featureRelations.get(x.id)?.lacks.length" class="component-about component-unavailable" :data-testid="`feature-lacks-${x.id}`">{{ S.components.lacks(featureRelations.get(x.id)!.lacks) }}</span>
                       <!-- Yours to show only once the workspace has it on: said, with the way to where that is decided. -->
                       <span v-if="tier === 'you' && workspaceName && x.status && !x.status.workspace" class="component-about component-unavailable" :data-testid="`feature-off-for-workspace-${x.id}`">

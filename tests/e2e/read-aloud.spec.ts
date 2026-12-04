@@ -130,7 +130,7 @@ test('a document read aloud: each word marked as it is said, a click moving the 
 });
 
 /**
- * A stand-in for the desktop app's shell with system voices (window.kuraa.platform's speech, 0353): each passage
+ * A stand-in for the desktop app's shell with system voices (window.kuraa.platform's speech, 0369): each passage
  * rendered as a quiet tone, `per` seconds a word, with a mark at each word, as the shell renders a system voice.
  */
 async function fakeShell(page: Page, per = 0.2) {

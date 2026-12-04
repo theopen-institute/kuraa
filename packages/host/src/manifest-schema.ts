@@ -21,7 +21,7 @@ export const CONTRACTS: { [contract: string]: { major: number; minor: number; la
   theme: { major: THEME_API_VERSION, minor: THEME_API_MINOR, label: 'theme format' },
   style: { major: STYLE_API_VERSION, minor: STYLE_API_MINOR, label: 'style tokens' },
   language: { major: LANGUAGE_API_VERSION, minor: LANGUAGE_API_MINOR, label: 'language pack format' },
-  // What the device offers (0353): its services, as the app it runs in reports them.
+  // What the device offers (0369): its services, as the app it runs in reports them.
   platform: { major: PLATFORM_API_VERSION, minor: PLATFORM_API_MINOR, label: 'platform API' },
 };
 

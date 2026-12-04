@@ -1045,7 +1045,7 @@ export const S = {
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
     otherVersion: (written: string, speaks: string) => `Its part for this page was written for version ${written} of Kuraa’s components, and this Kuraa speaks version ${speaks}: it is not used here until one of the two is updated.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
-    /** What a feature needs of the device that this one does not offer (0353): it is not used here, on whatever tier. */
+    /** What a feature needs of the device that this one does not offer (0369): it is not used here, on whatever tier. */
     lacks: (labels: string[]) => `Needs ${list(labels)}, which this device does not offer: not used here.`,
     addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,

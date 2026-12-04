@@ -773,7 +773,7 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
     await openNotes(app);
-    // Misspelled: its suggestions; spelled right: none. Only a Mac's is offered yet (0127, 0353): elsewhere the app
+    // Misspelled: its suggestions; spelled right: none. Only a Mac's is offered yet (0127, 0369): elsewhere the app
     // reports none, and the editor's menus offer no suggestions (the webview still checks as you type).
     const report = await app.evaluate<Record<string, number>>(`window.kuraa.platform.report`);
     if (process.platform === 'darwin') {

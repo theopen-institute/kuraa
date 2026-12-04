@@ -3,7 +3,7 @@
 // main window shows, before the page's own scripts (the shell's initialization
 // script, bundled into build/bridge.js). The launcher page uses home and openFolder
 // (joining a shared host is the command line's, --join: 0249, 0311); the client reads config at start-up, uses leave from Settings, picks
-// folders with the system's dialog, asks what the app offers of the platform's services (0353: the system's spell
+// folders with the system's dialog, asks what the app offers of the platform's services (0369: the system's spell
 // checker and voices), and is told
 // when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
 // an update is ready. Everything else goes through the hub's API, as in a browser
@@ -15,7 +15,7 @@
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import type { FolderPurpose, HeldUpdate, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
-/** The platform's services as the bridge gives them (0353): what the app reports, and one call to any of them. */
+/** The platform's services as the bridge gives them (0369): what the app reports, and one call to any of them. */
 type PlatformBridge = NonNullable<ShellBridge['platform']>;
 
 declare global {
@@ -23,7 +23,7 @@ declare global {
     __TAURI_INTERNALS__?: { invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> };
     /** Where the shell's calls to the page arrive (shell.rs's emit). */
     __kuraaShell?: { emit(event: string, value: unknown): void };
-    /** What the app offers of the platform's services (0353), put before this script by the shell (main.rs): `{ spelling: 1, speech: 1 }` on a Mac. */
+    /** What the app offers of the platform's services (0369), put before this script by the shell (main.rs): `{ spelling: 1, speech: 1 }` on a Mac. */
     __kuraaPlatform?: PlatformBridge['report'];
   }
 }
@@ -104,7 +104,7 @@ function listen(event: string, fn: (value: unknown) => void): void {
 }
 
 /**
- * The platform's services (0353), each method a command of the shell's (bridge.rs), which answers any page: a joined
+ * The platform's services (0369), each method a command of the shell's (bridge.rs), which answers any page: a joined
  * host's too, as none of them reaches the app's own (each is `anyPage` in the contract).
  */
 const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) => Promise<unknown> } } = {
@@ -167,7 +167,7 @@ if (isAppPage || config) {
     onOpenFolder: (show) => listen('open-folder', () => show()),
     onHelp: (show) => listen('help', () => show()),
     onNewDocument: (make) => listen('new-document', () => make()),
-    // What it offers of the platform's services (0353), as the shell reports them, and how each is asked.
+    // What it offers of the platform's services (0369), as the shell reports them, and how each is asked.
     platform: { report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall },
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });

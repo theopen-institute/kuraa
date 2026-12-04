@@ -104,7 +104,7 @@ export interface FeatureHostOptions {
   mountEditor?(element: HTMLElement, path: string, o?: EmbedOptions): EmbeddedEditor;
   /** Text that is not a file edited (0177: a note in place). */
   mountTextEditor?(element: HTMLElement, o: TextEditorOptions): TextEditorHandle;
-  /** What this device offers (0353): the shell's services, and the browser's. */
+  /** What this device offers (0369): the shell's services, and the browser's. */
   platform?(): Platform;
 }
 

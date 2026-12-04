@@ -1,4 +1,4 @@
-# 0353 · What the platform offers, through one interface
+# 0369 · What the platform offers, through one interface
 
 **Status: decided by the owner (2026-12-04, *Decided*, below); step 1 being built.**
 

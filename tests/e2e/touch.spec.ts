@@ -789,6 +789,8 @@ test('held and then moved, a row is dragged (0347): its menu gone, a copy follow
   await page.getByTestId('show-navigation').tap();
   const row = (name: string) => page.getByTestId(`file:${folder}/${name}.md`);
   await expect(row('c')).toBeVisible();
+  // In the screen: earlier specs' folders may fill the drawer above this one, and a point below the screen is no row's.
+  await row('c').scrollIntoViewIfNeeded();
   const order = () => page.locator(`li[data-path^="${folder}/"]`).evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.path!.split('/').pop()));
   expect(await order()).toEqual(['a.md', 'b.md', 'c.md']);
   const menu = page.getByTestId('context-menu');

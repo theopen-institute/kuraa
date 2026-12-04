@@ -59,7 +59,8 @@
           "block",
           "theme",
           "style",
-          "language"
+          "language",
+          "platform"
         ]
       },
       "additionalProperties": {

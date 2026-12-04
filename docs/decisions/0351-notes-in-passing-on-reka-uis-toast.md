@@ -17,7 +17,8 @@ not have:
   live region, with the provider's label: "Notification"), in place of the role on the box.
 - **Its time paused** while the pointer is over it, focus is in it, or the window is away; it starts again on leaving.
   A note no longer fades while being read or while its button is being reached for.
-- **Reached from the keyboard with F8**, which moves focus to the corner (the viewport, a region labelled
+- **Reached from the keyboard with F6** (reka-ui's F8 at first; F8 is Next conflict's, 0156, and the corner took it
+  while a conflict's note was shown: changed on v0.23.1's candidate), which moves focus to the corner (the viewport, a region labelled
   "Notifications"); Escape there dismisses the note. Only there: reka-ui hears Escape anywhere in the window, and would
   dismiss a warning with the Escape that closes a menu or leaves composition mode, so NoticeToast lets it through only
   from the corner.
@@ -31,7 +32,7 @@ this one was said over can be shown again; the same note said twice is shown twi
 own, starting its time afresh; `data-testid="notice"` and the classes the styles and tests use.
 
 Tried: the specs that show a note (app, feature-hooks, hub, versions) pass in Chromium and WebKit; by hand, the note in
-its corner and at a phone's width, a short note as narrow as its words, information fading, F8 and Escape.
+its corner and at a phone's width, a short note as narrow as its words, information fading, F8 (now F6) and Escape.
 
 The corner's place (and, at a phone's width, the strip above the bottom bar and the keyboard) moves from the box to
 the viewport, a list; clicks pass through the list beside a note.

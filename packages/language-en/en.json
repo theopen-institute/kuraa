@@ -31,6 +31,7 @@
       "common.renameEllipsis": "Rename…",
       "common.retry": "Try again",
       "common.save": "Save",
+      "common.share": "Share…",
       "common.you": " (you)",
       "language.about": "The language of the app’s words, in this browser, for you alone. Kuraa’s own words are English; a language pack gives them in another. A pack is words only, so it cannot run anything, but it can make the app’s words say anything: add one only from someone you trust. Words a pack does not give are shown in English.",
       "language.add": "Add a language pack from a file…",
@@ -65,7 +66,13 @@
       "theme.schemes.light": "Light",
       "theme.schemes.system": "As the system has it",
       "theme.yours": "{label} (yours)",
-      "theme.yoursGroup": "Yours, in this browser"
+      "theme.yoursGroup": "Yours, in this browser",
+      "workspaceKeys.about": "A key that opens a workspace, as choosing it from the workspaces’ menu does. None until you give one: a number from 1 to 9, with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Kept with your settings, so a workspace has its number on each of your computers that holds it.",
+      "workspaceKeys.elsewhere": "{key}: a workspace not on this device",
+      "workspaceKeys.free": "Free it",
+      "workspaceKeys.legend": "Workspace keys",
+      "workspaceKeys.none": "None",
+      "workspaceKeys.notHere": "In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them."
     },
     "theme-editor": {
       "about": "What it is like (optional)",

@@ -3,6 +3,7 @@
 // holder's proof by the link's own key). Every device reads and signs a link alike: nothing here changes what a link
 // says, or how. Which links a device made, revoked or used, and letting someone in by one, are Identity's
 // (identity.ts).
+import { signedList, signedText } from '@kuraa/kernel';
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { linkProofMessage, type JoinRole } from './policy.js';
@@ -90,7 +91,7 @@ function decodeGrant(s: string | undefined): LinkGrant | undefined {
 }
 
 /** The hash of a workspace's secret, as a link carries it (0121). */
-export const secretHashOf = (secret: string) => hashing('sha256').update(`kuraa-secret\0${secret}`).digest('hex');
+export const secretHashOf = (secret: string) => hashing('sha256').update(signedText('kuraa-secret', secret)).digest('hex');
 
 /** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
 export function withoutSecret(code: string): string {
@@ -135,7 +136,14 @@ function decodeHints(s: string | undefined): LinkHints | undefined {
 
 /** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
 export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string) =>
-  Buffer.from(`kuraa-invite\0${workspace}\0${id}\0${expires}\0${once ? 'once' : 'anyone'}\0${issuer}\0${through.join(',')}${topic ? `\0${topic}` : ''}${tip ? `\0tip:${tip}` : ''}${linkKey ? `\0key:${linkKey}` : ''}${secretHash ? `\0secret:${secretHash}` : ''}`);
+  Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList(through), ...(topic ? [topic] : []), ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : [])));
+
+/**
+ * The name of a link's maker, as a field of the link (0361): its fields are joined by `|`, so a `|` in it (and the `%`
+ * that says so) is written as `%7C` (`%25`). It is not signed, only shown.
+ */
+const nameField = (name: string) => name.replace(/%/g, '%25').replace(/\|/g, '%7C');
+const nameOfField = (field: string) => field.replace(/%7C/gi, '|').replace(/%25/g, '%');
 
 export function encodeLink(l: InviteLink): string {
   // The second field: the topic, as `t:<topic>`; in a link before 0050, the workspace's secret.
@@ -146,7 +154,7 @@ export function encodeLink(l: InviteLink): string {
   // there is one (empty fields before one that is).
   const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : ''];
   while (tail.length && !tail.at(-1)) tail.pop();
-  const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, l.issuer.name, l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
+  const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, nameField(l.issuer.name), l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
   return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
 }
 
@@ -171,7 +179,7 @@ export function decodeLink(code: string): InviteLink {
   const secretHash = hashField && /^h:[0-9a-f]{64}$/.test(hashField) ? hashField.slice(2) : undefined;
   if (hashField && !secretHash) throw new Error('This invite link is damaged');
   return {
-    workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
+    workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
   };
 }

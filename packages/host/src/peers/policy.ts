@@ -87,7 +87,7 @@ import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { ownerOf } from '@kuraa/feature-kit';
-import { documentOfFiles, filesFolderOf } from '@kuraa/kernel';
+import { documentOfFiles, filesFolderOf, signedList, signedText } from '@kuraa/kernel';
 
 export type Role = 'admin' | 'member';
 
@@ -187,26 +187,30 @@ export const isGroupName = (name: string) => groupName.test(name);
 
 function encodeOp(op: PolicyOp): string {
   switch (op.t) {
-    case 'genesis': return ['genesis', op.admins.join(','), ''].join('\0');
-    case 'grant': return ['grant', op.group, op.who, op.role].join('\0');
-    case 'revoke': return ['revoke', op.group, op.who, ...(op.cutoff ? [op.cutoff.join(',')] : [])].join('\0');
-    case 'join': return ['join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : [])].join('\0');
-    case 'rule': return ['rule', op.path, op.by.join(',')].join('\0');
-    case 'space': return ['space', op.id, op.audience.join(','), ...(op.nonce ? [`n:${op.nonce}`] : [])].join('\0');
-    case 'rules': return ['rules', String(op.v)].join('\0');
-    case 'perm': return ['perm', op.path, op.write ? op.write.join(',') : '-', op.read ? op.read.join(',') : '-', ...(op.space ? [op.space] : [])].join('\0');
-    case 'owner': return ['owner', op.who].join('\0');
-    case 'drop': return ['drop', op.key, ...(op.cutoff ? [op.cutoff.join(',')] : [])].join('\0');
-    case 'unlink': return ['unlink', op.link, op.group].join('\0');
-    case 'admit': return ['admit', op.link, op.key].join('\0');
-    case 'publish': return ['publish', op.id, op.path, op.space ?? '-', op.version, op.kind].join('\0');
-    case 'unpublish': return ['unpublish', op.id].join('\0');
+    case 'genesis': return signedText('genesis', signedList(op.admins), '');
+    case 'grant': return signedText('grant', op.group, op.who, op.role);
+    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []));
+    case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
+    case 'rule': return signedText('rule', op.path, signedList(op.by));
+    case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
+    case 'rules': return signedText('rules', String(op.v));
+    case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
+    case 'owner': return signedText('owner', op.who);
+    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []));
+    case 'unlink': return signedText('unlink', op.link, op.group);
+    case 'admit': return signedText('admit', op.link, op.key);
+    case 'publish': return signedText('publish', op.id, op.path, op.space ?? '-', op.version, op.kind);
+    case 'unpublish': return signedText('unpublish', op.id);
   }
 }
 
-/** What a person's signing key signs to make an operation, in one workspace. */
+/**
+ * What a person's signing key signs to make an operation, in one workspace. The operation's own fields in the middle
+ * (0361): how many there are is told by its kind, and an optional one at its end (a cutoff, a space) by its form,
+ * none of them the form of the parents' hashes or the signer's key that follow.
+ */
 export const policyMessage = (workspace: string, op: PolicyOp, parents: string[], signer: string) =>
-  Buffer.from(['kuraa-policy', workspace, encodeOp(op), [...parents].sort().join(','), signer].join('\0'));
+  Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer)].join('\0'));
 
 /** An operation's hash. */
 export const opHash = (workspace: string, op: PolicyOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
@@ -222,7 +226,7 @@ export const opHash = (workspace: string, op: PolicyOp, parents: string[], signe
  * longer read: 0163.)
  */
 export const admittedGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
-  Buffer.from(['kuraa-grant/3', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer].join('\0'));
+  Buffer.from(signedText('kuraa-grant/3', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer));
 
 /**
  * What an admin's signing key signs, since 0121, to let an invite link's holder
@@ -230,13 +234,13 @@ export const admittedGrantMessage = (workspace: string, genesis: string | null, 
  * join by it (linkProofMessage), and what a server joined by it reads.
  */
 export const boundGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string, linkKey: string, reads: string) =>
-  Buffer.from(['kuraa-grant/4', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer, linkKey, reads].join('\0'));
+  Buffer.from(signedText('kuraa-grant/4', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer, linkKey, reads));
 
 /** What a link's own key signs (0121): that the holder of this signing key joins by the link. */
-export const linkProofMessage = (workspace: string, link: string, signer: string) => Buffer.from(['kuraa-link-proof', workspace, link, signer].join('\0'));
+export const linkProofMessage = (workspace: string, link: string, signer: string) => Buffer.from(signedText('kuraa-link-proof', workspace, link, signer));
 
 /** A space's ID, its maker's (0121): no one else can make a space of the same ID. */
-export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(['kuraa-space', workspace, maker, nonce].join('\0')).slice(0, 32);
+export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(signedText('kuraa-space', workspace, maker, nonce)).slice(0, 32);
 
 /**
  * What a kind of member does (0121; Policy.can):

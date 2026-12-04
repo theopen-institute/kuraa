@@ -4,12 +4,12 @@
 // topics of the links that still let people in. What a link carries, and its checks, are invite.ts's. Part of
 // Identity (identity.ts), which it reaches through InvitingContext.
 import { randomBytes } from '../crypto.js';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { makeFolderIn } from '../files.js';
-import { writePrivate, type KeyPair } from '../keys.js';
+import type { KeyPair } from '../keys.js';
+import { JsonStore } from '../json-store.js';
 import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 import { admittedGrantMessage, boundGrantMessage, isGroupName, WORKSPACE, type JoinRole, type Policy, type PolicyOp } from './policy.js';
@@ -53,13 +53,24 @@ export class Inviting {
     return join(this.ctx.stateDir, 'links.json');
   }
 
+  /** The links this device made: kept in turn (JsonStore, 0338), so two made at once are both listed. */
+  private readonly issued = new JsonStore<IssuedLink[]>(() => this.linksFile, {
+    private: true,
+    // Its folder the workspace's own, made only where the workspace is there (makeFolderIn, below).
+    makeFolder: false,
+    read: (text) => {
+      try {
+        const v = text ? (JSON.parse(text) as unknown) : [];
+        return Array.isArray(v) ? (v as IssuedLink[]) : [];
+      } catch {
+        return [];
+      }
+    },
+  });
+
   /** The links this device made. */
-  async links(): Promise<IssuedLink[]> {
-    try {
-      return JSON.parse(await readFile(this.linksFile, 'utf8')) as IssuedLink[];
-    } catch {
-      return [];
-    }
+  links(): Promise<IssuedLink[]> {
+    return this.issued.get();
   }
 
   /**
@@ -121,10 +132,8 @@ export class Inviting {
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash), key.secretKey).toString('hex');
-    const list = await this.links();
-    list.push({ id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) });
     await makeFolderIn(this.ctx.stateDir);
-    await writePrivate(this.linksFile, JSON.stringify(list));
+    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
   }

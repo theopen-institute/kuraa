@@ -270,7 +270,16 @@ export class SettingsStore {
    * (0047), and no longer. Preferences sends back every setting as it showed them, the flags' among them, so taking
    * them would keep --allow-network or --allow-write for every later start without the flag.
    */
-  async save(v: unknown): Promise<boolean> {
+  save(v: unknown): Promise<boolean> {
+    // In turn: two saves at once kept in the order asked, the file and what applies saying the same.
+    const run = this.saving.then(() => this.saveNow(v));
+    this.saving = run.catch(() => undefined);
+    return run;
+  }
+
+  private saving: Promise<unknown> = Promise.resolve();
+
+  private async saveNow(v: unknown): Promise<boolean> {
     const kept = Object.fromEntries(this.fromFlags.map((k) => [k, this.stored[k]]));
     const next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
     if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);

@@ -2,7 +2,7 @@
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 note on
 > write-file-atomic ("use that one helper everywhere, with a `mode` option … then `writePrivate` moves onto it too,
-> and write-file-atomic can go"). Interprets [0037](0037-host-safety.md) (links are not followed) and
+> and write-file-atomic can go"), and [0249](0249-what-the-audit-leaves-open.md)'s `JsonStore`. Interprets [0037](0037-host-safety.md) (links are not followed) and
 > [0136](0136-what-a-review-of-the-whole-application-found.md)'s settings written whole, for every file the host keeps.
 
 **Status: built.** The owner: *"merge and carry forward"*.
@@ -27,11 +27,14 @@ right, `writeAtomic` (files.ts): the review's advice was to use it everywhere.
 - **`writePrivate` too** (keys, the seal key, the server's and relay's keys and hints: some 45 callers), keeping what
   write-file-atomic gave it: one file's writes from this process in the order they were made.
 - **write-file-atomic gone** from the host's dependencies.
+- **`JsonStore`** (json-store.ts; 0249's "a queue per file, each change taking the latest value and writing it
+  whole"), on this helper: the invite links a device made and the sources a workspace's text may be sent to (voices)
+  were each read, changed and written back with nothing keeping two changes in turn, so one of two made at once was
+  lost; both are kept in one now. The settings' saves go in turn too, so the file and what applies say the same.
 
 ## Left
 
 The server's self-update (its launcher and service files, written synchronously as it installs), the phone's list of
 folders (`host-bare`, synchronous at start) and the desktop app's shell (`apps/tauri` address file) write files of their
-own outside the host: none in a workspace, each already a temporary file and a rename; they keep their own. `JsonStore`
-([0249](0249-what-the-audit-leaves-open.md)), the read-change-write of a JSON file under one lock, is the next step
-on this one helper.
+own outside the host: none in a workspace, each already a temporary file and a rename; they keep their own. Stores that
+already keep their changes in turn by a queue of their own (the names seen, the hub's list, your store, seats) keep it.

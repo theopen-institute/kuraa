@@ -539,7 +539,7 @@ export class PeerNode {
     // Just started: this device dials the others, found by the topic and directly (the others do not
     // know it is back). Hyperswarm looks the topic up again when the network changes; so does this, on its schedule.
     // The members, and, for a fork, the devices of the workspace it came from (0072).
-    for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
+    for (const m of await this.devicesToDial()) this.dial(m.key);
     for (const k of joinAs?.dial ?? []) this.dial(k);
     await this.retopic();
     if (this.closing) return;
@@ -579,6 +579,16 @@ export class PeerNode {
   /** Dial a device for a while (reach.ts, dial): as the node and the tests ask. */
   private dial(key: string): void {
     this.reaching.dial(key);
+  }
+
+  /**
+   * The devices to meet, the one seen here last first, those never seen last: Hyperswarm connects three at a time, in
+   * the order they are dialled, and a device that is away takes a slot for a second or two before it is given up on
+   * (0327: a phone's round in the background waited behind two away devices for the one online, seen a moment before).
+   */
+  private async devicesToDial(): Promise<Member[]> {
+    const seen = (m: Member) => this.hints.seen[m.key] ?? 0;
+    return (await this.identity.devicesToMeet()).sort((a, b) => seen(b) - seen(a));
   }
 
   /** Look the workspace up again on the schedule, from its start (reach.ts, lookAgain). */
@@ -1400,7 +1410,7 @@ export class PeerNode {
     const started = Date.now();
     await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
     if (this.closing) return;
-    for (const m of await this.identity.devicesToMeet()) this.dial(m.key);
+    for (const m of await this.devicesToDial()) this.dial(m.key);
     await this.connections.dialKnown();
     this.lookAgain();
   }

@@ -70,6 +70,7 @@ import { YouKeeper } from './youStore.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
 import { errorBody } from './error-kinds.js';
+import { startLibgitThread } from './repositoryThreaded.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -1811,6 +1812,7 @@ export { isLoopback };
 
 /** Start a hub on a folder of workspaces. */
 export async function startHub(options: HubOptions): Promise<RunningHub> {
+  startLibgitThread();
   // The components named and those in the Components folder (0196, steps 3 and 8), loaded once for every workspace's host, so that the hub lists their features.
   const from = { folder: options.componentsDir, without: options.withoutComponents };
   let hosts = options.hosts || options.componentsDir ? await withComponents(options.hosts ?? {}, from) : options.hosts;

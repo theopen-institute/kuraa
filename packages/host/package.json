@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./cli": "./src/cli.ts"
+    "./cli": "./src/cli.ts",
+    "./early": "./src/libgitEarly.ts"
   },
   "dependencies": {
     "@hyperswarm/secret-stream": "^6.9.2",

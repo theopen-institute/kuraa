@@ -44,8 +44,28 @@ export function plainAt(folder: string): CredentialKeeper {
   return k;
 }
 
-/** Every component here that asks for a credential, in the order Settings lists them. */
+/** The keeper of a seat's tokens for its backups (0382): in the seat's own folder, apart from every other seat's. */
+const seatKeepers = new Map<string, CredentialKeeper>();
+function seatKeeper(dir: string): CredentialKeeper {
+  let k = seatKeepers.get(dir);
+  if (!k) seatKeepers.set(dir, (k = plainKeeper(dir)));
+  return k;
+}
+
+/**
+ * Whether a credential is given and used here: where the host manages its person (the desktop app, the command line's
+ * own host), every one; in a seat (0382), its backups' tokens alone. Elsewhere none: nobody uses its owner's key.
+ */
+export const keepsHere = (host: Host, a: Asker): boolean => !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'syncs');
+
+/** Every component here that asks for a credential, in the order Settings lists them. In a seat, its syncs' alone. */
 export function askers(host: Host): Asker[] {
+  const seat = host.options.seatBackups;
+  if (seat && !host.options.managePerson) {
+    return [...host.syncs.values()].filter(({ sync }) => sync.credential).map(({ sync }) => ({
+      kind: 'syncs' as const, folder: sync.id, id: sync.id, label: sync.label, description: sync.description ?? '', declared: sync.credential!, keeper: seatKeeper(join(seat.credentials, sync.id)),
+    }));
+  }
   const out: Asker[] = [];
   const log = (m: string) => host.log(m);
   for (const s of host.referenceSources.values()) {

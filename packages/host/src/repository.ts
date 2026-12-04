@@ -69,6 +69,12 @@ export interface NetworkOptions {
    * with it; the git program after the person's own credential helper.
    */
   login?: Login;
+  /**
+   * For a seat's personal backup (0382): nothing of this computer's own (its owner's) git set-up is used, neither their
+   * credential helpers, SSH keys and settings nor their git config (rewritten addresses, extra headers); https alone,
+   * no redirect to another site, and only `login` to sign in with.
+   */
+  confined?: boolean;
 }
 
 /** A user name and password (a token) for a remote over https. */

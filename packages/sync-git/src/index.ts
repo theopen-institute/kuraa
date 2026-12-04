@@ -20,8 +20,8 @@ export const onlineCopy: Sync = {
   id: 'online',
   label: 'Personal backup',
   description: 'Your own copy of this workspace on GitHub, GitLab or any git server. Each save goes there, and what is there comes back every few minutes, so your computers stay in step through it. It is yours alone: what comes from it counts as your work. To meet other people whose computers cannot reach yours, add a server to the workspace.',
-  placeholder: 'git@github.com:you/notes-backup.git',
-  help: 'Make an empty repository on GitHub or GitLab, private and shared with no one, and paste its address. Anyone who can read it reads all of this workspace’s files except those in spaces, and anyone who can push to it can change whatever you may change, as you. Your own git sign-in is used (an SSH key, or a credential helper for https).',
+  placeholder: 'https://github.com/you/notes-backup.git',
+  help: 'Make an empty repository on GitHub or GitLab, private and shared with no one, and paste its https address; then give Kuraa a token for the site, which it asks for once the address is added. Anyone who can read it reads all of this workspace’s files except those in spaces, and anyone who can push to it can change whatever you may change, as you. On a computer of yours, an SSH address works too, with your own SSH key, as does your own git sign-in for https.',
   // A token for an https address's site (0285), one for each site, given to every copy there (0298: declared here, kept
   // by the core as every credential is). Over SSH, the person's SSH key is used.
   credential: {

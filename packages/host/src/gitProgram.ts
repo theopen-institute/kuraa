@@ -19,6 +19,16 @@ import type { NetworkOptions, NetworkResult, Served, Signature } from './reposit
 const LOGIN_HELPER = '!f() { test "$1" = get && printf \'username=%s\\npassword=%s\\n\' "$KURAA_LOGIN_USER" "$KURAA_LOGIN_TOKEN"; }; f';
 
 /**
+ * A seat's backup (0382): none of this computer's own git set-up. Its global and system config unread (an address its
+ * owner rewrites, a header they send, their helpers), every credential helper forgotten before Kuraa's own, no
+ * askpass program, https alone and no redirect to another site. Puts what it needs in `env`; returns git's settings.
+ */
+function confine(env: Record<string, string>): string[] {
+  Object.assign(env, { GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_ASKPASS: '', SSH_ASKPASS: '', GIT_TERMINAL_PROMPT: '0' });
+  return ['-c', 'credential.helper=', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'http.followRedirects=false'];
+}
+
+/**
  * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0136; off
  * unless asked): a tree with an entry named `.git`, or `..`, a `.gitmodules` that names a command, an object that
  * is not what it says; none of the fetch is kept if one is so. But for what old histories made by other programs
@@ -100,9 +110,10 @@ export class GitProgram {
     // A token the person gave Kuraa for the site (0285): a helper after theirs (git asks each in turn, until one
     // answers), so their own still comes first. The token goes by the environment, never on a command line.
     const login = o.login ? ['-c', `credential.helper=${LOGIN_HELPER}`] : [];
-    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...login, ...args], {
+    const env = o.login ? { ...o.env, KURAA_LOGIN_USER: o.login.username, KURAA_LOGIN_TOKEN: o.login.password } : { ...o.env };
+    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...(o.confined ? confine(env) : []), ...login, ...args], {
       allowFail: true,
-      env: o.login ? { ...o.env, KURAA_LOGIN_USER: o.login.username, KURAA_LOGIN_TOKEN: o.login.password } : o.env,
+      env,
       ...(o.onProgress
         ? { idleMs: o.idleMs, onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) o.onProgress!(last); } }
         : { timeoutMs: o.timeoutMs, idleMs: o.idleMs }),

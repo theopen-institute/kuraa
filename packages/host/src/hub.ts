@@ -150,6 +150,11 @@ export interface HubOptions {
    * identity are not its person's to change from the app).
    */
   owner?: boolean;
+  /**
+   * A seat's (0382): its person keeps personal backups from it, as from a computer of theirs, with tokens they give it,
+   * kept in `credentials` (HostOptions.seatBackups).
+   */
+  seatBackups?: { credentials: string };
   /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
@@ -723,7 +728,9 @@ export class Hub {
         managePerson: this.owner && !this.o.server,
         // Opened in their apps only where a program starts (0321: not a phone's, whose page downloads them).
         opensFiles: this.owner && !this.o.server && programsHere(),
-        manageOnline: this.owner,
+        // Backups: the owner's, with their git sign-in; a seat's person's, with tokens they give it (0382).
+        manageOnline: this.owner || !!this.o.seatBackups,
+        ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
         youSource: async () => (await this.you?.source()) ?? null,

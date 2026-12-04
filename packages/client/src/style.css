@@ -543,6 +543,10 @@ html.keyboard .format-bar { padding-bottom: 0; }
 /* A modal dialog (0160): a native <dialog> as wide and high as the window, its box (.modal) in the middle, the page dimmed behind it. */
 dialog.modal-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: hidden; }
 dialog.modal-backdrop[open] { display: grid; place-items: center; }
+/* The on-screen keyboard up (0314): a dialog in what it leaves seen, not behind it (0345); a dialog is drawn over the
+   page, not in it, so the page's fitting (#root's) does not reach it. */
+html.keyboard dialog.modal-backdrop { top: var(--viewport-top, 0px); bottom: var(--keyboard, 0px); height: auto; }
+html.keyboard dialog.modal-backdrop > .modal { max-height: calc(100% - 16px); overflow: auto; }
 dialog.modal-backdrop::backdrop { background: rgb(0 0 0 / 0.35); }
 dialog.modal-backdrop:focus { outline: none; }
 .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); padding: var(--sp-20) var(--sp-22); width: min(420px, 92vw); display: grid; gap: var(--sp-12); white-space: normal; font-size: var(--fs-14); text-align: left; }
@@ -586,6 +590,9 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
     box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14); padding-bottom: env(safe-area-inset-bottom);
   }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(16px); } }
+  /* Its head drawn down closes it (0345): a handle drawn there, as a phone's sheets have. */
+  .pane-right > .pane-header { padding-top: var(--sp-14); touch-action: none; }
+  .pane-right > .pane-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--border); }
   .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
@@ -651,7 +658,8 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
    link's preview, an image's Save) and selects none of their words; navigation, the tabs and the panes' heads, menus,
    buttons, labels and rows. What is read (a document, a panel's text) keeps the system's long press, and so does what is
    typed in, wherever it is: WebKit hands `-webkit-user-select` down to what is inside, so fields have theirs again. A
-   set's row holds fields: the callout alone. A double tap zooms nothing: the page is an app's, at its size. */
+   set's row holds fields: the callout alone. A double tap zooms nothing, nor a pinch: the page is an app's, at its size
+   (0345: a PDF and an image are zoomed by a pinch of their own). */
 @media (hover: none) {
   :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .format-bar, button, label, summary,
     [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"],
@@ -662,7 +670,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
     -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
   }
   .set-row { -webkit-touch-callout: none; }
-  html { touch-action: manipulation; }
+  html { touch-action: pan-x pan-y; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */

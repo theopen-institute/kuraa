@@ -342,6 +342,8 @@ function move(e: KeyboardEvent, by: 1 | -1) {
 .search-saved-name { font-weight: 600; white-space: nowrap; }
 .search-suggest .search-saved-action { width: auto; flex: none; padding: var(--sp-3) var(--sp-6); color: var(--muted); visibility: hidden; }
 .search-saved-item:hover .search-saved-action, .search-saved-action:focus-visible { visibility: visible; }
+/* A touch screen points at nothing (0345): always there. */
+@media (hover: none) { .search-suggest .search-saved-action { visibility: visible; } }
 .search-suggest .search-saved-action:hover { color: var(--text); }
 /* Suggestions (0217): above what is found; while nothing is typed, what a search can be narrowed by. */
 .search-suggest { list-style: none; margin: 0; padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--border); }

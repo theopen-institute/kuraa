@@ -170,6 +170,8 @@ const kindOf = (b: string) => bookmarkKind(b);
 .bookmarks-open { flex: 1; min-width: 0; border: 0; background: none; padding: var(--sp-2) 0; font: inherit; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .bookmarks-remove { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); visibility: hidden; }
 .bookmarks-list li:hover .bookmarks-remove, .bookmarks-remove:focus-visible { visibility: visible; }
+/* A touch screen points at nothing (0345): always there. */
+@media (hover: none) { .bookmarks-remove { visibility: visible; } }
 .bookmarks-add { position: relative; }
 .bookmarks-add input { width: 100%; box-sizing: border-box; font: inherit; }
 .bookmarks-options {

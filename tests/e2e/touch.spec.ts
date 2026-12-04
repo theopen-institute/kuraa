@@ -3,7 +3,11 @@
 // clicks nor chooses. A press is a pointer's events as WebKit sends them for a touch (Playwright's touchscreen only
 // taps); a tap is a real one.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { E2E } from './env.js';
+import { tinyPdf } from './pdfs.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -609,4 +613,142 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
   } finally {
     await turn(false);
   }
+});
+
+/** A PNG of one colour, `width` by `height` (as image-files.spec.ts makes them). */
+function png(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0x5a)]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** Two fingers on `at`'s middle, `from` pixels apart, drawn to `to` apart (a pinch out, or in), across: as WebKit sends them. */
+async function pinch(at: Locator, from: number, to: number, steps = 8) {
+  await at.evaluate(async (el, { from, to, steps }) => {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const target = document.elementFromPoint(cx, cy) ?? el;
+    const fingers = (d: number) => [
+      { identifier: 11, clientX: cx - d / 2, clientY: cy, target },
+      { identifier: 12, clientX: cx + d / 2, clientY: cy, target },
+    ];
+    const send = (type: string, d: number, ended = false) => {
+      const t = fingers(d);
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: ended ? [] : t });
+      Object.defineProperty(e, 'targetTouches', { value: ended ? [] : t });
+      Object.defineProperty(e, 'changedTouches', { value: t });
+      target.dispatchEvent(e);
+    };
+    const frame = () => new Promise((r) => setTimeout(r, 20));
+    send('touchstart', from);
+    for (let i = 1; i <= steps; i++) {
+      await frame();
+      send('touchmove', from + ((to - from) * i) / steps);
+    }
+    await frame();
+    send('touchend', to, true);
+  }, { from, to, steps });
+}
+
+test('a sheet drawn down by its head closes (0345); a short draw puts it back; a dialog is above the keyboard', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `sheet-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Sheet ${id}\n---\n\nUnder the sheet.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  await expect(page.getByTestId('editor')).toContainText('Under the sheet.');
+
+  // Export, a side panel: a sheet at a phone's width.
+  const open = async () => {
+    await page.getByTestId('document-menu-button').tap();
+    await page.getByTestId('menu-export').tap();
+  };
+  await open();
+  const sheet = page.getByTestId('feature-panel-preview-preview');
+  await expect(sheet).toBeVisible();
+  const head = (await sheet.getByTestId('panel-head').boundingBox())!;
+  const x = head.x + head.width / 3;
+  const y = head.y + head.height / 2;
+
+  // Drawn down a little: back where it was.
+  await swipe(page, [x, y], [x, y + 40]);
+  await page.waitForTimeout(400);
+  await expect(sheet).toBeVisible();
+  expect(await sheet.evaluate((el) => el.style.transform)).toBe('');
+
+  // Drawn down past a third of it: closed.
+  const tall = (await sheet.boundingBox())!.height;
+  await swipe(page, [x, y], [x, y + tall * 0.6]);
+  await expect(sheet).toHaveCount(0);
+
+  // A dialog with the keyboard up: in what the keyboard leaves seen.
+  await page.locator('.pane-group.active').getByTestId('tab-new').tap();
+  const dialog = page.getByTestId('files-list');
+  await expect(dialog).toBeVisible();
+  const height = await page.evaluate(() => innerHeight);
+  const covered = 360;
+  await page.evaluate((covered) => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'height', { configurable: true, get: () => innerHeight - covered });
+    view.dispatchEvent(new Event('resize'));
+  }, covered);
+  await expect(page.locator('html')).toHaveClass(/\bkeyboard\b/);
+  await expect.poll(async () => ((b) => b.y + b.height)((await dialog.boundingBox())!)).toBeLessThanOrEqual(height - covered);
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    delete (view as unknown as { height?: number }).height;
+    view.dispatchEvent(new Event('resize'));
+  });
+});
+
+test('a pinch zooms an image and a PDF, each its own (0345); the page itself is not zoomed by one', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const image = `pinch-${id}.png`;
+  const pdf = `pinch-${id}.pdf`;
+  writeFileSync(join(E2E.dir, image), png(800, 600));
+  writeFileSync(join(E2E.dir, pdf), tinyPdf('Pinched in winter'));
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('pan-x pan-y');
+
+  // The image: fitted, then drawn apart to twice as far, about twice as large.
+  await page.getByTestId('show-navigation').tap();
+  await expect(page.getByTestId(`file:${image}`)).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId(`file:${image}`).tap();
+  const zoom = page.getByTestId('image-file-zoom');
+  await expect(zoom).toHaveText(/%$/);
+  const fitted = parseInt((await zoom.textContent())!, 10);
+  await pinch(page.getByTestId('image-file-pane'), 80, 160);
+  await expect.poll(async () => parseInt((await zoom.textContent())!, 10)).toBeGreaterThan(fitted * 1.6);
+  await expect(page.getByTestId('image-file-fit')).toHaveAttribute('aria-pressed', 'false');
+
+  // The PDF: to the width, then drawn apart: larger, drawn again, no longer to the width.
+  await page.getByTestId('show-navigation').tap();
+  await expect(page.getByTestId(`file:${pdf}`)).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId(`file:${pdf}`).tap();
+  const view = page.getByTestId('pdf-view');
+  const fit = view.getByRole('button', { name: 'Fit width' });
+  await expect(fit).toHaveAttribute('aria-pressed', 'true');
+  const canvas = view.locator('.pdf-page canvas').first();
+  await expect(canvas).toBeVisible();
+  const before = (await canvas.boundingBox())!.width;
+  await pinch(view.locator('.pdf-pages'), 80, 160);
+  await expect(fit).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await view.locator('.pdf-page canvas').first().boundingBox())?.width ?? 0).toBeGreaterThan(before * 1.6);
+  // Its pages no longer scaled for the pinch, but drawn again.
+  expect(await view.locator('.pdf-pages').evaluate((el) => el.style.transform)).toBe('');
 });

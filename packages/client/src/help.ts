@@ -14,7 +14,10 @@ export interface HelpGroup {
 }
 
 /** The client's own keys, by group; `newDocument`, the keys for a new document here (the desktop app has ⌘N as well). */
-export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): HelpGroup[] {
+/** A workspace given a key (0394): its name, and the key as the app spells keys. */
+export interface WorkspaceKeyLine { name: string; keys: string }
+
+export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument], workspaces: WorkspaceKeyLine[] = []): HelpGroup[] {
   const h = S.help;
   const group = (title: string, items: Omit<HelpItem, 'group'>[]): HelpGroup => ({
     title,
@@ -28,9 +31,11 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): Help
       { does: h.back, keys: [APP_KEYS.back] },
       { does: h.forward, keys: [APP_KEYS.forward] },
       { does: h.beside, keys: [APP_KEYS.beside] },
+      // Each workspace given a key (0394), by its number.
+      ...workspaces.map((w) => ({ does: h.openWorkspace(w.name), keys: [w.keys] })),
     ]),
     group(h.app, [
-      { does: h.undo, keys: [APP_KEYS.undo] },
+      { does: h.undo, keys: [APP_KEYS.undo], note: h.undoNote },
       { does: h.redo, keys: [APP_KEYS.redo] },
       { does: h.menu, keys: [APP_KEYS.menu], note: h.menuNote },
       { does: h.preferences, keys: [APP_KEYS.preferences] },
@@ -48,9 +53,9 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): Help
  * there, before the client's. `modules` are the editor modules that
  * are on, by type id.
  */
-export function helpSheet(modules: Record<string, FormatEditor>, newDocument?: string[]): HelpGroup[] {
+export function helpSheet(modules: Record<string, FormatEditor>, newDocument?: string[], workspaces?: WorkspaceKeyLine[]): HelpGroup[] {
   const groups = new Map<string, HelpGroup>();
-  const app = clientHelp(newDocument);
+  const app = clientHelp(newDocument, workspaces);
   const appTitles = new Set(app.map((g) => g.title));
   const key = (i: HelpItem) => `${i.group}|${i.type ?? ''}|${(i.keys ?? []).join(' ')}|${i.does}`;
   const seen = new Set<string>();

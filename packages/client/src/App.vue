@@ -12,7 +12,7 @@ import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
-import { saveEditorsOff } from './editor-choices.js';
+import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -32,6 +32,7 @@ import { useNewFiles } from './newFiles.js';
 import { usePanes } from './panes.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
+import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
@@ -39,6 +40,7 @@ import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
+import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
@@ -110,6 +112,19 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
+});
+// The host's other workspaces, open, which Move to… offers (0393): none for a host of one workspace.
+const moveElsewhere = computed(() => {
+  const here = hub.value?.find((w) => w.id === chosen.value);
+  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  if (!here || !others.length) return undefined;
+  const from = here.id;
+  return {
+    workspace: here.name,
+    workspaces: others.map((w) => ({ id: w.id, name: w.name })),
+    files: async (id: string) => (await hubApi.value.workspaceApi(id).tree()).files,
+    move: (path: string, to: string, folder: string) => hubApi.value.moveAcross(from, path, to, folder),
+  };
 });
 // What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
 // page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
@@ -557,11 +572,29 @@ const header = computed(() => {
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
+/** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
+const formatBar = ref(loadFormatBar());
+function setFormatBar(shown: boolean) {
+  formatBar.value = shown;
+  saveFormatBar(shown);
+  you.change({ formatBar: shown });
+}
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
   you.change({ editorsOff: ids });
 }
+
+// Workspaces' keys (0394): none until given in Settings › You; a setting of yours, kept in step as the rest are.
+const workspaceKeys = useWorkspaceKeys({
+  // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
+  inBrowser: !!props.shell.unsent,
+  workspaces: () => hub.value,
+  current: () => (ready.value ? chosen.value : null),
+  open: (id) => void switchWorkspace(id),
+  changed: (keys) => you.change({ workspaceKeys: keys }),
+});
+provide(WORKSPACE_KEYS, workspaceKeys.state);
 
 // Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
@@ -569,7 +602,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -581,6 +614,11 @@ const you = useYou({
       saveEditorsOff(s.editorsOff);
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
+    if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
+    if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
+      formatBar.value = s.formatBar;
+      saveFormatBar(s.formatBar);
+    }
   },
 });
 function setHiddenFeatures(ids: string[]) {
@@ -614,6 +652,8 @@ useAppKeys({
   openFolder: () => openFolder(),
   toggleBeside: () => toggleBeside(),
   goTab: (dir, group) => goTab(dir, group),
+  workspaceKey: (e) => workspaceKeys.onKey(e),
+  fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
   commandKey: (e) => fh.commandKey(e),
 });
 
@@ -694,6 +734,7 @@ const { link, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   ready,
   canAdd,
   workspaceTitle: () => workspaceTitle.value,
+  keyOf: (w) => workspaceKeys.state.keyOf(w),
   coreMenu,
   notice,
   refreshTree: () => refreshTree(),
@@ -757,7 +798,7 @@ const { mountEmbedded } = useEmbedEditor({
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout } = useTabPlaces({
+const { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf } = useTabPlaces({
   api,
   chosen,
   layout,
@@ -901,6 +942,15 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   coreMenu,
   narrow: () => oneAtATime.value,
 });
+// The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
+// Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
+useBrowserTrail({
+  layout,
+  workspace: () => (ready.value ? panesOf.value : null),
+  canSwitch: (id) => !!hub.value?.some((w) => w.id === id && !w.error),
+  switchTo: (id) => void switchWorkspace(id),
+  stillThere,
+});
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { commandList } = useAppCommands({
   layout,
@@ -919,6 +969,8 @@ const { commandList } = useAppCommands({
   viewing: () => viewing.value,
   editor: () => editor.value,
   showSource,
+  formatBar,
+  setFormatBar,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
   openSettings: (section) => openSettings(section),
@@ -1021,6 +1073,7 @@ const paneApp: PaneGroupApp = {
   get docMenu() { return docMenu.value; },
   get conflictJump() { return conflictJump.value; },
   get textFocus() { return textFocus.value; },
+  get formatBar() { return formatBar.value; },
   get drafts() { return drafts.value; },
   get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
@@ -1228,6 +1281,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :new-items="viewItems"
       :orders="orders"
       :narrow="oneAtATime"
+      :elsewhere="moveElsewhere"
       @document-settings="openDocumentSettings"
       @side="openToSide"
       @tab="(p) => select(p, { in: 'tab' })"
@@ -1237,6 +1291,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @add-files="pickFiles"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
+      @say="(n) => (notice = n)"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />
@@ -1259,16 +1314,18 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :type="type"
       :status="status"
       :show-source="showSource"
+      :format-bar="formatBar"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
       @toggle-source="showSource = !showSource"
+      @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"
       @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
-    <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
+    <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" :workspace-keys="workspaceKeys.help.value" @close="helpOpen = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />

@@ -119,6 +119,9 @@ export const S = {
     hideSidebar: 'Hide the sidebar',
     source: 'Show the source',
     text: 'Show the text, not its source',
+    /** The formatting bar over the text, on a computer (0396). */
+    showFormatBar: 'Show the formatting bar',
+    hideFormatBar: 'Hide the formatting bar',
     insertTable: 'Insert a table',
     nextConflict: 'Next conflict',
     settings: 'Settings',
@@ -244,6 +247,8 @@ export const S = {
 
   menu: {
     source: 'Source',
+    /** The formatting bar over the text, on a computer (0396), shown or not. */
+    formatBar: 'Formatting bar',
     documentSettings: 'Document settings…',
     /** Over the panels a document's menu shows (0192). */
     show: 'Show',
@@ -351,12 +356,16 @@ export const S = {
     beside: 'A pane beside, opened or closed',
     back: 'Back, to what this tab showed before',
     forward: 'Forward again',
+    /** A workspace given a key (0394). */
+    openWorkspace: (name: string) => `Open ${name}`,
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
+    /** Where no text is typed, ⌘Z undoes a change to files (0397). */
+    undoNote: 'in text; elsewhere, the last change to files',
     /** What an empty document says: little (the cues and keys are in Markdown and shortcuts, ⌘/). */
     placeholder: 'Start writing…',
   },
@@ -366,7 +375,7 @@ export const S = {
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
     /** The formatting bar on a touch screen (0315). */
-    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away' },
+    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away', style: 'Text style', noStyle: 'Style' },
     opening: (name: string) => `Opening ${name}…`,
     couldNotOpen: (name: string) => `Could not open ${name}.`,
     outsideMerged: 'A change made outside the app was combined with this document.',
@@ -428,13 +437,28 @@ export const S = {
     renameTo: 'Rename to',
     renameFolderTo: 'Rename folder to',
     newFolder: 'New folder',
-    deleteAsk: (name: string) => `Delete ${quote(name)}? It goes for everyone, and stays in the workspace’s history.`,
     deleteFolderAsk: (name: string, files: number) =>
-      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone, and stays in the workspace’s history.`,
+      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it (${keyLabel('Mod-z')}) for a while, and it stays in the workspace’s history.`,
     conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
     conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document, to choose between. Click to go to the first`,
     noType: (path: string) => `${path}: Kuraa does not open this kind of file. You can rename, move or delete it.`,
     untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
+  },
+
+  /** File actions undone and redone (0397): what each was, as the note after ⌘Z says it. */
+  fileUndo: {
+    undo: 'Undo',
+    redo: 'Redo',
+    /** The note after a delete, with Undo. */
+    deleted: (name: string) => `Deleted ${quote(name)}.`,
+    delete: (name: string) => `delete ${quote(name)}`,
+    rename: (name: string) => `rename ${quote(name)}`,
+    move: (name: string) => `move ${quote(name)}`,
+    arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
+    newFolder: (name: string) => `new folder ${quote(name)}`,
+    newFile: (name: string) => `new file ${quote(name)}`,
+    undone: (said: string) => `Undone: ${said}.`,
+    redone: (said: string) => `Redone: ${said}.`,
   },
 
 
@@ -925,8 +949,8 @@ export const S = {
     allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
   },
   pairedDevices: {
-    writes: 'Edit its pages from Kuraa',
-    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
+    writes: 'Change it from Kuraa',
+    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders on it, and move things to its trash, from the Devices view: only what you change there is changed, and what you move to the trash is never deleted for good: take it out again on your ${label}. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
     removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
     sendTo: (label: string) => `Send to ${label}`,
     sendToTitle: (label: string) => `Render the document as a PDF, and send it to your ${label}`,
@@ -1197,6 +1221,14 @@ export const S = {
     filter: 'Find a folder',
     none: 'No folder by that name.',
     folders: 'Folders',
+    /** Another of the host's workspaces to move it to (0393). */
+    workspace: 'Workspace',
+    thisWorkspace: (name: string) => `${name} (this one)`,
+    loading: 'Reading its folders…',
+    /** Said once it has gone to another workspace: where, and what it left behind. */
+    moved: (name: string, workspace: string) => `Moved ${quote(name)} to ${workspace}.`,
+    linksLeft: (paths: string[]) => ` ${listOf(paths)} ${paths.length === 1 ? 'links' : 'link'} to it here, and now ${paths.length === 1 ? 'leads' : 'lead'} nowhere.`,
+    othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here: they are theirs to move.`,
   },
 
   folderPicker: {
@@ -1334,6 +1366,15 @@ export const S = {
     label: 'Smart punctuation',
     about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.',
   }, 'smart'),
+  /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
+  workspaceKeys: messages('core', {
+    legend: 'Workspace keys',
+    about: 'A key that opens a workspace, as choosing it from the workspaces’ menu does. None until you give one: a number from 1 to 9, with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Kept with your settings, so a workspace has its number on each of your computers that holds it.',
+    none: 'None',
+    notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
+    elsewhere: message('{key}: a workspace not on this device', 'key'),
+    free: 'Free it',
+  }, 'workspaceKeys'),
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {
     legend: 'Language',

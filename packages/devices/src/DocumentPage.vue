@@ -18,8 +18,10 @@
 // Since step 3, where the person allows their pages to be written (Settings): a pen
 // and an eraser over them (InkBar.vue), each edit shown at once and written to the
 // device a moment later (inkEdits.ts); Undo (⌘Z) takes back the last. On a PDF
-// (step 4), the highlighter: the words selected on a page highlighted there.
-import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+// (step 4), the highlighter: the words selected on a page highlighted there. On a
+// notebook (0392), the text tool: each page's typed text typed on where it is
+// (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
+import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { FeaturePageContext } from '@kuraa/feature-kit/client';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import PdfView from '@kuraa/format-pdf/PdfView.vue';
@@ -27,6 +29,8 @@ import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
 import PdfLinkMenu from './PdfLinkMenu.vue';
 import { inkEdits } from './inkEdits.js';
+import type { Paragraph, Style } from './notebookText.js';
+import { textEdits, typable } from './textEdits.js';
 import { S } from './strings.js';
 import type { DeviceDocument, DevicePages, DeviceService } from './contract.js';
 import { DEVICE_SERVICE } from './contract.js';
@@ -60,6 +64,33 @@ const ink = inkEdits({
   },
 });
 const editable = computed(() => !!drawn.value?.editable);
+
+/** A notebook's typed text typed on (0392), where its pages may be written. */
+const text = textEdits({
+  drawn,
+  write: (edits) => devices!.edit(arg.device!, arg.id!, edits),
+  read: () => devices!.pages(arg.device!, arg.id!),
+});
+/** Where the caret is, and its paragraph's style; a style asked for in the bar, for that page. */
+const caret = ref<{ page: string; style: Style } | null>(null);
+const restyle = ref<{ page: string; style: Style; n: number } | null>(null);
+function askStyle(style: Style) {
+  if (caret.value) restyle.value = { page: caret.value.page, style, n: (restyle.value?.n ?? 0) + 1 };
+}
+const typing = computed(() => editable.value && ink.tool.mode === 'text');
+/** A page's typed text, as its editor is given it, where it may be typed on now. */
+const typingOf = (page: DevicePages['pages'][number]) => (typing.value && typable(page) ? {
+  open: () => text.open(page.id),
+  reset: text.resets[page.id] ?? null,
+  restyle: restyle.value?.page === page.id ? restyle.value : null,
+} : null);
+// The text tool put down: what is typed written now.
+watch(() => ink.tool.mode, (now, was) => {
+  if (was === 'text' && now !== 'text') {
+    text.stop();
+    caret.value = null;
+  }
+});
 
 /** When the library says the document last changed, as it said before the copy shown was read. */
 let shownModified: string | null | undefined;
@@ -100,7 +131,7 @@ let looking = false;
 async function lookAgain() {
   // A notebook, or what is drawn on a PDF's pages, changes on the device; a PDF's file itself does not.
   // Not while edits made here are on their way: what is shown is ahead of the device.
-  if (looking || stop?.signal.aborted || !devices?.open || !devices.library || ink.busy()) return;
+  if (looking || stop?.signal.aborted || !devices?.open || !devices.library || ink.busy() || text.busy()) return;
   if (doc.value?.format !== 'notebook' && !(drawn.value && doc.value?.format === 'pdf')) return;
   looking = true;
   try {
@@ -109,9 +140,12 @@ async function lookAgain() {
     if (now != null && now === shownModified) return;
     const signal = stop!.signal;
     if (drawn.value) {
+      // A read begun before words typed here were written is behind them: not taken.
+      const epoch = text.epoch();
       const p = await devices.pages(arg.device!, arg.id!, { signal });
-      if (signal.aborted || !p || ink.busy()) return;
+      if (signal.aborted || !p || ink.busy() || text.busy() || epoch !== text.epoch()) return;
       shownModified = now;
+      text.adopt(p);
       drawn.value = p;
       return;
     }
@@ -205,6 +239,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
   // Edits still waiting are written as it closes.
   ink.stop();
+  text.stop();
   for (const s of stops) s?.();
 });
 
@@ -367,7 +402,19 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
           <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link }}</button>
         </span>
       </header>
-      <InkBar v-if="drawn && editable" :tool="ink.tool" :undoable="ink.undoable.value" :writing="ink.writing.value" :failed="ink.failed.value" :label="label" @undo="ink.undo()" @set="(c) => Object.assign(ink.tool, c)" />
+      <InkBar
+        v-if="drawn && editable"
+        typing
+        :paragraph="caret?.style ?? null"
+        :tool="ink.tool"
+        :undoable="ink.undoable.value"
+        :writing="ink.writing.value || text.writing.value"
+        :failed="ink.failed.value ?? text.failed.value"
+        :label="label"
+        @undo="ink.undo()"
+        @set="(c) => Object.assign(ink.tool, c)"
+        @restyle="askStyle"
+      />
       </div>
       <p v-if="brought" class="device-notebook-said" data-testid="device-brought">
         {{ S.broughtIn(brought) }}
@@ -378,13 +425,17 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
       <template v-if="drawn">
         <section v-for="(p, i) in drawn.pages" :key="p.id" class="device-drawn-page" :data-testid="`device-notebook-page:${i + 1}`">
           <p class="device-notebook-n muted">{{ S.page(i + 1) }}</p>
+          <p v-if="typing && !typable(p)" class="device-notebook-said muted" data-testid="device-text-fixed">{{ S.ink.textFixed(label) }}</p>
           <PageInk
             :page="p"
             :width="sizeOf(p).width"
             :height="sizeOf(p).height"
             :tool="editable ? ink.tool : null"
+            :typing="typingOf(p)"
             @draw="(pts: number[]) => ink.draw(p.id, pts)"
             @erase="(id: string, pts: number[]) => ink.erase(p.id, id, pts)"
+            @type="(ps: Paragraph[]) => text.type(p.id, ps)"
+            @caret="(st: Style | null) => { if (st) caret = { page: p.id, style: st }; else if (caret?.page === p.id) caret = null; }"
           />
         </section>
       </template>

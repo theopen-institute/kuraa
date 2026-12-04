@@ -180,6 +180,11 @@ export interface PopupMenuItem {
   label: string;
   disabled?: boolean;
   checked?: boolean;
+  /**
+   * The keys that do the same, shown at its right, as the app spells keys ('Mod-1': ⌘1, Ctrl+1); for the system to
+   * show, not to take. @since 1.7
+   */
+  keys?: string;
 }
 
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. @since 1.4 */

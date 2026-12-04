@@ -2,9 +2,11 @@
 // The tools for drawing on a device's pages in the Devices view (0252, step 3): reading
 // (nothing in hand), a pen, the highlighter, the eraser, each an icon, and Undo; the pen's kind,
 // colour and width (the tablet's own, a few of them), each a dropdown; and
-// whether what was done is being written.
+// whether what was done is being written. On a notebook, the text tool (0392): its
+// paragraph's style, the tablet's own, a dropdown (Undo is the text's own, ⌘Z).
 import { computed } from 'vue';
 import BarMenu from './BarMenu.vue';
+import type { Style } from './notebookText.js';
 import type { InkTool } from './PageInk.vue';
 import { S } from './strings.js';
 
@@ -12,6 +14,9 @@ const props = defineProps<{
   tool: InkTool;
   /** A PDF's text may be highlighted (step 4). */
   highlights?: boolean;
+  /** A notebook's text may be typed on (0392); and the style of the paragraph the caret is in, once it is in one. */
+  typing?: boolean;
+  paragraph?: Style | null;
   /** How many edits Undo can take back. */
   undoable: number;
   writing: boolean;
@@ -22,6 +27,8 @@ const emit = defineEmits<{
   undo: [];
   /** What the person holds, changed. */
   set: [change: Partial<InkTool>];
+  /** A style for the paragraph the caret is in (0392). */
+  restyle: [style: Style];
 }>();
 
 /** What may be in hand, each drawn as an icon (16 units square). */
@@ -32,7 +39,14 @@ const MODES = computed(() => [
     ? [{ mode: 'highlighter' as const, label: S.ink.highlighter, title: S.ink.highlighterTitle, paths: ['M10 2.2l3.8 3.8-5.3 5.3-3.8-3.8z', 'M4.7 7.5l-1.6 3.9 1.5 1.5 3.9-1.6', 'M2 14.3h12'] }]
     : []),
   { mode: 'eraser' as const, label: S.ink.eraser, title: S.ink.eraser, paths: ['M9.6 2.6l3.8 3.8-6.8 6.8H3.8l-1.8-1.8z', 'M6 6.2l3.8 3.8', 'M7.5 13.2h6.5'] },
+  ...(props.typing ? [{ mode: 'text' as const, label: S.ink.text, title: S.ink.textTitle, paths: ['M3 3.5h10', 'M8 3.5v9.5', 'M6.2 13h3.6'] }] : []),
 ]);
+/** A notebook's paragraph styles, as the tablet names them. */
+const STYLES: { id: Style; label: string }[] = [
+  { id: 'plain', label: S.ink.styles.plain }, { id: 'heading', label: S.ink.styles.heading }, { id: 'bold', label: S.ink.styles.bold },
+  { id: 'bullet', label: S.ink.styles.bullet }, { id: 'bullet2', label: S.ink.styles.bullet2 }, { id: 'numbered', label: S.ink.styles.numbered },
+  { id: 'check', label: S.ink.styles.check }, { id: 'checked', label: S.ink.styles.checked },
+];
 /** The pens offered: the tablet's most used. */
 const PENS = [{ id: 'ballpoint', label: S.ink.ballpoint }, { id: 'fineliner', label: S.ink.fineliner }, { id: 'marker', label: S.ink.marker }];
 /** Its colours, as it draws them. */
@@ -83,6 +97,17 @@ const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
         ><span class="ink-colour" :style="{ '--ink': c.css }" />{{ c.label }}</button>
       </template>
     </BarMenu>
+    <select
+      v-if="tool.mode === 'text'"
+      :value="paragraph ?? 'plain'"
+      :disabled="!paragraph"
+      :aria-label="S.ink.paragraph"
+      :title="paragraph ? S.ink.paragraph : S.ink.paragraphFirst"
+      data-testid="ink-paragraph"
+      @change="emit('restyle', ($event.target as HTMLSelectElement).value as Style)"
+    >
+      <option v-for="st in STYLES" :key="st.id" :value="st.id">{{ st.label }}</option>
+    </select>
     <template v-if="tool.mode === 'pen'">
       <select :value="tool.pen" :aria-label="S.ink.penKind" :title="S.ink.penKind" data-testid="ink-pen-kind" @change="emit('set', { pen: ($event.target as HTMLSelectElement).value })">
         <option v-for="p in PENS" :key="p.id" :value="p.id">{{ p.label }}</option>
@@ -116,7 +141,7 @@ const lineOf = (w: number) => ({ height: `${Math.max(1, w / 2)}px` });
         </template>
       </BarMenu>
     </template>
-    <button type="button" class="ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">
+    <button v-if="tool.mode !== 'text'" type="button" class="ink-mode" :disabled="!undoable" :aria-label="S.ink.undo" :title="S.ink.undoTitle" data-testid="ink-undo" @click="emit('undo')">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3M2.8 6.5h6.7a3.8 3.8 0 0 1 0 7.5H7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" /></svg>
     </button>
     <span class="ink-said muted" data-testid="ink-state" aria-live="polite">{{ failed ? '' : writing ? S.ink.writing(label) : '' }}</span>

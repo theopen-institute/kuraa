@@ -206,8 +206,8 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   // The same PDF opened from the Devices view: linked, how it stands.
   await showView(page, 'devices:devices');
   const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
-  await tablet.getByTestId('devices-entry:Refs').locator('button').click();
-  await tablet.getByTestId(`devices-entry:${TITLE}`).locator('button').click();
+  await tablet.getByTestId('devices-entry:Refs').locator('.devices-tree-row').click();
+  await tablet.getByTestId(`devices-entry:${TITLE}`).locator('.devices-tree-row').click();
   // At the end of the tools' bar: a link icon, how it stands said by its look and its name; in full, and what may be
   // done, in the menu it opens.
   const bar = page.getByTestId('device-pdf-link');

@@ -9,6 +9,7 @@
 // was opened on), before what was chosen runs.
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
+import { keyLabel } from './keys.js';
 import { MENU_DRAWER } from './webPlatform.js';
 
 export interface ContextItem {
@@ -25,6 +26,8 @@ export interface ContextItem {
    * which every item of the menu then has, so their words stay aligned.
    */
   checked?: boolean;
+  /** Its keys (keys.ts), shown at its right: a workspace's (0394). */
+  keys?: string;
 }
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
@@ -63,7 +66,7 @@ const giveBack = () => {
  */
 const drawn = props.items.some((i) => i.icons?.length)
   ? null
-  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}) }]) }) ?? null);
+  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}) }]) }) ?? null);
 const elsewhere = ref(!!drawn);
 drawn?.then(
   (id) => {
@@ -184,10 +187,10 @@ function swallowTap(down: PointerEvent) {
             :data-testid="item.testid"
             @select="choose($event, item)"
           >
-            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span>{{ item.label }}
+            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span>{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
           <DropdownMenuItem v-else as="button" type="button" :class="{ danger: item.danger }" :data-testid="item.testid" @select="choose($event, item)">
-            <span v-if="checks" class="context-check" aria-hidden="true" />{{ item.label }}
+            <span v-if="checks" class="context-check" aria-hidden="true" />{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             v-for="icon in item.icons ?? []"

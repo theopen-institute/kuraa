@@ -37,6 +37,19 @@ export const APP_KEYS = {
   runLine: CODE_RUN_KEYS.line,
 } as const;
 
+/**
+ * A workspace's key, by its number (0394), where workspaces have keys at all: ⌘1–⌘9 (Ctrl+1–9) in an app, which has no
+ * tabs of its own; ⌃⌘1–⌃⌘9 in a browser on a Mac, as ⌘1–⌘9 are its tabs'; none in other browsers, where both are its
+ * tabs' (Ctrl+1–9, Alt+1–9) and Ctrl+Alt is AltGr on Windows, ⌥⌘1–3 (headings) elsewhere.
+ */
+export function workspaceKeySpec(n: number, inBrowser: boolean, mac = isMac()): string | null {
+  if (!inBrowser) return `Mod-${n}`;
+  return mac ? `Ctrl-Mod-${n}` : null;
+}
+
+/** The numbers a workspace's key may have (0394). */
+export const WORKSPACE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
 /** A new document in the desktop app: its File menu's New Document, as the System menu bar puts it there (0369, step 4). */
 export const DESKTOP_NEW_DOCUMENT = 'Mod-n';
 
@@ -139,6 +152,19 @@ export function keyMatches(
 
 /** The kinds of input Backspace deletes in. */
 const TEXT_INPUTS = new Set(['', 'text', 'search', 'url', 'tel', 'email', 'password', 'number', 'date', 'datetime-local', 'month', 'time', 'week']);
+
+/**
+ * Whether text is typed where a key went: an editor, a text field, a text area, a list to choose from. ⌘Z there is the
+ * text's own undo, never the files' (0397), even where the text has nothing left to undo.
+ */
+export function typesText(target: EventTarget | null): boolean {
+  const t = target as Partial<HTMLInputElement> | null;
+  if (!t || typeof t.tagName !== 'string') return false;
+  if (t.isContentEditable) return true;
+  const tag = t.tagName.toUpperCase();
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return tag === 'INPUT' && TEXT_INPUTS.has((t.type ?? '').toLowerCase());
+}
 
 /**
  * Whether Backspace, here, would take the window back a page: in a WebKit view (the desktop app on

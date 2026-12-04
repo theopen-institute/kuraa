@@ -1,6 +1,6 @@
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178, App.vue's): read as a
 // workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
-import { nextTick, onBeforeUnmount, watch, type Ref, type ShallowRef } from 'vue';
+import { nextTick, onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import { browserStorage } from '@kuraa/feature-kit/client';
 import type { HostApi } from './api.js';
 import type { Place } from './Editor.vue';
@@ -143,6 +143,8 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
   /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
   let layoutOf: string | null = null;
+  /** The same, as the workspace: what the browser's Back and Forward (0395) keep a place in. */
+  const panesOf = shallowRef<string | null>(null);
   watch(api, () => {
     const key = layoutKey();
     let kept = L.parse(browserStorage().local.get(key));
@@ -152,6 +154,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     }
     layout.value = kept;
     layoutOf = key;
+    panesOf.value = key.slice(LAYOUT_KEY.length + 1);
     ctx.layoutRestored();
     tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
   }, { immediate: true });
@@ -183,8 +186,9 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   /** The open workspace left (leaveWorkspace): the panes as they were stay kept for it; nothing is open until the next one's are read. */
   function leaveLayout() {
     layoutOf = null;
+    panesOf.value = null;
     layout.value = L.single();
   }
 
-  return { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout };
+  return { tabPlace, keepPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf };
 }

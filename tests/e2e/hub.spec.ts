@@ -294,6 +294,50 @@ test('a workspace whose folder is gone is listed as such, and taken off the list
   }
 });
 
+test('a workspace given a key in Settings › You opens by it; none has one at first, and a number taken moves (0394)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-keys-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS } });
+  const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name }),
+  });
+  expect((await add('Thesis')).status).toBe(201);
+  expect((await add('Fieldwork')).status).toBe(201);
+  // A browser on a Mac, whatever this one runs on: ⌃⌘ with the number, as ⌘ with it is the browser's tabs'.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    // None at first: the key does nothing.
+    await page.keyboard.press('Control+Meta+2');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+
+    await page.getByTestId('sidebar-settings').click();
+    const fieldwork = page.getByTestId('workspace-key:fieldwork');
+    const thesis = page.getByTestId('workspace-key:thesis');
+    await expect(fieldwork).toHaveValue('0');
+    await expect(fieldwork.locator('option[value="2"]')).toHaveText('⌃⌘2');
+    await fieldwork.selectOption('2');
+    // A number taken moves.
+    await thesis.selectOption('2');
+    await expect(fieldwork).toHaveValue('0');
+    await fieldwork.selectOption('3');
+    await page.getByTestId('settings-close').click();
+
+    await page.keyboard.press('Control+Meta+3');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    // Shown beside it in the workspaces' menu, and in the shortcuts sheet.
+    await page.getByTestId('workspace-switcher').click();
+    await expect(page.getByTestId('workspace:thesis')).toContainText('⌃⌘2');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+Meta+2');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await page.keyboard.press('ControlOrMeta+/');
+    await expect(page.locator('.help-row', { hasText: 'Open Fieldwork' })).toContainText('⌃⌘3');
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a workspace in a folder a cloud service keeps is said to be, and moved out of it into the workspaces’ folder (0103)', async ({ page }) => {
   // A home of the test's own, with a Dropbox folder in it: found as Dropbox's by its name (cloud.ts).
   const home = mkdtempSync(join(tmpdir(), 'kuraa-e2e-home-'));
@@ -332,5 +376,44 @@ test('a workspace in a folder a cloud service keeps is said to be, and moved out
     process.env.HOME = was;
     await hub.close();
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('a file moved to another workspace by Move to…: its folders offered once it is chosen, the file there and gone from here (0393)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-move-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS } });
+  try {
+    const one = await hub.hub.create('One');
+    const two = await hub.hub.create('Two');
+    const add = async (id: string, path: string, content: string) => {
+      const r = await fetch(`${hub.url}/w/${id}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content }) });
+      expect(r.status).toBe(201);
+    };
+    await add(one.id, 'Notes/leaving.md', '---\ntitle: Leaving\n---\n\nOff to the other one.\n');
+    await add(two.id, 'Inbox/kept.md', '---\ntitle: Kept\n---\n\nStays.\n');
+
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('One');
+    await page.getByTestId('file:Notes/leaving.md').click({ button: 'right' });
+    await page.getByTestId('context:move-to').click();
+    const dialog = page.getByTestId('move-to');
+    // This workspace's folders first, its own marked.
+    await expect(dialog.getByTestId('move-to:Notes')).toBeDisabled();
+    await expect(dialog.getByTestId('move-to:Inbox')).toHaveCount(0);
+    // The other's, once chosen: every one offered.
+    await dialog.getByTestId('move-to-workspace').selectOption({ label: 'Two' });
+    await expect(dialog.getByTestId('move-to:Inbox')).toBeEnabled();
+    await expect(dialog.getByTestId('move-to:Notes')).toHaveCount(0);
+    await dialog.getByTestId('move-to:Inbox').click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toContainText('to Two');
+    await expect(page.getByTestId('file:Notes/leaving.md')).toHaveCount(0);
+    expect(readFileSync(join(two.path!, 'Inbox', 'leaving.md'), 'utf8')).toContain('Off to the other one.');
+    expect(existsSync(join(one.path!, 'Notes', 'leaving.md'))).toBe(false);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
   }
 });

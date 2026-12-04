@@ -85,6 +85,8 @@ const props = defineProps<{
    * page's padding the view's; ⌘F finds in it only while it has the focus.
    */
   embedded?: boolean;
+  /** The formatting bar over the text on a computer (0396): shown, while the person has it so. */
+  formatBar?: boolean;
   /**
    * In the active pane (0178), where there are several: ⌘F finds in it. False: one of the other panes', which finds
    * only while it has the focus. Absent: the only one.
@@ -1065,6 +1067,19 @@ const barShown = computed(() => {
   return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus();
 });
 
+// The formatting bar over the text, on a computer (0396): while the person has it shown, where the document may be
+// changed, in the rich view, for a format that gives buttons (a source file gives none). In the pane's top band, over
+// the editor (its `.format-bar-place`), so what features float over the text's top (Find, the Outline) is under it. On a
+// touch screen the bar is at the foot (above). A part of a page of several has none yet.
+const barPlace = computed(() => {
+  void view.value;
+  return props.embedded ? null : (mount.value?.closest('.centre-stack')?.querySelector<HTMLElement>(':scope > .format-bar-place') ?? null);
+});
+const topBarShown = computed(() => {
+  const v = view.value;
+  return !!props.formatBar && !coarse.value && !!barPlace.value && !!bar.value && bar.value.items.length > 0 && !!v && !v.isDestroyed && !props.readOnly && !props.showSource;
+});
+
 // What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
 // with Open and Edit): the first to offer, only while the editor has the focus and the document may be changed.
 const atCursor = shallowRef<(FeatureAtCursor & { top: number; left: number; above: boolean }) | null>(null);
@@ -1280,6 +1295,9 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />
+    <Teleport v-if="topBarShown && view && bar && barPlace" :to="barPlace">
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" place="top" />
+    </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
       <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :actions="selectionBar?.items ?? []" />
     </Teleport>

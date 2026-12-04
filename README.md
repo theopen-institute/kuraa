@@ -344,9 +344,11 @@ once and opens it with the cursor in its title; when you leave it, its filename 
 apart ([decision 0022](docs/decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](docs/decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the
 workspace name to move it to the top level; each move is committed. Right-click a file for
-**Document settings…**, **Rename…** and **Delete…**, or a folder for a new file or folder in it and
+**Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
-Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu.
+Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the
+note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
+changed, and ⇧⌘Z does it again ([decision 0397](docs/decisions/0397-undo-for-files.md)).
 
 A Markdown or R Markdown document's **header** (the YAML block at the top: title, authors, date,
 bibliography, PDF and HTML settings, …) is not shown in the page, except its **title**, which is the page's top

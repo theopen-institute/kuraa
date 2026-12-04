@@ -320,6 +320,24 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .format-bar-done { border-left: 1px solid var(--border); border-radius: 0; padding: 0 var(--sp-6); }
 /* What features offer with the selection (0343: Comment, Code), by name, first. */
 .format-bar-action { font: 15px var(--font); color: var(--accent); padding: 0 var(--sp-10); }
+/* Over the text, on a computer (0396): in the pane's top band, between Back and Forward (left) and ⋯ (right), its
+   buttons centred over the column; the document's crumbs there, it goes below them. Smaller than a finger's. */
+.format-bar-place { flex: none; }
+.format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: var(--bg); padding: 0 var(--sp-48) 0 var(--sp-48); }
+.pane-history ~ .centre-stack .format-bar-top { padding-left: 76px; }
+.centre-stack:has(> .document-crumbs) .format-bar-top { margin-top: 38px; border-top: 1px solid var(--border); }
+.format-bar-top .format-bar-items { justify-content: safe center; flex-wrap: wrap; overflow: visible; row-gap: var(--sp-2); padding: var(--sp-6) 0; }
+.format-bar-top .format-bar-button { min-width: 30px; height: 30px; padding: 0 var(--sp-6); font-size: 15px; color: var(--muted); }
+.format-bar-top .format-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
+.format-bar-top .format-bar-button.on { color: var(--text); }
+.format-bar-top .format-bar-button svg { width: 16px; height: 16px; }
+.format-bar-top .format-bar-mono { font-size: 12px; }
+.format-bar-top .format-bar-divider { height: 18px; margin: 0 var(--sp-4); }
+.format-bar-choices { flex: none; height: 28px; max-width: 11rem; padding: 0 var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--surface); color: var(--text); font: 13px var(--font); cursor: pointer; }
+/* With the bar over it, the text's top need not clear what floats in that band. */
+.centre-stack:has(> .format-bar-place > .format-bar-top) .editor-mount:not(.editor-mount-lines) { padding-top: var(--sp-32); }
+.app.page-alone .format-bar-top { opacity: 0; transition: opacity 0.2s; }
+.app.page-alone .format-bar-top:hover, .app.page-alone .format-bar-top:focus-within { opacity: 1; }
 /* While it is shown, the drawer's button is not, over the text being written; the keyboard put away, it is back. */
 .panes.nav-drawer:has(.format-bar) .nav-show { display: none; }
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
@@ -648,6 +666,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .tab-close, .pane-close { opacity: 1; }
   /* A menu's keys (⌥⌘O) are for a keyboard a touch screen mostly lacks (0349): its items' names alone. */
   .document-menu .menu-keys { display: none; }
+  .context-menu .context-keys { display: none; }
 }
 @media (pointer: coarse) {
   /* 16px at least, whatever the theme's factor: iOS zooms into a field written smaller (0294). */
@@ -775,6 +794,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .context-menu .context-item { display: grid; }
 /* The column for ✓ (the open workspace), at the left of every item in a menu that has one, so the words stay aligned. */
 .context-menu .context-check { display: inline-block; width: 1em; margin-right: 4px; text-align: center; }
+/* Settings › You › Workspace keys (0394): each workspace's name, and its key's chooser. */
+.workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An item's keys (0394: a workspace's), at the right of its row. */
+.context-menu .context-keys { float: right; margin-left: var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
 /* An item with icons at the right of its row (a workspace's sync). */
 .context-menu .context-row { display: flex; align-items: center; gap: var(--sp-2); }
 .context-menu .context-row > button:first-child { flex: 1; }

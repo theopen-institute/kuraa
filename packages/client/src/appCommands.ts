@@ -31,6 +31,9 @@ export interface AppCommandsContext {
   viewing: () => unknown;
   editor: () => InstanceType<typeof Editor> | null;
   showSource: Ref<boolean>;
+  /** The formatting bar over the text, on a computer (0396): shown. */
+  formatBar: Ref<boolean>;
+  setFormatBar: (shown: boolean) => void;
   readOnly: () => boolean;
   /** The open document's conflicts, as the file list has them. */
   conflicts: () => number;
@@ -64,6 +67,8 @@ export function useAppCommands(ctx: AppCommandsContext) {
       const layoutType = !!type?.editor?.layout;
       const d = S.commands.documentGroup;
       if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, group: d, run: () => (showSource.value = !showSource.value) });
+      // The formatting bar over the text (0396): in the View menu, beside Source.
+      if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
       if (!layoutType && !showSource.value) {
         if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => ctx.editor()?.command('insertTable') });
         if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.editor()?.command('nextConflict') });

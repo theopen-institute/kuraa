@@ -41,6 +41,7 @@ import { createRequire } from 'node:module';
 import { loadavg, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync } from 'node:zlib';
 import { initWorkspace } from '@kuraa/host';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -106,6 +107,20 @@ function table(rows: Record<string, Record<Runtime, number[]>>, unit = 'ms'): vo
 
 const order = (i: number): Runtime[] => (i % 2 ? ['bare', 'node'] : ['node', 'bare']);
 
+/** A file packed with Brotli for micro.ts to unpack (some 5 MB: text, and bytes that do not pack), beside what it unpacks to. */
+function brotliFile(): string {
+  const file = join(ROOT, 'brotli.bin');
+  if (!existsSync(`${file}.br`)) {
+    const text = Buffer.from('The tide came in, and the boats lifted on it. '.repeat(60_000));
+    const noise = Buffer.alloc(2_000_000);
+    for (let i = 0, x = 7; i < noise.length; i++) noise[i] = x = (x * 1103515245 + 12345) & 0xff;
+    const whole = Buffer.concat([text, noise]);
+    writeFileSync(file, whole);
+    writeFileSync(`${file}.br`, brotliCompressSync(whole));
+  }
+  return `${file}.br`;
+}
+
 async function micro(): Promise<void> {
   const runs = opt('runs', 3);
   const rows: Record<string, Record<Runtime, number[]>> = {};
@@ -115,6 +130,7 @@ async function micro(): Promise<void> {
       say(`micro, run ${i + 1}, ${rt} (load ${load()})…`);
       const settings: Record<string, string> = { KURAA_MICRO_DIR: join(ROOT, `micro-${rt}`), KURAA_MICRO_WORKER: join(DIST, `micro-worker.${rt === 'bare' ? 'bundle' : 'cjs'}`) };
       if (process.env.KURAA_MICRO_ONLY) settings.KURAA_MICRO_ONLY = process.env.KURAA_MICRO_ONLY;
+      settings.KURAA_MICRO_BROTLI = brotliFile();
       await run(rt, 'micro', settings, { onLine: (l) => void (/^MICRO (.+) ([\d.]+)$/.exec(l) && note(/^MICRO (.+) ([\d.]+)$/.exec(l)![1]!, rt, Number(/^MICRO (.+) ([\d.]+)$/.exec(l)![2]))) });
       // libgit2 in place, not on its thread: what a call costs without the trip between threads.
       if (!process.env.KURAA_MICRO_ONLY || /libgit2/.test(process.env.KURAA_MICRO_ONLY)) {

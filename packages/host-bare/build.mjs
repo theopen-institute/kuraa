@@ -17,7 +17,7 @@
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { builtinModules } from 'node:module';
+import { builtinModules, createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { argv, execPath, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -31,9 +31,12 @@ const FILLS = join(HERE, 'src/fills.ts');
 const IOS_HOSTS = ['ios-arm64', 'ios-arm64-simulator'];
 const say = (m) => stdout.write(`build (host under Bare): ${m}\n`);
 
+// For the iOS app: what iOS's V8 cannot run (WebAssembly) left out.
+const FOR_IOS = argv.includes('--ios');
 // Node's modules, by either name, for which fills.ts has something Bare's lack, and what (null: not here at all).
 const FILLED = {
-  zlib: { crc32: 'f.crc32', createBrotliDecompress: "f.notUnderBare('zlib.createBrotliDecompress')" },
+  // Brotli (src/brotli.ts, 0365): a WebAssembly decoder, its bytes in the bundle; not for iOS, whose V8 runs none.
+  zlib: { crc32: 'f.crc32', createBrotliDecompress: FOR_IOS ? "f.notUnderBare('zlib.createBrotliDecompress')" : '__brotli(__brotliWasm)' },
   // (A random integer and HKDF, the host makes itself: its one crypto interface, 0321.)
   crypto: { createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
   // (Starting a program: the host's own module says none starts under Bare, 0321.)
@@ -63,6 +66,10 @@ const fills = {
         lines.push('const own = (s) => { const b = builtins[String(s).replace(/^node:/, \'\')]; return b ? b() : require(s); };');
         lines.push('export const createRequire = () => Object.assign(own, { addon: require.addon, resolve: require.resolve });');
       }
+      if (args.path === 'zlib' && !FOR_IOS) {
+        lines.push(`import { brotliDecompressor as __brotli } from ${JSON.stringify(join(HERE, 'src/brotli.ts'))};`);
+        lines.push("import __brotliWasm from 'kuraa:brotli-wasm';");
+      }
       for (const [name, fill] of Object.entries(FILLED[args.path] ?? {})) lines.push(`export const ${name} = m.${name} ?? ${fill};`);
       return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
     });
@@ -78,6 +85,9 @@ const halves = {
   name: 'host-halves-table',
   setup(b) {
     b.onResolve({ filter: /^kuraa:host-halves-table$/ }, () => ({ path: 'table', namespace: 'host-halves' }));
+    // The Brotli decoder's WebAssembly (src/brotli.ts), its bytes.
+    b.onResolve({ filter: /^kuraa:brotli-wasm$/ }, () => ({ path: createRequire(join(HERE, 'package.json')).resolve('brotli-dec-wasm/web/bg.wasm'), namespace: 'brotli-wasm' }));
+    b.onLoad({ filter: /.*/, namespace: 'brotli-wasm' }, (args) => ({ contents: readFileSync(args.path), loader: 'binary' }));
     b.onLoad({ filter: /.*/, namespace: 'host-halves' }, async () => {
       const entries = [];
       for (const name of SHARED) {

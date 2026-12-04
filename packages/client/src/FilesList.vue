@@ -10,7 +10,11 @@ import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ModalDialog from './ModalDialog.vue';
 
-const props = defineProps<{ files: TreeFile[] }>();
+const props = defineProps<{
+  files: TreeFile[];
+  /** What it is for, where not Files… (0343: a file chosen for a new tab). */
+  label?: string;
+}>();
 const emit = defineEmits<{ open: [path: string]; close: [] }>();
 
 const filter = ref('');
@@ -44,10 +48,10 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <ModalDialog :label="S.fallback.files" @escape="emit('close')" @backdrop="emit('close')">
+  <ModalDialog :label="label ?? S.fallback.files" @escape="emit('close')" @backdrop="emit('close')">
     <div class="modal files-list" data-testid="files-list" @keydown="onKey">
       <input v-model="filter" v-focus type="search" :placeholder="S.fallback.filter" :aria-label="S.fallback.filter" spellcheck="false" data-testid="files-filter" @input="active = 0">
-      <ul role="listbox" :aria-label="S.fallback.files">
+      <ul role="listbox" :aria-label="label ?? S.fallback.files">
         <li v-for="(f, i) in shown" :key="f.path" role="option" :aria-selected="i === active">
           <button type="button" :class="{ active: i === active }" :data-testid="`files-list:${f.path}`" @click="open(f)" @mouseenter="active = i">
             <span class="files-list-name">{{ nameOf(f) }}</span>

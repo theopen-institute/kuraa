@@ -2,7 +2,8 @@
 // A pane's tabs (0178, 0192), along its top: each what it shows, by its title and its type's icon; the one shown
 // marked. Clicked, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
 // moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). ← and → go between them. At the
-// right, while there is one pane, the button that opens one beside.
+// right, while there is one pane, the button that opens one beside. Where one pane is seen at a time (0343: a phone,
+// a narrow window), none beside: ＋, a file opened in a new tab, and, with two panes, the other one shown.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { FileIcon as Icon } from '@kuraa/kernel';
 import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
@@ -27,12 +28,18 @@ const props = defineProps<{
   drops: PaneDrops;
   /** Whether a pane may be opened beside (there is one pane). */
   beside: boolean;
+  /** One pane seen at a time (0343): ＋ for a new tab, and the other pane, where there is one, instead of beside. */
+  narrow?: boolean;
+  /** There is another pane (not seen, while narrow). */
+  others?: boolean;
 }>();
 const emit = defineEmits<{
   show: [tab: string];
   close: [tab: string];
   menu: [tab: string, at: { x: number; y: number }];
   beside: [];
+  add: [];
+  other: [];
 }>();
 
 const strip = useTemplateRef<HTMLElement>('strip');
@@ -118,8 +125,27 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
         >×</button>
       </div>
     </div>
+    <template v-if="narrow">
+      <button
+        v-if="others"
+        type="button"
+        class="tab-strip-split"
+        :title="S.panes.otherPane"
+        :aria-label="S.panes.otherPane"
+        data-testid="pane-other"
+        @click="emit('other')"
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75v10.5" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75h4.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H8z" fill="currentColor" opacity="0.35" /></svg></button>
+      <button
+        type="button"
+        class="tab-strip-split"
+        :title="S.panes.newTab"
+        :aria-label="S.panes.newTab"
+        data-testid="tab-new"
+        @click="emit('add')"
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></button>
+    </template>
     <button
-      v-if="beside"
+      v-else-if="beside"
       type="button"
       class="tab-strip-split"
       :title="S.panes.beside"

@@ -10,7 +10,7 @@
 // Not in what is edited (a document's text, a field): a long press there is how iOS selects a word and moves the
 // cursor. Nor where the finger moved more than SLOP first (a scroll, a drag), nor with more than one finger.
 //
-// A press that is a menu's is the menu's alone (0338): WebKit's own long press, which comes at about the same time, is
+// A press that is a menu's is the menu's alone (0342): WebKit's own long press, which comes at about the same time, is
 // turned away: the word under the finger not selected (`selectstart`), the row not lifted for a drag (`dragstart`).
 // Whichever comes first: WebKit's beginning before HOLD_MS asks for the menu then, and the system's goes on only where
 // nothing took it (a corkboard's card, which has no menu, is still lifted and dragged). Heard on the window, as the

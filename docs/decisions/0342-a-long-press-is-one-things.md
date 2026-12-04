@@ -1,4 +1,4 @@
-# 0338 · A long press is one thing's, and the drawer swiped
+# 0342 · A long press is one thing's, and the drawer swiped
 
 The rest of [0221](0221-a-host-on-phones.md)'s step 6 (the page for touch), after [0309](0309-a-long-press-for-a-right-click.md)
 to [0318](0318-a-fingers-targets.md): what made a phone fiddly to use.

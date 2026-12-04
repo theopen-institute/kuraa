@@ -74,6 +74,8 @@ export interface PaneGroupApp {
   readonly openDocument: { path: string; writtenAt: string | null; unsynced: number } | null;
   readonly pastFeatures: ReturnType<FeatureHost['pastEditors']>;
   readonly drops: PaneDrops;
+  /** One pane seen at a time (0343: too narrow for two side by side). */
+  readonly narrow: boolean;
   fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'messages' | 'closePanel'>;
   paneStyle: (group: string) => Record<string, string | undefined>;
   activateGroup: (group: string) => void;
@@ -82,6 +84,10 @@ export interface PaneGroupApp {
   closeTab: (group: string, tab: string) => void;
   tabMenu: (group: string, tab: string, at: { x: number; y: number }) => void;
   toggleBeside: () => void;
+  /** A file chosen to open in a new tab of this pane (0343: the tabs' ＋). */
+  newTab: (group: string) => void;
+  /** The other pane shown, in this one's place (0343). */
+  otherPane: (group: string) => void;
   bodyRef: (group: string) => (el: unknown) => void;
   closePane: (group: string) => void;
   goTab: (dir: -1 | 1, group?: string) => void;
@@ -145,10 +151,14 @@ defineProps<{
       :active="v.active"
       :drops="app.drops"
       :beside="count < 2"
+      :narrow="app.narrow"
+      :others="count > 1"
       @show="(t) => app.showTab(v.id, t)"
       @close="(t) => app.closeTab(v.id, t)"
       @menu="(t, at) => app.tabMenu(v.id, t, at)"
       @beside="app.toggleBeside"
+      @add="app.newTab(v.id)"
+      @other="app.otherPane(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
       <!-- With two panes (0192): this one closed, at its top right, as it is pointed at (⌘' closes the one not worked in). -->

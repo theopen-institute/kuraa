@@ -946,6 +946,8 @@ function stopOvers() {
   for (const s of overStops.splice(0)) s();
 }
 const margin = shallowRef<(MarginItem & { at: number; left: number; room: number })[]>([]);
+/** A mark's width in the margin (style.css's .feature-mark.feature-icon). */
+const MARK_WIDTH = 26;
 /** Tags in the margin (codes, say): the text moves left to make room for them, where there is room to. */
 const marginTags = computed(() => margin.value.some((m) => m.kind === 'tag'));
 function runMark(m: MarginItem, e: MouseEvent) {
@@ -979,9 +981,14 @@ function drawFeatures() {
       items.push({ ...item, top: at(v.coordsAtPos(item.pos).top) });
     }
   }
-  // A tag is as wide as the room to the right of the text, at most.
-  const room = Math.max(48, box.clientWidth + box.scrollLeft - left - 14);
-  margin.value = marginLayout(items).map((m) => ({ ...m, left, room }));
+  // A tag is as wide as the room to the right of the text, at most. Where there is little (a phone's width, 0343: the
+  // text's right padding is all the margin there is), a mark is kept inside the pane, never past its edge, which would
+  // have the whole document scroll sideways.
+  // (On a touch screen a mark is a finger's width, 0318, whatever it draws.)
+  const right = box.clientWidth + box.scrollLeft - 2;
+  const least = coarse.value ? 44 : MARK_WIDTH;
+  const room = Math.max(least, right - left - 12);
+  margin.value = marginLayout(items).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? room : least))), room }));
   const sel = v.state.selection;
   // (A document you may not change, too: what is yours to say about it, features offer where they have your state.) Only while
   // the editor has the focus: typing elsewhere (a feature's panel), the selection stays, but what to do with it is done.
@@ -1005,7 +1012,7 @@ watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures
 
 // The formatting bar (0315): on a touch screen, while the text is edited (touched, so the keyboard is up), where it may
 // be changed. A part of a page of several (a composition's, 0148) has its bar at the foot of the pane it is in, not at
-// its own, which is somewhere in what the pane scrolls (0338): the pane's foot is the window's, above the keyboard.
+// its own, which is somewhere in what the pane scrolls (0342): the pane's foot is the window's, above the keyboard.
 // (Found as the text takes the focus: a component's view may have drawn the editor before it put it in the page.)
 const paneFoot = computed(() => {
   void focusTick.value;
@@ -1041,8 +1048,9 @@ function drawAtCursor() {
   }
   const outer = box.getBoundingClientRect();
   const c = v.coordsAtPos(offer.pos);
-  // Over the line where what features offer with the selection is under it (a document's link selected whole).
-  const above = !!selectionBar.value;
+  // Over the line where what features offer with the selection is under it (a document's link selected whole); not
+  // where they are in the formatting bar (0343).
+  const above = !!selectionBar.value && !barShown.value;
   atCursor.value = {
     ...offer,
     top: (above ? c.top - 6 : c.bottom + 6) - outer.top + box.scrollTop,
@@ -1050,7 +1058,21 @@ function drawAtCursor() {
     above,
   };
 }
-watch([tick, featureTick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar], drawAtCursor, { flush: 'post' });
+watch([tick, featureTick, focusTick, view, () => props.showSource, () => props.readOnly, selectionBar, barShown], drawAtCursor, { flush: 'post' });
+/**
+ * What is drawn beside the text (the selection's actions, what is at the cursor) kept inside the pane (0343): placed at
+ * the selection's end, it would reach past a narrow pane's edge, and the whole document scroll sideways.
+ */
+function keepInside() {
+  const box = scroller.value;
+  if (!box) return;
+  const edge = box.clientWidth + box.scrollLeft - 8;
+  for (const el of box.querySelectorAll<HTMLElement>(':scope > .selection-actions, :scope > .at-cursor')) {
+    const over = el.offsetLeft + el.offsetWidth - edge;
+    if (over > 0) el.style.left = `${Math.max(box.scrollLeft + 8, el.offsetLeft - over)}px`;
+  }
+}
+watch([selectionBar, atCursor, barShown], keepInside, { flush: 'post' });
 // How the features stand changed (their settings, say): drawn again with it.
 watch(() => props.features, () => featureTick.value++);
 let resizeObserver: ResizeObserver | null = null;
@@ -1173,7 +1195,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->
     <slot v-if="view && !showSource && !type.editor?.layout" name="over" />
-    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
+    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'margin-tags': marginTags, 'margin-marks': margin.length > 0 }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown">
       <div ref="mount" :class="type.editor?.layout ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <button
         v-for="m in margin"
@@ -1189,7 +1211,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
         @mouseleave="m.hover?.(false)"
         @click="runMark(m, $event)"
       ><svg v-if="m.kind !== 'tag' && m.icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in m.icon.paths" :key="i" :d="d" /></svg><template v-else>{{ m.label }}</template></button>
-      <div v-if="selectionBar" class="selection-actions" role="toolbar" :aria-label="S.features.selection" :style="{ top: `${selectionBar.top}px`, left: `${selectionBar.left}px` }" data-testid="selection-actions" @mousedown.stop.prevent>
+      <div v-if="selectionBar && !barShown" class="selection-actions" role="toolbar" :aria-label="S.features.selection" :style="{ top: `${selectionBar.top}px`, left: `${selectionBar.left}px` }" data-testid="selection-actions" @mousedown.stop.prevent>
         <button v-for="a in selectionBar.items" :key="a.label" type="button" :data-testid="a.testid" @click="a.run()">{{ a.label }}</button>
       </div>
       <div
@@ -1215,7 +1237,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" />
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :actions="selectionBar?.items ?? []" />
     </Teleport>
   </div>
 </template>

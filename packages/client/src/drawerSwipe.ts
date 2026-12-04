@@ -1,4 +1,4 @@
-// The drawer swiped (0338): at a phone's width navigation is a drawer over the page (0294), opened by a finger drawn in
+// The drawer swiped (0342): at a phone's width navigation is a drawer over the page (0294), opened by a finger drawn in
 // from the window's left edge and closed by one drawn back to the left over it (or over the page dimmed behind it), as
 // apps do. The drawer follows the finger; let go, it opens if it was drawn more than half out or flicked out, and
 // closes otherwise (and the other way round). The button at the lower left and a press on the page dimmed still do it.

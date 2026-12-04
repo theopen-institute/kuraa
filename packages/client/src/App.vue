@@ -267,6 +267,11 @@ const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[] } | null>(
 const listingFiles = ref(false);
 /** The same list, what is chosen opened in a new tab of this pane (0343: the tabs' ＋, where one pane is seen). */
 const newTabIn = ref<string | null>(null);
+/** The pane whose ＋ asked for the new document being made (0352): it opens in a new tab there, not in place. */
+let draftIn: string | null = null;
+function openDraftIn(p: string) {
+  openDraft(p, draftIn ? { in: 'tab', group: draftIn } : undefined);
+}
 /**
  * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): every pane's tabs shown,
  * one tab or more, with ＋ and the other pane at their right; no pane offered beside.
@@ -576,7 +581,7 @@ const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDoc
   mainPage,
   fileActions: () => fileActions.value,
   shownFolder: () => shownFolderView.value?.folder,
-  select: (p) => select(p),
+  select: (p, how) => select(p, how),
   refreshTree: () => refreshTree(),
   notice,
   person,
@@ -955,7 +960,12 @@ const paneApp: PaneGroupApp = {
   tabMenu,
   toggleBeside,
   get narrow() { return oneAtATime.value; },
-  newTab: (group) => (newTabIn.value = group),
+  // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
+  newTab: (group) => {
+    draftIn = group;
+    void fileActions.value?.create(shownFolderView.value?.folder ?? '').finally(() => (draftIn = null));
+  },
+  pickTab: (group) => (newTabIn.value = group),
   otherPane: (group) => {
     const other = L.groupOrder(layout.value).find((g) => g !== group);
     if (other) activateGroup(other);
@@ -1141,7 +1151,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @side="openToSide"
       @tab="(p) => select(p, { in: 'tab' })"
       @created="created"
-      @draft="openDraft"
+      @draft="(p: string) => openDraftIn(p)"
       @permissions="openPermissions"
       @add-files="pickFiles"
       @changed="refreshTree"

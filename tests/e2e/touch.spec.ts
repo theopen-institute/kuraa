@@ -499,7 +499,7 @@ test('a menu on a touch screen (0343): a finger put down elsewhere closes it and
   await expect(page.getByTestId('editor')).toContainText('The Birch text.');
 });
 
-test('tabs where one pane is seen at a time (0343): shown with one; ＋ opens a file in a new tab; a file\'s menu offers a new tab and nothing beside; the other pane reached', async ({ page }) => {
+test('tabs where one pane is seen at a time (0343): shown with one; ＋ a new document in a new tab, held a file chosen for one (0352); a file\'s menu offers a new tab and nothing beside; the other pane reached', async ({ page }) => {
   const id = Date.now().toString(36);
   const [a, b] = [`tabs-a-${id}.md`, `tabs-b-${id}.md`];
   for (const [p, title] of [[a, 'Alder'], [b, 'Beech']] as const) {
@@ -519,12 +519,22 @@ test('tabs where one pane is seen at a time (0343): shown with one; ＋ opens a 
   await expect(page.getByTestId('pane-beside')).toHaveCount(0);
   expect((await page.locator('.pane-group.active .tab-strip').boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-  // ＋: a file chosen, in a tab of its own, shown.
-  await page.locator('.pane-group.active').getByTestId('tab-new').tap();
-  await page.getByTestId(`files-list:${b}`).tap();
+  // ＋ (0352): a new document, blank, in a tab of its own, shown; no list to choose from.
+  const plus = page.locator('.pane-group.active').getByTestId('tab-new');
+  await plus.tap();
   await expect(tabs).toHaveCount(2);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('files-list')).toHaveCount(0);
+  await expect(editor).not.toContainText('The Alder text.');
+  await expect(page.getByTestId(`tab:${a}`)).toHaveAttribute('aria-selected', 'false');
+
+  // ＋ held: a file chosen, in a tab of its own, shown.
+  await press(page, plus, 700);
+  await page.getByTestId(`files-list:${b}`).tap();
   await expect(page.getByTestId(`tab:${b}`)).toHaveAttribute('aria-selected', 'true');
   await expect(editor).toContainText('The Beech text.');
+  const open = await tabs.count();
+  expect(open).toBeGreaterThanOrEqual(2);
 
   // A file's menu: a new tab, nothing beside; chosen for one already open, its tab shown.
   const menu = page.getByTestId('context-menu');
@@ -534,7 +544,7 @@ test('tabs where one pane is seen at a time (0343): shown with one; ＋ opens a 
   await expect(menu.getByTestId('context:open-to-side')).toHaveCount(0);
   await menu.getByTestId('context:open-in-tab').tap();
   await expect(page.getByTestId(`tab:${a}`)).toHaveAttribute('aria-selected', 'true');
-  await expect(tabs).toHaveCount(2);
+  await expect(tabs).toHaveCount(open);
 
   // A tab's menu: nothing beside either.
   await press(page, page.getByTestId(`tab:${b}`), 700);
@@ -696,8 +706,8 @@ test('a sheet drawn down by its head closes (0345); a short draw puts it back; a
   await swipe(page, [x, y], [x, y + tall * 0.6]);
   await expect(sheet).toHaveCount(0);
 
-  // A dialog with the keyboard up: in what the keyboard leaves seen.
-  await page.locator('.pane-group.active').getByTestId('tab-new').tap();
+  // A dialog with the keyboard up: in what the keyboard leaves seen (the tabs' ＋ held, 0352).
+  await press(page, page.locator('.pane-group.active').getByTestId('tab-new'), 700);
   const dialog = page.getByTestId('files-list');
   await expect(dialog).toBeVisible();
   const height = await page.evaluate(() => innerHeight);

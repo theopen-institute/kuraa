@@ -38,7 +38,10 @@ const emit = defineEmits<{
   close: [tab: string];
   menu: [tab: string, at: { x: number; y: number }];
   beside: [];
+  /** ＋: a new document in a new tab (0352). */
   add: [];
+  /** ＋ held (or right-clicked): a document chosen to open in a new tab. */
+  pick: [];
   other: [];
 }>();
 
@@ -138,10 +141,11 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
       <button
         type="button"
         class="tab-strip-split"
-        :title="S.panes.newTab"
-        :aria-label="S.panes.newTab"
+        :title="S.panes.newDocumentTabTitle"
+        :aria-label="S.panes.newDocumentTab"
         data-testid="tab-new"
         @click="emit('add')"
+        @contextmenu.prevent="emit('pick')"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></button>
     </template>
     <button

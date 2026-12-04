@@ -30,6 +30,7 @@
     "@kuraa/onetext": "workspace:*",
     "@kuraa/outline": "workspace:*",
     "@kuraa/preview": "workspace:*",
+    "@kuraa/publish": "workspace:*",
     "@kuraa/quickopen": "workspace:*",
     "@kuraa/read-aloud": "workspace:*",
     "@kuraa/search": "workspace:*",

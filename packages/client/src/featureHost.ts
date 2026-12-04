@@ -88,6 +88,8 @@ export interface FeatureHostOptions {
   runEditorCommand?(feature: string, id: string): boolean | undefined;
   /** The open document's code session (0092), if it runs code. */
   codeSession?(): CodeSession | null;
+  /** The workspace is shared through a server, where pages can be published from it (0268, 0328). */
+  shared?(): boolean;
   /** A feature's marks on files changed (0093): navigation asks for them again. */
   marksChanged?(): void;
   /** A workspace file's type, as the client opens it (0123). */
@@ -278,6 +280,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
         return () => codeListeners.delete(fn);
       },
       drawChunks: (fn) => addChunkDrawer(fn),
+    },
+    // Pages published (0268): the Publish dialog a feature's (0328), who may publish the host's.
+    publications: {
+      offered: () => o.shared?.() ?? false,
+      list: (p) => api.value.publications(p),
+      publish: (p, update) => api.value.publish(p, update),
+      unpublish: (p, id) => api.value.unpublish(p, id),
     },
     tools: {
       list: () => api.value.tools(),

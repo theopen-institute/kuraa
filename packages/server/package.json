@@ -8,12 +8,13 @@
   },
   "dependencies": {
     "@kuraa/features": "workspace:*",
-    "@kuraa/language-en": "workspace:*",
     "@kuraa/host": "workspace:*",
+    "@kuraa/language-en": "workspace:*",
     "@kuraa/run-components": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "acme-client": "^5.4.0",
-    "hypercore-crypto": "^3.7.0"
+    "hypercore-crypto": "^3.7.0",
+    "p-limit": "^7.3.3"
   },
   "devDependencies": {
     "hyperdht": "^6.36.0"

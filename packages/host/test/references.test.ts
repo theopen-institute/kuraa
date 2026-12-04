@@ -305,7 +305,7 @@ describe('reference libraries on a host', () => {
     // A type the page does not show: only a download, by its name.
     const data = await file('DATA0001');
     expect(data.headers.get('content-type')).toBe('application/octet-stream');
-    expect(data.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''data.csv");
+    expect(data.headers.get('content-disposition')).toBe('attachment; filename=data.csv');
     expect((await file('NOPE0001')).status).toBe(404);
   }, 30_000);
 

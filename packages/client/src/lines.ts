@@ -11,7 +11,7 @@ import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { TreeFragment, type Tree } from '@lezer/common';
 import { highlightTree } from '@lezer/highlight';
-import { highlighter, language as languageNamed } from './languages.js';
+import { highlighter, language as languageNamed, languagePending, loadLanguage } from './languages.js';
 import { historyKeys } from './editing.js';
 
 type Lines = Extract<LayoutHint, { kind: 'lines' }>;
@@ -146,9 +146,26 @@ export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
     key: highlightKey,
     state: {
       init: (_, state) => compute(state.doc, null),
-      apply: (tr, value, _old, state) => (tr.docChanged ? compute(state.doc, value) : value),
+      // Its language come (below): made again from the start, with it.
+      apply: (tr, value, _old, state) => (tr.getMeta(highlightKey) === 'loaded' ? compute(state.doc, null) : tr.docChanged ? compute(state.doc, value) : value),
     },
     props: { decorations: (state) => highlightKey.getState(state)?.decorations },
+    // A language not loaded yet (they load as first wanted, 0336): asked for, and the file highlighted once it comes.
+    // Asked again as the language changes (a #! line written).
+    view: (view) => {
+      let asked: string | undefined;
+      let gone = false;
+      const ask = () => {
+        const name = highlightKey.getState(view.state)?.language;
+        if (name === asked || !languagePending(name)) return;
+        asked = name;
+        void loadLanguage(name).then((l) => {
+          if (l && !gone && highlightKey.getState(view.state)?.language === name) view.dispatch(view.state.tr.setMeta(highlightKey, 'loaded'));
+        });
+      };
+      ask();
+      return { update: ask, destroy: () => void (gone = true) };
+    },
   });
 }
 

@@ -12,6 +12,7 @@
 // objects it holds. The new pack is written to disk (fsync) before anything is taken away.
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { packIndex } from './quarantine.js';
 
 /** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
 export const LOOSE_LIMIT = 6700;
@@ -82,20 +83,9 @@ export function packsIn(objects: string): Pack[] {
   return out.sort((a, b) => a.size - b.size);
 }
 
-/** The ids a pack's index lists (version 2, as git and libgit2 write; or the first). */
+/** The ids a pack's index lists (quarantine.ts's packIndex). */
 export function indexIds(file: string): string[] {
-  const b = readFileSync(file);
-  const v2 = b.length >= 8 && b.readUInt32BE(0) === 0xff744f63;
-  if (v2 && b.readUInt32BE(4) !== 2) throw new Error(`${file}: a pack index of version ${b.readUInt32BE(4)}`);
-  const fanout = v2 ? 8 : 0;
-  const count = b.readUInt32BE(fanout + 255 * 4);
-  const at = fanout + 256 * 4;
-  const out: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const start = v2 ? at + i * 20 : at + i * 24 + 4;
-    out.push(b.toString('hex', start, start + 20));
-  }
-  return out;
+  return packIndex(readFileSync(file), 20, file);
 }
 
 /**

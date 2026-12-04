@@ -15,9 +15,10 @@ import type { Quarantine, Repository } from './repository.js';
 /** Fewer objects than this in a pack: kept loose (git's fetch.unpackLimit, by default). */
 export const UNPACK_BELOW = 100;
 
-/** A pack index's object ids (version 2, or 1). */
-export function packIndex(idx: Buffer, idBytes = 20): string[] {
-  const v2 = idx.readUInt32BE(0) === 0xff744f63;
+/** A pack index's object ids (version 2, as git and libgit2 write, or 1); `what` names it where it is of another version. */
+export function packIndex(idx: Buffer, idBytes = 20, what = 'a pack'): string[] {
+  const v2 = idx.length >= 8 && idx.readUInt32BE(0) === 0xff744f63;
+  if (v2 && idx.readUInt32BE(4) !== 2) throw new Error(`${what}: a pack index of version ${idx.readUInt32BE(4)}`);
   const fanout = v2 ? 8 : 0;
   const count = idx.readUInt32BE(fanout + 255 * 4);
   const ids: string[] = [];

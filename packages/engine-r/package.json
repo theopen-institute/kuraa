@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "@kuraa/kernel": "workspace:*",
-    "@kuraa/run-kit": "workspace:*",
-    "approx-string-match": "2.0.3"
+    "@kuraa/run-kit": "workspace:*"
   },
   "devDependencies": {
     "@kuraa/render-pandoc": "workspace:*"

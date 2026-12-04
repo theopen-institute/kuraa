@@ -39,6 +39,8 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
+    budget: () => host.budget.budget(),
+    onBudget: (fn) => host.onBudget(fn),
     tell: (message) => {
       for (const h of hosts()) h.changes?.feature(f.id, message);
     },

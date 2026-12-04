@@ -21,6 +21,16 @@ import { useForApi } from './forApi.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
+import { useBudget } from './budget.js';
+import type { SaveChoice, SaveChoices } from '@kuraa/feature-kit/client';
+
+/** What this device saves (0389), changed here at once. */
+const budget = useBudget();
+const savingError = shallowRef('');
+function chooseSaving(key: keyof SaveChoices, value: SaveChoice) {
+  savingError.value = '';
+  budget.choose({ [key]: value }).catch((e: Error) => (savingError.value = S.preferences.savingFailed(e.message)));
+}
 
 const props = defineProps<{
   hub: HubApi;
@@ -100,6 +110,20 @@ defineExpose({ picking });
           <ErrorBanner v-if="loadError" :error="loadError" inline />
           <p v-if="!view && !loadError" class="muted">{{ S.common.loading }}</p>
         </template>
+        <!-- What this device saves (0389): kept at once by its hub, apart from the settings that open workspaces again. -->
+        <fieldset v-if="budget.choices()" class="settings-part pref-group" data-testid="pref-battery-data">
+          <legend>{{ S.preferences.batteryAndData }}<HelpTip :text="S.preferences.batteryAndDataHint" :about="S.preferences.batteryAndData" /></legend>
+          <div v-for="key in (['saveBattery', 'saveData'] as const)" :key="key" class="pref-run-for">
+            <label :for="`pref-${key}`" class="pref-note">{{ S.preferences[key] }}</label>
+            <select :id="`pref-${key}`" :value="budget.choices()![key]" :data-testid="`pref-${key}`" @change="chooseSaving(key, ($event.target as HTMLSelectElement).value as SaveChoice)">
+              <option value="system">{{ S.preferences.saveWhenAsked }}</option>
+              <option value="always">{{ S.preferences.saveAlways }}</option>
+              <option value="never">{{ S.preferences.saveNever }}</option>
+            </select>
+          </div>
+          <span class="pref-hint" data-testid="pref-saving-now">{{ S.preferences.savingNow(budget.budget().battery === 'save', budget.budget().data === 'save') }}</span>
+          <span v-if="savingError" class="pref-hint warn">{{ savingError }}</span>
+        </fieldset>
         <template v-if="editable && view">
           <fieldset class="settings-part pref-group">
             <legend>{{ S.preferences.network }}<HelpTip :text="S.preferences.syncHint" :about="S.preferences.network" /></legend>

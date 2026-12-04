@@ -43,7 +43,7 @@ libloading = "0.7"
 [target.'cfg(target_os = "macos")'.dependencies]
 # exception: the system's Objective-C exceptions caught where it is called (src/speech.rs, 0280), not unwound into Rust.
 objc2 = { version = "0.6", features = ["exception"] }
-objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime", "NSProcessInfo", "NSNotification", "NSOperation", "block2"] }
 objc2-app-kit = { version = "0.3", features = ["NSSpellChecker", "NSHapticFeedback"] }
 # The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }

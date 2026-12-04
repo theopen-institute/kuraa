@@ -9,7 +9,7 @@
 //   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
 //           chooses folders. A folder by its path: the desktop app's dialog only
 import { inject, type InjectionKey } from 'vue';
-import { bytesOf, NO_PLATFORM, type FileBytes, type HapticsService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
+import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {
@@ -137,10 +137,60 @@ export function webHaptics(nav: Navigator | undefined = typeof navigator === 'un
   };
 }
 
+/** What a browser tells of its connection, where it does (Chromium's Network Information). */
+type Connection = EventTarget & { saveData?: boolean };
+/** What a browser tells of its battery, where it does (Chromium's Battery Status). */
+type Battery = EventTarget & { charging: boolean };
+
+/**
+ * What the browser tells of the device's power and network (0389): whether it is online, in every browser; Data
+ * Saver and the battery, where it has them (Chromium). Low Power Mode and a costly network it never tells: not said,
+ * rather than guessed.
+ */
+export function webDevice(win: Window | undefined = typeof window === 'undefined' ? undefined : window): DeviceService | null {
+  const nav = win?.navigator;
+  if (!win || !nav || typeof nav.onLine !== 'boolean') return null;
+  const connection = (nav as Navigator & { connection?: Connection }).connection;
+  let battery: Battery | null = null;
+  const read = (): DeviceFacts => ({
+    online: nav.onLine,
+    ...(typeof connection?.saveData === 'boolean' ? { constrained: connection.saveData } : {}),
+    ...(battery ? { onBattery: !battery.charging } : {}),
+  });
+  let facts = read();
+  const told = new Set<(facts: DeviceFacts) => void>();
+  const changed = () => {
+    facts = read();
+    for (const fn of told) fn(facts);
+  };
+  win.addEventListener('online', changed);
+  win.addEventListener('offline', changed);
+  connection?.addEventListener?.('change', changed);
+  const getBattery = (nav as Navigator & { getBattery?: () => Promise<Battery> }).getBattery;
+  if (typeof getBattery === 'function') {
+    getBattery.call(nav).then(
+      (b) => {
+        battery = b;
+        b.addEventListener('chargingchange', changed);
+        changed();
+      },
+      () => undefined,
+    );
+  }
+  return {
+    facts: () => facts,
+    onChange: (fn) => {
+      told.add(fn);
+      return () => void told.delete(fn);
+    },
+  };
+}
+
 export function webPlatform(): Partial<PlatformServices> {
   const share = webShare();
   const haptics = webHaptics();
-  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}), ...(haptics ? { haptics } : {}) };
+  const device = webDevice();
+  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}), ...(haptics ? { haptics } : {}), ...(device ? { device } : {}) };
 }
 
 /** A menu of the page's drawn another way (0369, step 4), as App.vue provides it: the id chosen, or null (not drawn: the page's). */

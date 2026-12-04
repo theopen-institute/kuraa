@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa/session/server';
+import type { Budget } from '@kuraa/feature-kit';
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa/feature-kit/host';
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
@@ -66,6 +67,7 @@ import { RoomOpening } from './room-opening.js';
 import { RoomLife } from './room-life.js';
 import { RoomSessions } from './room-sessions.js';
 import { RoomClosing } from './room-closing.js';
+import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
 import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, STANDARD_FORMATS, VOICES_SERVICE, type Device, type ReferenceSource, type Sync, type SyncSession, type VoiceSource, type VoicesService, type WebAssemblyJobs } from '@kuraa/run-kit';
 
@@ -128,6 +130,11 @@ export interface HostOptions {
    * workspaces come through it.
    */
   requests?: RequestGate;
+  /**
+   * What the device saves (0389): its hub's, told by the app what the device says and kept with its person's choices.
+   * Default: one of its own, told nothing (spending).
+   */
+  budget?: DeviceBudget;
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   identity?: { name: string; email: string };
@@ -269,6 +276,14 @@ export class Host {
   /** Who may talk to it from a web page (origins.ts). */
   readonly requests: RequestGate;
   readonly timings: HostTimings;
+  /** What the device saves (0389): what the host does on its own is paced by it. */
+  readonly budget: DeviceBudget;
+  /** Told of the budget's changes (onBudget) until this host closes, through one listener to the hub's budget. */
+  private readonly budgetHeard = new Set<(b: Budget) => void>();
+  private readonly stopBudget: () => void;
+  /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
+  private onlineClock: Paced | undefined;
+  private stopOnlineBudget: (() => void) | undefined;
   /**
    * Places this workspace keeps a copy on and syncs with, by id: the syncs the
    * run components bring (the online copy, @kuraa/sync-git, decision 0059),
@@ -444,6 +459,16 @@ export class Host {
     this.requests = options.requests ?? gateFor(options.host ?? '127.0.0.1');
     this.workspace = basename(this.dir);
     this.timings = { ...DEFAULT_TIMINGS, ...options.timings };
+    this.budget = options.budget ?? new DeviceBudget();
+    this.stopBudget = this.budget.onBudget((b) => {
+      for (const fn of this.budgetHeard) {
+        try {
+          fn(b);
+        } catch (e) {
+          this.log(`could not take the device's budget: ${(e as Error).message}`);
+        }
+      }
+    });
     const identity = options.identity;
     this.git = repositoryAt(this.dir);
     if (identity) this.git.setAuthor(identity);
@@ -541,7 +566,8 @@ export class Host {
         git: syncGitOf(this.git, this.options.managePerson || this.options.seatBackups ? (url) => siteSignIn(this, sync.id, url) : undefined, !!this.options.seatBackups),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
-        everyMs: this.timings.onlineSyncMs,
+        // Synced on its own by the host's clock, below, as the budget paces it (0389).
+        everyMs: 0,
         log: (m) => this.log(m),
         serial: (fn) => this.serial(fn),
         bringIn: (name) => this.bringInFrom(name),
@@ -550,6 +576,26 @@ export class Host {
       this.onRefsChanged(() => session.changed());
       session.changed();
       session.start();
+    }
+    // Online copies synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
+    // while saving data, nor offline, and at once when the network is back or data may be spent again. A push after a
+    // commit goes as it did: the person's work leaves the device as soon as it can.
+    if (this.syncs.size && this.timings.onlineSyncMs) {
+      const pace = (): number | null => {
+        const b = this.budget.budget();
+        if (!b.online || b.data === 'save') return null;
+        return b.battery === 'save' ? Math.max(SAVING_BATTERY.onlineSyncMs, this.timings.onlineSyncMs) : this.timings.onlineSyncMs;
+      };
+      const syncAll = () => Promise.all([...this.syncs.values()].map(({ session }) => session.syncAll().catch(() => undefined)));
+      const clock = paced(syncAll, pace, this.timings.onlineSyncMs);
+      this.onlineClock = clock;
+      let was = pace() !== null;
+      this.stopOnlineBudget = this.budget.onBudget(() => {
+        const now = pace() !== null;
+        if (now && !was) void syncAll();
+        was = now;
+        clock.again();
+      });
     }
     this.runner = new Runner({
       root: this.dir,
@@ -585,6 +631,8 @@ export class Host {
         const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
         return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
       },
+      // Sent first to one that would while the device saves its battery (0389), made here if none does.
+      savingBattery: () => this.budget.budget().battery === 'save',
       // Sent to a device that would make it for this one, where this one cannot (0368, step 4).
       remote: {
         can: async (path, format) => !!this.peers && (await this.peers.renderingFor(extensionOf(path), format)).some((d) => d.online),
@@ -686,6 +734,8 @@ export class Host {
     if (this.closed) return void o.saved?.();
     this.closed = true;
     const began = Date.now();
+    this.stopBudget();
+    this.budgetHeard.clear();
     this.renders?.close();
     this.watcher?.close();
     // The pages let go of first: they come again to the host there next, and ask for the file list then.
@@ -721,6 +771,8 @@ export class Host {
     const pushed = Promise.all([...this.syncs.values()].map(({ session }) => session.pushPending?.(FINAL_PUSH_MS).catch(() => undefined)));
     await Promise.all([
       pushed.then(async () => {
+        this.onlineClock?.stop();
+        this.stopOnlineBudget?.();
         for (const { session } of this.syncs.values()) session.close();
         await this.features.close();
       }),
@@ -1609,8 +1661,16 @@ export class Host {
   }
 
   /** What features (features.ts) are given of the host: as little as they need. */
+  /** Told when the device's budget changes (0389), until this host closes. Returns how to stop. */
+  onBudget(fn: (b: Budget) => void): () => void {
+    this.budgetHeard.add(fn);
+    return () => void this.budgetHeard.delete(fn);
+  }
+
   private featurePort(): import('./features.js').FeaturePort {
     return {
+      budget: () => this.budget.budget(),
+      onBudget: (fn) => this.onBudget(fn),
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),

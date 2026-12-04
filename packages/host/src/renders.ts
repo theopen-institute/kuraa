@@ -188,7 +188,10 @@ const asRendered = (path: string): string => (path.endsWith('/') ? `${path === '
 export const bookName = (path: string): string => (path === '/' ? 'book' : path.replace(/\/$/, '').split('/').pop() || 'book');
 
 /** How a render is made: by a renderer with no environment (0107), by an engine where code runs, or why not. */
-type RenderRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> } | { remote: true } | { why: string };
+/** Made here: by a renderer with no environment, or by an engine where code runs. */
+type LocalRoute = { alone: Renderer } | { engine: NonNullable<ReturnType<Runner['rendererFor']>> };
+/** Made here, or sent to another device (made here if none makes it, `here`: the device saving its battery, 0389), or why not. */
+type RenderRoute = LocalRoute | { remote: true; here?: LocalRoute } | { why: string };
 
 /** What one render was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216). */
 interface Asked {
@@ -248,6 +251,8 @@ export class Renders {
     elsewhere?: (extension: string, format: RenderFormat) => Promise<string | null>;
     /** Renders sent to another device that would make them for this one, where this one cannot (0368, step 4). */
     remote?: RemoteRenders;
+    /** Whether the device saves its battery (0389): a render another device would make sent there first, made here if none does. */
+    savingBattery?(): boolean;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
@@ -328,7 +333,12 @@ export class Renders {
     const here = await this.routeHere(path, format, input);
     // For another device: this one's own renderers only, never sent on; with code only for those it runs code for.
     if (served) return 'engine' in here && !served.mayRunCode ? { why: 'This device renders documents with code only for the devices it runs code for.' } : here;
-    if (!('why' in here)) return here;
+    if (!('why' in here)) {
+      // Saving battery (0389): sent to a device online that would make it, first; made here if none does.
+      const local = here as LocalRoute;
+      if (this.o.savingBattery?.() && this.o.remote && !path.endsWith('/') && (await this.o.remote.can(path, format).catch(() => false))) return { remote: true, here: local };
+      return local;
+    }
     // Not here: sent to a device online that would make it for this one (0368, step 4). Not a folder's book: its
     // documents are joined here, from this device's copies.
     if (this.o.remote && !path.endsWith('/') && (await this.o.remote.can(path, format).catch(() => false))) return { remote: true };
@@ -545,7 +555,16 @@ export class Renders {
     try {
       let result: RenderResult;
       const input = await prepare();
-      const route = await this.route(path, format, input, asked.served);
+      let route = await this.route(path, format, input, asked.served);
+      // Saving battery (0389): another device's first; where none makes it, here, as ever.
+      let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
+      if ('remote' in route && route.here) {
+        const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal);
+        if ('why' in got) {
+          route = route.here;
+          progress('Rendering here…');
+        } else first = got;
+      }
       const renderer = 'alone' in route ? route.alone : 'engine' in route ? route.engine.renderer : null;
       // Sent elsewhere, the comments go with it: what renders it there puts them in, or says it did not.
       const takes = !!comments?.length && (!!renderer?.takesComments?.includes(format) || 'remote' in route);
@@ -562,7 +581,7 @@ export class Renders {
       if ('why' in route) result = { ok: false, message: route.why, log: '' };
       else if ('remote' in route) {
         // Made on another device (0368, step 4), from what this one committed (flushed above).
-        const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal);
+        const got = first ?? (await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal));
         if ('why' in got) {
           const who = await this.o.elsewhere?.(extensionOf(asRendered(path)), format).catch(() => null);
           result = { ok: false, message: [got.why ?? 'No other device would render it now.', who].filter(Boolean).join(' '), log: '' };

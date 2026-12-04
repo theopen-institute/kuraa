@@ -28,7 +28,7 @@ import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 import type { PopupMenu } from '@kuraa/feature-kit/platform';
-import type { Moment } from '@kuraa/feature-kit/client';
+import { SPEND, type Budget, type Moment } from '@kuraa/feature-kit/client';
 
 /** What the ⋯ menu's entries are given of the open document, as the menu opens (0094). */
 export interface OpenDocument {
@@ -61,6 +61,9 @@ export interface FeatureHostOptions {
   /** What can be done now, by name (0192): the core's and the features'. */
   commandList?(): PaletteCommand[];
   onCommandListChange?(fn: () => void): () => void;
+  /** What the device may spend now (0389), and being told when it changes; everything, where not given (a test's). */
+  budget?(): Budget;
+  onBudget?(fn: (budget: Budget) => void): () => void;
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files?(): NavigationFile[];
   onFilesChange?(fn: () => void): () => void;
@@ -320,6 +323,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     commandList: () => o.commandList?.() ?? [],
     onCommandListChange: (fn) => o.onCommandListChange?.(fn) ?? (() => undefined),
     moment: (m) => moment(m),
+    budget: () => o.budget?.() ?? SPEND,
+    onBudget: (fn) => o.onBudget?.(fn) ?? (() => undefined),
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),

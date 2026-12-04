@@ -44,6 +44,7 @@ import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
+import { SAVING_BATTERY } from '../budget.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 
 export interface NodeOptions {
@@ -92,6 +93,8 @@ export interface NodeOptions {
   dialMs?: number;
   /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
   lookupsMs?: number[];
+  /** Whether the device saves its battery (0389): looked up again less often (SAVING_BATTERY), unless `lookupsMs` says. */
+  savingBattery?: () => boolean;
   /** Relays run by someone (relay.ts, `kuraa-host relay`), by key: gone through when no member offers one. */
   relays?: string[];
   /** Offer the workspace's other members a relay (relay.ts) when this network allows. Default: yes. */
@@ -432,7 +435,7 @@ export class PeerNode {
       hints: () => this.hints,
       log: (m) => this.o.log(m),
       dialMs: () => this.o.dialMs,
-      lookupsMs: () => this.o.lookupsMs,
+      lookupsMs: () => this.o.lookupsMs ?? (this.o.savingBattery?.() ? [...SAVING_BATTERY.lookupsMs] : undefined),
       tunnelAfterMs: () => this.o.tunnelAfterMs,
       dialKnown: () => this.connections.dialKnown(),
       sayOnLan: () => this.lan?.say(true),

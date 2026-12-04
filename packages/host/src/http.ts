@@ -336,6 +336,14 @@ const runRoutes: Route[] = [
     const { environment } = await host.runner.describe();
     const chunk = checked(RunChunkIn, b.chunk);
     const by = personOf(b.by, 'Anonymous')!;
+    // Saving battery (0389): a device of the workspace that offers to run it asked first; where none does, run here.
+    if (engine && environment?.available && host.budget.budget().battery === 'save' && host.peers) {
+      const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
+      if ('record' in there) {
+        send(res, 202, there.record);
+        return;
+      }
+    }
     if (engine && environment?.available) {
       send(res, 202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
       return;

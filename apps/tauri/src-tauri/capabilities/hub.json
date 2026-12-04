@@ -16,6 +16,10 @@
     "allow-spelling",
     "allow-learn-word",
     "allow-system-voices",
-    "allow-system-speak"
+    "allow-system-speak",
+    "allow-menu-bar-set",
+    "allow-popup-menu",
+    "allow-haptic",
+    "allow-device-facts"
   ]
 }

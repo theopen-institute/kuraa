@@ -783,6 +783,15 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
       const suggestions = await app.evaluate<string[] | null>(`window.kuraaPlatform.call('spelling', 'suggest', ['recieve'])`);
       expect(suggestions).toContain('receive');
       expect(await app.evaluate(`window.kuraaPlatform.call('spelling', 'suggest', ['receive'])`)).toBeNull();
+      // The device's power and network (0389): Low Power Mode and the network's path, as the system says them.
+      expect(report.device).toBe(1);
+      const facts = await app.evaluate<Record<string, unknown>>(`window.kuraaPlatform.call('device', 'facts', [])`);
+      expect(typeof facts.lowPower).toBe('boolean');
+      expect(facts.online).toBe(true);
+      // A tap felt on the trackpad, and the system's pop-up menus (0369, step 4): each command answered, not refused.
+      // A menu itself is not shown: it would wait for a choice.
+      expect(report).toMatchObject({ haptics: 1, popupMenus: 1 });
+      expect(await app.evaluate(`window.kuraaPlatform.call('haptics', 'impact', ['light']).then(() => 'felt')`)).toBe('felt');
     } else {
       expect(report.spelling).toBeUndefined();
     }

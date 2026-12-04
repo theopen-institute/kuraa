@@ -116,3 +116,9 @@ jobs:
           KURAA_GIT: libgit2
           KURAA_PEER_PACKS: '1'
           KURAA_TEST_SLOW: '2'
+      # The host under Bare (0265) on a Mac too, as on Linux in the libgit2 job (0221's step 7, 0323): where an iPhone's
+      # host is built, and where the desktop app would run it. Windows once the desktop moves to Bare there.
+      - if: matrix.name == 'macos'
+        run: pnpm exec vitest run packages/host-bare/test/bare.test.ts
+        env:
+          KURAA_TEST_SLOW: '2'

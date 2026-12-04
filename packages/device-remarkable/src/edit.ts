@@ -26,7 +26,9 @@
 //   deletes one (its run split around it, it kept with no text and a deleted length of
 //   one), a paragraph's style set as a value of its own, stamped later than any. The
 //   runs are put in the text's order first (scene.ts), each split where another's
-//   characters sit inside it, as the tablet writes a run read in parts.
+//   characters sit inside it, as the tablet writes a run read in parts. A page with no
+//   typed text yet (0392: typed on in the Devices view) is given the text block the
+//   tablet makes, where it puts it.
 import { blocks as rm } from 'rmapi-js/lazy';
 import type { PageEdit, PageTextEdit } from '@kuraa/run-kit';
 import { COLOURS } from './ink.js';
@@ -218,6 +220,33 @@ export function editedText(items: readonly TextItem[], styles: readonly rm.TextS
 /** A block of `body`, as the tablet writes one of its kind. */
 const block = (minVersion: number, currentVersion: number, body: rm.BlockBody): Block => ({ reserved: 0, minVersion, currentVersion, body, tail: new Uint8Array() });
 
+/** Where the tablet puts a page's typed text, and how wide: as every notebook page the owner's tablet wrote has it. */
+const TEXT_BLOCK = { posX: -468, posY: 234, width: 936 };
+
+/**
+ * A text block put into a page that has none (a page typed on in the Devices view, 0392), as the tablet writes one: its
+ * id the sequence's start, no characters yet, plain from its start (stamped by Kuraa), at the tablet's place and width,
+ * after the scene's tree and before its nodes. Its place in `blocks`.
+ */
+function withTextBlock(blocks: Block[], mint: (n: number) => CrdtId): number {
+  const text = block(1, 1, {
+    type: 'rootText',
+    value: {
+      blockId: END_ID, items: [],
+      styles: [{ charId: END_ID, style: { timestamp: mint(1), value: { marker: STYLE_MARKER, style: STYLE_CODE.plain! } } }],
+      ...TEXT_BLOCK, stampedWidth: { timestamp: { author: 0, counter: 2n }, value: TEXT_BLOCK.width },
+    },
+  });
+  const node = blocks.findIndex((b) => b.body.type === 'treeNode');
+  let at = node;
+  if (at < 0) {
+    const tree = blocks.findLastIndex((b) => b.body.type === 'sceneTree');
+    at = tree < 0 ? blocks.length : tree + 1;
+  }
+  blocks.splice(at, 0, text);
+  return at;
+}
+
 /** A page's first layer: the group its root holds first (`Layer 1`). */
 function firstLayer(blocks: readonly Block[]): CrdtId | null {
   for (const b of blocks) {
@@ -297,9 +326,10 @@ export function editedPage(blocks: readonly Block[], edits: PageEdit[], author: 
   const added: string[] = [];
   for (const e of edits) {
     if (e.kind === 'text') {
-      const i = out.findIndex((b) => b.body.type === 'rootText');
-      const b = out[i] as BlockOf<'rootText'> | undefined;
-      if (!b) throw new Error('This page has no typed text to edit.');
+      let i = out.findIndex((b) => b.body.type === 'rootText');
+      // A page with no typed text yet: given the text block the tablet makes, where it puts it.
+      if (i < 0) i = withTextBlock(out, mint);
+      const b = out[i] as BlockOf<'rootText'>;
       const t = editedText(b.body.value.items, b.body.value.styles, e, mint);
       out[i] = { ...b, body: { type: 'rootText', value: { ...b.body.value, items: t.items, styles: t.styles } } };
       // How many characters it has now, as the page says it.

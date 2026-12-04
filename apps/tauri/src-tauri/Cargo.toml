@@ -46,13 +46,16 @@ libloading = "0.7"
 [target.'cfg(target_os = "macos")'.dependencies]
 # exception: the system's Objective-C exceptions caught where it is called (src/speech.rs, 0280), not unwound into Rust.
 objc2 = { version = "0.6", features = ["exception"] }
-objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime", "NSProcessInfo", "NSNotification", "NSOperation", "block2"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime", "NSProcessInfo", "NSNotification", "NSOperation", "NSUserActivity", "NSError", "block2"] }
 objc2-app-kit = { version = "0.3", features = ["NSSpellChecker", "NSHapticFeedback"] }
 # The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 block2 = "0.6"
 # The system's notifications (src/notifications.rs, decision 0391).
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "UNUserNotificationCenter", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationTrigger"] }
+# The system's search (src/spotlight.rs, decision 0391, step 3).
+objc2-core-spotlight = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-uniform-type-identifiers", "CSSearchableIndex", "CSSearchableItem", "CSSearchableItemAttributeSet", "CSSearchableItemAttributeSet_General", "CSSearchableItemAttributeSet_Documents", "CSSearchableItemAttributeSet_Messaging"] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType", "UTCoreTypes"] }
 
 # The code tests pack archives as code-package.mjs does.
 [dev-dependencies]

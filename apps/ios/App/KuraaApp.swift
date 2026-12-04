@@ -6,6 +6,7 @@
 // Now and then, while it is in the background, the system wakes it for a while to sync (0327).
 import BackgroundTasks
 import BareKit
+import CoreSpotlight
 import OSLog
 import SwiftUI
 import WebKit
@@ -58,6 +59,8 @@ struct KuraaApp: App {
       .task { host.start() }
       // A link to Kuraa from another app (0391, step 2): kept for the page, which does what it says.
       .onOpenURL { url in Links.shared.arrived(url) }
+      // A document chosen in the system's search (0391, step 3): its link followed.
+      .onContinueUserActivity(CSSearchableItemActionType) { SystemSearch.opened($0) }
       .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
         appLog.warning("memory warning: \(Memory.said, privacy: .public)")
       }

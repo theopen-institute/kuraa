@@ -70,6 +70,7 @@ import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withCom
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { DeviceBudget, paced, type Paced } from './budget.js';
+import { SystemSearch } from './systemSearch.js';
 import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
@@ -447,6 +448,36 @@ export class Hub {
     for (const id of [...names.keys()]) if (!this.hosts.has(id)) this.syncWatch.forget(id);
   }
 
+  /** The system's search (0391, step 3), where the device's app offers it: never a server's. */
+  private search: SystemSearch | null = null;
+  private searchClock: Paced | null = null;
+
+  /**
+   * The system's search kept in step with the workspaces (0391, step 3), once the list is read (what it does not name
+   * is taken out): first a minute after starting, then every five minutes, hourly while saving battery.
+   */
+  private startSearch(): void {
+    const index = this.platform.get('searchIndex');
+    if (!index || this.o.server || this.search) return;
+    this.search = new SystemSearch({ index, file: join(dirname(this.registry), '.kuraa-system-search.json'), log: (m) => this.log(m) });
+    let first = true;
+    this.searchClock = paced(() => this.keepSearch(), () => {
+      if (first) {
+        first = false;
+        return 60_000;
+      }
+      return this.budget.budget().battery === 'save' ? 60 * 60_000 : 5 * 60_000;
+    }, 5 * 60_000);
+  }
+
+  /** One round of the system's search: every workspace open brought in step, those off the list taken out. */
+  private async keepSearch(): Promise<void> {
+    if (!this.search || this.closing) return;
+    const names = new Map(this.entries.map((e) => [e.id, e.name]));
+    const open = [...this.hosts.entries()].map(([id, h]) => ({ id, name: names.get(id) ?? id, host: h.host }));
+    await this.search.keep(open, this.list().map((w) => w.id)).catch((e: Error) => this.log(`the system's search: ${e.message}`));
+  }
+
   /** A notice of no workspace's (0391: an update ready, said by the app): where the person wants it; checked here. */
   notice(n: unknown): void {
     void this.notices.say(null, n as Notice).catch((e: Error) => this.log(`a notice could not be said: ${e.message}`));
@@ -530,6 +561,7 @@ export class Hub {
         this.sweepTimer.unref();
       }
     }
+    this.startSearch();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const seatYou = this.o.you?.seat;
     if (this.o.you && seatYou && !this.o.server) {
@@ -1573,6 +1605,8 @@ export class Hub {
       if (was) void this.yours?.removed(was.workspace, was.key);
       this.entries = this.entries.filter((x) => x !== e);
       await this.save();
+      // Its documents no longer found by the system's search.
+      void this.search?.forget(id).catch((err: Error) => this.log(`[${id}] the system's search: ${err.message}`));
       this.log(`removed workspace ${e.name} from the list (its folder stays: ${e.dir})`);
     });
   }
@@ -2045,6 +2079,7 @@ export class Hub {
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
     this.syncClock?.stop();
+    this.searchClock?.stop();
     this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);

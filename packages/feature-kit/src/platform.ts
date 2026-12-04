@@ -17,9 +17,10 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2).
+ * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2); 1.10
+ * `searchIndex` (0391, step 3).
  */
-export const PLATFORM_API_MINOR = 9;
+export const PLATFORM_API_MINOR = 10;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -294,6 +295,37 @@ export interface LinksService {
   onLink(fn: (url: string) => void): () => void;
 }
 
+/** A document as the system's search is given it (0391, step 3). @since 1.10 */
+export interface SearchItem {
+  /** The workspace it is in, by its id on the device's list: what a click opens it in. */
+  workspace: string;
+  /** Its path in the workspace: with the workspace, what it is known by. */
+  path: string;
+  /** What the search shows it as. */
+  title: string;
+  /** A line shown under its title. */
+  description?: string;
+  /** Its words, which it is found by and are not shown. */
+  text?: string;
+}
+
+/**
+ * The system's search (0391, step 3: Spotlight, through CoreSpotlight on a Mac and an iPhone): the device's
+ * documents given to its own index, each found there by its title and words, a click opening it in Kuraa (the app
+ * opens `kuraa://open?workspace=…&path=…`, as a link from another app). The host's side only: the host keeps it in
+ * step with the workspaces. @since 1.10
+ */
+export interface SearchIndexService {
+  /** Each given, in place of what the index had of the same document. */
+  put(items: SearchItem[]): Promise<void>;
+  /** These of a workspace's documents, by path, taken out. */
+  remove(workspace: string, paths: string[]): Promise<void>;
+  /** All of a workspace's taken out. */
+  forget(workspace: string): Promise<void>;
+  /** All of Kuraa's taken out. */
+  clear(): Promise<void>;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -308,6 +340,7 @@ export interface PlatformServices {
   device: DeviceService;
   notify: NotifyService;
   links: LinksService;
+  searchIndex: SearchIndexService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -344,7 +377,15 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   device: { version: 1, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
   notify: { version: 1, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
   links: { version: 1, sides: ['page'], anyPage: false, label: 'links from other apps' },
+  searchIndex: { version: 1, sides: ['host'], anyPage: false, label: "the system's search" },
 });
+
+/** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's. */
+export function reportFor(side: PlatformSide, report: PlatformReport | undefined): PlatformReport {
+  const out: { [service: string]: number } = {};
+  for (const [name, version] of Object.entries(report ?? {})) if (isPlatformService(name) && PLATFORM_SERVICES[name].sides.includes(side)) out[name] = version;
+  return out;
+}
 
 /** Whether a name is one of the contract's services. */
 export const isPlatformService = (name: string): name is PlatformServiceName => Object.hasOwn(PLATFORM_SERVICES, name);
@@ -497,6 +538,12 @@ const FROM_CALLS: {
         }
       : {}),
   }),
+  searchIndex: (call) => ({
+    put: async (items) => void (await call('put', items.map(searchItemJson))),
+    remove: async (workspace, paths) => void (await call('remove', String(workspace), paths.map(String))),
+    forget: async (workspace) => void (await call('forget', String(workspace))),
+    clear: async () => void (await call('clear')),
+  }),
   // Asked once, then told of each change: none where the app could not tell the page of one.
   device: (call, listen) => {
     if (!listen) return null;
@@ -524,6 +571,14 @@ export function notificationJson(n: SystemNotification): Json {
   if (typeof n.body === 'string') out.body = n.body;
   if (typeof n.tag === 'string') out.tag = n.tag;
   if (n.open && typeof n.open.workspace === 'string') out.open = { workspace: n.open.workspace, ...(typeof n.open.path === 'string' ? { path: n.open.path } : {}) };
+  return out;
+}
+
+/** A document as the app is given it for the system's search: only what the contract names, each word a string. */
+export function searchItemJson(item: SearchItem): Json {
+  const out: { [k: string]: Json } = { workspace: String(item.workspace), path: String(item.path), title: String(item.title) };
+  if (typeof item.description === 'string') out.description = item.description;
+  if (typeof item.text === 'string') out.text = item.text;
   return out;
 }
 

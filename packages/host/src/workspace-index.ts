@@ -102,6 +102,14 @@ export class WorkspaceIndex {
     return run;
   }
 
+  /**
+   * What a document was last read as, as the index last read it (`documents()`): another after it changed. What is kept
+   * in step with the index (the system's search, 0391) asks it; undefined for what it does not list.
+   */
+  stampOf(path: string): string | undefined {
+    return this.entries.get(path)?.stamp;
+  }
+
   /** The service, for features. */
   service(): WorkspaceIndexService {
     return {

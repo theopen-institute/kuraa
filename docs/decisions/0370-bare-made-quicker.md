@@ -11,6 +11,27 @@ owner's asking, each merged on its own and added here as it is:
 
 Measured on this Mac (Apple silicon), Bare 1.39, Node 24.20, the computer's load given with each.
 
+## 3 · A folder's listing read 1,024 names a request
+
+**Status: built.** bare-fs's `readdir` opens the folder and reads it 32 names a request, and for each entry joins a
+path and makes it relative again, which a listing that is not recursive needs neither of. host-bare's
+[readdir.ts](../../packages/host-bare/src/readdir.ts), put in for Node's names by the build (`fs.readdir` with a
+callback or promised, `fs.readdirSync`, `fs.promises.readdir`, and `readdir` of `fs/promises`, which the host and
+chokidar use), opens it with bare-fs's own `opendir` asking 1,024 names a request and takes each entry's name as it
+comes; a recursive listing, or one of a path given as a URL or bytes, is left to bare-fs's own. Names and entries as
+Node gives them (text in the encoding asked for, bytes for `'buffer'`), its errors opendir's, as bare-fs's own are.
+
+`profile.ts micro`'s listings (500 of a folder of 100, load 4.5–5.3), Bare against Bare: **waited for 82 ms → 64 ms
+(−22%), promised 126 ms → 86 ms (−32%)**; Node took 31–34 and 38–62. What is left is in bare-fs's `Dir` itself, each
+name copied into a `Buffer` and then made a string, an entry made for it: taking a request's names at once, not one
+promise each, gained nothing (tried). Level with Node would need the whole folder read in one native call (libuv's
+`scandir`, as Node does), bare-fs's to give.
+
+Tried: [readdir.test.ts](../../packages/host-bare/test/readdir.test.ts), the same functions made of Node's own `opendir`,
+against Node's `readdir` in each of its forms (1,502 names, more than one request's worth; a folder among them; a name
+not in ASCII; bytes; recursive; a folder not there, promised and told to a callback); and bare.test.ts, the host under
+Bare on it.
+
 ## 4 · Node's globals loaded when first asked for
 
 **Status: built.** host-bare's build (build.mjs) gives each entry Node's globals as bare-node-runtime/global sets them,

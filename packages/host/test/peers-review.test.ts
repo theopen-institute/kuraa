@@ -24,7 +24,7 @@ import { PeerNode } from '../src/peers/node.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -156,7 +156,7 @@ const policyRecord = (ws: string, e: PolicyEntry, by: Key) => signRecord({ kind:
 async function workspace() {
   const dir = tmp('review');
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-  const id = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
+  const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
   const ws = await id.found();
   const ada = identity();
   const adaKey = crypto.keyPair();
@@ -396,7 +396,7 @@ describe('a stream between devices', () => {
     const dir = tmp('serve');
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Base');
-    const node = new PeerNode({ dir, git: ProgramRepository.at(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined });
+    const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined });
     const serve = (key: string) => {
       const stream = new PassThrough();
       (node as unknown as { serveGit(l: unknown, s: string, p: string, d: Duplex): void }).serveGit({ key, accepted: true }, 'git-upload-pack', '', stream);
@@ -434,7 +434,7 @@ describe('the gate, on what a commit brings', () => {
     writeFileSync(join(dir, 'notes.md'), '# Notes\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Base');
-    return { dir, git: ProgramRepository.at(dir), base: git(dir, 'rev-parse', 'HEAD') };
+    return { dir, git: repositoryAt(dir), base: git(dir, 'rev-parse', 'HEAD') };
   }
 
   /** A commit on `parent` with these entries added (mode, path, text), made with git's plumbing (as any device could). */
@@ -518,7 +518,7 @@ describe('a device closed while it starts', () => {
     const dir = tmp('closing');
     git(dir, 'init', '-q', '-b', 'main');
     const port = await freePort();
-    const node = new PeerNode({ dir, git: ProgramRepository.at(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
+    const node = new PeerNode({ dir, git: repositoryAt(dir), stateDir: join(dir, '.git', 'kuraa'), branch: async () => 'main', log: () => undefined, peerPort: port, lan });
     (node as unknown as { key: Key }).key = crypto.keyPair();
     const inner = node as unknown as { startTcp(): Promise<void>; tcp: unknown; lan: unknown };
     return { node, inner, port };

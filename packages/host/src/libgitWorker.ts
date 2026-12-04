@@ -5,7 +5,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { libgit, libgitError } from '@kuraa/git-native';
 import { LibgitRepository } from './repositoryLibgit.js';
-import { ProgramRepository } from './repositoryProgram.js';
+import { GitProgram } from './gitProgram.js';
 import { NotHere, type Quarantine, type Repository } from './repository.js';
 import type { FromHost, ToHost, Opened, WireError } from './repositoryThreaded.js';
 
@@ -116,7 +116,7 @@ function open(h: number, dir: string, env: Record<string, string>, program: bool
   // Opened again (the thread started again): the one before closed, never left open beside it.
   const before = objects.get(h);
   if (before && 'close' in before) before.close();
-  objects.set(h, new LibgitRepository(lg, dir, env, program ? ProgramRepository.at(dir, env) : null));
+  objects.set(h, new LibgitRepository(lg, dir, env, program ? GitProgram.at(dir, env) : null));
 }
 
 port.on('message', (m: FromHost) => {

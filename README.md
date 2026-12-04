@@ -1273,6 +1273,8 @@ apps say as they say it.
   ([0077](docs/decisions/0077-one-leader-per-room.md)). A device that does not lead a room renders
   the file as last committed.
 - The corpus does not yet include real working files from the project's first users.
+- A repository with sha256 ids cannot be a workspace: libgit2, the host's git, reads only sha1 repositories as
+  Kuraa carries it ([0346](docs/decisions/0346-libgit2-the-hosts-only-git.md)).
 - Symbolic links in a workspace are listed but never opened or followed, and files not saved as
   UTF-8 (a Latin-1 `.bib`) are not opened for editing ([decision 0037](docs/decisions/0037-host-safety.md)).
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no

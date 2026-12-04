@@ -14,7 +14,7 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Repository } from '../repository.js';
-import { repositoryAt } from '../repositoryProgram.js';
+import { repositoryAt } from '../repositoryAt.js';
 import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
 import type { PeerOptions } from './peers.js';

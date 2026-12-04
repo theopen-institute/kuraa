@@ -11,7 +11,8 @@ import { duplexPair } from 'node:stream';
 import { libgit } from '@kuraa/git-native';
 import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { ProgramRepository } from './programRepository.js';
+import { GitProgram } from '../src/gitProgram.js';
 import { commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
 import { fetchPack, isHidden, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
@@ -52,7 +53,7 @@ function commitFile(dir: string, path: string, text: string, message = `Write ${
 }
 
 const kinds = [['program', (d: string) => ProgramRepository.at(d)]] as [string, (d: string) => Repository][];
-if (lg) kinds.push(['libgit2', (d: string) => new LibgitRepository(lg, d, {}, ProgramRepository.at(d))]);
+if (lg) kinds.push(['libgit2', (d: string) => new LibgitRepository(lg, d, {}, GitProgram.at(d))]);
 
 function open(kind: (d: string) => Repository, dir: string): Repository {
   const r = kind(dir);

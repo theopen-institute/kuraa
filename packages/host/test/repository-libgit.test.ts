@@ -11,7 +11,8 @@ import { libgit } from '@kuraa/git-native';
 import { unzipSync } from 'fflate';
 import type { Change, Entry, LogOptions, Repository, Signature } from '../src/repository.js';
 import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { ProgramRepository } from './programRepository.js';
+import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
 
@@ -72,7 +73,7 @@ function history(): string {
 
 function both(dir: string): [Repository, Repository] {
   const program = ProgramRepository.at(dir);
-  const native = new LibgitRepository(lg!, dir, {}, ProgramRepository.at(dir));
+  const native = new LibgitRepository(lg!, dir, {}, GitProgram.at(dir));
   opened.push(program, native);
   return [program, native];
 }
@@ -246,7 +247,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const dir = history();
     const env = { GIT_AUTHOR_NAME: 'Cy', GIT_AUTHOR_EMAIL: 'cy@example.org', GIT_COMMITTER_NAME: 'Cy', GIT_COMMITTER_EMAIL: 'cy@example.org', GIT_AUTHOR_DATE: '@1700000100 +0200', GIT_COMMITTER_DATE: '@1700000100 +0200' };
     const p = ProgramRepository.at(dir, env);
-    const n = new LibgitRepository(lg!, dir, env, ProgramRepository.at(dir, env));
+    const n = new LibgitRepository(lg!, dir, env, GitProgram.at(dir, env));
     opened.push(p, n);
     const o = { tree: (await p.treeAt('HEAD'))!, parents: [], message: 'By whoever\n' };
     expect(await n.writeCommit(o)).toBe(await p.writeCommit(o));

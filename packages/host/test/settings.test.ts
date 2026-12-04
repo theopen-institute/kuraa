@@ -10,7 +10,7 @@ import { pandocMarkdown } from '@kuraa/format-pandoc';
 import { connectHeadless } from '@kuraa/session/testing';
 import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, writeSettings, type RunningHub } from '../src/index.js';
 import { hasGitProgram } from '../src/repositoryLibgit.js';
-import { libgitHere, repositoryAt, useGitProgram } from '../src/repositoryProgram.js';
+import { libgitHere, repositoryAt, useGitProgram } from '../src/repositoryAt.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 60_000, maxCommitMs: 120_000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

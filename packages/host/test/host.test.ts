@@ -17,7 +17,7 @@ import syncGit from '@kuraa/sync-git';
 import { libgit } from '@kuraa/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { syncGitOf } from '../src/syncGit.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { ProgramRepository } from './programRepository.js';
 import { NON_INTERACTIVE } from '../src/git.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */

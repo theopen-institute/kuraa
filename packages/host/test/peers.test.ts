@@ -41,7 +41,8 @@ import { libgit } from '@kuraa/git-native';
 import type { HostFeature } from '@kuraa/feature-kit/host';
 import { marksFeature, readMarks } from '@kuraa/feature-example';
 import syncGit from '@kuraa/sync-git';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { GitProgram } from '../src/gitProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 
 /** A 1×1 PNG: an image to add (0109). */
 const PIXEL = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
@@ -279,8 +280,8 @@ describe('devices of one workspace', () => {
   it('fetch by packs of Kuraa\'s own where both serve them, as by default: no git upload-pack runs (0227, 0283)', async () => {
     const before = process.env.KURAA_PEER_PACKS;
     delete process.env.KURAA_PEER_PACKS;
-    const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
-    const packed = [vi.spyOn(ProgramRepository.prototype, 'writePack'), vi.spyOn(LibgitRepository.prototype, 'writePack')];
+    const served = vi.spyOn(GitProgram.prototype, 'serveFetch');
+    const packed = [vi.spyOn(LibgitRepository.prototype, 'writePack')];
     try {
       const { a, b, dirA, dirB } = await pair();
       // Paired now: each has said it serves packs. (Joining, the first fetch may have been git's.)
@@ -308,7 +309,7 @@ describe('devices of one workspace', () => {
     // libgit2, and fetches by git's protocol where it may (KURAA_PEER_PACKS=0). Joined, each takes the other's file.
     const before = { git: process.env.KURAA_GIT, packs: process.env.KURAA_PEER_PACKS };
     process.env.KURAA_PEER_PACKS = '0';
-    const served = vi.spyOn(ProgramRepository.prototype, 'serveFetch');
+    const served = vi.spyOn(GitProgram.prototype, 'serveFetch');
     try {
       const dirA = repo();
       process.env.KURAA_GIT = 'libgit2';
@@ -324,7 +325,7 @@ describe('devices of one workspace', () => {
       git(dirB, 'config', 'user.email', 'bo@example.org');
       const b = await start(dirB);
       expect((b.host.git as { program?: unknown }).program).toBe(null);
-      expect((a.host.git as { program?: unknown }).program).toBeInstanceOf(ProgramRepository);
+      expect((a.host.git as { program?: unknown }).program).toBeInstanceOf(GitProgram);
       await until(async () => (await a.host.peers!.status()).devices.some((d) => d.online) && (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'both online');
       await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-phone.md', content: '# From the phone\n' }) });
       await until(() => { try { return readFileSync(join(dirA, 'from-phone.md'), 'utf8') === '# From the phone\n'; } catch { return false; } }, 15_000, 'the phone’s file on Ada’s computer');
@@ -332,7 +333,7 @@ describe('devices of one workspace', () => {
       await until(() => { try { return readFileSync(join(dirB, 'from-ada.md'), 'utf8') === '# From Ada\n'; } catch { return false; } }, 15_000, 'Ada’s file on the phone');
       await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
       // The phone never served git's protocol: it has none to serve.
-      expect(served.mock.contexts.some((r) => (r as ProgramRepository).dir === dirB)).toBe(false);
+      expect(served.mock.contexts.some((r) => (r as GitProgram).dir === dirB)).toBe(false);
     } finally {
       served.mockRestore();
       if (before.git === undefined) delete process.env.KURAA_GIT;
@@ -1305,7 +1306,7 @@ describe('invite links', () => {
     dirs.push(parent);
     const dirM = join(parent, 'notes');
     execFileSync('git', ['clone', '-q', dirA, dirM]);
-    const mallory = new Identity(ProgramRepository.at(dirM), join(dirM, '.git', 'kuraa'));
+    const mallory = new Identity(repositoryAt(dirM), join(dirM, '.git', 'kuraa'));
     await mallory.adopt({ id: l.workspace.id, secret: git(dirA, 'config', 'kuraa.secret'), forkedFrom: null });
     await mallory.addRemote(l.issuer.key, l.issuer.name);
     await start(dirM);

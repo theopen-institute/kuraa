@@ -6,7 +6,7 @@
 > (`KURAA_GIT=program`) and where libgit2 does not load. Keeps [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s
 > roles for the program and 0283's setting, **Use the git program too**.
 
-**Status: accepted; step 1 built.** The owner, asked whether to cut the program back to 0248's roles: *"Cut it back"*.
+**Status: accepted; steps 1 and 2 built.** The owner, asked whether to cut the program back to 0248's roles: *"Cut it back"*.
 
 ## Why
 
@@ -25,10 +25,10 @@ checkout had no libgit2: in development the host ran on the program, so what dev
    release), and Settings says so under **Use the git program too**. CI's job with the program alone becomes a third
    libgit2 job, devices fetching by git's protocol (`KURAA_PEER_PACKS=0`, kept for `git fetch <device>`); the Browsers
    workflow builds es-git where no pin is the checkout's, as Check and Tauri do.
-2. **The program cut back.** `ProgramRepository` keeps what libgit2's repository asks of it, 0248's roles: fetching and
+2. **The program cut back.** The host keeps what libgit2's repository asks of the program, 0248's roles: fetching and
    pushing with the person's credential helpers and SSH settings, serving `/git` (upload-pack and http-backend), tidying
-   (gc), and commits git's own settings sign (`commit.gpgSign`, GPG). The rest goes, with `forMerging`'s second
-   repository; tests that took the program as a whole repository take libgit2's.
+   (gc), and commits git's own settings sign (`commit.gpgSign`, GPG). The program as a whole repository is the measure
+   the tests check libgit2 against, so it moves to them rather than going.
 3. **Commits through libgit2's own calls** where the program no longer writes them: a signature added and read by
    es-git (`commitSigned`, `extractSignature`) in place of splicing the `gpgsig` header by hand, as far as ids stay
    git's. `pnpm merge-history` shows they do.
@@ -53,3 +53,35 @@ offered upstream, so the fork shrinks rather than grows: the owner's to decide.
 - **CI** (check.yml): the check job lints and typechecks; the libgit2 jobs are three (beside the program, by packs; the
   same, by git's protocol; alone). browsers.yml builds es-git where the pin is not the checkout's.
 - **README**: git is needed for the tests, and optional for the host; `pnpm install` puts libgit2 in place.
+
+## Step 2: built
+
+- **`GitProgram`** (gitProgram.ts, 150 lines): `fetch`, `push`, `serveFetch`, `serveHttp`, `tidy`, `setting` and
+  `writeCommit` (git's own, for GPG), with `setAuthor` to commit as libgit2's repository does; and the upload-pack
+  arguments and fsck settings they use. libgit2's repository, in place and on its threads, has one beside it or none.
+- **The choice of git** (repositoryAt.ts: `repositoryAt`, `gitInUse`, `gitWarning`, `useGitProgram`), apart from it.
+- **The repository for merging has no program beside it**: a merge's commit is never git's to sign (`gitSigns: false`),
+  and it asked the program nothing else; the program's own repository for merging goes.
+- **`ProgramRepository`, whole, is the tests'** (packages/host/test/programRepository.ts): the measure
+  repository-libgit.test.ts checks libgit2 against, packs.test.ts's other side, and host.test.ts's program taking a
+  sign-in; its fetching, pushing, serving and tidying are `GitProgram`'s. Tests that took it as a repository for the
+  host's logic (identities, peers, merging, the gate, records, outputs, links made from) take `repositoryAt`, the host's.
+  `pnpm merge-history` makes its merges through libgit2 too, as the host does.
+- **`gitProblem` goes**: it said a git older than 2.38 could not merge, which has not been so since 0222 (Kuraa merges
+  itself) and says nothing of the host's git since step 1.
+- The host's sources are about 760 lines shorter. `Git.forMerging` stays in git.ts, used by the tests' measure alone.
+
+### What moving the tests onto libgit2 found
+
+Tests that took the program as a repository had never asked libgit2 what they asked, though libgit2 had been the
+host's git since 0283. Two things differed:
+
+- **A config closed for its secret was opened again.** 0136 keeps the repository's config, which holds the workspace's
+  secret, for this computer's user alone (`closeConfig`), on the word that git keeps a config's mode as it writes it
+  again. libgit2 does not: it writes the file anew with the default mode, so the next setting written made the secret
+  readable by every user of the computer. libgit2's repository now puts the mode back after each change to its
+  settings, its remotes and `core.autocrlf`/`core.eol` (`keepingConfigMode`), as git does; there is still a moment,
+  between libgit2's rename and the mode put back, when it is open.
+- **A repository with sha256 ids** cannot be read by libgit2 as Kuraa carries it (libgit2's sha256 is an experimental
+  build that git2-rs does not offer), so such a repository cannot be a workspace: a known limit (README). The merge's
+  rules with 64-digit ids stay tested through git itself (the tests' measure).

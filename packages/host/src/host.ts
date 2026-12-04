@@ -11,7 +11,7 @@ import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, 
 import { HostFeatures } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
-import { repositoryAt } from './repositoryProgram.js';
+import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
 import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';

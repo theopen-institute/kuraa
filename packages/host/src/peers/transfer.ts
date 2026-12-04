@@ -84,7 +84,7 @@ export class GitTransfer {
     void protocol;
     this.uploads.set(link.key, running + 1);
     // A pack of Kuraa's own (packs.ts): the refs it may not fetch hidden as git hides them, nothing they alone reach
-    // sent. Else git's: protocol v0, the refs hidden, fetching by id refused (repositoryProgram.ts, uploadPackArgs).
+    // sent. Else git's: protocol v0, the refs hidden, fetching by id refused (gitProgram.ts, uploadPackArgs).
     const serving = service === PACK_SERVICE
       ? servePack(this.ctx.git(), stream, { hidden: this.ctx.hiddenRefs(link.key) })
       : this.ctx.git().serveFetch(stream, { hidden: this.ctx.hiddenRefs(link.key) });
@@ -201,7 +201,7 @@ export class GitTransfer {
     this.lowOnSpace = false;
     const timing = progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 };
     const link = await this.packLink(remote);
-    // Every object checked as git checks what it is handed where asked (0136): by git (repositoryProgram.ts,
+    // Every object checked as git checks what it is handed where asked (0136): by git (gitProgram.ts,
     // CHECK_OBJECTS), or by Kuraa where it takes the pack itself (objectCheck.ts).
     const r = link
       ? await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { refspecs, maxBytes: Math.max(0, Math.min(this.maxFetchBytes, free - MIN_FREE_BYTES)), ...timing })

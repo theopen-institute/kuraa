@@ -43,7 +43,7 @@ import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryProgram.js';
+import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
 import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';

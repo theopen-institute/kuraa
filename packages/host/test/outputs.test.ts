@@ -14,7 +14,7 @@ import { commitSigner } from '../src/signing.js';
 import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '@kuraa/code';
 import type { Json } from '@kuraa/feature-kit/host';
 import { DATA, DeviceData, dataRefspec, fetchedFrom, type DeviceDataDeps, type LiveFrame } from '../src/peers/deviceData.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
@@ -69,7 +69,7 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
   for (const d of devices) {
     d.members = devices.filter((o) => o !== d).map((o) => ({ key: o.key, name: o === devices[0] ? 'ada-laptop' : `device-${o.key.slice(0, 4)}` }));
     d.data = new DeviceData({
-      git: ProgramRepository.at(d.dir),
+      git: repositoryAt(d.dir),
       myKey: d.key,
       signing: async () => d.signing,
       members: async () => d.members,
@@ -141,7 +141,7 @@ describe('shared run outputs', () => {
     expect(git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).toBe(oid);
     // No parent, signed by this device's key, and not a branch.
     expect(git(a.dir, 'rev-list', '--count', oid!)).toBe('1');
-    expect(await commitSigner(ProgramRepository.at(a.dir), oid!)).toBe(a.signing.publicKey.toString('hex'));
+    expect(await commitSigner(repositoryAt(a.dir), oid!)).toBe(a.signing.publicKey.toString('hex'));
     expect(git(a.dir, 'branch', '-a', '--format=%(refname)')).toBe('refs/heads/main');
     // Two runs, one plot, as its bytes.
     const sha = createHash('sha256').update(Buffer.from(PLOT, 'base64')).digest('hex');

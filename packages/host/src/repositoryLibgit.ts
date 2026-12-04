@@ -1,5 +1,5 @@
 // The repository through libgit2 in the host's own process (0221, step 3): es-git's Node-API module with
-// Kuraa's additions (@kuraa/git-native). The host's git where it loads (0283; KURAA_GIT, repositoryProgram.ts).
+// Kuraa's additions (@kuraa/git-native). The host's git (0283, 0346; KURAA_GIT: repositoryAt.ts), the git program beside it (gitProgram.ts).
 //
 // What it answers itself: objects (read, listed, written: blobs, trees and commits made by Kuraa, through the
 // object database), refs (set where they are what is expected, several at once in one transaction), history
@@ -19,7 +19,7 @@
 // where not: serving other devices by git's protocol (`/git`, upload-pack: servers' own, 0248).
 import { type Zippable, zipSync } from 'fflate';
 import { existsSync, lstatSync, statSync } from 'node:fs';
-import { realpath } from 'node:fs/promises';
+import { chmod, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Duplex } from 'node:stream';
@@ -29,7 +29,7 @@ import {
   type Change, type Commit, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
-import type { ProgramRepository } from './repositoryProgram.js';
+import type { GitProgram } from './gitProgram.js';
 import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, nestedRepos } from './worktree-paths.js';
@@ -137,7 +137,7 @@ export class LibgitRepository implements Repository {
     readonly dir: string,
     private readonly env: Record<string, string> = {},
     /** The git program, where this computer has it: what libgit2 is not asked here is asked of it. */
-    readonly program: ProgramRepository | null = null,
+    readonly program: GitProgram | null = null,
   ) {
     const named = (role: string) => (env[`GIT_${role}_NAME`] && env[`GIT_${role}_EMAIL`] ? { name: env[`GIT_${role}_NAME`]!, email: env[`GIT_${role}_EMAIL`]! } : null);
     this.who = { AUTHOR: named('AUTHOR'), COMMITTER: named('COMMITTER') };
@@ -150,7 +150,7 @@ export class LibgitRepository implements Repository {
   }
 
   /** The git program, for what is not asked of libgit2 here. */
-  private other(what: string): Repository {
+  private other(what: string): GitProgram {
     if (!this.program) throw new NotHere(what);
     return this.program;
   }
@@ -207,12 +207,11 @@ export class LibgitRepository implements Repository {
   }
 
   async forMerging(tmpDir: string): Promise<Repository> {
-    // Objects, refs and history do not depend on settings or attributes; what goes to the git program goes to
-    // its repository for merging.
-    const program = this.program ? ((await this.program.forMerging(tmpDir)) as ProgramRepository) : null;
+    // Objects, refs and history do not depend on settings or attributes; a merge asks nothing of the git program (its
+    // commit is never git's to sign: gitSigns false), so the repository for merging has none beside it.
     let repo = this.merging.get(tmpDir);
     if (!repo) {
-      repo = new LibgitRepository(this.lg, this.dir, this.env, program);
+      repo = new LibgitRepository(this.lg, this.dir, this.env, null);
       repo.opened = this.opened;
       repo.asStored = this.asStored;
       repo.who = { ...this.who };
@@ -297,21 +296,42 @@ export class LibgitRepository implements Repository {
   }
 
   /**
+   * A change that writes the repository's own settings, its config keeping its mode, as git keeps it: libgit2 writes the
+   * file anew (a lock file renamed over it) with the default mode, which would open again to every user of the computer
+   * a config closed to them for the workspace's secret it holds (0136, peers/config.ts closeConfig). Not on Windows,
+   * which has no modes.
+   */
+  private async keepingConfigMode<T>(change: () => T | Promise<T>): Promise<T> {
+    if (process.platform === 'win32') return change();
+    const file = join(await this.gitDir(), 'config');
+    const modeOf = () => stat(file).then((s) => s.mode & 0o777, () => null);
+    const before = await modeOf();
+    try {
+      return await change();
+    } finally {
+      const after = before === null ? null : await modeOf();
+      if (before !== null && after !== null && after !== before) await chmod(file, before).catch(() => undefined);
+    }
+  }
+
+  /**
    * A change to the repository's settings. One that finds them locked (another process writing them at that
    * moment) tried again a little later, for up to two seconds, as the program's (git.ts, run). After a change to
    * git's own (`core.…`) the repository is opened again: libgit2 keeps what those said as it first read them.
    */
   private async changeSettings(key: string, change: (config: EsConfig) => void): Promise<void> {
     const until = Date.now() + SETTINGS_LOCK_WAIT_MS;
-    for (;;) {
-      try {
-        change((await this.repo()).config());
-        break;
-      } catch (e) {
-        if (Date.now() >= until || !/\block|\.lock\b/i.test((e as Error).message)) throw e;
-        await new Promise((res) => setTimeout(res, 25 + Math.random() * 50));
+    await this.keepingConfigMode(async () => {
+      for (;;) {
+        try {
+          change((await this.repo()).config());
+          break;
+        } catch (e) {
+          if (Date.now() >= until || !/\block|\.lock\b/i.test((e as Error).message)) throw e;
+          await new Promise((res) => setTimeout(res, 25 + Math.random() * 50));
+        }
       }
-    }
+    });
     if (/^core\./i.test(key)) {
       this.opened = null;
       this.asStored = false;
@@ -323,14 +343,18 @@ export class LibgitRepository implements Repository {
   }
 
   async addRemote(name: string, url: string): Promise<void> {
-    (await this.repo()).createRemote(name, url);
+    const repo = await this.repo();
+    await this.keepingConfigMode(() => repo.createRemote(name, url));
   }
 
   async removeRemote(name: string): Promise<void> {
     // With its remote-tracking refs and its settings, as `git remote remove`; nothing said where there is none.
-    try {
-      (await this.repo()).deleteRemote(name);
-    } catch { /* none */ }
+    const repo = await this.repo();
+    await this.keepingConfigMode(() => {
+      try {
+        repo.deleteRemote(name);
+      } catch { /* none */ }
+    });
   }
 
   // —— Refs ——
@@ -1051,15 +1075,15 @@ export class LibgitRepository implements Repository {
     const config = repo.config();
     const crlf = config.findString('core.autocrlf');
     const eol = config.findString('core.eol');
-    let changed = false;
-    if (crlf !== null && crlf.toLowerCase() !== 'false') {
-      config.setString('core.autocrlf', 'false');
-      changed = true;
-    }
+    const setCrlf = crlf !== null && crlf.toLowerCase() !== 'false';
     // Not said: the platform's own, which is crlf on Windows.
-    if (eol === null ? process.platform === 'win32' : eol.toLowerCase() !== 'lf') {
-      config.setString('core.eol', 'lf');
-      changed = true;
+    const setEol = eol === null ? process.platform === 'win32' : eol.toLowerCase() !== 'lf';
+    const changed = setCrlf || setEol;
+    if (changed) {
+      await this.keepingConfigMode(() => {
+        if (setCrlf) config.setString('core.autocrlf', 'false');
+        if (setEol) config.setString('core.eol', 'lf');
+      });
     }
     this.asStored = true;
     if (!changed) return repo;

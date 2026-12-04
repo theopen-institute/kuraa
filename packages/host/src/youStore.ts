@@ -13,7 +13,7 @@ import { createTextType } from '@kuraa/text-type';
 import type { DocumentType, FormatType } from '@kuraa/kernel';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
-import { repositoryAt } from './repositoryProgram.js';
+import { repositoryAt } from './repositoryAt.js';
 import type { HostTimings } from './host.js';
 import { startHost, type RunningHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';

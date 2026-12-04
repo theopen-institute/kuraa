@@ -8,7 +8,7 @@
 import { Worker } from 'node:worker_threads';
 import type { Duplex } from 'node:stream';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
-import type { ProgramRepository } from './repositoryProgram.js';
+import type { GitProgram } from './gitProgram.js';
 import { LibgitRepository } from './repositoryLibgit.js';
 
 // —— What goes between the two sides ——
@@ -221,13 +221,13 @@ export class ThreadedRepository {
     readonly dir: string,
     readonly handle: number,
     /** The git program beside libgit2, where this computer has it: what streams (serving git to git) goes to it here. */
-    readonly program: ProgramRepository | null,
+    readonly program: GitProgram | null,
     /** Opened by the host (so the second thread can open it too), not made by a worker. */
     private readonly own: { env: Record<string, string> } | null,
   ) {}
 
   /** A repository at `dir`, on libgit2's threads. */
-  static at(dir: string, env: Record<string, string>, program: ProgramRepository | null): Repository {
+  static at(dir: string, env: Record<string, string>, program: GitProgram | null): Repository {
     const h = nextHandle++;
     threads.every.open({ t: 'open', h, dir, env, program: program !== null });
     const repo = new ThreadedRepository(dir, h, program, { env }).proxy();
@@ -237,7 +237,7 @@ export class ThreadedRepository {
   }
 
   /** As the worker made it (a quarantine's repository, one for merging). */
-  private static made(o: Opened, program: ProgramRepository | null): Repository {
+  private static made(o: Opened, program: GitProgram | null): Repository {
     return new ThreadedRepository(o.dir, o.__repo, o.program ? program : null, null).proxy();
   }
 

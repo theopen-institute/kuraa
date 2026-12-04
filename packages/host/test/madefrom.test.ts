@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkMadeFrom, madeFrom, missingFrom, putTogether, zipOf } from '../src/madefrom.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const SPACE = 'a'.repeat(32);
@@ -44,7 +44,7 @@ describe('what outputs were made from', () => {
     writeFileSync(join(dir, 'data', 'survey.csv'), '1,2\n');
     // Plain git kept off the space's file, as spaces.ts does.
     writeFileSync(join(dir, '.git', 'info', 'exclude'), '/data/survey.csv\n');
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const spaces = [{ id: SPACE, ref: REF, files: ['data/survey.csv'] }];
     const clean = await madeFrom(g, dir, spaces);
     expect(clean).toEqual({ commit: git(dir, 'rev-parse', 'HEAD'), spaces: [{ id: SPACE, commit: git(dir, 'rev-parse', REF) }], uncommitted: [] });
@@ -61,7 +61,7 @@ describe('what outputs were made from', () => {
 
   it('puts the files together again as they were, the workspace’s winning a path both have, as a zip', async () => {
     workspace();
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const made = { commit: git(dir, 'rev-parse', 'HEAD'), spaces: [{ id: SPACE, commit: git(dir, 'rev-parse', REF) }], uncommitted: [] };
     // Changed since: what is put together is what was.
     writeFileSync(join(dir, 'paper.md'), '# Paper, later\n');

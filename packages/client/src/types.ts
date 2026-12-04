@@ -54,8 +54,13 @@ export interface WorkspaceLink {
   reachable: boolean;
   /** Other devices, if it syncs with any: how many there are, how many are connected now, and how many are servers' (0099). */
   devices: { online: number; total: number; servers?: number } | null;
-  /** Its online copies, if it has any: the saves they lack, whether one is syncing, and whether the last sync failed. */
-  online: { pending: number; busy: boolean; failed: boolean } | null;
+  /**
+   * Its online copies, if it has any: the saves they lack, whether one is syncing, and the sync (its component's id)
+   * one of whose last syncs failed, if one did (why: `trouble`).
+   */
+  online: { pending: number; busy: boolean; failed: string | null } | null;
+  /** What keeps it from syncing as it should (0377), a line each: none where nothing does. */
+  trouble: string[];
 }
 
 export interface EditorStatus {

@@ -374,18 +374,18 @@ platform contract 1.0).
   files by setting a hidden input's (`import`, `themes`, `languages`) now press the button and answer the picker
   (`tests/e2e/choose.ts`), as `image-files` already did.
 
-**Step 4, third part: the system's pop-up menus** (the platform contract 1.4, the feature contract 4.8).
+**Step 4, third part: the system's pop-up menus** (the platform contract 1.4, the feature contract 4.9).
 
 - **The contract**: `popupMenus` 1: `show({ at, items })`, the menu at a point of the page's (its pixels), each item
   `{ id, label, disabled?, checked? }`, `null` a line; the id of the item chosen, or `null` where it was closed with
   none. Given only where the device can say a menu was closed with none chosen.
-- **The feature contract 4.8** (main had taken 4.7 meanwhile, 0375): a client half's `popupMenus.draw(menu, ctx)`,
+- **The feature contract 4.9** (main had taken 4.7 and 4.8 meanwhile, 0375, 0377): a client half's `popupMenus.draw(menu, ctx)`,
   which draws a menu of the page's another way and says what was chosen, or answers `null` (not drawn: the page draws
   it). The core asks the features in use in order and takes the first that draws it (`drawMenu`); one that throws is
   said and passed over.
 - **The page's menus** (`ContextMenu.vue`: a file's and ＋'s, the sidebar's views, the core's own menu) go to the
   drawer where one draws them, each item by its place, a group's line before it; what was chosen is done as the page's
-  own menu does it (focus given back first). Not a menu with icons on its rows (the workspace menu's sync), which only
+  own menu does it (focus given back first). Not a menu with icons on its rows (none since 0377 took the workspace menu's sync away), which only
   the page draws; the page's own where the drawer fails.
 - **System pop-up menus** (`@kuraa/popup-menus`, **off by default**, as decided) `needs` `platform.popupMenus` and draws
   every menu with the system's: nothing else of its own.
@@ -399,18 +399,18 @@ platform contract 1.0).
   themselves were not tried by hand: switching the component on in Settings › Components and right-clicking a file
   in the desktop app tries them.
 
-**Step 4, fourth part: haptics** (the platform contract 1.5, the feature contract 4.9).
+**Step 4, fourth part: haptics** (the platform contract 1.5, the feature contract 4.10).
 
 - **The contract**: `haptics` 1: `impact(weight)` (`light`, `medium`, `heavy`), `selection()`, `notice(kind)`
   (`success`, `warning`, `error`); said and forgotten, a tap the device could not give none.
-- **Moments, the feature contract 4.9**: `Moment` is `menu` (a menu opened), `dropped` (set down in its place by a
+- **Moments, the feature contract 4.10**: `Moment` is `menu` (a menu opened), `dropped` (set down in its place by a
   drag), `done` (something asked for, done) or `refused` (refused or failed). Anyone says one (`ctx.moment`); every
   feature in use with `onMoment` is told, one that throws said and passed over. What is felt is a component's, as
   decided: the core names moments, never taps.
 - **The core says its own**: `menu` when a long press opens a menu (`longPress.ts`; a right-click is felt already,
   as a click); `refused` for a warning or an error said just after the person did something (the page's transient
   activation, `navigator.userActivation`), so one said on its own (the connection lost) is not felt; `dropped` for a
-  row dropped in the file list, or files from the computer (the Files component, now 4.9). `done` is for components
+  row dropped in the file list, or files from the computer (the Files component, now 4.10). `done` is for components
   to say; none says it yet.
 - **Haptics** (`@kuraa/haptics`, **on by default**: it is felt only where the device can, and changes nothing else;
   the owner may turn it the other way) `needs` `platform.haptics`: a menu a firm tap (`medium`), a drop a light one,

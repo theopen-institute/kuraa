@@ -1,15 +1,15 @@
-// How the workspaces sync (App.vue's): the open one's devices and online copies, asked every few seconds, and Sync now;
-// the others', asked as their menu opens, each synced without switching to it (0101); and the workspaces' menu, which
-// says how each stands.
-import { onBeforeUnmount, ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import type { WorkspaceMenuItem } from '@kuraa/feature-kit/client';
-import { ApiError, type HostApi, type HubApi, type HubWorkspace } from './api.js';
+// How the workspaces sync (App.vue's), with nothing to press (0377): the open one's devices and online copies, asked
+// every few seconds, for the light beside its name; synced with its online copies as it opens, as the window comes
+// back to the front, and as the workspaces' menu opens, so another device's work left there comes in without waiting
+// for the next round; what keeps a workspace from syncing as it should, warned of on the light and in the menu, and
+// pressed, synced again and seen to in Settings. The others' are asked as the menu opens, for their warnings.
+import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
+import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import type { HostApi, HubApi, HubWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
-import { loadWorkspaceLink, syncLines } from './navigation.js';
-import type { SettingsSection } from './settingsSections.js';
-import { S } from './strings.js';
+import { loadWorkspaceLink } from './navigation.js';
 import type { Notice, WorkspaceLink } from './types.js';
-import { workspaceMenuItems, type WorkspaceSync } from './workspaceMenu.js';
+import { workspaceMenuItems } from './workspaceMenu.js';
 
 export interface WorkspaceSyncContext {
   hubApi: Readonly<Ref<HubApi>>;
@@ -27,21 +27,24 @@ export interface WorkspaceSyncContext {
   refreshTree: () => Promise<void>;
   switchWorkspace: (id: string) => Promise<void>;
   addWorkspace: () => void;
-  openSettings: (section?: SettingsSection) => void;
+  openSettings: (place: SettingsPlace) => void;
 }
+
+/** Synced with its online copies at most this often by the moments that ask for it (the window to the front, the menu). */
+const FETCH_AGAIN_MS = 30_000;
 
 export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   const { hubApi, api, hub, chosen, ready, coreMenu, notice } = ctx;
 
   /**
-   * How the open workspace syncs, apart from any document: its devices and its
-   * online copies, for the light beside its name and Sync now in its menu. Asked
-   * every few seconds (less often while the window is hidden).
+   * How the open workspace syncs, apart from any document: its devices, its
+   * online copies, and what keeps it from syncing as it should, for the light
+   * beside its name. Asked every few seconds (less often while the window is hidden).
    */
   const link = shallowRef<WorkspaceLink | null>(null);
+  /** When the open workspace was last synced with its online copies by fetchSoon, and which it was. */
+  let fetched: { api: HostApi; at: number } | null = null;
   let linkTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The workspace whose online copies were fetched from as it opened (0279): once each time it is opened. */
-  let fetchedOn: HostApi | null = null;
   async function loadLink() {
     clearTimeout(linkTimer);
     const asked = api.value;
@@ -49,24 +52,39 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     if (asked !== api.value) return;
     link.value = next;
     linkTimer = setTimeout(() => void loadLink(), document.hidden ? 30_000 : 5_000);
-    // Opened, it is synced with its online copies at once, not up to five minutes later (0279). Its devices need not:
-    // they bring their work as they save it.
-    if (fetchedOn !== asked && next.reachable) {
-      fetchedOn = asked;
-      if (next.online) void syncNow(true);
-    }
+    // Opened, it is synced with its online copies at once, not up to five minutes later (0279).
+    if (fetched?.api !== asked) fetchSoon();
   }
   watch([api, ready], () => {
     link.value = null;
     clearTimeout(linkTimer);
-    fetchedOn = null;
+    fetched = null;
     if (ready.value) void loadLink();
   }, { immediate: true });
   onBeforeUnmount(() => clearTimeout(linkTimer));
 
-  /** How a workspace syncs, for its row in the menu: null where it syncs with nothing (or that is not known yet). */
-  const syncOf = (l: WorkspaceLink | null | undefined, busy: boolean): WorkspaceSync | null =>
-    l && (l.devices || l.online) ? { pending: l.online?.pending ?? 0, busy: busy || !!l.online?.busy, failed: !!l.online?.failed, lines: syncLines(l) } : null;
+  /**
+   * The open workspace synced with its online copies now (0377), if it has any and was not a moment ago: as it opens,
+   * as the window comes back to the front, and as the workspaces' menu opens. Its devices need not: they bring their
+   * work as they save it.
+   */
+  function fetchSoon() {
+    const l = link.value;
+    if (!ready.value || !l?.reachable || !l.online) return;
+    if (fetched?.api === api.value && Date.now() - fetched.at < FETCH_AGAIN_MS) return;
+    fetched = { api: api.value, at: Date.now() };
+    void syncNow();
+  }
+  const toFront = () => {
+    if (!document.hidden) fetchSoon();
+  };
+  window.addEventListener('focus', toFront);
+  document.addEventListener('visibilitychange', toFront);
+  onBeforeUnmount(() => {
+    window.removeEventListener('focus', toFront);
+    document.removeEventListener('visibilitychange', toFront);
+  });
+
   /** The layout's own items in the workspaces' menu as last opened (0190: the sidebar's other views), below the workspaces. */
   let layoutMenuItems: WorkspaceMenuItem[] = [];
   const workspaceItems = (): MenuItem[] => {
@@ -77,18 +95,18 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   const hubItems = (): MenuItem[] => {
     if (!hub.value) return [];
     const current = ready.value ? chosen.value : null;
-    const syncs: Record<string, WorkspaceSync> = {};
+    const trouble: Record<string, string[]> = {};
     for (const w of hub.value) {
-      const sync = w.id === current ? syncOf(link.value, syncing.value) : syncOf(otherLinks.value.get(w.id), othersSyncing.value.has(w.id));
-      if (sync) syncs[w.id] = sync;
+      const l = w.id === current ? link.value : otherLinks.value.get(w.id);
+      if (l?.reachable && l.trouble.length) trouble[w.id] = l.trouble;
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, syncs },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, trouble },
       {
         switch: (id) => void ctx.switchWorkspace(id),
         add: () => ctx.addWorkspace(),
-        settings: () => ctx.openSettings(ready.value ? 'workspace' : 'you'),
-        sync: (id) => void (id === current ? syncNow() : syncOther(id)),
+        settings: () => ctx.openSettings({ section: ready.value ? 'workspace' : 'you' }),
+        trouble: (id) => (id === current ? showTrouble() : void ctx.switchWorkspace(id)),
       },
     );
   };
@@ -102,12 +120,12 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const box = at.getBoundingClientRect();
     coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
+    fetchSoon();
   }
 
-  // The other workspaces' syncing (0101): asked of each as the menu opens, so it
-  // says how each stands, and syncs any of them, without switching to it.
+  // The other workspaces (0101): each syncs by itself, open or not; asked of each as the menu opens, so it warns of
+  // what keeps one from syncing as it should.
   const otherLinks = shallowRef(new Map<string, WorkspaceLink>());
-  const othersSyncing = shallowRef(new Set<string>());
   function loadOtherLinks() {
     const current = ready.value ? chosen.value : null;
     for (const w of hub.value ?? []) {
@@ -118,50 +136,41 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       });
     }
   }
-  async function syncOther(id: string) {
-    if (othersSyncing.value.has(id)) return;
-    const name = hub.value?.find((w) => w.id === id)?.name ?? id;
-    othersSyncing.value = new Set(othersSyncing.value).add(id);
-    const other = hubApi.value.workspaceApi(id);
+
+  /**
+   * The open workspace synced now, with its devices and online copies: quiet, saying only where its merges kept
+   * conflicts; one that fails says so in its trouble (0377).
+   */
+  let syncing = false;
+  async function syncNow() {
+    if (syncing) return;
+    syncing = true;
+    const asked = api.value;
     try {
-      const r = await other.sync();
-      notice.value = { kind: r.ok ? 'info' : 'warn', text: S.workspaceSwitcher.syncedOther(name, r.message) };
-    } catch (e) {
-      const said = e instanceof ApiError && (e.body as { message?: string } | undefined)?.message;
-      notice.value = { kind: 'warn', text: S.workspaceSwitcher.syncedOther(name, said || (e as Error).message) };
+      const r = await asked.sync();
+      if (asked === api.value && r.conflicts) notice.value = { kind: 'warn', text: r.message };
+      if (r.brought) await ctx.refreshTree();
+    } catch {
+      // Refused, or not reached: what keeps it from syncing is in its trouble, asked next.
     } finally {
-      const next = new Set(othersSyncing.value);
-      next.delete(id);
-      othersSyncing.value = next;
-      otherLinks.value = new Map(otherLinks.value).set(id, await loadWorkspaceLink(other));
-      redrawWorkspaceMenu();
+      syncing = false;
+      if (asked === api.value) void loadLink();
     }
   }
 
   /**
-   * Sync now (the workspace's menu): with the other devices and the online copies, saying how it went. Quiet, as a
-   * workspace opens (0279): said only where its merges kept conflicts; a sync that failed shows on its icon.
+   * The light's warning pressed (0377): synced again at once, and Settings opened where the trouble is seen to: the
+   * online copy whose last sync failed, else the workspace's devices and servers.
    */
-  const syncing = ref(false);
-  async function syncNow(quiet = false) {
-    if (syncing.value) return;
-    syncing.value = true;
-    const asked = api.value;
-    try {
-      const r = await asked.sync();
-      if (asked === api.value && (!quiet || r.conflicts)) notice.value = { kind: r.ok && !quiet ? 'info' : 'warn', text: r.message };
-      if (!quiet || r.brought) await ctx.refreshTree();
-    } catch (e) {
-      // Refused (409): it says why, as a sync that did not go through.
-      const said = e instanceof ApiError && (e.body as { message?: string } | undefined)?.message;
-      if (asked === api.value && !quiet) notice.value = { kind: 'warn', text: said || (e as Error).message };
-    } finally {
-      syncing.value = false;
-      if (asked === api.value) void loadLink();
-    }
+  function showTrouble() {
+    const failed = link.value?.online?.failed;
+    fetched = { api: api.value, at: Date.now() };
+    void syncNow();
+    ctx.openSettings(failed ? { section: 'components', kind: 'syncs', id: failed } : { section: 'workspace' });
   }
-  // The workspaces' menu, if open, follows how the open one syncs.
-  watch([link, syncing], () => redrawWorkspaceMenu());
 
-  return { link, hubItems, openWorkspaceMenu };
+  // The workspaces' menu, if open, follows how the open one syncs.
+  watch(link, () => redrawWorkspaceMenu());
+
+  return { link, hubItems, openWorkspaceMenu, showTrouble };
 }

@@ -20,7 +20,7 @@ export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
 /**
  * A moment a person may want to feel (0369, step 4: haptics): a menu opened (`menu`), something set down in its place
- * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`). @since 4.9
+ * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`). @since 4.10
  */
 export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
 
@@ -55,12 +55,12 @@ export interface ClientFeature {
   /**
    * The page's menus drawn another way (0369, step 4: the System pop-up menus, by the system's own): the first feature
    * in use that has this draws each menu the core opens at a point (a right-click's, a file's), and says which item
-   * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.8
+   * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.9
    */
   popupMenus?: { draw(menu: PopupMenu, ctx: FeatureClientContext): Promise<string | null> | null };
   /**
    * Told of each moment a person may want to feel (0369, step 4: haptics), as the core and components say them
-   * (`ctx.moment`): what it does with it is its own (a tap, a sound). @since 4.9
+   * (`ctx.moment`): what it does with it is its own (a tap, a sound). @since 4.10
    */
   onMoment?(moment: Moment, ctx: FeatureClientContext): void;
   /**
@@ -234,8 +234,13 @@ export interface ConnectionInfo {
   label: string;
   /** All of it, in lines, for a tooltip: the connection and who else is here, then how the workspace syncs. */
   title: string;
-  /** How the workspace syncs beyond this computer, a line each. */
+  /** How the workspace syncs beyond this computer, a line each: then what keeps it from syncing as it should (`trouble`). */
   syncing: string[];
+  /**
+   * What keeps the workspace from syncing as it should (0377), a line each: none where nothing does. Where there is
+   * some, the layout warns of it, and pressed, the warning is `LayoutContext.syncTrouble()`. @since 4.8
+   */
+  trouble: string[];
   /** Who has the open document open, by name, you marked as you. */
   peers: string[];
 }
@@ -277,6 +282,11 @@ export interface LayoutContext extends FeatureClientContext {
   menu(at: HTMLElement, items: WorkspaceMenuItem[]): void;
   /** Settings, opened at the open workspace (with none open, at yours): for the layout's own button for it (0186). */
   settings(): void;
+  /**
+   * The sync's trouble (`connection().trouble`, 0377), pressed: the workspace synced again at once, and Settings opened
+   * where the trouble is seen to (its devices, or its online copy). @since 4.8
+   */
+  syncTrouble(): void;
   /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
   newMenu(at: HTMLElement): void;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
@@ -586,7 +596,7 @@ export interface FeatureClientContext {
   /**
    * Say a moment a person may want to feel (0369, step 4): something of its own put in place by a drag, done, refused.
    * Every feature in use with `onMoment` is told (the Haptics component taps). The core says its own (a menu opening, a
-   * warning, a row dropped in the file list). @since 4.9
+   * warning, a row dropped in the file list). @since 4.10
    */
   moment(moment: Moment): void;
   /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */

@@ -69,11 +69,12 @@ export const FEATURE_API_VERSION = 4;
  * `platform.<name>` in `uses` (the platform contract, @kuraa/feature-kit/platform, its own version); `systemSpeech()` is
  * `platform('speech')`, deprecated. 4.5: why a file is not synced (0373), `NavigationFile.notSynced`. 4.6:
  * `FeatureClientContext.onCommandListChange` (0369, step 4: the System menu bar kept in step with what can be done).
- * 4.7: the line under a document's title (0375), `ClientFeature.underTitle` (`UnderTitle`, `UnderTitleContext`). 4.8:
- * the page's menus drawn by a component (0369, step 4: the System pop-up menus), `ClientFeature.popupMenus`. 4.9:
- * moments a person may feel (0369, step 4: haptics), `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`).
+ * 4.7: the line under a document's title (0375), `ClientFeature.underTitle` (`UnderTitle`, `UnderTitleContext`).
+ * 4.8: what keeps a workspace from syncing (0377), `ConnectionInfo.trouble`, and `LayoutContext.syncTrouble`. 4.9: the page's menus drawn by a
+ * component (0369, step 4: the System pop-up menus), `ClientFeature.popupMenus`. 4.10: moments a person may feel (0369,
+ * step 4: haptics), `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`).
  */
-export const FEATURE_API_MINOR = 9;
+export const FEATURE_API_MINOR = 10;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

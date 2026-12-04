@@ -3,9 +3,10 @@
 // three words that device shows (0171) or the identity copied there (0038), in place of being asked a name and made a
 // new identity, then replaced in Settings › You. The name is the identity's (0292), and the email and colour come
 // with your settings (0205), taken from the other device as the identity arrives; this device's name is still asked
-// (0332), suggested from the name.
+// (0332), suggested from the name. Your workspaces on your other devices are offered too (0376, 0387), each copied
+// here only if ticked.
 import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
-import type { HubApi } from './hubApi.js';
+import type { HubApi, YourWorkspace } from './hubApi.js';
 import type { PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
 import { suggestDeviceName } from './deviceName.js';
@@ -13,7 +14,8 @@ import { S } from './strings.js';
 import { vFocus } from './vue.js';
 
 const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings; askDevice: boolean }>();
-const emit = defineEmits<{ save: [settings: Settings, deviceName?: string]; back: [] }>();
+/** `workspaces`: those of yours ticked, to copy here once the welcome is done (0387). */
+const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; back: [] }>();
 
 const id = useId();
 const line = ref('');
@@ -23,6 +25,9 @@ const error = ref<string | null>(null);
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
 const bringing = ref(false);
+/** Your workspaces your other devices hold (0376), as your settings brought them; those ticked, by id. */
+const yours = shallowRef<YourWorkspace[]>([]);
+const ticked = ref<string[]>([]);
 
 /** This device's name as typed; null while it is the suggestion. */
 const typedDevice = ref<string | null>(null);
@@ -70,6 +75,8 @@ async function bringSettings() {
       const s = await props.hub.you().catch(() => null);
       if (s?.name) {
         signedIn.value = { name: signedIn.value!.name, email: s.email, color: s.color };
+        // Your workspaces are listed in the same store (0376): here now with your settings.
+        yours.value = (await props.hub.yours().catch(() => null)) ?? [];
         return;
       }
       await new Promise((r) => setTimeout(r, 500));
@@ -82,8 +89,8 @@ async function bringSettings() {
 function start() {
   const me = signedIn.value!;
   const settings: Settings = { ...props.initial, name: me.name, email: me.email ?? props.initial.email, color: me.color ?? props.initial.color };
-  if (props.askDevice) emit('save', settings, deviceName.value.trim() || suggestDeviceName(me.name));
-  else emit('save', settings);
+  const copy = yours.value.filter((w) => ticked.value.includes(w.id));
+  emit('save', settings, props.askDevice ? deviceName.value.trim() || suggestDeviceName(me.name) : undefined, copy);
 }
 </script>
 
@@ -120,6 +127,15 @@ function start() {
         <input :id="`${id}-device`" v-model="deviceName" v-focus="true" name="deviceName" autocomplete="off" maxlength="60" data-testid="device-name">
         <p class="menu-facts">{{ S.device.about }}</p>
       </div>
+      <!-- Your workspaces on your other devices (0376): each copied here only if ticked (0387). -->
+      <fieldset v-if="yours.length" class="pref-group welcome-yours" data-testid="welcome-yours">
+        <legend>{{ S.settings.yoursLegend }}</legend>
+        <p class="menu-facts">{{ S.settings.yoursAbout }}</p>
+        <label v-for="w in yours" :key="w.id" class="check">
+          <input v-model="ticked" type="checkbox" :value="w.id" :data-testid="`welcome-yours:${w.id}`">
+          <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on) }}</span></span>
+        </label>
+      </fieldset>
       <div class="modal-actions">
         <button type="submit" class="primary" data-testid="welcome-start">{{ S.settings.start }}</button>
       </div>

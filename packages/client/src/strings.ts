@@ -328,6 +328,10 @@ export const S = {
     signedInAs: (name: string) => `Signed in as ${name}`,
     bringing: 'Bringing your settings from your other device…',
     broughtAbout: 'Your name, email and colour are the ones from your other devices, and change there too when you change them here.',
+    /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
+    yoursLegend: 'Your workspaces',
+    yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
+    yoursOn: (on: string[]) => `on ${list(on)}`,
   },
 
   help: {

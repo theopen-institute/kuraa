@@ -40,7 +40,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { z } from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { vouchText } from '@kuraa/kernel';
+import { signedList, signedText, vouchText } from '@kuraa/kernel';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 
@@ -95,21 +95,21 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const event = r.event !== undefined ? ['event', eventHash(r.event)] : [];
   // A policy operation is signed in itself, and named by its hash (the subject), which covers it.
   const policy = r.signer !== undefined ? ['signer', r.signer] : [];
-  const heads = r.heads !== undefined ? ['heads', r.heads.join(',')] : [];
-  const policyHeads = r.policyHeads !== undefined ? ['policyHeads', r.policyHeads.join(',')] : [];
+  const heads = r.heads !== undefined ? ['heads', signedList(r.heads)] : [];
+  const policyHeads = r.policyHeads !== undefined ? ['policyHeads', signedList(r.policyHeads)] : [];
   const held = r.held ? ['held'] : [];
-  return Buffer.from(['kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held].join('\0'));
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held));
 }
 
 /** What a signing key signs to say a device signs with it. */
-export const signsMessage = (device: string) => Buffer.from(`kuraa-signs\0${device}`);
+export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-signs', device));
 /** What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every workspace). */
 // Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off.
 export const vouchMessage = (key: string, person: string, name: string, held = false) => Buffer.from(vouchText(key, person, name, held));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
-export const heldMessage = (key: string) => Buffer.from(`kuraa-held\0${key}`);
+export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
 /** What a person's identity signs to say a signing key is no longer theirs. */
-export const revokeKeyMessage = (key: string) => Buffer.from(`kuraa-revoke-key\0${key}`);
+export const revokeKeyMessage = (key: string) => Buffer.from(signedText('kuraa-revoke-key', key));
 
 export const sign = (message: Buffer, key: { secretKey: Buffer }) => crypto.sign(message, key.secretKey).toString('hex');
 
@@ -153,10 +153,15 @@ export const FUTURE_MS = 10 * 60_000;
 
 const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 const policyHeads = z.array(hexKey).max(1000);
+/**
+ * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
+ * workspace (refused later unless it is this one). Never one holding the text's separator.
+ */
+const freeField = z.string().refine((s) => !s.includes('\0'));
 /** What every record carries; and fields only some kinds do (below), refused on others. Attestations (`attest`) are no longer taken (0078). */
 const anyRecord = z.object({
-  v: z.literal(1), workspace: z.string(), subject: hexKey, by: hexKey, at: z.number(), sig: signature,
-  name: z.string().optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
+  v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
+  name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
   personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent,
 });
 
@@ -169,7 +174,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   anyRecord.extend({ kind: z.literal('signs'), proof: signature }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
-  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: hexKey, proof: signature, name: z.string(), keyProof: signature, held: z.literal(true).optional() }),
+  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: hexKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional() }),
   // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
   anyRecord.extend({ kind: z.literal('held'), keyProof: signature, policyHeads }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: hexKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional() }),

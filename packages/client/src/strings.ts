@@ -112,6 +112,9 @@ export const S = {
   commands: {
     documentGroup: 'The open document',
     newDocument: 'New document',
+    /** Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). */
+    undo: 'Undo',
+    redo: 'Redo',
     openBeside: 'Open a pane beside',
     closeBeside: 'Close the pane beside',
     closeTab: 'Close this tab',

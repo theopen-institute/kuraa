@@ -39,6 +39,8 @@ export interface AppCommandsContext {
   conflicts: () => number;
   openSettings: (section?: SettingsSection) => void;
   toggleHelp: () => void;
+  /** Undo (or redo) where the focus is: its text's, else the files' (0398). */
+  undo: (redo: boolean) => void;
   /** Every component's commands. */
   featureCommands: () => PaletteCommand[];
 }
@@ -78,6 +80,10 @@ export function useAppCommands(ctx: AppCommandsContext) {
     out.push(
       { id: 'core:settings', label: c.settings, keys: APP_KEYS.menu, group: S.help.app, run: () => ctx.openSettings() },
       { id: 'core:help', label: S.menu.help, keys: APP_KEYS.help, group: S.help.app, run: () => ctx.toggleHelp() },
+      // Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). Done once what closed for it
+      // (Go to file's list) has given the focus back to where it was.
+      { id: 'core:undo', label: c.undo, keys: APP_KEYS.undo, group: S.help.app, run: () => void setTimeout(() => ctx.undo(false)) },
+      { id: 'core:redo', label: c.redo, keys: APP_KEYS.redo, group: S.help.app, run: () => void setTimeout(() => ctx.undo(true)) },
     );
     return [...out, ...ctx.featureCommands()];
   }

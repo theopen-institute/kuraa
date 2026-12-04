@@ -4,7 +4,7 @@
 // for the session's undo and redo.
 import type { DocumentType } from '@kuraa/kernel';
 import type { EditorContext, EditorUi, FormatEditor } from '@kuraa/editor-kit';
-import type { Plugin } from 'prosemirror-state';
+import { Plugin } from 'prosemirror-state';
 import type { NodeViewConstructor } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { askConfirm, askText } from './ask.js';
@@ -31,5 +31,25 @@ export function nodeViewsFor(type: DocumentType, ctx: EditorContext, formatEdito
   return { ...buildNodeViews(type.editor?.nodeViews ?? {}, nodeCtx), ...(formatEditor?.nodeViews?.(ctx) ?? {}) };
 }
 
-/** Undo and redo, as the session does them (not ProseMirror's own history). */
-export const historyKeys = (history: History): Plugin => keymap({ 'Mod-z': history.undo, 'Mod-Shift-z': history.redo, 'Mod-y': history.redo });
+/**
+ * Undo and redo, as the session does them (not ProseMirror's own history): by their keys, and as the system asks for
+ * them (`beforeinput`'s historyUndo and historyRedo: Edit › Undo in the menu bar, 0398; a phone's shake or three-finger
+ * swipe), never left to the webview's own undo, which knows nothing of the session's and would change the page under it.
+ */
+export const historyKeys = (history: History): Plugin => {
+  const keys = keymap({ 'Mod-z': history.undo, 'Mod-Shift-z': history.redo, 'Mod-y': history.redo });
+  return new Plugin({
+    props: {
+      handleKeyDown: keys.props.handleKeyDown,
+      handleDOMEvents: {
+        beforeinput: (view, e) => {
+          const command = e.inputType === 'historyUndo' ? history.undo : e.inputType === 'historyRedo' ? history.redo : null;
+          if (!command) return false;
+          e.preventDefault();
+          command(view.state, view.dispatch, view);
+          return true;
+        },
+      },
+    },
+  });
+};

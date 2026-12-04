@@ -20,7 +20,7 @@ export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
 /**
  * A moment a person may want to feel (0369, step 4: haptics): a menu opened (`menu`), something set down in its place
- * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`). @since 4.10
+ * by a drag (`dropped`), something asked for done (`done`), something refused or failed (`refused`). @since 4.11
  */
 export type Moment = 'menu' | 'dropped' | 'done' | 'refused';
 
@@ -55,12 +55,12 @@ export interface ClientFeature {
   /**
    * The page's menus drawn another way (0369, step 4: the System pop-up menus, by the system's own): the first feature
    * in use that has this draws each menu the core opens at a point (a right-click's, a file's), and says which item
-   * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.9
+   * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.10
    */
   popupMenus?: { draw(menu: PopupMenu, ctx: FeatureClientContext): Promise<string | null> | null };
   /**
    * Told of each moment a person may want to feel (0369, step 4: haptics), as the core and components say them
-   * (`ctx.moment`): what it does with it is its own (a tap, a sound). @since 4.10
+   * (`ctx.moment`): what it does with it is its own (a tap, a sound). @since 4.11
    */
   onMoment?(moment: Moment, ctx: FeatureClientContext): void;
   /**
@@ -295,6 +295,11 @@ export interface LayoutContext extends FeatureClientContext {
   newDocument(): void;
   /** The keys for a new document (0156), as key bindings write them: 'Mod-n' in the desktop app (its File menu's), 'Mod-Alt-n' in a browser, which keeps ⌘N for a window. */
   newDocumentKeys(): string;
+  /**
+   * Where `newDocument` makes it (0378): where the person is, the folder shown or the open file's folder, as a path
+   * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so. @since 4.9
+   */
+  newDocumentIn(): string;
   /** The workspace's panels with an icon, to offer as buttons. */
   panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
   askPanel(feature: string, id: string): void;
@@ -596,7 +601,7 @@ export interface FeatureClientContext {
   /**
    * Say a moment a person may want to feel (0369, step 4): something of its own put in place by a drag, done, refused.
    * Every feature in use with `onMoment` is told (the Haptics component taps). The core says its own (a menu opening, a
-   * warning, a row dropped in the file list). @since 4.10
+   * warning, a row dropped in the file list). @since 4.11
    */
   moment(moment: Moment): void;
   /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */

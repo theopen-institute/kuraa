@@ -10,7 +10,7 @@
     "host": "./src/index.ts",
     "client": "./src/client.ts",
     "contracts": {
-      "feature": "4.10",
+      "feature": "4.11",
       "platform": "1.5"
     }
   },

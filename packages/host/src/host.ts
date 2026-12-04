@@ -205,6 +205,12 @@ export interface HostOptions {
    */
   manageOnline?: boolean;
   /**
+   * A seat's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a sync's
+   * alone: a seat keeps no other credential), and every fetch and push kept from this computer's own git set-up
+   * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.
+   */
+  seatBackups?: { credentials: string };
+  /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
    * watch for every folder in it, which runs out with many large workspaces.
@@ -521,8 +527,9 @@ export class Host {
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
-        // The person's token for an online copy's site, where the host keeps its person's credentials (0285).
-        git: syncGitOf(this.git, this.options.managePerson ? (url) => siteSignIn(this, sync.id, url) : undefined),
+        // The person's token for an online copy's site, where the host keeps its person's credentials (0285), or a
+        // seat keeps its person's tokens (0382).
+        git: syncGitOf(this.git, this.options.managePerson || this.options.seatBackups ? (url) => siteSignIn(this, sync.id, url) : undefined, !!this.options.seatBackups),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
         everyMs: this.timings.onlineSyncMs,

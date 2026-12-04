@@ -45,9 +45,14 @@ With no credential helper, libgit2 offers a remote that asks:
 - **over https**, nothing of its own: a user and password (a token) in the remote's address are used by libgit2
   itself.
 
-## Not yet: a phone's credentials (the owner's to decide)
+## Later: a phone's credentials (the owner's to decide)
 
 A phone has no SSH agent, no `~/.ssh` and no credential helper. Where a phone keeps a token or a key for an online
 copy, and how the person gives it one, is not decided. Credentials are settings of the person or the device,
 never workspace data, and syncing them is a problem of its own. Until then an online copy on a phone works where
 its address carries a token, or the remote asks for nothing (a folder, a public repository to fetch from).
+
+Left for later by the owner (2026-12-04): *"let's mark online copies as something to do later. I don't want to decide
+about it now."* The ways it could go, as put to them then: a phone pushes no online copy (a computer or server of
+yours does, 0221's step 9); a token given on the phone, kept as that device's setting; a token sealed for your own
+devices (0206, 0298), so each of yours has it; or a key the phone makes, its public half given to the git host.

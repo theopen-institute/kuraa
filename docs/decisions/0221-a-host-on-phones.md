@@ -318,6 +318,8 @@ itself).
 - **Going to the background** saves and commits, as quitting does on a computer; coming back connects
   again; a background refresh syncs now and then: [0327](0327-a-phone-syncs-in-the-background.md), which also measured the host on an
   iPhone.
+- **Later, the owner's to decide** (2026-12-04): how a phone pushes an online copy of its own, its credentials
+  ([0257](0257-libgit2-fetches-and-pushes.md)). Until then a phone pushes one only where its address carries a token.
 - **Not on a phone at first:** finding devices on the local network (Apple grants multicast only on
   request: asked for, then turned on). Asked for, with the device's name, in [0324](0324-what-apple-grants-on-request.md):
   in the app once granted.

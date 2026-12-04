@@ -11,7 +11,7 @@ import { S } from './strings.js';
 export const FLAGS: Partial<Record<keyof HubSettings, string>> = {
   bootstrap: '--bootstrap', relays: '--relay', runCode: '--engine', environment: '--env',
   allowInstalls: '--allow-installs', memory: '--memory', cpus: '--cpus', disk: '--disk', allowWrite: '--allow-write',
-  allowNetwork: '--allow-network', renderWhereCodeRuns: '--render-where-code-runs', rImages: '--r-image', dataDir: '--data-dir', workspaces: '--workspaces',
+  allowNetwork: '--allow-network', renderWhereCodeRuns: '--render-where-code-runs', runFor: '--run-for', rImages: '--r-image', dataDir: '--data-dir', workspaces: '--workspaces',
   saveSeconds: '--flush-ms', versionSeconds: '--commit-ms', gitProgram: 'KURAA_GIT',
 };
 
@@ -27,7 +27,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
   const busy = ref(false);
   const f = reactive({
     bootstrap: '', relays: '', runCode: true, environment: '', allowInstalls: true,
-    memory: '', cpus: '', disk: '', allowWrite: false, allowNetwork: false, renderWhereCodeRuns: false, rImages: '',
+    memory: '', cpus: '', disk: '', allowWrite: false, allowNetwork: false, renderWhereCodeRuns: false, runFor: 'nobody' as 'nobody' | 'own' | 'members', rImages: '',
     dataDir: null as string | null, workspaces: null as string | null, saveSeconds: '', versionSeconds: '', gitProgram: true,
   });
   /** The settings as loaded: changed since, they are applied as the window closes. */
@@ -38,7 +38,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     Object.assign(f, {
       bootstrap: p.bootstrap.join('\n'), relays: p.relays.join('\n'), runCode: p.runCode, environment: p.environment ?? '',
       allowInstalls: p.allowInstalls, memory: p.memory ?? '', cpus: p.cpus === null ? '' : String(p.cpus), disk: p.disk ?? '',
-      allowWrite: p.allowWrite, allowNetwork: p.allowNetwork, renderWhereCodeRuns: p.renderWhereCodeRuns, rImages: p.rImages.join('\n'), dataDir: p.dataDir, workspaces: p.workspaces,
+      allowWrite: p.allowWrite, allowNetwork: p.allowNetwork, renderWhereCodeRuns: p.renderWhereCodeRuns, runFor: p.runFor ?? 'nobody', rImages: p.rImages.join('\n'), dataDir: p.dataDir, workspaces: p.workspaces,
       saveSeconds: p.saveSeconds === null ? '' : String(p.saveSeconds), versionSeconds: p.versionSeconds === null ? '' : String(p.versionSeconds),
       gitProgram: p.gitProgram,
     });
@@ -73,6 +73,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
         allowNetwork: f.allowNetwork,
         allowInstalls: f.allowInstalls,
         renderWhereCodeRuns: f.renderWhereCodeRuns,
+        runFor: f.runFor,
         dataDir: f.dataDir,
         saveSeconds: empty(f.saveSeconds) as unknown as number | null,
         versionSeconds: empty(f.versionSeconds) as unknown as number | null,

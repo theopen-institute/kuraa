@@ -30,6 +30,7 @@ import {
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
 import type { RunComponents } from './components.js';
+import type { OfferedFor } from './peers/offers.js';
 import { writeAtomic } from './files.js';
 import { ToolStore, type ToolEnv, type ToolInfo, type ToolResult } from './tools.js';
 import { downloadInfo, startDownload, startRemove } from './render-downloads.js';
@@ -74,6 +75,11 @@ export interface RunOptions {
   maxRunMs?: number;
   /** A workspace may ask for longer runs than maxRunMs (`.kuraa/run.json`, `"longestRun"`, in minutes). */
   allowLongerRuns?: boolean;
+  /**
+   * Whom this host runs code for besides its own people (0368): nobody (the default), its person's other devices, or
+   * anyone in the workspace. Only sandboxed, whatever it says.
+   */
+  runFor?: OfferedFor;
   /** The most sessions at once, each a document's with an engine, and the most renders where code runs at once (default: DEFAULT_MAX_SESSIONS). */
   maxSessions?: number;
   /**
@@ -480,6 +486,12 @@ export class Runner {
   }
 
   /** The most sessions at once on this host (0136); as many renders where code runs (renders.ts). */
+  /** Whom this host runs code for besides its own people (0368). */
+  get runFor(): OfferedFor {
+    const f = this.o.options?.runFor;
+    return f === 'own' || f === 'members' ? f : 'nobody';
+  }
+
   /** The longest a run may take here, in ms; 0: none (0137). */
   get maxRunMs(): number {
     const ms = this.o.options?.maxRunMs ?? DEFAULT_MAX_RUN_MS;

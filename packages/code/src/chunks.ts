@@ -42,7 +42,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
       shown = null;
       return;
     }
-    const { last, pending, stale, unavailable, error } = st;
+    const { last, pending, stale, unavailable, runsOn, askedHere, error } = st;
     const advice = adviseChunk(st.chunk);
 
     // How a run waiting or under way stands: here, or on another device (0062), which this one cannot stop.
@@ -56,7 +56,8 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
       tick();
       if (pending.state === 'running') ticker = setInterval(tick, 1000);
     }
-    if (pending && status && !pending.device) {
+    // Stopped from here: a run here, or one this device asked another to run (0368).
+    if (pending && status && (!pending.device || askedHere)) {
       actions.replaceChildren(status, button(S.run.stop, S.run.stopTitle, () => chunk.interrupt(), 'stop'));
     } else if (unavailable) {
       // Where code runs is not there (Podman missing, say): Run is offered, but not to press, saying why as its tooltip.
@@ -68,7 +69,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
       actions.replaceChildren(
         ...(status ? [status] : []),
         ...(first?.chunks.length ? [button(first.label, first.title, () => chunk.runFirst(first.chunks), 'rebuild')] : []),
-        button(S.run.run, S.run.runTitle(keyLabel(CODE_RUN_KEYS.chunk), keyLabel(CODE_RUN_KEYS.line)), () => chunk.run(), 'run'),
+        button(S.run.run, (runsOn ? S.run.runOn(runsOn) + ' ' : '') + S.run.runTitle(keyLabel(CODE_RUN_KEYS.chunk), keyLabel(CODE_RUN_KEYS.line)), () => chunk.run(), 'run'),
       );
     }
 

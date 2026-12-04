@@ -74,6 +74,8 @@ export interface HubSettings {
   allowNetwork: boolean;
   allowInstalls: boolean;
   renderWhereCodeRuns: boolean;
+  /** Whom this computer runs code for besides you (0368). */
+  runFor?: 'nobody' | 'own' | 'members';
   dataDir: string | null;
   saveSeconds: number | null;
   versionSeconds: number | null;

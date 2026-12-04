@@ -126,6 +126,15 @@ defineExpose({ picking });
             <label class="pref-check"><input v-model="f.renderWhereCodeRuns" type="checkbox" :disabled="flagged('renderWhereCodeRuns')" data-testid="pref-render-where-code-runs"> <span>{{ S.preferences.renderWhereCodeRuns }}<HelpTip :text="S.preferences.renderWhereCodeRunsHint" :about="S.preferences.renderWhereCodeRuns" /></span>
               <span v-if="flagged('renderWhereCodeRuns')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderWhereCodeRuns!) }}</span>
             </label>
+            <div class="pref-run-for">
+              <label for="pref-run-for" class="pref-note">{{ S.preferences.runFor }}</label><HelpTip :text="S.preferences.runForHint" :about="S.preferences.runFor" />
+              <select id="pref-run-for" v-model="f.runFor" :disabled="flagged('runFor')" data-testid="pref-run-for">
+                <option value="nobody">{{ S.preferences.runForNobody }}</option>
+                <option value="own">{{ S.preferences.runForOwn }}</option>
+                <option value="members">{{ S.preferences.runForMembers }}</option>
+              </select>
+              <span v-if="flagged('runFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runFor!) }}</span>
+            </div>
             <details data-testid="pref-run-advanced">
               <summary>{{ S.preferences.advanced }}</summary>
               <div>

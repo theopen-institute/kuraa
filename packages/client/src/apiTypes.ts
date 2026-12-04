@@ -26,6 +26,11 @@ export interface RunInfo {
   environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
   /** Where code cannot run here: which other device of the workspace could (0368), in words. */
   elsewhere?: string;
+  /**
+   * The devices that would run code for this one (0368), the first to be asked first: what they run, and whether they
+   * are online. A chunk none here runs is sent to them.
+   */
+  runsFor?: { device: string; online: boolean; engines: { id: string; label: string; handles: string[] }[] }[];
 }
 /** Your settings as the hub keeps them (0205): each absent where never set. */
 export interface YouSettings {

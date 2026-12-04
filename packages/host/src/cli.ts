@@ -45,6 +45,7 @@
 //   --max-sessions N                   the most code sessions at once (default 8)
 //   --max-run MINUTES                  the longest a run of a chunk may take (default 60; 0: no longest, 0137)
 //   --allow-longer-runs                a workspace may ask for longer runs (.kuraa/run.json, "longestRun")
+//   --run-for nobody|own|members       whom this host runs code for besides its own people (0368; default nobody)
 
 import { parseArgs } from 'node:util';
 import { standardRunComponents } from '@kuraa/run-components';
@@ -102,6 +103,7 @@ const { values } = parseArgs({
     'allow-network': { type: 'boolean' },
     'allow-installs': { type: 'boolean' },
     'render-where-code-runs': { type: 'boolean' },
+    'run-for': { type: 'string' },
     'data-dir': { type: 'string' },
     memory: { type: 'string' },
     cpus: { type: 'string' },
@@ -167,6 +169,7 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   allowNetwork: values['allow-network'],
   allowInstalls: values['allow-installs'],
   renderWhereCodeRuns: values['render-where-code-runs'],
+  runFor: values['run-for'] === undefined ? undefined : ['nobody', 'own', 'members'].includes(values['run-for']) ? values['run-for'] : (console.error(`[kuraa] --run-for takes nobody, own or members, not "${values['run-for']}"`), process.exit(2)),
   dataDir: values['data-dir'] ? resolve(values['data-dir']) : undefined,
   saveSeconds: flushMs !== undefined ? flushMs / 1000 : undefined,
   versionSeconds: commitMs !== undefined ? commitMs / 1000 : undefined,

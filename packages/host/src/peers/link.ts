@@ -336,6 +336,15 @@ export type ControlMessage =
   | { type: 'present'; keys: string[] }
   /** How a server stands (0121), to the members it is connected to, now and then: the room left on its disk, when it last took in work. */
   | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string }
+  /**
+   * Asking a device that offers it to do some work for this one (0368, work.ts): a chunk run. Named, never code to run
+   * as such: the device doing it runs the code only where its own copy of the document holds it.
+   */
+  | { type: 'work'; id: string; run: unknown }
+  /** The answer (0368): taken (the run as it was queued there) or not, and why. */
+  | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
+  /** Stop what runs for a document that this device asked for (0368). */
+  | { type: 'work-stop'; path: string }
   | { type: 'bye'; reason: string }
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }

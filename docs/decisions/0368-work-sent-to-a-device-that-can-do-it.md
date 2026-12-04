@@ -9,7 +9,7 @@
 > [0263](0263-devices-sync-with-a-phone.md) and [0322](0322-a-chunks-run-controls-the-code-components.md). Beside
 > the first mobile thread's record (what the platform offers a device's own page, not yet merged).
 
-**Status: accepted; step 1 built.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
+**Status: accepted; steps 1–3 built.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
 this. It looks good."* So: work by name (C); servers, and a person's own computers for that person's other devices,
 each as its operator turns it on; renders without code on for one's own devices by default; offers said and shown
 first.
@@ -300,3 +300,53 @@ offers first.
   to say who could beside; step 3 gives it *Run on…*.
 - Tests: `offers.test.ts` (reading, remembering, this host's, the words) and `peers.test.ts` (said, withdrawn, said
   again, remembered once away).
+
+## Step 2, as built (0137's run items)
+
+- **A longest time for a run:** an hour unless the host says otherwise (`--max-run <minutes>`, 0 for none; a
+  server's the same). A workspace may ask for less in `.kuraa/run.json` (`longestRun`, in minutes), or for more only
+  where the host allows it (`--allow-longer-runs`). Past it, the run is interrupted. If that does not end it within
+  fifteen seconds, its session is stopped. The run fails saying *"Stopped after an hour, the longest a run may take
+  here."* Settings › Host shows the limit.
+- **R's packages kept for each workspace apart:** each workspace has its own library, build cache and download cache
+  (`workspaces/<ws>/{lib,cache,downloads}` in the R data folder; inside the container, `/rpkgs/…`). What one
+  workspace's installs build is never loaded by another. The shared cache is no longer read: packages are installed
+  again from the manifest. The old shared folders are left on disk, because other checkouts may still run the
+  older code.
+- **Hidden files in a session, the stop-gap:** as a session opens, the file at each hidden path is noted (device and
+  inode). If one is replaced on disk later (by a save, a checkout or a merge), the session no longer covers it. The
+  next run then starts a fresh session and says why (*"Started afresh for this run: …"*).
+- **Not done:** 0137's full fix for hidden files spelt differently (`PAY.CSV` for `pay.csv` on a case-insensitive
+  disk) gives each session a folder of its own made of links. It needs Podman to build and to test, and this computer
+  has none. It waits for a computer that does.
+
+## Step 3, as built (runs elsewhere)
+
+- **The work channel** (`peers/work.ts`) carries three control messages, on links let in: `work` asks for a run,
+  `worked` answers it, and `work-stop` stops a document's runs that were asked for. The asking device waits up to 45
+  seconds for an answer. Another device may have at most eight of its runs waiting on this one. An answer counts
+  only when the device that was asked gives it. A device that goes away has what was asked of it answered as not
+  done.
+- **What is asked is named:** a document, a language, the chunk's place and hash, and its code. The doer runs the code
+  only where its own copy of the document holds it (`chunkHolding`): the whole chunk, or a line or selection within
+  one. Before refusing, it waits up to twenty seconds for the asker's commit to reach it. The run is sandboxed only.
+  The asker must be a person's device whose person may read the document.
+- **Whom a device runs code for** is its operator's choice (`runFor`): nobody by default, its own person's other
+  devices, or every member. It is set in Settings › Host, or with `--run-for` on the host. A server runs code for its
+  members only where its operator turns it on: `--engine r [--env podman] [--run-for members|own] [--max-run 60]`.
+  The run offer carries that choice (`for`), and the devices that would run code for this one are found with
+  `Peers.runningFor`.
+- **Chosen:** among the online devices that would run the language for this one, in `Peers.offering`'s order, the
+  device that took the document's last run is asked first, because its session holds their state. Each is asked in
+  turn until one takes it. If none does, the answer says why, with who could once online.
+- **Results come back as any shared run does** (0062's live runs, 0319's device data). The run is the doer's, run by
+  the asker's person, and the asker shows it as that device's run. The page's run info lists the devices that would
+  run code for this one (`runsFor`), so a device that runs no code at all now shows run controls for their languages.
+  The chunk's Run says where its run will go (*"Runs on Mac mini, which runs code for this device."*). A run this
+  device asked for elsewhere is its own to stop (`CodeChunkRun.askedHere`, feature 4.3). The interrupt goes to every
+  device it asked about the document.
+- **Not yet:** a doer's run queue shared fairly between askers; the run's session on the doer is the document's one
+  session there, shared with anyone running it on that device.
+- Tests: `work.test.ts` (asked, refused for whom and why, bounded, answered only by the device asked, stopped),
+  `offers.test.ts` (`chunkHolding`), the client's `runs.test.ts` (controls, *Run on…*, stopping), and `peers.test.ts`
+  (Bo's device, which runs no code, runs a chunk on Ada's, which refuses code the document lacks).

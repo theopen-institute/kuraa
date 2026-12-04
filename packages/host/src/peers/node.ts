@@ -184,6 +184,8 @@ export interface NodeEvents {
   refs?(link: PeerLink): void;
   /** A message about rooms. */
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
+  /** Work asked of this device, its answer, or a stop (0368, work.ts). */
+  work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
   /** A component's device data as it happens on the device (deviceData.ts, 0319). */
   data?(link: PeerLink, shelf: string, frame: DataFrame): void;
   /** The answer of the device that let this one in, when joining; `fromServer`: a server's (0099), its copy to be checked. */
@@ -1063,6 +1065,10 @@ export class PeerNode {
       this.events.refs?.(link);
     }
     else if (m.type === 'room') this.events.room?.(link, m);
+    else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
+      // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
+      if (link.accepted && link.hello?.workspace === this.ws.id) this.events.work?.(link, m);
+    }
     else if (m.type === 'data') {
       if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);
     }

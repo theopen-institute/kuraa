@@ -46,6 +46,8 @@ export const S = {
     /** A run on another device of the workspace, waiting or under way there (0062). */
     queuedOn: (device: string) => `Queued on ${device}…`,
     runningOn: (device: string, secs: number) => `Running on ${device}… ${secs > 0 ? `${secs} s` : ''}`,
+    /** Where a chunk run from here goes, where this device does not run it (0368). */
+    runOn: (device: string) => `Runs on ${device}, which runs code for this device.`,
     codeChanged: 'code changed since',
     codeChangedTitle: 'The chunk has been edited since this output was produced',
     clear: 'Clear this output',

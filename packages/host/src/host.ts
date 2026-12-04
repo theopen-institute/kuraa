@@ -1,7 +1,7 @@
 // The host: relay, bridge, committer and git peer for one workspace.
 import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme } from './component-packages.js';
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa/kernel';
@@ -25,7 +25,8 @@ import { Runner, type RunOptions } from './runner.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './peers/deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
-import { whoCould } from './offers.js';
+import { chunkHolding, whoCould } from './offers.js';
+import type { Asker, WorkAnswer, WorkRun } from './peers/work.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
@@ -67,6 +68,8 @@ import { DEVICES_SERVICE, REFERENCES_SERVICE, RUNS_SERVICE, VOICES_SERVICE, type
 
 /** How long stopping waits for the last saves to reach the online copies (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
+/** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
+const RUN_SYNC_MS = 20_000;
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -940,6 +943,52 @@ export class Host {
     const devices = await this.peers.offering((o) => !languages.length ? o.some((x) => x.work === 'run') : languages.some((l) => runs(o, l)));
     const label = devices[0]?.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => !languages.length || e.handles.some((h) => languages.includes(h)))?.label;
     return whoCould(devices, label ? `run ${label}` : 'run this code');
+  }
+
+  /**
+   * A chunk run where this host cannot run it (0368): asked of a device of the workspace that offers to run its
+   * language for this one, the document first written and committed here so that device can have it. The run as it
+   * was queued there (that device's, named), or why not, and who could once online.
+   */
+  async runElsewhere(run: WorkRun): Promise<{ record: RunRecord } | { why: string | null }> {
+    if (!this.peers) return { why: null };
+    await this.writeForRender(run.path).catch((e: Error) => this.log(`could not write ${run.path} before asking another device to run it: ${e.message}`));
+    const asked = await this.peers.runElsewhere(run);
+    if ('record' in asked) return asked;
+    return { why: asked.why ?? (await this.whoRuns([run.language])) };
+  }
+
+  /**
+   * A chunk run asked of this host by another device of the workspace (0368, peers/work.ts, which has checked that this
+   * host works for it and that its person may read the document): run as a person here would run it, but only where
+   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, within one), and
+   * only sandboxed. Waits a while for the document to reach it (the asking device committed it just before).
+   */
+  async runFor(asker: Asker, run: WorkRun): Promise<WorkAnswer> {
+    let abs: string;
+    try {
+      abs = this.resolvePath(run.path);
+    } catch {
+      return { ok: false, why: 'There is no such document.' };
+    }
+    if (!this.runner.enabled) return { ok: false, why: 'Running code is off on this device.' };
+    const engine = this.runner.engineFor(run.language);
+    if (!engine) return { ok: false, why: `Nothing on this device runs ${run.language} chunks.` };
+    const { environment } = await this.runner.describe();
+    if (!environment?.available) return { ok: false, why: environment?.message ?? 'Code cannot run on this device now.' };
+    if (!environment.sandboxed) return { ok: false, why: 'This device runs code for other devices only sandboxed.' };
+    const end = Date.now() + RUN_SYNC_MS;
+    let header: string | null = null;
+    for (;;) {
+      await this.writeForRender(run.path).catch(() => undefined);
+      const text = await readFile(abs, 'utf8').catch(() => null);
+      if (text !== null && this.typeFor(run.path)) header = chunkHolding(text, run.language, run.code, !!run.chunk.partial);
+      if (header !== null || Date.now() > end) break;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    if (header === null) return { ok: false, why: `This device’s copy of ${run.path} does not have that code yet. Try again once it has synced.` };
+    const record = this.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' } });
+    return { ok: true, record: { ...record } };
   }
 
   async startPeers(options: PeerOptions): Promise<Peers> {

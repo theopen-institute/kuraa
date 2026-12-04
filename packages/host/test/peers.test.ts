@@ -581,6 +581,30 @@ describe('run outputs between devices (0058)', () => {
     await until(() => bo.messages.some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
     expect((await runsOn(b)).some((r) => r.id === id)).toBe(false);
   });
+
+  it('run a chunk on a device that runs code for the members, from one that runs none, only as the document has it (0368)', async () => {
+    const { a, b, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING }, { features: SHARING });
+    const adaKey = (await a.host.peers!.status()).device.key;
+    // Bo's device hears that Ada's would run echo for it.
+    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
+    const ask = (code: string) => api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code, chunk: { label: 'count', index: 0, codeHash: hashText(code) }, by: BO }) });
+    // Code the document does not have: not run there, saying why.
+    const refused = await ask('rm -rf ~');
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toMatch(/does not have that code/);
+    // The chunk written on Bo's device, the document open there (a run is asked from an open document, whose edits are
+    // committed before it is asked): asked, run on Ada's, and shown on Bo's as Ada's device's run, by Bo.
+    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\ncrabs\n\`\`\`\n`);
+    await connect(b, BO);
+    const res = await ask('crabs');
+    expect(res.status).toBe(202);
+    const record = (await res.json()) as RunRecord;
+    expect(record).toMatchObject({ device: expect.any(String), by: { name: 'Bo' }, chunk: { label: 'count' } });
+    await until(async () => (await runsOn(b)).some((r) => r.id === record.id && r.state === 'done'), 20_000, 'the run done, on Bo’s device');
+    const shown = (await runsOn(b)).find((r) => r.id === record.id)!;
+    expect(shown.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo crabs') });
+    expect(shown.device).toBeTruthy();
+  });
 });
 
 describe('joining, and staying connected', () => {

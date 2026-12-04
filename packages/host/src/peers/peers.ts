@@ -37,6 +37,8 @@ import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import { offersHere } from '../offers.js';
+import { Work, type WorkRun } from './work.js';
+import type { RunRecord } from '@kuraa/session/server';
 import type { Publications } from '@kuraa/feature-kit/client';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -418,6 +420,7 @@ export class Peers {
     },
     closed: (link) => {
       this.rooms.disconnected(link);
+      if (!this.node.links.get(link.key)?.accepted) this.work.gone(link.key);
       this.data?.disconnected(link.key);
       const remote = link.remote;
       if (remote && this.linkTo.get(remote) === link) {
@@ -447,6 +450,7 @@ export class Peers {
       this.retryNow();
     },
     room: (link, m) => this.rooms.message(link, m),
+    work: (link, m) => this.work.received(link, m),
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
   };
 
@@ -488,6 +492,65 @@ export class Peers {
   }
 
   private readonly holdingTimer: NodeJS.Timeout;
+  /** Work asked of other devices, and asked of this one (0368, work.ts). */
+  private readonly work = new Work({
+    runFor: () => this.host.runner?.runFor ?? 'nobody',
+    myPerson: () => this.node.personOfDevice(this.node.myKey),
+    asker: async (key) => {
+      if (!(await this.node.identity.members()).some((m) => m.key === key)) return null;
+      const person = this.node.personOfDevice(key);
+      return { key, person, name: (await this.node.identity.personOf(key))?.name ?? key.slice(0, 8) };
+    },
+    mayRead: (key, path) => this.node.mayReadSpace(key, this.host.spaceOf(path)),
+    run: (asker, run) => this.host.runFor(asker, run),
+    stop: (path) => {
+      if (this.host.runner?.enabled) this.host.runner.interrupt(path);
+    },
+    log: (m) => this.host.log(m),
+  });
+  /** The device each document's runs were last taken by (0368): asked first again, as its session holds their state. */
+  private readonly runsTakenBy = new Map<string, string>();
+
+  /**
+   * A chunk run asked of another device (0368): of those connected that offer to run its language for this one (a
+   * server, then this person's own, then others'; the one already running the document's session first), each in
+   * turn until one takes it. The run as it was queued there, named as that device's; or why none did.
+   */
+  async runElsewhere(run: WorkRun): Promise<{ record: RunRecord } | { why: string | null }> {
+    const devices = (await this.runningFor(run.language)).filter((d) => d.online);
+    const last = this.runsTakenBy.get(run.path);
+    devices.sort((a, b) => Number(b.key === last) - Number(a.key === last));
+    let why: string | null = null;
+    for (const d of devices) {
+      const link = this.node.links.get(d.key);
+      if (!link?.accepted || link.closed) continue;
+      const answer = await this.work.ask(link, run);
+      if (answer.ok) {
+        this.runsTakenBy.set(run.path, d.key);
+        return { record: { ...(answer.record as unknown as RunRecord), device: d.name } };
+      }
+      why = `${d.name}: ${answer.why}`;
+    }
+    return { why };
+  }
+
+  /**
+   * The devices that would run code for this one (0368), in Peers.offering's order: those whose run offer is for the
+   * members, or for their own person's devices and this is one; of a language only, where given.
+   */
+  async runningFor(language?: string): Promise<OfferingDevice[]> {
+    const forMe = (o: Offer, own: boolean) => o.work === 'run' && (o.for === 'members' || (o.for === 'own' && own)) && (!language || o.engines.some((e) => e.handles.includes(language)));
+    return (await this.offering((offers) => offers.some((o) => forMe(o, true)))).filter((d) => d.offers.some((o) => forMe(o, d.own)));
+  }
+
+  /** Stop what runs for a document on the devices this one asked to run it (0368). */
+  stopElsewhere(path: string): void {
+    this.work.stopAsked(path, (key) => {
+      const l = this.node.links.get(key);
+      return l?.accepted && !l.closed ? l : undefined;
+    });
+  }
+
   private offersTimer: NodeJS.Timeout | undefined;
   private stopOffers: (() => void) | undefined;
 
@@ -495,7 +558,7 @@ export class Peers {
   private async sayOffers(): Promise<void> {
     if (this.closed || !this.host.runner) return;
     try {
-      this.node.sayOffers(await offersHere(this.host.runner));
+      this.node.sayOffers(await offersHere(this.host.runner, { render: 'nobody', run: this.host.runner.runFor }));
     } catch (e) {
       this.host.log(`peers: what this device offers could not be worked out: ${(e as Error).message}`);
     }

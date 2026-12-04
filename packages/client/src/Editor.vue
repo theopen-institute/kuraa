@@ -179,7 +179,8 @@ const update = (patch: Partial<EditorStatus>) => {
 const name = computed(() => props.path.slice(props.path.lastIndexOf('/') + 1));
 const user = computed(() => ({ name: props.settings.name, email: props.settings.email, color: props.settings.color }));
 // What the host runs, told to the open document's runner when it changes, not on every workspace refresh.
-const runKey = computed(() => (props.run?.enabled ? JSON.stringify(props.run) : ''));
+// Code runs here, or another device would run it for this one (0368).
+const runKey = computed(() => (props.run?.enabled || props.run?.runsFor?.length ? JSON.stringify(props.run) : ''));
 const NO_RUN: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
 const runInfo = (): RunInfo => (runKey.value ? (JSON.parse(runKey.value) as RunInfo) : NO_RUN);
 /** The open document's runner, told what the host runs now. */
@@ -463,10 +464,13 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
   const report = (patch: Partial<EditorStatus>) => {
     if (!cancelled) update(patch);
   };
-  /** Code runs here: the session in the document's menu, and the outputs kept with the document shown. Else neither. */
+  /**
+   * Code runs here, or another device would run it for this one (0368): the session in the document's menu, and the
+   * outputs kept with the document shown. Else neither.
+   */
   const showRunner = () => {
     if (!runner || !runnerShown || cancelled) return;
-    const on = runner.info.enabled;
+    const on = runner.info.enabled || !!runner.info.runsFor?.length;
     update({ runner: on ? runner : null });
     if (on && !runnerLoaded) {
       runnerLoaded = true;

@@ -381,12 +381,12 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
 
   // Shift+F10 is the right-click menu. A file's has what is done to the file:
   // its settings, renaming and deleting (new files go in folders); then the components' (documents in documents, 0147,
-  // is off by default, 0371) and, first, opening it to the side of the one open (0178).
+  // is off by default, 0371) and, first, opening it in a new tab (0343) or to the side of the one open (0178).
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Shift+F10');
   const menu = page.getByTestId('context-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Open beside', 'Save as template', 'Rename…', 'Move to…', 'Delete…', 'Document settings…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open in a new tab', 'Open beside', 'Save as template', 'Rename…', 'Move to…', 'Delete…', 'Document settings…']);
   for (let i = 0; i < 10 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   // Settings, at the document's section, with its header (decision 0064).

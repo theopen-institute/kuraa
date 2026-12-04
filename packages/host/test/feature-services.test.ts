@@ -127,7 +127,7 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(picture.headers.get('content-type')).toBe('image/svg+xml');
     expect(picture.headers.get('content-security-policy')).toMatch(/^sandbox; default-src 'none'/);
     expect(picture.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(picture.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''picture.svg");
+    expect(picture.headers.get('content-disposition')).toBe('inline; filename=picture.svg');
     expect(await picture.text()).toBe('<svg onload="alert(1)"/>');
     expect(await (await feature('stream')).text()).toBe('one two');
     const odd = await feature('odd-type');

@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { gitInUse, type ServerHub, type ServerRole } from '@kuraa/host';
+import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
   /**
@@ -148,15 +149,13 @@ export class ServerPart implements ServerRole {
     return lines.join('\n') + '\n';
   }
 
-  /** Folders' sizes, worked out two at a time (0121: a status asked of a server with many workspaces is no burst on its disk). */
-  private sizing: Promise<unknown> = Promise.resolve();
-  private sizingNow = 0;
-  private async sizeOf(dir: string): Promise<number | null> {
-    while (this.sizingNow >= 2) await this.sizing;
-    this.sizingNow++;
-    const run = folderBytes(dir).finally(() => void this.sizingNow--);
-    this.sizing = run;
-    return run;
+  /**
+   * Folders' sizes, worked out two at a time (0121: a status asked of a server with many workspaces is no burst on its
+   * disk); the next begun as either finishes (p-limit: by hand, it waited for the last begun).
+   */
+  private readonly sizing = pLimit(2);
+  private sizeOf(dir: string): Promise<number | null> {
+    return this.sizing(() => folderBytes(dir));
   }
 
   /** Whether a workspace's policy names this server as one of its servers. */

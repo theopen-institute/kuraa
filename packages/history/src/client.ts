@@ -16,7 +16,8 @@ async function saveVersion(ctx: FeatureClientContext, path: string) {
   if (!name) return;
   try {
     await ctx.host.documents.saveVersion(path, name);
-    ctx.notify(S.savedVersion(name));
+    // About this document: gone when another is opened, as the core's was (0136).
+    ctx.notify(S.savedVersion(name), 'info', { document: true });
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }

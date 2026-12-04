@@ -11,8 +11,8 @@ export function useNotices() {
     error.value = e;
   };
   /** A note in plain words, as features and editor modules give one. */
-  const notify = (text: string, kind: Notice['kind'] = 'info') => {
-    notice.value = { kind, text };
+  const notify = (text: string, kind: Notice['kind'] = 'info', options?: { document?: boolean }) => {
+    notice.value = { kind, text, ...(options?.document ? { document: true } : {}) };
   };
   return { error, notice, fail, notify };
 }

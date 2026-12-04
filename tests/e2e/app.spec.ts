@@ -121,10 +121,13 @@ test('the first run in the app running its host asks what to call this device to
   // The host is the app's: not asked.
   await expect(welcome.getByLabel('Host address')).toHaveCount(0);
   const device = welcome.getByLabel('This device');
-  await expect(device).toHaveValue(MAC ? 'Mac' : /^(PC|computer)$/);
+  // The kind from the browser's user agent, as the page tells it (deviceName.ts): Playwright's WebKit says Macintosh on
+  // any computer, so not from the one the test runs on.
+  const mac = /Macintosh|Mac OS X/.test(await page.evaluate(() => navigator.userAgent));
+  await expect(device).toHaveValue(mac ? 'Mac' : /^(PC|computer)$/);
   // The suggestion follows your name as it is typed, until it is changed.
   await welcome.getByLabel('Your name').fill('Ada Lovelace');
-  await expect(device).toHaveValue(MAC ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
+  await expect(device).toHaveValue(mac ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
   await device.fill('Ada’s laptop');
   await welcome.getByLabel('Your name').fill('Ada L.');
   await expect(device).toHaveValue('Ada’s laptop');

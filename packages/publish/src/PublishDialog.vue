@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The open document's pages published (0268), from its ⋯ menu (Publish's since 0328): Publish makes a page of it, as
 // it is now, for anyone with its link, served by the workspace's servers with a web address. A page stays as it was
-// published (a snapshot): it says how far the document has moved on since, and Update the published page shows it as
+// published (a snapshot): it says how far the document has moved on since, and Update page shows it as
 // it is now, at the same link. Unpublish takes the page away for good. Whoever may say who reads the file may do each;
 // anyone else is told why not (the core's word: CoreHost.publications), and sees the links.
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import type { FeaturePanelContext, Publications } from '@kuraa/feature-kit/client';
+import type { FeaturePanelContext, Publications, PublishedPage } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: FeaturePanelContext }>();
@@ -32,6 +32,9 @@ onMounted(async () => {
 });
 
 const pages = computed(() => info.value?.pages ?? []);
+/** The one page, when there is one: its Update and Unpublish at the foot, beside Done. */
+const only = computed(() => (pages.value.length === 1 ? pages.value[0] : null));
+const behind = (page: PublishedPage) => !!(page.changed || page.changes);
 const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 async function act(fn: () => Promise<Publications>, said: string) {
@@ -81,14 +84,16 @@ async function copy(link: string) {
 </script>
 
 <template>
-  <div class="naming publish" data-testid="publish-dialog">
-    <h2 id="publish-title">{{ S.title(name) }}</h2>
-    <p class="naming-hint">{{ S.about }}</p>
+  <div class="publish" data-testid="publish-dialog">
+    <header class="publish-head">
+      <h2 id="publish-title">{{ S.label }}</h2>
+      <p class="publish-name" :title="name">{{ name }}</p>
+    </header>
+    <p v-if="!pages.length" class="naming-hint">{{ S.about }}</p>
     <template v-if="info">
       <p v-if="!info.may && info.why" class="naming-hint" data-testid="publish-why">{{ info.why }}</p>
       <p v-else-if="info.inSpace" class="naming-hint warn" data-testid="publish-space">{{ S.fromSpace }}</p>
       <section v-for="page in pages" :key="page.id" class="publish-page" :data-testid="`page:${page.id}`">
-        <h3>{{ S.published }}</h3>
         <div v-for="link in page.links" :key="link" class="publish-link">
           <input :value="link" :data-link="link" readonly spellcheck="false" data-testid="publish-link" @focus="($event.target as HTMLInputElement).select()">
           <button type="button" data-testid="publish-copy" @click="copy(link)">{{ copied === link ? S.copied : S.copy }}</button>
@@ -97,32 +102,44 @@ async function copy(link: string) {
         </div>
         <p class="naming-hint" data-testid="publish-as-of">
           {{ S.asOf(when(page.at), page.by) }}
-          {{ page.changed || page.changes ? S.behind(page.changes) : S.upToDate }}
+          <span :class="{ 'publish-behind': behind(page) }">{{ behind(page) ? S.behind(page.changes) : S.upToDate }}</span>
         </p>
-        <div v-if="info.may" class="publish-actions">
-          <button v-if="page.changed || page.changes" type="button" class="primary" :disabled="busy" data-testid="publish-update" @click="update(page.id)">{{ S.update }}</button>
-          <button v-if="unpublishing !== page.id" type="button" class="danger" :disabled="busy" data-testid="publish-unpublish" @click="unpublishing = page.id">{{ S.unpublish }}</button>
-        </div>
-        <div v-if="unpublishing === page.id" class="publish-sure">
-          <p class="naming-hint">{{ S.unpublishSure }}</p>
-          <button type="button" @click="unpublishing = null">{{ S.cancel }}</button>
-          <button type="button" class="danger" :disabled="busy" data-testid="publish-unpublish-sure" @click="unpublish(page.id)">{{ S.unpublish }}</button>
+        <!-- Several pages (rare): each its own buttons; one page has them at the foot. -->
+        <div v-if="info.may && pages.length > 1 && unpublishing !== page.id" class="publish-actions">
+          <button v-if="behind(page)" type="button" class="primary" :disabled="busy" data-testid="publish-update" @click="update(page.id)">{{ S.update }}</button>
+          <button type="button" class="publish-unpublish" :disabled="busy" data-testid="publish-unpublish" @click="unpublishing = page.id">{{ S.unpublish }}</button>
         </div>
       </section>
     </template>
     <p v-if="error" class="naming-error" role="alert" data-testid="publish-error">{{ error }}</p>
-    <div class="modal-actions">
+    <div v-if="unpublishing" class="publish-sure">
+      <p class="naming-hint">{{ S.unpublishSure }}</p>
+      <div class="modal-actions">
+        <button type="button" @click="unpublishing = null">{{ S.cancel }}</button>
+        <button type="button" class="primary danger" :disabled="busy" data-testid="publish-unpublish-sure" @click="unpublish(unpublishing)">{{ S.unpublish }}</button>
+      </div>
+    </div>
+    <div v-else class="modal-actions">
+      <button v-if="info?.may && only" type="button" class="publish-unpublish" :disabled="busy" data-testid="publish-unpublish" @click="unpublishing = only.id">{{ S.unpublish }}</button>
       <button type="button" @click="ctx.close()">{{ pages.length ? S.done : S.cancel }}</button>
+      <button v-if="info?.may && only && behind(only)" type="button" class="primary" :disabled="busy" data-testid="publish-update" @click="update(only.id)">{{ S.update }}</button>
       <button v-if="info?.may && !pages.length" type="button" class="primary" :disabled="busy" data-testid="publish-publish" @click="publish">{{ S.publish }}</button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.publish-page { margin: 12px 0; }
-.publish-page h3 { font-size: 0.95em; margin: 0 0 6px; }
-.publish-link { display: flex; gap: var(--sp-6); align-items: center; margin-bottom: 6px; }
-.publish-link input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 0.9em; }
-.publish-actions, .publish-sure { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; margin-top: 6px; }
-.publish-sure p { flex-basis: 100%; margin: 0; }
+.publish { display: grid; gap: var(--sp-12); padding: var(--sp-20) var(--sp-22); width: min(460px, 92vw); box-sizing: border-box; }
+.publish-head { display: grid; gap: var(--sp-2); min-width: 0; }
+.publish-head h2 { margin: 0; }
+.publish-name { margin: 0; color: var(--muted); font-size: var(--fs-13); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.publish-page { display: grid; gap: var(--sp-6); }
+.publish-link { display: flex; gap: var(--sp-6); align-items: center; }
+.publish-link input { flex: 1; min-width: 0; align-self: stretch; font: 12.5px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); text-overflow: ellipsis; }
+.publish-behind { color: var(--text); }
+.publish-actions { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
+.publish-sure { display: grid; gap: var(--sp-8); }
+.publish-sure .modal-actions { margin-top: 0; }
+.modal-actions .publish-unpublish { margin-right: auto; }
+.publish-unpublish { color: var(--warn); }
 </style>

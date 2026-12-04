@@ -43,6 +43,8 @@
 //   --podman <path>                    the Podman program (also KURAA_PODMAN)
 // A flag only, for now (0136: not yet a setting):
 //   --max-sessions N                   the most code sessions at once (default 8)
+//   --max-run MINUTES                  the longest a run of a chunk may take (default 60; 0: no longest, 0137)
+//   --allow-longer-runs                a workspace may ask for longer runs (.kuraa/run.json, "longestRun")
 
 import { parseArgs } from 'node:util';
 import { standardRunComponents } from '@kuraa/run-components';
@@ -94,6 +96,8 @@ const { values } = parseArgs({
     'component-dev': { type: 'string', multiple: true },
     'allow-unsandboxed': { type: 'boolean', default: false },
     'max-sessions': { type: 'string' },
+    'max-run': { type: 'string' },
+    'allow-longer-runs': { type: 'boolean' },
     'allow-write': { type: 'boolean' },
     'allow-network': { type: 'boolean' },
     'allow-installs': { type: 'boolean' },
@@ -147,6 +151,7 @@ if (accessCode !== undefined && !accessCode.trim()) {
   process.exit(2);
 }
 const maxSessions = numberFlag('max-sessions', values['max-sessions'], { min: 1, whole: true });
+const maxRun = numberFlag('max-run', values['max-run'], { min: 0, whole: false });
 
 // The settings the flags give: they win over the saved ones, and the app says so.
 const flags: Partial<Settings> = Object.fromEntries(Object.entries({
@@ -211,6 +216,8 @@ const hub = await startHub({
       components: [...standardRunComponents, ...(values.component ?? [])],
       allowUnsandboxed: values['allow-unsandboxed'],
       ...(maxSessions !== undefined ? { maxSessions } : {}),
+      ...(maxRun !== undefined ? { maxRunMs: maxRun * 60_000 } : {}),
+      ...(values['allow-longer-runs'] ? { allowLongerRuns: true } : {}),
       options: { podman: { podman: values.podman } },
     },
   },

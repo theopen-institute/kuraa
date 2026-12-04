@@ -23,13 +23,16 @@ afterEach(async () => {
 function setup(o: {
   hidden?: (path: string) => Promise<string[]>;
   options?: Partial<RunOptions>;
-  reply?: (code: string) => Promise<void>;
+  reply?: (code: string) => Promise<void | 'interrupted'>;
+  /** Told when a session is asked to interrupt what it runs. */
+  interrupt?: () => void;
   /** How each session starts: its `ready` (rejected, as a process that could not start: the session ends with why). */
   ready?: () => Promise<string>;
   /** Told of each run as it reaches its session, with a way to end that session as a process that dies would. */
   running?: (code: string, end: (why: string) => void) => void;
   madeFrom?: (path: string) => Promise<MadeFrom>;
   settleMs?: number;
+  overrunGraceMs?: number;
 } = {}) {
   const opened: Opened[] = [];
   const engine: Engine = {
@@ -47,10 +50,10 @@ function setup(o: {
         run: async (req) => {
           s.ran.push(req.code);
           o.running?.(req.code, end);
-          await o.reply?.(req.code);
-          return { outputs: [{ type: 'text', text: req.code }], interrupted: false };
+          const said = await o.reply?.(req.code);
+          return { outputs: [{ type: 'text', text: req.code }], interrupted: said === 'interrupted' };
         },
-        interrupt: () => undefined,
+        interrupt: () => o.interrupt?.(),
         stop: async () => void (s.stopped = true),
       };
       return session;
@@ -65,7 +68,7 @@ function setup(o: {
     components: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), syncs: new Map(), renderers: new Map(), references: new Map(), devices: new Map(), formats: new Map(), voices: new Map(), acknowledgments: [] },
     options: { engines: ['fake'], ...o.options },
     broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
-    hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs,
+    hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs, overrunGraceMs: o.overrunGraceMs,
   });
   runners.push(runner);
   const by = { name: 'Ada', email: '', color: '#000' };
@@ -323,5 +326,59 @@ describe('a run its engine never finishes', () => {
     expect(await t.finished(t.run('hang'))).toMatchObject(gaveUp);
     expect((await t.finished(t.run('next'))).state).toBe('done');
     expect(t.opened).toHaveLength(2);
+  });
+});
+
+describe('the longest a run may take (0137, 0368)', () => {
+  /** A run that listens: it ends, interrupted, when its session is asked to interrupt it. */
+  const listening = () => {
+    let stop!: () => void;
+    const interrupted = new Promise<'interrupted'>((r) => (stop = () => r('interrupted')));
+    return { reply: () => interrupted, interrupt: () => stop() };
+  };
+
+  it('ends a run past it, saying so, and keeps a session that listened', async () => {
+    const l = listening();
+    const t = setup({ options: { maxRunMs: 150 }, reply: l.reply, interrupt: l.interrupt });
+    const r = await t.finished(t.run('forever'));
+    expect(r.state).toBe('failed');
+    expect(r.outputs.at(-1)).toEqual({ type: 'error', text: 'Stopped after a second, the longest a run may take here.' });
+    expect(t.opened[0]!.stopped).toBe(false);
+  });
+
+  it('stops the session of a run that does not listen, and the next starts afresh', async () => {
+    let first = true;
+    const t = setup({ options: { maxRunMs: 150 }, overrunGraceMs: 100, settleMs: 100, reply: async () => (first ? ((first = false), await new Promise<void>(() => undefined)) : undefined) });
+    const r = await t.finished(t.run('deaf'));
+    expect(r.state).toBe('failed');
+    expect(r.outputs.some((o) => o.type === 'error' && o.text.startsWith('Stopped after'))).toBe(true);
+    expect(t.opened[0]!.stopped).toBe(true);
+    expect((await t.finished(t.run('next'))).state).toBe('done');
+    expect(t.opened).toHaveLength(2);
+  });
+
+  it('is the host’s, a workspace asking for less, and for more only where the host allows it', async () => {
+    const slow = () => new Promise<void>((r) => setTimeout(r, 400));
+    const ask = (root: string, minutes: number) => {
+      mkdirSync(join(root, '.kuraa'), { recursive: true });
+      writeFileSync(join(root, '.kuraa', 'run.json'), JSON.stringify({ longestRun: minutes }));
+    };
+    // Less: taken.
+    const less = setup({ options: { maxRunMs: 60_000 }, reply: slow });
+    ask(less.root, 0.002);
+    expect((await less.finished(less.run('a'))).state).toBe('failed');
+    // More, where the host does not allow it: the host's.
+    const more = setup({ options: { maxRunMs: 150 }, reply: slow });
+    ask(more.root, 10);
+    expect((await more.finished(more.run('b'))).state).toBe('failed');
+    // More, where it does.
+    const allowed = setup({ options: { maxRunMs: 150, allowLongerRuns: true }, reply: slow });
+    ask(allowed.root, 10);
+    expect((await allowed.finished(allowed.run('c'))).state).toBe('done');
+    // None at all (0): as long as it takes.
+    const none = setup({ options: { maxRunMs: 0 }, reply: slow });
+    expect((await none.finished(none.run('d'))).state).toBe('done');
+    expect(none.runner.allows.longestRun).toBeNull();
+    expect(less.runner.allows.longestRun).toBe(60_000);
   });
 });

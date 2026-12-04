@@ -81,6 +81,7 @@ defineExpose({ picking });
             <template v-if="allows.runCode">
               <li data-testid="host-allows-network">{{ allows.network ? S.preferences.allowsNetwork : S.preferences.allowsNoNetwork }}</li>
               <li data-testid="host-allows-write">{{ allows.write ? S.preferences.allowsWrite : S.preferences.allowsNoWrite }}</li>
+              <li v-if="allows.longestRun !== undefined" data-testid="host-allows-longest">{{ S.preferences.allowsLongestRun(allows.longestRun === null ? null : Math.round(allows.longestRun / 60_000)) }}</li>
             </template>
             <li data-testid="host-allows-installs">{{ allows.installs ? S.preferences.allowsInstalls : S.preferences.allowsNoInstalls }}</li>
           </ul>

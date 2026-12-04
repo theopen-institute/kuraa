@@ -67,6 +67,13 @@ export interface RunOptions {
   dataDir?: string;
   /** The longest a render of a document may take once its process has started, in ms (default: 10 minutes). */
   renderTimeoutMs?: number;
+  /**
+   * The longest a run of a chunk may take once its session has it, in ms (0137, 0368: default DEFAULT_MAX_RUN_MS, an
+   * hour; 0: none). Past it the run is interrupted, and its session stopped if that does not end it.
+   */
+  maxRunMs?: number;
+  /** A workspace may ask for longer runs than maxRunMs (`.kuraa/run.json`, `"longestRun"`, in minutes). */
+  allowLongerRuns?: boolean;
   /** The most sessions at once, each a document's with an engine, and the most renders where code runs at once (default: DEFAULT_MAX_SESSIONS). */
   maxSessions?: number;
   /**
@@ -99,6 +106,8 @@ export async function markDataDir(dir: string): Promise<void> {
 /** What a workspace asks for, in .kuraa/run.json. */
 interface WorkspaceRunConfig {
   access?: { workspace?: unknown; network?: unknown };
+  /** The longest a run may take, in minutes (0137): less than the host's, always; more, where it allows longer runs. */
+  longestRun?: unknown;
   [engine: string]: unknown;
 }
 
@@ -110,6 +119,8 @@ export interface HostAllows {
   environment: { label: string; sandboxed: boolean } | null;
   /** A workspace may ask for the network while its code runs. */
   network: boolean;
+  /** The longest a run may take here, in ms (0137); null: no longest. @since 0368 */
+  longestRun?: number | null;
   /** A workspace may ask to write to its own folder. */
   write: boolean;
   /** People may install packages and download tools. */
@@ -161,6 +172,16 @@ interface Job {
 }
 
 const CANCELLED = Symbol('cancelled');
+/** A length of time in words: "30 seconds", "an hour", "90 minutes", "2 hours". */
+const minutes = (ms: number): string => {
+  if (ms < 60_000) return Math.round(ms / 1000) <= 1 ? 'a second' : `${Math.round(ms / 1000)} seconds`;
+  const m = Math.round(ms / 60_000);
+  return m === 60 ? 'an hour' : m % 60 === 0 ? `${m / 60} hours` : m === 1 ? 'a minute' : `${m} minutes`;
+};
+/** The longest a run of a chunk may take, unless the host's operator says otherwise (0137, 0368): an hour. */
+export const DEFAULT_MAX_RUN_MS = 60 * 60_000;
+/** How long an interrupted run that went past its longest time has to end before its session is stopped. */
+const OVERRUN_GRACE_MS = 15_000;
 
 /**
  * A document's session with an engine. Its history is what it has run, in order,
@@ -232,6 +253,8 @@ export class Runner {
     idleMs?: number;
     /** How long an engine has to settle a run once its session has stopped (default SETTLE_MS; the tests' is shorter). */
     settleMs?: number;
+    /** How long a run past its longest time has, once interrupted, before its session is stopped (default OVERRUN_GRACE_MS; the tests' is shorter). */
+    overrunGraceMs?: number;
     /** Workspace files code run for a document must not see (0066: files not everyone who reads the document reads). */
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
@@ -452,6 +475,24 @@ export class Runner {
   }
 
   /** The most sessions at once on this host (0136); as many renders where code runs (renders.ts). */
+  /** The longest a run may take here, in ms; 0: none (0137). */
+  get maxRunMs(): number {
+    const ms = this.o.options?.maxRunMs ?? DEFAULT_MAX_RUN_MS;
+    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+  }
+
+  /** The longest a run of this workspace may take, in ms, as it asks within what the host allows (0137); 0: none. */
+  private async longestRun(): Promise<number> {
+    const host = this.maxRunMs;
+    const asked = (await this.config()).longestRun;
+    if (typeof asked !== 'number' || !Number.isFinite(asked) || asked <= 0) return host;
+    const ms = asked * 60_000;
+    if (host && ms <= host) return ms;
+    if (this.o.options?.allowLongerRuns) return ms;
+    this.o.log(`the workspace asks for runs of up to ${asked} minutes; this host allows ${host ? `${Math.round(host / 60_000)}` : 'any number of'} minutes`);
+    return host;
+  }
+
   get maxSessions(): number {
     return this.o.options?.maxSessions ?? DEFAULT_MAX_SESSIONS;
   }
@@ -516,6 +557,7 @@ export class Runner {
       network: !!o?.allowNetwork,
       write: !!o?.allowWorkspaceWrite,
       installs: !!o?.allowInstalls,
+      longestRun: this.maxRunMs || null,
     };
   }
 
@@ -1154,15 +1196,39 @@ export class Runner {
     // Interrupted as it was about to start (0136): it never starts. Given to the session now, it would run whole, the
     // interrupt having gone to an engine with nothing to stop.
     if (job.interrupted) throw CANCELLED;
+    const longest = await this.unlessCancelled(job, this.longestRun());
+    if (job.interrupted) throw CANCELLED;
     this.setInfo(s, 'busy');
     job.reached = true;
+    // Past its longest time (0137): interrupted; and where that does not end it (code that does not listen), its
+    // session stopped, the run said to have been, and the next run starting afresh.
+    let overran = false;
+    let grace: NodeJS.Timeout | undefined;
+    const limit = longest ? setTimeout(() => {
+      overran = true;
+      this.o.log(`a run of ${path} went past ${minutes(longest)}: interrupted`);
+      session.interrupt();
+      grace = setTimeout(() => {
+        if (this.sessions.get(s.key) !== s) return;
+        this.forget(s, 'stopped', `Stopped: a run went past ${minutes(longest)}, the longest a run may take here.`);
+        void this.stopSession(s);
+      }, this.o.overrunGraceMs ?? OVERRUN_GRACE_MS);
+      grace.unref();
+    }, longest) : undefined;
+    limit?.unref();
     try {
-      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) }));
+      const result = await this.settled(s, session.run({ id: record.id, code: job.code, header: job.header, dir: dirname(resolve(this.o.root, path)) })).catch((e: unknown) => {
+        if (overran) return { outputs: [], interrupted: true } as RunResult;
+        throw e;
+      });
       record.outputs = tidy(result.outputs);
+      if (overran) record.outputs.push({ type: 'error', text: `Stopped after ${minutes(longest)}, the longest a run may take here.` });
       if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
-      record.state = result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
-      if (result.interrupted) record.outputs.push({ type: 'note', text: 'Interrupted.' });
+      record.state = overran ? 'failed' : result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
+      if (result.interrupted && !overran) record.outputs.push({ type: 'note', text: 'Interrupted.' });
     } finally {
+      clearTimeout(limit);
+      clearTimeout(grace);
       const { label, index, codeHash, partial } = record.chunk;
       addStep(s.history, { label, index, codeHash, complete: !partial && record.state === 'done' }, !!partial);
       this.setInfo(s, 'ready');

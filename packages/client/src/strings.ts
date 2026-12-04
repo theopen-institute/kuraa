@@ -1362,6 +1362,8 @@ export const S = {
     allowsWrite: 'A workspace may ask to write to its own folder.',
     allowsNoWrite: 'Code reads its workspace’s files, and never writes them.',
     allowsInstalls: 'Packages and tools may be installed.',
+    /** The longest a run may take here (0137), in minutes; null: none. */
+    allowsLongestRun: (minutes: number | null) => (minutes === null ? 'A run may take as long as it takes.' : minutes === 60 ? 'A run may take an hour at most.' : `A run may take ${minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} minutes`} at most.`),
     allowsNoInstalls: 'Nothing may be installed.',
     running: 'Running code',
     run: 'Run R code in documents',

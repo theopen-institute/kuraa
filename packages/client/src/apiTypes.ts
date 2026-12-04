@@ -56,6 +56,8 @@ export interface HostAllows {
   network: boolean;
   write: boolean;
   installs: boolean;
+  /** The longest a run may take here, in ms (0137); null: no longest. */
+  longestRun?: number | null;
 }
 export interface PackageInfo { name: string; version: string; source: 'workspace' | 'environment' }
 /** A tool (TeX, say): downloaded on request, kept once per computer (the host's tools.ts). */

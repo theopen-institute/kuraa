@@ -3,7 +3,8 @@
 // `echo <code>` through whatever environment it is given, knowing nothing of it:
 // the two meet only through the run-kit contract.
 export default {
-  apiVersion: 3,
+  apiVersion: 4,
+  kinds: { code: '1.0' },
   name: 'echo-engine',
   engines: [{
     id: 'echo',

@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineRunComponent, type Device, type DeviceHighlight, type DeviceInk, type PdfAnnotationWrite, type ReferenceItem, type ReferenceSource, type SentItem } from '../../packages/run-kit/src/index.js';
+import { defineRunComponent, type Device, type DeviceHighlight, type DeviceInk, type PdfMarkWrite, type ReferenceItem, type ReferenceSource, type SentItem } from '../../packages/run-kit/src/index.js';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { showView } from './sidebar.js';
@@ -72,7 +72,7 @@ const device: Device = {
 };
 
 /** The library's annotations on the PDF, as Zotero keeps them: by a key made from their mark. */
-const ANNOTATIONS = new Map<string, { version: number; a: PdfAnnotationWrite; colour: string }>();
+const ANNOTATIONS = new Map<string, { version: number; a: PdfMarkWrite; colour: string }>();
 let libraryVersion = 1;
 const keyOf = (from: string) => createHash('sha256').update(from).digest('hex').slice(0, 8).toUpperCase();
 const FIELD: ReferenceItem = {
@@ -102,15 +102,16 @@ const source: ReferenceSource = {
       async file(item, key) { return item === ITEM && key === 'PDF00001' ? { bytes: PDF, type: 'application/pdf', name: 'field-note.pdf' } : null; },
       async fileByHash(md5) { return md5 === MD5 ? { item: ITEM, key: 'PDF00001' } : null; },
       async annotations() {
-        return [...ANNOTATIONS].map(([id, x]) => ({ id, version: x.version, kind: x.a.kind, page: x.a.page, colour: x.colour, comment: '' }));
+        return [...ANNOTATIONS].map(([id, x]) => ({ id, version: x.version, kind: x.a.mark.kind, page: x.a.page, colour: x.colour, comment: '' }));
       },
       async writeAnnotations(_file, writes) {
-        return writes.map(({ annotation: a, version }) => {
+        return writes.map(({ mark: a, version }) => {
           const key = keyOf(a.from);
           const there = ANNOTATIONS.get(key);
           if (version === undefined && there) return { exists: { id: key, version: there.version } };
           if (version !== undefined && (!there || there.version !== version)) return there ? { changed: true as const } : { gone: true as const };
-          ANNOTATIONS.set(key, { version: ++libraryVersion, a, colour: a.colour ?? there?.colour ?? '#ffd400' });
+          const given = a.keepColour ? undefined : a.mark.kind === 'highlight' ? a.mark.hex : a.mark.strokes?.[0]?.colour;
+          ANNOTATIONS.set(key, { version: ++libraryVersion, a, colour: given ?? there?.colour ?? '#ffd400' });
           return { id: key, version: libraryVersion, colour: ANNOTATIONS.get(key)!.colour };
         });
       },
@@ -189,17 +190,18 @@ test('a library’s PDF sent to a tablet from its item’s page, what is marked 
   expect(createHash('md5').update(sent!.bytes).digest('hex')).toBe(MD5);
   await expect(itemPage.getByTestId('item-send:tablet')).toHaveCount(0);
 
-  // Marked on the tablet: written to the library when asked, each a highlight or ink as a PDF reader draws its own.
+  // Marked on the tablet: written to the library when asked, each a highlight or ink given with its page's glyphs, for
+  // the library to draw as its reader draws its own (0298 step 5; Zotero's drawing: references-zotero's pdf-marks.test.ts).
   sent!.marked = true;
   sent!.item = { ...sent!.item, version: 'v2' };
   await row.getByTestId('item-pdf-keep:tablet').click();
   await expect(row).toContainText('8 marks in Refs');
   await expect(row).toContainText(/in step/);
   expect(ANNOTATIONS.size).toBe(8);
-  const sequence = [...ANNOTATIONS.values()].find((x) => x.a.text === 'described the same sequence:')!;
-  expect(sequence.a.rects![0]![0]).toBeCloseTo(308.582, 2);
-  expect(sequence.a.order.offset).toBe(946);
-  expect([...ANNOTATIONS.values()].filter((x) => x.a.kind === 'ink')).toHaveLength(4);
+  const sequence = [...ANNOTATIONS.values()].find((x) => x.a.mark.kind === 'highlight' && x.a.mark.text === 'described the same sequence:')!;
+  expect(sequence.a.page).toBe(0);
+  expect(sequence.a.glyphs.glyphs.length).toBeGreaterThan(900);
+  expect([...ANNOTATIONS.values()].filter((x) => x.a.mark.kind === 'ink')).toHaveLength(4);
 
   // The same PDF opened from the Devices view: linked, how it stands.
   await showView(page, 'devices:devices');

@@ -107,8 +107,6 @@ export function blockLanguage(info: string): { language: string; chunk: boolean 
 /**
  * A block's text as drawings are kept by it: its lines' ends as `\n`, without the blank lines and spaces it ends
  * with. The editor, the host and a render's pandoc each have a block's text slightly otherwise; this is what they
- * agree on.
+ * agree on (the kernel's, as run-kit's `renderDrawingText` too).
  */
-export function drawingText(text: string): string {
-  return text.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
-}
+export { drawingText } from '@kuraa/kernel';

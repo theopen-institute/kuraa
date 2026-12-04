@@ -32,7 +32,8 @@ import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, open as openFile, readdir, readFile, rename, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
+import { deviceLabel, remoteName } from './peers/config.js';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
@@ -500,18 +501,34 @@ export class Hub {
    * stop the process. Each on its own, as saveAll.
    */
   async suspend(): Promise<void> {
-    await this.saveAll();
-    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
-      try {
-        await h.host.peers?.node.suspend();
-      } catch (e) {
-        this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
-      }
-    }));
+    this.away = true;
+    const suspending = (async () => {
+      await this.saveAll();
+      // Back meanwhile (saving takes a second or two on a phone): its devices kept.
+      if (!this.away) return;
+      await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+        try {
+          await h.host.peers?.node.suspend();
+        } catch (e) {
+          this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
+        }
+      }));
+    })();
+    this.suspending = suspending;
+    await suspending;
   }
 
-  /** Back from the background: each workspace's devices reached again (PeerNode.resume). */
+  /** Whether the app is away (suspend, and not since back: resume). */
+  private away = false;
+  /** The last suspend, which coming back waits for: else one that ends after it would leave the devices let go of. */
+  private suspending: Promise<void> = Promise.resolve();
+
+  /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
   async resume(): Promise<void> {
+    this.away = false;
+    await this.suspending.catch(() => undefined);
+    // Away again meanwhile: left to that suspend.
+    if (this.away) return;
     await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
       try {
         await h.host.peers?.node.resume();
@@ -519,6 +536,31 @@ export class Hub {
         this.log(`[${id}] could not reach its devices again: ${(e as Error).message}`);
       }
     }));
+  }
+
+  /**
+   * A round in the background (a phone woken by the system to sync, 0327): every workspace's devices reached again, as
+   * coming back does, and waited on until each workspace has taken its devices' work and they its (PeerNode.settle),
+   * or `within` ms have gone. Going away again is the caller's (suspend), unless the app has come back meanwhile.
+   */
+  async round(within: number): Promise<{ workspaces: number; met: number; settled: number; ms: number; metMs: number | null; busyMs: number }> {
+    const started = Date.now();
+    const deadline = started + within;
+    // Those still opening (an app started by the system for the round) too.
+    await this.opened();
+    await this.resume();
+    const nodes = [...this.hosts.values()].flatMap((h) => (h.host.peers ? [h.host.peers.node] : []));
+    const each = await Promise.all(nodes.map((n) => n.settle(deadline).catch(() => ({ met: 0, settled: false, metMs: null, busyMs: 0 }))));
+    const firsts = each.flatMap((e) => (e.metMs === null ? [] : [e.metMs]));
+    return {
+      workspaces: nodes.length,
+      met: each.reduce((n, e) => n + e.met, 0),
+      settled: each.filter((e) => e.settled).length,
+      ms: Date.now() - started,
+      // The first device let in, in any workspace; the longest any was busy.
+      metMs: firsts.length ? Math.min(...firsts) : null,
+      busyMs: Math.max(0, ...each.map((e) => e.busyMs)),
+    };
   }
 
   /** The list's saves, one after another (see save). */
@@ -557,7 +599,43 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     if (!this.o.settings) return { ...this.o.peers, ...server };
     const s = fromSettings(this.o.settings.current).peers;
-    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...server };
+    // This device's name, as its person gave it (0332): every workspace takes it as it opens.
+    const named = this.o.settings.current.deviceName;
+    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server };
+  }
+
+  /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a seat is (0170). */
+  private joinName(): string | undefined {
+    return this.o.settings?.current.deviceName ?? this.o.deviceName;
+  }
+
+  /**
+   * This device's name (0332): as its person gave it, and whether they have (else what its workspaces call it, from the
+   * computer's name, and suggestions are the page's to make).
+   */
+  async deviceName(): Promise<{ name: string; chosen: boolean }> {
+    const chosen = this.o.settings?.current.deviceName ?? null;
+    if (chosen) return { name: chosen, chosen: true };
+    const node = [...this.hosts.values()].map((h) => h.host.peers?.node).find(Boolean);
+    return { name: node?.name ?? remoteName(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, '')), chosen: false };
+  }
+
+  /**
+   * Name this device (0332): kept in the settings, and taken at once by every workspace open (and your settings'),
+   * each telling its devices; those closed take it as they open.
+   */
+  async setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
+    if (!this.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    const name = deviceLabel(given);
+    if (!name) throw new HttpError(400, 'A device needs a name');
+    const store = this.o.settings;
+    await this.serial(() => store.save({ ...store.saved, deviceName: name }));
+    const nodes = [...this.hosts.entries()].map(([id, h]) => [id, h.host.peers] as const);
+    await Promise.all([...nodes, ['your settings', this.you?.peers() ?? null] as const].map(async ([id, peers]) => {
+      if (!peers || peers.node.name === name) return;
+      await peers.rename(name).catch((e: Error) => this.log(`[${id}] could not take this device's new name: ${e.message}`));
+    }));
+    return { name, chosen: true };
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
@@ -658,6 +736,8 @@ export class Hub {
         youSource: async () => (await this.you?.source()) ?? null,
         youJoin: async (src) => this.you?.join(src),
         youCredentials: () => this.you,
+        // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
+        ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
       // What your other computers share (0206), taken in as the workspace opens.
       void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
@@ -824,7 +904,7 @@ export class Hub {
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
           const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(lan !== undefined ? { lan } : {}) };
-          joined = await joinWorkspace({ dir, invitation, ...(this.o.deviceName ? { name: this.o.deviceName } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
+          joined = await joinWorkspace({ dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -975,7 +1055,7 @@ export class Hub {
       let copied;
       try {
         copied = await copyFromDevice({
-          dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.o.deviceName ? { name: this.o.deviceName } : {}),
+          dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}),
           ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(signing ? { signing } : {}),
           ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(deviceKey ? { deviceKey } : {}),
         });
@@ -1202,7 +1282,8 @@ export class Hub {
       this.mayOwn();
       const store = this.o.settings;
       if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
-      if (await store.save(v)) {
+      // This device's name is PUT /hub/api/device's alone (0332): a page's settings, loaded before a rename, never undo it.
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName: store.saved.deviceName })) {
         // Before the workspaces open again: each one's repository is made anew, with the program or without.
         useGitProgram(store.current.gitProgram);
         await this.reconfigure();
@@ -1493,7 +1574,10 @@ export class Hub {
       return send(res, 200, { ok: true });
     }
     // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
-    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components') this.mayOwn();
+    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device') this.mayOwn();
+    // This device's name (0332): what it is called in every workspace, the owner's to give.
+    if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
+    if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));
     if (route === 'POST /hub/api/workspaces/open') {
       const b = await readBody(req);
       try {

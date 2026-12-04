@@ -1,5 +1,6 @@
-// A device's marks on a PDF, drawn as a PDF reader draws its own (0251): what a tablet's highlight or ink becomes
-// when written into a reference library's annotations on the same PDF.
+// A device's marks on a PDF, drawn as Zotero's reader draws its own (0251): what a tablet's highlight or ink becomes
+// when written into the annotations on the same PDF in a Zotero library. Zotero's since 0298 (step 5): the Devices
+// feature gives the marks as the tablet has them (PdfMarkWrite), and how they are drawn is the library's.
 //
 // A highlight: the tablet's boxes say where to look, its text what was highlighted; the glyphs of that text there
 // (ShownType.glyphs, read from the page's drawing) are drawn line by line, as Zotero draws one made in it (its
@@ -13,8 +14,33 @@
 //
 // All in the file's own space (points, y upwards, from its box: ShownGlyphPage.box), as an annotation in it names
 // its place. The tablet's are in points from the page's top middle (DeviceHighlight.rects, DeviceInk.strokes).
-import type { ShownGlyph, ShownGlyphPage } from '@kuraa/kernel';
-import type { DeviceHighlight, DeviceInk, PdfAnnotationWrite } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, PdfMarkWrite, ShownGlyph, ShownGlyphPage } from '@kuraa/run-kit';
+
+/**
+ * A mark as drawn, to write as an annotation (annotations.ts): its places in the file's own space (points, y upwards,
+ * as the page's box names them).
+ */
+export interface DrawnMark {
+  /** The mark it is made from (PdfMarkWrite.from), which the annotation's key is made from. */
+  from: string;
+  kind: 'highlight' | 'ink';
+  /** Its page, from 0, and the page's label as the file gives it (its number from 1 where it gives none). */
+  page: number;
+  pageLabel: string;
+  /** Its colour (hex); left out of a change, the colour in Zotero is left as it is. */
+  colour?: string;
+  /** A highlight's: the PDF's text of it, and each line's box ([left, bottom, right, top]). */
+  text?: string;
+  rects?: [number, number, number, number][];
+  /** Ink's: each stroke's points ([x, y, x, y, …]), and its pen's width in points. */
+  paths?: number[][];
+  width?: number;
+  /**
+   * Where it is in its page's reading order, as Zotero's sort index has it: the glyphs before it on the page that are
+   * not spaces (a ligature one), and its top in points from the page's top.
+   */
+  order: { offset: number; top: number };
+}
 
 type Rect = [number, number, number, number];
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -108,7 +134,7 @@ function lines(page: ShownGlyphPage, first: number, last: number): { rects: Rect
  * A highlight made on a device, drawn on the page as a PDF reader draws one made in it (above). `from`: the mark's
  * id that never changes; `index`: its page, from 0. Null where it says nowhere it lies (no boxes).
  */
-export function highlightAsDrawn(page: ShownGlyphPage, index: number, mark: DeviceHighlight, from: string): PdfAnnotationWrite | null {
+export function highlightAsDrawn(page: ShownGlyphPage, index: number, mark: DeviceHighlight, from: string): DrawnMark | null {
   if (!mark.rects?.length) return null;
   // The tablet's boxes, from the page's top left.
   const hints = mark.rects.map((r) => ({ x0: page.width / 2 + r.x, y0: r.y, x1: page.width / 2 + r.x + r.w, y1: r.y + r.h }));
@@ -153,7 +179,7 @@ export function highlightAsDrawn(page: ShownGlyphPage, index: number, mark: Devi
 }
 
 /** Ink made on a device, its strokes in the file's space, one annotation; null where it is not placed on the page. */
-export function inkAsDrawn(page: ShownGlyphPage, index: number, mark: DeviceInk, from: string): PdfAnnotationWrite | null {
+export function inkAsDrawn(page: ShownGlyphPage, index: number, mark: DeviceInk, from: string): DrawnMark | null {
   if (!mark.box || !mark.strokes?.length) return null;
   const paths = mark.strokes.map((s) => s.points.flatMap(([x, y]) => intoFile(page, page.width / 2 + x, y).map(r3)));
   const width = Math.round((mark.strokes.reduce((a, s) => a + s.width, 0) / mark.strokes.length) * 10) / 10;
@@ -163,4 +189,12 @@ export function inkAsDrawn(page: ShownGlyphPage, index: number, mark: DeviceInk,
     from, kind: 'ink', page: index, pageLabel: page.label ?? String(index + 1), colour: mark.strokes[0]!.colour,
     paths, width, order: { offset: offsetAt(page.glyphs, after < 0 ? page.glyphs.length : after), top: r3(orderTop(page, top)) },
   };
+}
+
+/** A device's mark, as given to the library (PdfMarkWrite), drawn; its colour left out where it is to be kept as Zotero has it. Null where it says nowhere it lies. */
+export function drawMark(w: PdfMarkWrite): DrawnMark | null {
+  const drawn = w.mark.kind === 'highlight' ? highlightAsDrawn(w.glyphs, w.page, w.mark, w.from) : inkAsDrawn(w.glyphs, w.page, w.mark, w.from);
+  if (!drawn || !w.keepColour) return drawn;
+  const { colour: _kept, ...rest } = drawn;
+  return rest;
 }

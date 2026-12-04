@@ -880,6 +880,9 @@ importers:
       '@kuraa/preview':
         specifier: workspace:*
         version: link:../preview
+      '@kuraa/publish':
+        specifier: workspace:*
+        version: link:../publish
       '@kuraa/quickopen':
         specifier: workspace:*
         version: link:../quickopen
@@ -1642,6 +1645,15 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/publish:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+
   packages/quickopen:
     dependencies:
       '@kuraa/feature-kit':
@@ -1701,6 +1713,10 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
+    devDependencies:
+      '@kuraa/format-pdf':
+        specifier: workspace:*
+        version: link:../format-pdf
 
   packages/render-pandoc:
     dependencies:

@@ -2,7 +2,7 @@
 // cannot climb out of the folders the process was given.
 import { win32 } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { mappedView } from '../src/index.js';
+import { mappedView } from '../src/node.js';
 
 const view = mappedView(
   { workspace: '/home/p/notes', scratch: '/home/p/notes/.git/kuraa/run/scratch/x', files: '/home/p/notes/.git/kuraa/run/engines/r' },

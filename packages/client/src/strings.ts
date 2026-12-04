@@ -264,6 +264,18 @@ export const S = {
     helpTitle: (key: string) => `Everything you can type, and the keys (${key})`,
   },
 
+  /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
+  device: {
+    label: 'This device',
+    about: 'What your other devices, and everyone in your workspaces, call this one.',
+    /** A suggestion: your first name and the device's kind. */
+    suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
+    kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },
+    /** The suggestion, offered in Settings › You while the device keeps the computer's name. */
+    take: (name: string) => `Call it “${name}”`,
+    failed: (why: string) => `This device could not be named: ${why}`,
+  },
+
   settings: {
     title: 'Settings',
     welcome: 'Welcome to Kuraa',
@@ -619,7 +631,7 @@ export const S = {
     startAfreshAsk: 'Start afresh with this copy, as a workspace of your own? Everything here stays, history and all, and you become its owner, with no one else in it until you invite them. It never syncs with the workspace it was again: the devices there keep this one out.',
     startAfreshButton: 'Start afresh',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed from the workspace while it was offline (it is not told then): someone on another device can tell you.`,
-    renameAsk: 'What should this computer be called here?',
+    renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',
     notAdmin: 'Only the workspace’s admins invite and remove people.',
     heldHere: 'Signed in on a server, which keeps the key that signs for you here: who is in the workspace, their roles, who reads and changes what, and invitations are changed in the Kuraa app.',
@@ -680,9 +692,10 @@ export const S = {
   // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
   // said on hovering.
   outsideLink: {
-    to: (what: 'note' | 'notebook', source: string) => (what === 'note' ? `Linked to ${source}` : `Linked to your ${source}`),
-    about: (what: 'note' | 'notebook', source: string, name: string | null, both: boolean) => {
-      const which = what === 'note' ? `A note in ${source}${name ? ` (${name})` : ''}` : `${name ? `The notebook ${name}` : 'A notebook'} on your ${source}`;
+    /** What it is linked to, as its feature says (0329); from a feature written before it, the source's name alone. */
+    to: (label: string | undefined, source: string) => label || `Linked to ${source}`,
+    about: (about: string | undefined, source: string, both: boolean) => {
+      const which = about || `Linked to ${source}`;
       const way = both
         ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
         : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
@@ -733,29 +746,7 @@ export const S = {
     everything: 'everything in the workspace',
   },
 
-  /** Pages published (0268): the Publish dialog, from the document's ⋯ menu. */
-  publish: {
-    menu: 'Publish…',
-    title: (name: string) => `Publish ${name}`,
-    about: 'A page of this document, as it is now, for anyone with its link: no account, no app. It stays as it is until you update it.',
-    fromSpace: 'Anyone with the link can read this page, people in the workspace who cannot read this file too.',
-    publish: 'Publish',
-    published: 'Published',
-    asOf: (when: string, by: string) => `Shows the document as it was ${when}, published by ${by}.`,
-    upToDate: 'It shows the document as it is now.',
-    behind: (n: number) => (n === 1 ? 'The document has changed once since.' : n > 1 ? `The document has changed ${n >= 100 ? '100 or more' : n} times since.` : 'The document has changed since.'),
-    update: 'Update the published page',
-    unpublish: 'Unpublish',
-    unpublishSure: 'Unpublish this page? Its link will show nothing from now on, for good: publishing again makes a new link.',
-    copy: 'Copy link',
-    copied: 'Link copied.',
-    open: 'Open',
-    done: 'Done',
-    publishedNotice: 'Published. Anyone with the link can read it.',
-    updatedNotice: 'The published page shows the document as it is now.',
-    unpublishedNotice: 'Unpublished.',
-    notShared: 'Pages are published from a workspace shared through a server.',
-  },
+
 
   readers: {
     title: (words: string) => `Who can read it: ${words}`,

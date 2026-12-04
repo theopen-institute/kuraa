@@ -16,7 +16,7 @@ import { syncGitOf } from './syncGit.js';
 import { siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
-import { followOrders, ordersAfterCreate } from './order.js';
+import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { RoomCache } from './room-cache.js';
 import { serialQueue } from './serial.js';
@@ -207,6 +207,11 @@ export interface HostOptions {
    */
   youSource?: () => Promise<unknown>;
   youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
+  /**
+   * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
+   * Devices is the device's. Else this workspace's alone.
+   */
+  renameDevice?: (name: string) => Promise<unknown>;
   /** Your settings' store, for the credentials you share among your computers (0206): null where this host does not keep it. */
   youCredentials?: () => import('./shared-credentials.js').CredentialStore | null;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
@@ -1309,6 +1314,11 @@ export class Host {
     // Only what is there still (a draft renamed meanwhile is followed by the rename).
     paths = paths.filter((p) => existsSync(this.resolvePath(p)));
     if (!paths.length) return;
+    // Only the folders above what was made can take it in their orders: where none of them is arranged (most
+    // workspaces, most of the time), nothing to do, and the workspace is not listed (a listing reads the whole index:
+    // half of each new file's time in a workspace of 5000 notes, 0327).
+    const above = new Set(paths.flatMap((p) => p.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/')).concat('')));
+    if (![...above].some((folder) => existsSync(this.resolvePath(orderFileOf(folder))))) return;
     const all = await this.listFiles();
     const made = (p: string) => paths.some((m) => p === m || p.startsWith(`${m}/`));
     // A folder made with them: nothing in it but what was made now.

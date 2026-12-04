@@ -5,8 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa/format-pdf';
-import type { ShownGlyphPage } from '@kuraa/kernel';
-import type { DeviceHighlight, DeviceInk } from '@kuraa/run-kit';
+import type { DeviceHighlight, DeviceInk, ShownGlyphPage } from '@kuraa/run-kit';
 import { highlightAsDrawn, inkAsDrawn } from '../src/pdf-marks.js';
 
 const pdf = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));

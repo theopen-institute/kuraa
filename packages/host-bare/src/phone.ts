@@ -11,6 +11,7 @@
 //   KURAA_HOST_PORT    the port it serves on; else, in an app, APP_PORT (one each start), and any outside one
 //   KURAA_HOST_TIMINGS JSON: how soon its workspaces write and commit (HostTimings), for tests
 //   KURAA_PANDOC_WASM, KURAA_TYPST_WASM, KURAA_TYPST_FONTS  pandoc, Typst and its fonts, as the app carries them (0300)
+//   KURAA_BENCH        <files>: the host measured in place of the hub (bench.ts, 0327); KURAA_BENCH_ROUNDS, its rounds
 //   KURAA_RENDER_PAGE  1: renders' programs run in the render page (render.html) outside an app too (tests); in an
 //                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 import { appendFileSync, mkdirSync } from 'node:fs';
@@ -21,13 +22,14 @@ import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
 import pandocComponent from '@kuraa/render-pandoc';
 import { gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings } from '@kuraa/host';
+import { bench } from './bench.js';
 import { followMoved } from './folders.js';
 
 const env = process.env;
 
 /** Bare, as an app's worklet has it: its channel to the app, and the app going to the background and back. */
 const bare = (globalThis as {
-  Bare?: { IPC?: { write(data: Uint8Array): void }; on?(event: 'suspend' | 'resume', fn: (linger?: number) => void): void };
+  Bare?: { IPC?: { write(data: Uint8Array): void }; on?(event: 'suspend' | 'resume' | 'wakeup', fn: (ms?: number) => void): void };
 }).Bare;
 /** The app's side of Bare's channel, in an app (bare-kit's worklet); none in a process of Bare's own. */
 const ipc = bare?.IPC;
@@ -38,6 +40,11 @@ const ipc = bare?.IPC;
  * never seen you. Taken by another app (they share the phone's loopback), any port, said in its log.
  */
 const APP_PORT = 47_213;
+
+/** How long a round in the background may take where Bare says no deadline (0327): under the system's ~30 s. */
+const ROUND_MS = 25_000;
+/** Of a round's time, what is kept for saving and letting go at its end (0323's suspends took well under this). */
+const SAVE_MS = 5_000;
 
 /** Whether a port is free on loopback now. */
 function free(port: number): Promise<boolean> {
@@ -103,6 +110,18 @@ async function main(): Promise<void> {
   };
   // No renderer or voice fetched (pandoc, Typst, LibreOffice, ONNX Runtime): code, which an app may not fetch to run.
   if (ipc) refuseDownloads('Not on this device: an iPhone app may not download the code this needs.');
+  // Measured, in place of the hub (bench.ts, 0327): what it says, to the app, which shows it.
+  if (env.KURAA_BENCH) {
+    const table = await bench({
+      dir: join(app, 'bench'),
+      files: Number(env.KURAA_BENCH) || 5000,
+      rounds: Number(env.KURAA_BENCH_ROUNDS) || 3,
+      say,
+      memory: (label) => tell({ memory: label }),
+    });
+    tell({ bench: table });
+    return;
+  }
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
   say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
   let port = Number(env.KURAA_HOST_PORT ?? (ipc ? APP_PORT : 0));
@@ -154,9 +173,35 @@ async function main(): Promise<void> {
       (e: Error) => say(`could not suspend: ${e.message}`),
     ).finally(() => tell({ suspended: true }));
   });
+  // Each time the app comes back: a round under way when it does leaves the host as it is, the app's again.
+  let back = 0;
   bare?.on?.('resume', () => {
+    back++;
     say('back from the background');
     void hub.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+  });
+  // Woken in the background by the app, which the system gave a little time to sync (0327): every workspace's devices
+  // reached, waited on until they and it have taken each other's work, then everything saved and let go of again, all
+  // before Bare's deadline (in ms), when it idles. The app told how it went, which ends its time.
+  let rounding = false;
+  bare?.on?.('wakeup', (deadline) => {
+    if (rounding) return;
+    rounding = true;
+    const was = back;
+    const within = Math.max(1000, (deadline && deadline > 0 ? deadline : ROUND_MS) - SAVE_MS);
+    say(`woken to sync, for ${within} ms`);
+    void (async () => {
+      try {
+        const round = await hub.hub.round(within);
+        say(`synced: ${round.settled} of ${round.workspaces} workspaces in step, with ${round.met} devices, in ${round.ms} ms (the first device let in after ${round.metMs ?? '–'} ms; fetching or serving for ${round.busyMs} ms)`);
+      } catch (e) {
+        say(`could not sync: ${(e as Error).message}`);
+      }
+      if (back === was) await hub.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`));
+    })().finally(() => {
+      rounding = false;
+      tell({ round: true, back: back !== was });
+    });
   });
   tell({ url: hub.url, token: hub.token });
   say(`serving ${hub.url}`);

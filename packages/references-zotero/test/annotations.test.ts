@@ -1,13 +1,16 @@
 // Annotations on a PDF kept at Zotero (0251), against Zotero as fake-zotero.ts has it, which does what 0251's spike
 // found Zotero itself doing: a key the client gives with version 0 made once and refused (412) where it exists, a
 // change or deletion only at its version, what was deleted listed since a version.
+import { readFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { PdfAnnotationWrite, ReferenceLibrary } from '@kuraa/run-kit';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pdfFile } from '@kuraa/format-pdf';
+import type { DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, ShownGlyphPage } from '@kuraa/run-kit';
 import { zoteroSource } from '../src/index.js';
 import { keyFor, nearestColour, sortIndex } from '../src/annotations.js';
+import { drawMark } from '../src/pdf-marks.js';
 import { article, FakeZotero } from './fake-zotero.js';
 
 const LIB = 'users/4242';
@@ -15,15 +18,21 @@ let z: FakeZotero;
 let lib: ReferenceLibrary;
 const noWait = async () => undefined;
 
-/** The highlight 0251's spike matched to one made in Zotero on the same words. */
-const sequence: PdfAnnotationWrite = {
-  from: 'urn:kuraa:remarkable:doc:page:23', kind: 'highlight', page: 0, pageLabel: '1', colour: '#3faa4f',
-  text: 'described the same sequence:', rects: [[308.582, 367.014, 442.136, 376.958]], order: { offset: 946, top: 415.042 },
-};
-const underline: PdfAnnotationWrite = {
-  from: 'urn:kuraa:remarkable:doc:page:25', kind: 'ink', page: 0, pageLabel: '1', colour: '#000000',
-  paths: [[128.1, 278.0, 286.4, 277.2]], width: 1.1, order: { offset: 610, top: 513.7 },
-};
+const PDF = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));
+const MARKS = JSON.parse(readFileSync(new URL('../../host/test/fixtures/field-note-marks.json', import.meta.url), 'utf8')) as (DeviceHighlight | DeviceInk)[];
+
+/** The tablet's highlight 0251's spike matched to one made in Zotero on the same words, and an underline, as the Devices feature gives them (0298, step 5). */
+let sequence: PdfMarkWrite;
+let underline: PdfMarkWrite;
+/** What Zotero is sent of each: as pdf-marks.ts draws it (pdf-marks.test.ts: as Zotero's reader draws one). */
+const drawn = (w: PdfMarkWrite) => drawMark(w)!;
+
+beforeAll(async () => {
+  const [glyphs] = (await pdfFile.glyphs!(PDF)) as [ShownGlyphPage];
+  const mark = (suffix: string) => MARKS.find((m) => m.id.endsWith(suffix))!;
+  sequence = { from: 'urn:kuraa:remarkable:doc:page:23', page: 0, glyphs, mark: mark(':23') };
+  underline = { from: 'urn:kuraa:remarkable:doc:page:25', page: 0, glyphs, mark: mark(':25') };
+});
 
 beforeEach(async () => {
   z = new FakeZotero();
@@ -49,7 +58,7 @@ describe('a mark’s key, colour and order, as Zotero writes them (0251)', () =>
   });
 
   it('writes its place in the page’s order as Zotero does: page, offset, top', () => {
-    expect(sortIndex(sequence)).toBe('00000|000946|00415');
+    expect(sortIndex(drawn(sequence))).toBe('00000|000946|00415');
   });
 });
 
@@ -63,7 +72,7 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
   });
 
   it('makes each from its mark, with the key the mark gives, version 0, a write token, and no comment or tags', async () => {
-    const out = await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }, { annotation: underline }]);
+    const out = await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }, { mark: underline }]);
     // Each with the colour Zotero keeps: the nearest of its eight for a highlight, as drawn for ink.
     expect(out).toEqual([{ id: keyFor(sequence.from), version: expect.any(Number), colour: '#5fb236' }, { id: keyFor(underline.from), version: expect.any(Number), colour: '#000000' }]);
     const sent = z.posted.at(-1)!;
@@ -71,10 +80,10 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
     expect(sent.objects[0]).toEqual({
       key: keyFor(sequence.from), version: 0, itemType: 'annotation', parentItem: 'ATTACH01', annotationComment: '', tags: [],
       annotationType: 'highlight', annotationColor: '#5fb236', annotationText: 'described the same sequence:', annotationPageLabel: '1',
-      annotationSortIndex: '00000|000946|00415', annotationPosition: JSON.stringify({ pageIndex: 0, rects: [[308.582, 367.014, 442.136, 376.958]] }),
+      annotationSortIndex: '00000|000946|00415', annotationPosition: JSON.stringify({ pageIndex: 0, rects: drawn(sequence).rects }),
     });
     // Ink: its paths and width, its colour as drawn.
-    expect(sent.objects[1]).toMatchObject({ annotationType: 'ink', annotationColor: '#000000', annotationPosition: JSON.stringify({ pageIndex: 0, width: 1.1, paths: [[128.1, 278.0, 286.4, 277.2]] }) });
+    expect(sent.objects[1]).toMatchObject({ annotationType: 'ink', annotationColor: '#000000', annotationPosition: JSON.stringify({ pageIndex: 0, width: drawn(underline).width, paths: drawn(underline).paths }) });
     expect(sent.objects[1]).not.toHaveProperty('annotationText');
     // As Zotero then lists them.
     const listed = await lib.annotations!('ATTACH01');
@@ -85,31 +94,33 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
   });
 
   it('makes nothing twice: written again from anywhere, each is there already, at its version', async () => {
-    const [first] = await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }]);
-    const again = await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }]);
+    const [first] = await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }]);
+    const again = await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }]);
     expect(again).toEqual([{ exists: { id: keyFor(sequence.from), version: (first as { version: number }).version } }]);
     expect(await lib.annotations!('ATTACH01')).toHaveLength(1);
   });
 
   it('changes one only at the version it was sent at, never its comment or tags; says when it changed there or is gone', async () => {
-    const [made] = (await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }])) as [{ id: string; version: number }];
-    const moved = { ...sequence, rects: [[308.582, 367.014, 450, 376.958]] as [number, number, number, number][], colour: undefined };
-    const [changed] = await lib.writeAnnotations!('ATTACH01', [{ annotation: moved, version: made.version }]);
+    const [made] = (await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }])) as [{ id: string; version: number }];
+    // Its text changed on the tablet to words the page does not have (drawn by the tablet's boxes, elsewhere), its colour Zotero's.
+    const moved: PdfMarkWrite = { ...sequence, mark: { ...(sequence.mark as DeviceHighlight), text: 'words this page does not have' }, keepColour: true };
+    const [changed] = await lib.writeAnnotations!('ATTACH01', [{ mark: moved, version: made.version }]);
     expect(changed).toEqual({ id: made.id, version: expect.any(Number) });
     const fields = z.patched.at(-1)!.fields!;
-    expect(fields.annotationPosition).toBe(JSON.stringify({ pageIndex: 0, rects: [[308.582, 367.014, 450, 376.958]] }));
-    // No colour given: Zotero's left as it is; and never a comment.
+    expect(fields.annotationPosition).toBe(JSON.stringify({ pageIndex: 0, rects: drawn(moved).rects }));
+    expect(drawn(moved).rects).not.toEqual(drawn(sequence).rects);
+    // Its colour kept: Zotero's left as it is; and never a comment.
     expect(Object.keys(fields)).not.toContain('annotationColor');
     expect(Object.keys(fields)).not.toContain('annotationComment');
     // Sent again at the old version (someone changed it in Zotero since): refused, nothing written.
-    expect(await lib.writeAnnotations!('ATTACH01', [{ annotation: moved, version: made.version }])).toEqual([{ changed: true }]);
+    expect(await lib.writeAnnotations!('ATTACH01', [{ mark: moved, version: made.version }])).toEqual([{ changed: true }]);
     // Deleted in Zotero: gone.
     z.remove(LIB, made.id);
-    expect(await lib.writeAnnotations!('ATTACH01', [{ annotation: moved, version: (changed as { version: number }).version }])).toEqual([{ gone: true }]);
+    expect(await lib.writeAnnotations!('ATTACH01', [{ mark: moved, version: (changed as { version: number }).version }])).toEqual([{ gone: true }]);
   });
 
   it('deletes one only at its version: else changed, or gone already', async () => {
-    const [made] = (await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }])) as [{ id: string; version: number }];
+    const [made] = (await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }])) as [{ id: string; version: number }];
     z.put(LIB, { ...z.libraries.get(LIB)!.get(made.id)!, annotation: { ...z.libraries.get(LIB)!.get(made.id)!.annotation, annotationComment: 'mine' } });
     expect(await lib.deleteAnnotation!(made.id, made.version)).toBe('changed');
     const now = z.libraries.get(LIB)!.get(made.id)!.version;
@@ -118,7 +129,7 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
   });
 
   it('lists what was deleted in Zotero since a version, and the version to ask from next', async () => {
-    const [made] = (await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }, { annotation: underline }])) as [{ id: string; version: number }];
+    const [made] = (await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }, { mark: underline }])) as [{ id: string; version: number }];
     const since = z.version;
     z.remove(LIB, made.id);
     const d = await lib.deleted!(since);
@@ -128,13 +139,19 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
 
   it('sends a write a gateway lost again, with the same token, and makes it once', async () => {
     z.refusals.push({ status: 502 });
-    const out = await lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }]);
+    const out = await lib.writeAnnotations!('ATTACH01', [{ mark: sequence }]);
     expect(out).toEqual([{ id: keyFor(sequence.from), version: expect.any(Number), colour: '#5fb236' }]);
     expect(await lib.annotations!('ATTACH01')).toHaveLength(1);
   });
 
+  it('refuses, in words, a mark that says nowhere on the page it lies', async () => {
+    const { rects: _r, ...nowhere } = sequence.mark as DeviceHighlight;
+    expect(await lib.writeAnnotations!('ATTACH01', [{ mark: { ...sequence, mark: nowhere } }])).toEqual([{ failed: expect.stringMatching(/nowhere/) }]);
+    expect(z.posted).toHaveLength(0);
+  });
+
   it('says in words where the key may not write', async () => {
     z.access = { library: true, notes: true, write: false };
-    await expect(lib.writeAnnotations!('ATTACH01', [{ annotation: sequence }])).rejects.toThrow(/write access/);
+    await expect(lib.writeAnnotations!('ATTACH01', [{ mark: sequence }])).rejects.toThrow(/write access/);
   });
 });

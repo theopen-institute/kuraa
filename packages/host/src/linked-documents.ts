@@ -4,7 +4,7 @@
 // the banner's routes (outside-links.ts), which the host's HTTP table holds.
 import { stat } from 'node:fs/promises';
 import { fieldNames, KURAA_FIELD_PREFIX } from '@kuraa/kernel';
-import { readWorkspaceFile } from '@kuraa/run-kit';
+import { readWorkspaceFile } from '@kuraa/run-kit/node';
 import type { LinkedDocumentsService } from '@kuraa/feature-kit/host';
 import type { Host } from './host.js';
 

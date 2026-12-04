@@ -1,11 +1,18 @@
 {
   "name": "@kuraa/run-kit",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "The contract a Kuraa run component is written against: engines, environments, tools, syncs, renderers, reference sources and devices.",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./code": "./src/code.ts",
+    "./syncs": "./src/syncs.ts",
+    "./references": "./src/references.ts",
+    "./devices": "./src/devices.ts",
+    "./voices": "./src/voices.ts",
+    "./formats": "./src/formats.ts",
+    "./node": "./src/node.ts"
   },
   "files": [
     "dist"
@@ -16,6 +23,34 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./code": {
+        "types": "./dist/code.d.ts",
+        "import": "./dist/code.js"
+      },
+      "./syncs": {
+        "types": "./dist/syncs.d.ts",
+        "import": "./dist/syncs.js"
+      },
+      "./references": {
+        "types": "./dist/references.d.ts",
+        "import": "./dist/references.js"
+      },
+      "./devices": {
+        "types": "./dist/devices.d.ts",
+        "import": "./dist/devices.js"
+      },
+      "./voices": {
+        "types": "./dist/voices.d.ts",
+        "import": "./dist/voices.js"
+      },
+      "./formats": {
+        "types": "./dist/formats.d.ts",
+        "import": "./dist/formats.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "import": "./dist/node.js"
       }
     }
   },

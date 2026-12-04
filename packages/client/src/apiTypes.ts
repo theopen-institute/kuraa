@@ -77,7 +77,7 @@ export interface ToolsInfo {
   arch: string | null;
   tools: ToolInfo[];
 }
-export interface PackageResult { ok: boolean; message: string; log: string; restart: boolean }
+export type { PackageResult } from '@kuraa/kernel';
 export interface RunRequest { path: string; engine: string; code: string; header: string; chunk: ChunkRef; by: { name: string; email: string; color: string } }
 /** A file in the workspace. A document has a title (null if it has none yet); other files have no `title`. */
 export interface TreeFile {
@@ -146,30 +146,8 @@ export interface PermissionsInfo {
   readersLocked?: boolean;
 }
 
-/** A file's pages published (0268), for its Publish dialog. */
-export interface PublicationsInfo {
-  path: string;
-  /** Whether you may publish it (and update or unpublish its pages); else why not. */
-  may: boolean;
-  why: string | null;
-  /** It is in a space (0066): read by some people in the workspace, not all. */
-  inSpace: boolean;
-  /** The web sides of the workspace's servers, where its pages are. */
-  servers: string[];
-  pages: {
-    id: string;
-    version: string;
-    /** When the version it shows was saved (ms since 1970). */
-    at: number | null;
-    /** Who last published it: their name, or 'you'. */
-    by: string;
-    mine: boolean;
-    links: string[];
-    /** Versions of the file saved since; whether its text is other now. */
-    changes: number;
-    changed: boolean;
-  }[];
-}
+/** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
+export type { Publications as PublicationsInfo } from '@kuraa/feature-kit/client';
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {
@@ -219,8 +197,10 @@ export interface OutsideLinkView {
   field: string;
   /** Its source, as people know it: Zotero, reMarkable. */
   source: string;
-  what: 'note' | 'notebook';
-  /** The library it is in, or the notebook's name, where known. */
+  /** What it is linked to, in its feature's words (0329): the banner's few, and in full on hovering. */
+  label: string;
+  about: string;
+  /** Its name, shown beside the banner's words where it has no page of its feature's: a notebook's, where known. */
   name: string | null;
   /** Kept in step both ways; else from there only, and read only here. */
   both: boolean;

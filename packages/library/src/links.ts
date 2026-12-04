@@ -478,7 +478,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     return { shownAt: { page: 'item', arg: item.title ? { id: item.id, title: item.title } : { id: item.id }, label: item.title || 'Its item' } };
   };
 
-  /** The links as the banner above a document shows them (0191). */
+  /** The links as the banner above a document shows them (0191), in the Library's words (0329). */
   const linkViews = async (): Promise<OutsideLinkView[]> => {
     const links = await readStore();
     const me = ctx.me();
@@ -487,7 +487,7 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     return (await statusList()).map((s) => {
       const linker = by.get(s.path) ?? null;
       return {
-        path: s.path, field: LINK_FIELD, source: label, what: 'note' as const, name: s.place ?? null, both: true,
+        path: s.path, field: LINK_FIELD, source: label, label: `Linked to ${label}`, about: `A note in ${label}${s.place ? ` (${s.place})` : ''}`, name: null, both: true,
         by: byView(me, linker, !!links[s.note]), keptHere: !!links[s.note] && whose(me, linker) !== 'other',
         state: s.state, ...(s.why ? { why: s.why } : {}), ...(s.at ? { at: s.at } : {}),
         ...shownAt(s.note),

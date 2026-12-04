@@ -2,11 +2,13 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts' },
+  entry: { index: 'src/index.ts', code: 'src/code.ts', syncs: 'src/syncs.ts', references: 'src/references.ts', devices: 'src/devices.ts', voices: 'src/voices.ts', formats: 'src/formats.ts', node: 'src/node.ts' },
   format: 'esm',
   target: 'es2023',
   platform: 'node',
   tsconfig: '../../tsconfig.contracts.json',
+  // The kernel is not published: what the contract takes from it (commentMarks, drawingText) is built into it.
+  noExternal: [/^@kuraa\/kernel(\/|$)/],
   external: ['which'],
   // Declarations: scripts/contract-types.mjs, after.
   clean: true,

@@ -51,7 +51,6 @@ import ReleaseNotesDialog from './ReleaseNotesDialog.vue';
 import DocumentMenu from './DocumentMenu.vue';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
-import PublishDialog from './PublishDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
@@ -133,12 +132,6 @@ function openPermissions(p: string) {
   const name = p === '' ? S.permissions.everything : p.endsWith('/') ? p.slice(0, -1).split('/').pop()! : (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1);
   permissionsFor.value = { path: p, name };
 }
-/** A document's pages published, open (0268): its path, and what it is called. */
-const publishFor = shallowRef<{ path: string; name: string } | null>(null);
-function openPublish(p: string) {
-  const f = files.value.find((x) => x.path === p);
-  publishFor.value = { path: p, name: (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1) };
-}
 
 /** The document's ⋯ menu, if open: where it opens (under its button). */
 /** The ⋯ menu, open under its button. */
@@ -217,6 +210,8 @@ const fh = useFeatureHost({
   runEditorCommand: (feature, id) => editor.value?.runFeatureCommand(feature, id),
   // The open document's code session (0092): what @kuraa/code offers, through the contract.
   codeSession: () => (status.value?.runner ? codeSessionOf(status.value.runner) : null),
+  // Shared through a server, where pages can be published (0268: the Publish dialog @kuraa/publish's, 0328).
+  shared: () => sharedWithDevices.value,
   // A feature's marks on files changed (0093): navigation asks for them again.
   marksChanged: () => void marksAsked.value++,
   // A file's type (0123): as the file list says it, else as its name says it, among the types the host has on.
@@ -692,7 +687,6 @@ watch(api, (a) => void startStyle(() => a.styles(), (id) => a.styleCss(id)), { i
 // to it, goes, rather than act on this one.
 watch(() => api.value.baseUrl, () => {
   permissionsFor.value = null;
-  publishFor.value = null;
   inviting.value = null;
 });
 
@@ -774,6 +768,15 @@ function useSettings(s: Settings) {
   saveSettings(s);
   settings.value = s;
   you.change({ name: s.name, email: s.email, color: s.color });
+}
+
+/**
+ * This device named as Kuraa first starts on it (0332): given to the hub, which names it so in every workspace. Not
+ * named (the hub not yet up, or not this page's to name), its workspaces call it by the computer's name, and Settings ›
+ * You names it later.
+ */
+function nameDevice(name: string) {
+  void hubApi.value.setDeviceName(name).catch((e: Error) => console.warn(S.device.failed(e.message)));
 }
 
 // The features' runtime stops what it started as the page goes.
@@ -1129,12 +1132,10 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"
-      @publish="openPublish(path!)"
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
-    <PublishDialog v-if="publishFor" :api="api" :path="publishFor.path" :name="publishFor.name" @close="publishFor = null" @done="(what) => (notice = { kind: 'info', text: what })" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog
@@ -1205,7 +1206,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :shell="shell"
       :cancellable="isComplete(settings)"
       @cancel="editingSettings = false"
-      @save="(s) => { useSettings(s); editingSettings = false; }"
+      @save="(s, device) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); }"
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />

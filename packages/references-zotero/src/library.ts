@@ -11,8 +11,9 @@ import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CslItem, PdfAnnotation, PdfAnnotationWrite, PdfAnnotationWritten, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
+import type { CslItem, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceCollection, ReferenceContext, ReferenceItem, ReferenceLibrary, ReferenceNote, ReferenceNoteRead, ReferenceFile, ReferenceNoteWriting, ReferenceQuery } from '@kuraa/run-kit';
 import { annotationOf, keyFor, made, written } from './annotations.js';
+import { drawMark } from './pdf-marks.js';
 import { ZoteroApi, type ApiOptions } from './api.js';
 import { markdownToNote, noteTitle, noteToMarkdown, roundTrip } from './note.js';
 
@@ -531,26 +532,32 @@ export class ZoteroLibrary implements ReferenceLibrary {
     }
   }
 
-  async writeAnnotations(file: string, writes: { annotation: PdfAnnotationWrite; version?: number }[]): Promise<PdfAnnotationWritten[]> {
+  async writeAnnotations(file: string, writes: { mark: PdfMarkWrite; version?: number }[]): Promise<PdfAnnotationWritten[]> {
     const out: PdfAnnotationWritten[] = new Array(writes.length);
     const base = `/${this.library}/items`;
+    // Each mark drawn as Zotero's reader draws one made in it (pdf-marks.ts); one that says nowhere it lies, refused.
+    const drawn = writes.map((w, i) => {
+      const a = drawMark(w.mark);
+      if (!a) out[i] = { failed: 'It says nowhere on the page it lies.' };
+      return a;
+    });
     // New ones, as many at once as Zotero takes, each with the key its mark gives it.
-    const fresh = writes.map((w, i) => ({ w, i })).filter(({ w }) => w.version === undefined);
+    const fresh = writes.flatMap((w, i) => (w.version === undefined && drawn[i] ? [{ a: drawn[i], i }] : []));
     for (let n = 0; n < fresh.length; n += BATCH) {
       const batch = fresh.slice(n, n + BATCH);
       const r = await this.api.post<{ successful?: Record<string, { key?: string; version?: number }>; failed?: Record<string, { code?: number; message?: string }> }>(
         base,
-        batch.map(({ w }) => made(file, w.annotation)),
+        batch.map(({ a }) => made(file, a)),
         // Sent again as it was if a gateway lost it (api.ts): the token makes Zotero do it once.
         { 'Zotero-Write-Token': randomBytes(16).toString('hex') },
       );
-      for (const [j, { w, i }] of batch.entries()) {
+      for (const [j, { a, i }] of batch.entries()) {
         const won = r.body?.successful?.[String(j)];
         const lost = r.body?.failed?.[String(j)];
-        if (won?.key && typeof won.version === 'number') out[i] = { id: won.key, version: won.version, colour: String(made(file, w.annotation).annotationColor) };
+        if (won?.key && typeof won.version === 'number') out[i] = { id: won.key, version: won.version, colour: String(made(file, a).annotationColor) };
         else if (lost?.code === 412) {
           // Made from the same mark before: there already, at its version now.
-          const key = keyFor(w.annotation.from);
+          const key = keyFor(a.from);
           const there = await this.api.get<{ version?: number }>(`${base}/${key}`).catch(() => null);
           out[i] = typeof there?.body?.version === 'number' ? { exists: { id: key, version: there.body.version } } : { failed: lost.message ?? 'Zotero refused it.' };
         } else out[i] = { failed: lost?.message ?? 'Zotero did not say it took it.' };
@@ -558,9 +565,10 @@ export class ZoteroLibrary implements ReferenceLibrary {
     }
     // Changes, one at a time, each only if still at the version it was sent at.
     for (const [i, w] of writes.entries()) {
-      if (w.version === undefined) continue;
-      const key = keyFor(w.annotation.from);
-      const fields = written(w.annotation);
+      const a = drawn[i];
+      if (w.version === undefined || !a) continue;
+      const key = keyFor(a.from);
+      const fields = written(a);
       const r = await this.api.patch(`${base}/${key}`, fields, w.version, { gone: true });
       const colour = typeof fields.annotationColor === 'string' ? { colour: fields.annotationColor } : {};
       out[i] = r.status === 412 ? { changed: true } : r.status === 404 ? { gone: true } : { id: key, version: r.version ?? w.version, ...colour };

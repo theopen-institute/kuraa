@@ -24,7 +24,7 @@ import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'no
 import { join, resolve } from 'node:path';
 import { TOOL_REPLY_PREFIX, type Environment, type PathView, type Policy, type Tool, type ToolCommand } from '@kuraa/run-kit';
 import { emptiedDir } from '@kuraa/run-kit/node';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 
 /** What tool.json records. */
 export interface ToolRecord {
@@ -294,8 +294,7 @@ export class ToolStore {
         now.added = [...now.added, { names: added, at: new Date().toISOString() }];
         now.size = await sizeOf(join(dir, 'files'));
         const file = join(dir, 'tool.json');
-        await writeFile(`${file}.tmp`, `${JSON.stringify(now, null, 2)}\n`);
-        await renameOver(`${file}.tmp`, file);
+        await writeAtomic(file, `${JSON.stringify(now, null, 2)}\n`);
       }
       if (why || reply?.ok !== true) {
         const said = why ?? (typeof reply?.message === 'string' ? reply.message : 'the installer stopped without saying why.');

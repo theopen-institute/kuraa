@@ -31,7 +31,7 @@
 import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
-import { cp, lstat, mkdir, open as openFile, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { deviceLabel, remoteName } from './peers/config.js';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -44,7 +44,7 @@ import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryProgram.js';
-import { renameOver, reservedName } from './files.js';
+import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { isPairCode } from './words.js';
@@ -582,15 +582,7 @@ export class Hub {
     await mkdir(dirname(this.registry), { recursive: true });
     // Its own temporary file, on the disk for sure before it takes the list's place, so the computer going off then
     // leaves the old list or the new (0099).
-    const tmp = `${this.registry}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-    const fh = await openFile(tmp, 'w');
-    try {
-      await fh.writeFile(JSON.stringify(this.entries, null, 2));
-      await fh.sync();
-    } finally {
-      await fh.close();
-    }
-    await renameOver(tmp, this.registry);
+    await writeAtomic(this.registry, JSON.stringify(this.entries, null, 2));
   }
 
   /** Syncing: the settings (servers to find computers through), else `peers`. */

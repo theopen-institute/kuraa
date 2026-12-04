@@ -9,13 +9,12 @@
 // rights: --component, --allow-unsandboxed and --podman. Those stay flags.
 import type { ComponentInfo } from './component-packages.js';
 import { existsSync, readFileSync } from 'node:fs';
-import { randomBytes } from './crypto.js';
-import { mkdir, open, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa/run-kit';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import type { HostTimings } from './host.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './runner.js';
 
@@ -202,20 +201,7 @@ export function readSettings(file: string): Settings {
  */
 export async function writeSettings(file: string, s: Settings): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    const fh = await open(tmp, 'wx');
-    try {
-      await fh.writeFile(`${JSON.stringify(s, null, 2)}\n`);
-      await fh.sync();
-    } finally {
-      await fh.close();
-    }
-    await renameOver(tmp, file);
-  } catch (e) {
-    await rm(tmp, { force: true }).catch(() => undefined);
-    throw e;
-  }
+  await writeAtomic(file, `${JSON.stringify(s, null, 2)}\n`);
 }
 
 /**

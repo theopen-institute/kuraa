@@ -3,7 +3,7 @@
 // entry, which imports no Node module, so that what reads the contract's types need not have Node's.
 import { basename, delimiter, join, posix, win32 } from 'node:path';
 import which from 'which';
-import type { Mount, PathView } from './index.js';
+import type { Mount, PathView } from './code.js';
 
 export { readWorkspaceFile, readWorkspaceFileSync, writeWorkspaceFile } from './workspace-files.js';
 export { emptiedDir, emptyDir } from './scratch.js';

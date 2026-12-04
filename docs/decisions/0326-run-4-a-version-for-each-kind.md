@@ -5,7 +5,7 @@
 > bundle into the next major ([0245](0245-new-majors-of-the-contracts.md)). Changes [0196](0196-components-from-elsewhere.md)
 > §3 (one `major.minor` per contract) for the run contract.
 
-**Status: step 1 built.** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
+**Status: steps 1 and 2 built.** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
 
 ## Why
 
@@ -57,9 +57,29 @@ It is refused, as 0245's were: *"was written for version 3 of the run component 
 None is known outside this repository; each of Kuraa's own is built with `defineRunComponent` and declares 4.0 and every
 kind's 1.0 with no change of its own.
 
+## Step 2: each kind a module of its own (built)
+
+run-kit's one 2,300-line entry is now a module for the base and one for each kind, each served on its own path:
+
+| Path | What it holds |
+|---|---|
+| `@kuraa/run-kit` | everything below, as before: what a component imported still resolves |
+| `base.ts` (only through the main entry) | the versions (`RUN_API_VERSION`, `RUN_KINDS`), ids, credentials declared, acknowledgments, `RunComponent` and `defineRunComponent`, the helpers |
+| `@kuraa/run-kit/code` | engines, environments, tools, renderers, processes, policies, packages, runs (`RunRecord`) and the core's `runs` service |
+| `@kuraa/run-kit/syncs` | syncs, with `Sync` (which stood among the credentials) |
+| `@kuraa/run-kit/references` | reference sources |
+| `@kuraa/run-kit/devices` | devices |
+| `@kuraa/run-kit/voices` | voices |
+| `@kuraa/run-kit/formats` | format services |
+| `@kuraa/run-kit/node` | the Node-only helpers (step 1) |
+
+Each module's header names its version (`RUN_KINDS.devices`) and how what is added there is marked. The kinds import
+one another's types only where a shape is shared (devices a reference source's `KeptFile`; voices and formats a
+renderer's `RendererDownload`; code the devices' `SentComment`), so no kind's module loads another's code. Nothing a
+component sees changes: no name was lost or renamed, and the published types are built from each module
+(`scripts/contract-types.mjs`).
+
 ## Later steps (each its own merge, none a major)
 
-- **Each kind in its own module** (`@kuraa/run-kit/devices` and so on), its version beside it; the main entry still
-  gives everything.
 - **One home for the shapes copied by hand** between the kits (`SentComment`, `commentMarks`, `PackageResult`,
   `drawingText`), where it changes nothing a component sees.

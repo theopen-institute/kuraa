@@ -44,12 +44,20 @@ const FILLED = {
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
 };
 // Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
-// (c: src/child-process.ts): starting programs on a computer (0366), and promisify keeping execFile's promised form.
+// (c: src/child-process.ts, r: src/readdir.ts): starting programs on a computer (0366), promisify keeping execFile's
+// promised form, and a folder's listing read 1,024 names a request (0370 step 3).
 const REPLACED = {
   child_process: { spawn: 'c.spawnLikeNode(m.spawn)', execFile: 'c.execFileLikeNode(spawn)', execFileSync: 'c.execFileSyncLikeNode(m.spawnSync)' },
   util: { promisify: 'c.promisifyLikeNode(m.promisify)' },
+  fs: {
+    readdir: 'r.listingWithCallback(r.listing(m.promises.opendir, m.promises.readdir))',
+    readdirSync: 'r.listingSync(m.opendirSync, m.readdirSync)',
+    promises: '({ ...m.promises, readdir: r.listing(m.promises.opendir, m.promises.readdir) })',
+  },
+  'fs/promises': { readdir: 'r.listing(m.opendir, m.readdir)' },
 };
-const CHILD_PROCESS = join(HERE, 'src/child-process.ts');
+// What the replacements are made of, by the name REPLACED's use.
+const REPLACING = { c: join(HERE, 'src/child-process.ts'), r: join(HERE, 'src/readdir.ts') };
 // Node's modules a dependency may ask for by its own require (createRequire, below), where Bare's map has them.
 const BUILTINS = ['assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'fs/promises', 'http', 'https', 'module', 'net', 'os', 'path', 'process', 'querystring', 'stream', 'stream/promises', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'worker_threads', 'zlib']
   .filter((n) => n in JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8')));
@@ -78,7 +86,7 @@ const fills = {
         lines.push("import __brotliWasm from 'kuraa:brotli-wasm';");
       }
       for (const [name, fill] of Object.entries(FILLED[args.path] ?? {})) lines.push(`export const ${name} = m.${name} ?? ${fill};`);
-      if (REPLACED[args.path]) lines.push(`import * as c from ${JSON.stringify(CHILD_PROCESS)};`);
+      if (REPLACED[args.path]) for (const [as, file] of Object.entries(REPLACING)) lines.push(`import * as ${as} from ${JSON.stringify(file)};`);
       for (const [name, made] of Object.entries(REPLACED[args.path] ?? {})) lines.push(`export const ${name} = ${made};`);
       return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
     });
@@ -201,9 +209,12 @@ function addonsOf(file) {
   return names;
 }
 
-// Node's globals (bare-node-runtime/global). With --lazy-globals (measured by profile.ts, not shipped): those the host
-// may not use at its start, fetch, web crypto, MessageChannel and WebSocket, loaded when first asked for.
-const GLOBALS = argv.includes('--lazy-globals')
+// Node's globals, as bare-node-runtime/global sets them, but those the host does not use at its start (fetch, web
+// crypto, MessageChannel and WebSocket: 135 ms of modules loaded from files, 13 ms from the bundle, 0358) loaded when
+// first asked for (0370). With --eager-globals (for profile.ts to compare), bare-node-runtime/global itself.
+const NODE_VERSION = /process\.versions\.node = '([^']+)'/.exec(readFileSync(join(HERE, 'node_modules/bare-node-runtime/global.js'), 'utf8'))?.[1];
+if (!NODE_VERSION) throw new Error('bare-node-runtime/global sets the globals otherwise than build.mjs knows: look at it');
+const GLOBALS = !argv.includes('--eager-globals')
   ? [
       "require('bare-abort-controller/global'); require('bare-encoding/global'); require('bare-events/global'); require('bare-performance/global'); require('bare-process/global'); require('bare-stream/global')",
       'const __lazy = (names, load) => { for (const n of names) Object.defineProperty(globalThis, n, { configurable: true, get() { const m = load(); for (const k of names) Object.defineProperty(globalThis, k, { value: m[k], writable: true, configurable: true }); return globalThis[n] }, set(v) { Object.defineProperty(globalThis, n, { value: v, writable: true, configurable: true }) } }) }',
@@ -211,7 +222,7 @@ const GLOBALS = argv.includes('--lazy-globals')
       "__lazy(['crypto', 'Crypto', 'CryptoKey', 'SubtleCrypto'], () => { const c = require('bare-crypto/web'); return { crypto: c, Crypto: c.Crypto, CryptoKey: c.CryptoKey, SubtleCrypto: c.SubtleCrypto } })",
       "__lazy(['MessageChannel', 'MessagePort', 'BroadcastChannel'], () => require('bare-worker'))",
       "__lazy(['WebSocket'], () => ({ WebSocket: require('bare-ws').Socket }))",
-      "process.versions.node = '26.13.0'",
+      `process.versions.node = '${NODE_VERSION}'`,
     ]
   : ["require('bare-node-runtime/global')"];
 
@@ -246,12 +257,13 @@ await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
 ]);
 // With --measure, what profile.ts runs under each runtime: bench.ts by itself, the parts timed alone (micro.ts) and its
 // worker, and main.ts with its start profiled.
-const measured = argv.includes('--measure') ? ['bench', 'micro', 'micro-worker', 'start'] : [];
+const measured = argv.includes('--measure') ? ['bench', 'micro', 'micro-worker', 'start', 'wire-probe'] : [];
 if (measured.length) {
   await bundle('bench', join(HERE, 'src/bench-main.ts'), start);
   await bundle('micro', join(HERE, 'src/micro.ts'), start);
   await bundle('start', join(HERE, 'src/start-main.ts'), start);
   await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
+  await bundle('wire-probe', join(HERE, 'src/wire-probe.ts'), GLOBALS);
 }
 if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
 else {

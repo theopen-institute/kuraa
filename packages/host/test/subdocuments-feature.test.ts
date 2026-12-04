@@ -45,6 +45,9 @@ describe('Documents in documents', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
     running = await startHost({ dir, timings: FAST, features: [compileFeature, subdocumentsFeature] });
+    // Off by default (0371): turned on for the workspace, as a person does in Settings › Components.
+    expect((await get('subdocuments/texts')).status).not.toBe(200);
+    expect((await api('/api/features/subdocuments', { method: 'PATCH', body: JSON.stringify({ on: true, by: ANA }) })).status).toBe(200);
   });
 
   afterEach(async () => {
@@ -52,7 +55,7 @@ describe('Documents in documents', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is on by default, and names the folders with text of their own', async () => {
+  it('names the folders with text of their own', async () => {
     expect((await get('subdocuments/texts')).body).toEqual({ folders: ['novel/one'] });
   });
 

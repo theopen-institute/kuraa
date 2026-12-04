@@ -567,7 +567,7 @@ async function main(): Promise<void> {
   if (!existsSync(NATIVE)) throw new Error(`No libgit2 for this computer at ${NATIVE}: build it (packages/git-native)`);
   if (!flag('no-build')) {
     say('Building (build.mjs --measure)…');
-    execFileSync(process.execPath, [join(HERE, 'build.mjs'), '--measure', ...(flag('lazy-globals') ? ['--lazy-globals'] : [])], { stdio: 'ignore' });
+    execFileSync(process.execPath, [join(HERE, 'build.mjs'), '--measure', ...(flag('eager-globals') ? ['--eager-globals'] : [])], { stdio: 'ignore' });
   }
   say(`Node ${version('node')} (${NODE}), Bare ${version('bare')}, load ${load()}`);
   if (what === 'micro') await micro();

@@ -8,6 +8,7 @@ import { LibgitRepository } from './repositoryLibgit.js';
 import { GitProgram } from './gitProgram.js';
 import { NotHere, type Quarantine, type Repository } from './repository.js';
 import type { FromHost, ToHost, Opened, WireError } from './repositoryThreaded.js';
+import { carried } from './wire.js';
 
 const port = parentPort!;
 // What the host's process has set for libgit2 (where its module is), where this thread has no environment of its own.
@@ -160,10 +161,12 @@ port.on('message', (m: FromHost) => {
           if (!target) throw new Error(lg ? `No repository ${m.h} on libgit2's thread` : `libgit2 is not here, on its thread: ${libgitError()}`);
           const fn = target[m.method];
           if (typeof fn !== 'function') throw new Error(`A repository has no ${m.method}`);
-          const value = await fn.apply(target, m.args.map((a) => revive(a, m.id)));
+          const args = (m.json !== undefined ? JSON.parse(m.json) : m.args) as unknown[];
+          const value = await fn.apply(target, args.map((a) => revive(a, m.id)));
           // Dropped (as every quarantine is, last, kept or not): let go of.
           if (quarantined.has(m.h) && m.method === 'drop') done(m.h);
-          send({ t: 'done', id: m.id, value: register(value) });
+          // As it is, or as JSON where that carries it quicker (wire.ts).
+          send({ t: 'done', id: m.id, ...carried(register(value)) });
         } catch (e) {
           send({ t: 'fail', id: m.id, error: wireError(e) });
         }

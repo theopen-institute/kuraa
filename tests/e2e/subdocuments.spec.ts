@@ -16,6 +16,12 @@ const on = (p: string) => existsSync(join(E2E.dir, p));
 const readIn = (p: string) => (on(p) ? readFileSync(join(E2E.dir, p), 'utf8') : '');
 const open = (page: Page) => page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
 
+// Off by default (0371): on for these tests, off again for the specs after them.
+const turn = async (on: boolean) =>
+  expect((await api('/api/features/subdocuments', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Writer', email: 'w@example.org', color: '#3366aa' } }) })).status).toBe(200);
+test.beforeAll(() => turn(true));
+test.afterAll(() => turn(false));
+
 test('a folder with text of its own is one row, its text’s title; New document inside makes a document one', async ({ page }) => {
   const folder = `subdocs-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/part/index.md`, 'Part One', 'It began at sea.')).status).toBe(201);

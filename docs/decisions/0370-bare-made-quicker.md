@@ -11,6 +11,35 @@ owner's asking, each merged on its own and added here as it is:
 
 Measured on this Mac (Apple silicon), Bare 1.39, Node 24.20, the computer's load given with each.
 
+## 1 · Large answers to and from libgit2's thread carried as JSON
+
+**Status: built.** Bare copies a message between threads in JavaScript: bare-structured-clone walks the value and
+encodes it again, and the other side decodes it, where Node uses V8's serializer, in C++. Timed alone
+([wire-probe.ts](../../packages/host-bare/src/wire-probe.ts), best of five, load 5–6), each message as the thread's
+are:
+
+| | Node, cloned | Node, JSON | Bare, cloned | Bare, JSON |
+|---|---:|---:|---:|---:|
+| 5,000 small calls, one at a time | 51 ms | 44 | 76 | 79 |
+| 2,000 calls carrying 3 kB | 21 | 34 | 41 | 43 |
+| 20 calls carrying 5,000 entries (a listing) | 98 | 74 | 165 | **40** |
+
+So under Bare a large answer goes quicker as JSON text (V8's own JSON, and one string copied) than Node's clone; a
+small one gains nothing, its cost being in the message itself. [wire.ts](../../packages/host/src/wire.ts), on both
+sides (repositoryThreaded.ts, libgitWorker.ts): under Bare, a call's arguments or its answer that hold 256 values or
+more and are made only of what JSON gives back as it was (plain objects and arrays, strings, finite numbers,
+booleans, null; an object's property left undefined, which a reader finds undefined either way) go as JSON; anything
+else (bytes, a Date, a Map, an instance of a class, a small value) as it is. Under Node all as before. An answer that
+came as JSON is not walked again for bytes to make Buffers of (the host did so for every answer, copying each array).
+
+In the host (`profile.ts micro`, libgit2 on its thread, load 5.2–5.6), Bare with it against without: **20 listings of
+1,000 files 45 ms → 27 ms (−40%)**, Node's 37–38; 2,000 resolves, 500 blobs read and 200 written as they were (small
+answers, or bytes). What is left of a call's cost under Bare, about 8 µs more than Node's for each, is bare-worker's
+message itself.
+
+Tried: [wire.test.ts](../../packages/host/test/wire.test.ts) (what goes as JSON and what does not, and that it comes
+back the same), and bare.test.ts, the host under Bare committing and listing through its thread.
+
 ## 3 · A folder's listing read 1,024 names a request
 
 **Status: built.** bare-fs's `readdir` opens the folder and reads it 32 names a request, and for each entry joins a

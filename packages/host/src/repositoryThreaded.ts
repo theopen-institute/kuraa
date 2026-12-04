@@ -11,13 +11,15 @@ import { NotHere, type Quarantine, type Repository, type Served } from './reposi
 import type { GitProgram } from './gitProgram.js';
 import { LibgitRepository } from './repositoryLibgit.js';
 import { libgitWorkerData, takeEarlyWorker } from './libgitEarly.js';
+import { carried, landed } from './wire.js';
 
 // —— What goes between the two sides ——
 
 export type FromHost =
   | { t: 'open'; h: number; dir: string; env: Record<string, string>; program: boolean }
   | { t: 'close'; h: number }
-  | { t: 'call'; id: number; h: number; method: string; args: unknown[] }
+  // Its arguments as they are, or as JSON where that carries them quicker (wire.ts).
+  | { t: 'call'; id: number; h: number; method: string; args?: unknown[]; json?: string }
   | { t: 'chunk'; stream: number; value: Uint8Array }
   | { t: 'end'; stream: number }
   | { t: 'reply'; reply: number; value: unknown }
@@ -29,7 +31,8 @@ export interface WireError {
   notHere: boolean;
 }
 export type ToHost =
-  | { t: 'done'; id: number; value: unknown }
+  // What it gave as it is, or as JSON (wire.ts).
+  | { t: 'done'; id: number; value?: unknown; json?: string }
   | { t: 'fail'; id: number; error: WireError }
   | { t: 'cb'; call: number; fn: number; args: unknown[]; reply: number }
   | { t: 'pull'; stream: number };
@@ -127,7 +130,8 @@ class Thread {
       this.calls.set(id, { resolve: (v) => resolve(wrap(v)), reject, fns });
       // Kept going while a call is out, as a process the git program runs is.
       (w as { ref?: () => void }).ref?.();
-      w.postMessage({ t: 'call', id, h, method, args: sent } satisfies FromHost);
+      const c = carried(sent);
+      w.postMessage({ t: 'call', id, h, method, ...('json' in c ? { json: c.json } : { args: sent }) } satisfies FromHost);
     });
   }
 
@@ -152,7 +156,11 @@ class Thread {
     if (!c) return;
     this.calls.delete(m.id);
     this.idle();
-    if (m.t === 'done') c.resolve(buffers(m.value));
+    if (m.t === 'done') {
+      // As JSON: no bytes in it to make Buffers of.
+      const got = landed(m);
+      c.resolve(got.plain ? got.value : buffers(got.value));
+    }
     else c.reject(rebuilt(m.error));
   }
 

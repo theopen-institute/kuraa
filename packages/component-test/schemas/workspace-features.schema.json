@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A Kuraa workspace’s features (.kuraa/features.json)",
+  "description": "By feature id: whether it is on in the workspace, and its settings there. An entry whose id is not a feature’s, or that is not an object, is passed over.",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "on": {
+        "type": "boolean",
+        "description": "Whether it is on in the workspace; as the feature says where not given."
+      }
+    },
+    "additionalProperties": {
+      "description": "One of its settings, as the feature declares it."
+    }
+  }
+}

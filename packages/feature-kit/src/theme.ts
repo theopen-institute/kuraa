@@ -221,6 +221,8 @@ const FONT = /^[A-Za-z0-9 ,'"-]{1,200}$/;
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$/;
 const FONT_FILE = /^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\.(?:woff2|ttf|otf)$/;
 const WEIGHT = /^[1-9]00(?: [1-9]00)?$/;
+/** The patterns a theme's values are checked by, for the JSON Schema published for its authors (0344). */
+export const THEME_PATTERNS = { colour: COLOUR, font: FONT, family: FAMILY, fontFile: FONT_FILE, weight: WEIGHT } as const;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A colour's relative luminance (WCAG 2), from #rgb or #rrggbb. */
@@ -274,7 +276,7 @@ export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCh
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
-  const extra = Object.keys(v).filter((k) => !['label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles', 'marks'].includes(k));
+  const extra = Object.keys(v).filter((k) => !['$schema', 'label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles', 'marks'].includes(k));
   if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes, font files and marks; not ${extra.map((k) => `"${k}"`).join(', ')}`;
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a theme needs a label (its name, up to 60 characters)';
   if (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 200)) return 'its description is a phrase, up to 200 characters';

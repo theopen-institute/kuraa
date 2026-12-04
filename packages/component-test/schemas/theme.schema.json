@@ -1,0 +1,353 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A Kuraa theme: the page’s colours, fonts and sizes",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema, for an editor: ignored by Kuraa."
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "\\S",
+      "description": "Its name, up to 60 characters."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "What it is like, in a phrase."
+    },
+    "light": {
+      "type": "object",
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/colour"
+        },
+        "panel": {
+          "$ref": "#/$defs/colour"
+        },
+        "surface": {
+          "$ref": "#/$defs/colour"
+        },
+        "text": {
+          "$ref": "#/$defs/colour"
+        },
+        "muted": {
+          "$ref": "#/$defs/colour"
+        },
+        "border": {
+          "$ref": "#/$defs/colour"
+        },
+        "accent": {
+          "$ref": "#/$defs/colour"
+        },
+        "accent-soft": {
+          "$ref": "#/$defs/colour"
+        },
+        "warn": {
+          "$ref": "#/$defs/colour"
+        },
+        "warn-soft": {
+          "$ref": "#/$defs/colour"
+        },
+        "code-bg": {
+          "$ref": "#/$defs/colour"
+        },
+        "selected": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-comment": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-keyword": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-string": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-number": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-atom": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-function": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-definition": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-builtin": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-property": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-type": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-operator": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-meta": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-inserted": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-deleted": {
+          "$ref": "#/$defs/colour"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Its colours in the light scheme; the app’s own for the rest. Text, warnings and the accent must stay legible on their backgrounds."
+    },
+    "dark": {
+      "type": "object",
+      "properties": {
+        "bg": {
+          "$ref": "#/$defs/colour"
+        },
+        "panel": {
+          "$ref": "#/$defs/colour"
+        },
+        "surface": {
+          "$ref": "#/$defs/colour"
+        },
+        "text": {
+          "$ref": "#/$defs/colour"
+        },
+        "muted": {
+          "$ref": "#/$defs/colour"
+        },
+        "border": {
+          "$ref": "#/$defs/colour"
+        },
+        "accent": {
+          "$ref": "#/$defs/colour"
+        },
+        "accent-soft": {
+          "$ref": "#/$defs/colour"
+        },
+        "warn": {
+          "$ref": "#/$defs/colour"
+        },
+        "warn-soft": {
+          "$ref": "#/$defs/colour"
+        },
+        "code-bg": {
+          "$ref": "#/$defs/colour"
+        },
+        "selected": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-comment": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-keyword": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-string": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-number": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-atom": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-function": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-definition": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-builtin": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-property": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-type": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-operator": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-meta": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-inserted": {
+          "$ref": "#/$defs/colour"
+        },
+        "tok-deleted": {
+          "$ref": "#/$defs/colour"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Its colours in the dark scheme; the app’s own for the rest."
+    },
+    "fonts": {
+      "type": "object",
+      "description": "Its fonts, each a list by name: the interface’s (font), a document’s text (serif), its title and headings (title) and code (mono).",
+      "properties": {
+        "font": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ,'\"-]{1,200}$"
+        },
+        "serif": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ,'\"-]{1,200}$"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ,'\"-]{1,200}$"
+        },
+        "mono": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ,'\"-]{1,200}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "sizes": {
+      "type": "object",
+      "description": "Its sizes; the app’s own for the rest.",
+      "properties": {
+        "doc-text": {
+          "type": "number",
+          "minimum": 13,
+          "maximum": 28,
+          "description": "A document’s text, in px at the browser’s own text size (px), 13 to 28."
+        },
+        "doc-leading": {
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 2.2,
+          "description": "A factor, 1 the app’s own, 1.2 to 2.2."
+        },
+        "doc-measure": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 80,
+          "description": "A factor, 1 the app’s own, 50 to 80."
+        },
+        "doc-headings": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.6,
+          "description": "A factor, 1 the app’s own, 0 to 1.6."
+        },
+        "ui-text": {
+          "type": "number",
+          "minimum": 0.85,
+          "maximum": 1.4,
+          "description": "A factor, 1 the app’s own, 0.85 to 1.4."
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "A factor, 1 the app’s own, 0 to 2."
+        },
+        "density": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.4,
+          "description": "A factor, 1 the app’s own, 0.75 to 1.4."
+        },
+        "doc-width": {
+          "type": "number",
+          "minimum": 30,
+          "maximum": 80,
+          "description": "A document’s text’s width, which doc-measure replaced (rem), 30 to 80.",
+          "deprecated": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "fontFiles": {
+      "type": "array",
+      "description": "Fonts it brings as files beside it, for a document’s fonts alone (serif, title, mono), which must name each: up to 12, each up to 2 MB, 8 MB in all.",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 -]{0,59}$",
+            "description": "The family its fonts name it by (not beginning “Kuraa ”)."
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}(?:\\/[A-Za-z0-9_-][A-Za-z0-9._ -]{0,80}){0,3}\\.(?:woff2|ttf|otf)$",
+            "description": "Its .woff2, .ttf or .otf file, beside the theme: fonts/Literata.woff2."
+          },
+          "weight": {
+            "type": "string",
+            "pattern": "^[1-9]00(?: [1-9]00)?$",
+            "description": "Its weight or range of weights: 400, or 100 900."
+          },
+          "style": {
+            "enum": [
+              "normal",
+              "italic"
+            ]
+          }
+        },
+        "required": [
+          "family",
+          "file"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "marks": {
+      "enum": [
+        "hidden",
+        "shown"
+      ],
+      "description": "Whether a document’s Markdown marks are shown around what they make."
+    }
+  },
+  "required": [
+    "label"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "light"
+      ]
+    },
+    {
+      "required": [
+        "dark"
+      ]
+    },
+    {
+      "required": [
+        "fonts"
+      ]
+    },
+    {
+      "required": [
+        "sizes"
+      ]
+    },
+    {
+      "required": [
+        "marks"
+      ]
+    }
+  ],
+  "$defs": {
+    "colour": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+      "description": "#rgb or #rrggbb."
+    }
+  }
+}

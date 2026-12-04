@@ -5,10 +5,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./schemas/*": "./schemas/*"
   },
   "files": [
-    "dist"
+    "dist",
+    "schemas"
   ],
   "bin": {
     "kuraa-component": "./dist/cli.js"
@@ -19,7 +21,8 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
-      }
+      },
+      "./schemas/*": "./schemas/*"
     }
   },
   "scripts": {

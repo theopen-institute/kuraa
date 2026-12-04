@@ -10,7 +10,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { hashing, randomBytes, sameSecret } from './crypto.js';
 import { constants, existsSync, lstatSync, statSync } from 'node:fs';
-import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa/session/server';
@@ -40,7 +40,8 @@ import { forSeat } from './youStore.js';
 import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
-import { ORDER_FILE, followOrders, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
+import { ORDER_FILE, followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, ordersAfterRestore, readOrders, writeOrders } from './order.js';
+import { HELD_ID } from './deleted-files.js';
 import { errorBody } from './error-kinds.js';
 import { create as contentDisposition } from 'content-disposition';
 
@@ -601,29 +602,70 @@ const fileRoutes: Route[] = [
     // A folder: everything in it but others' own files, which stay where they are, theirs.
     const me = host.features.person();
     const theirs = isFolder ? (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && ownerOf(p) !== null && ownerOf(p) !== me) : [];
+    // Where it stood in its folder's order (0093), to be put back there by an undo (0396).
+    const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    const name = path.slice(folder ? folder.length + 1 : 0);
+    const order = (await readOrders(host, [orderFileOf(folder)])).get(folder);
+    const place = order?.includes(name) ? { folder, name, after: order[order.indexOf(name) - 1] ?? null } : null;
+    // Taken away into the hold rather than removed, so it can be undone (0396); moved, so retried while Windows says
+    // busy (another program has a file open, for a moment) as a removal was.
+    const holding = await host.deleted.begin(path, place);
+    let undo: string | null = null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
-      // A folder's open rooms go with it.
-      if (isFolder) await host.dropRoomsUnder(path);
-      else await host.dropRoom(path);
-      if (theirs.length) {
-        const gone = (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && !theirs.includes(p));
-        for (const p of gone) await rm(host.resolvePath(p, { link: 'self' }), { force: true, maxRetries: 5 });
-        await removeEmptyFolders(abs);
-        return host.commitPaths(gone, `Delete ${path} (but others’ own files in it)`);
+      try {
+        // A folder's open rooms go with it.
+        if (isFolder) await host.dropRoomsUnder(path);
+        else await host.dropRoom(path);
+        let commit: string | null;
+        if (theirs.length) {
+          const gone = (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && !theirs.includes(p));
+          for (const p of gone) await holding.take(p);
+          await removeEmptyFolders(abs);
+          commit = await host.commitPaths(gone, `Delete ${path} (but others’ own files in it)`);
+        } else {
+          await holding.take(path);
+          for (const c of companions) {
+            await holding.take(c);
+            await holding.tidyAbove(c);
+          }
+          if (ownFiles) {
+            await host.dropRoomsUnder(ownFiles);
+            await holding.take(ownFiles);
+          }
+          commit = await host.commitPaths([path, ...companions, ...(ownFiles ? [ownFiles] : [])], `Delete ${path}`);
+        }
+        undo = await holding.keep();
+        return commit;
+      } catch (e) {
+        // Not deleted after all: what was taken is put back, as it was.
+        await holding.giveBack();
+        throw e;
       }
-      // Retried while Windows says busy (another program has a file open, for a moment).
-      await rm(abs, { recursive: true, maxRetries: 5 });
-      for (const c of companions) await host.features.removeOwn(c);
-      if (ownFiles) {
-        await host.dropRoomsUnder(ownFiles);
-        await rm(host.resolvePath(ownFiles, { link: 'self' }), { recursive: true, maxRetries: 5 });
-      }
-      return host.commitPaths([path, ...companions, ...(ownFiles ? [ownFiles] : [])], `Delete ${path}`);
     });
     await followOrders(host, (orders) => ordersAfterDelete(orders, path), `Order after deleting ${path}`);
     void host.features.emit('delete', { path, folder: isFolder });
-    send(res, 200, { path, commit });
+    send(res, 200, { path, commit, undo });
+  }),
+
+  // A delete undone (0396): what it took away put back where it was, from where the host held it, and committed; in
+  // its folder's order where it stood. Refused where it is no longer held (410), or something is there again (409).
+  route('POST', '/api/files/restore', async ({ host, req, res }) => {
+    const { undo } = await readChecked(req, body({ undo: z.string().regex(HELD_ID) }));
+    const held = await host.deleted.held(undo);
+    if (!held) throw new HttpError(410, 'That delete can no longer be undone');
+    if (host.peers) {
+      for (const p of held.paths) if (!(await host.peers.access(p)).canWrite) throw new NotAllowed(`You may not make ${p}`);
+    }
+    const commit = await host.serial(async () => {
+      await host.requireWritable();
+      const clashes = await host.deleted.clashes(undo);
+      if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
+      return host.commitPaths(await host.deleted.putBack(undo), `Restore ${held.path}`);
+    });
+    const place = held.place;
+    if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);
+    send(res, 200, { path: held.path, paths: held.paths, commit });
   }),
 ];
 

@@ -17,7 +17,9 @@ const FADES_MS = 6000;
 // The note that faded or was dismissed: that one, not its words, so the same words said again
 // are shown again (0136: a second "Saved version", a second outside edit merged, were not).
 const hidden = shallowRef<Notice | null>(null);
-const stays = computed(() => props.notice?.kind === 'warn' || !!props.notice?.actions?.length);
+const stays = computed(() => props.notice?.kind === 'warn' || (!!props.notice?.actions?.length && !props.notice.fades));
+/** How long a note that fades with something to do in it is shown (0396: Undo): long enough to reach it. */
+const ACTS_FADES_MS = 10_000;
 /** Each note a toast of its own, so a new one starts its time afresh. */
 const ids = new WeakMap<Notice, number>();
 let next = 0;
@@ -44,7 +46,7 @@ function escaped(event: KeyboardEvent) {
       v-if="notice"
       :key="idOf(notice)"
       :open="hidden !== notice"
-      :duration="stays ? Infinity : FADES_MS"
+      :duration="stays ? Infinity : notice.actions?.length ? ACTS_FADES_MS : FADES_MS"
       :type="notice.kind === 'warn' ? 'foreground' : 'background'"
       :class="['notice-toast', notice.kind]"
       data-testid="notice"

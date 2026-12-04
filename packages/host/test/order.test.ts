@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { formatOrder, ordersAfterCreate, ordersAfterDelete, ordersAfterRename, orderedFolder, parseOrder } from '../src/order.js';
+import { formatOrder, ordersAfterCreate, ordersAfterDelete, ordersAfterRename, ordersAfterRestore, orderedFolder, parseOrder } from '../src/order.js';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -33,6 +33,16 @@ describe('an order file', () => {
     expect(ordersAfterRename(orders, 'other/z.md', 'other/y.md')).toEqual(new Map());
     expect(ordersAfterDelete(orders, 'drafts/x.md')).toEqual(new Map([['drafts', []]]));
     expect(ordersAfterDelete(orders, 'drafts/nothing.md')).toEqual(new Map());
+  });
+
+  it('takes back a deleted name where it stood, at the start where its neighbour has gone, never twice (0396)', () => {
+    const orders = new Map([['novel', ['b.md', 'c.md']], ['', ['novel']]]);
+    expect(ordersAfterRestore(orders, 'novel', 'a.md', 'b.md')).toEqual(new Map([['novel', ['b.md', 'a.md', 'c.md']]]));
+    expect(ordersAfterRestore(orders, 'novel', 'a.md', null)).toEqual(new Map([['novel', ['a.md', 'b.md', 'c.md']]]));
+    expect(ordersAfterRestore(orders, 'novel', 'a.md', 'gone.md')).toEqual(new Map([['novel', ['a.md', 'b.md', 'c.md']]]));
+    expect(ordersAfterRestore(orders, 'novel', 'b.md', null)).toEqual(new Map());
+    // Its folder arranged by name since: so it stays.
+    expect(ordersAfterRestore(orders, 'drafts', 'x.md', null)).toEqual(new Map());
   });
 });
 

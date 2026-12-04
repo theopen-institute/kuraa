@@ -183,12 +183,12 @@ const own = computed<Item[]>(() => [
         <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
       </DropdownMenuItem>
 
-      <!-- Deleting it, apart from the rest (0374), as the file tree's menu has it; not for someone who may not change it. -->
+      <!-- Deleting it, apart from the rest (0374), as the file tree's menu has it, at once with Undo (0396); not for someone who may not change it. -->
       <template v-if="!readOnly">
         <DropdownMenuSeparator class="menu-divider" />
         <DropdownMenuItem as="button" type="button" class="menu-item danger" data-testid="menu-delete" @select.prevent="then(() => emit('remove'))">
           <span class="menu-check" aria-hidden="true" />
-          <span class="menu-label">{{ S.common.deleteEllipsis }}</span>
+          <span class="menu-label">{{ S.common.delete }}</span>
         </DropdownMenuItem>
       </template>
 

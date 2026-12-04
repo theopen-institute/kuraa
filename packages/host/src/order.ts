@@ -56,6 +56,18 @@ export function ordersAfterDelete(orders: ReadonlyMap<string, readonly string[]>
 }
 
 /**
+ * How the orders change when a deleted file or folder is put back (0396): `name` in `folder`'s order again, after
+ * `after` (null: first), where the folder is still arranged and does not name it already; at the start where `after`
+ * is no longer named.
+ */
+export function ordersAfterRestore(orders: ReadonlyMap<string, readonly string[]>, folder: string, name: string, after: string | null): Map<string, string[]> {
+  const was = orders.get(folder);
+  if (!was || was.includes(name)) return new Map();
+  const at = after === null ? 0 : was.indexOf(after) + 1;
+  return new Map([[folder, [...was.slice(0, at), name, ...was.slice(at)]]]);
+}
+
+/**
  * How the orders change when files or folders are made (0306): each new thing
  * named at the start of its folder's order, where that folder has one, the
  * last made first; and a new folder it was made in (`isNewFolder`: an import's)

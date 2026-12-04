@@ -359,6 +359,8 @@ export const S = {
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
+    /** Where no text is typed, ⌘Z undoes a change to files (0396). */
+    undoNote: 'in text; elsewhere, the last change to files',
     /** What an empty document says: little (the cues and keys are in Markdown and shortcuts, ⌘/). */
     placeholder: 'Start writing…',
   },
@@ -430,13 +432,28 @@ export const S = {
     renameTo: 'Rename to',
     renameFolderTo: 'Rename folder to',
     newFolder: 'New folder',
-    deleteAsk: (name: string) => `Delete ${quote(name)}? It goes for everyone, and stays in the workspace’s history.`,
     deleteFolderAsk: (name: string, files: number) =>
-      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone, and stays in the workspace’s history.`,
+      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it (${keyLabel('Mod-z')}) for a while, and it stays in the workspace’s history.`,
     conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
     conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document, to choose between. Click to go to the first`,
     noType: (path: string) => `${path}: Kuraa does not open this kind of file. You can rename, move or delete it.`,
     untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
+  },
+
+  /** File actions undone and redone (0396): what each was, as the note after ⌘Z says it. */
+  fileUndo: {
+    undo: 'Undo',
+    redo: 'Redo',
+    /** The note after a delete, with Undo. */
+    deleted: (name: string) => `Deleted ${quote(name)}.`,
+    delete: (name: string) => `delete ${quote(name)}`,
+    rename: (name: string) => `rename ${quote(name)}`,
+    move: (name: string) => `move ${quote(name)}`,
+    arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
+    newFolder: (name: string) => `new folder ${quote(name)}`,
+    newFile: (name: string) => `new file ${quote(name)}`,
+    undone: (said: string) => `Undone: ${said}.`,
+    redone: (said: string) => `Redone: ${said}.`,
   },
 
 

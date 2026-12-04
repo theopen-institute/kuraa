@@ -9,7 +9,9 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import type { TypeRegistry } from '@kuraa/kernel';
 import type { FeatureMenuItem } from '@kuraa/feature-kit/client';
 import type { HostApi, TreeFile } from './api.js';
+import type { Notice } from './types.js';
 import { askConfirm, askText } from './ask.js';
+import { FileUndo, type FileStep } from './fileUndo.js';
 import { fileTypeChoices } from './tree.js';
 import { createdStamp, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
@@ -53,6 +55,8 @@ const emit = defineEmits<{
   error: [error: unknown];
   /** Something to say in passing (0109: references a move left as they were). */
   notice: [text: string];
+  /** A note to show as it is (0396: a delete, with Undo; what ⌘Z undid, with Redo). */
+  say: [notice: Notice];
   /** Open this file and its Document settings. */
   documentSettings: [path: string];
   /** Open this file to the side of the one open, in another pane (0178). */
@@ -95,6 +99,122 @@ async function act(fn: () => Promise<unknown>, select?: string | null): Promise<
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+/** A file or folder as people know it: a document's title, else its name. */
+const labelOf = (p: string) => props.files.find((f) => f.path === p)?.title || nameOf(p);
+
+// Undo and redo of what is done here (0396): each action, once done, a step whose undoing does its opposite. ⌘Z where
+// no text is typed (App.vue's keys), and a delete's note, undo the last.
+const undoing = new FileUndo();
+// Another workspace, another stack: this one's steps would act on the wrong host.
+watch(() => props.api, () => undoing.clear());
+
+type Orders = Map<string, string[] | null>;
+/** The orders of these folders ('' the top) as they are now: null where one is not arranged. */
+const ordersOf = (folders: string[]): Orders => new Map([...new Set(folders)].map((f) => [f, props.orders?.[f] ? [...props.orders[f]] : null]));
+/** Folders' orders made again as they were (`was`), where they were arranged then or are `now`. */
+async function putOrders(api: HostApi, was: Orders, now: Orders): Promise<void> {
+  for (const [folder, names] of was) if (names || now.get(folder)) await api.setOrder(folder, names ?? []);
+}
+/** The open file once `from` is `to`: itself, or inside a folder that is; as it is otherwise. */
+function following(from: string, to: string): string | null {
+  const s = props.selected;
+  return s === from ? to : s?.startsWith(`${from}/`) ? to + s.slice(from.length) : s;
+}
+/** Whether the open file is `path`, or inside it. */
+const isIn = (path: string) => props.selected === path || !!props.selected?.startsWith(`${path}/`);
+/** What a rename says: a move where its folder changed. */
+const renameSaid = (from: string, to: string) => (folderOf(from) === folderOf(to) ? S.fileUndo.rename(labelOf(from)) : S.fileUndo.move(labelOf(from)));
+
+/**
+ * A rename or move done (`from` to `to`), undone by doing it the other way. `titles`: a document's title to give it
+ * going back, and going forth again (where it was given one); `before`, the folders' orders as they were before it.
+ */
+function renameStep(said: string, from: string, to: string, titles: [back?: string, forth?: string], before: Orders): FileStep {
+  const api = props.api;
+  return {
+    said,
+    back: async () => {
+      const now = ordersOf([...before.keys()]);
+      const was = props.selected;
+      // Named by hand, as before: not named after its title again when it is left.
+      byHand.add(from);
+      try {
+        await api.renameFile(to, from, titles[0]);
+        await putOrders(api, before, now);
+      } finally {
+        changed(was, following(to, from));
+      }
+      return renameStep(said, to, from, [titles[1], titles[0]], now);
+    },
+  };
+}
+
+/** A folder's order changed (dragged into place, sorted by name), undone by making it as it was (`before`). */
+function orderStep(said: string, folder: string, before: Orders): FileStep {
+  const api = props.api;
+  return {
+    said,
+    back: async () => {
+      const now = ordersOf([folder]);
+      try {
+        await putOrders(api, before, now);
+      } finally {
+        changed(props.selected);
+      }
+      return orderStep(said, folder, now);
+    },
+  };
+}
+
+/** A file or folder made (or put back), undone by deleting it; done again by putting it back. */
+function madeStep(said: string, path: string, folder: boolean): FileStep {
+  const api = props.api;
+  return {
+    said,
+    back: async () => {
+      const was = props.selected;
+      const gone = isIn(path);
+      const r = await api.deleteFile(path);
+      changed(was, gone ? null : undefined);
+      return r.undo ? deletedStep(said, path, folder, r.undo) : null;
+    },
+  };
+}
+
+/** A file or folder deleted, undone by putting back what the host held of it (`undo`); done again by deleting it. */
+function deletedStep(said: string, path: string, folder: boolean, undo: string): FileStep {
+  const api = props.api;
+  return {
+    said,
+    back: async () => {
+      const was = props.selected;
+      await api.restoreDeleted(undo);
+      // Shown where it is again; a file opened, as it was likely open when it went.
+      emit('reveal', folder ? `${path}/` : path);
+      changed(was, folder ? undefined : path);
+      return madeStep(said, path, folder);
+    },
+  };
+}
+
+/**
+ * ⌘Z where no text is typed (0396): the last file action undone, or (`redo`) the last undone done again, and said,
+ * with what does the opposite. Whether there was one.
+ */
+function undo(redo = false): boolean {
+  if (!undoing.can(redo)) return false;
+  undoing.step(redo).then((r) => {
+    if (!r) return;
+    const again = r.undone;
+    emit('say', {
+      kind: 'info',
+      text: (r.undone ? S.fileUndo.undone : S.fileUndo.redone)(r.said),
+      fades: true,
+      actions: [{ label: again ? S.fileUndo.redo : S.fileUndo.undo, run: () => void undo(again), testid: again ? 'notice-redo' : 'notice-undo' }],
+    });
+  }, (e: unknown) => emit('error', e));
+  return true;
+}
 
 /** The folder of the open file: where a new folder goes unless one is named. */
 const here = () => (props.selected?.includes('/') ? props.selected.slice(0, props.selected.lastIndexOf('/') + 1) : '');
@@ -216,7 +336,7 @@ async function made(file: { path: string; type: string; title: string | null }) 
   // Named or titled, it has something in it: written at once (a draft is for a document with nothing yet: 0097).
   const content = file.title && type?.title ? type.title.write('', file.title) : '';
   emit('reveal', file.path);
-  await act(() => props.api.createFile(file.path, content), file.path);
+  if (await act(() => props.api.createFile(file.path, content), file.path)) undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
 }
 
 async function newFolder(inside?: string) {
@@ -225,7 +345,7 @@ async function newFolder(inside?: string) {
   const path = (await askText(S.tree.newFolder, `${base}new-folder`, S.common.create))?.trim().replace(/\/+$/, '');
   if (!path) return;
   emit('reveal', `${path}/`);
-  await act(() => props.api.createFolder(path), props.selected);
+  if (await act(() => props.api.createFolder(path), props.selected)) undoing.push(madeStep(S.fileUndo.newFolder(nameOf(path)), path, true));
 }
 
 // Renaming: a document's title and filename together; any other file's name (or path).
@@ -239,7 +359,10 @@ async function renameFile(from: string) {
     return;
   }
   const to = (await askText(S.tree.renameTo, from, S.common.rename))?.trim();
-  if (to && to !== from) await act(() => props.api.renameFile(from, to), props.selected === from ? to : props.selected);
+  if (!to || to === from) return;
+  const said = renameSaid(from, to);
+  const before = ordersOf([folderOf(from), folderOf(to)]);
+  if (await act(() => props.api.renameFile(from, to), props.selected === from ? to : props.selected)) undoing.push(renameStep(said, from, to, [], before));
 }
 
 async function renamed(change: { to: string; title?: string }) {
@@ -250,7 +373,13 @@ async function renamed(change: { to: string; title?: string }) {
   if (open?.path === file.path) open = null;
   const title = change.title !== undefined && change.title !== file.title ? change.title : undefined;
   if (change.to === file.path && title === undefined) return;
-  await act(() => props.api.renameFile(file.path, change.to, title), props.selected === file.path ? change.to : props.selected);
+  const said = renameSaid(file.path, change.to);
+  const before = ordersOf([folderOf(file.path), folderOf(change.to)]);
+  const back = title !== undefined ? (file.title ?? undefined) : undefined;
+  if (await act(() => props.api.renameFile(file.path, change.to, title), props.selected === file.path ? change.to : props.selected)) {
+    // A title given where there was none: no title to give back, so only a change of name is undone.
+    if (change.to !== file.path || back !== undefined) undoing.push(renameStep(said, file.path, change.to, [back, title], before));
+  }
 }
 
 /**
@@ -268,8 +397,14 @@ async function renameInPlace(path: string, typed: string): Promise<string | null
     emit('error', new Error(text));
     return null;
   };
-  const renamed = async (to: string, title?: string) =>
-    (await act(() => props.api.renameFile(path, to, title), props.selected === path ? to : props.selected)) ? to : null;
+  const renamed = async (to: string, title?: string) => {
+    const said = renameSaid(path, to);
+    const before = ordersOf([folder.replace(/\/$/, '')]);
+    const back = title !== undefined ? (file.title ?? undefined) : undefined;
+    if (!(await act(() => props.api.renameFile(path, to, title), props.selected === path ? to : props.selected))) return null;
+    if (to !== path || back !== undefined) undoing.push(renameStep(said, path, to, [back, title], before));
+    return to;
+  };
   if (type?.titled) {
     const title = typed.replace(/\s+/g, ' ').trim();
     if (!title) return fail(S.rename.needsTitle);
@@ -297,10 +432,13 @@ async function renameFolder(from: string) {
   // The open file follows if it is inside.
   const selected = props.selected;
   const follow = selected?.startsWith(`${from}/`) ? to + selected.slice(from.length) : selected;
+  const said = renameSaid(from, to);
+  const before = ordersOf([folderOf(from), folderOf(to)]);
   try {
     await props.api.renameFile(from, to);
     emit('reveal', `${to}/`, `${from}/`);
     changed(selected, follow);
+    undoing.push(renameStep(said, from, to, [], before));
   } catch (e) {
     emit('error', e);
   }
@@ -312,20 +450,44 @@ function rename(path: string) {
   else void renameFile(path);
 }
 
+/** Delete a file, at once (0396): not asked first, but said, with Undo, as ⌘Z undoes it too. */
 async function remove(path: string) {
   if (path.endsWith('/')) return removeFolder(path.replace(/\/+$/, ''));
-  const name = props.files.find((f) => f.path === path)?.title || path.slice(path.lastIndexOf('/') + 1);
-  if (await askConfirm(S.tree.deleteAsk(name), S.common.delete, true)) {
-    await act(() => props.api.deleteFile(path), props.selected === path ? null : props.selected);
-  }
+  await deleted(path, labelOf(path), false);
 }
 
-/** Delete a folder and what is in it (others' own files in it stay, theirs: the host's). The open file goes if it was in it. */
+/**
+ * Delete a folder and what is in it (others' own files in it stay, theirs: the host's), asked first: it may hold much.
+ * The open file goes if it was in it.
+ */
 async function removeFolder(folder: string) {
   const inside = props.files.filter((f) => f.path.startsWith(`${folder}/`)).length;
-  if (await askConfirm(S.tree.deleteFolderAsk(nameOf(folder), inside), S.common.delete, true)) {
-    await act(() => props.api.deleteFile(folder), props.selected?.startsWith(`${folder}/`) ? null : props.selected);
+  if (await askConfirm(S.tree.deleteFolderAsk(nameOf(folder), inside), S.common.delete, true)) await deleted(folder, nameOf(folder), true);
+}
+
+/** Delete a file or folder, and say so, with Undo where the host held what it took (0396). */
+async function deleted(path: string, name: string, folder: boolean): Promise<void> {
+  const was = props.selected;
+  const gone = isIn(path);
+  let held: string | null | undefined;
+  try {
+    held = (await props.api.deleteFile(path)).undo;
+  } catch (e) {
+    emit('error', e);
+    return;
   }
+  changed(was, gone ? null : undefined);
+  // Not held (the repository's folder on another disk): gone, as before undo, and only in the history now.
+  if (!held) return emit('say', { kind: 'info', text: S.fileUndo.deleted(name) });
+  const step = deletedStep(S.fileUndo.delete(name), path, folder, held);
+  undoing.push(step);
+  emit('say', {
+    kind: 'info',
+    text: S.fileUndo.deleted(name),
+    fades: true,
+    // That delete's, while it is still the last thing done: after another, ⌘Z goes through them in turn.
+    actions: [{ label: S.fileUndo.undo, run: () => void (undoing.isLast(step) && undo()), testid: 'notice-undo' }],
+  });
 }
 
 /**
@@ -341,6 +503,8 @@ async function place(from: string, folder: string, names: string[]): Promise<boo
   const selected = props.selected;
   const follow = selected === from ? to : selected?.startsWith(`${from}/`) ? to + selected.slice(from.length) : selected;
   if (moving && folder) emit('reveal', `${folder}/`);
+  const said = moving ? renameSaid(from, to) : S.fileUndo.arrange(folder && nameOf(folder));
+  const before = ordersOf([folderOf(from), folder]);
   let moved = false;
   try {
     if (moving) {
@@ -349,9 +513,13 @@ async function place(from: string, folder: string, names: string[]): Promise<boo
     }
     await props.api.setOrder(folder, names);
     changed(selected, follow);
+    undoing.push(moving ? renameStep(said, from, to, [], before) : orderStep(said, folder, before));
     return true;
   } catch (e) {
-    if (moved) changed(selected, follow);
+    if (moved) {
+      changed(selected, follow);
+      undoing.push(renameStep(said, from, to, [], before));
+    }
     emit('error', e);
     return false;
   }
@@ -359,7 +527,9 @@ async function place(from: string, folder: string, names: string[]): Promise<boo
 
 /** A folder's order forgotten (0093): by name again. */
 async function sortByName(folder: string) {
-  await act(() => props.api.setOrder(folder.replace(/\/+$/, ''), []), props.selected);
+  folder = folder.replace(/\/+$/, '');
+  const before = ordersOf([folder]);
+  if (await act(() => props.api.setOrder(folder, []), props.selected)) undoing.push(orderStep(S.fileUndo.arrange(folder && nameOf(folder)), folder, before));
 }
 
 /** Whether a file or folder may be moved into a folder ('' the top): not into itself, nor where it is. */
@@ -419,7 +589,11 @@ async function move(from: string, folder: string): Promise<boolean> {
   const selected = props.selected;
   const follow = selected === from ? to : selected?.startsWith(`${from}/`) ? to + selected.slice(from.length) : selected;
   if (folder) emit('reveal', `${folder}/`);
-  return act(() => props.api.renameFile(from, to), follow);
+  const said = renameSaid(from, to);
+  const before = ordersOf([folderOf(from), folder]);
+  if (!(await act(() => props.api.renameFile(from, to), follow))) return false;
+  undoing.push(renameStep(said, from, to, [], before));
+  return true;
 }
 
 // The menus: a file has what is done to that file (opening it is a click); a
@@ -446,7 +620,7 @@ function menuItems(path: string, plus = false): ContextItem[] {
       [
         { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
         { label: S.tree.moveTo, run: () => moveTo(path), testid: 'context:move-to' },
-        { label: S.common.deleteEllipsis, run: () => void remove(path), danger: true, testid: 'context:delete' },
+        { label: S.common.delete, run: () => void remove(path), danger: true, testid: 'context:delete' },
       ],
       [
         // A document's settings (its header); a file shown as it is (a PDF, an image: 0198, 0209) has none.
@@ -522,7 +696,7 @@ function menuClosed(outside?: Event) {
 /** Whether ＋'s menu is open (for its button's aria-expanded). */
 const newMenuOpen = computed(() => !!menu.value?.plus);
 
-defineExpose({ create, newFolder, rename, renameInPlace, remove, move, place, sortByName, fileMenu, newMenu, newMenuOpen });
+defineExpose({ create, newFolder, rename, renameInPlace, remove, move, place, sortByName, fileMenu, newMenu, newMenuOpen, undo });
 </script>
 
 <template>

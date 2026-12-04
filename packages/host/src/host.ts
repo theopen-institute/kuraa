@@ -19,6 +19,7 @@ import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
+import { DeletedFiles } from './deleted-files.js';
 import { RoomCache } from './room-cache.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
@@ -337,6 +338,8 @@ export class Host {
   private cacheDir = '';
   /** What the host keeps of its rooms in the room cache for its next start (room-cache.ts). */
   private readonly roomCache = new RoomCache(() => this.cacheDir);
+  /** What a delete took away, held a while so it can be undone (0396), beside the room cache. */
+  readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m));
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
   readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
@@ -652,6 +655,8 @@ export class Host {
       this.log(`running code: ${this.runner.turnedOn.join(', ')}, ${env.label}${env.sandboxed ? '' : ' (NOT SANDBOXED)'}`);
     }
     await mkdir(this.cacheDir, { recursive: true });
+    // What an earlier run held of its deletes is no one's to undo now (0396).
+    await this.deleted.clear();
     await this.ensureIdentity();
     // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
     await this.serial(() => this.following.ensureFormat());

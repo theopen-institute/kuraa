@@ -38,6 +38,8 @@ export interface Notice {
   text: string;
   /** What can be done about it, as buttons in the note (an outside edit to open or compare). */
   actions?: { label: string; run: () => void; testid?: string }[];
+  /** Fades though it has actions (0396: Undo after a delete), as information does; a while longer, to reach them. */
+  fades?: boolean;
   /** About the open document (a version of it saved, a link in it that leads nowhere): gone when another is opened. */
   document?: boolean;
 }

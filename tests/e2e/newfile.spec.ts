@@ -430,7 +430,7 @@ test('right-clicking a folder deletes it, with what is in it; the open file in i
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveCount(0);
 });
 
-test('the open document deleted from its ⋯ menu, once the person says so; it closes (0374)', async ({ page }) => {
+test('the open document deleted from its ⋯ menu at once, and it closes (0374); Undo, then ⌘Z where no text is typed, bring it back (0396)', async ({ page }) => {
   const file = `doomed-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -444,12 +444,28 @@ test('the open document deleted from its ⋯ menu, once the person says so; it c
 
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('menu-delete').click();
-  await expect(dialog(page)).toContainText('Doomed');
-  await dialog(page).getByRole('button', { name: 'Delete' }).click();
 
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveCount(0);
+
+  // Not asked first: said, with Undo, which puts it back, open again.
+  await expect(page.getByTestId('notice')).toContainText('Deleted “Doomed”.');
+  await page.getByTestId('notice-undo').click();
+  await expect(page.getByTestId(`file:${file}`)).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
+  await expect(page.getByTestId('editor')).toContainText('Going.');
+  await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Restore ${file}`);
+
+  // ⇧⌘Z where no text is typed deletes it again, ⌘Z brings it back again; in the text, ⌘Z is the text's.
+  await page.locator(`[role="treeitem"][data-path="${file}"]`).focus();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toContainText('Redone: delete “Doomed”.');
+  // Its row gone with it, focus is nowhere text is typed: ⌘Z there is the files'.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId(`file:${file}`)).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
 });
 
 test('nothing open is a blank document: untouched, never written; written in, a file; the space below the files, a blank one again', async ({ page }) => {

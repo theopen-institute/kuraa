@@ -3,10 +3,13 @@
 // by profile.ts, which sets each beside the other. Each case is run once to warm up, then KURAA_MICRO_ROUNDS times
 // (5), its median said: `MICRO <case> <ms>` on a line of its own, and `MICRO_DONE` at the end.
 //
-// KURAA_MICRO_DIR is a folder to write in (made, then taken away); KURAA_MICRO_ONLY a pattern of the cases to run.
+// KURAA_MICRO_DIR is a folder to write in (made, then taken away); KURAA_MICRO_ONLY a pattern of the cases to run;
+// KURAA_MICRO_BROTLI a file packed with Brotli, beside it what it unpacks to (`.br` taken off): unpacked as the office
+// component and the voices unpack what they fetch, and checked (under Bare, src/brotli.ts's WebAssembly: 0365).
 // With KURAA_MICRO_SERVE=1 it only serves HTTP (POST answered as the host answers a file written: the body read,
 // parsed, 201 and a small JSON), says `MICRO_PORT <port>`, and profile.ts asks it from Node, as measure.ts's requests.
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createBrotliDecompress } from 'node:zlib';
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -241,6 +244,16 @@ async function main(): Promise<void> {
         })()), new Writable({ write(_c: Buffer, _e, cb) {
           cb();
         } }));
+      });
+    }
+    // —— Brotli, from a file to a file, as a download is unpacked (0365) ——
+    const packed = env.KURAA_MICRO_BROTLI;
+    if (packed) {
+      const whole = readFileSync(packed.replace(/\.br$/, ''));
+      await time(`brotli: ${Math.round(whole.length / 1e6)} MB unpacked, file to file`, async (round) => {
+        const out = join(dir, `unpacked-${round}`);
+        await pipeline(createReadStream(packed), createBrotliDecompress(), createWriteStream(out));
+        if (!readFileSync(out).equals(whole)) throw new Error('Brotli: not what was packed');
       });
     }
     // —— A worker's round trip, as every libgit2 call makes (0266) ——

@@ -201,9 +201,12 @@ function addonsOf(file) {
   return names;
 }
 
-// Node's globals (bare-node-runtime/global). With --lazy-globals (measured by profile.ts, not shipped): those the host
-// may not use at its start, fetch, web crypto, MessageChannel and WebSocket, loaded when first asked for.
-const GLOBALS = argv.includes('--lazy-globals')
+// Node's globals, as bare-node-runtime/global sets them, but those the host does not use at its start (fetch, web
+// crypto, MessageChannel and WebSocket: 135 ms of modules loaded from files, 13 ms from the bundle, 0358) loaded when
+// first asked for (0370). With --eager-globals (for profile.ts to compare), bare-node-runtime/global itself.
+const NODE_VERSION = /process\.versions\.node = '([^']+)'/.exec(readFileSync(join(HERE, 'node_modules/bare-node-runtime/global.js'), 'utf8'))?.[1];
+if (!NODE_VERSION) throw new Error('bare-node-runtime/global sets the globals otherwise than build.mjs knows: look at it');
+const GLOBALS = !argv.includes('--eager-globals')
   ? [
       "require('bare-abort-controller/global'); require('bare-encoding/global'); require('bare-events/global'); require('bare-performance/global'); require('bare-process/global'); require('bare-stream/global')",
       'const __lazy = (names, load) => { for (const n of names) Object.defineProperty(globalThis, n, { configurable: true, get() { const m = load(); for (const k of names) Object.defineProperty(globalThis, k, { value: m[k], writable: true, configurable: true }); return globalThis[n] }, set(v) { Object.defineProperty(globalThis, n, { value: v, writable: true, configurable: true }) } }) }',
@@ -211,7 +214,7 @@ const GLOBALS = argv.includes('--lazy-globals')
       "__lazy(['crypto', 'Crypto', 'CryptoKey', 'SubtleCrypto'], () => { const c = require('bare-crypto/web'); return { crypto: c, Crypto: c.Crypto, CryptoKey: c.CryptoKey, SubtleCrypto: c.SubtleCrypto } })",
       "__lazy(['MessageChannel', 'MessagePort', 'BroadcastChannel'], () => require('bare-worker'))",
       "__lazy(['WebSocket'], () => ({ WebSocket: require('bare-ws').Socket }))",
-      "process.versions.node = '26.13.0'",
+      `process.versions.node = '${NODE_VERSION}'`,
     ]
   : ["require('bare-node-runtime/global')"];
 

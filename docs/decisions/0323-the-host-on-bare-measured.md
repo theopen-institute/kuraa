@@ -5,8 +5,8 @@ Windows in CI … Then the desktop app on Bare, measured against Node (how it st
 workspace, memory, the download): where it does as well, the desktop app moves to Bare … Where it does not, what falls
 short is said here and fixed before.*
 
-**Status: measured.** The owner (2026-12-04), after step 4 (0321): *"continue on"*. Whether the desktop app moves is
-theirs to say: what was found is below.
+**Status: measured; the desktop's move held.** The owner (2026-12-04), after step 4 (0321): *"continue on"*; then,
+of the move: *"hold off"* (below).
 
 ## The host under Bare, tested on a Mac too
 
@@ -89,6 +89,7 @@ What the desktop app's host does that the host under Bare does not yet, each to 
 Gained: a download 21 MB smaller (of the app's whole, with libgit2, pandoc's and Typst's tools fetched later: 0135),
 and one runtime for the desktop and the phone, as 0221 means them to be.
 
-## Not decided
+## Held
 
-- Whether the desktop app moves to Bare: the owner's, on what is above. Not "as well" in speed; better in size.
+The owner (2026-12-04), on the above: *"Hold off on bare on desktop for now."* The desktop app stays on Node; what
+falls short is left as listed, for when the move is taken up again.

@@ -50,7 +50,7 @@ async function run(what: 'take-over' | 'unlink') {
 <template>
   <div class="banner link-bar" :class="warn ? 'warn' : 'info'" role="status" data-testid="outside-link" :data-state="link.state">
     <span class="link-bar-mark" aria-hidden="true">⛓</span>
-    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.what, link.source, link.name, link.both)">{{ S.outsideLink.to(link.what, link.source) }}</strong>
+    <strong data-testid="outside-link-to" :title="S.outsideLink.about(link.about, link.source, link.both)">{{ S.outsideLink.to(link.label, link.source) }}</strong>
     <button
       v-if="link.shownAt"
       type="button"
@@ -59,7 +59,7 @@ async function run(what: 'take-over' | 'unlink') {
       data-testid="outside-link-shown-at"
       @click="show(link.shownAt, openIn($event))"
     >{{ link.shownAt.label }}</button>
-    <span v-else-if="link.what === 'notebook' && link.name" class="link-bar-name">{{ link.name }}</span>
+    <span v-else-if="link.name" class="link-bar-name">{{ link.name }}</span>
     <span v-if="!link.both" class="link-bar-quiet" data-testid="outside-link-read-only">{{ S.outsideLink.readOnly }}</span>
     <span v-if="link.by && !link.by.you" class="link-bar-quiet" data-testid="outside-link-by">{{ S.outsideLink.by(link.by.name) }}</span>
     <span v-if="stateLine" :class="{ 'link-bar-quiet': !warn }" :title="link.state === 'in-step' && link.at ? S.outsideLink.inStepTitle(link.at) : undefined" data-testid="outside-link-state">{{ stateLine }}</span>

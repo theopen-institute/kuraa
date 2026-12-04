@@ -29,7 +29,7 @@ shows other versions there that are not History's: an outside edit's copy kept b
 kept (0072), from their notices. They need it whether History is on or not, so it is one view, the core's, which a
 component asks for.
 
-## What the feature contract gains (feature 4.2, unreleased)
+## What the feature contract gains (feature 4.3, unreleased)
 
 - **`DocumentVersion.subject`**: its message's first line, a named version's name; a save's says the parts it changed.
 - **`DocumentService.saveVersion(path, name)`**: keep the document as it is now as a version by name, as you.

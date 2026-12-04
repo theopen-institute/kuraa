@@ -1,7 +1,6 @@
 // What Bare's modules (through bare-node-runtime's map) lack of Node's that the host, or what it bundles, uses: put in
 // for Node's own names by the build (build.mjs), only where Bare's module has none (0265). Each is a small part of
-// Node, made from what Bare has. (Starting a program, which a phone cannot, the host asks through its own module, which
-// says so: 0321.)
+// Node, made from what Bare has. (Starting a program, on a computer, src/child-process.ts: 0366.)
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {

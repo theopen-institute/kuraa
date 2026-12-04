@@ -4,6 +4,7 @@
 // column is the core's (0168), so this is too, whatever layout draws in it. What it says is the width, in px, as the
 // pointer or the keys take it; `done` once let go, to keep it.
 import { ref } from 'vue';
+import { followPointer } from './followPointer.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ width: number; min: number; max: number }>();
@@ -24,19 +25,11 @@ function down(e: PointerEvent | MouseEvent) {
   e.preventDefault();
   dragging.value = true;
   const left = area.getBoundingClientRect().left;
-  // Followed on the window, wherever the pointer goes (over the page, an editor), until it is let go.
   const move = (m: MouseEvent) => emit('width', clamp(m.clientX - left));
-  const events = ['pointermove', 'mousemove'] as const;
-  const ends = ['pointerup', 'pointercancel', 'mouseup'] as const;
-  const up = () => {
-    if (!dragging.value) return;
+  followPointer(move, () => {
     dragging.value = false;
-    for (const t of events) window.removeEventListener(t, move);
-    for (const t of ends) window.removeEventListener(t, up);
     emit('done');
-  };
-  for (const t of events) window.addEventListener(t, move);
-  for (const t of ends) window.addEventListener(t, up);
+  });
 }
 
 function key(e: KeyboardEvent) {

@@ -9,6 +9,7 @@
 import { hashing } from './crypto.js';
 import { mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
+import { serialQueue } from './serial.js';
 import { join } from 'node:path';
 import { checkDrawing } from '@kuraa/drawing-check';
 import { BLOCK_LANGUAGE, drawingText } from '@kuraa/editor-kit';
@@ -36,7 +37,8 @@ export interface DrawingSent {
 export class Drawings {
   /** The languages drawings have been kept for: the blocks a render says are not drawn. */
   private languages: Set<string> | null = null;
-  private writes = Promise.resolve();
+  /** One drawing written at a time. */
+  private readonly writes = serialQueue();
 
   constructor(private readonly dir: string) {}
 
@@ -52,7 +54,7 @@ export class Drawings {
     if ('problem' in checked) return { problem: `The drawing is not kept: ${checked.problem}.` };
     const key = this.key(language, d.text);
     const meta: DrawingMeta = { language, renderer: d.renderer, version: d.version, at: new Date().toISOString() };
-    const run = this.writes.then(async () => {
+    await this.writes(async () => {
       await mkdir(this.dir, { recursive: true });
       const file = join(this.dir, `${key}.svg`);
       await writeAtomic(file, checked.svg);
@@ -64,8 +66,6 @@ export class Drawings {
       }
       await this.prune();
     });
-    this.writes = run.catch(() => undefined);
-    await run;
     return { kept: true };
   }
 

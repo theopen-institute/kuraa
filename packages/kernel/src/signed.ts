@@ -2,6 +2,23 @@
 // peers/records.ts: Node's hashing and hypercore-crypto) and for the browser (apps/web identity.ts: WebCrypto and
 // noble), so that what is signed is the same on every device by how it is built, not by a test comparing two copies.
 // Each side hashes and signs these texts its own way. Changing one is a protocol break.
+//
+// A signed text is its fields joined by NUL (0361): unambiguous by construction only if no field holds a NUL, and no
+// item of a list joined by commas holds a comma. signedText and signedList refuse those, so a text that could be
+// read two ways is never signed; what is read from elsewhere is refused for them earlier, by its shape (each field a
+// key, a number or a name without NUL).
+
+/** Fields joined into a signed text: none may hold the separator (NUL), so the fields are read back one way only. */
+export function signedText(...fields: (string | number)[]): string {
+  for (const f of fields) if (typeof f === 'string' && f.includes('\0')) throw new Error('A signed field may not hold a NUL character');
+  return fields.join('\0');
+}
+
+/** A list, as one field of a signed text: its items joined by commas, none holding one (or a NUL). */
+export function signedList(items: readonly string[]): string {
+  for (const i of items) if (i.includes(',') || i.includes('\0')) throw new Error('An item of a signed list may not hold a comma or a NUL character');
+  return items.join(',');
+}
 
 /** An identity's first event (docs/decisions/0066-permissions-without-a-centre.md). */
 export interface Inception {
@@ -45,15 +62,15 @@ export type UnsignedEvent = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
 
 /** The text an event's key signs. */
 export function eventBody(e: UnsignedEvent): string {
-  if (e.t === 'icp') return ['kuraa-identity', e.v, e.t, e.key, e.next, e.at].join('\0');
-  return ['kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, e.keep.join(','), e.at].join('\0');
+  if (e.t === 'icp') return signedText('kuraa-identity', e.v, e.t, e.key, e.next, e.at);
+  return signedText('kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, signedList(e.keep), e.at);
 }
 
 /** What is hashed for the digest a key is committed to by, before it is revealed. */
-export const nextDigestText = (key: string) => `kuraa-next\0${key}`;
+export const nextDigestText = (key: string) => signedText('kuraa-next', key);
 
 /** What is hashed for an event's hash, signature and all: what the event after it names as `prior`. */
-export const eventHashText = (e: KeyEvent) => `${eventBody(e)}\0${e.sig}`;
+export const eventHashText = (e: KeyEvent) => `${eventBody(e)}\0${signedText(e.sig)}`;
 
 /** What is hashed for an identity's ID: its inception. */
 export const identityIdText = (icp: Inception) => `kuraa-identity-id\0${eventBody(icp)}`;
@@ -62,4 +79,4 @@ export const identityIdText = (icp: Inception) => `kuraa-identity-id\0${eventBod
  * What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every
  * workspace); `held`: by a server (0174), another message, so the mark is in what the identity signs.
  */
-export const vouchText = (key: string, person: string, name: string, held = false) => `${held ? 'kuraa-vouch-held' : 'kuraa-vouch'}\0${key}\0${person}\0${name}`;
+export const vouchText = (key: string, person: string, name: string, held = false) => signedText(held ? 'kuraa-vouch-held' : 'kuraa-vouch', key, person, name);

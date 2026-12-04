@@ -197,8 +197,10 @@ jobs:
           KURAA_PEER_PACKS: '1'
           KURAA_TEST_SLOW: '2'
       # The host under Bare (0265) on a Mac too, as on Linux in the libgit2 job (0221's step 7, 0323): where an iPhone's
-      # host is built, and where the desktop app would run it. Windows once the desktop moves to Bare there.
-      - if: matrix.name == 'macos'
-        run: pnpm exec vitest run packages/host-bare/test/bare.test.ts
+      # host is built, and where the desktop app would run it. And on Windows (0358: the desktop's runtime is decided once
+      # this and the other pieces are there), where it has never run: there a failure warns and holds no release up
+      # (continue-on-error) until it has passed; then this is to hold it up as on a Mac.
+      - run: pnpm exec vitest run packages/host-bare/test/bare.test.ts
+        continue-on-error: ${{ matrix.name != 'macos' }}
         env:
           KURAA_TEST_SLOW: '2'

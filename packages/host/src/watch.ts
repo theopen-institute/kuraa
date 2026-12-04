@@ -24,6 +24,8 @@ export interface WatchTreeOptions {
   folders?: boolean;
   /** Folders not to look into (their own changes are still told, as names in the folder above), by path from the top. */
   skip?: (rel: string) => boolean;
+  /** Paths neither told nor looked at, by path from the top. */
+  ignore?: (rel: string) => boolean;
 }
 
 /** Errors that end watching: out of watches (Linux, a large folder) or of files open. Others are one path's, gone or not readable. */
@@ -39,7 +41,7 @@ export function watchTree(given: string, changed: (rel: string) => void, failed:
   // changes come under the long name, and libuv then stops the whole process (an assertion in fs-event.c).
   const dir = process.platform === 'win32' ? fullName(given) : given;
   const rel = (abs: string) => relative(dir, abs).split(sep).join('/');
-  const skip = o.skip;
+  const { skip, ignore } = o;
   let over = false;
   const w = watch(dir, {
     ignoreInitial: true,
@@ -49,8 +51,11 @@ export function watchTree(given: string, changed: (rel: string) => void, failed:
     // Each change as it comes, an editor's temporary files too: the host waits a moment for a path to settle itself.
     atomic: false,
     // What is inside a skipped folder; the folder itself is still told.
-    ignored: skip ? (abs: string) => {
-      for (let d = dirname(rel(abs)); d !== '.' && d !== '' && !d.startsWith('..'); d = dirname(d)) if (skip(d)) return true;
+    // And what `ignore` says, before chokidar looks at it.
+    ignored: skip || ignore ? (abs: string) => {
+      const r = rel(abs);
+      if (ignore?.(r)) return true;
+      if (skip) for (let d = dirname(r); d !== '.' && d !== '' && !d.startsWith('..'); d = dirname(d)) if (skip(d)) return true;
       return false;
     } : undefined,
   });

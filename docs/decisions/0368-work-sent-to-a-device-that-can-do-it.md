@@ -1,4 +1,4 @@
-# 0356 · Work sent to a device that can do it
+# 0368 · Work sent to a device that can do it
 
 > The third of the mobile architecture threads (4 December 2026). Generalises [0300](0300-renders-handed-to-where-webassembly-runs.md)
 > (renders handed to where WebAssembly runs) and [0221](0221-a-host-on-phones.md)'s step 9 (what a server does for a
@@ -7,7 +7,7 @@
 > [0018](0018-untrusted-users.md), [0019](0019-engine-and-environment-components.md), [0058](0058-shared-outputs.md),
 > [0092](0092-running-code-is-a-component.md), [0107](0107-rendering-without-podman.md), [0110](0110-the-owner-reads-everything.md),
 > [0263](0263-devices-sync-with-a-phone.md) and [0322](0322-a-chunks-run-controls-the-code-components.md). Beside
-> [0353](0353-what-the-platform-offers.md) (what the platform offers a device's own page).
+> the first mobile thread's record (what the platform offers a device's own page, not yet merged).
 
 **Status: proposed.** Nothing built. The owner's to decide (*Questions*, at the end).
 

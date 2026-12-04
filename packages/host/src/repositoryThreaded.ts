@@ -10,6 +10,7 @@ import type { Duplex } from 'node:stream';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { LibgitRepository } from './repositoryLibgit.js';
+import { libgitWorkerData, takeEarlyWorker } from './libgitEarly.js';
 
 // —— What goes between the two sides ——
 
@@ -68,14 +69,20 @@ class Thread {
   /** What each repository the host opened is, so a worker started again opens it again. */
   private readonly opened = new Map<number, Extract<FromHost, { t: 'open' }>>();
 
+  /** Started now, ahead of its first call. */
+  warm(): void {
+    this.start();
+  }
+
   private start(): Worker {
     if (this.worker) return this.worker;
     const ts = String(entry).endsWith('.ts');
-    const w = new Worker(entry!, {
+    // The one a build's entry started before the host's code was evaluated (libgitEarly.ts), else one now.
+    const w = takeEarlyWorker(entry) ?? new Worker(entry!, {
       // The source, in development: TypeScript, by tsx.
       // (tsx found from here, not from where the process runs: a host may run in a folder of its own.)
       ...(ts ? { execArgv: ['--import', import.meta.resolve('tsx')] } : {}),
-      workerData: { env: { KURAA_GIT_NATIVE: process.env.KURAA_GIT_NATIVE ?? '' } },
+      workerData: libgitWorkerData(),
     });
     w.on('message', (m: ToHost) => this.heard(m));
     const lost = (why: Error) => {
@@ -196,6 +203,15 @@ function buffers(v: unknown): unknown {
 }
 
 const threads = { every: new Thread(), long: new Thread() };
+
+/**
+ * libgit2's thread started as the host starts, not at its first call, so that it is ready by then (0358: a host under
+ * Bare waited some 60 ms for it, a second engine and the worker's bundle loaded; Node a little). Unheld, as when idle.
+ * A build's entry starts it sooner still, before the host's code is evaluated (libgitEarly.ts).
+ */
+export function startLibgitThread(): void {
+  if (libgitThreads()) threads.every.warm();
+}
 /** Repositories the host opened and no longer holds: closed on the threads too. */
 const unheld = new FinalizationRegistry<number>((h) => {
   threads.every.close(h);

@@ -66,6 +66,7 @@ export const S = {
     done: 'Done',
     copy: 'Copy',
     copied: 'Copied',
+    share: 'Share…',
     loading: 'Loading…',
     none: '—',
     anonymous: 'Anonymous',
@@ -456,6 +457,9 @@ export const S = {
     runsTip: (name: string) => `${name} would run as a program if opened, so Kuraa only shows where it is: it came into the workspace from someone’s device.`,
     download: 'Download',
     downloadTip: (name: string) => `Download ${name}: Kuraa does not show this kind of file`,
+    /** Offered to this device's other apps (0369: an iPhone's Open In…). */
+    openIn: 'Open In…',
+    openInTip: (name: string) => `Open ${name} in another app on this device: Kuraa does not show this kind of file`,
   },
 
   addFiles: {

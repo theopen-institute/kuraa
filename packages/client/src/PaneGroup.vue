@@ -6,6 +6,7 @@ import type { CommitInfo, FileAccess, HostApi, OutsideLinkView, TreeFile, Worksp
 import type { DocumentType, ShownType } from '@kuraa/kernel';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import type { OpenIn } from '@kuraa/feature-kit/client';
+import { NO_PLATFORM } from '@kuraa/feature-kit/platform';
 import type { Json } from '@kuraa/feature-kit';
 import type { CarriedEdits, Place } from './Editor.vue';
 import type { FeatureHost } from './featureHost.js';
@@ -212,7 +213,7 @@ defineProps<{
         </div>
       </div>
       <!-- A kind Kuraa does not open (0301): one button, to open it in this computer's own app (else download it). -->
-      <OpenElsewhere v-else-if="v.path && !v.type && v.known" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" />
+      <OpenElsewhere v-else-if="v.path && !v.type && v.known" :api="app.api" :path="v.path" :opens-files="!!app.workspace?.opensFiles" :platform="app.shell.platform ?? NO_PLATFORM" />
       <template v-if="v.mismatch && v.type">
         <ErrorBanner :error="S.app.versionMismatch(v.type.label)" />
         <details class="banner-details">

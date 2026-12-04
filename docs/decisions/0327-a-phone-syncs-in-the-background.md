@@ -85,8 +85,20 @@ saved and idle, all within the 20 s. It took 17.5 s, of which 15.5 s went in rea
 dial from when the app started was still in its minute (reach.ts, `DIAL_MS`) when the app went away, so on coming back
 it was not dialled again, though Hyperswarm had forgotten it as it suspended; the computer was found only by the first
 lookup of the schedule, 15 s on (`LOOKUPS_MS`). Now suspending lets go of every dial (`Reaching.letGo`), and coming back
-dials each device at once. (Not tried again on the iPhone yet: its owner was using it.) Hyperswarm's own resume took
-10 ms.
+dials each device at once. Hyperswarm's own resume took 10 ms.
+
+**Tried again on the iPhone (2026-12-04, the owner's word that it was free), with each DHT connect traced:** the
+device online (a computer on the internet) let in 1.3 to 3.5 s after waking, in six rounds of six, and each round done
+in 3.3 to 5.6 s, whether the app had met it before going to the background or was sent there a second after starting.
+One untraced round before took 19 s, not seen again. Where the seconds went:
+
+- The dial on waking connected within a second; the other device, which still held the connection from before the
+  phone suspended, then reset it, and Hyperswarm's retry a second or two later held (about 2.5 s, in some rounds).
+- Hyperswarm connects to three devices at a time, in the order they are dialled; the workspace's other members, away
+  (`PEER_NOT_FOUND`) or behind a NAT that cannot be holepunched (`HOLEPUNCH_ABORTED`), each held a slot for 1.5 to
+  2.5 s while the one online waited. Now the devices are dialled as they were last seen, the latest first
+  (`PeerNode.devicesToDial`), on starting and on coming back: in five rounds more, the device online let in after 1.0
+  to 1.4 s, but for the first after the app was installed again (4.3 s).
 
 And a race found there, from 0291: the app back while it was still saving on its way to the background (a second or
 two on a phone). Coming back found the devices not yet let go of and did nothing; the saving then ended and let them go,

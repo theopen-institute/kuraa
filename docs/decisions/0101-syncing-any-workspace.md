@@ -1,6 +1,6 @@
 # 0101 · Syncing any workspace from the workspaces' menu
 
-*Since [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md): the icon shows only where there is something to say (saves not in the online copy, a failed sync, a sync going on); a workspace in step has none.*
+*Superseded in part by [0377](0377-sync-with-nothing-to-press.md): there is no sync icon; each workspace syncs by itself, and a warning on its row says what keeps one from syncing as it should. Before that, [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md) showed the icon only where there was something to say.*
 
 **Status: built.** Every workspace in the menu at the upper left (0087) that syncs, open or not,
 has the sync icon on its row.

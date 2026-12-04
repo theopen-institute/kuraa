@@ -106,14 +106,14 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Field notes');
 
-    // The other workspace syncs on its own while another is open (0101, 0279): Bo's work comes into it without
-    // switching to it, and no sync icon is on its row, in step with Bo's device.
+    // The other workspace syncs on its own while another is open (0101, 0377): Bo's work comes into it without
+    // switching to it, and no warning is on its row, in step with Bo's device.
     const made = await fetch(`${other.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${other.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'shore.md', content: '# Shore\n' }) });
     expect(made.status).toBe(201);
     await expect.poll(() => existsSync(join(root, 'shared-workspace', 'shore.md')), { timeout: 30_000 }).toBe(true);
     await page.getByTestId('workspace-switcher').click();
     await expect(page.getByTestId('workspace:shared-workspace')).toBeVisible();
-    await expect(page.getByTestId('workspace-sync:shared-workspace')).toHaveCount(0);
+    await expect(page.getByTestId('workspace-trouble:shared-workspace')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('workspace-name')).toHaveText('Field notes');
     await expect(page.getByTestId('file:shore.md')).toHaveCount(0);

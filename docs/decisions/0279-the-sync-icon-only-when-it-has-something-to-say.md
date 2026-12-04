@@ -1,5 +1,7 @@
 # 0279 · The sync icon only when it has something to say
 
+*Superseded in part by [0377](0377-sync-with-nothing-to-press.md): no sync icon at all, a warning where something keeps a workspace from syncing, and the open workspace synced with its online copies also as the window comes to the front and as the workspaces' menu opens. Its sync as a workspace opens stays.*
+
 **Status: built.** In the workspaces' menu, a workspace's row has the sync icon only when there is
 something to say about how it syncs: saves its online copy lacks, a last sync that failed, or a sync
 going on now. A workspace in step has none. And a workspace with an online copy is synced with it as it

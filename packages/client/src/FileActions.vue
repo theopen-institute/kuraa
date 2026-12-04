@@ -126,8 +126,8 @@ const aside = new Map<string, HostApi>();
 const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
 
 /**
- * A new document: in `folder`, or at the top level (never beside the open file
- * unasked: a folder's own New file is for that). Named `untitled-` and a few
+ * A new document: in `folder`, or at the top level (＋ asks for where the person
+ * is: the folder shown, or the open file's, 0378). Named `untitled-` and a few
  * letters no file had before, never plain `untitled.md` again and again: a name
  * given back to a new file could meet the session another device still has of
  * the file that had it last. The moment it is made is in the name too (0270):

@@ -5,7 +5,8 @@
 // column added from the fields the documents have;
 // a filter and a sort, kept in the set's file; a column taken away, the
 // documents' fields left as they were; the folder clicked again, the list; a box
-// checked while a list asked for before it is on its way, that list answering after.
+// checked while a list asked for before it is on its way, that list answering after;
+// a set's columns under its documents' titles, Done checked there (0373).
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -374,4 +375,40 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await expect.poll(() => readIn(`${home}/milk.md`)).toContain('title: Buy milk');
   expect(readIn(`${folder}/milk.md`)).toBe('');
   await expect.poll(rowsIn(page)).toBe('report.md');
+});
+
+test('a set’s columns under its documents’ titles, changed there: Done checked from the document (0373)', async ({ page }) => {
+  const folder = `requests-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/dark.md`, '---\ntitle: Dark mode\npriority: high\n---\n\nInvert pages.\n')).status).toBe(201);
+  expect((await doc(`plain-${folder}.md`, '---\ntitle: Plain\n---\n\nIn no set.\n')).status).toBe(201);
+  const properties = [
+    { key: 'done', name: 'Done', type: 'checkbox', default: false, finishes: true, page: true },
+    { key: 'priority', name: 'Priority', type: 'select', options: ['low', 'high'], page: true },
+    { key: 'notes', name: 'Notes', type: 'text' },
+  ];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties } }) })).status).toBe(200);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId(`set-open:${folder}/dark.md`).click();
+  await expect(page.locator('.doc-title')).toHaveText('Dark mode');
+
+  // Under the title: the columns the set puts there, as the document has them; Notes not.
+  await expect(page.locator('.doc-title-block [data-testid="set-page"]')).toBeVisible();
+  const done = page.getByTestId('set-page-input-done').locator('input');
+  await expect(done).not.toBeChecked();
+  await expect(page.getByTestId('set-page-input-priority').locator('select')).toHaveValue('high');
+  await expect(page.getByTestId('set-page-field-notes')).toHaveCount(0);
+
+  // Checked there: into the header, as the list would write it.
+  await done.check();
+  await expect.poll(() => withoutId(readIn(`${folder}/dark.md`))).toBe('---\ntitle: Dark mode\npriority: high\ndone: true\n---\n\nInvert pages.\n');
+  // The list says so: finished.
+  await page.getByTestId(`document-crumb:${folder}`).click();
+  await expect(page.getByTestId(`set-row:${folder}/dark.md`)).toHaveClass(/\bfinished\b/);
+
+  // A document in no set: no line under its title.
+  await page.getByTestId(`file:plain-${folder}.md`).click();
+  await expect(page.locator('.doc-title')).toHaveText('Plain');
+  await expect(page.locator('.doc-title-block > .under-title')).toBeHidden();
 });

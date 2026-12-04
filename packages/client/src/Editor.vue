@@ -36,6 +36,7 @@ import { placeholderPlugin } from './placeholder.js';
 import { isMac, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import UnderTitle from './UnderTitle.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
@@ -153,6 +154,13 @@ const featureTick = ref(0);
 const focusTick = ref(0);
 /** The features at work in the open document, with their state in the room (said on the page, for tests and for reading it). */
 const featuresHere = ref('');
+/**
+ * The line under the title (0373): features' parts, drawn here (UnderTitle) and put under the title by the format's
+ * editor, which draws the title. One for as long as this document is shown, moved as the title is drawn anew.
+ */
+const underTitle = document.createElement('div');
+underTitle.className = 'under-title';
+underTitle.dataset.testid = 'under-title';
 /** Commands the format offers by name (insert a table, the next conflict). */
 let commands: FormatCommands = {};
 /** The formatting bar's (0315): the format's buttons, and the document's undo and redo. */
@@ -591,7 +599,7 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     // Citing (0177), as the first feature in use that gives it gives it (0298: the Library's); none, and nothing is cited.
     const citer = (props.features ?? []).find((f) => f.feature.citing);
     const references = citer?.feature.citing?.(citer.ctx);
-    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p) });
+    const ctx = editorContext(type, { history, isRemote: conn.isRemote, language: () => shownLanguage, path, files, ...(references ? { references } : {}), notify, spelling: props.spelling, chooseImages: (images) => chooseImages(images, storage), openFile: (p) => emit('openFile', p), ...(props.embedded ? {} : { underTitle }) });
     commands = formatEditor?.commands?.(ctx) ?? {};
     // A format's buttons, a component's perhaps: one that fails gives none, and the bar has undo and redo still.
     let barItems: FormatBarItem[] = [];
@@ -1223,6 +1231,10 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
     </div>
+    <!-- Features' parts of the line under the title (0373), in the element the format's editor puts there. -->
+    <Teleport v-if="view && !embedded" :to="underTitle">
+      <UnderTitle :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
+    </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="feature-editor-overs" />
     <!-- Features' panels over the document's top left (the Outline: 0089), over the rich view only. -->

@@ -9,6 +9,7 @@
 //       type: checkbox        checkbox, text, number, date, select or tags
 //       default: false        what a document without the field is taken to have
 //       finishes: true        a checkbox's: checked, the document is finished (0165)
+//       page: true            shown under each document's title, and edited there (0373)
 //     - key: priority
 //       type: select
 //       options: [low, high]  a select's choices (any value used is offered too)
@@ -63,6 +64,8 @@ export interface Property {
   options: string[];
   /** A checkbox's (0165): checked, its document is finished, drawn faint and hidden where the list says. */
   finishes: boolean;
+  /** Shown on the line under each document's title, and edited there (0373); absent, not. A header field's alone. */
+  page?: boolean;
 }
 
 /** How a condition compares (by the kind of value: OPS). */
@@ -154,7 +157,7 @@ export function readProperty(v: unknown): Property | null {
   if (!KEY.test(key) || (OWN_KEYS as readonly string[]).includes(key)) return null;
   const type = PROPERTY_TYPES.includes(o.type as PropertyType) ? (o.type as PropertyType) : 'text';
   const options = Array.isArray(o.options) ? [...new Set(o.options.map(words).filter((x): x is string => !!x))] : [];
-  return { key, name: words(o.name) ?? key, type, default: 'default' in o ? coerce(o.default, type) : null, options, finishes: type === 'checkbox' && o.finishes === true };
+  return { key, name: words(o.name) ?? key, type, default: 'default' in o ? coerce(o.default, type) : null, options, finishes: type === 'checkbox' && o.finishes === true, ...(o.page === true ? { page: true } : {}) };
 }
 
 /** A condition as the file says it; null where it cannot be one. */
@@ -216,6 +219,7 @@ function propertyBody(p: Property): Record<string, unknown> {
   if (p.default !== null && !(Array.isArray(p.default) && !p.default.length)) body.default = p.default;
   if (p.type === 'select' && p.options.length) body.options = p.options;
   if (p.type === 'checkbox' && p.finishes) body.finishes = true;
+  if (p.page) body.page = true;
   return body;
 }
 

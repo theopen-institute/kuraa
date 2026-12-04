@@ -603,6 +603,28 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
   });
 
+  it('types on a page with no typed text yet (0389): the text block the tablet makes, where it puts it, read back as the library reads it', async () => {
+    const books = cloud.folder('Books');
+    const c = await open();
+    cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), books);
+    const note = (await c.library!.list()).entries.find((e) => e.name === 'A Field Note · 30 Nov, 13:43')!.id;
+    // Its first page has a file and no text block; its second, no file at all.
+    for (const n of [0, 1]) {
+      const page = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === n)!;
+      expect(page.text).toBeNull();
+      await c.pages!.edit!(note, [{
+        kind: 'text', page: page.id,
+        inserts: [{ after: null, text: 'Typed in Kuraa\nA second line\n' }], deletes: [],
+        styles: [{ paragraph: '0:0', style: 'heading' }, { paragraph: 'new:0:14', style: 'plain' }],
+      }]);
+      const t = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === n)!.text!;
+      expect([t.x, t.y, t.width]).toEqual([-468, 234, 936]);
+      expect(t.paragraphs).toEqual([{ style: 'heading', text: 'Typed in Kuraa' }, { style: 'plain', text: 'A second line' }]);
+      expect(t.chars).toBe(Page.fromBlocks(pageFile(note, page.id)).text()!.text);
+      expect(t.ids!.every((id) => id.startsWith('2:'))).toBe(true);
+    }
+  });
+
   it('eases off when the cloud asks (0287): a 429 said in words and logged once, and nothing asked of the cloud until the pause ends', async () => {
     const lines: string[] = [];
     ctx = { ...ctx, log: (l) => lines.push(l) };

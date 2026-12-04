@@ -100,6 +100,20 @@ describe('the edit that makes a notebook’s text say what its document says (02
     ] as Paragraph[][]) expect(roundTrip(want).now).toEqual(want);
   });
 
+  it('takes a paragraph away and leaves the next in its own style; the first taken away, the next first in its own', () => {
+    const chars = 'Title\nPlain words\nA bullet\n';
+    const base: Base = { chars, ids: [...chars].map((_, i) => `1:${i + 1}`), styles: ['heading', 'plain', 'bullet'] };
+    for (const want of [
+      [{ style: 'heading', text: 'Title' }, { style: 'bullet', text: 'A bullet' }],
+      [{ style: 'plain', text: 'Plain words' }, { style: 'bullet', text: 'A bullet' }],
+    ] as Paragraph[][]) expect(roundTrip(want, base).now).toEqual(want);
+  });
+
+  it('adds a paragraph after one whose end was typed on, after those words, not before them', () => {
+    const want = [...paragraphsOf(apply(BASE, { inserts: [], deletes: [], styles: [] }), BASE).slice(0, 3), { style: 'numbered', text: 'Third and more' }, { style: 'numbered', text: 'Fourth' }] as Paragraph[];
+    expect(roundTrip(want).now).toEqual(want);
+  });
+
   it('leaves the empty paragraphs the document does not show where they are', () => {
     const chars = 'Top\n\n\n\nBottom\n';
     const base: Base = { chars, ids: [...chars].map((_, i) => `1:${i + 1}`), styles: ['plain', 'plain', 'plain', 'plain', 'plain'] };
@@ -107,5 +121,33 @@ describe('the edit that makes a notebook’s text say what its document says (02
     const e = textEdit(base, want)!;
     const r = apply(base, e);
     expect(r.text).toBe('Top\n\n\n\nBottom line\n');
+  });
+});
+
+describe('the page’s text typed in the Devices view (0389): its empty paragraphs as any other', () => {
+  const chars = 'Top\n\n\nBottom\n';
+  const base: Base = { chars, ids: [...chars].map((_, i) => `1:${i + 1}`), styles: ['heading', 'plain', 'plain', 'bullet'] };
+  const typed = (want: Paragraph[], from = base) => {
+    const e = textEdit(from, want, { empties: true });
+    return e && paragraphsOf(apply(from, e), from);
+  };
+
+  it('sends nothing where nothing changed, its empty paragraphs and all', () => {
+    expect(textEdit(base, [{ style: 'heading', text: 'Top' }, { style: 'plain', text: '' }, { style: 'plain', text: '' }, { style: 'bullet', text: 'Bottom' }], { empties: true })).toBeNull();
+  });
+
+  it('takes an empty paragraph away, adds one, and types in one', () => {
+    for (const want of [
+      [{ style: 'heading', text: 'Top' }, { style: 'plain', text: '' }, { style: 'bullet', text: 'Bottom' }],
+      [{ style: 'heading', text: 'Top' }, { style: 'plain', text: '' }, { style: 'plain', text: '' }, { style: 'bullet', text: 'Bottom' }, { style: 'plain', text: '' }],
+      [{ style: 'heading', text: 'Top' }, { style: 'plain', text: 'Middle' }, { style: 'plain', text: '' }, { style: 'bullet', text: 'Bottom' }],
+    ] as Paragraph[][]) expect(typed(want)).toEqual(want);
+  });
+
+  it('types the first words of a page that has none, in their styles', () => {
+    const none: Base = { chars: '', ids: [], styles: [] };
+    expect(textEdit(none, [{ style: 'plain', text: '' }], { empties: true })).toBeNull();
+    const want: Paragraph[] = [{ style: 'heading', text: 'New' }, { style: 'plain', text: 'Words' }];
+    expect(typed(want, none)).toEqual(want);
   });
 });

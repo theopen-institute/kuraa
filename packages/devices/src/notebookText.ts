@@ -14,9 +14,12 @@
 //   merge's own matching: hunksBy), then a changed one character by character, so
 //   that every character not changed keeps its id there, and the handwriting hung
 //   from it stays where it is. Empty paragraphs, which the document does not show,
-//   are let be. A paragraph added goes in after the one before it (its newline first,
-//   so that the paragraphs around keep their own); one taken away goes with its
-//   newline.
+//   are let be (0389: but for the text typed in the Devices view, which shows them). A
+//   paragraph added goes in after the one before it (its newline first, so that the
+//   paragraphs around keep their own; after the words typed at its end, if any); one
+//   taken away goes with the newline before it, which keeps its style (the first, with
+//   the newline after it, its style given to what is first now), so that the next
+//   keeps its own.
 import { hunksBy } from '@kuraa/kernel';
 
 export type Style = 'plain' | 'heading' | 'bold' | 'bullet' | 'bullet2' | 'check' | 'checked' | 'numbered';
@@ -103,8 +106,12 @@ export function readBody(body: string, files: string): { pages: Paragraph[][] } 
 /** A page's text as last in step: its characters with their ids, and its paragraphs' styles (one a paragraph, in order). */
 export interface Base { chars: string; ids: string[]; styles: Style[] }
 
-/** The edit that makes a page's text (as last in step) say these paragraphs; null where it says them already. */
-export function textEdit(base: Base, want: Paragraph[]): TextEdit | null {
+/**
+ * The edit that makes a page's text (as last in step) say these paragraphs; null where it says them already. Empty
+ * paragraphs are let be, as a document does not show them; with `empties` (the page's text typed in the Devices view,
+ * 0389, which shows them) they are paragraphs as any other.
+ */
+export function textEdit(base: Base, want: Paragraph[], { empties = false } = {}): TextEdit | null {
   // The page's paragraphs: where each starts and ends in its characters, and the newline after it (-1: none).
   const paras: { start: number; end: number; style: Style; text: string }[] = [];
   let start = 0;
@@ -120,11 +127,17 @@ export function textEdit(base: Base, want: Paragraph[]): TextEdit | null {
   /** The id of a paragraph's last character, or (empty) of the newline before it; null: the text's start. */
   const lastOf = (p: { start: number; end: number }) => (p.end > p.start ? base.ids[p.end - 1]! : p.start > 0 ? base.ids[p.start - 1]! : null);
 
-  const shown = paras.filter((p) => p.text.trim() !== '');
+  const shown = empties ? paras : paras.filter((p) => p.text.trim() !== '');
   const key = (p: Paragraph) => `${p.style}\u0000${p.text}`;
   const inserts: TextEdit['inserts'] = [];
   const deletes: string[] = [];
   const styles: TextEdit['styles'] = [];
+  /**
+   * A changed paragraph's last character now, where words were typed after its last one (or into it, empty): the last
+   * of them. What is added after the paragraph goes after it, not before it (two inserts after one character: the
+   * later goes first).
+   */
+  const endsNow = new Map<number, string>();
 
   for (const h of hunksBy(shown.map(key), want.map(key))) {
     const [bs, bl] = h.base;
@@ -139,15 +152,24 @@ export function textEdit(base: Base, want: Paragraph[]): TextEdit | null {
         const [cs, cl] = c.base;
         const [xs, xl] = c.other;
         for (let j = 0; j < cl; j++) deletes.push(base.ids[b.start + cs + j]!);
-        if (xl) inserts.push({ after: cs > 0 ? base.ids[b.start + cs - 1]! : b.start > 0 ? base.ids[b.start - 1]! : null, text: [...w.text].slice(xs, xs + xl).join('') });
+        if (!xl) continue;
+        const after = cs > 0 ? base.ids[b.start + cs - 1]! : b.start > 0 ? base.ids[b.start - 1]! : null;
+        const text = [...w.text].slice(xs, xs + xl).join('');
+        if (after === lastOf(b)) endsNow.set(b.start, `new:${inserts.length}:${text.length - 1}`);
+        inserts.push({ after, text });
       }
     }
     // Paragraphs taken away: their words and the newline after them (the last: the newline before it).
+    // The newline before it, which keeps its style, so that the next keeps its own; the first's, the newline after it,
+    // and its style (the text's start's) then the style of what is first now.
     for (let k = pairs; k < bl; k++) {
       const b = shown[bs + k]!;
       for (let j = b.start; j < b.end; j++) deletes.push(base.ids[j]!);
-      if (b.end < base.chars.length) deletes.push(base.ids[b.end]!);
-      else if (b.start > 0) deletes.push(base.ids[b.start - 1]!);
+      if (b.start > 0) deletes.push(base.ids[b.start - 1]!);
+      else if (b.end < base.chars.length) {
+        deletes.push(base.ids[b.end]!);
+        if (want[0]) styles.push({ paragraph: '0:0', style: want[0].style });
+      }
     }
     // Paragraphs added: after the paragraph before them, each its newline first.
     if (wl > pairs) {
@@ -155,7 +177,7 @@ export function textEdit(base: Base, want: Paragraph[]): TextEdit | null {
       const before = pairs > 0 ? shown[bs + pairs - 1] : shown[bs - 1] ?? null;
       const n = inserts.length;
       if (before) {
-        inserts.push({ after: lastOf(before), text: added.map((p) => `\n${p.text}`).join('') });
+        inserts.push({ after: endsNow.get(before.start) ?? lastOf(before), text: added.map((p) => `\n${p.text}`).join('') });
         let at = 0;
         for (const p of added) {
           styles.push({ paragraph: `new:${n}:${at}`, style: p.style });

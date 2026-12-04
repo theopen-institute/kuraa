@@ -5,6 +5,9 @@
 > tablet only*). Uses [0233](0233-the-devices-view-is-for-browsing.md)'s view of a device's library as the place to
 > edit. Leaves [0251](0251-a-tablets-marks-written-to-zotero.md)'s one-way link as it is, and gives its *other
 > direction, later* the writer it would need.
+>
+> Revised by [0389](0389-typing-on-a-notebooks-page.md): a notebook's typed text is typed on in the Devices view too
+> (a text tool), not only through its link; and two faults of step 5's edit of the text fixed.
 
 **Status: decided; steps 2 to 5 built and tried on the tablet (the owner, 2026-12-03: "it all works").** The spike was run against the owner's tablet (`spikes/remarkable/write.ts`; see
 *The spike, as run*); the owner, shown what is decided below (writing switched on device by device, anywhere on the

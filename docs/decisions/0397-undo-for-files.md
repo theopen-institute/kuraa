@@ -23,7 +23,7 @@ be undone:
 
 Not a new document's draft (it has no file until it is written in, and its words have their own undo),
 not files dropped or added from the computer, not a move to another workspace (0393): a later step
-may add them. The desktop app's Edit › Undo, chosen with the pointer, is still the text's.
+may add them. The desktop app's Edit › Undo does the same since [0398](0398-edit-undo-in-the-menu-bar.md).
 
 **Deleting a file is done at once, and said**, in a note with *Undo* that fades after ten seconds
 (longer while the pointer or focus is on it); from the tree's menu, the Delete key and the open

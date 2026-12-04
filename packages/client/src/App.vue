@@ -24,6 +24,7 @@ import { useVersions } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
+import { undoWhereFocused } from './menuUndo.js';
 import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
@@ -975,6 +976,7 @@ const { commandList } = useAppCommands({
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
   openSettings: (section) => openSettings(section),
   toggleHelp,
+  undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
   featureCommands: () => fh.featureCommandList(),
 });
 // Told by the commands' ids, words and keys.

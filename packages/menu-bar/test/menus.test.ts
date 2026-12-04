@@ -13,6 +13,8 @@ it("puts the core's commands where a computer's apps have them, every component'
     c('core:insert-table', 'Insert Table', 'Mod-Alt-t'),
     c('core:settings', 'Settings', 'Mod-,'),
     c('core:help', 'Markdown and Shortcuts', 'Mod-/'),
+    c('core:undo', 'Undo', 'Mod-z'),
+    c('core:redo', 'Redo', 'Mod-Shift-z'),
     c('comments:comment', 'Comment', 'Mod-Alt-m', 'Comments'),
     c('preview:panel:preview', 'Preview', 'Mod-Shift-r', 'Preview'),
     c('comments:next', 'Next Comment', undefined, 'Comments'),
@@ -21,6 +23,8 @@ it("puts the core's commands where a computer's apps have them, every component'
     { id: 'app', label: 'app', items: [{ id: 'core:settings', label: 'Settings', keys: 'Mod-,' }] },
     // ⌘N in the menu, as a computer's apps have it.
     { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }] },
+    // Undo and Redo in Edit, in place of the webview's own (0398).
+    { id: 'edit', label: 'edit', items: [{ id: 'core:undo', label: 'Undo', keys: 'Mod-z' }, { id: 'core:redo', label: 'Redo', keys: 'Mod-Shift-z' }] },
     { id: 'view', label: 'view', items: [{ id: 'core:beside', label: 'Open a Pane Beside', keys: 'Mod-\\' }] },
     { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back', keys: 'Ctrl-Mod-ArrowLeft' }] },
     { id: 'document', label: 'Document', items: [{ id: 'core:insert-table', label: 'Insert Table', keys: 'Mod-Alt-t' }] },

@@ -803,6 +803,42 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
   }
 });
 
+test('Edit › Undo in the menu bar: the text’s where it is typed, else the last change to files (0398)', async () => {
+  const dir = makeRepo();
+  writeFileSync(join(dir, 'spare.md'), '# Spare\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'A spare');
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  const editorHas = (text: string) => inPage(`return ($t('editor')?.textContent ?? '').includes(${JSON.stringify(text)});`);
+  try {
+    await openNotes(app);
+    // In the text: the text's undo, the session's.
+    await typeAtEnd(app, 'The tide', ' Brine.');
+    await app.waitFor(editorHas(' Brine.'));
+    await app.menu('kuraa:core:undo');
+    await app.waitFor(inPage(`return !($t('editor')?.textContent ?? '').includes(' Brine.');`));
+    await app.menu('kuraa:core:redo');
+    await app.waitFor(editorHas(' Brine.'));
+    // Where no text is typed: a file deleted from its menu, and put back from the menu bar.
+    await app.evaluate(
+      inPage(`
+        const row = document.querySelector('[role="treeitem"][data-path="spare.md"]');
+        const box = row.getBoundingClientRect();
+        row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.left + 5, clientY: box.top + 5 }));
+        return true;
+      `),
+    );
+    await click(app, 'context:delete');
+    await app.waitFor(inPage(`return !$t('file:spare.md');`));
+    await app.evaluate(`(document.activeElement instanceof HTMLElement && document.activeElement.blur(), true)`);
+    await app.menu('kuraa:core:undo');
+    await app.waitFor(inPage(`return shown($t('file:spare.md'));`), { timeout: 20_000 });
+    expect(existsSync(join(dir, 'spare.md'))).toBe(true);
+  } finally {
+    await app.quit();
+  }
+});
+
 test('the system’s voices (a Mac’s), for reading aloud: a passage rendered with its marks, and a document read with each word marked (0254)', async () => {
   test.skip(process.platform !== 'darwin', 'Only a Mac’s voices are offered yet (0254).');
   const dir = makeRepo();

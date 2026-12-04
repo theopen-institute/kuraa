@@ -40,6 +40,8 @@ struct KuraaMenu {
 static KURAA: Mutex<Vec<KuraaMenu>> = Mutex::new(Vec::new());
 /// Before an item's id where the menu says it was chosen, apart from the app's own ids.
 const PREFIX: &str = "kuraa:";
+/// Kuraa's Undo and Redo (0398), first in Edit in place of the webview's own.
+const UNDO: [&str; 2] = ["core:undo", "core:redo"];
 /// The menus the app has of its own, which Kuraa's items join.
 const OWN: [&str; 6] = ["app", "file", "edit", "view", "window", "help"];
 /// The most the page may put in: menus, items in all, the length of words.
@@ -122,13 +124,18 @@ impl Items {
     }
     /// Kuraa's items for the menu of this id.
     fn kuraa(&mut self, app: &AppHandle, menu: &str) -> tauri::Result<&mut Self> {
+        self.kuraa_where(app, menu, |_| true)
+    }
+    /// Kuraa's items for the menu of this id that `keep` keeps, by their ids.
+    fn kuraa_where(&mut self, app: &AppHandle, menu: &str, keep: impl Fn(&str) -> bool) -> tauri::Result<&mut Self> {
         let menus = KURAA.lock().unwrap().clone();
         for m in menus.iter().filter(|m| m.id == menu) {
             for i in &m.items {
                 match i {
-                    Some(i) => {
+                    Some(i) if keep(&i.id) => {
                         self.item(MenuItem::with_id(app, format!("{PREFIX}{}", i.id), &i.label, true, i.accelerator.as_deref())?);
                     }
+                    Some(_) => {}
                     None => {
                         self.line(app)?;
                     }
@@ -197,15 +204,21 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menus.push(file.submenu(app, M::FILE)?);
 
     let mut edit = Items::new();
-    edit.item(PredefinedMenuItem::undo(app, None)?)
-        .item(PredefinedMenuItem::redo(app, None)?)
-        .line(app)?
+    // Kuraa's Undo and Redo where the page has put them in (0398): the text's undo where it is typed, else the last
+    // change to files; the webview's own, which knows only text it typed itself, where the page has not (the start).
+    let undo = |id: &str| UNDO.contains(&id);
+    if KURAA.lock().unwrap().iter().any(|m| m.id == "edit" && m.items.iter().flatten().any(|i| undo(&i.id))) {
+        edit.kuraa_where(app, "edit", undo)?;
+    } else {
+        edit.item(PredefinedMenuItem::undo(app, None)?).item(PredefinedMenuItem::redo(app, None)?);
+    }
+    edit.line(app)?
         .item(PredefinedMenuItem::cut(app, None)?)
         .item(PredefinedMenuItem::copy(app, None)?)
         .item(PredefinedMenuItem::paste(app, None)?)
         .item(PredefinedMenuItem::select_all(app, None)?)
         .line(app)?
-        .kuraa(app, "edit")?;
+        .kuraa_where(app, "edit", |id| !undo(id))?;
     menus.push(edit.submenu(app, M::EDIT)?);
 
     let mut view = Items::new();

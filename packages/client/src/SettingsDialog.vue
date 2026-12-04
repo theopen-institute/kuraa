@@ -8,7 +8,7 @@
 // yours instead (0386): your name and settings come from it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
-import type { HubApi } from './hubApi.js';
+import type { HubApi, YourWorkspace } from './hubApi.js';
 import { personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
 import type { PersonShell, Shell } from './shell.js';
@@ -19,7 +19,8 @@ import SubpanelLink from './SubpanelLink.vue';
 import WelcomeSignIn from './WelcomeSignIn.vue';
 
 const props = defineProps<{ initial: Settings; shell: Shell; cancellable: boolean; api?: HostApi; hub?: HubApi }>();
-const emit = defineEmits<{ save: [settings: Settings, deviceName?: string]; cancel: [] }>();
+/** `workspaces`: your workspaces on your other devices, ticked as the welcome signed you in, to copy here (0387). */
+const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; cancel: [] }>();
 
 /** The first time: nothing to cancel back to. */
 const welcome = computed(() => !props.cancellable);
@@ -63,7 +64,7 @@ function onEscape() {
         :hub="hub"
         :initial="initial"
         :ask-device="askDevice"
-        @save="(s, device) => emit('save', s, device)"
+        @save="(s, device, workspaces) => emit('save', s, device, workspaces)"
         @back="signingIn = false"
       />
       <template v-else>

@@ -136,7 +136,7 @@ test('the first run in the app running its host asks what to call this device to
   await expect.poll(() => given).toEqual([{ name: 'Ada’s laptop' }]);
 });
 
-test('the first run signs you in from another device of yours instead, with no identity made here (0386)', async ({ page }) => {
+test('the first run signs you in from another device of yours instead, with no identity made here, and offers your workspaces (0386, 0387)', async ({ page }) => {
   await page.addInitScript(({ url, token }) => {
     (window as unknown as { kuraa: unknown }).kuraa = {
       config: () => ({ hostUrl: url, token, name: '', email: '', managesHost: true }),
@@ -178,6 +178,17 @@ test('the first run signs you in from another device of yours instead, with no i
     named.push(body);
     await route.fulfill({ json: { name: body.name, chosen: true } });
   });
+  // Your workspaces on your other devices (0376), listed in the same store; one copied here, as asked (0387).
+  const copied: string[] = [];
+  await page.route('**/hub/api/yours', async (route) => {
+    if (!identity) return route.fulfill({ status: 404, json: { error: 'no settings of yours here' } });
+    await route.fulfill({ json: { workspaces: [{ id: 'grant', name: 'Grant', on: ['Ada’s MacBook'] }, { id: 'novel', name: 'Novel', on: ['Ada’s MacBook', 'Ada’s iPhone'] }] } });
+  });
+  await page.route('**/hub/api/yours/*', async (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!);
+    copied.push(id);
+    await route.fulfill({ json: { workspace: { id: `here-${id}`, name: id === 'novel' ? 'Novel' : 'Grant', peers: true } } });
+  });
 
   await page.goto('/');
   const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
@@ -203,8 +214,16 @@ test('the first run signs you in from another device of yours instead, with no i
   await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');
   const mac = /Macintosh|Mac OS X/.test(await page.evaluate(() => navigator.userAgent));
   await expect(welcome.getByLabel('This device')).toHaveValue(mac ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
+  // Your workspaces offered, none ticked: each copied only if asked for.
+  const offered = welcome.getByTestId('welcome-yours');
+  await expect(offered).toContainText('Grant on Ada’s MacBook');
+  await expect(offered).toContainText('Novel on Ada’s MacBook and Ada’s iPhone');
+  await expect(welcome.getByTestId('welcome-yours:grant')).not.toBeChecked();
+  await welcome.getByTestId('welcome-yours:novel').check();
   await welcome.getByTestId('welcome-start').click();
   await expect(welcome).toHaveCount(0);
+  await expect.poll(() => copied).toEqual(['novel']);
+  await expect(page.getByTestId('notice')).toContainText('“Novel” is on this computer now, and syncs here.');
 
   // Your name, email and colour are the ones your settings brought; no identity was made here to be replaced.
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; email?: string; color?: string });

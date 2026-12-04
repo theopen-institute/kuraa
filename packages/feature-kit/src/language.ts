@@ -15,6 +15,9 @@
 //
 //   { "locale": "fr", "label": "Français", "messages": { "words": { "panel": "Mots",
 //     "footer": "Nombre de mots : {words, number} (aujourd’hui : {today, number, ::sign-except-zero})" } } }
+import {
+  isArgumentElement, isDateElement, isNumberElement, isPluralElement, isSelectElement, isTagElement, isTimeElement, type MessageFormatElement,
+} from '@formatjs/icu-messageformat-parser';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 /** The language contract's version (0196): a manifest's `"contracts": { "language": "1.0" }`. */
@@ -153,14 +156,14 @@ export type Messages<T> = {
             : T[K];
 };
 
-/** The values a message names (its arguments, in every branch), from its parsed form. */
-function valuesNamed(ast: unknown[], into = new Set<string>()): Set<string> {
+/** The values a message names (its arguments, in every branch), from its parsed form; a tag's insides are text here (ignoreTag). */
+function valuesNamed(ast: MessageFormatElement[], into = new Set<string>()): Set<string> {
   for (const el of ast) {
-    if (!isObject(el)) continue;
-    // 1 argument, 2 number, 3 date, 4 time, 5 select, 6 plural: each names a value; 8 a tag (text here: ignoreTag).
-    if (typeof el.type === 'number' && el.type >= 1 && el.type <= 6 && typeof el.value === 'string') into.add(el.value);
-    if (isObject(el.options)) for (const o of Object.values(el.options)) if (isObject(o) && Array.isArray(o.value)) valuesNamed(o.value, into);
-    if (Array.isArray(el.children)) valuesNamed(el.children, into);
+    if (isArgumentElement(el) || isNumberElement(el) || isDateElement(el) || isTimeElement(el)) into.add(el.value);
+    else if (isSelectElement(el) || isPluralElement(el)) {
+      into.add(el.value);
+      for (const o of Object.values(el.options)) valuesNamed(o.value, into);
+    } else if (isTagElement(el)) valuesNamed(el.children, into);
   }
   return into;
 }
@@ -178,14 +181,14 @@ export function messageProblem(english: string | Template, translation: string, 
   if (typeof english === 'string') return null;
   let named: Set<string>;
   try {
-    named = valuesNamed(compile(translation, locale).getAst() as unknown[]);
+    named = valuesNamed(compile(translation, locale).getAst());
   } catch (e) {
     return `it is not a message that can be read (${(e as Error).message})`;
   }
   const wanted = new Set(english.args);
   const extra = [...named].filter((n) => !wanted.has(n));
   if (extra.length) return `it names ${extra.map((n) => `{${n}}`).join(', ')}, which it is not given`;
-  const englishNamed = valuesNamed(compile(english.text, SOURCE_LOCALE).getAst() as unknown[]);
+  const englishNamed = valuesNamed(compile(english.text, SOURCE_LOCALE).getAst());
   const dropped = [...englishNamed].filter((n) => !named.has(n));
   if (dropped.length) return `it leaves out ${dropped.map((n) => `{${n}}`).join(', ')}`;
   return null;

@@ -5,6 +5,7 @@
 // file shown as it is (0202). Its client half is ./client.
 import { contribute, contributeOpened, defineFeature, ownerOf, type FeatureContext, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa/search/contract';
+import { watchComments } from './notices.js';
 import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textOf, type Item } from '@kuraa/annotations/contract';
 
 /**
@@ -42,7 +43,10 @@ export const commentsFeature = defineFeature({
   onByDefault: true,
   contributes: [contribute(HOST_KINDS, { takes }), contributeOpened(PROPERTIES, properties)],
   open(ctx) {
+    // Others' comments and replies for you, told while Kuraa is not in front (0391).
+    const stopWatching = watchComments(ctx);
     return {
+      close: stopWatching,
       routes: [
         {
           // The workspace's newest comments and replies, everyone's, on the documents this device holds.

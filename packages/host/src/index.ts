@@ -28,6 +28,7 @@ export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
+export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';
 export type { PeerOptions, PeersStatus, DeviceInfo, LinkInfo } from './peers/peers.js';
 

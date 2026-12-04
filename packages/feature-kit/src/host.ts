@@ -5,6 +5,7 @@
 import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa/kernel';
 import type { Budget } from './budget.js';
+import type { Notice } from './notices.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Person } from './index.js';
 
 export * from './index.js';
@@ -513,6 +514,12 @@ export interface FeatureContext {
   budget(): Budget;
   /** Told when the budget changes, until the host closes. Returns how to stop. @since 4.13 */
   onBudget(fn: (budget: Budget) => void): () => void;
+  /**
+   * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
+   * notifications component is on and the person has not turned the notice's kind off; a click opens its document of
+   * this workspace (`path`). Said and forgotten: nothing where it is not shown. @since 4.14
+   */
+  notice(notice: Notice): void;
   /**
    * What the components on contribute to one of its own points (0146), in the
    * order components are listed: each function guarded, so one that throws or

@@ -20,6 +20,8 @@
     "allow-menu-bar-set",
     "allow-popup-menu",
     "allow-haptic",
-    "allow-device-facts"
+    "allow-device-facts",
+    "allow-notify-show",
+    "allow-notify-allow"
   ]
 }

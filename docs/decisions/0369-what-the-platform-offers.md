@@ -199,7 +199,7 @@ app over its channel to its own host).
 **Later, the host side**: the system's search (CoreSpotlight on iOS and macOS, fed by 0196's shared index of the
 workspace), Shortcuts (App Intents, which Apple reads from the app as it is built, so a fixed few in the app: open a
 document, a new document, add text to one, run a command by its id, with the commands features give as its choices),
-notifications, the Files app (a File Provider), a key store for credentials.
+notifications, the Files app (a File Provider), a key store for credentials. Weighed, and ordered, in [0391](0391-the-platform-for-the-host.md).
 
 ## Decided
 

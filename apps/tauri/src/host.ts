@@ -18,8 +18,12 @@
 //   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
 //   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
+//   notice     the person told something while Kuraa is not in front (0391: an update ready), where they want it
+//   answer     the app's answer to a call of the host's to its platform (0391): { answer, ok } or { answer, error }
 //   quit       the hub stopped, and this process gone
 //
+// It asks the app's platform too (0391: the platform for the host, as KURAA_PLATFORM says the app offers it):
+// `{ call, service, method, args }`, answered by `answer`.
 // Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `data` (data may be spent again, 0389:
 // an update not downloaded while it was saved is downloaded now); `saved`
 // (quitting, every workspace's edits are written and committed: what is left may be cut short, 0131).
@@ -39,7 +43,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { DeviceBudget, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { appPlatform, DeviceBudget, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
@@ -73,6 +77,8 @@ function logFolder(data: string): string {
 const DATA = appDataFolder();
 /** What the device saves (0389): the shell tells it the device's facts (`device`), before the hub starts as after. */
 const budget = new DeviceBudget();
+/** What the app offers its host of the platform (0391), each call a line to the shell, answered on stdin. */
+const fromApp = appPlatform(process.env.KURAA_PLATFORM, (call) => tell(call));
 const LOG_MAX = 5 * 1024 * 1024;
 /** Where the log is (once kept). */
 let logFile: string | null = null;
@@ -165,6 +171,8 @@ async function startOwnHub(): Promise<RunningHub> {
     settings,
     // What the device saves (0389): told by the shell, kept across the hub's stops and starts.
     budget,
+    // The app's platform, for the host (0391): the system's notifications, while no page is in front.
+    platform: fromApp.platform,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
     // The Components folder (0196, step 8), in the app's data: each loaded as the hub starts, one that fails listed in
@@ -278,6 +286,14 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     return null;
   },
   budget: async () => budget.budget(),
+  notice: async (r) => {
+    hub?.hub.notice(r.notice);
+    return null;
+  },
+  answer: async (r) => {
+    fromApp.answered(r);
+    return null;
+  },
   quit: () => quit(),
 };
 

@@ -533,6 +533,29 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   historyKey,
 });
 
+// A notification clicked (0391): its workspace switched to, where it is not the one open, and once that has opened,
+// its document. One of a workspace this hub does not list is not opened.
+const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(async ({ workspace: id, path: p }) => {
+  if (chosen.value !== id) {
+    if (!hub.value?.some((w) => w.id === id)) return;
+    await switchWorkspace(id);
+  }
+  const open = () => chosen.value === id && !!workspace.value;
+  if (!open()) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => (stop(), resolve()), 30_000);
+      const stop = watch(open, (now) => {
+        if (!now) return;
+        clearTimeout(timer);
+        stop();
+        resolve();
+      });
+    });
+  }
+  if (p && open()) await openAtText(p);
+});
+if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
+
 // The Settings window (0060, 0064): opened at what is asked for, or at what is in front of you (settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, openSettingsHere, hostSettingsSaved } = useSettingsWindow({
   docMenu,

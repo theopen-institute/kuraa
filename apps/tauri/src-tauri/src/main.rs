@@ -29,6 +29,7 @@ mod device;
 mod haptics;
 mod host;
 mod menu;
+mod notifications;
 mod shell;
 mod speech;
 mod spelling;
@@ -67,7 +68,8 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // The version it says is the code's; its native addons are the code's own, beside it (0280).
     // No git of its own (0288): libgit2 is the code's, and the computer's own git program is used where there is one.
-    let env = vec![("KURAA_APP_VERSION", running.version.clone())];
+    // What the app offers its host of the platform (0391), each service at its version: the host takes those its side has.
+    let env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_PLATFORM", bridge::platform_report().to_string())];
     let on_event = {
         let app = app.clone();
         move |event: &str| {
@@ -89,6 +91,20 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
                     shell.updates.data_free(&app).await;
                 });
             }
+        }
+    };
+    // The host asking the app's platform (0391): answered as the platform gives it, not waiting meanwhile.
+    let on_call = {
+        let app = app.clone();
+        move |call: Value| {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let id = call["call"].as_u64().unwrap_or(0);
+                let result = bridge::host_call(&app, call["service"].as_str().unwrap_or(""), call["method"].as_str().unwrap_or(""), call["args"].as_array().cloned().unwrap_or_default()).await;
+                if let Some(host) = app.state::<Shared>().host.get() {
+                    host.answer(id, result);
+                }
+            });
         }
     };
     let on_exit = {
@@ -123,7 +139,7 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
             });
         }
     };
-    let host = Host::spawn(&node(), &script, &args, &env, on_event, on_exit).map_err(|e| format!("Kuraa's host could not start: {e}"))?;
+    let host = Host::spawn(&node(), &script, &args, &env, on_event, on_call, on_exit).map_err(|e| format!("Kuraa's host could not start: {e}"))?;
     let _ = shell.host.set(host.clone());
     // What the device says of its power and network, said so far (0389): the host told at once, then as it changes.
     device::tell_host(&host);
@@ -331,6 +347,8 @@ fn main() {
             bridge::popup_menu,
             bridge::haptic,
             bridge::device_facts,
+            bridge::notify_show,
+            bridge::notify_allow,
             bridge::system_voices,
             bridge::system_speak,
             bridge::updates_ready,
@@ -355,6 +373,8 @@ fn main() {
             spelling::check_as_you_type();
             // The device's power and network, told to the page as they change (0389).
             device::watch(app.handle());
+            // The system's notifications (0391): told of a click, one that starts the app too.
+            notifications::listen(app.handle());
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }

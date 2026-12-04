@@ -23,6 +23,7 @@
 //   @kuraa/menu-bar      Kuraa's commands in the app's own menu bar, where the device has one (0369; on by default)
 //   @kuraa/popup-menus   the page's menus drawn by the system, where the device offers it (0369)
 //   @kuraa/haptics       moments felt as the device's taps, where it has them (0369; on by default)
+//   @kuraa/notifications what happened while Kuraa was not in front, in the system's notifications (0391; on by default)
 //   @kuraa/quickopen     a file opened by a few letters of its title or name, ⌘P (0157; on by default)
 //   @kuraa/words         the open document's words, live, and targets (0094; on by default)
 //   @kuraa/details       a synopsis, label, status and keywords for each document (0094; on by default)
@@ -57,6 +58,7 @@ import { historyFeature } from '@kuraa/history';
 import { menuBarFeature } from '@kuraa/menu-bar';
 import { popupMenusFeature } from '@kuraa/popup-menus';
 import { hapticsFeature } from '@kuraa/haptics';
+import { notificationsFeature } from '@kuraa/notifications';
 import { publishFeature } from '@kuraa/publish';
 import { previewFeature } from '@kuraa/preview';
 import { searchFeature } from '@kuraa/search';
@@ -74,4 +76,4 @@ import { linksFeature } from '@kuraa/links';
 import { devicesFeature } from '@kuraa/devices';
 import { readAloudFeature } from '@kuraa/read-aloud';
 
-export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, findFeature, historyFeature, publishFeature, menuBarFeature, popupMenusFeature, hapticsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature];
+export const standardFeatures: HostFeature[] = [sidebarFeature, filesFeature, compileFeature, compositionFeature, importFeature, notionImportFeature, obsidianImportFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, findFeature, historyFeature, publishFeature, menuBarFeature, popupMenusFeature, hapticsFeature, notificationsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, oneTextFeature, annotationsFeature, commentsFeature, codingFeature, codeFeature, libraryFeature, linksFeature, devicesFeature, themeEditorFeature, readAloudFeature];

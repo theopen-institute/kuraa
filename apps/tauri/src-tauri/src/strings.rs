@@ -35,6 +35,11 @@ pub mod tray {
 
 pub mod updates {
     pub const TITLE: &str = "Updates";
+    /// The system's notification of an update downloaded (0391).
+    pub fn ready(version: &str) -> String {
+        format!("Kuraa {version} is ready")
+    }
+    pub const READY_BODY: &str = "Restart Kuraa to update.";
     pub fn not_installed(why: &str) -> String {
         format!("The new version was not installed (the password was not given, or the package could not be installed): {why}")
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { webDevice, webHaptics, webShare } from '../src/webPlatform.js';
+import { webDevice, webHaptics, webNotify, webShare } from '../src/webPlatform.js';
 
 /** A browser's navigator, as far as sharing goes. */
 const browser = (share?: (data: ShareData) => Promise<void>, canShare?: (data: ShareData) => boolean) => ({ share, canShare }) as unknown as Navigator;
@@ -70,5 +70,48 @@ describe("what the browser tells of the device (0389)", () => {
     const win = Object.assign(new EventTarget(), { navigator: { onLine: true } });
     expect(webDevice(win as unknown as Window)!.facts()).toEqual({ online: true });
     expect(webDevice(undefined)).toBeNull();
+  });
+});
+
+describe("the browser's own notifications (0391)", () => {
+  /** A browser's `Notification`, its permission as given, each made one kept. */
+  function browser(permission: 'default' | 'granted' | 'denied', answer: 'granted' | 'denied' = 'granted') {
+    const made: { title: string; options: unknown; onclick: (() => void) | null; closed: boolean }[] = [];
+    const N = Object.assign(
+      function (this: (typeof made)[number], title: string, options: unknown) {
+        Object.assign(this, { title, options, onclick: null, closed: false, close: () => void (this.closed = true) });
+        made.push(this);
+      },
+      { permission, requestPermission: vi.fn(async () => (N.permission = answer)) },
+    );
+    let focused = false;
+    const win = { Notification: N, focus: vi.fn(), document: { hasFocus: () => focused } };
+    return { win, N, made, focus: (f: boolean) => void (focused = f) };
+  }
+
+  it('shows one only while the page is not in front, asking the first time, and a click opens what it is about', async () => {
+    const b = browser('default');
+    const notify = webNotify(b.win)!;
+    const opened: unknown[] = [];
+    notify.onOpen!((o) => void opened.push(o));
+    b.focus(true);
+    expect(await notify.show({ title: 'In front' })).toBe(false);
+    expect(b.N.requestPermission).not.toHaveBeenCalled();
+    b.focus(false);
+    expect(await notify.show({ title: 'A reply', body: 'On Chapter 1', tag: 't', open: { workspace: 'w1', path: 'ch1.md' } })).toBe(true);
+    expect(b.made.map((m) => [m.title, m.options])).toEqual([['A reply', { body: 'On Chapter 1', tag: 't' }]]);
+    b.made[0]!.onclick!();
+    expect(b.win.focus).toHaveBeenCalled();
+    expect(b.made[0]!.closed).toBe(true);
+    expect(opened).toEqual([{ workspace: 'w1', path: 'ch1.md' }]);
+  });
+
+  it('shows none where the person said no, and is none where the browser has none', async () => {
+    const b = browser('default', 'denied');
+    const notify = webNotify(b.win)!;
+    expect(await notify.allow()).toBe(false);
+    expect(await notify.show({ title: 'A' })).toBe(false);
+    expect(b.made).toEqual([]);
+    expect(webNotify({})).toBeNull();
   });
 });

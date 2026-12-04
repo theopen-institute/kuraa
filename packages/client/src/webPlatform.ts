@@ -9,7 +9,7 @@
 //   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
 //           chooses folders. A folder by its path: the desktop app's dialog only
 import { inject, type InjectionKey } from 'vue';
-import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
+import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type NotifyService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {
@@ -186,11 +186,52 @@ export function webDevice(win: Window | undefined = typeof window === 'undefined
   };
 }
 
+/** The browser's notifications, as the web gives them (`Notification`). */
+interface WebNotifications {
+  new (title: string, options?: { body?: string; tag?: string }): { onclick: (() => void) | null; close(): void };
+  permission: 'default' | 'granted' | 'denied';
+  requestPermission(): Promise<'default' | 'granted' | 'denied'>;
+}
+
+/**
+ * The browser's own notifications (0391): only while this page is open and not in front (it has no focus), asked of
+ * the person the first time; a click brings the page forward and tells whoever listens what it opens. None where the
+ * browser has none. In an app, the app's take their place.
+ */
+export function webNotify(win: { Notification?: unknown; focus?(): void; document?: { hasFocus(): boolean } } = globalThis as never): NotifyService | null {
+  const N = win.Notification as WebNotifications | undefined;
+  if (typeof N !== 'function') return null;
+  const opened = new Set<(open: { workspace: string; path?: string }) => void>();
+  return {
+    show: async (n) => {
+      if (win.document?.hasFocus()) return false;
+      if (N.permission === 'default') await N.requestPermission().catch(() => 'denied');
+      if (N.permission !== 'granted') return false;
+      const shown = new N(String(n.title), { ...(n.body ? { body: n.body } : {}), ...(n.tag ? { tag: n.tag } : {}) });
+      shown.onclick = () => {
+        win.focus?.();
+        if (n.open) for (const fn of opened) fn(n.open);
+        shown.close();
+      };
+      return true;
+    },
+    allow: async () => {
+      if (N.permission === 'default') await N.requestPermission().catch(() => 'denied');
+      return N.permission === 'granted';
+    },
+    onOpen: (fn) => {
+      opened.add(fn);
+      return () => void opened.delete(fn);
+    },
+  };
+}
+
 export function webPlatform(): Partial<PlatformServices> {
   const share = webShare();
   const haptics = webHaptics();
   const device = webDevice();
-  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}), ...(haptics ? { haptics } : {}), ...(device ? { device } : {}) };
+  const notify = webNotify();
+  return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}), ...(haptics ? { haptics } : {}), ...(device ? { device } : {}), ...(notify ? { notify } : {}) };
 }
 
 /** A menu of the page's drawn another way (0369, step 4), as App.vue provides it: the id chosen, or null (not drawn: the page's). */

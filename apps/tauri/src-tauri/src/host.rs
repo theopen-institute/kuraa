@@ -2,7 +2,9 @@
 // kuraa-desktop.mjs), run by the Node the app carries. Asked things over its
 // stdin, one JSON line each; it answers on stdout, on lines starting `@kuraa `.
 // Its other lines are its log (it keeps them in a file itself), passed on to
-// this process's stderr.
+// this process's stderr. It asks the app too (0391: the platform for the host),
+// `{ call, service, method, args }`, which the app answers on its stdin
+// (`answer`).
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -25,7 +27,8 @@ pub struct Host {
 }
 
 impl Host {
-    /// Start it. `on_event` hears what it says unasked (`ready`, `newer`); `on_exit`, that it is gone, and how (its
+    /// Start it. `on_event` hears what it says unasked (`ready`, `newer`); `on_call`, what it asks of the app's
+    /// platform (`{ call, service, method, args }`, answered by `answer`); `on_exit`, that it is gone, and how (its
     /// exit code or signal, or that it closed its output while still running), for the log.
     pub fn spawn(
         node: &Path,
@@ -33,6 +36,7 @@ impl Host {
         args: &[String],
         env: &[(&str, String)],
         on_event: impl Fn(&str) + Send + 'static,
+        on_call: impl Fn(Value) + Send + 'static,
         on_exit: impl FnOnce(String) + Send + 'static,
     ) -> std::io::Result<Arc<Host>> {
         let mut command = Command::new(node);
@@ -68,7 +72,9 @@ impl Host {
                     continue;
                 };
                 let Ok(v) = serde_json::from_str::<Value>(message) else { continue };
-                if let Some(event) = v.get("event").and_then(Value::as_str) {
+                if v.get("call").is_some_and(Value::is_u64) {
+                    on_call(v);
+                } else if let Some(event) = v.get("event").and_then(Value::as_str) {
                     on_event(event);
                 } else if let Some(id) = v.get("id").and_then(Value::as_u64) {
                     if let Some(tx) = reader.waiting.lock().unwrap().remove(&id) {
@@ -132,6 +138,14 @@ impl Host {
     /// A line for its log (which it also writes out, as this process's own lines): false if it has stopped.
     pub fn log(&self, text: &str) -> bool {
         self.tell("log", json!({ "text": text }))
+    }
+
+    /// The app's answer to a call of its (`on_call`): what the platform gave, or why not.
+    pub fn answer(&self, call: u64, result: Result<Value, String>) -> bool {
+        match result {
+            Ok(ok) => self.tell("answer", json!({ "answer": call, "ok": ok })),
+            Err(error) => self.tell("answer", json!({ "answer": call, "error": error })),
+        }
     }
 
     /// Tell it something, waiting for no answer: false if it has stopped.

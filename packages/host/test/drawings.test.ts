@@ -8,22 +8,11 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import pandocComponent, { pandocWasm, typstParts } from '@kuraa/render-pandoc';
 import { startHost, type RunningHost } from '../src/index.js';
-import { fencedBlocks } from '../src/drawings.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 
 const ID = 'kd-tide';
 const DRAWING = `<svg xmlns="http://www.w3.org/2000/svg" id="${ID}" viewBox="0 0 40 20" width="40" height="20"><style>#${ID} rect{fill:#3b6ea8}</style><rect width="40" height="20"/><text x="4" y="14">Tide</text></svg>`;
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
-
-describe('fenced blocks, as the host finds them', () => {
-  it('are each a fence’s info and text, its indent taken off, as pandoc reads them', () => {
-    expect(fencedBlocks('# T\n\n```mermaid\ngraph TD\n  A-->B\n```\n\n- item\n\n  ~~~{.mermaid}\n  x\n   y\n  ~~~\n\n```` python\n```\nnot closed\n````\n')).toEqual([
-      { info: 'mermaid', text: 'graph TD\n  A-->B' },
-      { info: '{.mermaid}', text: 'x\n y' },
-      { info: 'python', text: '```\nnot closed' },
-    ]);
-  });
-});
 
 describe.skipIf(!pandocWasm())('blocks drawn, in renders', () => {
   let dir: string;

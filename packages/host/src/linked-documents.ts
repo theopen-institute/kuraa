@@ -11,13 +11,16 @@ import type { Host } from './host.js';
 const headers = new Map<string, { stamp: string; fields: Record<string, unknown> | null }>();
 
 /**
- * The workspace's Markdown documents whose header has one of `fields`: each one's path, the field, its value, and
- * its header's fields. Each header read again only when its file changes.
+ * The workspace's documents whose header has one of `fields`, of any type whose documents have headers (its
+ * `header`, read as it reads them): each one's path, the field, its value, and its header's fields. Each header read
+ * again only when its file changes.
  */
 export async function linkedBy(host: Host, fields: (name: string) => boolean): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]> {
   const out: { path: string; field: string; value: string; fields: Record<string, unknown> }[] = [];
   for (const path of await host.listFiles()) {
-    if (!/\.(md|markdown)$/i.test(path) || /^(\.kuraa|\.git)\//.test(path)) continue;
+    if (/^(\.kuraa|\.git)\//.test(path)) continue;
+    const header = host.typeFor(path)?.header;
+    if (!header) continue;
     let st;
     try {
       st = await stat(host.resolvePath(path));
@@ -29,8 +32,7 @@ export async function linkedBy(host: Host, fields: (name: string) => boolean): P
     let have = headers.get(key);
     if (have?.stamp !== stamp) {
       const text = await readWorkspaceFile(host.dir, path).then((b) => b.toString('utf8')).catch(() => null);
-      // Only a header that names something can: most documents are passed over on their first lines.
-      const fieldsRead = text && text.startsWith('---') ? host.typeFor(path)?.header?.read(text) ?? null : null;
+      const fieldsRead = text === null ? null : header.read(text);
       headers.set(key, (have = { stamp, fields: fieldsRead }));
     }
     if (!have.fields) continue;

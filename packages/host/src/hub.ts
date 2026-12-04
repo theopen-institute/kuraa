@@ -68,6 +68,7 @@ import { programsHere } from './programs.js';
 import { YouKeeper } from './youStore.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
+import { errorBody } from './error-kinds.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -1356,7 +1357,7 @@ export class Hub {
       serveStaticFrom(this.o.staticDir, req, res);
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
-      if (!res.headersSent) send(res, status, { error: (err as Error).message });
+      if (!res.headersSent) send(res, status, errorBody(err));
       else res.end();
     }
   }
@@ -1499,7 +1500,7 @@ export class Hub {
         return send(res, 201, { workspace: await this.openFolder(b.path, b.init === true) });
       } catch (e) {
         const notRepository = (e as { notRepository?: unknown }).notRepository;
-        if (notRepository) return send(res, 409, { error: (e as Error).message, notRepository });
+        if (notRepository) return send(res, 409, { ...errorBody(e), notRepository });
         throw e;
       }
     }

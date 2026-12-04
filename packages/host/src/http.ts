@@ -38,6 +38,7 @@ import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
 import { ORDER_FILE, followOrders, ordersAfterDelete, ordersAfterRename, readOrders, writeOrders } from './order.js';
+import { errorBody } from './error-kinds.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 const MAX_BODY = 64 * 1024 * 1024;
@@ -1288,7 +1289,7 @@ export function createRequestHandler(host: Host) {
       // Refused by the policy, wherever (a server's page, say, asking for a new document: 0099): 403, not an error.
       const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;
       if (status === 500) host.log(`error: ${(err as Error).stack ?? err}`);
-      if (!res.headersSent) send(res, status, { error: (err as Error).message });
+      if (!res.headersSent) send(res, status, errorBody(err));
       else res.end();
     }
     return true;

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@hyperswarm/secret-stream": "^6.9.2",
+    "@kuraa/drawing-check": "workspace:*",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/features": "workspace:*",

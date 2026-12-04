@@ -1,10 +1,10 @@
 // Blocks drawn by block renderers in the editor (0196, §8, step 12). The page has the renderers its shell passes in
 // (0242: Mermaid, in Kuraa's own shells) and those of components' client halves; a fenced block whose language one claims is drawn by it, what it draws checked
-// before it is shown (`@kuraa/editor-kit/drawing`). Drawn in the person's scheme and theme to show; and, for renders,
+// before it is shown (`@kuraa/drawing-check`, the core's). Drawn in the person's scheme and theme to show; and, for renders,
 // in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
 // keeps), so that an export or Preview shows the block as it is drawn here.
 import { blockLanguage, drawingText, BLOCK_API_MINOR, BLOCK_API_VERSION, type BlockRenderer, type BlockRenderOptions } from '@kuraa/editor-kit';
-import { checkDrawing } from '@kuraa/editor-kit/drawing';
+import { checkDrawing } from '@kuraa/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 
 /** A block drawn: SVG checked, or what is wrong (the block's, or the renderer's). */

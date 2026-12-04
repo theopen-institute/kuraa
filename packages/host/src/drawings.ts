@@ -1,5 +1,5 @@
 // Blocks' drawings, kept for renders (0196, §8, step 12). A block renderer draws in the page; the page sends what it
-// drew in Kuraa's own light theme, and the host checks it again (as the page did: @kuraa/editor-kit/drawing) and keeps
+// drew in Kuraa's own light theme, and the host checks it again (as the page did: @kuraa/drawing-check) and keeps
 // it, by the block's language and text alone, in .git/kuraa/drawings. A render puts each block that has one in place
 // of the block (renders.ts); one no page has drawn since it last changed is its text, the render saying so.
 //
@@ -9,7 +9,7 @@
 import { hashing } from './crypto.js';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { checkDrawing } from '@kuraa/editor-kit/drawing';
+import { checkDrawing } from '@kuraa/drawing-check';
 import { BLOCK_LANGUAGE, drawingText } from '@kuraa/editor-kit';
 
 /** The most drawings a workspace keeps. */

@@ -9,7 +9,7 @@ import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import { bookName, FORMAT_ID, type RenderFormat } from './renders.js';
 import { STANDARD_FORMATS } from '@kuraa/run-kit';
-import { MAX_DRAWING } from '@kuraa/editor-kit/drawing';
+import { MAX_DRAWING } from '@kuraa/drawing-check';
 import type { Json } from '@kuraa/feature-kit';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });

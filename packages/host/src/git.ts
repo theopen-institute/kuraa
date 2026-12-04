@@ -149,23 +149,6 @@ function macStub(command: string): boolean {
   }
 }
 
-/** The oldest git that merges as kuraa does (0151): `git merge-tree --write-tree` came in 2.38. */
-export const OLDEST_GIT: readonly [number, number] = [2, 38];
-
-/**
- * What is wrong with the git this process runs (0151), for a host or server to say as it starts:
- * none found, or one too old to merge. Null: nothing. A git that is not there fails each thing
- * it is asked; one too old fails each merge, while all else works.
- */
-export function gitProblem(version = gitVersion()): string | null {
-  if (version === 'unknown') return `git could not be started (${program.command}): install git ${OLDEST_GIT.join('.')} or newer, on the PATH`;
-  const m = /^(\d+)\.(\d+)/.exec(version);
-  if (!m) return null;
-  const [major, minor] = [Number(m[1]), Number(m[2])];
-  if (major > OLDEST_GIT[0] || (major === OLDEST_GIT[0] && minor >= OLDEST_GIT[1])) return null;
-  return `git ${version} is too old to merge: kuraa needs git ${OLDEST_GIT.join('.')} or newer (merge-tree --write-tree); until then, changes made on two devices at once are not merged here`;
-}
-
 /**
  * Why git could not be started in `dir` (spawn's ENOENT): its folder gone, or no git, which spawn
  * says alike (`spawn git ENOENT`).

@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { isShownType, matchesBy, TypeRegistry } from '../packages/kernel/src/index.js';
 import { standardTypes } from '../packages/formats/src/index.js';
 import { MERGE_VERSION, conflictsIn, mergeCommits } from '../packages/host/src/merging.js';
-import { ProgramRepository } from '../packages/host/src/repositoryProgram.js';
+import { repositoryAt } from '../packages/host/src/repositoryAt.js';
 
 const { values: o } = parseArgs({ options: { repo: { type: 'string' }, ref: { type: 'string', default: 'main' }, limit: { type: 'string' }, save: { type: 'string' }, against: { type: 'string' } } });
 
@@ -48,7 +48,7 @@ try {
   git(work, 'clone', '-q', '--bare', '--shared', source, copy);
   const merges = git(copy, 'rev-list', '--merges', '--parents', o.ref!).split('\n').filter(Boolean).map((l) => l.split(' ')).filter((p) => p.length === 3);
   const todo = o.limit ? merges.slice(0, Number(o.limit)) : merges;
-  const repo = ProgramRepository.at(copy);
+  const repo = repositoryAt(copy);
   const tmpDir = join(work, 'tmp');
   const typeFor = (p: string, h: string) => registry.resolve(p, h);
   const run: Run = { mergeVersion: MERGE_VERSION, ref: o.ref!, merges: [] };

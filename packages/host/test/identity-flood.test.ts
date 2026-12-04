@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 import { Identity, PEOPLE_RECORDS_MOST } from '../src/peers/identity.js';
 import { aboutItself, byPerson, heldMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { eventHash, identityId, incept, resolve, resolveAll, rotate, type KeyEvent } from '../src/peers/kel.js';
@@ -64,7 +64,7 @@ async function workspace(): Promise<{ id: Identity; ws: string; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-flood-'));
   dirs.push(dir);
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-  const id = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
+  const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
   const ws = await id.found();
   return { id, ws: ws.id, dir };
 }
@@ -150,7 +150,7 @@ describe('records of who people are, taken', () => {
     expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(0, 5000))))).toEqual([]);
     expect(Date.now() - again).toBeLessThan(2000);
     // And at the next start, read and worked out once.
-    const fresh = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
+    const fresh = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
     expect(await fresh.identityState(flood[0]!.subject)).toMatchObject({ disputed: false });
     // Seconds (about 4 here), where it was a quarter of an hour: 4,000 took 28 seconds to take and 7 at each start; 20,000, some 25 times that.
     expect(Date.now() - t).toBeLessThan(30_000);

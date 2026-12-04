@@ -17,20 +17,20 @@ import { connectHeadless, type HeadlessClient } from '@kuraa/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import { isHiddenPath } from '../src/host.js';
 import syncGit from '@kuraa/sync-git';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { GitProgram } from '../src/gitProgram.js';
 import type { Repository } from '../src/repository.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
 
 /**
- * The git program behind a host's repository: its own, or (KURAA_GIT=libgit2) the one libgit2 asks for the rest; null
- * where there is none (KURAA_GIT=libgit2-alone, as on a phone: 0260), and so nothing of it to watch.
+ * The git program beside a host's repository (libgit2's, in place or on its thread: repositoryThreaded.ts), for what
+ * it asks the program; null where there is none (KURAA_GIT=libgit2-alone, as on a phone: 0260), and so nothing of it to
+ * watch.
  */
-function programOf(repo: Repository): ProgramRepository | null {
-  // libgit2's, in place or on its thread (repositoryThreaded.ts), has the program beside it, or none; the program's is it.
-  const program = 'program' in repo ? (repo as { program: unknown }).program : repo;
-  return program instanceof ProgramRepository ? program : null;
+function programOf(repo: Repository): GitProgram | null {
+  const program = (repo as { program?: unknown }).program;
+  return program instanceof GitProgram ? program : null;
 }
 
 const NOTES = `---
@@ -214,7 +214,7 @@ describe('host safety', () => {
     // Changed before the host started: not the committed version, so it is committed like any change.
     writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged before.\n');
     await start({ ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 });
-    // Every git the repository runs, or starts to keep running (repositoryProgram.ts). With no program, none runs.
+    // Every git the program beside libgit2 runs, or starts to keep running (gitProgram.ts). With no program, none runs.
     const ran: string[] = [];
     const program = programOf(running.host.git)?.git as unknown as {
       run: (args: string[], o?: object) => Promise<unknown>;

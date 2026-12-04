@@ -17,7 +17,9 @@ This is the phase 0–1 prototype from the design doc. Deviations from that spec
 ## Requirements
 
 - Node 24 or later, and pnpm (`corepack enable pnpm`)
-- git 2.38 or later (it merges with `git merge-tree --write-tree`; [0151](docs/decisions/0151-the-git-a-server-runs.md))
+- git, for the tests (they check what the host wrote with git itself); for the host, optional: it uses it, where it is
+  installed, for what the program does better (serving `/git`, tidying, remotes with your own sign-in, GPG signing:
+  [0248](docs/decisions/0248-libgit2-the-core-git-beside-it-on-servers.md))
 - pandoc, optional: the format oracle tests skip with a warning without it
 
 ```sh
@@ -29,6 +31,12 @@ rendered with, once per computer, into your cache folder (`node scripts/fetch-re
 again if it was offline); Typst's own WebAssembly build is a dependency
 ([decisions 0107](docs/decisions/0107-rendering-without-podman.md),
 [0113](docs/decisions/0113-typst-sealed-in-webassembly.md)).
+
+It puts libgit2 in place too, the host's git: the build of es-git with Kuraa's additions that
+`packages/git-native/build/sources.json` pins, as a release carries it, checked against its checksum
+(`node packages/git-native/build/use-pin.mjs` again if it was offline;
+[0346](docs/decisions/0346-libgit2-the-hosts-only-git.md)). Where `es-git.patch` has changed since the pin,
+build it instead: `node packages/git-native/build/build-es-git.mjs` (Rust and a C compiler, about a minute).
 
 ## Run a host
 
@@ -1265,6 +1273,8 @@ apps say as they say it.
   ([0077](docs/decisions/0077-one-leader-per-room.md)). A device that does not lead a room renders
   the file as last committed.
 - The corpus does not yet include real working files from the project's first users.
+- A repository with sha256 ids cannot be a workspace: libgit2, the host's git, reads only sha1 repositories as
+  Kuraa carries it ([0346](docs/decisions/0346-libgit2-the-hosts-only-git.md)).
 - Symbolic links in a workspace are listed but never opened or followed, and files not saved as
   UTF-8 (a Latin-1 `.bib`) are not opened for editing ([decision 0037](docs/decisions/0037-host-safety.md)).
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no

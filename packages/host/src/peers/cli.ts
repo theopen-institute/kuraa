@@ -27,7 +27,7 @@ import { join, resolve } from 'node:path';
 import type { RunComponent } from '@kuraa/run-kit';
 import { NON_INTERACTIVE } from '../git.js';
 import type { Repository } from '../repository.js';
-import { repositoryAt } from '../repositoryProgram.js';
+import { repositoryAt } from '../repositoryAt.js';
 import { syncGitOf } from '../syncGit.js';
 import { loadRunComponents } from '../components.js';
 import { ANOTHER_COPY_HERE, Identity } from './identity.js';

@@ -7,11 +7,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isShownType, TypeRegistry, type DocumentType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
-import { Git, gitProblem } from '../src/git.js';
+import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
 import { startHost, type RunningHost } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
+import { ProgramRepository } from './programRepository.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const registry = new TypeRegistry();
@@ -61,7 +62,7 @@ describe('mergeCommits', () => {
     const dir = repo();
     const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n\nThe tide was far out.\n\nWe counted 40 crabs.\n\nIt rained.\n' });
     const bo = branch(dir, 'bo', 'Bo', { 'notes.md': '# Notes\n\nThe tide was out, at noon.\n\nWe counted 41 crabs.\n\nIt rained hard.\n' });
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const one = await mergeCommits(g, ada, bo, opts(dir));
     const two = await mergeCommits(g, bo, ada, opts(dir));
     expect(one.kind).toBe('merge');
@@ -88,7 +89,7 @@ describe('mergeCommits', () => {
     const dir = repo();
     const ada = branch(dir, 'ada', 'Ada', { 'gone.md': null, 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 9]) });
     const bo = branch(dir, 'bo', 'Bo', { 'gone.md': 'Kept, and changed.\n', 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 7]) });
-    const r = await mergeCommits(ProgramRepository.at(dir), ada, bo, opts(dir));
+    const r = await mergeCommits(repositoryAt(dir), ada, bo, opts(dir));
     expect(show(dir, `${r.commit}:gone.md`)).toBe('Kept, and changed.');
     const second = [ada, bo].sort()[1]!;
     expect(r.copies).toEqual([`plot.conflict-${second.slice(0, 7)}.png`]);
@@ -110,7 +111,7 @@ describe('mergeCommits', () => {
       '.kuraa/features.json': '{\n  "annotations": {\n    "on": true\n  },\n  "search": {\n    "on": false\n  }\n}\n',
       '.kuraa/companions.json': '{\n  "suffixes": [\n    ".annotations"\n  ]\n}\n',
     });
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const one = await mergeCommits(g, ada, bo, opts(dir));
     expect(one.conflicts).toEqual([]);
     expect((await mergeCommits(g, bo, ada, opts(dir))).commit).toBe(one.commit);
@@ -122,8 +123,8 @@ describe('mergeCommits', () => {
     const dir = repo();
     const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n' });
     const main = git(dir, 'rev-parse', 'main');
-    expect(await mergeCommits(ProgramRepository.at(dir), main, ada, opts(dir))).toMatchObject({ commit: ada, kind: 'fast-forward' });
-    expect(await mergeCommits(ProgramRepository.at(dir), ada, main, opts(dir))).toMatchObject({ commit: ada, kind: 'same' });
+    expect(await mergeCommits(repositoryAt(dir), main, ada, opts(dir))).toMatchObject({ commit: ada, kind: 'fast-forward' });
+    expect(await mergeCommits(repositoryAt(dir), ada, main, opts(dir))).toMatchObject({ commit: ada, kind: 'same' });
   });
 });
 
@@ -149,7 +150,7 @@ function make(dir: string, parents: string[], who: string, files: Record<string,
 describe('Kuraa’s own merges (0222)', () => {
   /** The merge both ways round, which must be the same commit. */
   async function both(dir: string, a: string, b: string) {
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const one = await mergeCommits(g, a, b, opts(dir));
     expect((await mergeCommits(g, b, a, opts(dir))).commit).toBe(one.commit);
     return one;
@@ -301,8 +302,8 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const bo = git(dir, 'rev-parse', 'HEAD');
     git(dir, 'checkout', '-q', 'main');
 
-    const plain = await mergeCommits(ProgramRepository.at(dir), ada, bo, opts(dir));
-    const odd = await hostile(dir, () => mergeCommits(ProgramRepository.at(dir), ada, bo, opts(dir)));
+    const plain = await mergeCommits(repositoryAt(dir), ada, bo, opts(dir));
+    const odd = await hostile(dir, () => mergeCommits(repositoryAt(dir), ada, bo, opts(dir)));
     expect(odd).toEqual(plain);
     expect(plain.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
     expect(show(dir, `${plain.commit}:notes.md`)).toContain(':::: {.conflict}');
@@ -313,6 +314,8 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     expect(git(dir, 'log', '-1', '--format=%B', plain.commit)).toContain(`Kuraa-Merge: ${MERGE_VERSION}`);
   });
 
+  // The merge's rules with ids of 64 digits, made through git itself: libgit2 as Kuraa carries it reads no sha256
+  // repository (its sha256 is a build of its own that git2-rs does not offer), so the host opens none (0346, known limits).
   it('merges in a repository with sha256 ids', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-merge-'));
     dirs.push(dir);
@@ -345,7 +348,7 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const made = await Promise.all([[md, byLines], [byLines, md]].map(async (types) => {
       const reg = new TypeRegistry();
       for (const t of types) reg.register(t);
-      return (await mergeCommits(ProgramRepository.at(dir), ada, bo, { typeFor: (p, h) => reg.resolve(p, h), tmpDir: join(dir, '.git', 'kuraa', 'tmp') })).commit;
+      return (await mergeCommits(repositoryAt(dir), ada, bo, { typeFor: (p, h) => reg.resolve(p, h), tmpDir: join(dir, '.git', 'kuraa', 'tmp') })).commit;
     }));
     expect(made[1]).toBe(made[0]);
     // By lines: the two changes to one line are a conflict, which by words they are not.
@@ -399,7 +402,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
 
   it('keep this side’s version of a file, even where the other side holds this one (a merge all the same, on record)', async () => {
     const dir = repo();
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const base = git(dir, 'rev-parse', 'HEAD');
     const before = git(dir, 'rev-parse', 'HEAD:notes.md');
     writeFileSync(join(dir, 'notes.md'), '# Notes\n\nBo was here.\n');
@@ -420,7 +423,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
 
   it('keep a file away that this side does not have', async () => {
     const dir = repo();
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const base = git(dir, 'rev-parse', 'HEAD');
     writeFileSync(join(dir, 'chapter.md'), 'Not his to add.\n');
     git(dir, 'add', '-A');
@@ -431,7 +434,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
 
   it('say each file kept, however many, beyond what one argument to a program may hold; the commit as before (0222)', async () => {
     const dir = repo();
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const base = git(dir, 'rev-parse', 'HEAD');
     // Bo adds 6,000 files with long names, none his to add: the merge says a line of each, some 1.4 MB, past one
     // argument's limit on Linux (128 KB) and a whole command line's on macOS (1 MB).
@@ -457,7 +460,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
 
   it('keep a change out of where the other side moved the file, as well as where it was (0222)', async () => {
     const dir = repo();
-    const g = ProgramRepository.at(dir);
+    const g = repositoryAt(dir);
     const base = git(dir, 'rev-parse', 'main');
     const moved = '# Field notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained.\n';
     const bos = '# Notes\n\nThe tide was out.\n\nWe counted crabs.\n\nIt rained all day.\n';
@@ -485,15 +488,6 @@ describe('merges that keep what was not theirs to change (0066)', () => {
 });
 
 describe('the git it runs (0151)', () => {
-  it('says a git too old to merge, or none, and nothing of one new enough', () => {
-    expect(gitProblem('2.34.1')).toContain('git 2.34.1 is too old to merge: kuraa needs git 2.38 or newer');
-    expect(gitProblem('1.9.5')).toContain('too old');
-    expect(gitProblem('2.38.0')).toBeNull();
-    expect(gitProblem('2.39.5-(Apple-Git-154)')).toBeNull();
-    expect(gitProblem('3.0.0')).toBeNull();
-    expect(gitProblem('unknown')).toContain('git could not be started');
-  });
-
   it('says a folder gone is gone, not that git was not found (spawn’s ENOENT, either way)', async () => {
     const gone = join(repo(), 'gone');
     await expect(new Git(gone).run(['status'], { allowFail: true })).rejects.toThrow(`${gone} is gone: git cannot run there`);

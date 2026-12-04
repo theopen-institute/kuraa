@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 import { Identity } from '../src/peers/identity.js';
 import { sign, signRecord, signsMessage } from '../src/peers/records.js';
 
@@ -22,7 +22,7 @@ describe('a workspace’s records and keys, written once its folder is gone', ()
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-gone-'));
     dirs.push(dir);
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const id = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
+    const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
     const ws = (await id.found()).id;
     // The workspace taken away (a server's copy of it removed), while a device's record is on its way.
     rmSync(dir, { recursive: true, force: true });

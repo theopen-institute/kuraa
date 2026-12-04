@@ -2,8 +2,8 @@
 // step 2): its objects (files, folders, commits), its refs, its history, its
 // working tree and index, its settings, and the packs it sends and takes. The
 // host asks through this and never builds a git command line, so another git
-// can stand behind it: the git program (repositoryProgram.ts) on computers, an
-// in-process git on phones (step 3).
+// can stand behind it: libgit2 in the host's process everywhere (repositoryLibgit.ts, 0346), the git program
+// beside it on computers for what it does better (gitProgram.ts).
 //
 // Ids are git's object ids, as hex. A `rev` is anything git takes for a commit
 // (an id, a ref, HEAD); object ids are what the repository hands back.

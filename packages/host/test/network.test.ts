@@ -10,12 +10,12 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, linkProofFor } from '../src/peers/invite.js';
 import { digestOf } from '../src/peers/gossip.js';
-import { uploadPackArgs, uploadPackEnv } from '../src/repositoryProgram.js';
+import { uploadPackArgs, uploadPackEnv } from '../src/gitProgram.js';
 import { readHeads } from '../src/peers/link.js';
 import { FUTURE_MS, judge, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { makeOp } from '../src/peers/policy.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { repositoryAt } from '../src/repositoryAt.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -113,7 +113,7 @@ describe('invites and pairing, under a policy', () => {
   async function workspace() {
     const dir = tmp('net');
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const id = new Identity(ProgramRepository.at(dir), join(dir, '.git', 'kuraa'));
+    const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
     const ws = await id.found();
     const ada = identity();
     const adaKey = crypto.keyPair();

@@ -1,69 +1,26 @@
-// The repository through the git program (repository.ts; decision 0221, step 2): each
-// question asked as the host asked it before, the same commands with the same flags,
-// so nothing changes but where they are said. Objects named by id are read through
-// one git that keeps running (`cat-file --batch`), not a git started for each.
-import { libgit, libgitError, libgitPath } from '@kuraa/git-native';
+// The repository through the git program alone (repository.ts; decision 0221, step 2): each question asked of git
+// itself, the same commands with the same flags the host asked before it had libgit2. Objects named by id are read
+// through one git that keeps running (`cat-file --batch`), not a git started for each.
+//
+// Not the host's since 0346 (its git is libgit2, the program beside it for what it does better: gitProgram.ts): the
+// tests' measure of libgit2, which answers as git does (repository-libgit.test.ts).
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomBytes } from './crypto.js';
+import { randomBytes } from '../src/crypto.js';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { devNull } from 'node:os';
-import { Git, gitEnv, gitProblem, gitVersion, killGroup, LITERAL_PATHS, spawnGit } from './git.js';
-import type { Program } from './programs.js';
-import { libgitThreads, ThreadedRepository } from './repositoryThreaded.js';
-import { LibgitRepository } from './repositoryLibgit.js';
+import { Git, killGroup, LITERAL_PATHS } from '../src/git.js';
+import type { Program } from '../src/programs.js';
 import {
   parseCommit, type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
   type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
-} from './repository.js';
-import { quarantineOf } from './quarantine.js';
+} from '../src/repository.js';
+import { quarantineOf } from '../src/quarantine.js';
+import { GitProgram } from '../src/gitProgram.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-/**
- * Every object a fetch from a device brings is checked as git checks what it is handed where asked to (0136; off
- * unless asked): a tree with an entry named `.git`, or `..`, a `.gitmodules` that names a command, an object that
- * is not what it says; none of the fetch is kept if one is so. But for what old histories made by other programs
- * hold and hosting sites take (a file mode written with zeros before it, a time zone or a date written oddly): a
- * workspace made of such a repository syncs as before.
- */
-/** A credential helper answering git's `get` with the sign-in in KURAA_LOGIN_USER and KURAA_LOGIN_TOKEN (network). */
-const LOGIN_HELPER = '!f() { test "$1" = get && printf \'username=%s\\npassword=%s\\n\' "$KURAA_LOGIN_USER" "$KURAA_LOGIN_TOKEN"; }; f';
-
-const CHECK_OBJECTS = [
-  '-c', 'fetch.fsckObjects=true', '-c', 'transfer.fsckObjects=true',
-  ...['zeroPaddedFilemode', 'badTimezone', 'missingSpaceBeforeDate'].flatMap((id) => ['-c', `fetch.fsck.${id}=ignore`]),
-];
-
-/**
- * What `git upload-pack` serving a device runs with (0071): the refs it may not
- * fetch hidden, and fetching by id refused however git is configured here. It
- * runs without GIT_PROTOCOL (uploadPackEnv), so it speaks protocol v0 whatever
- * the device asks for: in v2, upload-pack takes a want for any object it holds,
- * shown or not, so a device that learned a hidden commit's id could fetch it;
- * in v0 it takes wants only for what it showed. Left as it is: git answers a
- * device's `have` for any object held here (ACK), shown or not, so a device in
- * can learn whether a commit whose id it already knows is here, though not
- * fetch it. Closing that needs serving each device from objects of its own.
- */
-export function uploadPackArgs(hidden: string[]): string[] {
-  return [
-    ...hidden.flatMap((h) => ['-c', `transfer.hideRefs=${h}`]),
-    '-c', 'uploadpack.allowAnySHA1InWant=false',
-    '-c', 'uploadpack.allowReachableSHA1InWant=false',
-    '-c', 'uploadpack.allowTipSHA1InWant=false',
-  ];
-}
-
-/** The environment `git upload-pack` serving a device runs in: never with a GIT_PROTOCOL, the device's or this process's (uploadPackArgs). */
-export function uploadPackEnv(): NodeJS.ProcessEnv {
-  const env = gitEnv({});
-  for (const k of Object.keys(env)) if (k.toUpperCase() === 'GIT_PROTOCOL') delete env[k];
-  return env;
-}
 
 /** The log's own fields, one record a commit: what parseLogged reads. */
 const LOG_FORMAT = '--format=%H%x1f%T%x1f%P%x1f%an%x1f%ae%x1f%ad%x1f%cn%x1f%ce%x1f%cd%x1f%B%x1e';
@@ -187,8 +144,12 @@ export class ProgramRepository implements Repository {
   /** The repositories merges use (forMerging), one for each folder they keep: each keeps a reader running. */
   private readonly merging = new Map<string, ProgramRepository>();
 
+  /** What the host's program does (fetching, pushing, serving, tidying), as it does it. */
+  private readonly program: GitProgram;
+
   constructor(readonly git: Git) {
     this.reader = new ObjectReader(git);
+    this.program = new GitProgram(git);
   }
 
   get dir(): string {
@@ -760,29 +721,12 @@ export class ProgramRepository implements Repository {
 
   // —— Other computers ——
 
-  private async network(args: string[], o: NetworkOptions): Promise<NetworkResult> {
-    // A token the person gave Kuraa for the site (0285): a helper after theirs (git asks each in turn, until one
-    // answers), so their own still comes first. The token goes by the environment, never on a command line.
-    const login = o.login ? ['-c', `credential.helper=${LOGIN_HELPER}`] : [];
-    const r = await this.git.run(['-c', `core.hooksPath=${devNull}`, ...login, ...args], {
-      allowFail: true,
-      env: o.login ? { ...o.env, KURAA_LOGIN_USER: o.login.username, KURAA_LOGIN_TOKEN: o.login.password } : o.env,
-      ...(o.onProgress
-        ? { idleMs: o.idleMs, onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) o.onProgress!(last); } }
-        : { timeoutMs: o.timeoutMs, idleMs: o.idleMs }),
-    });
-    return { ok: r.code === 0, out: r.stdout, said: (r.stderr || r.stdout).trim() };
-  }
-
   fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean; checkObjects?: boolean } = {}): Promise<NetworkResult> {
-    return this.network([
-      '-c', 'fetch.recurseSubmodules=false', '-c', 'protocol.version=2', ...(o.checkObjects ? CHECK_OBJECTS : []),
-      'fetch', ...(o.prune !== false ? ['--prune'] : []), '--no-write-fetch-head', ...(o.onProgress ? ['--progress'] : []), remote, ...refspecs,
-    ], o);
+    return this.program.fetch(remote, refspecs, o);
   }
 
   push(remote: string, refspecs: string[], o: NetworkOptions = {}): Promise<NetworkResult> {
-    return this.network(['push', '--porcelain', remote, ...refspecs], o);
+    return this.program.push(remote, refspecs, o);
   }
 
   async writePack(want: string[], have: string[], file: string): Promise<number> {
@@ -839,126 +783,16 @@ export class ProgramRepository implements Repository {
     await this.git.run(['unpack-objects', '-q'], { input: await readFile(packFile) });
   }
 
-  async tidy(): Promise<void> {
-    // As git fetch does when it is done: only where due, and in the background or not as the settings say (a
-    // server's, 0099: not).
-    await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true });
+  tidy(): Promise<void> {
+    return this.program.tidy();
   }
 
   serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
-    const child = spawnGit([...uploadPackArgs(o.hidden), 'upload-pack', '--strict', '--timeout=600', join(this.dir, '.git')], { env: uploadPackEnv(), detached: false });
-    child.stderr.resume();
-    stream.pipe(child.stdin);
-    child.stdout.pipe(stream);
-    stream.on('error', () => child.kill());
-    stream.on('close', () => child.kill());
-    return new Promise((done) => {
-      child.on('close', () => done());
-      child.on('error', () => {
-        stream.destroy();
-        done();
-      });
-    });
+    return this.program.serveFetch(stream, o);
   }
 
   serveHttp(env: Record<string, string>, o: { hooks: string }): Served {
-    const child = this.git.spawn(['-c', 'http.receivepack=true', '-c', 'http.uploadpack=true', '-c', `core.hooksPath=${o.hooks}`, 'http-backend'], env);
-    return Object.assign(child, { stop: () => killGroup(child) }) as unknown as Served;
+    return this.program.serveHttp(env, o);
   }
 }
 
-/**
- * Which git the host's repositories are had through (KURAA_GIT): libgit2 by default, with the git program beside it
- * for what only the program does (0248, 0283), or the program alone where libgit2 is not here (a build that carries
- * none, or one that does not load); `libgit2` asks for libgit2 and fails without it, `libgit2-alone` has no program
- * beside it (a phone's, 0260), `program` asks for the program alone. Not set, the owner's setting decides whether the
- * program is beside libgit2 (useGitProgram). Beside libgit2 only where it starts: where this computer has none (a
- * desktop that brings none, 0285), libgit2 alone, said so.
- */
-type GitMode = { git: 'libgit2' | 'libgit2-alone' | 'program'; why?: string };
-
-/** The owner's setting (Settings › Host, `gitProgram`, 0283): off, the host has libgit2 alone where it loads. */
-let programWanted = true;
-
-/**
- * Have the git program beside libgit2 or not (the owner's setting, given by the hub as it starts and as the settings
- * change; repositories made after take it). KURAA_GIT wins over it, as a flag does (gitProgramFlag).
- */
-export function useGitProgram(use: boolean): void {
-  programWanted = use;
-}
-
-/** The setting KURAA_GIT gives, as a flag gives one: it wins, and Settings says so. None where it is not set. */
-export function gitProgramFlag(): { gitProgram?: boolean } {
-  const asked = process.env.KURAA_GIT;
-  return asked ? { gitProgram: asked !== 'libgit2-alone' } : {};
-}
-
-/** Whether libgit2 loads here: where it does not, the git program is the host's git, whatever the setting says. */
-export function libgitHere(): boolean {
-  return !!libgit();
-}
-
-/** Whether the git program starts here (`git --version`, asked once for each program: useGit). */
-export function gitProgramHere(): boolean {
-  return gitVersion() !== 'unknown';
-}
-
-/** libgit2 with the program beside it where it starts here; alone, saying why, where not. */
-const beside = (): GitMode => (gitProgramHere() ? { git: 'libgit2' } : { git: 'libgit2-alone', why: 'no git program here' });
-
-function gitMode(): GitMode {
-  const asked = process.env.KURAA_GIT ?? '';
-  if (asked === 'program') return { git: 'program' };
-  if (asked === 'libgit2' || asked === 'libgit2-alone') {
-    if (!libgit()) throw new Error(`KURAA_GIT=${asked}, but libgit2 is not here: ${libgitError()}`);
-    return asked === 'libgit2' ? beside() : { git: asked };
-  }
-  if (asked !== '') throw new Error(`KURAA_GIT=${asked}: it is libgit2, libgit2-alone or program (or not set: libgit2 where it is here)`);
-  if (!libgit()) return { git: 'program', why: `libgit2 is not here: ${libgitError()}` };
-  return programWanted ? beside() : { git: 'libgit2-alone', why: 'as set' };
-}
-
-/**
- * Which git the host's repositories are had through (repositoryAt), in words, for its log: the desktop app's and the
- * server's say it as they start (and the release's smoke test reads it, 0136).
- */
-export function gitInUse(): string {
-  let mode: GitMode;
-  try {
-    mode = gitMode();
-  } catch (e) {
-    return (e as Error).message;
-  }
-  if (mode.git === 'program') return `the git program ${gitVersion()}${mode.why ? ` (${mode.why})` : ''}`;
-  const with_ = mode.git === 'libgit2-alone' ? `alone${mode.why ? ` (${mode.why})` : ''}` : `the git program ${gitVersion()} beside it`;
-  return `libgit2, ${with_}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
-}
-
-/**
- * What is wrong with the host's git, for a host or server to say as it starts (0151): the program's problem where the
- * program is its git (gitProblem); none where libgit2 is, which needs no program.
- */
-export function gitWarning(): string | null {
-  try {
-    return gitMode().git === 'program' ? gitProblem() : null;
-  } catch (e) {
-    return (e as Error).message;
-  }
-}
-
-/**
- * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
- * libgit2 in this process (0221's step 3, the default since 0283), the git program beside it asked for what libgit2
- * is not; or through the git program alone (gitMode).
- */
-export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  const { git } = gitMode();
-  if (git === 'program') return ProgramRepository.at(dir, env);
-  const lg = libgit()!;
-  // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
-  const program = git === 'libgit2-alone' ? null : ProgramRepository.at(dir, env);
-  // On libgit2's own threads, so it never holds the host's (0266); in place where no worker can start here.
-  if (libgitThreads()) return ThreadedRepository.at(dir, env, program);
-  return new LibgitRepository(lg, dir, env, program);
-}

@@ -1383,7 +1383,7 @@ export const S = {
     versionSeconds: 'Save a version after a pause of (seconds)',
     gitProgram: 'Use the git program too',
     gitProgramHint: 'Kuraa keeps versions with a git of its own. Where this computer has the git program, Kuraa also uses it for what it does better: letting git clone a workspace from here, tidying away old data, online copies that use your own sign-in, and signed versions. Turned off, Kuraa uses its own git alone, as on a phone, and those wait until it can do them itself.',
-    gitNoLibgit: 'This build has no git of its own, so the git program does everything.',
+    gitNoLibgit: 'Kuraa’s own git did not load here, so no workspace can open: see below for why.',
     gitInUse: (what: string) => `In use: ${what}.`,
     fromEnv: (name: string) => `Set by ${name} in the environment Kuraa started in.`,
     choose: 'Choose…',

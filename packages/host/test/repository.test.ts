@@ -1,5 +1,5 @@
-// The repository as the host asks it (0221, step 2): in Kuraa's terms, through the
-// git program; and no git command line anywhere else in the host.
+// The repository through the git program alone, the measure libgit2 is checked against (programRepository.ts; 0221,
+// step 2, 0346); and no git command line anywhere else in the host.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isoTime } from '../src/repository.js';
-import { ProgramRepository } from '../src/repositoryProgram.js';
+import { ProgramRepository } from './programRepository.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 const dirs: string[] = [];
@@ -117,7 +117,7 @@ describe('no git command line outside the repository (0221, step 2)', () => {
   it('asks git only through the Repository: none of the host’s, the server’s or the sync’s sources runs it', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
     // The git program's own place, and the sync contract's run for syncs written before 1.5.
-    const allowed = new Set(['host/src/git.ts', 'host/src/repositoryProgram.ts', 'host/src/syncGit.ts']);
+    const allowed = new Set(['host/src/git.ts', 'host/src/gitProgram.ts', 'host/src/syncGit.ts']);
     const found: string[] = [];
     const walk = (d: string): void => {
       for (const n of readdirSync(d)) {

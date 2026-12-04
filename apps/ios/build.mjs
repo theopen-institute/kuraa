@@ -32,7 +32,7 @@
 //   KURAA_IOS_EXPORT_COMPLIANCE_CODE  the code Apple gives for the app's encryption once its documentation is
 //                      approved: in the Info.plist, App Store Connect asks no more of each build (0291, 0308)
 //   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
-//                      there: multicast,device-name (0324)
+//                      there: multicast (0324)
 //
 // Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
 // --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then --xcframework).
@@ -82,10 +82,10 @@ const compliance = env.KURAA_IOS_EXPORT_COMPLIANCE_CODE;
  * signed build that asks for it fails, as no profile has it. Once granted, set here (and the App Store profile made
  * again, which then has it: the release environment's IOS_APP_STORE_PROFILE).
  *   multicast     finding your devices on the local network (lan.ts), as computers do: com.apple.developer.networking.multicast
- *   device-name   the name its person gave the device ("Ada's iPhone"), not "iPhone": the device's name among your
- *                 devices (com.apple.developer.device-information.user-assigned-device-name)
+ * (Not the device's name, com.apple.developer.device-information.user-assigned-device-name: its person names it in
+ * the app as Kuraa first starts, 0332.)
  */
-const GRANTED = { multicast: false, 'device-name': false };
+const GRANTED = { multicast: false };
 for (const g of (env.KURAA_IOS_GRANTED ?? '').split(',').filter(Boolean)) {
   if (!(g in GRANTED)) throw new Error(`KURAA_IOS_GRANTED: ${g} is not one of ${Object.keys(GRANTED).join(', ')}`);
   GRANTED[g] = true;
@@ -181,7 +181,6 @@ const project = [
   '        # starts, on an iPhone (not the Simulator). As bare-kit-swift says.',
   '        com.apple.developer.kernel.extended-virtual-addressing: true',
   ...(GRANTED.multicast ? ['        com.apple.developer.networking.multicast: true'] : []),
-  ...(GRANTED['device-name'] ? ['        com.apple.developer.device-information.user-assigned-device-name: true'] : []),
   '    info:',
   '      path: Info.plist',
   '      properties:',
@@ -196,6 +195,9 @@ const project = [
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
+  '        # Woken now and then in the background to sync (0327): the task KuraaApp.swift asks for, by its name.',
+  '        UIBackgroundModes: [fetch]',
+  '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.ios.sync]',
   // Its encryption, as declared (0291): with Apple's code, App Store Connect asks of no build; without, of each.
   ...(compliance ? ['        ITSAppUsesNonExemptEncryption: true', `        ITSEncryptionExportComplianceCode: ${JSON.stringify(compliance)}`] : []),
   '        # The page is served on loopback, over plain HTTP.',

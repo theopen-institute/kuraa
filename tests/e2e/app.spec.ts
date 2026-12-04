@@ -32,6 +32,8 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   // No link brought the host's address and access code, so they are asked for too.
   await expect(page.getByLabel('Host address')).toHaveValue(E2E.url);
   await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  // A page not running its host names no device (0332).
+  await expect(page.getByLabel('This device')).toHaveCount(0);
   await page.getByLabel('Your name').fill('First Run');
   await page.getByLabel('Access code').fill(E2E.token);
   await page.getByRole('button', { name: 'Start writing' }).click();
@@ -93,6 +95,42 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; tokens?: Record<string, string> });
   expect(kept.name).toBe('Named Last');
   expect(kept.tokens?.[new URL(E2E.url).origin]).toBe('another-code');
+});
+
+test('the first run in the app running its host asks what to call this device too, suggested from your name (0332)', async ({ page }) => {
+  await page.addInitScript(({ url, token }) => {
+    (window as unknown as { kuraa: unknown }).kuraa = {
+      config: () => ({ hostUrl: url, token, name: '', email: '', managesHost: true }),
+      openFolder: async () => undefined,
+      join: async () => null,
+      leave: async () => undefined,
+      home: async () => undefined,
+    };
+  }, { url: E2E.url, token: E2E.token });
+  // The name given is the hub's to keep: caught here, so the shared test host keeps its own.
+  const given: unknown[] = [];
+  await page.route('**/hub/api/device', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const body = route.request().postDataJSON() as { name: string };
+    given.push(body);
+    await route.fulfill({ json: { name: body.name, chosen: true } });
+  });
+  await page.goto('/');
+  const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
+  await expect(welcome).toBeVisible();
+  // The host is the app's: not asked.
+  await expect(welcome.getByLabel('Host address')).toHaveCount(0);
+  const device = welcome.getByLabel('This device');
+  await expect(device).toHaveValue(MAC ? 'Mac' : /^(PC|computer)$/);
+  // The suggestion follows your name as it is typed, until it is changed.
+  await welcome.getByLabel('Your name').fill('Ada Lovelace');
+  await expect(device).toHaveValue(MAC ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
+  await device.fill('Ada’s laptop');
+  await welcome.getByLabel('Your name').fill('Ada L.');
+  await expect(device).toHaveValue('Ada’s laptop');
+  await welcome.getByRole('button', { name: 'Start writing' }).click();
+  await expect(welcome).toHaveCount(0);
+  await expect.poll(() => given).toEqual([{ name: 'Ada’s laptop' }]);
 });
 
 test('the desktop menu’s Open Folder waits while a dialog is open: no other workspace beneath it', async ({ page }) => {

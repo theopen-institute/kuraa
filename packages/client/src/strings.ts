@@ -264,6 +264,18 @@ export const S = {
     helpTitle: (key: string) => `Everything you can type, and the keys (${key})`,
   },
 
+  /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
+  device: {
+    label: 'This device',
+    about: 'What your other devices, and everyone in your workspaces, call this one.',
+    /** A suggestion: your first name and the device's kind. */
+    suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
+    kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },
+    /** The suggestion, offered in Settings › You while the device keeps the computer's name. */
+    take: (name: string) => `Call it “${name}”`,
+    failed: (why: string) => `This device could not be named: ${why}`,
+  },
+
   settings: {
     title: 'Settings',
     welcome: 'Welcome to Kuraa',
@@ -619,7 +631,7 @@ export const S = {
     startAfreshAsk: 'Start afresh with this copy, as a workspace of your own? Everything here stays, history and all, and you become its owner, with no one else in it until you invite them. It never syncs with the workspace it was again: the devices there keep this one out.',
     startAfreshButton: 'Start afresh',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed from the workspace while it was offline (it is not told then): someone on another device can tell you.`,
-    renameAsk: 'What should this computer be called here?',
+    renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',
     notAdmin: 'Only the workspace’s admins invite and remove people.',
     heldHere: 'Signed in on a server, which keeps the key that signs for you here: who is in the workspace, their roles, who reads and changes what, and invitations are changed in the Kuraa app.',

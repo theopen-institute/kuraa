@@ -43,7 +43,7 @@ declare module 'hyperswarm' {
     /** Its connections closed, its discovery and the DHT node suspended: an app going to the background. */
     suspend(): Promise<void>;
     /** The DHT node and discovery again, and connecting to peers. */
-    resume(): Promise<void>;
+    resume(o?: { log?: (message: string) => void }): Promise<void>;
     on(event: 'connection', fn: (conn: SwarmConnection, info: PeerInfo) => void): this;
   }
 }

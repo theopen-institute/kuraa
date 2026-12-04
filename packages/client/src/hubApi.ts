@@ -228,6 +228,23 @@ export class HubApi extends HostApi {
     return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);
   }
 
+  /**
+   * This device's name (0332): as its person gave it (chosen), else what its workspaces call it; null where the hub
+   * keeps no settings or the page is not its owner's.
+   */
+  async device(): Promise<{ name: string; chosen: boolean } | null> {
+    try {
+      return await this.json<{ name: string; chosen: boolean }>('/hub/api/device');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Name this device (0332): in every workspace, at once for those open. */
+  setDeviceName(name: string) {
+    return this.json<{ name: string; chosen: boolean }>('/hub/api/device', { method: 'PUT', body: JSON.stringify({ name }) });
+  }
+
   /** Take a workspace off the list (its folder stays). */
   remove(id: string) {
     return this.json(`/hub/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' });

@@ -59,6 +59,11 @@ export interface Settings {
    * the person's credentials, signing. Off: libgit2 alone, as on a phone. KURAA_GIT wins over it.
    */
   gitProgram: boolean;
+  /**
+   * What this device is called in every workspace it is in (0332), as its person named it when they first started
+   * Kuraa here, or later in Settings; null where not named, when each workspace has its own (the computer's name).
+   */
+  deviceName: string | null;
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -95,11 +100,14 @@ export const DEFAULT_SETTINGS: Settings = {
   relays: [],
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, dataDir: null,
-  saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true,
+  saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
 const DATA_ENTRIES = new Set([DATA_MARKER, 'engines', 'tools', '.DS_Store']);
+
+/** The longest name a device may be given (0332). */
+export const DEVICE_NAME_MAX = 60;
 
 /** A size as the limits take them ('2g', '512m'). */
 export const isSize = (s: string) => (parseSize(s) ?? 0) > 0;
@@ -160,6 +168,7 @@ function settingsSchema(strict: boolean) {
     versionSeconds: seconds('Saving a version', 1),
     workspaces: field(text.pipe(whole('The folder for new workspaces').nullable()), null),
     gitProgram: flag(DEFAULT_SETTINGS.gitProgram),
+    deviceName: field(text.pipe(valid((v) => v.length <= DEVICE_NAME_MAX, () => `A device's name should be at most ${DEVICE_NAME_MAX} letters.`).nullable()), null),
   }));
 }
 const STRICT = settingsSchema(true);

@@ -2,7 +2,8 @@
 // Settings on their own, before a host is known or a name is set. The first
 // time, it is a short welcome: what to call you (and your email and colour),
 // with the host's address and access code only if the link did not bring
-// them. The menu has the same form.
+// them. The menu has the same form. Where this device runs the host, what to
+// call the device too (0332), suggested from your name.
 import { computed } from 'vue';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -11,7 +12,7 @@ import ModalDialog from './ModalDialog.vue';
 import SettingsForm from './SettingsForm.vue';
 
 const props = defineProps<{ initial: Settings; shell: Shell; cancellable: boolean }>();
-const emit = defineEmits<{ save: [settings: Settings]; cancel: [] }>();
+const emit = defineEmits<{ save: [settings: Settings, deviceName?: string]; cancel: [] }>();
 
 /** The first time: nothing to cancel back to. */
 const welcome = computed(() => !props.cancellable);
@@ -37,8 +38,9 @@ function onEscape() {
         :part="welcome ? part : 'all'"
         :cancellable="cancellable"
         :submit-label="welcome ? S.settings.start : undefined"
+        :ask-device="welcome && shell.managesHost && !shell.signedIn"
         auto-focus
-        @save="(s) => emit('save', s)"
+        @save="(s, device) => emit('save', s, device)"
         @cancel="emit('cancel')"
       />
     </div>

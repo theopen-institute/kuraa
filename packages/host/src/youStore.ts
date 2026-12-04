@@ -17,7 +17,7 @@ import { repositoryAt } from './repositoryProgram.js';
 import type { HostTimings } from './host.js';
 import { startHost, type RunningHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
-import type { PeerOptions } from './peers/peers.js';
+import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import { changeSealed, changeYou, mergeYouFile, readSealed, readYou, YOU_FILE, type YouSettings } from './you.js';
@@ -319,6 +319,11 @@ export class YouKeeper {
     });
     this.joining = next;
     return next;
+  }
+
+  /** Its syncing with your other devices, while it is open: renamed with the device (0332). */
+  peers(): Peers | null {
+    return this.running?.host.peers ?? null;
   }
 
   private async joinNow(src: YouSource): Promise<void> {

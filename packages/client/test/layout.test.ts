@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192): a tree of splits and groups of tabs, each tab with its way back; what the app
 // offers of it, one page or two side by side.
 import { describe, expect, it } from 'vitest';
-import { beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, single, split, type Layout, type TabTarget } from '../src/layout.js';
+import { beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -82,6 +82,71 @@ describe('back and forward', () => {
     for (let i = 1; i <= 60; i++) l = open(l, file(`${i}.md`));
     expect(shown(l).back).toHaveLength(50);
     expect(nameOf(shown(l).back![0]!)).toBe('10.md');
+  });
+});
+
+describe('a place seen before, by the browser’s Back and Forward (0391)', () => {
+  const placeIn = (l: Layout) => ({ group: l.active, tab: shown(l).id, target: { ...file(shownPath(l)!) } });
+
+  it('in its own tab, through that tab’s history, several steps at once, so its own Back and Forward agree', () => {
+    let l = single(file('a.md'));
+    const a = placeIn(l);
+    l = open(l, file('b.md'));
+    const b = placeIn(l);
+    l = open(l, file('c.md'));
+    l = open(l, file('d.md'));
+    // Back two steps past c, to b; then a.
+    l = showPlace(l, b);
+    expect(shownPath(l)).toBe('b.md');
+    expect(shown(l).back?.map(nameOf)).toEqual(['a.md']);
+    expect(shown(l).forward?.map(nameOf)).toEqual(['d.md', 'c.md']);
+    l = showPlace(l, a);
+    expect(shownPath(l)).toBe('a.md');
+    expect(shown(l).back).toBeUndefined();
+    // The tab's own Forward goes where the browser's would.
+    expect(shownPath(go(l, l.active, 1))).toBe('b.md');
+    // Forward to d, past b and c.
+    l = showPlace(l, { ...a, target: file('d.md') });
+    expect(shownPath(l)).toBe('d.md');
+    expect(shown(l).back?.map(nameOf)).toEqual(['a.md', 'b.md', 'c.md']);
+    expect(shown(l).forward).toBeUndefined();
+  });
+
+  it('a tab not showing it, and in neither way, shows it in place of what it shows', () => {
+    let l = single(file('a.md'));
+    const p = placeIn(l);
+    l = open(l, file('b.md'));
+    l = { ...l, groups: { ...l.groups, [l.active]: { ...l.groups[l.active]!, tabs: [{ ...shown(l), back: [] }] } } };
+    l = showPlace(l, p);
+    expect(shownPath(l)).toBe('a.md');
+    expect(shown(l).back?.map(nameOf)).toEqual(['b.md']);
+  });
+
+  it('another tab shown, the pane made the active one', () => {
+    let l = single(file('a.md'));
+    const a = placeIn(l);
+    l = open(l, file('b.md'), { tab: true });
+    l = beside(l, file('c.md'));
+    expect(shownPath(l)).toBe('c.md');
+    l = showPlace(l, a);
+    expect(shownPath(l)).toBe('a.md');
+    expect(paths(l)).toEqual(['a.md', 'b.md']);
+  });
+
+  it('its tab closed: the tab showing it now, else a tab of its own in its pane, else in the active one', () => {
+    let l = single(file('a.md'));
+    const a = placeIn(l);
+    l = open(l, file('b.md'), { tab: true });
+    l = close(l, l.active, a.tab);
+    l = showPlace(l, a);
+    expect(paths(l)).toEqual(['b.md', 'a.md']);
+    expect(shownPath(l)).toBe('a.md');
+    // Its pane gone: the active one's.
+    const there = showPlace(l, { group: 'gone', tab: 'gone', target: file('z.md') });
+    expect(paths(there)).toEqual(['b.md', 'a.md', 'z.md']);
+    // Shown by another tab already: that one.
+    expect(showPlace(l, { group: l.active, tab: 'gone', target: file('b.md') }).groups[l.active]!.tabs.map(nameOf)).toEqual(['b.md', 'a.md']);
+    expect(shownPath(showPlace(l, { group: l.active, tab: 'gone', target: file('b.md') }))).toBe('b.md');
   });
 });
 

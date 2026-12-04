@@ -6,6 +6,10 @@
 //
 // Only the page's own frame, at the host's own address, is answered: nothing else is shown in this web view, as links
 // elsewhere open in their own apps (Page's PageDelegate).
+//
+// The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
+// as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
+import Network
 import UIKit
 import WebKit
 
@@ -23,6 +27,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "open": 1,
     // A tap felt (UIFeedbackGenerator's): an impact, a selection, a notice (0369, step 4).
     "haptics": 1,
+    // The device's power and network (0389): Low Power Mode, the battery, the network's path.
+    "device": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
 
@@ -34,7 +40,15 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handler);
       if (!handler) return;
       const call = (service, method, args) => handler.postMessage({ service: String(service), method: String(method), args: Array.isArray(args) ? args : [] });
-      Object.defineProperty(window, 'kuraaPlatform', { value: Object.freeze({ report: Object.freeze(\(report)), call }), configurable: false, writable: false });
+      const listeners = new Map();
+      const on = (service, event, fn) => {
+        const key = String(service) + ':' + String(event);
+        const set = listeners.get(key) || new Set();
+        listeners.set(key, set.add(fn));
+        return () => void set.delete(fn);
+      };
+      Object.defineProperty(window, '__kuraaPlatformTell', { value: (service, event, value) => { for (const fn of listeners.get(service + ':' + event) || []) fn(value); }, configurable: false, writable: false });
+      Object.defineProperty(window, 'kuraaPlatform', { value: Object.freeze({ report: Object.freeze(\(report)), call, on }), configurable: false, writable: false });
     })();
     """
     return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
@@ -42,9 +56,20 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
 
   /** The page it answers: its address's host and port. */
   private let page: URL
+  /** The page it tells (0389: the device's facts as they change), once shown. */
+  weak var view: WKWebView?
+  private var watching: DeviceWatch.Token?
 
   init(page: URL) {
     self.page = page
+    super.init()
+    watching = DeviceWatch.shared.onChange { [weak self] facts in self?.tell("device", "change", facts) }
+  }
+
+  /** Tell the page something, as its `on` hears it. */
+  private func tell(_ service: String, _ event: String, _ value: Any) {
+    guard let view, let data = try? JSONSerialization.data(withJSONObject: [service, event, value]), let args = String(data: data, encoding: .utf8) else { return }
+    view.evaluateJavaScript("window.__kuraaPlatformTell && window.__kuraaPlatformTell(...\(args))", completionHandler: nil)
   }
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
@@ -69,6 +94,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       replyHandler(NSNull(), nil)
     case ("open", "file"):
       Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { replyHandler($0, $1) }
+    case ("device", "facts"):
+      replyHandler(DeviceWatch.shared.facts, nil)
     case ("haptics", "impact"):
       Haptics.impact(args.first as? String ?? "")
       replyHandler(NSNull(), nil)
@@ -122,6 +149,86 @@ enum Spelling {
   static func learn(_ word: String) {
     guard !word.isEmpty, word.count <= longest else { return }
     UITextChecker.learnWord(word)
+  }
+}
+
+/**
+ * What the device says of its power and its network (0389, the platform's `device`): Low Power Mode (told when it
+ * changes), whether it runs on its battery, and the network's path (offline, a costly one such as cellular, Low Data
+ * Mode), each kept as last told. Told to whoever listens: each page's PlatformServices, and the host (KuraaHost).
+ */
+final class DeviceWatch {
+  static let shared = DeviceWatch()
+
+  /** Whoever listens, until its token goes. */
+  final class Token {
+    fileprivate let id = UUID()
+    fileprivate let stop: (UUID) -> Void
+    fileprivate init(stop: @escaping (UUID) -> Void) { self.stop = stop }
+    deinit { stop(id) }
+  }
+
+  private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+  private var onBattery: Bool?
+  private var path: (online: Bool, expensive: Bool, constrained: Bool)?
+  private var listeners: [UUID: ([String: Bool]) -> Void] = [:]
+  private let monitor = NWPathMonitor()
+
+  private init() {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    onBattery = Self.battery()
+    let center = NotificationCenter.default
+    center.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+      self?.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+      self?.changed()
+    }
+    center.addObserver(forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.onBattery = Self.battery()
+      self?.changed()
+    }
+    monitor.pathUpdateHandler = { [weak self] p in
+      DispatchQueue.main.async {
+        self?.path = (p.status == .satisfied, p.isExpensive, p.isConstrained)
+        self?.changed()
+      }
+    }
+    monitor.start(queue: DispatchQueue(label: "org.kuraa.device.network"))
+  }
+
+  /** On its battery, or not; none where the system does not know (the Simulator). */
+  private static func battery() -> Bool? {
+    switch UIDevice.current.batteryState {
+    case .unplugged: return true
+    case .charging, .full: return false
+    default: return nil
+    }
+  }
+
+  /** The facts as the contract names them (`DeviceFacts`), each where told. */
+  var facts: [String: Bool] {
+    var out = ["lowPower": lowPower]
+    if let onBattery { out["onBattery"] = onBattery }
+    if let path {
+      out["online"] = path.online
+      out["expensive"] = path.expensive
+      out["constrained"] = path.constrained
+    }
+    return out
+  }
+
+  /** Be told each time the facts change (on the main thread), while the token is kept. */
+  func onChange(_ fn: @escaping ([String: Bool]) -> Void) -> Token {
+    let token = Token { [weak self] id in DispatchQueue.main.async { self?.listeners[id] = nil } }
+    listeners[token.id] = fn
+    return token
+  }
+
+  private var told: [String: Bool]?
+  private func changed() {
+    let now = facts
+    guard now != told else { return }
+    told = now
+    for fn in listeners.values { fn(now) }
   }
 }
 

@@ -127,6 +127,9 @@ interface Asked {
   confirm?: true;
 }
 
+/** The app's icon as the web client's build carries it (0141), shown before anyone is signed in. */
+const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
+
 export class Web {
   private server: Server | null = null;
   private readonly pairings = new Map<string, Pairing>();
@@ -269,15 +272,15 @@ export class Web {
       return this.api(req, res, api, method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
-    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, and the modules the
-    // page shares (0196, step 6) under /auth/shared/.
-    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/')) {
+    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, the modules the
+    // page shares (0196, step 6) under /auth/shared/, and the app's icon (0141) as /auth/favicon.ico and so on.
+    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/') || (path.startsWith('/auth/') && APP_ICONS.has(path.slice('/auth'.length)))) {
       req.url = (req.url ?? '').slice('/auth'.length);
       serveStaticFrom(this.o.staticDir, req, res);
       return;
     }
     if (path === '/auth' || path.startsWith('/auth/')) return this.page(req, res, '/auth.html');
-    if (path.startsWith('/assets/') || path === '/favicon.ico' || path === '/icon.svg') {
+    if (path.startsWith('/assets/') || APP_ICONS.has(path)) {
       serveStaticFrom(this.o.staticDir, req, res);
       return;
     }

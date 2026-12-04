@@ -138,6 +138,10 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     selection: () => invoke('haptic', { kind: 'selection' }),
     notice: () => invoke('haptic', { kind: 'notice' }),
   },
+  // The device's power and network (0389): asked once, then told of each change (the shell's `device` `change`).
+  device: {
+    facts: () => invoke('device_facts'),
+  },
   // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),

@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa/run-kit';
+import { SAVE_CHOICES, type SaveChoice } from '@kuraa/feature-kit';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
@@ -73,6 +74,13 @@ export interface Settings {
    * Kuraa here, or later in Settings; null where not named, when each workspace has its own (the computer's name).
    */
   deviceName: string | null;
+  /**
+   * Whether this device saves its battery and its data (0389): when the system asks (Low Power Mode, battery saver; a
+   * costly network, Low Data Mode), always, or never. Kept as the device's name is, apart from the rest (PUT
+   * /hub/api/saving): changed at once, nothing opened again.
+   */
+  saveBattery: SaveChoice;
+  saveData: SaveChoice;
 }
 
 /** What GET /hub/api/settings answers: what the Preferences dialog shows. */
@@ -110,6 +118,7 @@ export const DEFAULT_SETTINGS: Settings = {
   runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
+  saveBattery: 'system', saveData: 'system',
 };
 
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
@@ -180,6 +189,8 @@ function settingsSchema(strict: boolean) {
     workspaces: field(text.pipe(whole('The folder for new workspaces').nullable()), null),
     gitProgram: flag(DEFAULT_SETTINGS.gitProgram),
     deviceName: field(text.pipe(valid((v) => v.length <= DEVICE_NAME_MAX, () => `A device's name should be at most ${DEVICE_NAME_MAX} letters.`).nullable()), null),
+    saveBattery: field(z.enum(SAVE_CHOICES), DEFAULT_SETTINGS.saveBattery).optional().transform((v) => v ?? DEFAULT_SETTINGS.saveBattery),
+    saveData: field(z.enum(SAVE_CHOICES), DEFAULT_SETTINGS.saveData).optional().transform((v) => v ?? DEFAULT_SETTINGS.saveData),
   }));
 }
 const STRICT = settingsSchema(true);

@@ -27,7 +27,7 @@ import {
   UnansweredError, UnauthorizedError, type ClientOptions, type FetchFunction, type Platform,
 } from 'rmapi-js/lazy';
 import { defineRunComponent, type Device, type DeviceAccount, type DeviceConnection, type DeviceContext, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa/run-kit';
-import { clientCloud, clientWriter, sharedRefresh } from './cloud.js';
+import { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
 import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
@@ -40,7 +40,7 @@ export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { blankPage, drawnPage, typedText } from './pages.js';
 export { authorsOf, blankScene, editedPage, KURAA_AUTHOR, orderedRuns, pageForm } from './edit.js';
 export { KuraaFolder, TOP, LIMITS, joined, pagesOf, type Limits } from './folder.js';
-export { clientCloud, clientWriter, sharedRefresh, type Cloud, type PageWriter } from './cloud.js';
+export { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh, type Cloud, type LibraryWriter, type PageWriter } from './cloud.js';
 export { Scene, key, textUnits } from './scene.js';
 export { corePath, loadCore } from './core.js';
 export { drawable, withComments } from './comments.js';
@@ -172,7 +172,7 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
       // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
       // it travels only where its person allows it first (0206: one computer for now, to be tried).
       travels: 'if-allowed',
-      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on editing pages from Kuraa, and then only the pages you edit there. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
+      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on changing it from Kuraa, and then only what you change there: the pages you edit, the folders you make, and what you move to its trash, which is never deleted for good. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
       check: ({ secret }) => pair(secret),
     },
 
@@ -391,6 +391,26 @@ export function remarkableDevice(o: DeviceOptions = {}): Device {
               return await (await folder()).open(id);
             } catch (e) {
               throw words(e, 'when opening the document');
+            }
+          },
+          // A folder made, and folders and documents moved to the trash, as the person asks in the Devices view (0390),
+          // which the core lets happen only while the person allows changing the tablet from Kuraa.
+          async makeFolder(name, parent) {
+            try {
+              return await (await folder()).makeFolderIn(name, parent, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when making the folder');
+            } finally {
+              void keep();
+            }
+          },
+          async trash(ids) {
+            try {
+              return await (await folder()).trash(ids, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when moving it to the trash');
+            } finally {
+              void keep();
             }
           },
         },

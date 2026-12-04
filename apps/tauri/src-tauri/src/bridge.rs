@@ -32,6 +32,10 @@ pub fn platform_report() -> Value {
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
     report.insert("menuBar".into(), json!(1));
+    // The device's power and network, as its system says them (0389).
+    if crate::device::offered() {
+        report.insert("device".into(), json!(1));
+    }
     // A Mac's trackpad, felt under a finger (0369, step 4).
     if crate::haptics::offered() {
         report.insert("haptics".into(), json!(1));
@@ -174,6 +178,14 @@ pub fn haptic(app: AppHandle, webview: Webview, kind: String) -> Result<(), Stri
     app.run_on_main_thread(move || crate::haptics::tap(&kind)).map_err(|e| e.to_string())
 }
 
+/// The device's power and network as last told (0389): `{ lowPower, online, expensive, constrained }`, each where the
+/// system has said it; any page of the main window's may ask, as it is the device's, not the host's.
+#[tauri::command]
+pub fn device_facts(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    only(&app, &webview, ANY)?;
+    Ok(crate::device::facts())
+}
+
 /// Take a word as spelled right from now on, in the system's dictionary.
 #[tauri::command]
 pub fn learn_word(app: AppHandle, webview: Webview, word: String) -> Result<(), String> {
@@ -230,6 +242,11 @@ pub fn updates_choose(app: AppHandle, webview: Webview, choice: String) -> Resul
         // Update Anyway (0293): downloaded now, the window staying open to show how it goes.
         let app = app.clone();
         tauri::async_runtime::spawn(async move { app.state::<Shared>().updates.anyway(&app).await });
+    } else if choice == "download" {
+        // Download Now (0389): the release not downloaded while the device saves data, downloaded now, the window
+        // staying open to show how it goes.
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { app.state::<Shared>().updates.check(&app, true).await });
     } else if choice == "notes" {
         // Release Notes: in the browser, the window staying open.
         app.state::<Shared>().updates.open_notes(&app);

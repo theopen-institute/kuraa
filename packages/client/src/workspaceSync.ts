@@ -19,6 +19,8 @@ export interface WorkspaceSyncContext {
   chosen: Readonly<Ref<string | null>>;
   ready: Readonly<Ref<boolean>>;
   canAdd: Readonly<Ref<boolean>>;
+  /** The device saves its battery (0389): the link asked as seldom as while the window is hidden. */
+  savingBattery: () => boolean;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
   /** The core's own menu, open (ContextMenu). */
@@ -53,7 +55,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const next = await loadWorkspaceLink(asked);
     if (asked !== api.value) return;
     link.value = next;
-    linkTimer = setTimeout(() => void loadLink(), document.hidden ? 30_000 : 5_000);
+    linkTimer = setTimeout(() => void loadLink(), document.hidden || ctx.savingBattery() ? 30_000 : 5_000);
     // Opened, it is synced with its online copies at once, not up to five minutes later (0279).
     if (fetched?.api !== asked) fetchSoon();
   }

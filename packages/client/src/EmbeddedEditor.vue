@@ -7,6 +7,7 @@
 // document itself, as the app does for the open one: until the host says, it is
 // shown, not typed in, unless nothing could say otherwise (a workspace not
 // shared has no rules), as the open document is typed in then too.
+import { useBudget } from './budget.js';
 import { onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { FormatEditor, Spelling } from '@kuraa/editor-kit';
 import type { FeatureMenuEntry, FeatureMenuItem } from '@kuraa/feature-kit/client';
@@ -53,11 +54,20 @@ async function loadAccess() {
   }
 }
 void loadAccess();
-// Rules come from other devices too: asked again now and then, as for the open document.
-const timer = setInterval(() => void loadAccess(), 10_000);
+// Rules come from other devices too: asked again now and then, as for the open document (a minute apart while the
+// device saves its battery: 0389).
+const budget = useBudget();
+let timer: ReturnType<typeof setTimeout> | undefined;
+const askAgain = () => {
+  timer = setTimeout(() => {
+    void loadAccess();
+    askAgain();
+  }, budget.budget().battery === 'save' ? 60_000 : 10_000);
+};
+askAgain();
 onBeforeUnmount(() => {
   stopped = true;
-  clearInterval(timer);
+  clearTimeout(timer);
 });
 
 defineExpose({

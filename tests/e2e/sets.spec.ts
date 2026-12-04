@@ -310,6 +310,44 @@ test('a document added under filters takes what they set; a default stands as a 
   await expect.poll(rowsIn(page)).toBe('water-the-plants.md');
 });
 
+test('documents added to a sorted set stay at its foot, marked, until it is sorted again (0388)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `sorted-${id}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
+  expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\n---\n')).status).toBe(201);
+  const body = { folder, properties: [{ key: 'done', type: 'checkbox', default: false }], list: { sort: { key: 'title', descending: false } } };
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md');
+
+  // Two added, each sorted to the top by its title: shown at the foot as added, marked, the field kept for the next.
+  const field = page.getByTestId('set-new');
+  await field.fill('Answer the letter');
+  await field.press('Enter');
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md');
+  await expect(field).toBeFocused();
+  await field.fill('Ask about the roof');
+  await field.press('Enter');
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md');
+  await expect(page.getByTestId(`set-row:${folder}/ask-about-the-roof.md`)).toHaveClass(/\bfresh\b/);
+  await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bfresh\b/);
+  await expect(field).toBeFocused();
+
+  // ↑ from the empty field: into the row just added, its title, to fill it in.
+  await field.press('ArrowUp');
+  await expect(page.getByTestId(`set-item-title:${folder}/ask-about-the-roof.md`)).toBeFocused();
+
+  // Sorted again (the other way, then back): each in its place, none marked.
+  await page.getByTestId('set-head:title').click();
+  await expect.poll(rowsIn(page)).toBe('report.md milk.md ask-about-the-roof.md answer-the-letter.md');
+  await page.getByTestId('set-head:title').click();
+  await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
+  await page.getByTestId('set-head:title').click();
+  await expect.poll(rowsIn(page)).toBe('answer-the-letter.md ask-about-the-roof.md milk.md report.md');
+  await expect(page.locator('.set-row.fresh')).toHaveCount(0);
+});
+
 test('a set moved into another folder is still a set', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `todo-${id}`;

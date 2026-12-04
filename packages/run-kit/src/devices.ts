@@ -218,13 +218,26 @@ export type OpenedDocument =
 
 /**
  * The device's whole library, to browse (0181, the Devices view): listed, and a document read when it is opened,
- * never otherwise. Nothing of it is written anywhere but the component's own place on this computer.
+ * never otherwise. Nothing of it is written anywhere but the component's own place on this computer, unless the person
+ * makes a folder there or moves something to its trash (0390).
  */
 export interface DeviceLibrary {
   /** Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one. */
   list(): Promise<{ entries: LibraryEntry[]; own: string | null }>;
   /** A document, read now. Throws, in words, where it is gone or cannot be read. */
   open(id: string): Promise<OpenedDocument>;
+  /**
+   * A folder made, named `name`, in the folder `parent` ('' at the top) anywhere in the library: it, as listed. Throws,
+   * in words, where `parent` is gone. Absent where the device cannot; the core gives it only while the person allows
+   * changing the device from Kuraa (0390, the switch of 0252). @since run.devices 1.1
+   */
+  makeFolder?(name: string, parent: string): Promise<LibraryEntry>;
+  /**
+   * Folders and documents anywhere in the library moved to the device's trash, a folder with all that is in it, where
+   * the person can take them out again on the device: never deleted for good. Those gone already are let be. How many
+   * were moved. Absent where the device cannot; given as `makeFolder` is (0390). @since run.devices 1.1
+   */
+  trash?(ids: string[]): Promise<{ trashed: number }>;
 }
 
 /**

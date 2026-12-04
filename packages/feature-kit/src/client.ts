@@ -12,13 +12,13 @@ import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Theme } from './theme.js';
-import type { PlatformServiceName, PlatformServiceRef, PlatformServices, SpeechService } from './platform.js';
+import type { PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, SpeechService } from './platform.js';
 import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person } from './index.js';
 
 export * from './index.js';
 export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
-export type { FileBytes, FolderPurpose, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
+export type { FileBytes, FolderPurpose, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickedFile, PickService, Platform, PopupMenu, PopupMenuItem, PopupMenuService, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
@@ -46,6 +46,12 @@ export interface ClientFeature {
    * the order components are listed, hidden while none draws anything. @since 4.7
    */
   underTitle?: UnderTitle[];
+  /**
+   * The page's menus drawn another way (0369, step 4: the System pop-up menus, by the system's own): the first feature
+   * in use that has this draws each menu the core opens at a point (a right-click's, a file's), and says which item
+   * was chosen, or null where none was. Null from `draw`: not this one (the core draws it). @since 4.8
+   */
+  popupMenus?: { draw(menu: PopupMenu, ctx: FeatureClientContext): Promise<string | null> | null };
   /**
    * What it does, by name (0091): each command's label and keys said once, for
    * its menus (an item `{ command: id }`), the keys the core binds, and the

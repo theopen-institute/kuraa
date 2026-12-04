@@ -127,6 +127,10 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   pick: {
     folder: (purpose) => invoke<string | null>('choose_folder', { purpose: String(purpose) }),
   },
+  // The system's own menus for the page's (0369, step 4): shown at the page's point, the id chosen or null.
+  popupMenus: {
+    show: (menu) => invoke<string | null>('popup_menu', { menu }),
+  },
   // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),

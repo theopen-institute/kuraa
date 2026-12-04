@@ -444,6 +444,11 @@ impl Shell {
     }
 
     /// Zoom the window's page in (1), out (-1), or back to its actual size (0).
+    /// The window's zoom as it stands: the page's pixels are this many of the window's points.
+    pub fn zoom_level(&self) -> f64 {
+        ZOOMS[self.state.lock().unwrap().zoom]
+    }
+
     pub fn zoom(&self, app: &AppHandle, by: i32) {
         let level = {
             let mut s = self.state.lock().unwrap();

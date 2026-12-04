@@ -1,0 +1,24 @@
+{
+  "name": "@kuraa/popup-menus",
+  "version": "0.1.0",
+  "description": "The page's menus drawn by the system, as its other apps' are, where the device offers it (0369, step 4).",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "popup-menus",
+    "label": "System pop-up menus",
+    "host": "./src/index.ts",
+    "client": "./src/client.ts",
+    "contracts": {
+      "feature": "4.8",
+      "platform": "1.4"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "dependencies": {
+    "@kuraa/feature-kit": "workspace:*"
+  }
+}

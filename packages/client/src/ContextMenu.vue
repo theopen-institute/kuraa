@@ -7,8 +7,9 @@
 // it opened gives way to the drag, 0309); not by focus going elsewhere on its own (a document's title taking it
 // as it opens). Choosing, Escape or Tab gives focus back to what had it (the row it
 // was opened on), before what was chosen runs.
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
+import { MENU_DRAWER } from './webPlatform.js';
 
 export interface ContextItem {
   label: string;
@@ -53,6 +54,28 @@ const opener = document.activeElement as HTMLElement | null;
 const giveBack = () => {
   if (opener?.isConnected) opener.focus();
 };
+
+/**
+ * Drawn another way where a feature in use draws the page's menus (0369, step 4: the System pop-up menus, the
+ * system's own): told which was chosen, it is done as here. Not one with icons on its rows, which only the page draws;
+ * the page's own where the other way fails.
+ */
+const drawn = props.items.some((i) => i.icons?.length)
+  ? null
+  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}) }]) }) ?? null);
+const elsewhere = ref(!!drawn);
+drawn?.then(
+  (id) => {
+    const item = id === null ? undefined : props.items[Number(id)];
+    giveBack();
+    emit('close');
+    item?.run();
+  },
+  (e: unknown) => {
+    console.error('[kuraa] the menu could not be drawn by the system: drawn here', e);
+    elsewhere.value = false;
+  },
+);
 
 function choose(e: Event, item: { run: () => void }) {
   // Closed here, not by the menu itself: focus first, then what was chosen.
@@ -132,7 +155,7 @@ function swallowTap(down: PointerEvent) {
 </script>
 
 <template>
-  <DropdownMenuRoot :open="true" :modal="false" @update:open="(open) => open || close()">
+  <DropdownMenuRoot v-if="!elsewhere" :open="true" :modal="false" @update:open="(open) => open || close()">
     <DropdownMenuContent
       class="context-menu"
       data-testid="context-menu"

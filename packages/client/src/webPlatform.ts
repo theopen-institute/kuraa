@@ -9,7 +9,7 @@
 //   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
 //           chooses folders. A folder by its path: the desktop app's dialog only
 import { inject, type InjectionKey } from 'vue';
-import { bytesOf, NO_PLATFORM, type FileBytes, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
+import { bytesOf, NO_PLATFORM, type FileBytes, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa/feature-kit/platform';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {
@@ -113,6 +113,9 @@ export function webPlatform(): Partial<PlatformServices> {
   const share = webShare();
   return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}) };
 }
+
+/** A menu of the page's drawn another way (0369, step 4), as App.vue provides it: the id chosen, or null (not drawn: the page's). */
+export const MENU_DRAWER: InjectionKey<(menu: PopupMenu) => Promise<string | null> | null> = Symbol('menu drawer');
 
 /** The device's catalog, as the app gives it to what it draws (App.vue provides it): `usePlatform()`. */
 export const PLATFORM_KEY: InjectionKey<() => Platform> = Symbol('platform');

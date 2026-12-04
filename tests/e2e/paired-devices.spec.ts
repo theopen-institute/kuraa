@@ -793,10 +793,17 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
+    // Switched on in Settings › Components › Devices, said there; the view takes it at once.
+    await openComponents(page, 'devices');
+    await page.getByTestId('devices-settings:tablet').click();
+    const sub = page.getByTestId('subpanel-devices:tablet');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders on it, and move things to its trash');
+    await sub.getByTestId('devices-writes').check();
+    await expect(sub.getByTestId('devices-writes')).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-window')).toBeHidden();
+
     // On: a folder made in Books, its name asked for; Books opened to show it.
-    expect((await writes(true)).ok).toBe(true);
-    await page.reload();
-    await showView(page, 'devices:devices');
     await expect(tablet.getByTestId('devices-new-folder')).toBeVisible();
     await expect(tablet.getByTestId('devices-changes-off')).toHaveCount(0);
     const books = library.getByTestId('devices-entry:Books');

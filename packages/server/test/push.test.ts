@@ -1,0 +1,68 @@
+// The wake relay (0400, step 2): a phone registered, woken at most once in each gap, forgotten.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PushRelay, WAKE_GAP_MS, type Pushed } from '../src/push.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+  vi.useRealTimers();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const DEVICE = 'ab'.repeat(32);
+
+function relay(answer: Pushed = 'sent') {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
+  dirs.push(dir);
+  const sent: [string, boolean][] = [];
+  const o = { answer };
+  const file = join(dir, 'push-relay.json');
+  const make = () => new PushRelay({ file, send: async (device, sandbox) => (sent.push([device, sandbox]), o.answer) });
+  return { r: make(), make, sent, o };
+}
+
+describe('the wake relay', () => {
+  it('gives a phone the same wake token until it asks for a new one, and keeps it across restarts', async () => {
+    const { r, make } = relay();
+    expect(await r.register('not hex', false, false)).toBeNull();
+    const token = (await r.register(DEVICE, false, false))!;
+    expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(await r.register(DEVICE.toUpperCase(), false, false)).toBe(token);
+    // Kept: another relay reading the same file knows it.
+    expect(await make().wake(token)).toBe('now');
+    const renewed = (await r.register(DEVICE, false, true))!;
+    expect(renewed).not.toBe(token);
+    expect(await r.wake(token)).toBe('unknown');
+  });
+
+  it('pushes at most once in each gap, the wakes asked for meanwhile sent once at its end', async () => {
+    vi.useFakeTimers();
+    const { r, sent } = relay();
+    const token = (await r.register(DEVICE, true, false))!;
+    expect(await r.wake(token)).toBe('now');
+    expect(sent).toEqual([[DEVICE, true]]);
+    expect(await r.wake(token)).toBe('later');
+    expect(await r.wake(token)).toBe('later');
+    expect(sent).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(WAKE_GAP_MS);
+    expect(sent).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(WAKE_GAP_MS * 2);
+    expect(sent).toHaveLength(2);
+    expect(await r.wake(token)).toBe('now');
+    expect(sent).toHaveLength(3);
+  });
+
+  it('forgets a phone Apple says is gone, and one forgotten by its token', async () => {
+    const { r, o } = relay('gone');
+    const token = (await r.register(DEVICE, false, false))!;
+    expect(await r.wake(token)).toBe('now');
+    expect(await r.wake(token)).toBe('unknown');
+    o.answer = 'sent';
+    const again = (await r.register(DEVICE, false, false))!;
+    expect(await r.forget('nonsense')).toBe(false);
+    expect(await r.forget(again)).toBe(true);
+    expect(await r.wake(again)).toBe('unknown');
+  });
+});

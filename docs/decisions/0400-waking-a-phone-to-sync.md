@@ -139,3 +139,22 @@ registering, its wake token in its hello, and the devices that have work for it 
 
 Untried on a phone: the system chooses when it runs (Xcode's debugger can start it by hand, with BGTaskScheduler's
 `_simulateLaunchForTaskWithIdentifier:`).
+
+### Step 2: the relay
+
+- **On a server's web side** (`packages/server/src/push.ts`), where whoever runs it holds the app's push key:
+  `kuraa-host server --web-domain … --push-key <file.p8> --push-key-id <id> --push-team <team>` (`--push-topic`, the
+  app's bundle identifier, `org.kuraa.ios` by default). The web side already answers the iPhone app (a sign-in's
+  approval) at a public HTTPS address, with its certificates and its count of tries from each address.
+- **Three calls**, each a POST of JSON, from an app or a host, never a page (no cookie read): `/push/register`
+  `{ device, sandbox?, renew? }` → `{ token }`, the same wake token for a push token until `renew` (the old one
+  forgotten); `/push/wake` `{ token }` → 202 `{ woken: 'now' | 'later' }`, 404 for a token that names none (the
+  device asking stops); `/push/forget` `{ token }`.
+- **At most one push every 20 minutes for each wake token**, whoever asks: one asked for sooner is sent once at the
+  end of that time. An empty background push (`apns2`, maintained, HTTP/2 through undici), to Apple's production
+  service or, for an app built from Xcode (`sandbox`), its sandbox. A push token Apple says is no longer the app's is
+  forgotten with its wake token.
+- **Kept**: each wake token's push token and environment (`push-relay.json` in the server's folder, readable by
+  whoever runs it alone), at most 200,000, the oldest let go of first. Not who asks, nor for which workspace.
+
+Untried against Apple's service: no push key is on a server yet. Tried with a stand-in for Apple's (push.test.ts).

@@ -13,6 +13,7 @@
     "@kuraa/run-components": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "acme-client": "^5.4.0",
+    "apns2": "^14.0.0",
     "hypercore-crypto": "^3.7.0",
     "p-limit": "^7.3.3"
   },

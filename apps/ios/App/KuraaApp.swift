@@ -373,8 +373,10 @@ struct Page: UIViewRepresentable {
   func makeUIView(context: Context) -> WKWebView {
     let configuration = WKWebViewConfiguration()
     configuration.userContentController.addUserScript(PlatformServices.script)
-    configuration.userContentController.addScriptMessageHandler(PlatformServices(page: url), contentWorld: .page, name: PlatformServices.handler)
+    let services = PlatformServices(page: url)
+    configuration.userContentController.addScriptMessageHandler(services, contentWorld: .page, name: PlatformServices.handler)
     let view = WKWebView(frame: .zero, configuration: configuration)
+    services.view = view
     view.navigationDelegate = context.coordinator
     view.uiDelegate = context.coordinator
     view.allowsBackForwardNavigationGestures = false

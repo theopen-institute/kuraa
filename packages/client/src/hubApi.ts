@@ -1,6 +1,7 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
 import type { Acknowledgment } from '@kuraa/kernel';
+import type { SaveChoices } from '@kuraa/feature-kit';
 import type { YouSettings } from './apiTypes.js';
 import { ApiError, HostApi } from './hostApi.js';
 
@@ -271,6 +272,20 @@ export class HubApi extends HostApi {
   /** Name this device (0332): in every workspace, at once for those open. */
   setDeviceName(name: string) {
     return this.json<{ name: string; chosen: boolean }>('/hub/api/device', { method: 'PUT', body: JSON.stringify({ name }) });
+  }
+
+  /** What this device saves (0379): its person's choices; null where the hub keeps no settings or the page is not its owner's. */
+  async saveChoices(): Promise<SaveChoices | null> {
+    try {
+      return await this.json<SaveChoices>('/hub/api/saving');
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** Change what this device saves (0379): kept at once. */
+  setSaveChoices(choices: Partial<SaveChoices>) {
+    return this.json<SaveChoices>('/hub/api/saving', { method: 'PUT', body: JSON.stringify(choices) });
   }
 
   /** Take a workspace off the list (its folder stays). */

@@ -86,6 +86,13 @@ pub fn set_kuraa(app: &AppHandle, said: &Value) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Whether one of Kuraa's items is in the menu bar now, by its id (`kuraa:<id>`): a test's choice of it is of an item
+/// that is there.
+pub fn has_kuraa(id: &str) -> bool {
+    let Some(id) = id.strip_prefix(PREFIX) else { return false };
+    KURAA.lock().unwrap().iter().any(|m| m.items.iter().flatten().any(|i| i.id == id))
+}
+
 /// Take Kuraa's items away: the page that set them is leaving.
 pub fn clear_kuraa(app: &AppHandle) {
     let had = !std::mem::take(&mut *KURAA.lock().unwrap()).is_empty();

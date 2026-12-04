@@ -32,6 +32,10 @@ pub fn platform_report() -> Value {
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
     report.insert("menuBar".into(), json!(1));
+    // The device's power and network, as its system says them (0379).
+    if crate::device::offered() {
+        report.insert("device".into(), json!(1));
+    }
     // A Mac's trackpad, felt under a finger (0369, step 4).
     if crate::haptics::offered() {
         report.insert("haptics".into(), json!(1));
@@ -172,6 +176,14 @@ pub fn haptic(app: AppHandle, webview: Webview, kind: String) -> Result<(), Stri
         return Ok(());
     }
     app.run_on_main_thread(move || crate::haptics::tap(&kind)).map_err(|e| e.to_string())
+}
+
+/// The device's power and network as last told (0379): `{ lowPower, online, expensive, constrained }`, each where the
+/// system has said it; any page of the main window's may ask, as it is the device's, not the host's.
+#[tauri::command]
+pub fn device_facts(app: AppHandle, webview: Webview) -> Result<Value, String> {
+    only(&app, &webview, ANY)?;
+    Ok(crate::device::facts())
 }
 
 /// Take a word as spelled right from now on, in the system's dictionary.

@@ -25,6 +25,7 @@
 
 mod bridge;
 mod code;
+mod device;
 mod haptics;
 mod host;
 mod menu;
@@ -320,6 +321,7 @@ fn main() {
             bridge::menu_bar_set,
             bridge::popup_menu,
             bridge::haptic,
+            bridge::device_facts,
             bridge::system_voices,
             bridge::system_speak,
             bridge::updates_ready,
@@ -342,6 +344,8 @@ fn main() {
                 tray::started_hidden(app.handle());
             }
             spelling::check_as_you_type();
+            // The device's power and network, told to the page as they change (0379).
+            device::watch(app.handle());
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }

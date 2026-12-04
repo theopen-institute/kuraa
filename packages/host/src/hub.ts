@@ -50,6 +50,7 @@ import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send,
 import { isPairCode } from './words.js';
 import { body, checked, opaque } from './input.js';
 import { z } from 'zod';
+import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -649,6 +650,22 @@ export class Hub {
       await peers.rename(name).catch((e: Error) => this.log(`[${id}] could not take this device's new name: ${e.message}`));
     }));
     return { name, chosen: true };
+  }
+
+  /** What this device saves (0379): its person's choices, each when the system asks (the default), always, or never. */
+  saveChoices(): SaveChoices {
+    const s = this.o.settings?.current;
+    return { saveBattery: s?.saveBattery ?? DEFAULT_SAVE_CHOICES.saveBattery, saveData: s?.saveData ?? DEFAULT_SAVE_CHOICES.saveData };
+  }
+
+  /** Change what this device saves (0379): kept at once, nothing opened again. */
+  async setSaveChoices(given: unknown): Promise<SaveChoices> {
+    if (!this.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
+    const parsed = z.object({ saveBattery: z.enum(SAVE_CHOICES).optional(), saveData: z.enum(SAVE_CHOICES).optional() }, { error: 'What this device saves (saveBattery, saveData)' }).safeParse(given);
+    if (!parsed.success) throw new HttpError(400, 'Save battery and Save data are each system, always or never.');
+    const store = this.o.settings;
+    await this.serial(() => store.save({ ...store.saved, ...parsed.data }));
+    return this.saveChoices();
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
@@ -1352,8 +1369,10 @@ export class Hub {
       this.mayOwn();
       const store = this.o.settings;
       if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
-      // This device's name is PUT /hub/api/device's alone (0332): a page's settings, loaded before a rename, never undo it.
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName: store.saved.deviceName })) {
+      // This device's name is PUT /hub/api/device's alone (0332), and what it saves PUT /hub/api/saving's (0379): a page's
+      // settings, loaded before a change of either, never undo it.
+      const { deviceName, saveBattery, saveData } = store.saved;
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData })) {
         // Before the workspaces open again: each one's repository is made anew, with the program or without.
         useGitProgram(store.current.gitProgram);
         await this.reconfigure();
@@ -1648,9 +1667,11 @@ export class Hub {
       return send(res, 200, { ok: true });
     }
     // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
-    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device') this.mayOwn();
+    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving') this.mayOwn();
     // This device's name (0332): what it is called in every workspace, the owner's to give.
     if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
+    if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
+    if (route === 'PUT /hub/api/saving') return send(res, 200, await this.setSaveChoices(await readChecked(req, z.unknown())));
     if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));
     if (route === 'POST /hub/api/workspaces/open') {
       const b = await readBody(req);

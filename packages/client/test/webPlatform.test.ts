@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { webHaptics, webShare } from '../src/webPlatform.js';
+import { describe, expect, it, vi } from 'vitest';
+import { webDevice, webHaptics, webShare } from '../src/webPlatform.js';
 
 /** A browser's navigator, as far as sharing goes. */
 const browser = (share?: (data: ShareData) => Promise<void>, canShare?: (data: ShareData) => boolean) => ({ share, canShare }) as unknown as Navigator;
@@ -44,5 +44,31 @@ describe("the page's own touch feedback (0369, step 4)", () => {
     expect(felt).toEqual([8, 5, [30, 60, 30, 60, 30]]);
     const refusing = webHaptics({ vibrate: () => { throw new Error('no activation'); } } as unknown as Navigator, true)!;
     expect(() => refusing.impact('heavy')).not.toThrow();
+  });
+});
+
+describe("what the browser tells of the device (0379)", () => {
+  it('says online everywhere, Data Saver and the battery where it has them, and tells of their changes', async () => {
+    const win = new EventTarget() as EventTarget & { navigator: unknown };
+    const connection = Object.assign(new EventTarget(), { saveData: false });
+    const battery = Object.assign(new EventTarget(), { charging: false });
+    const nav = { onLine: true, connection, getBattery: async () => battery };
+    win.navigator = nav;
+    const device = webDevice(win as unknown as Window)!;
+    expect(device.facts()).toEqual({ online: true, constrained: false });
+    const told: unknown[] = [];
+    device.onChange((f) => void told.push(f));
+    await vi.waitFor(() => expect(device.facts()).toEqual({ online: true, constrained: false, onBattery: true }));
+    nav.onLine = false;
+    win.dispatchEvent(new Event('offline'));
+    connection.saveData = true;
+    connection.dispatchEvent(new Event('change'));
+    expect(told.at(-1)).toEqual({ online: false, constrained: true, onBattery: true });
+  });
+
+  it('says only online where the browser tells nothing else (Safari), and nothing with no window', () => {
+    const win = Object.assign(new EventTarget(), { navigator: { onLine: true } });
+    expect(webDevice(win as unknown as Window)!.facts()).toEqual({ online: true });
+    expect(webDevice(undefined)).toBeNull();
   });
 });

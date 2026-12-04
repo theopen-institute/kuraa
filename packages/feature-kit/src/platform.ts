@@ -16,9 +16,10 @@ import type { Json } from './index.js';
 export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
- * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`.
+ * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
+ * 1.6 `device` (0379).
  */
-export const PLATFORM_API_MINOR = 5;
+export const PLATFORM_API_MINOR = 6;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -215,6 +216,34 @@ export interface HapticsService {
   notice(kind: HapticNotice): void;
 }
 
+/**
+ * What the device says of its power and its network (0379), each fact only where it tells it (a browser tells little),
+ * never guessed. @since 1.6
+ */
+export interface DeviceFacts {
+  /** The system asked every app to save battery: Low Power Mode, battery saver, a power-saver profile. */
+  lowPower?: boolean;
+  /** Running on its battery. Said, never counted: a laptop on battery is how a laptop is used (0379, *Decided* 2). */
+  onBattery?: boolean;
+  /** The network costs: cellular, a phone's hotspot, a metered connection. */
+  expensive?: boolean;
+  /** The person asked every app to save data: Low Data Mode, Data Saver. */
+  constrained?: boolean;
+  /** A network at all. */
+  online?: boolean;
+}
+
+/**
+ * The device's power and network as its system says them (0379): the facts the core makes its budget from (save
+ * battery, save data). What is paced reads the budget, not these; a component that shows them may read them. @since 1.6
+ */
+export interface DeviceService {
+  /** The facts as last told: none yet where the device has not said (just started). */
+  facts(): DeviceFacts;
+  /** Told each time they change. Returns how to stop. */
+  onChange(fn: (facts: DeviceFacts) => void): () => void;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -226,6 +255,7 @@ export interface PlatformServices {
   pick: PickService;
   popupMenus: PopupMenuService;
   haptics: HapticsService;
+  device: DeviceService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -259,6 +289,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   pick: { version: 1, sides: ['page'], anyPage: true, label: 'choosing files' },
   popupMenus: { version: 1, sides: ['page'], anyPage: true, label: "the system's menus" },
   haptics: { version: 1, sides: ['page'], anyPage: true, label: 'touch feedback' },
+  device: { version: 1, sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -375,7 +406,34 @@ const FROM_CALLS: {
       set: async (menus) => void (await call('set', menuBarJson(menus))),
       onChoose: (fn) => listen('choose', (id) => typeof id === 'string' && fn(id)),
     },
+  // Asked once, then told of each change: none where the app could not tell the page of one.
+  device: (call, listen) => {
+    if (!listen) return null;
+    let facts: DeviceFacts = {};
+    const told = new Set<(facts: DeviceFacts) => void>();
+    const take = (said: unknown) => {
+      facts = deviceFacts(said);
+      for (const fn of told) fn(facts);
+    };
+    listen('change', take);
+    void call('facts').then(take, () => undefined);
+    return {
+      facts: () => facts,
+      onChange: (fn) => {
+        told.add(fn);
+        return () => void told.delete(fn);
+      },
+    };
+  },
 };
+
+/** The facts as the app says them: only what the contract names, each a boolean. */
+export function deviceFacts(said: unknown): DeviceFacts {
+  const o = (said ?? {}) as { [k: string]: unknown };
+  const out: DeviceFacts = {};
+  for (const k of ['lowPower', 'onBattery', 'expensive', 'constrained', 'online'] as const) if (typeof o[k] === 'boolean') out[k] = o[k];
+  return out;
+}
 
 /** Menus as the app is given them: only what the contract names, each word a string. */
 const menuBarJson = (menus: MenuBarMenu[]): Json =>

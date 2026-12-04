@@ -425,3 +425,11 @@ platform contract 1.0).
 - **Tests**: `platform.test.ts` (said, and a failure swallowed), `webPlatform.test.ts` (only on a touch screen with
   vibration; each feel's pattern), `featureHost.test.ts` (every feature told, the core's moments and a feature's),
   `feel.test.ts`. Not felt by hand: the iPhone's and the trackpad's taps wait for the owner's trying.
+
+**A fix to step 4** (with 0379's step 1): the desktop app's new commands (`menu_bar_set`, `popup_menu`, `haptic`) were
+never given a permission (`build.rs`, `capabilities/`), so Tauri refused them from every page: Kuraa's items never
+reached the menu bar, nor a menu the system's draw, nor a tap the trackpad. The tests had not seen it, as a test's
+choice of a menu item (`testing.rs`) reached the page whether the item was in the menu or not. Now each has its
+permission, for the hub's pages and a joined host's (each is any page's, as the contract says); a test's choice of one
+of Kuraa's items is refused unless the page put it in the menu bar (the harness waits for it as the page's components
+load); and `tauri.spec.ts` asks the trackpad for a tap and checks the report.

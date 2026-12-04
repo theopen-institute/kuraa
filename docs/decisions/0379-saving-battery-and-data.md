@@ -166,3 +166,29 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4.
    *Always*, *Never*.
 4. **Where**: the page and the device's own host, over each app's channel to it, in the four steps of the
    recommendation: the first of 0369's host-side services.
+
+## Built
+
+**Step 1: the facts** (the platform contract 1.6).
+
+- **The contract**: `device` 1: `facts()` (`DeviceFacts`: `lowPower`, `onBattery`, `expensive`, `constrained`,
+  `online`, each only where the device tells it) and `onChange(fn)`. From the app, it is asked once and then told of
+  each change (the app's `device` `change`, as `menuBar`'s `choose`); none where the app cannot tell the page. Only
+  what the contract names is taken, each a boolean. It may be given on both sides (`page`, `host`): the host's is step 3.
+- **The page's own** (`webDevice`): `online` in every browser (`navigator.onLine`, its `online` and `offline` events);
+  `constrained` where the browser tells Data Saver (Chromium's `navigator.connection.saveData`); `onBattery` where it
+  tells the battery (Chromium's `getBattery()`). Low Power Mode and a costly network no browser tells: not said.
+- **The desktop app on a Mac** reports `device`: Low Power Mode (`NSProcessInfo`, told by its notification when it
+  changes) and the network's path (Network.framework's path monitor, through its C interface: offline, `expensive`
+  for an iPhone's hotspot, `constrained` for Low Data Mode), the page told as they change; `device_facts` answers
+  any page of the window's. **Windows and Linux report none yet** (battery saver and a metered connection, a power
+  profile and NetworkManager's, for when they can be built and tried there); their webviews' own `navigator.onLine`
+  stands in, as the page's tier.
+- **The iOS app** reports `device`: Low Power Mode, the battery (`UIDevice`'s state: unplugged or not), and the
+  network's path (`NWPathMonitor`), kept by one watcher (`DeviceWatch`) that the host is to hear too (step 3). Its
+  page is told of changes for the first time: `window.kuraaPlatform.on`, as the desktop app's has it.
+- **Nothing is paced by it yet**: the budget is step 2.
+- **Tests**: `platform.test.ts` (asked once, told of changes, only the contract's facts; none without `listen`),
+  `webPlatform.test.ts` (online everywhere, Data Saver and the battery where the browser has them), `tauri.spec.ts`
+  (a Mac's report and facts). The path monitor's C interface was tried on its own first; the iPhone's facts not yet
+  on a phone.

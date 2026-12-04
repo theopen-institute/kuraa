@@ -277,7 +277,18 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     url: (window = 'main') => ask<string>({ op: 'url', window }),
     windows: () => ask<string[]>({ op: 'windows' }),
     visible: (window = 'main') => ask<boolean>({ op: 'visible', window }),
-    menu: (id) => ask({ op: 'menu', id }),
+    // One of Kuraa's items (0369): chosen once the page has put it in the menu bar, as its components load.
+    async menu(id) {
+      const end = Date.now() + 15_000;
+      for (;;) {
+        try {
+          return await ask({ op: 'menu', id });
+        } catch (e) {
+          if (!(e instanceof Error) || !e.message.includes('no item') || Date.now() > end) throw e;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+    },
     answerFolder: (path) => ask({ op: 'folder', path }),
     answerConfirm: (asking, answer) => ask({ op: 'confirm', asking, answer }),
     answerSave: (path) => ask({ op: 'save', path }),

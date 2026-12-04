@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { base64, makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, type SpeechService } from '../src/platform.js';
 
 describe('what the device offers (0369)', () => {
@@ -97,6 +97,28 @@ describe("the system's menus (0369, step 4)", () => {
     expect(await menus.show(menu)).toBeNull();
     // None where the app does not report it: the page draws its own.
     expect(makePlatform({}, async () => null).get('popupMenus')).toBeNull();
+  });
+});
+
+describe("the device's power and network (0379)", () => {
+  it('is asked once and told of each change, only what the contract names taken; none where the app cannot tell', async () => {
+    const listeners = new Map<string, (value: unknown) => void>();
+    const listen = (service: string, event: string, fn: (value: unknown) => void) => (listeners.set(`${service}:${event}`, fn), () => void listeners.delete(`${service}:${event}`));
+    let asked = 0;
+    const call = async (service: string, method: string) => (asked++, service === 'device' && method === 'facts' ? { lowPower: true, online: 'yes', extra: true } : null);
+    expect(makePlatform({ device: 1 }, call).get('device')).toBeNull();
+    const device = makePlatform({ device: 1 }, call, {}, listen).get('device')!;
+    expect(device.facts()).toEqual({});
+    await vi.waitFor(() => expect(device.facts()).toEqual({ lowPower: true }));
+    const told: unknown[] = [];
+    const stop = device.onChange((f) => void told.push(f));
+    listeners.get('device:change')!({ lowPower: false, expensive: true, constrained: false, online: true, onBattery: true });
+    expect(told).toEqual([{ lowPower: false, expensive: true, constrained: false, online: true, onBattery: true }]);
+    expect(device.facts()).toEqual(told[0]);
+    stop();
+    listeners.get('device:change')!({});
+    expect(told).toHaveLength(1);
+    expect(asked).toBe(1);
   });
 });
 

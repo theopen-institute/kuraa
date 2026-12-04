@@ -28,6 +28,7 @@
 // any file named `@<identity ID>`, knowing no feature.
 
 export * from './extensions.js';
+export * from './budget.js';
 
 /**
  * What a document type is, as the contracts name it (0196): a component's own formats (`types`, a feature's
@@ -73,9 +74,10 @@ export const FEATURE_API_VERSION = 4;
  * 4.8: what keeps a workspace from syncing (0377), `ConnectionInfo.trouble`, and `LayoutContext.syncTrouble`.
  * 4.9: where ＋ makes a new document (0378), `LayoutContext.newDocumentIn`. 4.10: the page's menus drawn by a component (0369, step 4: the
  * System pop-up menus), `ClientFeature.popupMenus`. 4.11: moments a person may feel (0369, step 4: haptics),
- * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`).
+ * `FeatureClientContext.moment` and `ClientFeature.onMoment` (`Moment`). 4.12: what the device may spend now (0379),
+ * `FeatureClientContext.budget` and `onBudget` (`Budget`).
  */
-export const FEATURE_API_MINOR = 11;
+export const FEATURE_API_MINOR = 12;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

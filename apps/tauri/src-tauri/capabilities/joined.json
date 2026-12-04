@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "joined",
-  "description": "A shared host's own pages, which the window shows once joined: not this app's code, so it may only go back to the app (leave, home), ask the spell checker and say a passage with a system voice (bridge.rs checks it is the host joined).",
+  "description": "A shared host's own pages, which the window shows once joined: not this app's code, so it may only go back to the app (leave, home) and ask what is the device's (0369): the spell checker, a system voice, the menu bar, pop-up menus, a tap felt, the device's power and network (bridge.rs checks it is the host joined).",
   "windows": ["main"],
   "remote": { "urls": ["http://*", "https://*", "http://*:*", "https://*:*"] },
   "permissions": [
@@ -10,6 +10,10 @@
     "allow-spelling",
     "allow-learn-word",
     "allow-system-voices",
-    "allow-system-speak"
+    "allow-system-speak",
+    "allow-menu-bar-set",
+    "allow-popup-menu",
+    "allow-haptic",
+    "allow-device-facts"
   ]
 }

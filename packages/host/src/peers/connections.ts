@@ -4,6 +4,7 @@
 // (startTcp) and reaches what is here through Connections; this reaches the node through ConnectionsContext.
 import { lookup } from 'node:dns/promises';
 import { isIP, type Socket } from 'node:net';
+import ipaddr, { type IPv4, type IPv6 } from 'ipaddr.js';
 import { networkInterfaces } from 'node:os';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { SwarmConnection } from 'hyperswarm';
@@ -22,63 +23,54 @@ const LAN_FALLBACK_MS = 5_000;
 /** How long a connection of this layer's own (local network, TCP, tunnel) may stay quiet before it counts as gone: three keepalives. */
 export const QUIET_MS = 15_000;
 
-/** Addresses on a local network (private, link-local, this computer): a TCP connection from one is on the local network. */
-const LOCAL_ADDRESS = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|127\.|::1$|f[cd][0-9a-f]{2}:|fe80:|::ffff:(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|127\.))/i;
 
 /** Members' address hints (0243): dialled a few at a time, and at most so many a minute; past so many waiting, passed over. */
 const HINTS_AT_ONCE = 3;
 const HINTS_A_MINUTE = 20;
 const HINTS_WAITING_MOST = 64;
 
-/** An IPv4 address as a number; null if it is not one. */
-function ipv4(a: string): number | null {
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(a);
-  if (!m) return null;
-  const parts = m.slice(1).map(Number);
-  return parts.some((p) => p > 255) ? null : parts.reduce((n, p) => n * 256 + p, 0);
-}
-
-/** An IPv6 address as a number; null if it is not one. */
-function ipv6(a: string): bigint | null {
-  if (isIP(a) !== 6) return null;
-  let text = a.toLowerCase().replace(/%.*$/, '');
-  const tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
-  if (tail) {
-    const v4 = ipv4(tail[1]!)!;
-    text = text.slice(0, -tail[1]!.length) + `${(v4 >>> 16).toString(16)}:${(v4 & 0xffff).toString(16)}`;
+/** An address as ipaddr.js reads it, an IPv4 one in IPv6's mapped form as itself; null if it is not one. */
+function addressOf(a: string): IPv4 | IPv6 | null {
+  try {
+    return ipaddr.process(a.replace(/%.*$/, ''));
+  } catch {
+    return null;
   }
-  const [head, rest] = text.split('::') as [string, string | undefined];
-  const left = head ? head.split(':') : [];
-  const right = rest ? rest.split(':') : [];
-  const groups = rest === undefined ? left : [...left, ...Array<string>(8 - left.length - right.length).fill('0'), ...right];
-  return groups.reduce((n, g) => (n << 16n) + BigInt(parseInt(g || '0', 16)), 0n);
 }
 
-const inV4 = (a: number, net: string, bits: number) => bits === 0 || a >>> (32 - bits) === ipv4(net)! >>> (32 - bits);
-const inV6 = (a: bigint, net: string, bits: number) => a >> BigInt(128 - bits) === ipv6(net)! >> BigInt(128 - bits);
+/** Ranges on one network only, where an address means a device there: private, link-local, this computer, a carrier's NAT. */
+const LOCAL_RANGES = new Set(['private', 'uniqueLocal', 'linkLocal', 'loopback', 'carrierGradeNat']);
+/** Ranges no one is at: dialled never. */
+const NO_ONE = new Set(['unspecified', 'multicast', 'broadcast', 'reserved']);
 
 /**
  * Whether a device may dial an address a member's word gave (0243): any public address; one in a private or local
  * range (10/8, 172.16/12, 192.168/16, 100.64/10, 169.254/16, 127/8, fc00::/7, fe80::/10, ::1) only where this device
  * is on that network (an interface of its own is in it); never an address no one is at (0/8, multicast, reserved).
- * `interfaces`: this computer's (tests give others).
+ * `interfaces`: this computer's (tests give others). The ranges as ipaddr.js names them (0340).
  */
 export function mayDialHint(address: string, interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces()): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  const v4 = ipv4(mapped ? mapped[1]! : address);
-  const ours = Object.values(interfaces).flat().filter((i): i is NonNullable<typeof i> => !!i?.cidr);
-  if (v4 !== null) {
-    if (inV4(v4, '0.0.0.0', 8) || inV4(v4, '224.0.0.0', 4) || inV4(v4, '240.0.0.0', 4)) return false;
-    const local = [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['100.64.0.0', 10], ['169.254.0.0', 16], ['127.0.0.0', 8]] as const;
-    if (!local.some(([net, bits]) => inV4(v4, net, bits))) return true;
-    return ours.some((i) => i.family === 'IPv4' && inV4(v4, i.address, Number(i.cidr!.split('/')[1])));
-  }
-  const v6 = ipv6(address);
-  if (v6 === null) return false;
-  if (v6 === 0n || inV6(v6, 'ff00::', 8)) return false;
-  if (!(v6 === 1n || inV6(v6, 'fc00::', 7) || inV6(v6, 'fe80::', 10))) return true;
-  return ours.some((i) => i.family === 'IPv6' && inV6(v6, i.address, Number(i.cidr!.split('/')[1])));
+  const ip = addressOf(address);
+  if (!ip) return false;
+  const range = ip.range();
+  if (NO_ONE.has(range)) return false;
+  if (!LOCAL_RANGES.has(range)) return true;
+  return Object.values(interfaces).flat().some((i) => {
+    if (!i?.cidr) return false;
+    try {
+      const [net, bits] = ipaddr.parseCIDR(i.cidr);
+      return net.kind() === ip.kind() && ip.match(net, bits);
+    } catch {
+      return false;
+    }
+  });
 }
+
+/** Whether a TCP connection is from the local network (private, link-local, this computer): a carrier's NAT is not. */
+const fromLocalNetwork = (address: string): boolean => {
+  const range = addressOf(address)?.range();
+  return range !== undefined && range !== 'carrierGradeNat' && LOCAL_RANGES.has(range);
+};
 
 /** What connections of this layer's own reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface ConnectionsContext {
@@ -236,7 +228,7 @@ export class Connections {
   }
 
   tcpAccept(sock: Socket, settled: () => void): void {
-    const kind = LOCAL_ADDRESS.test(sock.remoteAddress ?? '') ? 'lan' : 'tcp';
+    const kind = fromLocalNetwork(sock.remoteAddress ?? '') ? 'lan' : 'tcp';
     const stream = new NoiseSecretStream(false, sock, { keyPair: this.ctx.key(), keepAlive: 5000 });
     // Counted, by the listener, until it is let in (0121): said so at its hello (hello).
     this.settles.set(stream, settled);

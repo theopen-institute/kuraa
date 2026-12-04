@@ -27,6 +27,8 @@ import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
+import type { PopupMenu } from '@kuraa/feature-kit/platform';
+import type { Moment } from '@kuraa/feature-kit/client';
 
 /** What the ⋯ menu's entries are given of the open document, as the menu opens (0094). */
 export interface OpenDocument {
@@ -317,6 +319,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     openFile: (p, at, how) => o.openFile(p, at, how),
     commandList: () => o.commandList?.() ?? [],
     onCommandListChange: (fn) => o.onCommandListChange?.(fn) ?? (() => undefined),
+    moment: (m) => moment(m),
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
@@ -642,6 +645,33 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return false;
   }
   /**
+   * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the first feature in use that
+   * draws it; null where none does (the page draws it).
+   */
+  function drawMenu(menu: PopupMenu): Promise<string | null> | null {
+    for (const f of features.value) {
+      const drawer = f.feature.popupMenus;
+      if (!drawer) continue;
+      try {
+        const shown = drawer.draw(menu, f.ctx);
+        if (shown) return shown;
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.feature.id} could not draw a menu`, e);
+      }
+    }
+    return null;
+  }
+  /** A moment a person may feel (0369, step 4: haptics), the core's or a feature's: every feature in use told of it. */
+  function moment(m: Moment): void {
+    for (const f of features.value) {
+      try {
+        f.feature.onMoment?.(m, f.ctx);
+      } catch (e) {
+        console.error(`[kuraa] the feature ${f.feature.id} failed on a moment`, e);
+      }
+    }
+  }
+  /**
    * Every feature's commands and panels that may be used now, by name (0192: Go to file's, after `>`): a document's and
    * the editor's only while a document is shown; Go to file's own dialog, and a search's field, not among them.
    */
@@ -930,7 +960,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, editorCommands, commandKey, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, featureCommandList, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, pastEditors, shownFile, openLink, restoreKeeps, ownHeaderFields,
     layout, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages,
   };
 }

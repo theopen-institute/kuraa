@@ -16,7 +16,7 @@ use crate::shell::{self, Shared};
 use crate::strings::menu as M;
 use serde_json::Value;
 use std::sync::Mutex;
-use tauri::menu::{AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Wry};
 
 /// An item of Kuraa's: what the page is told when it is chosen, its words, its keys as the menus write them.
@@ -253,11 +253,93 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Ok(menu)
 }
 
+/// The pop-up menu open (0369, step 4: `popupMenus`), told the item chosen in it, or none.
+static POPUP: Mutex<Option<tokio::sync::oneshot::Sender<Option<String>>>> = Mutex::new(None);
+/// Before an item's id in a pop-up menu, apart from the menu bar's and the app's own.
+const POPUP_PREFIX: &str = "popup:";
+
+/// Whether the app draws the page's menus: where its pop-up menus return once closed (a Mac's, Windows'), so that a
+/// menu closed with none chosen can be told as such; Linux's do not, so the app offers none there.
+pub fn popup_offered() -> bool {
+    cfg!(any(target_os = "macos", target_os = "windows"))
+}
+
+/// The pop-up menu's answer, told once: the first kept.
+fn popup_answer(id: Option<String>) {
+    if let Some(tx) = POPUP.lock().unwrap().take() {
+        let _ = tx.send(id);
+    }
+}
+
+/// A pop-up menu's items as the page says them (`[{ id, label, disabled?, checked? } | null]`): id, words, enabled,
+/// checked (None: not a check item). What is not one left out, within the limits.
+type PopupItem = Option<(String, String, bool, Option<bool>)>;
+fn popup_items(said: &Value) -> Vec<PopupItem> {
+    let text = |v: &Value| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= LONGEST).map(String::from);
+    said.as_array()
+        .into_iter()
+        .flatten()
+        .take(MOST_ITEMS)
+        .filter_map(|i| {
+            if i.is_null() {
+                return Some(None);
+            }
+            Some(Some((text(&i["id"])?, text(&i["label"])?, !i["disabled"].as_bool().unwrap_or(false), i["checked"].as_bool())))
+        })
+        .collect()
+}
+
+/// Show the page's menu (`{ at: { x, y }, items }`, `at` in the page's pixels) where it says, in `window`: the id
+/// of the item chosen, or None (closed with none chosen, or another menu opened in its place).
+pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Result<Option<String>, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    if let Some(old) = POPUP.lock().unwrap().replace(tx) {
+        let _ = old.send(None);
+    }
+    // The page's pixels in the window's points, at the window's zoom (View › Zoom In).
+    let zoom = app.state::<Shared>().zoom_level();
+    let at = tauri::LogicalPosition::new(said["at"]["x"].as_f64().unwrap_or(0.0) * zoom, said["at"]["y"].as_f64().unwrap_or(0.0) * zoom);
+    let items = popup_items(&said["items"]);
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let shown = (|| -> tauri::Result<()> {
+            let mut list = Items::new();
+            for item in &items {
+                match item {
+                    None => {
+                        list.line(&app)?;
+                    }
+                    Some((id, label, enabled, None)) => {
+                        list.item(MenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, None::<&str>)?);
+                    }
+                    Some((id, label, enabled, Some(checked))) => {
+                        list.item(CheckMenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, *checked, None::<&str>)?);
+                    }
+                }
+            }
+            // Shown on the main thread, and returns once the menu is closed.
+            window.popup_menu_at(&list.submenu(&app, "")?, at)
+        })();
+        if let Err(e) = shown {
+            eprintln!("[menu] a pop-up menu could not be shown: {e}");
+            return popup_answer(None);
+        }
+        // Closed. The item chosen, if one was, has been told to the main thread already (its event waits there); this
+        // is told after it, so that none is the answer only where none was chosen.
+        let _ = app.run_on_main_thread(|| popup_answer(None));
+    });
+    rx.await.map_err(|_| "The menu was not answered.".to_string())
+}
+
 /// An item of the menu chosen (or a test's choice: testing.rs).
 pub fn chose(app: &AppHandle, id: &str) {
     // The menu bar's (0244): its icon's menu, and Keep Kuraa in the Menu Bar.
     if crate::tray::chose(app, id) {
         return;
+    }
+    // One of a pop-up menu's (0369, step 4): the page is told which.
+    if let Some(chosen) = id.strip_prefix(POPUP_PREFIX) {
+        return popup_answer(Some(chosen.to_string()));
     }
     // One of Kuraa's (0369, step 4): the page does it.
     if let Some(kuraa) = id.strip_prefix(PREFIX) {

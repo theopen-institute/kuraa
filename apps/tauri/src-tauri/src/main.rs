@@ -25,6 +25,7 @@
 
 mod bridge;
 mod code;
+mod haptics;
 mod host;
 mod menu;
 mod shell;
@@ -317,6 +318,8 @@ fn main() {
             bridge::spelling,
             bridge::learn_word,
             bridge::menu_bar_set,
+            bridge::popup_menu,
+            bridge::haptic,
             bridge::system_voices,
             bridge::system_speak,
             bridge::updates_ready,

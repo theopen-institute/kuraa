@@ -15,6 +15,9 @@ export interface ListedFilesContext {
   workspace: Readonly<Ref<WorkspaceInfo | null>>;
   /** The files the panes show now. */
   shown: Readonly<Ref<string[]>>;
+  /** The new documents asked for (0378: ＋, not the blank page), and the type a new one's name gives it. */
+  askedDrafts: Readonly<Ref<Set<string>>>;
+  draftType: (p: string) => string | null;
 }
 
 export function useListedFiles(ctx: ListedFilesContext) {
@@ -71,6 +74,20 @@ export function useListedFiles(ctx: ListedFilesContext) {
     });
   });
 
+  /**
+   * The files as the file tree draws them: these, and a new document asked for while a pane shows it, before it has a
+   * file (0378), so its row is there at once, in the folder it will be made in, its live title as it is typed.
+   */
+  const treeFiles = computed((): TreeFile[] => {
+    const asked = ctx.askedDrafts.value;
+    if (!asked.size) return shownFiles.value;
+    const open = new Set(shown.value);
+    const listed = new Set(files.value.map((f) => f.path));
+    const rows = [...asked].filter((p) => open.has(p) && !listed.has(p));
+    if (!rows.length) return shownFiles.value;
+    return [...shownFiles.value, ...rows.map((p): TreeFile => ({ path: p, type: ctx.draftType(p), title: liveTitles.value.get(p) ?? null }))];
+  });
+
   /** A file of the list, as shown (with its live title), by path. */
   const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
   /** What a file is called: its title; else when it was made, where its name says so (0270); else its filename. */
@@ -84,5 +101,5 @@ export function useListedFiles(ctx: ListedFilesContext) {
     document.title = [own, workspace.value?.name, S.app.title].filter(Boolean).join(' · ');
   });
 
-  return { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, fileAt, nameOf, fileName };
+  return { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName };
 }

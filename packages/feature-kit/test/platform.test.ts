@@ -85,6 +85,37 @@ describe('choosing (0369, step 4)', () => {
   });
 });
 
+describe("the system's menus (0369, step 4)", () => {
+  it('hands the app the menu as words and its point, and takes only an id as the item chosen', async () => {
+    const said: unknown[] = [];
+    const answers: unknown[] = ['2', null, 3];
+    const menus = makePlatform({ popupMenus: 1 }, async (service, method, args) => (said.push([service, method, ...args]), answers.shift())).get('popupMenus')!;
+    const menu = { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', disabled: false }] };
+    expect(await menus.show(menu)).toBe('2');
+    expect(said).toEqual([['popupMenus', 'show', { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste' }] }]]);
+    expect(await menus.show(menu)).toBeNull();
+    expect(await menus.show(menu)).toBeNull();
+    // None where the app does not report it: the page draws its own.
+    expect(makePlatform({}, async () => null).get('popupMenus')).toBeNull();
+  });
+});
+
+describe('touch feedback (0369, step 4)', () => {
+  it('is said to the app and forgotten: a tap it could not give is none', async () => {
+    const said: unknown[] = [];
+    const h = makePlatform({ haptics: 1 }, async (service, method, args) => {
+      said.push([service, method, ...args]);
+      if (method === 'notice') throw new Error('no engine');
+      return null;
+    }).get('haptics')!;
+    h.impact('heavy');
+    h.selection();
+    expect(() => h.notice('warning')).not.toThrow();
+    await Promise.resolve();
+    expect(said).toEqual([['haptics', 'impact', 'heavy'], ['haptics', 'selection'], ['haptics', 'notice', 'warning']]);
+  });
+});
+
 describe('saving, sharing and opening elsewhere (0369, step 3)', () => {
   it('carries bytes as base64, as any encoder would', () => {
     for (let n = 0; n < 40; n++) {

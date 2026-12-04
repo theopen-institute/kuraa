@@ -242,3 +242,67 @@ export function changeSealed(textOf: string, change: { sealed?: Record<string, s
   for (const [name, v] of Object.entries(change.travel ?? {})) if (CREDENTIAL_NAME.test(name) && typeof v === 'boolean') set(`${TRAVEL_PREFIX}${name}`, v);
   return stable(e);
 }
+
+// ---------------------------------------------------------------------------
+// The workspaces you are in, for your other computers (0376)
+
+/**
+ * Each workspace you are in is a setting of its own, `workspace:<id>`, its value sealed (yourWorkspaces.ts: what a
+ * computer of yours copies it by, and its name), or null where you are out of it; and each computer of yours that
+ * holds it one more, `holder:<id>/<device key>`, its value sealed (that device's name), or null where it was taken
+ * off that computer. Apart, so that two computers adding themselves at once both stay: merged as every setting is,
+ * the later winning. Never given to a page: read apart from your settings (`readWorkspaces`).
+ */
+const WORKSPACE_PREFIX = 'workspace:';
+const HOLDER_PREFIX = 'holder:';
+/** A workspace's id as the peer layer has it: hex. */
+export const WORKSPACE_ID = /^[0-9a-f]{16,128}$/;
+/** A device's key in a workspace: 32 bytes, as hex. */
+const DEVICE_KEY = /^[0-9a-f]{64}$/;
+/** The most a workspace's sealed entry may take (its records with it). */
+const MOST_WORKSPACE = 1024 * 1024;
+const MOST_HOLDER = 4 * 1024;
+
+/** A workspace in the store as kept: sealed (null: you are out of it), and each holder, sealed (null: taken off it), with when. */
+export interface StoredWorkspace {
+  sealed: string | null;
+  holders: { key: string; sealed: string | null; at: number }[];
+}
+
+/** The setting names a workspace's entry and a holder are kept as: what each is sealed bound to. */
+export const workspaceSetting = (id: string) => `${WORKSPACE_PREFIX}${id}`;
+export const holderSetting = (id: string, key: string) => `${HOLDER_PREFIX}${id}/${key}`;
+
+/** The workspaces your store lists, by id, as kept: each sealed (or null), with its holders. A holder with no entry is passed over. */
+export function readWorkspaces(textOf: string): Record<string, StoredWorkspace> {
+  const kept = entries(textOf);
+  const out: Record<string, StoredWorkspace> = {};
+  for (const [k, x] of Object.entries(kept)) {
+    if (!k.startsWith(WORKSPACE_PREFIX)) continue;
+    const id = k.slice(WORKSPACE_PREFIX.length);
+    if (WORKSPACE_ID.test(id) && (x.value === null || (typeof x.value === 'string' && x.value.length <= MOST_WORKSPACE))) out[id] = { sealed: x.value, holders: [] };
+  }
+  for (const [k, x] of Object.entries(kept)) {
+    if (!k.startsWith(HOLDER_PREFIX)) continue;
+    const [id, key, more] = k.slice(HOLDER_PREFIX.length).split('/');
+    if (more !== undefined || !id || !key || !out[id] || !DEVICE_KEY.test(key)) continue;
+    if (x.value === null || (typeof x.value === 'string' && x.value.length <= MOST_HOLDER)) out[id].holders.push({ key, sealed: x.value, at: x.at });
+  }
+  return out;
+}
+
+/**
+ * The file with workspaces' entries sealed (a value) or marked out (null), and holders sealed or taken off (null), at
+ * `at`. A null for one the file does not have is passed over: there is nothing to take out.
+ */
+export function changeWorkspaces(textOf: string, change: { workspaces?: Record<string, string | null>; holders?: { id: string; key: string; sealed: string | null }[] }, at: number): string {
+  const e = entries(textOf);
+  const set = (k: string, value: string | null, most: number) => {
+    if (value !== null && (typeof value !== 'string' || value.length > most)) return;
+    if (value === null && !e[k]) return;
+    e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  };
+  for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
+  for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && DEVICE_KEY.test(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
+  return stable(e);
+}

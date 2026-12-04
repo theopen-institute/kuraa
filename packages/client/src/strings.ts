@@ -351,6 +351,8 @@ export const S = {
     beside: 'A pane beside, opened or closed',
     back: 'Back, to what this tab showed before',
     forward: 'Forward again',
+    /** A workspace given a key (0391). */
+    openWorkspace: (name: string) => `Open ${name}`,
     menu: 'Settings',
     menuNote: 'for the open document',
     preferences: 'Settings, where you left them',
@@ -1334,6 +1336,15 @@ export const S = {
     label: 'Smart punctuation',
     about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. In this browser, for you alone.',
   }, 'smart'),
+  /** Settings › You › Workspace keys (0391): a key that opens a workspace, none until given. */
+  workspaceKeys: messages('core', {
+    legend: 'Workspace keys',
+    about: 'A key that opens a workspace, as choosing it from the workspaces’ menu does. None until you give one: a number from 1 to 9, with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Kept with your settings, so a workspace has its number on each of your computers that holds it.',
+    none: 'None',
+    notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
+    elsewhere: message('{key}: a workspace not on this device', 'key'),
+    free: 'Free it',
+  }, 'workspaceKeys'),
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {
     legend: 'Language',

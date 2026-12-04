@@ -23,6 +23,8 @@ export interface WorkspaceSyncContext {
   savingBattery: () => boolean;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
+  /** A workspace's key (0391), where it was given one: shown beside it in the menu. */
+  keyOf?: (w: HubWorkspace) => string | null;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   notice: Ref<Notice | null>;
@@ -105,7 +107,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       if (l?.reachable && l.trouble.length) trouble[w.id] = l.trouble;
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, trouble, elsewhere: elsewhere.value },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: ctx.canAdd.value, trouble, elsewhere: elsewhere.value, keyOf: ctx.keyOf },
       {
         switch: (id) => void ctx.switchWorkspace(id),
         add: () => ctx.addWorkspace(),

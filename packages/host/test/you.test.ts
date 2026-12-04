@@ -9,6 +9,13 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(changeYou(t, { color: 'red' }, 2000)).color).toBe('#e5484d');
   });
 
+  it('keeps the workspaces given keys by their numbers, 1 to 9 alone, and none as none (0391)', () => {
+    const t = changeYou('', { workspaceKeys: { 1: 'a1b2', 0: 'x', 10: 'y', 2: 7, 3: '', 9: 'notes' } }, 1000);
+    expect(readYou(t).workspaceKeys).toEqual({ 1: 'a1b2', 9: 'notes' });
+    expect(readYou(changeYou(t, { workspaceKeys: {} }, 2000)).workspaceKeys).toEqual({});
+    expect(readYou(changeYou(t, { workspaceKeys: ['a'] }, 2000)).workspaceKeys).toEqual({ 1: 'a1b2', 9: 'notes' });
+  });
+
   it('reads nothing from what is not its file, and passes over entries that are not settings', () => {
     expect(readYou('not json')).toEqual({});
     expect(readYou('[1]')).toEqual({});

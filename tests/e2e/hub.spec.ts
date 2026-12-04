@@ -294,6 +294,50 @@ test('a workspace whose folder is gone is listed as such, and taken off the list
   }
 });
 
+test('a workspace given a key in Settings › You opens by it; none has one at first, and a number taken moves (0391)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-keys-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS } });
+  const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name }),
+  });
+  expect((await add('Thesis')).status).toBe(201);
+  expect((await add('Fieldwork')).status).toBe(201);
+  // A browser on a Mac, whatever this one runs on: ⌃⌘ with the number, as ⌘ with it is the browser's tabs'.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    // None at first: the key does nothing.
+    await page.keyboard.press('Control+Meta+2');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+
+    await page.getByTestId('sidebar-settings').click();
+    const fieldwork = page.getByTestId('workspace-key:fieldwork');
+    const thesis = page.getByTestId('workspace-key:thesis');
+    await expect(fieldwork).toHaveValue('0');
+    await expect(fieldwork.locator('option[value="2"]')).toHaveText('⌃⌘2');
+    await fieldwork.selectOption('2');
+    // A number taken moves.
+    await thesis.selectOption('2');
+    await expect(fieldwork).toHaveValue('0');
+    await fieldwork.selectOption('3');
+    await page.getByTestId('settings-close').click();
+
+    await page.keyboard.press('Control+Meta+3');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    // Shown beside it in the workspaces' menu, and in the shortcuts sheet.
+    await page.getByTestId('workspace-switcher').click();
+    await expect(page.getByTestId('workspace:thesis')).toContainText('⌃⌘2');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+Meta+2');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await page.keyboard.press('ControlOrMeta+/');
+    await expect(page.locator('.help-row', { hasText: 'Open Fieldwork' })).toContainText('⌃⌘3');
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a workspace in a folder a cloud service keeps is said to be, and moved out of it into the workspaces’ folder (0103)', async ({ page }) => {
   // A home of the test's own, with a Dropbox folder in it: found as Dropbox's by its name (cloud.ts).
   const home = mkdtempSync(join(tmpdir(), 'kuraa-e2e-home-'));

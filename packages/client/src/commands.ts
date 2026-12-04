@@ -4,7 +4,7 @@
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
 import type { ClientFeature, FeatureClientContext, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote } from '@kuraa/feature-kit/client';
 import type { FormatEditor, HelpItem } from '@kuraa/editor-kit';
-import { APP_KEYS, RESERVED_KEYS } from './keys.js';
+import { APP_KEYS, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
 
 /** A command as the core holds it: whose it is, and how it is done. */
 export interface BoundCommand {
@@ -61,6 +61,8 @@ export function takenKeys(editors: Record<string, FormatEditor>): KeyOwner[] {
   return [
     ...Object.entries(APP_KEYS).map(([what, keys]) => ({ keys, by: `the app (${what})` })),
     ...Object.entries(RESERVED_KEYS).map(([what, keys]) => ({ keys, by: `the app or the browser (${what})` })),
+    // The workspaces' keys (0391), in an app and in a browser on a Mac: kept for them, given to a workspace or not.
+    ...WORKSPACE_NUMBERS.flatMap((n) => [`Mod-${n}`, `Ctrl-Mod-${n}`].map((keys) => ({ keys, by: `the app (workspace ${n})` }))),
     ...Object.entries(editors).flatMap(([id, m]) => (m.help ?? []).flatMap((h) => (h.keys ?? []).map((keys) => ({ keys, by: `the ${id} editor (${h.does})` })))),
   ];
 }

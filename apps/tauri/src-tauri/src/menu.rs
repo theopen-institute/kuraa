@@ -278,9 +278,33 @@ fn popup_answer(id: Option<String>) {
     }
 }
 
-/// A pop-up menu's items as the page says them (`[{ id, label, disabled?, checked? } | null]`): id, words, enabled,
-/// checked (None: not a check item). What is not one left out, within the limits.
-type PopupItem = Option<(String, String, bool, Option<bool>)>;
+/// A pop-up menu's items as the page says them (`[{ id, label, disabled?, checked?, keys? } | null]`): id, words,
+/// enabled, checked (None: not a check item), the keys shown at its right (0391). What is not one left out, within the
+/// limits.
+type PopupItem = Option<(String, String, bool, Option<bool>, Option<String>)>;
+
+/// Keys as the page spells them (`Mod-1`, `Ctrl-Mod-1`) as the system's accelerator (`CmdOrCtrl+1`), shown at an
+/// item's right (0391); None where they are not keys of a letter or a number with modifiers it knows.
+fn accelerator(spec: &str) -> Option<String> {
+    let mut parts: Vec<&str> = spec.split('-').collect();
+    let key = parts.pop()?;
+    if key.chars().count() != 1 || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let mut out = Vec::new();
+    for m in parts {
+        out.push(match m {
+            "Mod" => "CmdOrCtrl",
+            "Ctrl" => "Ctrl",
+            "Alt" => "Alt",
+            "Shift" => "Shift",
+            _ => return None,
+        });
+    }
+    let key = key.to_ascii_uppercase();
+    out.push(&key);
+    Some(out.join("+"))
+}
 fn popup_items(said: &Value) -> Vec<PopupItem> {
     let text = |v: &Value| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= LONGEST).map(String::from);
     said.as_array()
@@ -291,7 +315,8 @@ fn popup_items(said: &Value) -> Vec<PopupItem> {
             if i.is_null() {
                 return Some(None);
             }
-            Some(Some((text(&i["id"])?, text(&i["label"])?, !i["disabled"].as_bool().unwrap_or(false), i["checked"].as_bool())))
+            let keys = i["keys"].as_str().and_then(accelerator);
+            Some(Some((text(&i["id"])?, text(&i["label"])?, !i["disabled"].as_bool().unwrap_or(false), i["checked"].as_bool(), keys)))
         })
         .collect()
 }
@@ -316,11 +341,11 @@ pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Resu
                     None => {
                         list.line(&app)?;
                     }
-                    Some((id, label, enabled, None)) => {
-                        list.item(MenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, None::<&str>)?);
+                    Some((id, label, enabled, None, keys)) => {
+                        list.item(MenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, keys.as_deref())?);
                     }
-                    Some((id, label, enabled, Some(checked))) => {
-                        list.item(CheckMenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, *checked, None::<&str>)?);
+                    Some((id, label, enabled, Some(checked), keys)) => {
+                        list.item(CheckMenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, *checked, keys.as_deref())?);
                     }
                 }
             }

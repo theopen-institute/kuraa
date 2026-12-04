@@ -37,6 +37,19 @@ export const APP_KEYS = {
   runLine: CODE_RUN_KEYS.line,
 } as const;
 
+/**
+ * A workspace's key, by its number (0391), where workspaces have keys at all: ⌘1–⌘9 (Ctrl+1–9) in an app, which has no
+ * tabs of its own; ⌃⌘1–⌃⌘9 in a browser on a Mac, as ⌘1–⌘9 are its tabs'; none in other browsers, where both are its
+ * tabs' (Ctrl+1–9, Alt+1–9) and Ctrl+Alt is AltGr on Windows, ⌥⌘1–3 (headings) elsewhere.
+ */
+export function workspaceKeySpec(n: number, inBrowser: boolean, mac = isMac()): string | null {
+  if (!inBrowser) return `Mod-${n}`;
+  return mac ? `Ctrl-Mod-${n}` : null;
+}
+
+/** The numbers a workspace's key may have (0391). */
+export const WORKSPACE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
 /** A new document in the desktop app: its File menu's New Document, as the System menu bar puts it there (0369, step 4). */
 export const DESKTOP_NEW_DOCUMENT = 'Mod-n';
 

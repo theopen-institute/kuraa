@@ -64,6 +64,13 @@ describe('the workspaces menu', () => {
     expect(opened).toEqual(['f00dfeedf00dfeed']);
     expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
   });
+
+  it('shows the keys of the workspaces given them (0391), and none beside the rest', () => {
+    const items = workspaceMenuItems({ workspaces, current: 'a', name: 'Thesis', canAdd: false, trouble: {}, keyOf: (w) => (w.id === 'b' ? 'Mod-2' : null) }, {
+      switch: () => undefined, add: () => undefined, settings: () => undefined, trouble: () => undefined, openHere: () => undefined,
+    });
+    expect(items.map((i) => i.keys ?? null)).toEqual([null, 'Mod-2', null, null]);
+  });
 });
 
 describe('how a workspace syncs, in words', () => {

@@ -19,6 +19,11 @@ export interface YouSettings {
   /** Features you hid, by id. */
   featuresHidden?: string[];
   /**
+   * The workspaces you gave a key to (0391): by the number ("1" to "9"), the workspace's own id where it syncs, else
+   * its id on the list of the computer that gave it. Absent, or empty: none, as at first.
+   */
+  workspaceKeys?: Record<string, string>;
+  /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
    * feature's settings apart, each a key of them, lose neither change. Given as null in a change: taken away.
@@ -93,6 +98,13 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 const strings = (v: unknown): string[] | undefined => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : undefined);
 const text = (v: unknown, max: number): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined);
 const COLOR = /^#[0-9a-f]{6}$/i;
+/** The workspaces given keys (0391): only the numbers 1 to 9, each a workspace's id; the rest passed over. */
+const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
+  if (!isObject(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [n, id] of Object.entries(v)) if (/^[1-9]$/.test(n) && typeof id === 'string' && id && id.length <= 200) out[n] = id;
+  return out;
+};
 
 /** Each setting's check: its value as kept, or undefined where it is not one. */
 const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) => YouSettings[K] } = {
@@ -101,6 +113,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
   editorsOff: strings,
   featuresHidden: strings,
+  workspaceKeys,
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 

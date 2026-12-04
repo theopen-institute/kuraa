@@ -27,6 +27,7 @@ import StyleChooser from './StyleChooser.vue';
 import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
+import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa/feature-kit/client';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
@@ -124,6 +125,10 @@ defineExpose({ pending });
           <HelpTip :text="S.smart.about" :about="S.smart.label" />
         </label>
       </fieldset>
+    </section>
+    <!-- Workspace keys (0391): none until given here. -->
+    <section v-show="!sub" class="settings-part">
+      <WorkspaceKeysSetting :here="here ?? null" />
     </section>
     <section v-if="personShell" class="settings-part" :data-testid="sub ? `subpanel-${sub}` : undefined">
       <SignInOnServer v-if="sub === 'server'" :person="personShell" />

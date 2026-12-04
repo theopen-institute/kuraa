@@ -124,7 +124,7 @@ describe('the edit that makes a notebook’s text say what its document says (02
   });
 });
 
-describe('the page’s text typed in the Devices view (0389): its empty paragraphs as any other', () => {
+describe('the page’s text typed in the Devices view (0392): its empty paragraphs as any other', () => {
   const chars = 'Top\n\n\nBottom\n';
   const base: Base = { chars, ids: [...chars].map((_, i) => `1:${i + 1}`), styles: ['heading', 'plain', 'plain', 'bullet'] };
   const typed = (want: Paragraph[], from = base) => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A notebook page's typed text, typed on in the Devices view (decision 0389): where
+// A notebook page's typed text, typed on in the Devices view (decision 0392): where
 // the tablet keeps it (its text block's place and width, in the page's units), a
 // paragraph a line of its own in its style, at the tablet's sizes (typedLayout.ts).
 // Only plain text: a paragraph's words and its style are all a notebook holds, so

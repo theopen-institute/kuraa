@@ -603,7 +603,7 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
   });
 
-  it('types on a page with no typed text yet (0389): the text block the tablet makes, where it puts it, read back as the library reads it', async () => {
+  it('types on a page with no typed text yet (0392): the text block the tablet makes, where it puts it, read back as the library reads it', async () => {
     const books = cloud.folder('Books');
     const c = await open();
     cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), books);

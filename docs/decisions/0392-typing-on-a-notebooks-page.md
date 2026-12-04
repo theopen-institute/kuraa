@@ -1,4 +1,4 @@
-# 0389 · Typing on a notebook's page in the Devices view
+# 0392 · Typing on a notebook's page in the Devices view
 
 A text tool beside the pen and the eraser: a reMarkable notebook's typed text typed on where it is on the page, in
 the tablet's paragraph styles, written to the tablet as the linked notebook's text is

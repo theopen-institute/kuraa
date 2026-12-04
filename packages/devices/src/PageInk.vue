@@ -12,7 +12,7 @@
 //
 // With a `tool` (0252, step 3): the pen draws a stroke (said, in the page's units,
 // once it is lifted: `draw`), the eraser deletes each stroke it touches (`erase`).
-// The text tool (0389), on a page that may be typed on (`typing`): its typed text an
+// The text tool (0392), on a page that may be typed on (`typing`): its typed text an
 // editor where the tablet keeps it (PageText.vue), a click below the words putting
 // the caret at their end; what is typed said (`type`).
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
@@ -42,13 +42,13 @@ const props = defineProps<{
   /** What draws or erases on it, where its pages may be written. */
   tool?: InkTool | null;
   /**
-   * Its typed text, where it may be typed on (0389): the paragraphs its editor opens with, and those to show again or a
+   * Its typed text, where it may be typed on (0392): the paragraphs its editor opens with, and those to show again or a
    * style to give, each counted.
    */
   typing?: { open: () => Paragraph[]; reset: { paragraphs: Paragraph[]; n: number } | null; restyle: { style: Style; n: number } | null } | null;
 }>();
 const emit = defineEmits<{
-  /** Its typed text, as typed (0389). */
+  /** Its typed text, as typed (0392). */
   type: [paragraphs: Paragraph[]];
   /** The style of the paragraph the caret is in. */
   caret: [style: Style | null];
@@ -137,7 +137,7 @@ const viewBox = computed(() => `${-props.width / 2} 0 ${props.width} ${props.hei
 
 // The highlighter selects the page's text: the layer stays clear of the pointer, under the text.
 const editing = computed(() => !!props.tool && (props.tool.mode === 'pen' || props.tool.mode === 'eraser'));
-/** Its typed text typed on (0389): an editor in place of the text drawn. */
+/** Its typed text typed on (0392): an editor in place of the text drawn. */
 const typingNow = computed(() => props.tool?.mode === 'text' && !!props.typing);
 const block = computed(() => props.page.text ?? TEXT_BLOCK);
 const editor = useTemplateRef<InstanceType<typeof PageText>>('editor');

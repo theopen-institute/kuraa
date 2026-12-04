@@ -14,7 +14,7 @@
 //   merge's own matching: hunksBy), then a changed one character by character, so
 //   that every character not changed keeps its id there, and the handwriting hung
 //   from it stays where it is. Empty paragraphs, which the document does not show,
-//   are let be (0389: but for the text typed in the Devices view, which shows them). A
+//   are let be (0392: but for the text typed in the Devices view, which shows them). A
 //   paragraph added goes in after the one before it (its newline first, so that the
 //   paragraphs around keep their own; after the words typed at its end, if any); one
 //   taken away goes with the newline before it, which keeps its style (the first, with
@@ -109,7 +109,7 @@ export interface Base { chars: string; ids: string[]; styles: Style[] }
 /**
  * The edit that makes a page's text (as last in step) say these paragraphs; null where it says them already. Empty
  * paragraphs are let be, as a document does not show them; with `empties` (the page's text typed in the Devices view,
- * 0389, which shows them) they are paragraphs as any other.
+ * 0392, which shows them) they are paragraphs as any other.
  */
 export function textEdit(base: Base, want: Paragraph[], { empties = false } = {}): TextEdit | null {
   // The page's paragraphs: where each starts and ends in its characters, and the newline after it (-1: none).

@@ -19,7 +19,7 @@
 // and an eraser over them (InkBar.vue), each edit shown at once and written to the
 // device a moment later (inkEdits.ts); Undo (⌘Z) takes back the last. On a PDF
 // (step 4), the highlighter: the words selected on a page highlighted there. On a
-// notebook (0389), the text tool: each page's typed text typed on where it is
+// notebook (0392), the text tool: each page's typed text typed on where it is
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { FeaturePageContext } from '@kuraa/feature-kit/client';
@@ -65,7 +65,7 @@ const ink = inkEdits({
 });
 const editable = computed(() => !!drawn.value?.editable);
 
-/** A notebook's typed text typed on (0389), where its pages may be written. */
+/** A notebook's typed text typed on (0392), where its pages may be written. */
 const text = textEdits({
   drawn,
   write: (edits) => devices!.edit(arg.device!, arg.id!, edits),

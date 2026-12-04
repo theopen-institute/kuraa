@@ -763,7 +763,7 @@ test('a linked notebook both ways (0252, step 5): typed in here once its pages m
   }
 });
 
-test('typing on a notebook’s page from the Devices view (0389): its typed text edited where it is, in its styles, written to the tablet by its characters’ ids; what is typed there meanwhile merged in', async ({ page }) => {
+test('typing on a notebook’s page from the Devices view (0392): its typed text edited where it is, in its styles, written to the tablet by its characters’ ids; what is typed there meanwhile merged in', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
   expect((await writes(true)).ok).toBe(true);

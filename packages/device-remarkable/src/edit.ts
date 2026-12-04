@@ -27,7 +27,7 @@
 //   one), a paragraph's style set as a value of its own, stamped later than any. The
 //   runs are put in the text's order first (scene.ts), each split where another's
 //   characters sit inside it, as the tablet writes a run read in parts. A page with no
-//   typed text yet (0389: typed on in the Devices view) is given the text block the
+//   typed text yet (0392: typed on in the Devices view) is given the text block the
 //   tablet makes, where it puts it.
 import { blocks as rm } from 'rmapi-js/lazy';
 import type { PageEdit, PageTextEdit } from '@kuraa/run-kit';
@@ -224,7 +224,7 @@ const block = (minVersion: number, currentVersion: number, body: rm.BlockBody): 
 const TEXT_BLOCK = { posX: -468, posY: 234, width: 936 };
 
 /**
- * A text block put into a page that has none (a page typed on in the Devices view, 0389), as the tablet writes one: its
+ * A text block put into a page that has none (a page typed on in the Devices view, 0392), as the tablet writes one: its
  * id the sequence's start, no characters yet, plain from its start (stamped by Kuraa), at the tablet's place and width,
  * after the scene's tree and before its nodes. Its place in `blocks`.
  */

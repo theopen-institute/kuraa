@@ -2,7 +2,7 @@
 // The tools for drawing on a device's pages in the Devices view (0252, step 3): reading
 // (nothing in hand), a pen, the highlighter, the eraser, each an icon, and Undo; the pen's kind,
 // colour and width (the tablet's own, a few of them), each a dropdown; and
-// whether what was done is being written. On a notebook, the text tool (0389): its
+// whether what was done is being written. On a notebook, the text tool (0392): its
 // paragraph's style, the tablet's own, a dropdown (Undo is the text's own, ⌘Z).
 import { computed } from 'vue';
 import BarMenu from './BarMenu.vue';
@@ -14,7 +14,7 @@ const props = defineProps<{
   tool: InkTool;
   /** A PDF's text may be highlighted (step 4). */
   highlights?: boolean;
-  /** A notebook's text may be typed on (0389); and the style of the paragraph the caret is in, once it is in one. */
+  /** A notebook's text may be typed on (0392); and the style of the paragraph the caret is in, once it is in one. */
   typing?: boolean;
   paragraph?: Style | null;
   /** How many edits Undo can take back. */
@@ -27,7 +27,7 @@ const emit = defineEmits<{
   undo: [];
   /** What the person holds, changed. */
   set: [change: Partial<InkTool>];
-  /** A style for the paragraph the caret is in (0389). */
+  /** A style for the paragraph the caret is in (0392). */
   restyle: [style: Style];
 }>();
 

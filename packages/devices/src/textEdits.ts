@@ -1,4 +1,4 @@
-// A notebook page's typed text typed on in the Devices view (decision 0389): what is
+// A notebook page's typed text typed on in the Devices view (decision 0392): what is
 // typed shown at once, written to the device a moment after typing stops, and read
 // back, so that the next edit is made by the ids the device gave the words.
 //

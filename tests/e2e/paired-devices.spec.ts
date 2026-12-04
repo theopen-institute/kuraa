@@ -38,6 +38,9 @@ const THURSDAY = { heading: 'At the bridge', modified: '2026-12-01T10:00:00.000Z
 const FIXTURES = new URL('../../packages/device-remarkable/test/fixtures/', import.meta.url);
 const NOTE_PDF = readFileSync(new URL('field-note/554d7afd-2e5d-47a5-a558-8f78acaba934.pdf', FIXTURES));
 const DRAWN = new Map<string, string>();
+/** Folders made on the tablet from the Devices view, and what was moved to its trash (0390). */
+const MADE: { id: string; name: string; parent: string }[] = [];
+const BINNED = new Set<string>();
 let remarkableCloud: TestCloud;
 let remarkableOpened: DeviceConnection;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -101,7 +104,17 @@ const device: Device = {
             { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: THURSDAY.modified },
             { id: 'drawn-nb', name: 'Notebook 3', parent: 'books', folder: false, modified: null },
             { id: 'drawn-pdf', name: 'A field note, marked', parent: 'books', folder: false, modified: null },
-          ] };
+            ...MADE.map((f) => ({ ...f, folder: true, modified: null })),
+          ].filter((e) => !BINNED.has(e.id) && !BINNED.has(e.parent)) };
+        },
+        async makeFolder(name: string, parent: string) {
+          const made = { id: `made-${MADE.length}`, name: name.trim(), parent };
+          MADE.push(made);
+          return { ...made, folder: true, modified: null };
+        },
+        async trash(ids: string[]) {
+          for (const id of ids) BINNED.add(id);
+          return { trashed: ids.length };
         },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
@@ -417,7 +430,7 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   const library = tablet.getByTestId('devices-library');
   await expect(library.getByTestId('devices-entry:Kuraa')).toContainText('Kuraa’s folder');
   await expect(library.getByTestId('devices-entry:A book of my own')).toHaveCount(0);
-  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
   await expect(library.getByTestId('devices-entry:A book of my own')).toBeVisible();
   await tablet.getByTestId('devices-filter').fill('thurs');
   await expect(library.getByRole('treeitem')).toHaveCount(1);
@@ -425,7 +438,7 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
 
   // A notebook opened in a tab of its own: its text in its styles, its handwriting drawn. Nothing in the workspace.
   const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
-  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  await library.getByTestId('devices-entry:Thursday').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
   await expect(nb.locator('h2')).toHaveText('At the bridge');
   await expect(nb.locator('.style-numbered')).toHaveAttribute('data-number', '1');
@@ -439,7 +452,7 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   const broughtIn = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   // A PDF of the person's own, drawn by pdf.js.
   await tablet.getByTestId('devices-filter').fill('');
-  await library.getByTestId('devices-entry:A book of my own').locator('button').click();
+  await library.getByTestId('devices-entry:A book of my own').locator('.devices-tree-row').click();
   await expect(page.getByTestId('device-document').getByTestId('pdf-pages')).toHaveText('1 page');
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(broughtIn);
 });
@@ -450,8 +463,8 @@ test('a notebook linked from its page in the library (0191, 0233): read only, sa
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
   await showView(page, 'devices:devices');
   const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
-  await library.getByTestId('devices-entry:Books').locator('button').click();
-  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
+  await library.getByTestId('devices-entry:Thursday').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
   await nb.getByTestId('device-link').click();
   await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday.*\.md\./);
@@ -484,8 +497,8 @@ test('a notebook open from the library shown as it is now: read again once the t
   await expect(page.getByTestId('status')).toContainText('Connected');
   await showView(page, 'devices:devices');
   const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
-  await library.getByTestId('devices-entry:Books').locator('button').click();
-  await library.getByTestId('devices-entry:Thursday').locator('button').click();
+  await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
+  await library.getByTestId('devices-entry:Thursday').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
   await expect(nb.locator('h2')).toHaveText('At the bridge');
   const opened = THURSDAY.opened;
@@ -514,12 +527,12 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
   await showView(page, 'devices:devices');
   const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
-  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
   const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
 
   // The owner's notebook: one page on its template, its typed text in its styles, and its two lines written by hand
   // (17 and 6 strokes), each hung below the text's end, where they were written.
-  await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+  await library.getByTestId('devices-entry:Notebook 3').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
   const drawn = nb.getByTestId('device-page');
   await expect(drawn).toHaveCount(1);
@@ -535,7 +548,7 @@ test('a notebook and a PDF drawn as the tablet draws them (0252, step 2): each s
 
   // Their field note, a PDF: on its first page their five highlights over their words and their fourteen strokes; the
   // page they added on the tablet said not to be shown; its second page, unmarked, has nothing over it.
-  await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+  await library.getByTestId('devices-entry:A field note, marked').locator('.devices-tree-row').click();
   const doc = page.getByTestId('device-document');
   await expect(doc.getByTestId('device-added-pages')).toHaveText('A page added on your Tablet, not shown here yet.');
   const first = doc.getByTestId('pdf-page:1');
@@ -559,14 +572,14 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
   await showView(page, 'devices:devices');
   const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
-  await library.getByTestId('devices-entry:Books').locator('button').click();
+  await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
   const before = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   const real = (id: string) => remarkableOpened.pages!.read(DRAWN.get(id)!);
 
   // Off until switched on: no pen, and where to switch it on said.
-  await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+  await library.getByTestId('devices-entry:Notebook 3').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
-  await expect(nb.getByTestId('ink-off')).toContainText('switch on Edit its pages from Kuraa');
+  await expect(nb.getByTestId('ink-off')).toContainText('switch on Change it from Kuraa');
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
   // Switched on in Settings › Components › Devices, under the pairing: the notebook open is read again, with the pen.
@@ -574,7 +587,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await page.getByTestId('devices-settings:tablet').click();
   const sub = page.getByTestId('subpanel-devices:tablet');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
-  await expect(sub.getByTestId('devices-writes-about')).toContainText('only the pages you edit there are changed');
+  await expect(sub.getByTestId('devices-writes-about')).toContainText('only what you change there is changed');
   await sub.getByTestId('devices-writes').check();
   await expect(sub.getByTestId('devices-writes')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -630,7 +643,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(bar.getByTestId('ink-failed')).toHaveCount(0);
 
   // On a PDF's page too, over its text: the field note's first page, the owner's fourteen strokes and one more.
-  await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+  await library.getByTestId('devices-entry:A field note, marked').locator('.devices-tree-row').click();
   const doc = page.getByTestId('device-document');
   const pdfBar = doc.getByTestId('ink-bar');
   await expect(pdfBar).toBeVisible();
@@ -668,8 +681,8 @@ test('highlighting a PDF’s words from the Devices view (0252, step 4): the wor
     await expect(page.getByTestId('file:paper.md')).toBeVisible();
     await showView(page, 'devices:devices');
     const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
-    await library.getByTestId('devices-entry:Books').locator('button').click();
-    await library.getByTestId('devices-entry:A field note, marked').locator('button').click();
+    await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
+    await library.getByTestId('devices-entry:A field note, marked').locator('.devices-tree-row').click();
     const doc = page.getByTestId('device-document');
     const bar = doc.getByTestId('ink-bar');
     const first = doc.getByTestId('pdf-page:1');
@@ -730,8 +743,8 @@ test('a linked notebook both ways (0252, step 5): typed in here once its pages m
     await expect(page.getByTestId('file:paper.md')).toBeVisible();
     await showView(page, 'devices:devices');
     const library = page.getByTestId('devices-view').getByTestId('device:tablet').getByTestId('devices-library');
-    await library.getByTestId('devices-entry:Books').locator('button').click();
-    await library.getByTestId('devices-entry:Notebook 3').locator('button').click();
+    await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
+    await library.getByTestId('devices-entry:Notebook 3').locator('.devices-tree-row').click();
     const nb = page.getByTestId('device-notebook');
     await nb.getByTestId('device-link').click();
     await expect(nb.getByTestId('device-brought')).toHaveText(/Made notebook-3.*\.md\./);
@@ -760,5 +773,70 @@ test('a linked notebook both ways (0252, step 5): typed in here once its pages m
     expect(await paragraphs()).toEqual(['One item', 'Item', 'Yet Another', 'Third and more']);
   } finally {
     await writes(false);
+  }
+});
+
+test('folders made and things moved to the trash from the Devices view (0390): only once switched on, asked first, never deleted for good', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ body: { device: 'tablet', on } }) });
+  expect((await writes(false)).ok).toBe(true);
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
+    const library = tablet.getByTestId('devices-library');
+    await expect(library.getByTestId('devices-entry:Books')).toBeVisible();
+
+    // Off: nothing to make or move, and where to switch it on said.
+    await expect(tablet.getByTestId('devices-changes-off')).toContainText('switch on Change it from Kuraa');
+    await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
+    await expect(library.getByTestId('devices-trash')).toHaveCount(0);
+
+    // Switched on in Settings › Components › Devices, said there; the view takes it at once.
+    await openComponents(page, 'devices');
+    await page.getByTestId('devices-settings:tablet').click();
+    const sub = page.getByTestId('subpanel-devices:tablet');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders on it, and move things to its trash');
+    await sub.getByTestId('devices-writes').check();
+    await expect(sub.getByTestId('devices-writes')).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('settings-window')).toBeHidden();
+
+    // On: a folder made in Books, its name asked for; Books opened to show it.
+    await expect(tablet.getByTestId('devices-new-folder')).toBeVisible();
+    await expect(tablet.getByTestId('devices-changes-off')).toHaveCount(0);
+    const books = library.getByTestId('devices-entry:Books');
+    await books.hover();
+    await books.getByTestId('devices-new-folder-in').click();
+    const ask = page.getByTestId('ask');
+    await expect(ask).toContainText('Name of the new folder in Books');
+    await ask.locator('input').fill('Read later');
+    await ask.locator('input').press('Enter');
+    await expect(library.getByTestId('devices-entry:Read later')).toBeVisible();
+    expect(MADE.at(-1)).toMatchObject({ name: 'Read later', parent: 'books' });
+
+    // Books moved to the trash: asked first, saying what is in it and that nothing is deleted for good. Cancelled: still there.
+    await books.hover();
+    await books.getByTestId('devices-trash').click();
+    await expect(ask).toContainText('Move the folder “Books” and the 4 documents and 1 folder in it to your Tablet’s trash?');
+    await expect(ask).toContainText('Nothing is deleted for good');
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeHidden();
+    expect(BINNED.has('books')).toBe(false);
+
+    // A document of it moved to the trash: gone from the library, the rest of Books as it was.
+    const book = library.getByTestId('devices-entry:A book of my own');
+    await book.hover();
+    await book.getByTestId('devices-trash').click();
+    await expect(ask).toContainText('Move “A book of my own” to your Tablet’s trash?');
+    await ask.getByRole('button', { name: 'Move to trash' }).click();
+    await expect(book).toHaveCount(0);
+    await expect(library.getByTestId('devices-entry:Thursday')).toBeVisible();
+    expect([...BINNED]).toEqual(['lib-pdf']);
+  } finally {
+    await writes(false);
+    for (const id of [...BINNED]) BINNED.delete(id);
+    MADE.splice(0);
   }
 });

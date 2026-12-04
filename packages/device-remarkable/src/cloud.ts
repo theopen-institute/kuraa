@@ -1,8 +1,9 @@
 // What of reMarkable's cloud the folder is given (decisions 0181, 0277): the only
 // calls the component makes there, over rmapi-js 15's client. Reading the library and
-// a document's files, making a folder, adding a document; and, given to the folder's
-// `edit` alone (0252), writing a document's pages and naming Kuraa among its authors.
-// Nothing that moves, renames, changes or deletes anything else is here to call.
+// a document's files, making a folder, adding a document; given to the folder's `edit`
+// alone (0252), writing a document's pages and naming Kuraa among its authors; and given
+// to the folder's library changes alone (0390), a folder made anywhere and items moved
+// to the trash. Nothing that renames, moves elsewhere or deletes for good is here to call.
 //
 // The library's own client keeps a time limit on every request, tries again what
 // may be tried again (never a root write or an upload), and keeps at most so many
@@ -48,6 +49,20 @@ export interface PageWriter {
   putPages(at: At, pages: Map<string, Uint8Array>): Promise<At>;
   /** Kuraa named among the document's authors in its `.content` (`uuid` as `.content` writes it); its new version. */
   nameAuthor(at: At, uuid: string, author: number): Promise<At>;
+}
+
+/**
+ * What changes the library as the person asks in Kuraa (0390), given to the folder's `makeFolderIn` and `trash` alone:
+ * a folder made anywhere, and items moved to the trash, where the tablet can take them out again. Never deleted for good.
+ */
+export interface LibraryWriter {
+  /** A folder made, in `parent` ('' at the top). */
+  makeFolder(name: string, parent: At | null): Promise<At>;
+  /**
+   * Items moved to the trash, in one write, each at the version given: those moved, those found at another version
+   * (not moved), and those not there.
+   */
+  trash(items: At[]): Promise<{ done: string[]; changed: string[]; notFound: string[] }>;
 }
 
 const plain = (r: Ref): At => ({ id: r.id, hash: r.hash });
@@ -155,6 +170,20 @@ export function clientWriter(client: Client): PageWriter {
       if (!list) return at;
       (content as unknown as DocumentContent).setPageList({ ...list, authors: [...(list.authors ?? []), { uuid, author, extra: {} }] });
       return plain(await content.push());
+    },
+  };
+}
+
+/** What changes the library (0390), as `client` changes it. */
+export function clientLibraryWriter(client: Client): LibraryWriter {
+  return {
+    async makeFolder(name, parent) {
+      return plain(await client.createFolder(name, parent ? await client.checkKind(new ItemRef(parent.id, parent.hash), 'folder') : 'root'));
+    },
+    async trash(items) {
+      const r = await client.trashMany(items.map((i) => new ItemRef(i.id, i.hash)));
+      const ids = (refs: Ref[]) => refs.map((x) => x.id);
+      return { done: ids(r.done), changed: ids(r.changed), notFound: ids(r.notFound) };
     },
   };
 }

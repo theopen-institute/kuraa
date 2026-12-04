@@ -17,7 +17,12 @@
 //                   device, read only here: its path (the one linked already, if any)
 //   GET  overview   ?fresh=: each device, whose account it reaches, the documents sent to it from this workspace with
 //                   their marks (and how many are not kept), its notebooks to bring in
-//   GET  library    ?device=: every folder and document on it, to browse (names alone)
+//   GET  library    ?device=: every folder and document on it, to browse (names alone); whether folders may be made
+//                   and things moved to its trash from here (`changes`), and its notebooks linked here (`linked`)
+//   POST library/folder { device, parent, name }: a folder made there (0390): it, as listed; refused while the person
+//                   has not allowed changing the device from Kuraa
+//   POST library/trash  { device, ids }: folders and documents moved to its trash, never deleted for good (0390): how
+//                   many; refused as library/folder is
 //   GET  document   ?device=&id=: one document of its library, read now to show: a PDF or an EPUB as it is there, a
 //                   notebook's pages as JSON
 //   GET  pages      ?device=&id=: one document of its library, its pages as the device draws them (0252, step 2):
@@ -42,6 +47,8 @@ export const sentStamp = (d: Date) =>
   `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 const fail = (status: number, error: string): FeatureResponse => ({ status, body: { error } });
+/** What is said where changing a device from Kuraa is off (0252, 0390). */
+const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Switch it on in Settings › Components › Devices.`;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** A folder a request names ('' the top level), as a prefix of paths in it; null where it is no folder of the workspace. */
@@ -294,7 +301,36 @@ export const devicesFeature = defineFeature({
         route('GET', 'library', async ({ query }) => {
           const s = personal();
           if (isAnswer(s)) return s;
-          return { body: (await (await browsable(s, str(query.get('device')))).list()) as unknown as Json };
+          const device = str(query.get('device'));
+          const library = await browsable(s, device);
+          const listed = await library.list();
+          // The notebooks linked to documents of this workspace (0191), so that moving one to the trash can say so (0390).
+          const linked: string[] = [];
+          for (const key of (await books.linksByNotebook()).keys()) if (key.startsWith(`${device}:`)) linked.push(key.slice(device.length + 1));
+          return { body: { ...listed, changes: !!(library.makeFolder && library.trash), linked } as unknown as Json };
+        }),
+
+        // A folder made on the device, anywhere in its library (0390): only while the person allows changing it from here.
+        route('POST', 'library/folder', async ({ body }) => {
+          const s = personal();
+          if (isAnswer(s)) return s;
+          const b = (body ?? {}) as Record<string, unknown>;
+          if (typeof b.name !== 'string' || typeof b.parent !== 'string' || b.parent.length > 200) return fail(400, 'That is not a folder to make.');
+          const { device, c } = await connected(s, str(b.device));
+          if (!c.library?.makeFolder) return fail(403, offWords(device.label));
+          return { body: (await c.library.makeFolder(b.name, b.parent)) as unknown as Json };
+        }),
+
+        // Folders and documents moved to the device's trash (0390), never deleted for good: as library/folder is allowed.
+        route('POST', 'library/trash', async ({ body }) => {
+          const s = personal();
+          if (isAnswer(s)) return s;
+          const b = (body ?? {}) as Record<string, unknown>;
+          const ids = b.ids;
+          if (!Array.isArray(ids) || !ids.length || ids.length > MOST_EDITS || ids.some((id) => typeof id !== 'string' || !id || id.length > 200)) return fail(400, 'Those are not things on the device.');
+          const { device, c } = await connected(s, str(b.device));
+          if (!c.library?.trash) return fail(403, offWords(device.label));
+          return { body: (await c.library.trash(ids as string[])) as unknown as Json };
         }),
 
         // One document of its library, read now, to show: as the workspace's own files are given (its type, nothing in
@@ -333,7 +369,7 @@ export const devicesFeature = defineFeature({
           const edits = editsOf(b.edits);
           if (!edits) return fail(400, 'Those are not edits of a page.');
           const { device, c } = await connected(s, str(b.device));
-          if (!c.pages?.edit) return fail(403, `Editing your ${device.label}’s pages from Kuraa is off. Switch it on in Settings › Components › Devices.`);
+          if (!c.pages?.edit) return fail(403, offWords(device.label));
           return { body: (await c.pages.edit(str(b.id), edits)) as unknown as Json };
         }),
       ],

@@ -184,7 +184,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
 
     // Changed here: sent, as edits of the notebook's characters as they were when last in step.
     if (kept?.doc !== undefined && kept.base && docBody !== null && !sameBody(docBody, kept.doc)) {
-      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Edit its pages from Kuraa for your ${d.device.label}, in Settings › Components › Devices.`], name: capture.name });
+      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › Devices.`], name: capture.name });
       const read = readBody(docBody, files);
       if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `It holds ${x}, which a notebook cannot: take it out, and the rest is sent.`), name: capture.name });
       const inDoc = kept.base.filter((b) => b.inDoc);

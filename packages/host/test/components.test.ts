@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
-import { defineRunComponent, RUN_API_MINOR, type Engine, type EngineSession, type Environment } from '@kuraa/run-kit';
+import { defineRunComponent, RUN_API_MINOR, RUN_KINDS, type Engine, type EngineSession, type Environment } from '@kuraa/run-kit';
 import { standardRunComponents } from '@kuraa/run-components';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Runner } from '../src/runner.js';
@@ -152,7 +152,7 @@ describe('run components', () => {
     // a component that brings devices is asked.
     const device = { id: 'acme.pad', label: 'Pad' } as never;
     const oldDevices = { ...defineRunComponent({ name: 'pads', devices: [device] }), kinds: { devices: '0.9' } };
-    await expect(loadRunComponents([oldDevices])).rejects.toThrow('pads was written for version 0.9 of the run.devices API; this host speaks version 1.0.');
+    await expect(loadRunComponents([oldDevices])).rejects.toThrow(`pads was written for version 0.9 of the run.devices API; this host speaks version 1.${RUN_KINDS.devices.minor}.`);
     const unsaid = { ...defineRunComponent({ name: 'unsaid', devices: [device] }), kinds: {} };
     await expect(loadRunComponents([unsaid])).rejects.toThrow('unsaid brings devices but does not say which version of the run.devices API');
     const engineOnly = { ...defineRunComponent({ name: 'echoes', engines: [] }), kinds: { code: '1.0', devices: '0.9' } };

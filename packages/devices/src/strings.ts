@@ -27,6 +27,27 @@ export const S = {
   own: 'Kuraa’s folder',
   empty: 'Nothing here.',
   nothingFound: 'Nothing by that name.',
+  // Folders made and things moved to the trash on the device (0390).
+  newFolder: 'New folder',
+  newFolderTitle: (label: string) => `Make a folder at the top of your ${label}`,
+  newFolderIn: (name: string) => `Make a folder in ${name}`,
+  newFolderAsk: (where: string) => `Name of the new folder in ${where}:`,
+  newFolderOk: 'Make',
+  top: (label: string) => `your ${label}`,
+  trash: 'Move to trash',
+  trashTitle: (label: string) => `Move it to your ${label}’s trash, where you can take it out again`,
+  trashAsk: (label: string, what: string, inside: string) =>
+    `Move ${what}${inside} to your ${label}’s trash? Nothing is deleted for good: you can take it out of the trash again on your ${label}.`,
+  trashDocument: (name: string) => `“${name}”`,
+  trashFolder: (name: string) => `the folder “${name}”`,
+  trashInside: (docs: number, folders: number) => {
+    const parts = [docs ? `${docs} ${docs === 1 ? 'document' : 'documents'}` : '', folders ? `${folders} ${folders === 1 ? 'folder' : 'folders'}` : ''].filter(Boolean);
+    return parts.length ? ` and the ${parts.join(' and ')} in it` : '';
+  },
+  trashLinked: (n: number, folder: boolean) => (folder ? ` ${n} of them ${n === 1 ? 'is' : 'are'} linked here, and stop being kept in step.` : ' It is linked here, and stops being kept in step.'),
+  trashOwn: ' Kuraa makes its folder again when you next send something.',
+  trashOk: 'Move to trash',
+  changesOff: (label: string) => `To make folders and move things to the trash here, switch on Change it from Kuraa for your ${label} in Settings › Components › Devices.`,
   documentPage: 'A document on your device',
 
   reading: (label: string) => `Reading from your ${label}…`,
@@ -65,7 +86,7 @@ export const S = {
     undoTitle: 'Take back what you last drew or erased (⌘Z)',
     writing: (label: string) => `Writing to your ${label}…`,
     failed: (why: string) => `Not written: ${why} It is shown again as it is there.`,
-    off: (label: string) => `To draw here, switch on Edit its pages from Kuraa for your ${label} in Settings › Components › Devices.`,
+    off: (label: string) => `To draw here, switch on Change it from Kuraa for your ${label} in Settings › Components › Devices.`,
   },
   addedPages: (n: number, label: string) => `${n === 1 ? 'A page' : `${n} pages`} added on your ${label}, not shown here yet.`,
   notInWorkspace: (label: string) => `Read from your ${label}: not in the workspace.`,
@@ -97,8 +118,8 @@ export const S = {
   },
   // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
   settingsYou: 'Your devices',
-  writes: 'Edit its pages from Kuraa',
-  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
+  writes: 'Change it from Kuraa',
+  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders on it, and move things to its trash, from the Devices view: only what you change there is changed, and what you move to the trash is never deleted for good: take it out again on your ${label}. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
   removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
   pairFirst: (label: string) => `Pair your ${label} first, in Settings › Components › Devices.`,
   noDevices: 'This host has no devices.',

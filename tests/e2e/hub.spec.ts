@@ -378,3 +378,42 @@ test('a workspace in a folder a cloud service keeps is said to be, and moved out
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('a file moved to another workspace by Move to…: its folders offered once it is chosen, the file there and gone from here (0393)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-move-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS } });
+  try {
+    const one = await hub.hub.create('One');
+    const two = await hub.hub.create('Two');
+    const add = async (id: string, path: string, content: string) => {
+      const r = await fetch(`${hub.url}/w/${id}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content }) });
+      expect(r.status).toBe(201);
+    };
+    await add(one.id, 'Notes/leaving.md', '---\ntitle: Leaving\n---\n\nOff to the other one.\n');
+    await add(two.id, 'Inbox/kept.md', '---\ntitle: Kept\n---\n\nStays.\n');
+
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('One');
+    await page.getByTestId('file:Notes/leaving.md').click({ button: 'right' });
+    await page.getByTestId('context:move-to').click();
+    const dialog = page.getByTestId('move-to');
+    // This workspace's folders first, its own marked.
+    await expect(dialog.getByTestId('move-to:Notes')).toBeDisabled();
+    await expect(dialog.getByTestId('move-to:Inbox')).toHaveCount(0);
+    // The other's, once chosen: every one offered.
+    await dialog.getByTestId('move-to-workspace').selectOption({ label: 'Two' });
+    await expect(dialog.getByTestId('move-to:Inbox')).toBeEnabled();
+    await expect(dialog.getByTestId('move-to:Notes')).toHaveCount(0);
+    await dialog.getByTestId('move-to:Inbox').click();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toContainText('to Two');
+    await expect(page.getByTestId('file:Notes/leaving.md')).toHaveCount(0);
+    expect(readFileSync(join(two.path!, 'Inbox', 'leaving.md'), 'utf8')).toContain('Off to the other one.');
+    expect(existsSync(join(one.path!, 'Notes', 'leaving.md'))).toBe(false);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

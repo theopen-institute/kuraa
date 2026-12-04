@@ -377,6 +377,58 @@ describe('reMarkable, as a device (0181)', () => {
     expect(cloud.requests(written).filter((r) => r.method === 'PUT')).toEqual([]);
   });
 
+  it('makes a folder anywhere and moves folders and documents to the trash as the person asks (0390): never deleted for good, nothing else written', async () => {
+    const books = cloud.folder('Books');
+    const inBooks = cloud.pdf('A book', PDF, books);
+    const old = cloud.folder('Old', books);
+    const inOld = cloud.pdf('An old book', PDF, old);
+    const loose = cloud.pdf('Loose', PDF);
+    const kept = cloud.pdf('Kept', PDF);
+    const c = await open();
+    const before = cloud.requests().length;
+    const parentOf = (id: string) => cloud.cloud.metadata(id)?.parent ?? '';
+
+    // A folder at the top, and one in a folder of the person's own: as listed.
+    const top = await c.library!.makeFolder!('  Reading  ', '');
+    expect(top).toEqual({ id: top.id, name: 'Reading', parent: '', folder: true, modified: null });
+    const inside = await c.library!.makeFolder!('Later', books);
+    expect(parentOf(inside.id)).toBe(books);
+    const { entries } = await c.library!.list();
+    expect(entries.find((e) => e.id === inside.id)).toMatchObject({ name: 'Later', parent: books, folder: true });
+    // No name, or a folder gone: refused in words, nothing made.
+    await expect(c.library!.makeFolder!('   ', '')).rejects.toThrow(/needs a name/);
+    await expect(c.library!.makeFolder!('Nowhere', 'no-such-folder')).rejects.toThrow(/no longer in your reMarkable’s library/);
+
+    // A folder and a document in it asked for together, and a document at the top: the folder moved with what is in it,
+    // the document in it not on its own; one gone let be.
+    const r = await c.library!.trash!([old, inOld, loose, 'no-such-thing']);
+    expect(r).toEqual({ trashed: 2 });
+    expect(parentOf(old)).toBe('trash');
+    expect(parentOf(loose)).toBe('trash');
+    // What was in the folder is still in it, the folder in the trash: taken out of the trash on the tablet, all of it is back.
+    expect(parentOf(inOld)).toBe(old);
+    const listed = (await c.library!.list()).entries.map((e) => e.id);
+    for (const gone of [old, inOld, loose]) expect(listed).not.toContain(gone);
+    for (const still of [books, inBooks, kept, top.id, inside.id]) expect(listed).toContain(still);
+    // Nothing deleted for good: every item still in the cloud, with its files.
+    for (const id of [old, inOld, loose]) expect(cloud.cloud.item(id)).toBeTruthy();
+    expect(cloud.file(loose, `${loose}.pdf`)).toBeTruthy();
+    // Moved again: let be.
+    expect(await c.library!.trash!([loose])).toEqual({ trashed: 0 });
+    // No document's file written: only the folders made, and the metadata of what was moved.
+    const written = cloud.written(before);
+    for (const id of [inBooks, inOld, kept, books]) expect(written.has(id)).toBe(false);
+  });
+
+  it('moves to the trash again where the library changed while it was being written (0390)', async () => {
+    const loose = cloud.pdf('Loose', PDF);
+    const c = await open();
+    await c.library!.list();
+    cloud.cloud.stealRaces(1);
+    expect(await c.library!.trash!([loose])).toEqual({ trashed: 1 });
+    expect(cloud.cloud.metadata(loose)?.parent).toBe('trash');
+  });
+
   it('reads the marks and pages of a document whose .content is in the older layout (pages and redirectionPageMap, as a PDF rmapi-js 14 sent keeps it)', async () => {
     const c = await open();
     await c.send!.send(PDF, 'pdf', 'Ours', []);
@@ -601,6 +653,28 @@ describe('reMarkable, as a device (0181)', () => {
     // A character gone meanwhile is let be; a place gone is said, in words.
     await c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [], deletes: [idAt('Another')], styles: [] }]);
     await expect(c.pages!.edit!(nb, [{ kind: 'text', page: page.id, inserts: [{ after: '9:9999', text: 'x' }], deletes: [], styles: [] }])).rejects.toThrow(/cannot be placed/);
+  });
+
+  it('types on a page with no typed text yet (0392): the text block the tablet makes, where it puts it, read back as the library reads it', async () => {
+    const books = cloud.folder('Books');
+    const c = await open();
+    cloud.seed(fileURLToPath(new URL('./fixtures/field-note', import.meta.url)), books);
+    const note = (await c.library!.list()).entries.find((e) => e.name === 'A Field Note · 30 Nov, 13:43')!.id;
+    // Its first page has a file and no text block; its second, no file at all.
+    for (const n of [0, 1]) {
+      const page = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === n)!;
+      expect(page.text).toBeNull();
+      await c.pages!.edit!(note, [{
+        kind: 'text', page: page.id,
+        inserts: [{ after: null, text: 'Typed in Kuraa\nA second line\n' }], deletes: [],
+        styles: [{ paragraph: '0:0', style: 'heading' }, { paragraph: 'new:0:14', style: 'plain' }],
+      }]);
+      const t = (await c.pages!.read(note)).pages.find((x) => x.pdfPage === n)!.text!;
+      expect([t.x, t.y, t.width]).toEqual([-468, 234, 936]);
+      expect(t.paragraphs).toEqual([{ style: 'heading', text: 'Typed in Kuraa' }, { style: 'plain', text: 'A second line' }]);
+      expect(t.chars).toBe(Page.fromBlocks(pageFile(note, page.id)).text()!.text);
+      expect(t.ids!.every((id) => id.startsWith('2:'))).toBe(true);
+    }
   });
 
   it('eases off when the cloud asks (0287): a 429 said in words and logged once, and nothing asked of the cloud until the pause ends', async () => {

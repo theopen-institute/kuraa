@@ -55,7 +55,9 @@ export function deviceService(ctx: FeatureClientContext): DeviceService {
     take: (device, id, folder) => post<{ path: string; files: number }>('take', { device, id, folder }),
     link: (device, id, folder) => post<{ path: string; already?: boolean }>('link', { device, id, folder }),
     overview: async (fresh) => (await get<{ devices: DeviceOverview[] }>(`overview${fresh ? '?fresh=1' : ''}`)).devices,
-    library: (device) => get<{ entries: DeviceLibraryEntry[]; own: string | null }>(`library?device=${q(device)}`),
+    library: (device) => get<{ entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[] }>(`library?device=${q(device)}`),
+    makeFolder: (device, parent, name) => post<DeviceLibraryEntry>('library/folder', { device, parent, name }),
+    trash: (device, ids) => post<{ trashed: number }>('library/trash', { device, ids }),
     open: async (device, id, o) => {
       const res = await ctx.fetch(`document?device=${q(device)}&id=${q(id)}`, o?.signal ? { signal: o.signal } : {});
       const type = res.headers.get('content-type') ?? '';

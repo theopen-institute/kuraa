@@ -927,8 +927,8 @@ export const S = {
     allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
   },
   pairedDevices: {
-    writes: 'Edit its pages from Kuraa',
-    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs from the Devices view: only the pages you edit there are changed, wherever they are on it. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
+    writes: 'Change it from Kuraa',
+    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders on it, and move things to its trash, from the Devices view: only what you change there is changed, and what you move to the trash is never deleted for good: take it out again on your ${label}. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
     removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
     sendTo: (label: string) => `Send to ${label}`,
     sendToTitle: (label: string) => `Render the document as a PDF, and send it to your ${label}`,
@@ -1199,6 +1199,14 @@ export const S = {
     filter: 'Find a folder',
     none: 'No folder by that name.',
     folders: 'Folders',
+    /** Another of the host's workspaces to move it to (0393). */
+    workspace: 'Workspace',
+    thisWorkspace: (name: string) => `${name} (this one)`,
+    loading: 'Reading its folders…',
+    /** Said once it has gone to another workspace: where, and what it left behind. */
+    moved: (name: string, workspace: string) => `Moved ${quote(name)} to ${workspace}.`,
+    linksLeft: (paths: string[]) => ` ${listOf(paths)} ${paths.length === 1 ? 'links' : 'link'} to it here, and now ${paths.length === 1 ? 'leads' : 'lead'} nowhere.`,
+    othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here: they are theirs to move.`,
   },
 
   folderPicker: {

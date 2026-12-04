@@ -243,8 +243,19 @@ export interface DeviceService {
    * from this workspace with the marks on them, and the notebooks to bring in. `fresh`: listed again now.
    */
   overview(fresh?: boolean): Promise<DeviceOverview[]>;
-  /** Every folder and document on a device, to browse (0181, the Devices view). */
-  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null }>;
+  /**
+   * Every folder and document on a device, to browse (0181, the Devices view); `changes`, whether folders may be made
+   * there and things moved to its trash from here now (0390: the device can, and the person allows it); `linked`, its
+   * notebooks linked to documents of this workspace (0191). (Its PDFs linked to a library's are `PdfLinkService.list`'s.)
+   */
+  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[] }>;
+  /** A folder made on a device, named `name`, in the folder `parent` ('' at the top) (0390): it, as listed. Rejects, saying why. */
+  makeFolder(device: string, parent: string, name: string): Promise<DeviceLibraryEntry>;
+  /**
+   * Folders and documents on a device moved to its trash, a folder with all in it (0390): never deleted for good, taken
+   * out again on the device. How many were moved. Rejects, saying why (changing it from Kuraa is off).
+   */
+  trash(device: string, ids: string[]): Promise<{ trashed: number }>;
   /**
    * One document of a device's library, read now to show (never into the workspace): a PDF or an EPUB as it is
    * there, or a notebook's pages. Stopped by `signal`.

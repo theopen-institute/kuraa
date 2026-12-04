@@ -48,6 +48,7 @@ import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { isPairCode } from './words.js';
+import { moveAcross, type MovedAcross } from './move-across.js';
 import { body, checked, opaque } from './input.js';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
@@ -1800,6 +1801,11 @@ export class Hub {
       const status = JOIN_ID.test(joining[1]!) ? this.joinStatus(joining[1]!) : null;
       return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
     }
+    // A file or folder moved to another of the hub's workspaces (0393).
+    if (route === 'POST /hub/api/move') {
+      const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, folder: opaque }));
+      return send(res, 200, await this.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
+    }
     const moving = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/.exec(url.pathname);
     if (moving && req.method === 'POST') return send(res, 200, { workspace: await this.move(moving[1]!) });
     const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
@@ -1808,6 +1814,20 @@ export class Hub {
       return send(res, 200, { ok: true });
     }
     throw new HttpError(404, `No route: ${route}`);
+  }
+
+  /** A file or folder of one workspace moved into a folder ('' the top) of another of the hub's (0393). */
+  async moveAcross(fromId: string, path: string, toId: string, folder: string): Promise<MovedAcross> {
+    if (fromId === toId) throw new HttpError(400, 'That is the workspace it is in: move it within it');
+    const open = (id: string) => {
+      const h = this.hosts.get(id);
+      const e = this.entries.find((x) => x.id === id);
+      if (!h || !e) throw new HttpError(this.opening.has(id) ? 503 : 404, this.opening.has(id) ? 'That workspace is still opening' : `No workspace ${id}`);
+      return { host: h.host, name: e.name };
+    };
+    const a = open(fromId);
+    const b = open(toId);
+    return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
   }
 
   /** Pass a request to a workspace's host, as if it had come to it. */

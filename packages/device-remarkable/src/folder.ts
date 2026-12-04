@@ -9,7 +9,11 @@
 // document's pages edited from Kuraa (`edit`), given what writes pages
 // (`PageWriter`) only for that, which the core lets happen only while the person
 // allows it: edits added to the pages edited, nothing else of the document or the
-// library touched.
+// library touched. Another, since 0390: a folder made anywhere, and folders and
+// documents moved to the trash (`makeFolderIn`, `trash`), as the person asks in the
+// Devices view, given what changes the library (`LibraryWriter`) only for those, and
+// only while the person allows changing the device from Kuraa. Nothing is renamed,
+// moved elsewhere or deleted for good.
 //
 // Since 0277 the library (rmapi-js 15) keeps a time limit on every request, tries
 // again what may be tried again, and keeps at most so many requests in flight: the
@@ -18,7 +22,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { blocks as rmBlocks, GenerationConflictError, HashChangedError, type DocumentContent } from 'rmapi-js/lazy';
 import type { DeviceHighlight, DeviceInk, DrawnDocument, LibraryEntry, MarkedPage, OpenedDocument, PageEdit, PdfPage, SentItem } from '@kuraa/run-kit';
-import type { At, Cloud, Item, PageWriter } from './cloud.js';
+import type { At, Cloud, Item, LibraryWriter, PageWriter } from './cloud.js';
 import { authorsOf, blankScene, editedPage, KURAA_AUTHOR } from './edit.js';
 import { placeInk } from './place.js';
 import { DPI, hexOf, inkMarks, strokesOf } from './ink.js';
@@ -56,6 +60,9 @@ export function pagesOf(content: DocumentContent): ContentPage[] {
     return { id, ...(typeof to === 'number' && to >= 0 ? { redir: { value: to } } : {}) };
   });
 }
+
+/** The longest name a folder made in Kuraa may have (0390). */
+const MOST_NAME = 200;
 
 /** How many copies of a page, as it was before Kuraa wrote to it, are kept on this computer. */
 const KEPT_BEFORE = 5;
@@ -415,6 +422,57 @@ export class KuraaFolder {
         return { version: ref.hash, added: ids };
       } catch (e) {
         // The document or the library changed while it was being written: read again and write again, a few times.
+        if ((e instanceof HashChangedError || e instanceof GenerationConflictError) && attempt < this.limits.tries) continue;
+        throw e;
+      }
+    }
+  }
+
+  /** A folder made by the person in Kuraa (0390), named `name`, in `parent` ('' at the top) anywhere in the library: it, as listed. */
+  async makeFolderIn(name: string, parent: string, writer: LibraryWriter): Promise<LibraryEntry> {
+    const named = name.trim();
+    if (!named) throw new Error('A folder needs a name.');
+    if (named.length > MOST_NAME) throw new Error(`A folder’s name can be at most ${MOST_NAME} characters.`);
+    let at: At | null = null;
+    if (parent) {
+      const items = await this.list(true);
+      const p = items.find((x) => x.id === parent && x.folder);
+      if (!p || !alive(items)(p)) throw new Error('That folder is no longer in your reMarkable’s library.');
+      at = { id: p.id, hash: p.hash };
+    }
+    const made = await writer.makeFolder(named, at);
+    return { id: made.id, name: named, parent, folder: true, modified: null };
+  }
+
+  /**
+   * Folders and documents anywhere in the library moved to the trash as the person asks in Kuraa (0390), in one write: a
+   * folder with all that is in it (what is in a folder asked for is not moved on its own: it goes with its folder, as on
+   * the tablet). Never deleted for good: the tablet takes them out of its trash again. Those gone already, or in the trash
+   * already, let be; one changed meanwhile moved as it is now. How many were moved.
+   */
+  async trash(ids: string[], writer: LibraryWriter): Promise<{ trashed: number }> {
+    const asked = new Set(ids);
+    let trashed = 0;
+    for (let attempt = 1; ; attempt++) {
+      const items = await this.list(true);
+      const byId = new Map(items.map((e) => [e.id, e]));
+      const live = alive(items);
+      /** Whether a folder above it is asked for too: then it goes with that one. */
+      const within = (e: Item) => {
+        for (let at = byId.get(e.parent), n = 0; at && n < 64; at = byId.get(at.parent), n++) if (asked.has(at.id)) return true;
+        return false;
+      };
+      const moving = [...asked].map((id) => byId.get(id)).filter((e): e is Item => !!e && live(e) && !within(e));
+      if (!moving.length) return { trashed };
+      try {
+        const r = await writer.trash(moving.map((e) => ({ id: e.id, hash: e.hash })));
+        trashed += r.done.length;
+        // One changed on another device meanwhile was not moved: read again, and moved as it is now.
+        if (!r.changed.length) return { trashed };
+        if (attempt >= this.limits.tries) throw new Error('Something changed on your reMarkable while it was being moved to the trash. Try again.');
+        asked.clear();
+        for (const id of r.changed) asked.add(id);
+      } catch (e) {
         if ((e instanceof HashChangedError || e instanceof GenerationConflictError) && attempt < this.limits.tries) continue;
         throw e;
       }

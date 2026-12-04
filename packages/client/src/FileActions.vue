@@ -36,6 +36,16 @@ const props = defineProps<{
   orders?: Record<string, string[]>;
   /** One pane seen at a time (0343): a file is not offered beside, where it could not be seen. */
   narrow?: boolean;
+  /**
+   * The host's other workspaces, which Move to… offers too (0393), and this one's name: none where it has no others.
+   * Their files, to offer their folders; and a file or folder moved into a folder ('' the top) of one.
+   */
+  elsewhere?: {
+    workspace: string;
+    workspaces: { id: string; name: string }[];
+    files: (id: string) => Promise<{ path: string }[]>;
+    move: (from: string, to: string, folder: string) => Promise<{ path: string; left: string[]; stayed: string[] }>;
+  };
 }>();
 const emit = defineEmits<{
   /** Something changed: refresh, and open this file afterwards (null: none; omitted: as is). */
@@ -360,21 +370,43 @@ const canMove = (from: string, folder: string) => !!from && from !== folder && !
  * no empty one: a new folder holds a placeholder file), but Kuraa's own (`.kuraa/`), as the tree shows them.
  */
 const moving = shallowRef<{ from: string; name: string } | null>(null);
-const folders = computed(() => {
+function foldersOf(files: readonly { path: string }[]): string[] {
   const all = new Set<string>();
-  for (const f of props.files) {
+  for (const f of files) {
     for (let p = folderOf(f.path); p && !all.has(p); p = folderOf(p)) all.add(p);
   }
   return [...all].filter((p) => p !== '.kuraa' && !p.startsWith('.kuraa/'));
-});
+}
+const folders = computed(() => foldersOf(props.files));
+const foldersIn = async (id: string) => foldersOf(await props.elsewhere!.files(id));
 function moveTo(from: string) {
   const file = props.files.find((f) => f.path === from);
   moving.value = { from, name: file?.title || nameOf(from) };
 }
-function movedTo(folder: string) {
-  const from = moving.value!.from;
+function movedTo(folder: string, workspace?: string) {
+  const { from, name } = moving.value!;
   moving.value = null;
-  void move(from, folder);
+  if (workspace) void moveAcross(from, name, workspace, folder);
+  else void move(from, folder);
+}
+
+/**
+ * Move a file or folder into a folder of another of the host's workspaces (0393): said where it went, and what it left
+ * behind here (documents linking to it, others' files beside it). The open file, if it went, is open here no more.
+ */
+async function moveAcross(from: string, name: string, id: string, folder: string): Promise<void> {
+  const elsewhere = props.elsewhere;
+  if (!elsewhere) return;
+  const was = props.selected;
+  const went = was === from || !!was?.startsWith(`${from}/`);
+  try {
+    const r = await elsewhere.move(from, id, folder);
+    const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
+    emit('notice', S.moveTo.moved(name, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : ''));
+    changed(was, went ? null : undefined);
+  } catch (e) {
+    emit('error', e);
+  }
 }
 
 /** Move a file or folder into a folder ('' for the top): a rename, saved as everything is. */
@@ -516,5 +548,15 @@ defineExpose({ create, newFolder, rename, renameInPlace, remove, move, place, so
     @rename="renamed"
     @cancel="renaming = null"
   />
-  <MoveDialog v-if="moving" :from="moving.from" :name="moving.name" :folders="folders" @chosen="movedTo" @cancel="moving = null" />
+  <MoveDialog
+    v-if="moving"
+    :from="moving.from"
+    :name="moving.name"
+    :folders="folders"
+    :workspace="elsewhere?.workspace"
+    :workspaces="elsewhere?.workspaces"
+    :folders-in="elsewhere ? foldersIn : undefined"
+    @chosen="movedTo"
+    @cancel="moving = null"
+  />
 </template>

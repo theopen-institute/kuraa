@@ -52,8 +52,10 @@ const { value: styles } = useForApi<NamedStyle[]>('styles', () => props.api, (ap
 const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);
 async function choose(purpose: 'workspaces' | 'data') {
   const current = purpose === 'data' ? f.dataDir ?? view.value!.defaultDataDir : f.workspaces ?? view.value!.defaultWorkspaces;
-  if (props.shell.chooseFolder) {
-    const picked = await props.shell.chooseFolder(purpose);
+  // The system's dialog where the app has one for its host (0369), else the page's own picker.
+  const folder = props.shell.platform?.get('pick')?.folder;
+  if (folder) {
+    const picked = await folder(purpose);
     if (picked) chosen(purpose, picked);
   } else {
     picking.value = { purpose, title: purpose === 'data' ? S.preferences.whereData : S.preferences.whereNew, start: current };

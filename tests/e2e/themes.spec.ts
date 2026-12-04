@@ -10,6 +10,7 @@ import { standardRunComponents } from '../../packages/run-components/src/index.j
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { BUNDLED_FONTS } from '../../packages/feature-kit/src/theme.js';
 import { openSettings } from './settings.js';
+import { chooseFiles } from './choose.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const SEPIA = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-sepia', import.meta.url));
@@ -73,9 +74,9 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const file = (name: string, theme: object) => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(theme)) });
-    await theme.getByTestId('theme-file').setInputFiles(file('faint.json', { label: 'Faint', light: { warn: '#f3f1ed' } }));
+    await chooseFiles(theme.getByTestId('theme-add'), file('faint.json', { label: 'Faint', light: { warn: '#f3f1ed' } }));
     await expect(theme.getByTestId('theme-problem')).toContainText('That theme was not added: its light "warn" (#f3f1ed) is too close to');
-    await theme.getByTestId('theme-file').setInputFiles(file('plum.json', { label: 'Plum', light: { accent: '#7a1f5c' } }));
+    await chooseFiles(theme.getByTestId('theme-add'), file('plum.json', { label: 'Plum', light: { accent: '#7a1f5c' } }));
     await expect(theme.getByTestId('theme-problem')).toBeHidden();
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
@@ -374,10 +375,10 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await editor.getByTestId('theme-editor-name').fill('Blackletter');
 
     // Not a font, though named like one: refused, saying why.
-    await editor.getByTestId('theme-editor-font-file').setInputFiles({ name: 'Fake-Regular.woff2', mimeType: 'font/woff2', buffer: Buffer.from('<svg/>') });
+    await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), { name: 'Fake-Regular.woff2', mimeType: 'font/woff2', buffer: Buffer.from('<svg/>') });
     await expect(editor.getByTestId('theme-editor-font-problem')).toContainText('Fake-Regular.woff2 was not added: it is not a WOFF2, TTF or OTF font');
     // A font: first in a document's fonts, and the page drawn in it at once.
-    await editor.getByTestId('theme-editor-font-file').setInputFiles(join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
+    await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), join(FRAKTUR, 'fonts/KaTeX_Fraktur-Regular.woff2'));
     await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
     await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'KaTeX Fraktur', 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace");
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
@@ -409,12 +410,12 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     // Removed, its font with it; added again from the .zip.
     await theme.getByTestId('theme-remove').click();
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
-    await theme.getByTestId('theme-file').setInputFiles(zipPath);
+    await chooseFiles(theme.getByTestId('theme-add'), zipPath);
     await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Its JSON alone, without the font it names: refused, saying how to add it.
     const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
-    await theme.getByTestId('theme-file').setInputFiles({ name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    await chooseFiles(theme.getByTestId('theme-add'), { name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
     await expect(theme.getByTestId('theme-problem')).toContainText('it brings fonts: add it as a .zip with them beside its theme.json');
   } finally {
     await hub.close();
@@ -437,7 +438,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await theme.getByTestId('theme-new').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Gothic');
-    await editor.getByTestId('theme-editor-font-file').setInputFiles(TTF);
+    await chooseFiles(editor.getByTestId('theme-editor-add-font-serif'), TTF);
     await expect(editor.getByTestId('theme-editor-brought-serif')).toContainText('KaTeX Fraktur · 400');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBeGreaterThan(0);
     await editor.getByTestId('theme-editor-save').click();

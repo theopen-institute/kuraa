@@ -1,11 +1,12 @@
 // New files from the page (App.vue's): a new document at once, with no file until something is written in it (0097),
 // a blank one where nothing is open, the cursor in its text (0303); and files dropped on the file list or chosen by a
 // folder's Add files…, added as files of their own (0209, 0297).
-import { ref, useTemplateRef, watch, type Ref } from 'vue';
+import { ref, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
 import { APP_KEYS } from './keys.js';
+import { fileOf } from './webPlatform.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
@@ -199,19 +200,11 @@ export function useNewFiles(ctx: NewFilesContext) {
   }
 
   /** Files chosen in the system's dialog, from a folder's menu (Add files…): added to it as dropped ones are. */
-  const filesPicker = useTemplateRef<HTMLInputElement>('filesPicker');
-  let pickedFolder = '';
-  function pickFiles(folder: string) {
-    const input = filesPicker.value;
-    if (!input) return;
-    pickedFolder = folder;
-    input.value = '';
-    input.click();
-  }
-  function filesPicked() {
-    const files = [...(filesPicker.value?.files ?? [])];
-    if (files.length) void addFiles(pickedFolder, files);
+  /** Files added from the device (0297), chosen with the system's picker (0369). */
+  async function pickFiles(folder: string) {
+    const picked = (await ctx.shell.platform?.get('pick')?.files({ multiple: true })) ?? [];
+    if (picked.length) await addFiles(folder, await Promise.all(picked.map(fileOf)));
   }
 
-  return { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles, filesPicked };
+  return { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles };
 }

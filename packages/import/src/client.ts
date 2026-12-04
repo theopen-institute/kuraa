@@ -14,7 +14,7 @@ export const importClient = defineClientFeature({
   // Kinds other components bring (0194): recognised among what is dropped or chosen.
   provides: [SOURCES],
   // What was made on a device (0181, step 5: a notebook) brought in from the same dialog.
-  uses: [DEVICE_SERVICE],
+  uses: [DEVICE_SERVICE, 'platform.pick'],
   panels: [{
     id: 'import',
     label: S.label,

@@ -69,6 +69,22 @@ describe("the app's menu bar (0369, step 4)", () => {
   });
 });
 
+describe('choosing (0369, step 4)', () => {
+  it("takes the app's folder and the page's files together, and is none without files", async () => {
+    const files = async () => [];
+    const said: unknown[][] = [];
+    const p = makePlatform({ pick: 1 }, async (service, method, args) => (said.push([service, method, ...args]), args[0] === 'open' ? '/Users/a/Notes' : null), { pick: { files } });
+    const pick = p.get('pick')!;
+    expect(pick.files).toBe(files);
+    expect(await pick.folder!('open')).toBe('/Users/a/Notes');
+    expect(await pick.folder!('data')).toBeNull();
+    expect(said).toEqual([['pick', 'folder', 'open'], ['pick', 'folder', 'data']]);
+    // The page's alone where the app gives none; nothing where the app's folder would be all.
+    expect(makePlatform({}, undefined, { pick: { files } }).get('pick')!.folder).toBeUndefined();
+    expect(makePlatform({ pick: 1 }, async () => null).get('pick')).toBeNull();
+  });
+});
+
 describe('saving, sharing and opening elsewhere (0369, step 3)', () => {
   it('carries bytes as base64, as any encoder would', () => {
     for (let n = 0; n < 40; n++) {

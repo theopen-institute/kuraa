@@ -1,6 +1,6 @@
 # 0353 · What the platform offers, through one interface
 
-**Status: proposed, waiting on the owner. Nothing built.**
+**Status: decided by the owner (2026-12-04, *Decided*, below); step 1 being built.**
 
 The owner (2026-12-04), the first of six threads on mobile: *"Design one interface through which Kuraa's features
 ask for what the platform offers. … Features would ask what is available rather than which device they are on. Each
@@ -79,7 +79,7 @@ What the table shows:
 - **B. In the host only.** The app hands its services to its host (the desktop's stdin pipe, Bare's channel on iOS);
   features reach them through the host. Wrong for most: a server's host would buzz nobody's phone, and a page in a
   browser has no app behind its host.
-- **C. One catalog, reached in two places (recommended).** The page side as A, first. Later, a host side for the few
+- **C. One catalog, reached in two places (recommended; decided: the page side first).** The page side as A, first. Later, a host side for the few
   services that must work without a page (system search, Shortcuts, power and network for the host's own pacing,
   perhaps a key store), given by the app to **its own host only** (the desktop's hub, the phone's host), never by a
   server. The same names and types on both sides, so a service is one thing whichever side uses it.
@@ -111,16 +111,17 @@ interface PlatformServices {
   open: OpenService;          // a link in the browser; a workspace file in another app
   pick: PickService;          // files, and folders where the app can
   haptics: HapticsService;    // impact('light' | 'medium' | 'heavy'), selection(), notice('success' | 'warning' | 'error')
-  menus: MenuService;         // the app's menus: commands (0091) placed in them by id
+  menuBar: MenuBarService;    // the app's menu bar: commands (0091) placed in it by id (Decided, 4)
+  popupMenus: PopupMenuService; // a menu of the page's drawn by the system
   spelling: Spelling;         // as editor-kit has it
   speech: SystemSpeech;       // as 0254 has it
   // later: device (power, network: the sixth thread), search, intents, notifications
 }
 ```
 
-**A feature that is nothing without a service says so**: `needs: ['platform.menus']` in its definition and its
+**A feature that is nothing without a service says so**: `needs: ['platform.menuBar']` in its definition and its
 manifest. On a device that lacks one, it is not started, and Settings › Components says why in its row ("needs the
-system's menus, which this app does not offer"). It is judged by the page, on each device, so a component on for a
+system's menu bar, which this app does not offer"). It is judged by the page, on each device, so a component on for a
 workspace runs on every device that can and on none that cannot, never by the kind of device. That is the owner's
 "offered only where the app reports the service they need".
 
@@ -137,7 +138,8 @@ partly there says what it can (`share.can({ files: true })`).
 | `open` | the default browser; a file in its app (the hub's, as now) | links in Safari; a file in another app (the system's Open In) | a new tab; a file downloaded | never none for links |
 | `pick` | the system's dialogs, folders too | the system's document picker, folders too | `<input type=file>`; folders none (the client's FolderPicker) | never none for files |
 | `haptics` | none on most computers (a Mac's trackpad, perhaps) | the system's feedback generators | `navigator.vibrate` where there (Chromium on Android) | most: features do without |
-| `menus` | the app's menu bar | an iPad's menu bar and ⌘ overlay (UIMenuBuilder) | none | the page's own menus, as now |
+| `menuBar` | the app's menu bar | an iPad's menu bar and ⌘ overlay (UIMenuBuilder) | none | the page's own menus, as now |
+| `popupMenus` | the system's menus (Tauri's `Menu.popup`) | iOS's menus (UIMenu) | none | the page draws its own, as now |
 | `spelling` | NSSpellChecker on a Mac; later Windows' and Enchant | later UITextChecker | none | the webview's own checking only |
 | `speech` | a Mac's voices | later AVSpeechSynthesizer's | none | the host's voices (0254) |
 
@@ -153,13 +155,13 @@ partly there says what it can (`share.can({ files: true })`).
   apps implement it, though it is written down for an app someone else might build (Linux packages, say).
 - **Who may ask.** The Tauri app answers a joined host's page (not its code) only for leaving and the spell checker
   and voices (0127). That becomes a list kept with each service: `share`, `haptics`, `spelling`, `speech` for any
-  page; `menus`, `pick`, the host side's services for the app's own hub's pages only.
+  page; `menuBar`, `popupMenus`, `pick`, the host side's services for the app's own hub's pages only.
 
 ### How each app implements it
 
 - **Desktop**: Tauri's own plugins where there is one (`dialog` and `opener`, already used; `clipboard-manager`,
   `notification` when wanted); else a little Rust over the system's own API (the share menu, as the spell checker and
-  voices are now). The fixed menu of `menu.rs` becomes the `menus` service.
+  voices are now). The fixed menu of `menu.rs` keeps the app's own items; Kuraa's come through `menuBar`.
 - **iOS**: first a bridge, which it lacks: `window.kuraa` put in the page by a user script, answered by a
   `WKScriptMessageHandlerWithReply` (the same shape as Tauri's `invoke`); then the system's own frameworks, each a few
   lines (UIActivityViewController, UIImpactFeedbackGenerator, UIDocumentPickerViewController,
@@ -184,9 +186,10 @@ editor changed with them); the bridge's members by service, one list, not two.
 Share where there is one; a file opens in another app on the phone too, and `opensFiles` is the app's report, not
 "not Bare". This is what people notice first on a phone.
 
-**Step 4, `menus`, `pick`, `haptics`.** The app's menu built from commands (0091) replaces the four `on…` hooks;
-`pick` takes `chooseFolder` in. Native menus in place of Kuraa's own, and haptics, are then components that use these
-(the iOS component the owner has in mind, offered wherever the app reports them, a Mac's too).
+**Step 4, `menuBar`, `popupMenus`, `pick`, `haptics`.** The System menu bar component (on by default) puts commands
+(0091) in the app's menu bar, replacing the four `on…` hooks; `pick` takes `chooseFolder` in. System pop-up menus and
+haptics are then components that use these (the iOS component the owner has in mind, offered wherever the app reports
+them, a Mac's too). *Decided*, 4.
 
 **Step 5, the device's power and network state**, as the sixth thread decides it means, on both sides.
 
@@ -195,13 +198,36 @@ workspace), Shortcuts (App Intents, which Apple reads from the app as it is buil
 document, a new document, add text to one, run a command by its id, with the commands features give as its choices),
 notifications, the Files app (a File Provider), a key store for credentials.
 
-## Questions for the owner
+## Decided
 
-1. **Where it lives**: one catalog reached from the page now and from the device's own host later (C), or the page
-   only (A)?
-2. **`needs`**: a component that needs a service this device lacks is not started here and says why, even where it is
-   on for the workspace. Is that right?
-3. **What comes first**: steps 1–3 (the catalog, the iOS bridge, save, share and open) before menus and haptics?
-4. **The app's menu**: the core's own items (Settings, New Document…) go through `menus` as now; does putting
-   features' commands in the menu bar (and an iPad's) belong to the core, or to an optional component, as the
-   starting view has it?
+The owner (2026-12-04), to the four questions this record asked:
+
+1. **Where it lives**: *"Page now, but set up in a way to make adding host-access later easy."* Option C, the page
+   side built alone. What makes the host side easy later, kept from the start:
+   - **The services' types are free of the page.** `@kuraa/feature-kit/platform` names no DOM type (bytes, not a
+     `Blob`; a path or an address, not an element), so a host half can import the same types.
+   - **The catalog does not know its transport.** It is made from the app's report (`{ service: version }`) and one
+     call (`service, method, arguments → answer`): in the page the bridge (`window.kuraa`), on the host later the
+     app's pipe (the desktop) or Bare's channel (iOS), which both exist.
+   - **Each service says which sides it may be given on** (`page`, `host`), and who may ask on the page (below).
+   - **The names are the same on both halves**: `uses` and `needs` take `platform.<name>` in `ClientFeature` and,
+     when the host side comes, in `HostFeature`, whose `uses` already takes names.
+2. **`needs`**: *"Yes, that's fine. If it can't be run, the device shouldn't fake it."* A component that needs a
+   service this device lacks is not started here, and its row says why. The same holds for the services themselves:
+   the page's web tier gives a service only where a standard really does it (`navigator.share`, `navigator.vibrate`
+   where the browser has them); a stand-in (copying a link where nothing shares) is a feature's own choice, made in
+   the open, never a service that says it shared.
+3. **The order**: *"Yes, follow that order."* Steps 1 to 5 as above, the host side after.
+4. **The menu bar**: the owner asked whether the menu bar is not platform-specific, which it is: a thing only some
+   devices have (a computer, an iPad; not an iPhone, not a browser). So the core draws none of it, and what uses it is
+   components, as the starting view had it: *"yes, on by default"*. The service splits in two:
+   - **`menuBar`**: the app's menu bar. **System menu bar**, a first-party component that `needs` it, **on by
+     default**, puts commands (0091) there, the core's too (Settings, New Document, Open Folder, Help), which replaces
+     the four `on…` hooks. Switched off, the page's own menus and keys still do everything.
+   - **`popupMenus`**: the page's menus (⋯, a file's, a long press's) drawn by the system. **System pop-up menus**, a
+     first-party component that `needs` it, **off by default**.
+   - **The app's own items stay the app's** (About, Check for Updates, Quit, Edit's standard items the webview needs
+     for ⌘C and ⌘V, Window, Reload): they are the app's, as updates and leaving are, not Kuraa's commands.
+
+   The core then has no interface of its own tied to any platform: it offers the catalog and the commands; components
+   decide what to do with them.

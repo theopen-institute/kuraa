@@ -1,7 +1,9 @@
 // Programs the host starts, through one module (0221's step 4, 0321): git (where a git program is chosen, 0288), the
 // system's opener of files (0301), macOS's xattr (cloud.ts). Nothing else of the host's starts one.
 //
-// Not every device starts programs: under Bare, a phone's host (iOS lets an app start no other), none does. There each
+// Not every device starts programs: a phone's host (iOS lets an app start no other), none does. Under Bare on a computer
+// they do, through Node's names filled from Bare's (host-bare's src/child-process.ts, 0366); under Bare elsewhere (iOS,
+// Android, or a platform it does not say), none. There each
 // is refused at once as *not on this device*, coded as Node codes a program that is not there (ENOENT), so that whoever
 // asks does as it does where one is missing: git's version is "unknown" and libgit2 does the work alone, xattr's answer
 // is none. Where a whole thing is a program's, it is asked first whether one starts here (`programsHere`): a hub opens
@@ -11,9 +13,13 @@ import { execFile, execFileSync, spawn, type ChildProcessWithoutNullStreams } fr
 /** A program started: its input, output and errors piped. */
 export type Program = ChildProcessWithoutNullStreams;
 
-/** Whether programs start on this device: everywhere but under Bare (a phone's host). */
+/** The computers under Bare where programs start (0366): not a phone. */
+const COMPUTERS = new Set(['darwin', 'linux', 'win32']);
+
+/** Whether programs start on this device: under Node always; under Bare on a computer, not on a phone (0366). */
 export function programsHere(): boolean {
-  return !('Bare' in globalThis);
+  const bare = (globalThis as { Bare?: { platform?: string } }).Bare;
+  return !bare || COMPUTERS.has(bare.platform ?? '');
 }
 
 /** Why `file` was not started: no program starts on this device. ENOENT, as for a program that is not there. */

@@ -43,5 +43,16 @@ describe('programs the host starts (0321)', () => {
     expect(() => runProgramSync(node, ['--version'])).toThrow(/not on this device/);
     expect(() => startProgram(node, [])).toThrow(/not on this device/);
     expect(notOnThisDevice('git')).toMatchObject({ code: 'ENOENT', syscall: 'spawn git', path: 'git' });
+    for (const platform of ['ios', 'android']) {
+      Object.assign(globalThis, { Bare: { platform } });
+      expect(programsHere()).toBe(false);
+    }
+  });
+
+  it('starts them under Bare on a computer (0366)', () => {
+    for (const platform of ['darwin', 'linux', 'win32']) {
+      Object.assign(globalThis, { Bare: { platform } });
+      expect(programsHere()).toBe(true);
+    }
   });
 });

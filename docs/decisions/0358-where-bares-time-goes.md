@@ -281,7 +281,9 @@ WebAssembly in a process of its own because espeak is GPL-3.0). Under Bare `chil
 offered to components (run-kit), with a Bare implementation over bare-subprocess that starts programs where
 `programsHere()` (a computer, not a phone). Podman's three calls moved onto it: small, but tried only where Podman runs
 (its tests have not run on this Mac since Podman went down). espeak's runner made a small bundle Bare runs
-(`bare kuraa-espeak.bundle`), keeping it a process of its own: small. **Medium** together.
+(`bare kuraa-espeak.bundle`), keeping it a process of its own: small. **Medium** together. (Built otherwise for
+Podman and the host's own, [0366](0366-programs-under-bare-on-a-computer.md): Node's `child_process` filled from
+bare-subprocess, so components are unchanged; espeak's runner left with gap 4.)
 
 **4. ONNX Runtime** (Kokoro's voices, a Node-API addon): **tried here, and it runs.** onnxruntime-node 1.31.1's
 binding, loaded under Bare 1.39 by `require.addon`, its JavaScript bundled, ran the probe's model
@@ -352,7 +354,7 @@ The owner, 2026-12-04, on this record:
   start.
 - **The desktop: decided once the pieces are built** that it would need and phones need anyway: components from
   elsewhere through one loading function (gap 1, §4's A, shaped for B: built, 0364), Brotli without Node (gap 2: built, 0365), the programs
-  module offered to components (gap 3), the Bare tests on Linux and Windows in CI (Linux's were already there, in the
+  module offered to components (gap 3: built otherwise, 0366), the Bare tests on Linux and Windows in CI (Linux's were already there, in the
   libgit2 job's whole suite; Windows' added, warning until they first pass). Then the move is the entry, the build
   and signing (gap 5), about a week.
 - **Improving Bare for phones first**, beginning with the two fixes for both runtimes (§5).

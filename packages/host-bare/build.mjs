@@ -39,17 +39,23 @@ const FILLED = {
   zlib: { crc32: 'f.crc32', createBrotliDecompress: FOR_IOS ? "f.notUnderBare('zlib.createBrotliDecompress')" : '__brotli(__brotliWasm)' },
   // (A random integer and HKDF, the host makes itself: its one crypto interface, 0321.)
   crypto: { createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
-  // (Starting a program: the host's own module says none starts under Bare, 0321.)
   module: { register: "f.notUnderBare('module.register')" },
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
 };
+// Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
+// (c: src/child-process.ts): starting programs on a computer (0366), and promisify keeping execFile's promised form.
+const REPLACED = {
+  child_process: { spawn: 'c.spawnLikeNode(m.spawn)', execFile: 'c.execFileLikeNode(spawn)', execFileSync: 'c.execFileSyncLikeNode(m.spawnSync)' },
+  util: { promisify: 'c.promisifyLikeNode(m.promisify)' },
+};
+const CHILD_PROCESS = join(HERE, 'src/child-process.ts');
 // Node's modules a dependency may ask for by its own require (createRequire, below), where Bare's map has them.
 const BUILTINS = ['assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'fs/promises', 'http', 'https', 'module', 'net', 'os', 'path', 'process', 'querystring', 'stream', 'stream/promises', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'worker_threads', 'zlib']
   .filter((n) => n in JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8')));
 const fills = {
   name: 'bare-fills',
   setup(b) {
-    const names = Object.keys(FILLED).join('|');
+    const names = [...new Set([...Object.keys(FILLED), ...Object.keys(REPLACED)])].join('|');
     // Node's module as Bare has it, filled where Bare's lacks: for everything but the fills, and the filled module itself.
     b.onResolve({ filter: new RegExp(`^(node:)?(${names}|fs/promises)$`) }, (args) =>
       args.namespace === 'bare-fills' || args.importer === FILLS ? { path: args.path, external: true } : { path: args.path.replace(/^node:/, ''), namespace: 'bare-fills' });
@@ -71,6 +77,8 @@ const fills = {
         lines.push("import __brotliWasm from 'kuraa:brotli-wasm';");
       }
       for (const [name, fill] of Object.entries(FILLED[args.path] ?? {})) lines.push(`export const ${name} = m.${name} ?? ${fill};`);
+      if (REPLACED[args.path]) lines.push(`import * as c from ${JSON.stringify(CHILD_PROCESS)};`);
+      for (const [name, made] of Object.entries(REPLACED[args.path] ?? {})) lines.push(`export const ${name} = ${made};`);
       return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
     });
   },
@@ -219,6 +227,8 @@ const start = [
 ];
 await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
+// What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.
+if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/programs-probe.ts'), start);
 // libgit2's thread (repositoryThreaded.ts, 0266): Node's globals, then the worker.
 await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
   "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
@@ -233,7 +243,7 @@ if (measured.length) {
   await bundle('start', join(HERE, 'src/start-main.ts'), start);
   await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
 }
-if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', ...measured]) pack(name, OUT);
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', ...measured]) pack(name, OUT);
 else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry

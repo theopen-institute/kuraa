@@ -157,6 +157,18 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(await all.json()).toEqual([]);
   });
 
+  it('starts programs on a computer as Node does: run, waited for, talked to, missing, and ended with their group (0366)', () => {
+    // The same probe under each runtime: what Node's child_process does, Bare's filled one does.
+    const probe = (cmd: string, args: string[]) => {
+      const out = execFileSync(cmd, args, { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_NODE: process.execPath } });
+      return JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, unknown>;
+    };
+    const underNode = probe(process.execPath, [join(HERE, '../src/programs-probe.ts')]);
+    const underBare = probe(BARE, [join(HERE, '../dist/programs-probe.bundle'), `KURAA_PROBE_NODE=${process.execPath}`]);
+    expect(underNode).toMatchObject({ ran: { stdout: 'out', stderr: 'err' }, failed: { code: 3 }, missing: { code: 'ENOENT' }, timedOut: { killed: true }, sync: 'said', alive: 'there' });
+    expect(underBare).toEqual(underNode);
+  });
+
   it('takes live editing over its WebSocket, writes the file and commits it', async () => {
     const h = await startBare({});
     await make(h, 'notes.md', '# Notes\n\nWritten under Bare.\n');

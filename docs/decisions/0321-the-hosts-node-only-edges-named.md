@@ -48,7 +48,9 @@ gives:
 - **`startProgram`:** one started to keep running and be talked to (git's object reader, `upload-pack`,
   `http-backend`).
 - **`programsHere`:** whether programs start on this device at all: everywhere but under Bare. iOS lets an app start no
-  other program, and Android's host is to run as the phone's does (0221).
+  other program, and Android's host is to run as the phone's does (0221). (Since
+  [0366](0366-programs-under-bare-on-a-computer.md), everywhere but a phone: under Bare on a computer they start, through
+  Node's names filled from Bare's.)
 
 **Where none starts, each is refused at once, as *not on this device*,** coded as Node codes a program that is not
 there (ENOENT), so that what asks does what it already does where one is missing: git's version is *unknown* and

@@ -76,7 +76,7 @@ export interface PaneGroupApp {
   readonly drops: PaneDrops;
   /** One pane seen at a time (0343: too narrow for two side by side). */
   readonly narrow: boolean;
-  fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'messages' | 'closePanel'>;
+  fh: Pick<FeatureHost, 'editorCommands' | 'menuItems' | 'messages' | 'closePanel' | 'known'>;
   paneStyle: (group: string) => Record<string, string | undefined>;
   activateGroup: (group: string) => void;
   shownTabs: (group: string) => ShownTab[];
@@ -257,6 +257,7 @@ defineProps<{
             :format-editor="app.editorFor(v.type.id)"
             :read-only="app.readOnlyIn(v.id)"
             :features="app.features"
+            :features-known="app.fh.known.value"
             :feature-commands="app.fh.editorCommands.value"
             :feature-items="app.fh.menuItems"
             :spelling="app.shell.spelling"

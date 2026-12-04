@@ -1099,7 +1099,8 @@ describe('equal members, and forks', () => {
     // Ada, the owner, removes Cy's computer: its key dropped here, and every device turns it away.
     const cyKey = (await c.host.peers!.status()).device.key;
     await a.host.peers!.removeDevice(cyKey);
-    await until(() => !git(dirB, 'remote').split('\n').some((r) => git(dirB, 'remote', 'get-url', r) === `kuraa://${cyKey}`), 20_000, 'Bo’s device forgets Cy’s');
+    // Remotes and their addresses in one read: listed, then asked one by one, Cy's could go in between (CI, 0.23.0).
+    await until(() => !git(dirB, 'remote', '-v').includes(`kuraa://${cyKey}`), 20_000, 'Bo’s device forgets Cy’s');
     await until(async () => (await c.host.peers!.status()).removed, 20_000, 'Cy’s device knows it is out');
     await until(async () => !(await c.host.peers!.status()).devices.some((d) => d.online), 20_000, 'Cy’s device is turned away');
     // Cy is still in the workspace: only that computer is out. The others were not removed; it keeps its copy.

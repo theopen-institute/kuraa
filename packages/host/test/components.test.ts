@@ -308,11 +308,13 @@ describe('sessions', () => {
     });
     const by = { name: 'Ada', email: '', color: '#000' };
     const run = (code: string, index = 0) => runner.run('doc.Rmd', { engine, code, header: 'slow', chunk: { label: null, index, codeHash: code }, by });
+    // Waited for, not timed: a runner shared with others is slower than a laptop (0.23.0's release commit).
     const finished = async (record: RunRecord) => {
-      for (let i = 0; i < 100 && (record.state === 'queued' || record.state === 'running'); i++) await new Promise((r) => setTimeout(r, 10));
+      await vi.waitFor(() => expect(['queued', 'running']).not.toContain(record.state), { timeout: 5000 });
       return record;
     };
-    return { runner, run, finished, opened, restored, messages, root };
+    const opening = () => vi.waitFor(() => expect(opened).toHaveLength(1), { timeout: 5000 });
+    return { runner, run, finished, opening, opened, restored, messages, root };
   }
 
   it('an interrupt while the session starts cancels the run, and a restart then opens nothing', async () => {
@@ -327,8 +329,7 @@ describe('sessions', () => {
     expect(t.opened).toHaveLength(0); // the restarted session never opened
 
     const second = t.run('b');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(t.opened).toHaveLength(1);
+    await t.opening();
     t.opened[0]!.start();
     expect(await t.finished(second)).toMatchObject({ state: 'done', outputs: [{ type: 'text', text: 'b' }] });
     await t.runner.close();
@@ -340,13 +341,14 @@ describe('sessions', () => {
     const t = setup(50);
     t.restored();
     const record = t.run('a');
-    await new Promise((r) => setTimeout(r, 20));
+    await t.opening();
     t.opened[0]!.start();
     await t.finished(record);
-    await new Promise((r) => setTimeout(r, 150));
-    expect(t.opened[0]!.stopped).toBe(true);
-    const last = t.messages.filter((m) => m.type === 'run-session').pop() as { session: RunSessionInfo };
-    expect(last.session).toMatchObject({ state: 'stopped', id: null, steps: [] });
+    await vi.waitFor(() => {
+      expect(t.opened[0]!.stopped).toBe(true);
+      const last = t.messages.filter((m) => m.type === 'run-session').pop() as { session: RunSessionInfo };
+      expect(last.session).toMatchObject({ state: 'stopped', id: null, steps: [] });
+    }, { timeout: 5000 });
     expect(t.runner.session('doc.Rmd').state).toBe('none');
     await t.runner.close();
     rmSync(t.root, { recursive: true, force: true });

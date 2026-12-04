@@ -2,7 +2,7 @@
 
 **Status: built** (where they are offered revised by [0192](0192-one-page-tabs-and-beside.md): none in the ⋯ menu; New document inside and Merge with next on a document's menu in the tree, Split at cursor at its keys, Join at the Text view's seams; a folder's own text, everywhere through the core; New document inside, a document
 dropped onto another, Add text to this folder; Split at cursor; Merge with next document). A
-component, `@kuraa/subdocuments` (on by default), and the core's answer to which file is a folder's
+component, `@kuraa/subdocuments` (on by default; off by default since [0371](0371-documents-in-documents-off-by-default.md)), and the core's answer to which file is a folder's
 text, given to every view.
 
 The owner, of the gap analysis against dedicated writing apps, which put this first among what Kuraa lacks:

@@ -124,10 +124,15 @@ test('Settings says which components build on which (0146)', async ({ page }) =>
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await openComponents(page);
   // Mark lengths contributes to a point of the marks example's own: each says so, behind its (?), whether or not either is on.
-  await page.getByTestId('component:feature:mark-lengths').getByTestId('help-tip').hover();
-  await expect(page.getByTestId('feature-adds-to-mark-lengths')).toHaveText('Adds to Marks (example).');
-  await page.getByTestId('component:feature:marks').getByTestId('help-tip').hover();
-  await expect(page.getByTestId('feature-built-on-marks')).toHaveText('Mark lengths (example) adds to this.');
+  // Pointed at until it shows: these are far down the list, pointing scrolls them into view, and a scroll that comes
+  // after the pointer closes a (?)'s text (HelpTip.vue), as a person's own would.
+  const tip = (component: string, said: string, text: string) =>
+    expect(async () => {
+      await page.getByTestId(component).getByTestId('help-tip').hover();
+      await expect(page.getByTestId(said)).toHaveText(text, { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+  await tip('component:feature:mark-lengths', 'feature-adds-to-mark-lengths', 'Adds to Marks (example).');
+  await tip('component:feature:marks', 'feature-built-on-marks', 'Mark lengths (example) adds to this.');
   // It requires nothing, and nothing it brings is passed over.
   await expect(page.getByTestId('feature-needs-mark-lengths')).toHaveCount(0);
   await expect(page.getByTestId('feature-passed-over-mark-lengths')).toHaveCount(0);

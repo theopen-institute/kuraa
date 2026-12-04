@@ -2,8 +2,9 @@
 // changed from it but the app's version (apps/tauri/package.json's "version"). Exits 0 if so, 1 if not, or if its
 // parent is not here to compare with (a shallow checkout needs fetch-depth 2).
 //
-// Tauri and Browsers skip such a commit on a candidate branch: pnpm release puts it only on a commit that passed
-// them, and the version is all it adds. Check still runs on it, and starts the Release workflow.
+// Tauri, Browsers and iOS skip such a commit on a candidate branch: pnpm release puts it only on a commit that passed
+// them, and the version is all it adds. Check runs on it lint, typecheck and the one test that reads the version (0341),
+// and starts the Release workflow.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import process from 'node:process';

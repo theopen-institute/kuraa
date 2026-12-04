@@ -494,7 +494,7 @@ function leaveWorkspace() {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, removeWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, renameWorkspace } = useWorkspaceActions({
   hubApi,
   api,
   hub,
@@ -544,7 +544,8 @@ function setEditorsOff(ids: string[]) {
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   hub: () => hubApi.value,
-  owner: () => canChangeSettings.value,
+  // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
+  owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
@@ -1062,9 +1063,10 @@ const paneApp: PaneGroupApp = {
   restoreVersion: () => void restoreVersion(),
 };
 
-// What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
+// What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
+// one, and of the workspace (its name, its id: 0379).
 watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder], () => navEvents.layout.tell());
-watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
+watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>
@@ -1314,8 +1316,10 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView], ()
       :initial="settings"
       :shell="shell"
       :cancellable="isComplete(settings)"
+      :api="api"
+      :hub="hubApi"
       @cancel="editingSettings = false"
-      @save="(s, device) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); }"
+      @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />

@@ -162,7 +162,9 @@ panel's **Send to reMarkable with comments** sends the document with its comment
 the workspace's menu, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
-([decision 0181](docs/decisions/0181-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+([decision 0181](docs/decisions/0181-devices.md)). In a browser signed in to a server, you pair it in
+your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
+off: `--no-seat-devices`; [decision 0385](docs/decisions/0385-a-seat-keeps-its-persons-devices.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](docs/decisions/0108-images-in-git.md), [0109](docs/decisions/0109-a-documents-own-files.md)).
@@ -432,12 +434,26 @@ what is missing. A Markdown PDF whose header asks for LaTeX goes there too, wher
 You can keep your own copy of a workspace on a git server: GitHub, GitLab, any git host, or a
 folder. It is a component (`@kuraa/sync-git`, loaded with the others;
 [decision 0059](docs/decisions/0059-online-copy-is-a-component.md)). In **Settings › Components**,
-the personal backup's **Settings…**, in its Workspace column (for the open workspace; wherever the
-host listens only on this computer: the desktop app, `pnpm dev`, `pnpm host`), add the address of an
-empty repository, such as `git@github.com:you/notes-backup.git`; from the command line,
+the personal backup's **Settings…**, in its Workspace column (for the open workspace), add the
+address of an empty repository, such as `https://github.com/you/notes-backup.git`, then give the
+token it asks for: a personal access token from the site, kept by Kuraa for that site and, if you
+tick **On all your computers**, shared with your other computers. From the command line:
 `pnpm host backup add <address> --dir <workspace>` (or the name of a remote already there, such as
-`origin`). Each save is pushed to it, with your own git credentials (an SSH key, or a credential
-helper for https). Every few minutes it is fetched from and its work merged in, so your own
+`origin`). You can do this:
+
+- **On a computer of yours** (the desktop app, `pnpm dev`, `pnpm host`, wherever the host listens
+  only on that computer). An SSH address (`git@github.com:you/notes-backup.git`) works here too,
+  with your own SSH key, as does your own git sign-in for https.
+- **On a phone** ([decision 0383](docs/decisions/0383-a-phone-keeps-a-personal-backup.md)): an https
+  address with a token. A phone has no SSH key.
+- **In a browser signed in to a server**, from your seat there
+  ([decision 0382](docs/decisions/0382-a-seat-keeps-its-persons-backup.md)): an https address on the
+  internet with a token, which is kept on the server, in your seat's folder. None of the server's own
+  git sign-in or settings is used. The seat syncs while you use it; your other computers sync
+  when they run. A server's operator can turn this off (`--no-seat-backups`). The server itself
+  keeps no backup.
+
+Each save is pushed to it. Every few minutes it is fetched from and its work merged in, so your own
 computers that cannot reach each other directly still meet through it: add the same address on
 each. If one of them pushed first, this one fetches, merges and pushes again; it never force-pushes
 ([decision 0039](docs/decisions/0039-online-copy.md)).

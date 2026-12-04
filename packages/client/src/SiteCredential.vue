@@ -10,10 +10,12 @@ const props = defineProps<{ api: HostApi; /** The online copy's address (https).
 
 const view = shallowRef<CredentialView | null>(null);
 const canConnect = shallowRef(false);
+const onServer = shallowRef(false);
 
 async function load() {
   const r = await props.api.credentials(props.url).catch(() => null);
   canConnect.value = !!r?.canConnect;
+  onServer.value = !!r?.onServer;
   // Not here (the host keeps no person's credentials): nothing shown.
   view.value = r?.credentials.find((c) => c.kind === 'syncs' && c.component === props.component && !!r.forUrl?.includes(c.name)) ?? null;
 }
@@ -25,5 +27,5 @@ onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, load));
 </script>
 
 <template>
-  <CredentialRow v-if="view && canConnect" :api="api" :view="view" :can-connect="canConnect" />
+  <CredentialRow v-if="view && canConnect" :api="api" :view="view" :can-connect="canConnect" :on-server="onServer" />
 </template>

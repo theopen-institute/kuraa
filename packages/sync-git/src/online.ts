@@ -14,8 +14,9 @@
 // Kept in the repository's git config: `kuraa.online` names the remotes; one
 // added by address gets a remote of its own (`online-<owner>-<name>`), taken
 // away with it. Network calls run in one place (`network`), outside the host's
-// queue of git work, with the person's own git credentials (SSH keys, a
-// credential helper), never asking for any and never waiting forever; only the
+// queue of git work, with the token the person gave Kuraa for an https address's
+// site (0285) or, on a computer of theirs, their own git credentials (SSH keys,
+// a credential helper), never asking for any and never waiting forever; only the
 // merge runs in the queue (`bringIn`).
 import type { SyncContext, SyncGit, SyncSession, SyncTargetStatus } from '@kuraa/run-kit';
 
@@ -244,5 +245,5 @@ export class OnlineCopies implements SyncSession {
 /** Git's own answer, shortened, and where credentials come from. */
 function gitSays(r: { said: string }): string {
   const why = r.said.trim().split('\n').filter((l) => !l.startsWith('To ') && l !== 'Done').slice(-2).join(' ');
-  return `${why || 'It did not go through'}. Online copies use your own git credentials (an SSH key, or a credential helper for https).`;
+  return `${why || 'It did not go through'}. Over https, Kuraa signs in with the token you gave it for the site; on a computer of yours, your own git sign-in (an SSH key, a credential helper) too.`;
 }

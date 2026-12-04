@@ -317,6 +317,21 @@ export const S = {
     saveConnection: 'Save connection',
     save: 'Save settings',
     start: 'Start writing',
+    /** Welcome to Kuraa, for someone who uses it on another device already (0386). */
+    haveKuraa: 'I use Kuraa on another device',
+    haveKuraaAbout: 'Sign in here as you, with three words from it: your name and settings come with you.',
+    signInQuestion: 'Sign in from your other device',
+    signInAbout: 'On your other device, open Settings › You › Sign in from another device and choose Show as words. Type the three words here while it stays open, or paste the identity you copied there.',
+    signingIn: 'Signing in…',
+    signInNone: 'Nothing arrived that signs you in. Try again with new words from your other device.',
+    newHere: 'I am new to Kuraa',
+    signedInAs: (name: string) => `Signed in as ${name}`,
+    bringing: 'Bringing your settings from your other device…',
+    broughtAbout: 'Your name, email and colour are the ones from your other devices, and change there too when you change them here.',
+    /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
+    yoursLegend: 'Your workspaces',
+    yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
+    yoursOn: (on: string[]) => `on ${list(on)}`,
   },
 
   help: {
@@ -897,6 +912,8 @@ export const S = {
     add: 'Add',
     adding: 'Checking…',
     about: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others add their own.',
+    /** In a seat on a server (0382, 0385): kept there, where whoever runs the server can read it. */
+    aboutOnServer: 'Kept on this server, for you alone: never in a workspace, and never shown again. Whoever runs the server can read it, as they can your workspaces there. Others add their own.',
     notHere: 'Added on the computer running this host, while it is not open to the network.',
   },
 

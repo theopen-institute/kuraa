@@ -43,6 +43,27 @@ export interface YouSource {
   seal?: string;
 }
 
+const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 4096;
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * The store as a seat is given it (0384), from what a computer of yours sends with its approval, or null where it is
+ * not one: never the key what you share is sealed with (0206), nor the computer's address on its own loopback, which
+ * on the server would be another program's. The seat reaches the computer by its key, as any device of yours does.
+ */
+export function forSeat(v: unknown): YouSource | null {
+  if (!isRecord(v) || !isRecord(v.workspace) || !isRecord(v.from)) return null;
+  const w = v.workspace;
+  const f = v.from;
+  if (!isText(w.id) || !/^[0-9a-f]{16,128}$/.test(w.id) || !isText(w.secret) || !isText(w.branch) || !Array.isArray(w.records) || w.records.length > 10_000) return null;
+  if (!isText(f.key) || !/^[0-9a-f]{64}$/.test(f.key) || typeof f.name !== 'string' || f.name.length > 200) return null;
+  const orNull = (x: unknown) => (isText(x) ? x : null);
+  return {
+    workspace: { id: w.id, secret: w.secret, forkedFrom: orNull(w.forkedFrom), genesis: orNull(w.genesis), branch: w.branch, records: w.records },
+    from: { key: f.key, name: f.name },
+  };
+}
+
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
 /** The git config naming whose store this is: an identity replaced by another's leaves it for the new one's. */
@@ -61,6 +82,13 @@ export interface YouKeeperOptions {
   retryMs?: number;
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
+  /**
+   * Kept by a seat on a server (0384): never founded as the hub starts. Joined from a computer of its person's, where
+   * their approval brought the store (`source`); else, for someone who only uses a browser (`found`), founded when a
+   * page of theirs first asks, by their browser's key once they confirm with their passkey. Never handed on (no source
+   * for another), and never with the key what is shared among your computers is sealed with (0206).
+   */
+  seat?: { found: boolean; source: () => Promise<YouSource | null> };
 }
 
 const alive = (pid: number) => {
@@ -175,21 +203,72 @@ export class YouKeeper {
     return this.open();
   }
 
-  /** Open the store (founding it the first time), unless open, or another process here keeps it. */
+  /**
+   * Open the store (founding it the first time), unless open, or another process here keeps it. On a seat (0384): open
+   * only one made; one not made yet taken from a computer of its person's where their approval brought it.
+   */
   open(): Promise<void> {
+    if (this.o.seat && !this.made) {
+      return this.o.seat.source().then((src) => {
+        if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+      });
+    }
     const next = this.opening.then(() => this.openNow());
     this.opening = next.catch(() => undefined);
     return next;
   }
 
+  /**
+   * On a seat of someone who only uses a browser (0384), the store founded, as a page of theirs asks for it: its genesis
+   * signed by their browser's key, once they confirm with their passkey. Not confirmed: nothing kept, and not asked
+   * again while the seat runs (their page keeps their settings, as before). Whether it is open now.
+   */
+  found(): Promise<boolean> {
+    const seat = this.o.seat;
+    if (this.running) return Promise.resolve(true);
+    if (!seat?.found || this.declined || this.closed) return Promise.resolve(false);
+    const next = this.opening.then(async () => {
+      if (this.running) return true;
+      if (this.declined) return false;
+      try {
+        await this.openNow(undefined, true);
+      } catch (e) {
+        this.o.log(`your settings: not kept here: ${(e as Error).message}`);
+      }
+      const opened = this.host;
+      const pinned = !!opened && !!(await opened.host.peers?.node.identity.pin().catch(() => null));
+      if (pinned) return true;
+      // Not confirmed (cancelled, or not in time): no store without its policy left behind, to be founded again.
+      this.declined = true;
+      await this.shut();
+      await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
+      return false;
+    });
+    this.opening = next.then(() => undefined, () => undefined);
+    return next;
+  }
+
+  /** Founding was not confirmed in the browser (0384): not asked again while this keeper runs. */
+  private declined = false;
+
   private async person(): Promise<{ id: string } | null> {
-    const p = this.o.peers().person;
+    const peers = this.o.peers();
+    // A seat approved from its person's computer, or their browser (0170, 0174): theirs, by their identity's word.
+    if (peers.vouched) return { id: peers.vouched.id };
+    const p = peers.person;
     if (p === null) return null;
     return p ?? (await readPerson());
   }
 
-  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
+  /** Whether the store is here (made, or taken from another computer of yours). */
+  private get made(): boolean {
+    return existsSync(join(this.o.dir, '.git'));
+  }
+
+  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node'], found = false): Promise<void> {
     if (this.closed || this.running) return;
+    // A seat founds none but as a page of its person's asks (found), and opens one made or taken from their computer.
+    if (this.o.seat && !joined && !found && !this.made) return;
     const person = await this.person();
     if (!person) return;
     if (!(await this.lock())) return;
@@ -271,14 +350,15 @@ export class YouKeeper {
 
   /** The credentials sealed in your store, and those you allow to travel (0206); null where this host does not keep it. */
   async sealed(): Promise<ReturnType<typeof readSealed> | null> {
-    if (!this.running) return null;
+    // A seat opens nothing sealed (0384, 0206): none is given it, and the key here would be the server's.
+    if (!this.running || this.o.seat) return null;
     return readSealed(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
   /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once. */
   async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
     const r = this.running;
-    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (!r || this.o.seat) throw new HttpError(404, NOT_KEPT);
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -312,6 +392,8 @@ export class YouKeeper {
 
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */
   async source(): Promise<YouSource | null> {
+    // A seat hands it on to no one (0384): your computers have it, and a seat never has what is sealed.
+    if (this.o.seat) return null;
     const h = this.running?.host;
     const node = h?.peers?.node;
     const ws = node && (await node.identity.workspace());
@@ -367,7 +449,8 @@ export class YouKeeper {
       await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
       if (aside) await rename(aside, this.o.dir).catch(() => undefined);
       this.o.log(`your settings: could not take them from ${src.from.name}: ${(e as Error).message}`);
-      await this.openNow();
+      // A seat founds none of its own (0384): it tries again as it is opened again, and meanwhile keeps none.
+      if (!this.o.seat) await this.openNow();
       return;
     }
     await this.openNow(copied.node);

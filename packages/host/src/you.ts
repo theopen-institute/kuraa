@@ -19,13 +19,18 @@ export interface YouSettings {
   /** Features you hid, by id. */
   featuresHidden?: string[];
   /**
-   * Each feature's settings for you (0205, part 4: `ctx.you`), by its id: each feature's one setting, merged as any
-   * other (the later change winning), apart from every other feature's. Given as null in a change: taken away.
+   * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
+   * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
+   * feature's settings apart, each a key of them, lose neither change. Given as null in a change: taken away.
    */
   features?: Record<string, Record<string, unknown>>;
 }
 
-/** A feature's settings for you are kept as a setting of their own: `feature:<id>`. */
+/**
+ * A feature's settings for you are kept key by key, each a setting of its own: `feature:<id>:<key>`, its value, or null
+ * where it was taken away (0379). Before, they were kept whole, as `feature:<id>`: still read, each of its keys as
+ * set when it was, so a key changed since, on either side, is the later.
+ */
 const FEATURE_PREFIX = 'feature:';
 /** The most a feature's settings for you may take, as JSON. */
 const MOST_FEATURE_BYTES = 64 * 1024;
@@ -38,6 +43,50 @@ function isObjectValue(v: unknown): v is Record<string, unknown> {
 interface Kept {
   value: unknown;
   at: number;
+}
+
+/**
+ * Each feature's settings for you, assembled from what the file keeps of them: by feature, each key with its value
+ * (null: taken away) and when it was set, the later of its own entry and the whole kept before (0379).
+ */
+function featureKeys(e: Record<string, Kept>): Map<string, Map<string, Kept>> {
+  const whole = new Map<string, Kept>();
+  const keys = new Map<string, Map<string, Kept>>();
+  for (const [k, x] of Object.entries(e)) {
+    if (!k.startsWith(FEATURE_PREFIX)) continue;
+    const rest = k.slice(FEATURE_PREFIX.length);
+    const colon = rest.indexOf(':');
+    const id = colon < 0 ? rest : rest.slice(0, colon);
+    if (!FEATURE_ID.test(id)) continue;
+    if (colon < 0) whole.set(id, x);
+    else {
+      if (!keys.has(id)) keys.set(id, new Map());
+      keys.get(id)!.set(rest.slice(colon + 1), x);
+    }
+  }
+  const out = new Map<string, Map<string, Kept>>();
+  for (const id of new Set([...whole.keys(), ...keys.keys()])) {
+    const w = whole.get(id);
+    const before = w && isObjectValue(w.value) ? w.value : {};
+    const own = keys.get(id) ?? new Map<string, Kept>();
+    const merged = new Map<string, Kept>();
+    for (const key of new Set([...Object.keys(before), ...own.keys()])) {
+      const mine = own.get(key);
+      merged.set(key, mine && (!w || mine.at > w.at) ? mine : { value: before[key] ?? null, at: w?.at ?? 0 });
+    }
+    out.set(id, merged);
+  }
+  return out;
+}
+
+/**
+ * A feature's settings as the page has them: its keys that are set (not taken away); none where none are. Not held to
+ * the most a change may give: keys set apart on two computers may come to more, and none of them is lost for it.
+ */
+function featureObject(keys: Map<string, Kept>): Record<string, unknown> | undefined {
+  const o: Record<string, unknown> = {};
+  for (const [key, x] of keys) if (x.value !== null && x.value !== undefined) o[key] = x.value;
+  return Object.keys(o).length ? o : undefined;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -85,10 +134,9 @@ export function readYou(textOf: string): YouSettings {
     const v = e[k] ? CHECKS[k](e[k].value) : undefined;
     if (v !== undefined) (out as Record<string, unknown>)[k] = v;
   }
-  for (const [k, x] of Object.entries(e)) {
-    const id = k.startsWith(FEATURE_PREFIX) ? k.slice(FEATURE_PREFIX.length) : null;
-    const v = id && FEATURE_ID.test(id) ? featureSettings(x.value) : undefined;
-    if (id && v) (out.features ??= {})[id] = v;
+  for (const [id, keys] of featureKeys(e)) {
+    const v = featureObject(keys);
+    if (v) (out.features ??= {})[id] = v;
   }
   return out;
 }
@@ -108,16 +156,23 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
     // Never dated before what it replaces: a computer whose clock is behind still makes the later change.
     e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
-  // Each feature's settings for you, apart: a feature's given, or null (taken away, kept as such so that the later
-  // of a change and a taking away wins, whichever computer made it).
+  // Each feature's settings for you, given whole, or null (all taken away): each key that changed dated apart (0379),
+  // one taken away kept as null, so that the later of a change and a taking away wins, whichever computer made it.
   if (isObjectValue(change.features)) {
+    const now = featureKeys(e);
     for (const [id, given] of Object.entries(change.features)) {
       if (!FEATURE_ID.test(id)) continue;
-      const v = given === null ? null : featureSettings(given);
+      const v = given === null ? {} : featureSettings(given);
       if (v === undefined) continue;
-      const k = `${FEATURE_PREFIX}${id}`;
-      if (o.fill && e[k]) continue;
-      e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+      const was = now.get(id);
+      if (o.fill && was?.size) continue;
+      const whole = e[`${FEATURE_PREFIX}${id}`]?.at ?? 0;
+      for (const key of new Set([...Object.keys(v), ...(was?.keys() ?? [])])) {
+        const value = v[key] ?? null;
+        if (stable(value) === stable(was?.get(key)?.value ?? null)) continue;
+        const k = `${FEATURE_PREFIX}${id}:${key}`;
+        e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1, whole + 1) };
+      }
     }
   }
   return stable(e);

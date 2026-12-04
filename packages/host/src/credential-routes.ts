@@ -1,13 +1,15 @@
 // The HTTP routes for the person's credentials (0298, step 3), added to http.ts's table: one family for every
 // component that asks for one (credentialed.ts), in place of a family for each kind. A credential is its person's
 // setting, kept on this computer, so it is given and used only where the host manages its person (managePerson: the
-// desktop app, the command line's own host): on a host open to the network, nobody uses its owner's key. What a
-// component does with its credential, and what is kept beside it (libraries switched on, a device's pages written),
-// is its feature's (the Library's, the Devices'), in that feature's settings.
+// desktop app, the command line's own host), and in a seat its backups' tokens and its devices' pairings (0382, 0385,
+// keepsHere): on a host open to the network, nobody uses its owner's key. What a component does with its credential,
+// and what is kept beside it (libraries switched on, a device's pages written), is its feature's (the Library's, the
+// Devices'), in that feature's settings.
 //
 //   GET    /api/credentials        ?url=: every credential asked for here, whose account each reaches (never the
 //                                  credential), and how it stands for sharing; with an address, the credential by
-//                                  site for that address's site too, kept or not (an online copy's)
+//                                  site for that address's site too, kept or not (an online copy's); `onServer` in a
+//                                  seat, whose server can read what is kept
 //   POST   /api/credentials        { name, secret, user? }: checked by its component and kept on this computer
 //   DELETE /api/credentials        ?name=: removed, with what its component kept beside it
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
@@ -18,19 +20,20 @@ import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { askers, everyNamed, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
+import { askers, everyNamed, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
-const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network.';
+const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your seat on a server for what a seat keeps.';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
-function personal(host: Host): void {
-  if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);
+/** Only where it is kept (keepsHere): a seat keeps its backups' tokens and its devices' pairings (0382, 0385). */
+function personal(host: Host, n: Named): void {
+  if (!keepsHere(host, n.asker)) throw new HttpError(404, NOT_HERE);
 }
 
 /** A credential as Settings shows it: what it is, whose account it reaches (never itself), how it stands for sharing. */
 async function viewOf(host: Host, n: Named) {
-  const manage = !!host.options.managePerson;
+  const manage = keepsHere(host, n.asker);
   const d = n.asker.declared;
   const k = manage ? await keptOf(n) : null;
   const account = k ? (k.account as { name: string; limits?: unknown }) : null;
@@ -44,7 +47,8 @@ async function viewOf(host: Host, n: Named) {
     ...(d.perSite ? { site: shownSite(n.id) } : {}),
     credential: { label: d.label, placeholder: d.placeholder ?? null, help: d.help ?? null, reach: d.reach ?? null, user: d.user ?? null },
     account: account ? { name: account.name, ...(typeof account.limits === 'string' ? { limits: account.limits } : {}) } : null,
-    sharing: manage ? await sharingOf(host, n) : null,
+    // Shared among your computers only from one that keeps your settings (0206): a seat keeps none (0382).
+    sharing: host.options.managePerson ? await sharingOf(host, n) : null,
   };
 }
 
@@ -60,13 +64,13 @@ export const credentialRoutes: Route[] = [
         forUrl.push(nameOf(a, site));
       }
     }
-    send(res, 200, { canConnect: !!host.options.managePerson, credentials: await Promise.all(list.map((n) => viewOf(host, n))), ...(site ? { forUrl } : {}) });
+    send(res, 200, { canConnect: !!host.options.managePerson || inSeat(host), ...(inSeat(host) ? { onServer: true } : {}), credentials: await Promise.all(list.map((n) => viewOf(host, n))), ...(site ? { forUrl } : {}) });
   }),
 
   route('POST', '/api/credentials', async ({ host, req, res }) => {
-    personal(host);
     const b = await readChecked(req, body({ name: given('name'), secret: given('secret'), user: z.string().trim().optional() }));
     const n = credentialNamed(host, b.name);
+    personal(host, n);
     const secret = b.secret.trim();
     let checked: { credential: string; account: { name: string } };
     try {
@@ -85,8 +89,8 @@ export const credentialRoutes: Route[] = [
   }),
 
   route('DELETE', '/api/credentials', async ({ host, res, q }) => {
-    personal(host);
     const n = credentialNamed(host, q.get('name') ?? '');
+    personal(host, n);
     await n.asker.keeper.remove(n.id);
     // Removed here: off your other computers too, where it was on them (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not taken off your other computers: ${e.message}`));
@@ -94,7 +98,7 @@ export const credentialRoutes: Route[] = [
   }),
 
   route('POST', '/api/credentials/share', async ({ host, req, res }) => {
-    personal(host);
+    if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);
     const b = await readChecked(req, body({ name: given('name'), on: z.boolean({ error: '“on” is true or false' }).optional(), allow: z.boolean({ error: '“allow” is true or false' }).optional() }));
     const n = credentialNamed(host, b.name);
     if (b.allow !== undefined) await setAllowed(host, n, b.allow);

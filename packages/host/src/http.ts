@@ -26,6 +26,7 @@ import { renameOver, unportablePath } from './files.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
+import { seatAddressRefused } from './syncGit.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { outsideLinkRoutes } from './outside-links.js';
@@ -35,6 +36,7 @@ import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
+import { forSeat } from './youStore.js';
 import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
@@ -853,7 +855,10 @@ const personRoutes: Route[] = [
     const asked = await askServer(address, code, `?person=${p.id}`);
     const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
     const presentProof = present ? keys.vouchFor(p, present).proof : null;
-    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}) });
+    // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
+    // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.
+    const you = forSeat(await youSource(host));
+    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
     send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {
@@ -867,7 +872,7 @@ const personRoutes: Route[] = [
 
 // Syncs (the online copy, from a component: decision 0059): places this workspace keeps a copy on, and
 // syncs with. Everyone sees them (Sync syncs with them); adding and removing targets is for the one running
-// the host (manageOnline), whose git credentials they use.
+// the host (manageOnline), whose git credentials they use, or a seat's person, with tokens they give it (0382).
 const mayManageOnline = (host: Host) => {
   if (!host.options.manageOnline) throw new HttpError(403, 'The online copy is set up only on the computer running this host, while it is not open to the network');
 };
@@ -886,6 +891,9 @@ const syncRoutes: Route[] = [
     const { session } = syncOf(host, params[0]!);
     mayManageOnline(host);
     const { target } = await readChecked(req, body({ target: given('target') }));
+    // A seat's (0382): an https address on the internet alone, never a remote's name, a folder or the server's network.
+    const refused = host.options.seatBackups ? seatAddressRefused(target) : null;
+    if (refused) throw new HttpError(400, refused);
     try {
       await session.add(target);
     } catch (e) {

@@ -243,6 +243,39 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(await (await api({ url: `${again.url}/w/${ws!.id}`, token: again.token }, '/api/files?path=notes.md')).text()).toContain('Typed live. Written on the phone.');
   });
 
+  it('keeps a personal backup from the phone’s hub, by libgit2 alone: pushed to after a save, and fetched from (0383)', async () => {
+    const home = temp('kuraa-phone-backup-');
+    const h = await startBare({ KURAA_APP_DIR: join(home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(home, 'Documents'), KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);
+    expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
+    const [ws] = ((await (await api(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string }[] }).workspaces;
+    const w = { url: `${h.url}/w/${ws!.id}`, token: h.token };
+    // What the phone's host said, where it fails: a crash under Bare says nothing else.
+    try {
+      // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
+      const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
+      const syncs = (await (await api(w, '/api/syncs')).json()) as { canManage: boolean; syncs: { id: string }[] };
+      expect(syncs).toMatchObject({ canManage: true, syncs: [{ id: 'online' }] });
+      expect((await api(w, '/api/syncs/online', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
+      expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);
+      await until(() => git(ws!.path, 'log', '-1', '--format=%s'), (s) => s.startsWith('Create notes.md'), 15_000, 'the file committed');
+      await until(() => { try { return git(backup, 'log', '-1', '--format=%s', 'main'); } catch { return ''; } }, (s) => s.startsWith('Create notes.md'), 30_000, 'the commit in the backup');
+
+      // Another computer of theirs pushes there; the phone's Sync brings it in.
+      const other = temp('kuraa-phone-other-');
+      execFileSync('git', ['clone', '-q', backup, other]);
+      writeFileSync(join(other, 'other.md'), '# From the laptop\n');
+      git(other, 'add', '-A');
+      git(other, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'From the laptop');
+      git(other, 'push', '-q', 'origin', 'main');
+      expect((await api(w, '/api/sync', { method: 'POST', body: '{}' })).status).toBeLessThan(300);
+      await until(async () => (await api(w, '/api/files?path=other.md')).status, (s) => s === 200, 30_000, 'the laptop’s file on the phone');
+    } catch (e) {
+      throw new Error(`${(e as Error).message}\n${h.output()}`, { cause: e });
+    }
+    await h.stop();
+  });
+
   describe('with a host under Node', () => {
     let testnet: Testnet;
     beforeAll(async () => {

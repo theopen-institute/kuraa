@@ -4,6 +4,8 @@
 // one. A host that manages its person joins as it starts and leaves as it closes: the parts are started through the
 // first to join, reaching the person's libraries, devices and formats through it, and started again through another
 // when that one leaves while others run; closed with the last. Their routes are served on every host that joined.
+// A seat that keeps its person's devices (0385) is such a host too, its person folder its own: there the parts reach
+// the person's devices alone, never their libraries.
 import { existsSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -13,7 +15,7 @@ import { DEVICES_SERVICE, REFERENCES_SERVICE } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { personDevicesService } from './devices-service.js';
 import { personReferencesService } from './references-service.js';
-import { personFile } from './peers/person.js';
+import { personFolderOf } from './kept-files.js';
 import { featureCacheDir } from './computer-cache.js';
 
 /** The core's services a person part may use, by name: the person's own, made through a host. */
@@ -22,17 +24,21 @@ const SERVICES: Record<string, (host: Host) => object> = {
   [DEVICES_SERVICE]: personDevicesService,
 };
 
-/** What a person part is given, through one host; `hosts`, every host that manages the person here now. */
-function contextFor(host: Host, f: HostFeature, hosts: () => readonly Host[]): PersonContext {
+/**
+ * What a person part is given, through one host; `hosts`, every host that manages the person here now. A service only
+ * where the host gives it (a seat its devices, never its libraries: 0385), and in a seat its own cache, in its folder.
+ */
+function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => readonly Host[]): PersonContext {
+  const seat = !host.options.managePerson;
   return {
     service: <T extends object>(name: string): T | null => {
       if (!(f.uses ?? []).includes(name)) throw new Error(`The feature ${f.id} uses the service ${name} without saying so (uses: ['${name}']).`);
       const make = SERVICES[name];
-      return make ? (make(host) as T) : null;
+      return make && host.coreServices.get(name)?.() ? (make(host) as T) : null;
     },
     shownType: (name) => shownTypeFor(host.shown, name),
     log: (m) => host.log(`${f.id}: ${m}`),
-    cacheDir: () => featureCacheDir(f.id),
+    cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
     tell: (message) => {
@@ -68,6 +74,11 @@ class PersonParts {
 
   constructor(private readonly folder: string) {}
 
+  /** Whether any host is joined. */
+  get joined(): boolean {
+    return this.hosts.length > 0;
+  }
+
   join(host: Host): Promise<void> {
     this.hosts.push(host);
     return this.inTurn(async () => {
@@ -101,7 +112,7 @@ class PersonParts {
     for (const f of host.features.loaded.values()) {
       if (!f.person || !host.features.onForHost(f.id)) continue;
       try {
-        this.running.set(f.id, f.person(contextFor(host, f, () => this.hosts)));
+        this.running.set(f.id, f.person(contextFor(host, this.folder, f, () => this.hosts)));
       } catch (e) {
         host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
       }
@@ -124,26 +135,30 @@ class PersonParts {
 
 const people = new Map<string, PersonParts>();
 
-/** The person parts of this process's person, by their settings' folder. */
-function partsHere(): PersonParts {
-  const folder = dirname(personFile());
+/** The person parts of a host's person, by their person folder (personFolderOf: theirs, or their seat's, 0385). */
+function partsOf(folder: string): PersonParts {
   let p = people.get(folder);
   if (!p) people.set(folder, (p = new PersonParts(folder)));
   return p;
 }
 
 /**
- * A host that manages its person joins its person's parts as it starts: they start with the first. Returns how it
- * leaves, as it closes.
+ * A host that keeps its person's things (it manages its person, or is a seat that keeps its person's devices: 0385)
+ * joins its person's parts as it starts: they start with the first. Returns how it leaves, as it closes.
  */
 export async function joinPersonParts(host: Host): Promise<() => Promise<void>> {
-  const parts = partsHere();
+  const folder = personFolderOf(host);
+  if (folder === null) return async () => undefined;
+  const parts = partsOf(folder);
   await parts.join(host);
-  return () => parts.leave(host);
+  return async () => {
+    await parts.leave(host);
+    if (!parts.joined) people.delete(folder);
+  };
 }
 
-/** A person part's route, for a host that manages its person; undefined where none answers it. */
+/** A person part's route, for a host that keeps its person's things; undefined where none answers it. */
 export function personRoute(host: Host, id: string, method: FeatureRoute['method'], path: string): FeatureRoute | undefined {
-  if (!host.options.managePerson) return undefined;
-  return partsHere().route(id, method, path);
+  const folder = personFolderOf(host);
+  return folder === null ? undefined : people.get(folder)?.route(id, method, path);
 }

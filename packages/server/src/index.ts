@@ -112,6 +112,10 @@ export interface WebSideOptions {
   staging?: boolean;
   /** What the server is called to people (default: the domain). */
   name?: string;
+  /** false: seats keep no personal backups (`--no-seat-backups`; 0382: by default each person's seat may). */
+  seatBackups?: boolean;
+  /** false: seats keep no devices' pairings (`--no-seat-devices`; 0385: by default each person's seat may). */
+  seatDevices?: boolean;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
   seatIdleMs?: number;
   seatTimings?: Record<string, number>;
@@ -213,7 +217,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     port: o.port ?? SERVER_PORT,
     token: o.token,
     // Formats and features to read with; code run for the members' devices only where its operator turned it on (0368).
-    // No backup either: syncs are a person's, with their credentials (0059, 0115); a server has no person.
+    // No backup either: syncs are a person's, with their credentials (0059, 0115); a server has no person. (A seat
+    // is a person's, and keeps theirs: 0382, seats.ts.)
     hosts: {
       features: standardFeatures,
       languages: standardLanguages,
@@ -256,7 +261,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      seats = new Seats({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.seatIdleMs, timings: w.seatTimings, log: o.log });
+      seats = new Seats({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.seatIdleMs, timings: w.seatTimings, backups: w.seatBackups !== false, devices: w.seatDevices !== false, log: o.log });
       await seats.start();
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });

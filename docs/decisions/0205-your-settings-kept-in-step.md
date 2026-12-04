@@ -27,7 +27,7 @@ Everything in **You** is kept in each browser, or in the desktop app's web view,
 | `kuraa:keys` | commands you gave other keys (0196) | **You** |
 | `kuraa:annotations-whose`, `kuraa:preview-on-save` | whose comments are shown; preview on saving | **You** |
 | a feature's own keys (`kuraa:words:day-target`) | its settings for you | **You** |
-| `kuraa:layout`, `kuraa:navigation-width`, `kuraa:sidebar-view`, `kuraa:files-collapsed`, `kuraa:open-file`, … | what the app remembers of how you left it | **this device**, not settings (0201) |
+| `kuraa:layout`, `kuraa:navigation-width`, `kuraa:sidebar-view`, `kuraa:files-collapsed`, `kuraa:open-file`, … | what the app remembers of how you left it | **this device**, not settings (0201) | *Since [0379](0379-folds-follow-you.md): the folds yours, kept with the file tree's settings for you.*
 | `kuraa:room-cache`, `kuraa:connection`, `kuraa:forget`, … | the app's own workings | **this device**, not settings |
 
 So a second computer, or a browser on a server, starts again from nothing: another colour, every
@@ -148,6 +148,7 @@ settle.
 2. **Kept in step**: the store synced as a workspace, among your computers; let in by your vouch; out
    when a key is revoked, the secret made anew.
 3. **Seats**: a seat given the store with its vouch; a browser on a server sees your settings.
+   *Built as [0384](0384-a-seat-keeps-your-settings.md): the owner chose that the browser founds it.*
    *Not built: a question first.* For someone with the app, the approval that vouches for their seat
    can carry the store, and the seat copy it as a second computer does. For someone who only uses a
    browser there is no store of theirs to copy: the seat would found one, and what a key a server holds
@@ -161,6 +162,7 @@ settle.
 
 - **The feature contract is 2.3**: `FeatureClientContext.you` (`get`, `set`, `onChanged`), `@since 2.3`. A
   feature written for 2.3 is refused by an older core, as 0196 has every minor.
+- *Since [0379](0379-folds-follow-you.md): each key of a feature's settings is a setting of its own (`feature:<id>:<key>`).*
 - **Each feature's settings for you are a setting of their own** in `settings.json` (`feature:<id>`, a JSON
   object of at most 64 KB), merged apart from every other feature's, the later change winning; taken away,
   kept as `null`, so the later of a change and a taking away wins. `/hub/api/you` answers them as

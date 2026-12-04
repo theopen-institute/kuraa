@@ -33,6 +33,7 @@ import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
 import { devicesService } from './devices-service.js';
+import { personFolderOf } from './kept-files.js';
 import { voicesService } from './voices-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
@@ -211,6 +212,19 @@ export interface HostOptions {
    * listens only on this computer (0047). Everyone sees them, and Sync syncs with them.
    */
   manageOnline?: boolean;
+  /**
+   * A seat's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a sync's
+   * alone: a seat keeps no other credential), and every fetch and push kept from this computer's own git set-up
+   * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.
+   */
+  seatBackups?: { credentials: string };
+  /**
+   * A seat's (0385): its person's devices (a reMarkable), paired in the seat as on a computer of theirs, the pairing
+   * and what the device's component remembers kept in `folder` (the seat's own, beside its backups' tokens), never with
+   * the server's own person's or another seat's; with what the Devices feature keeps for them, and its part for them
+   * while the seat runs. No reference library's key or voice's is kept there.
+   */
+  seatDevices?: { folder: string };
   /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
@@ -518,8 +532,9 @@ export class Host {
     // The person's reference libraries, for the feature that cites from them (0196, step 10): only where this host is
     // its person's own, as their key is.
     this.coreServices.set(REFERENCES_SERVICE, () => (this.options.managePerson ? referencesService(this) : null));
-    // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as their pairing is.
-    this.coreServices.set(DEVICES_SERVICE, () => (this.options.managePerson ? devicesService(this) : null));
+    // And their devices, for the feature that sends to them and reads them (0196, step 10): only where it is theirs, as
+    // their pairing is, or in a seat that keeps its person's (0385).
+    this.coreServices.set(DEVICES_SERVICE, () => (personFolderOf(this) !== null ? devicesService(this) : null));
     // And the voices that read aloud (0254), for the reader: only where it is theirs, as a server reads aloud for nobody
     // it serves. Its sources come with the run components, below: asked for lazily.
     let voices: VoicesService | null = null;
@@ -546,8 +561,9 @@ export class Host {
     // Online copies take what was committed, a while after; and, at start, whatever was committed while the host was away.
     for (const sync of components.syncs.values()) {
       const session = sync.open({
-        // The person's token for an online copy's site, where the host keeps its person's credentials (0285).
-        git: syncGitOf(this.git, this.options.managePerson ? (url) => siteSignIn(this, sync.id, url) : undefined),
+        // The person's token for an online copy's site, where the host keeps its person's credentials (0285), or a
+        // seat keeps its person's tokens (0382).
+        git: syncGitOf(this.git, this.options.managePerson || this.options.seatBackups ? (url) => siteSignIn(this, sync.id, url) : undefined, !!this.options.seatBackups),
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
         // Synced on its own by the host's clock, below, as the budget paces it (0389).
@@ -694,8 +710,9 @@ export class Host {
       if (this.records.size) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
-    if (this.options.managePerson) {
-      // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs.
+    if (personFolderOf(this) !== null) {
+      // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
+      // a seat that keeps its person's devices, theirs (0385).
       const { joinPersonParts } = await import('./person-parts.js');
       this.leavePersonParts = await joinPersonParts(this);
     }

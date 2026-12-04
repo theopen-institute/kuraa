@@ -1404,10 +1404,12 @@ export class LibgitRepository implements Repository {
     if (o.checkObjects) throw new NotHere('Fetching from another device by git\'s own protocol');
     const repo = await this.repo();
     const r = repo.getRemote(remote);
+    const outOfBounds = await this.unconfined(remote, r.url(), o);
+    if (outOfBounds) return outOfBounds;
     return this.network(o, async (signal, callbacks) => {
       // As `git fetch --prune --no-write-fetch-head`: refs the remote no longer has taken away where the refspecs put
       // them, FETCH_HEAD not written (two fetches at once would contend for it).
-      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true } } }, signal);
+      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login, o.confined), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true }, ...(o.confined ? { followRedirects: 'None' as const } : {}) } }, signal);
       return '';
     });
   }
@@ -1416,14 +1418,29 @@ export class LibgitRepository implements Repository {
     if (this.program) return this.program.push(remote, refspecs, o);
     const repo = await this.repo();
     const r = repo.getRemote(remote);
+    const outOfBounds = await this.unconfined(remote, r.url(), o);
+    if (outOfBounds) return outOfBounds;
     // What the remote said of each ref (null: taken), said as `git push --porcelain` says it: online copies read it.
     const answers = new Map<string, string | null>();
     const result = await this.network(o, async (signal, callbacks) => {
       await r.push(refspecs, {
-        callbacks: { ...callbacks, pushUpdateReference: (ref, status) => answers.set(ref, status) },
-        credential: credentialFor(r.url(), o.login),
+        callbacks: UNDER_BARE ? {} : { ...callbacks, pushUpdateReference: (ref, status) => answers.set(ref, status) },
+        credential: credentialFor(r.url(), o.login, o.confined),
         proxy: { auto: true },
+        ...(o.confined ? { followRedirects: 'None' as const } : {}),
       }, signal);
+      // Under Bare, with no callback to say so (UNDER_BARE): a ref pushed is one whose remote-tracking ref libgit2 moved
+      // to what was pushed, as it does for each ref the remote took; any other said not pushed, which online copies
+      // answer by fetching, merging and pushing again.
+      if (UNDER_BARE) {
+        for (const spec of refspecs) {
+          const [src, dst] = spec.replace(/^\+/, '').split(':') as [string, string];
+          if (!dst.startsWith('refs/heads/')) continue;
+          const pushed = /^[0-9a-f]{40}$/.test(src) ? src : (() => { try { return repo.revparseSingle(src); } catch { return null; } })();
+          if (pushed && repo.findReference(`refs/remotes/${remote}/${dst.slice('refs/heads/'.length)}`)?.target() === pushed) answers.set(dst, null);
+        }
+        return '';
+      }
       // What the remote said of each ref reaches this thread queued (es-git's callbacks do not wait to be run), and
       // may come after the push itself has: a ref pushed then looked refused, now and then on a busy computer. Said
       // before the push ended, so here after a turn or two of the event loop; not waited for long where none comes.
@@ -1447,11 +1464,24 @@ export class LibgitRepository implements Repository {
   }
 
   /**
+   * Where a fetch or push must keep to a seat's bounds (NetworkOptions.confined, 0382), why it may not: an address not
+   * https, or one this computer's own git config rewrites (libgit2 reads the global config: an owner's insteadOf). Null
+   * where it may go.
+   */
+  private async unconfined(remote: string, url: string, o: NetworkOptions): Promise<NetworkResult | null> {
+    if (!o.confined) return null;
+    const own = (await this.setting(`remote.${remote}.url`).catch(() => null)) ?? remote;
+    if (!/^https:\/\//i.test(url)) return { ok: false, out: '', said: 'Only an https address is synced with here.' };
+    if (url !== own) return { ok: false, out: '', said: 'This computer’s own git settings change that address, so it is not synced with here.' };
+    return null;
+  }
+
+  /**
    * A fetch or push by libgit2, given what lets it be stopped and what it says as it goes: stopped (and said to have
    * failed) past `timeoutMs`, or once it has said nothing for `idleMs`. A failure is said, not thrown, as the
    * program's network calls say theirs.
    */
-  private async network(o: NetworkOptions, run: (signal: AbortSignal, callbacks: RemoteCallbacks) => Promise<string>): Promise<NetworkResult> {
+  private async network(o: NetworkOptions, run: (signal: AbortSignal | undefined, callbacks: RemoteCallbacks) => Promise<string>): Promise<NetworkResult> {
     const stop = new AbortController();
     let idle: ReturnType<typeof setTimeout> | undefined;
     const going = () => {
@@ -1478,7 +1508,8 @@ export class LibgitRepository implements Repository {
     // Where libgit2 does not stop when asked (in a call that does not look), it is no longer waited for.
     const stopped = new Promise<never>((_, reject) => stop.signal.addEventListener('abort', () => reject(stop.signal.reason as Error), { once: true }));
     try {
-      return { ok: true, out: await Promise.race([run(stop.signal, callbacks), stopped]), said: '' };
+      // Under Bare, neither (UNDER_BARE): a call too long is no longer waited for, and says nothing as it goes.
+      return { ok: true, out: await Promise.race([run(UNDER_BARE ? undefined : stop.signal, UNDER_BARE ? {} : callbacks), stopped]), said: '' };
     } catch (e) {
       return { ok: false, out: '', said: (e as Error).message ?? String(e) };
     } finally {
@@ -1629,6 +1660,13 @@ function cleanMessage(message: string): string {
 
 // —— The network's helpers ——
 
+/**
+ * Under Bare (a phone, 0383), libgit2's network calls are given no callbacks and no AbortSignal: Bare's napi crashes
+ * (SIGSEGV in napi-rs's thread_finalize_cb) as it lets go of a callback's thread-safe function, and its AbortSignal
+ * (bare-abort-controller) is not one napi-rs can wrap ("Object is not wrapped").
+ */
+const UNDER_BARE = typeof (globalThis as { Bare?: unknown }).Bare !== 'undefined';
+
 /** An address as it may be said: no user:password@ in it. */
 const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1');
 
@@ -1637,9 +1675,11 @@ const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/
  * Over SSH: the SSH agent where one runs, else the person's own key (as ssh would try it). Over https: nothing
  * offered here; a user and password (a token) in the remote's address is used by libgit2 itself.
  */
-export function credentialFor(url: string, login?: Login): Credential | undefined {
+export function credentialFor(url: string, login?: Login, confined = false): Credential | undefined {
   // Over https, the token the person gave Kuraa for the site (0285); else what the address carries, as git takes it.
   if (/^https?:\/\//i.test(url)) return login ? { type: 'Plain', username: login.username, password: login.password } : undefined;
+  // A seat's (0382): never this computer's SSH agent or keys, which are its owner's.
+  if (confined) return undefined;
   const ssh = /^ssh:\/\//i.exec(url) ? /^ssh:\/\/(?:([^@/]+)@)?/i.exec(url) : /^(?:([^@/:]+)@)?[^/:]+:(?!\/\/)/.exec(url);
   if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;
   const username = ssh[1] ?? 'git';

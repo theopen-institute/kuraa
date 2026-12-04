@@ -23,7 +23,7 @@ import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
+import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
 import crypto from 'hypercore-crypto';
 import type { Seats, SeatEntry, Session } from './seats.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -126,6 +126,9 @@ interface Asked {
   /** Their passkey asked for again, by a session of this seat (`/confirm`): not a question a passkey is made by. */
   confirm?: true;
 }
+
+/** The app's icon as the web client's build carries it (0141), shown before anyone is signed in. */
+const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
 
 export class Web {
   private server: Server | null = null;
@@ -269,15 +272,15 @@ export class Web {
       return this.api(req, res, api, method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
-    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, and the modules the
-    // page shares (0196, step 6) under /auth/shared/.
-    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/')) {
+    // paths are relative (base './'), so from /auth/ its files are asked for under /auth/assets/, the modules the
+    // page shares (0196, step 6) under /auth/shared/, and the app's icon (0141) as /auth/favicon.ico and so on.
+    if (path.startsWith('/auth/assets/') || path.startsWith('/auth/shared/') || (path.startsWith('/auth/') && APP_ICONS.has(path.slice('/auth'.length)))) {
       req.url = (req.url ?? '').slice('/auth'.length);
       serveStaticFrom(this.o.staticDir, req, res);
       return;
     }
     if (path === '/auth' || path.startsWith('/auth/')) return this.page(req, res, '/auth.html');
-    if (path.startsWith('/assets/') || path === '/favicon.ico' || path === '/icon.svg') {
+    if (path.startsWith('/assets/') || APP_ICONS.has(path)) {
       serveStaticFrom(this.o.staticDir, req, res);
       return;
     }
@@ -717,7 +720,7 @@ export class Web {
       return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { vouched, present } = await readJson(req);
+    const { vouched, present, you } = await readJson(req);
     const keys = await personKeys();
     const checked = keys.checkVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
     if ('why' in checked) return send(res, 400, { error: checked.why });
@@ -728,7 +731,8 @@ export class Web {
       && crypto.verify(vouchMessage(p.present, v.id, v.name), Buffer.from(proof, 'hex'), Buffer.from(v.personKey, 'hex'))) p.presentProof = proof;
     if (!(await this.o.server.workspacesOf(v.id)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
     try {
-      const seat = await this.o.seats.approve(v, p.pending);
+      // Their settings' store (0384), for the seat to take from their computer: checked, and nothing sealed in it.
+      const seat = await this.o.seats.approve(v, p.pending, forSeat(you));
       p.seat = seat.id;
     } catch (e) {
       return send(res, 409, { error: (e as Error).message });

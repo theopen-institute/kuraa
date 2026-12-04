@@ -1,4 +1,4 @@
-// Workspaces' keys (decision 0391): none at first; in Settings › You a workspace may be given a number, 1 to 9, and its
+// Workspaces' keys (decision 0394): none at first; in Settings › You a workspace may be given a number, 1 to 9, and its
 // key (⌘ with the number in an app, ⌃⌘ in a browser on a Mac: keys.ts's workspaceKeySpec) then opens it, as choosing
 // it from the workspaces' menu does. A number belongs to one workspace and a workspace has one number: giving a number
 // that is taken moves it.

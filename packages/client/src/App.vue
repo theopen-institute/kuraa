@@ -541,7 +541,7 @@ function setEditorsOff(ids: string[]) {
   you.change({ editorsOff: ids });
 }
 
-// Workspaces' keys (0391): none until given in Settings › You; a setting of yours, kept in step as the rest are.
+// Workspaces' keys (0394): none until given in Settings › You; a setting of yours, kept in step as the rest are.
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,

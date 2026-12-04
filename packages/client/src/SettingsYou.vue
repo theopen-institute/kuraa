@@ -126,7 +126,7 @@ defineExpose({ pending });
         </label>
       </fieldset>
     </section>
-    <!-- Workspace keys (0391): none until given here. -->
+    <!-- Workspace keys (0394): none until given here. -->
     <section v-show="!sub" class="settings-part">
       <WorkspaceKeysSetting :here="here ?? null" />
     </section>

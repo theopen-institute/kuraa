@@ -23,7 +23,7 @@ export interface WorkspaceSyncContext {
   savingBattery: () => boolean;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
-  /** A workspace's key (0391), where it was given one: shown beside it in the menu. */
+  /** A workspace's key (0394), where it was given one: shown beside it in the menu. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;

@@ -294,7 +294,7 @@ test('a workspace whose folder is gone is listed as such, and taken off the list
   }
 });
 
-test('a workspace given a key in Settings › You opens by it; none has one at first, and a number taken moves (0391)', async ({ page }) => {
+test('a workspace given a key in Settings › You opens by it; none has one at first, and a number taken moves (0394)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-keys-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS } });
   const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {

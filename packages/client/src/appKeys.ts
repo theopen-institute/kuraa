@@ -30,7 +30,7 @@ export interface AppKeysContext {
   openFolder: () => Promise<void>;
   toggleBeside: () => void;
   goTab: (dir: -1 | 1, group?: string) => void;
-  /** A workspace's key (0391): that workspace opened; true where it was one. */
+  /** A workspace's key (0394): that workspace opened; true where it was one. */
   workspaceKey: (e: KeyboardEvent) => boolean;
   /** A feature's command or panel, by its keys. */
   commandKey: (e: KeyboardEvent) => void;
@@ -81,7 +81,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       e.preventDefault();
       ctx.goTab(k(APP_KEYS.back) ? -1 : 1);
     } else if (ctx.workspaceKey(e)) {
-      // A workspace given a key (0391), opened.
+      // A workspace given a key (0394), opened.
     } else {
       // A feature's command or panel, by its keys (0082, 0089, 0091).
       ctx.commandKey(e);

@@ -8,7 +8,7 @@ const notes = ws('notes', 'a'.repeat(32));
 const thesis = ws('thesis');
 const journal = ws('journal', 'b'.repeat(32));
 
-describe('workspaces’ keys (0391)', () => {
+describe('workspaces’ keys (0394)', () => {
   it('are ⌘ with the number in an app, ⌃⌘ in a browser on a Mac, none in other browsers', () => {
     expect(workspaceKeySpec(3, false, true)).toBe('Mod-3');
     expect(workspaceKeySpec(3, false, false)).toBe('Mod-3');

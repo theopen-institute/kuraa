@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › You › Workspace keys (decision 0391): each workspace on this computer's list, with the number its key has,
+// Settings › You › Workspace keys (decision 0394): each workspace on this computer's list, with the number its key has,
 // or none (as each is at first). Giving a number that is taken moves it. Numbers given to workspaces not on this
 // computer are listed apart, each to be freed. Where workspaces have no keys (a browser off a Mac, whose tabs have
 // them), it says so. One of your settings, kept in step among your computers (0205); set differently on this device,

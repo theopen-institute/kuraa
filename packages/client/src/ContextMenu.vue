@@ -26,7 +26,7 @@ export interface ContextItem {
    * which every item of the menu then has, so their words stay aligned.
    */
   checked?: boolean;
-  /** Its keys (keys.ts), shown at its right: a workspace's (0391). */
+  /** Its keys (keys.ts), shown at its right: a workspace's (0394). */
   keys?: string;
 }
 

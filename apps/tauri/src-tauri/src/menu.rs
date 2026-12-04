@@ -279,12 +279,12 @@ fn popup_answer(id: Option<String>) {
 }
 
 /// A pop-up menu's items as the page says them (`[{ id, label, disabled?, checked?, keys? } | null]`): id, words,
-/// enabled, checked (None: not a check item), the keys shown at its right (0391). What is not one left out, within the
+/// enabled, checked (None: not a check item), the keys shown at its right (0394). What is not one left out, within the
 /// limits.
 type PopupItem = Option<(String, String, bool, Option<bool>, Option<String>)>;
 
 /// Keys as the page spells them (`Mod-1`, `Ctrl-Mod-1`) as the system's accelerator (`CmdOrCtrl+1`), shown at an
-/// item's right (0391); None where they are not keys of a letter or a number with modifiers it knows.
+/// item's right (0394); None where they are not keys of a letter or a number with modifiers it knows.
 fn accelerator(spec: &str) -> Option<String> {
     let mut parts: Vec<&str> = spec.split('-').collect();
     let key = parts.pop()?;

@@ -279,7 +279,7 @@ export interface HubWorkspace {
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
   cloud?: string;
-  /** The workspace's own id, the same on every device that holds it, where it syncs (0391: what a key of yours opens). */
+  /** The workspace's own id, the same on every device that holds it, where it syncs (0394: what a key of yours opens). */
   workspace?: string;
 }
 
@@ -868,7 +868,7 @@ export class Hub {
     })), ...copying];
   }
 
-  /** Each workspace's own id, where it syncs (0391), by its id on the list: read again each time the list is asked for. */
+  /** Each workspace's own id, where it syncs (0394), by its id on the list: read again each time the list is asked for. */
   private readonly ownIds = new Map<string, string>();
   private async readOwnIds(): Promise<void> {
     await Promise.all(this.entries.map(async (e) => {

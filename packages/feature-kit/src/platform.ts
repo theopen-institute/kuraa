@@ -17,7 +17,7 @@ export const PLATFORM_API_VERSION = 1;
 /**
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
- * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0391).
+ * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394).
  */
 export const PLATFORM_API_MINOR = 7;
 

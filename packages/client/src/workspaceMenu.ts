@@ -27,7 +27,7 @@ export interface WorkspaceMenuState {
   trouble: Record<string, string[]>;
   /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
   elsewhere?: YourWorkspace[];
-  /** A workspace's key (0391), where it was given one. */
+  /** A workspace's key (0394), where it was given one. */
   keyOf?: (w: HubWorkspace) => string | null;
 }
 

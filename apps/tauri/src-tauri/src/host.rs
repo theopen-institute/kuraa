@@ -131,7 +131,14 @@ impl Host {
 
     /// A line for its log (which it also writes out, as this process's own lines): false if it has stopped.
     pub fn log(&self, text: &str) -> bool {
-        self.send(&json!({ "op": "log", "text": text })).is_ok()
+        self.tell("log", json!({ "text": text }))
+    }
+
+    /// Tell it something, waiting for no answer: false if it has stopped.
+    pub fn tell(&self, op: &str, args: Value) -> bool {
+        let mut message = if args.is_object() { args } else { json!({}) };
+        message["op"] = json!(op);
+        self.send(&message).is_ok()
     }
 
     /// Ask it to stop (it writes and commits what is pending), and wait for it to; after `wait`, or once `cut` is set

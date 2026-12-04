@@ -127,7 +127,12 @@ mod control {
             }
             Some("windows") => Ok(json!(app.webview_windows().keys().cloned().collect::<Vec<_>>())),
             Some("menu") => {
-                crate::menu::chose(app, &s("id").unwrap_or_default());
+                let id = s("id").unwrap_or_default();
+                // One of Kuraa's only where the page put it in the menu bar, as a person could choose it only then.
+                if id.starts_with("kuraa:") && !crate::menu::has_kuraa(&id) {
+                    return Err(format!("no item {id} in the menu bar"));
+                }
+                crate::menu::chose(app, &id);
                 Ok(Value::Null)
             }
             Some("folder") => {

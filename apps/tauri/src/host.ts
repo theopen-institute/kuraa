@@ -15,9 +15,13 @@
 //   log        a line from the shell, for the log
 //   leftBehind which servers of the workspaces a release (its `protocol`, `min`) would no longer sync with, and that
 //              do not update themselves (0293): [{ workspace, server, release }], none if the hub is not running
+//   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
+//              shell as they change, and once at start: the hub's budget made from them (unanswered)
+//   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
 //   quit       the hub stopped, and this process gone
 //
-// Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `saved`
+// Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `data` (data may be spent again, 0389:
+// an update not downloaded while it was saved is downloaded now); `saved`
 // (quitting, every workspace's edits are written and committed: what is left may be cut short, 0131).
 // Its stdin closing (the shell gone) stops it as `quit` does.
 //
@@ -35,7 +39,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
+import { DeviceBudget, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type RunningHub, type Settings } from '@kuraa/host';
 import { standardRunComponents } from '@kuraa/run-components';
 import { standardFeatures } from '@kuraa/features';
 import { standardLanguages } from '@kuraa/language-en';
@@ -67,6 +71,8 @@ function logFolder(data: string): string {
 }
 
 const DATA = appDataFolder();
+/** What the device saves (0389): the shell tells it the device's facts (`device`), before the hub starts as after. */
+const budget = new DeviceBudget();
 const LOG_MAX = 5 * 1024 * 1024;
 /** Where the log is (once kept). */
 let logFile: string | null = null;
@@ -157,6 +163,8 @@ async function startOwnHub(): Promise<RunningHub> {
     port: address.port,
     token: address.token,
     settings,
+    // What the device saves (0389): told by the shell, kept across the hub's stops and starts.
+    budget,
     // The web client, served by the hub: the window shows it from there (0127).
     staticDir: join(import.meta.dirname, 'web'),
     // The Components folder (0196, step 8), in the app's data: each loaded as the hub starts, one that fails listed in
@@ -265,6 +273,11 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     const h = hub ?? (await hubStarting?.catch(() => null)) ?? null;
     return h ? h.hub.serversLeftBehind({ protocol: protocol as number, min: min as number }) : [];
   },
+  device: async (r) => {
+    budget.setFacts(r.facts);
+    return null;
+  },
+  budget: async () => budget.budget(),
   quit: () => quit(),
 };
 
@@ -284,6 +297,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   );
 }).on('close', () => void quit());
 
+// Data may be spent again (0389): the shell told, which downloads an update it did not while data was saved.
+let dataSaved = budget.budget().data === 'save';
+budget.onBudget((b) => {
+  if (dataSaved && b.data !== 'save') tell({ event: 'data' });
+  dataSaved = b.data === 'save';
+});
 // Which version this is, said to other devices (0099): one on an older release learns a newer is out.
 await setKuraaVersion(VERSION);
 // A device of a workspace runs a newer kuraa: this one does not sync with it until updated, so the shell looks now.

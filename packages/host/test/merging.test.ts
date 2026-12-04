@@ -9,7 +9,7 @@ import { isShownType, TypeRegistry, type DocumentType } from '@kuraa/kernel';
 import { standardTypes } from '@kuraa/formats';
 import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
-import { startHost, type RunningHost } from '../src/index.js';
+import { DeviceBudget, startHost, type RunningHost } from '../src/index.js';
 import syncGit from '@kuraa/sync-git';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { ProgramRepository } from './programRepository.js';
@@ -389,6 +389,36 @@ describe('Sync', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; conflicts?: number }[] };
     expect(tree.files.find((f) => f.path === 'notes.md')?.conflicts).toBe(1);
     expect(tree.files.find((f) => f.path === 'gone.md')).not.toHaveProperty('conflicts');
+  });
+
+  it('syncs with an online copy on its own clock, on none while saving data, and at once when data may be spent again (0389)', async () => {
+    const dir = repo();
+    const remote = mkdtempSync(join(tmpdir(), 'kuraa-remote-'));
+    const work = mkdtempSync(join(tmpdir(), 'kuraa-work-'));
+    dirs.push(remote, work);
+    execFileSync('git', ['clone', '-q', '--bare', dir, remote]);
+    git(dir, 'remote', 'add', 'origin', remote);
+    git(dir, 'config', '--add', 'kuraa.online', 'origin');
+    execFileSync('git', ['clone', '-q', remote, work]);
+    const edit = (from: string, to: string) => {
+      writeFileSync(join(work, 'notes.md'), readFileSync(join(work, 'notes.md'), 'utf8').replace(from, to));
+      git(work, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '-am', `Edit: ${to}`);
+      git(work, 'push', '-q');
+    };
+    const has = (text: string) => readFileSync(join(dir, 'notes.md'), 'utf8').includes(text);
+    const budget = new DeviceBudget();
+    budget.setChoices({ saveBattery: 'system', saveData: 'always' });
+    running = await startHost({ dir, port: 0, budget, timings: { onlineSyncMs: 300 }, run: { engines: [], components: [syncGit] } });
+    edit('It rained.', 'It rained all day.');
+    // Saving data: nothing fetched on the clock.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(has('It rained all day.')).toBe(false);
+    // Data may be spent: synced at once, then on the clock.
+    budget.setChoices({ saveBattery: 'system', saveData: 'system' });
+    await expect.poll(() => has('It rained all day.'), { timeout: 10_000 }).toBe(true);
+    git(work, 'pull', '-q');
+    edit('It rained all day.', 'It rained all week.');
+    await expect.poll(() => has('It rained all week.'), { timeout: 10_000 }).toBe(true);
   });
 });
 

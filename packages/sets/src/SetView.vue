@@ -8,8 +8,9 @@
 // or not, and only then. A row's ↗ (or its text) opens the document; a new one is added at
 // the foot by its title, given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
 // (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
-// (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set.
-import { computed, onBeforeUnmount, ref, shallowRef, type Directive } from 'vue';
+// (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
+// the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388).
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge';
@@ -125,8 +126,25 @@ const finished = (i: SetItem) => isFinished(i, set.value?.properties ?? []);
 /** How many of those kept are finished: said at the list's foot, to show or hide them. */
 const finishedCount = computed(() => kept.value.filter(finished).length);
 const hideFinished = computed(() => set.value?.list.hideFinished === true);
-/** The rows shown: those kept, the finished ones too unless the list hides them. */
-const rows = computed(() => (hideFinished.value ? kept.value.filter((i) => !finished(i)) : kept.value));
+/**
+ * The documents added here by their titles (0388), in the order they were: shown at the foot, above the field they
+ * were typed in, wherever the list's order would put them, so each is seen as it is added and its fields filled in
+ * from there; until the list is sorted, filtered or arranged again, or left.
+ */
+const fresh = ref<string[]>([]);
+const conditions = computed(() => JSON.stringify([set.value?.list.sort ?? null, set.value?.list.filters ?? []]));
+watch(conditions, () => {
+  if (fresh.value.length) fresh.value = [];
+});
+const isFresh = (i: SetItem) => fresh.value.includes(i.path);
+/** The rows shown: those kept, the finished ones too unless the list hides them; those added here last. */
+const rows = computed(() => {
+  const shown = hideFinished.value ? kept.value.filter((i) => !finished(i)) : kept.value;
+  if (!fresh.value.length) return shown;
+  const at = new Map(fresh.value.map((p, n) => [p, n]));
+  const added = shown.filter((i) => at.has(i.path)).sort((a, b) => at.get(a.path)! - at.get(b.path)!);
+  return [...shown.filter((i) => !at.has(i.path)), ...added];
+});
 const properties = computed(() => set.value?.properties ?? []);
 /** How many columns come before the title (more than there are: it comes last). */
 const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties.value.length));
@@ -290,6 +308,7 @@ const optionsOf = (p: Property) => (p.type === 'select' || p.type === 'tags' ? u
 
 // A new document, by its title, at the foot: the field kept for the next.
 const newTitle = ref('');
+const newField = ref<HTMLInputElement | null>(null);
 const adding = ref(false);
 async function addItem() {
   const t = newTitle.value.trim();
@@ -300,15 +319,32 @@ async function addItem() {
     clearTimeout(saveTimer);
     flush();
     await chain;
-    await ctx.request('POST', 'item', { folder, title: t });
+    const { path } = (await ctx.request('POST', 'item', { folder, title: t })) as unknown as { path: string };
     newTitle.value = '';
+    fresh.value = [...fresh.value.filter((p) => p !== path), path];
     ctx.filesChanged();
     await load();
+    // The field again where it is seen, the row just added above it (enabled again first, so it takes the focus).
+    adding.value = false;
+    await nextTick();
+    newField.value?.focus();
+    newField.value?.scrollIntoView({ block: 'nearest' });
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   } finally {
     adding.value = false;
   }
+}
+
+/** ↑ in the field for a new document, nothing typed in it: to the row above it, its title, to fill that row in. */
+function toRowAbove(e: KeyboardEvent) {
+  if (newTitle.value || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const last = rows.value.at(-1);
+  const input = last && (e.currentTarget as HTMLElement).closest('.set-rows')?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(last.path)}"]`);
+  if (!input) return;
+  e.preventDefault();
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
 }
 
 async function makeAgain() {
@@ -388,7 +424,9 @@ const stopDrag = monitorForElements({
     const at = landing(location.current.dropTargets);
     dragging.value = null;
     dropAt.value = null;
-    if (at && arrangeable.value) void ctx.place(source.data.path as string, folder, placeBeside(nameOf(source.data.path as string), nameOf(at.path), at.side));
+    if (!at || !arrangeable.value) return;
+    fresh.value = [];
+    void ctx.place(source.data.path as string, folder, placeBeside(nameOf(source.data.path as string), nameOf(at.path), at.side));
   },
 });
 onBeforeUnmount(stopDrag);
@@ -405,6 +443,7 @@ function nudge(e: KeyboardEvent, i: SetItem) {
   const at = rows.value.findIndex((r) => r.path === i.path);
   const other = rows.value[at + (e.key === 'ArrowUp' ? -1 : 1)];
   if (!other) return;
+  fresh.value = [];
   void ctx.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
 }
 /**
@@ -497,7 +536,8 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
           v-for="i in rows"
           :key="i.path"
           v-arrange="i.path"
-          :class="['set-row', dropClass(i), { dragging: dragging === i.path, finished: finished(i) }]"
+          :class="['set-row', dropClass(i), { dragging: dragging === i.path, finished: finished(i), fresh: isFresh(i) }]"
+          :title="isFresh(i) ? S.fresh : undefined"
           role="row"
           :data-testid="`set-row:${i.path}`"
           :data-path="i.path"
@@ -575,7 +615,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `drop-${dropA
         <p v-else-if="!rows.length" class="set-muted set-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
         <form class="set-row set-new" @submit.prevent="addItem">
-          <input v-model="newTitle" :style="{ gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" />
+          <input ref="newField" v-model="newTitle" :style="{ gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" />
         </form>
       </div>
       <p v-if="finishedCount" class="set-finished" data-testid="set-finished">
@@ -666,6 +706,9 @@ button.set-chip { cursor: pointer; padding-right: var(--sp-8); }
 .set-body:hover { color: var(--text); }
 .set-empty { padding: var(--sp-10) var(--sp-6); margin: 0; }
 .set-new { border-bottom: 0; }
+/* Added here a moment ago (0388): kept at the foot, out of the list's order, so marked. */
+.set-row.fresh { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.set-row.fresh:not(.fresh + .fresh) { border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
 /* Finished (0165): faint, its title struck through; its box as clear as any, to uncheck it. */
 .set-row.finished > .set-cell:not(.set-check), .set-row.finished > .set-body { opacity: 0.5; }
 .set-row.finished .set-item-title input { text-decoration: line-through; }

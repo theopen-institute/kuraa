@@ -328,6 +328,10 @@ export const S = {
     signedInAs: (name: string) => `Signed in as ${name}`,
     bringing: 'Bringing your settings from your other device…',
     broughtAbout: 'Your name, email and colour are the ones from your other devices, and change there too when you change them here.',
+    /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
+    yoursLegend: 'Your workspaces',
+    yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, which must be on, and syncs here from then on.',
+    yoursOn: (on: string[]) => `on ${list(on)}`,
   },
 
   help: {
@@ -1416,6 +1420,18 @@ export const S = {
     dataDir: 'Packages and tools folder',
     dataDirHint: 'Where packages and tools are kept, shared by all workspaces. Moving it does not take what is already installed: packages are installed again as documents need them. Choose an empty folder.',
     workspaces: 'New workspaces',
+    /** Battery and data (0389): what this device saves, when its system asks, always, or never. */
+    batteryAndData: 'Battery and data',
+    batteryAndDataHint: 'Saving battery, Kuraa does less on its own: it looks for your other devices and syncs online copies less often, and opens nothing ahead of time. Saving data, it downloads no updates and fetches nothing it does not need now. Your edits still reach your other devices as soon as they can. When the system asks means Low Power Mode or battery saver, and a costly network such as a phone’s hotspot, or Low Data Mode.',
+    saveBattery: 'Save battery',
+    saveData: 'Save data',
+    saveWhenAsked: 'When the system asks',
+    saveAlways: 'Always',
+    saveNever: 'Never',
+    /** What the device saves now, said under the choices. */
+    savingNow: (battery: boolean, data: boolean) =>
+      battery && data ? 'Saving battery and data now.' : battery ? 'Saving battery now.' : data ? 'Saving data now.' : 'Saving neither now.',
+    savingFailed: (why: string) => `This could not be kept: ${why}`,
     saving: 'Saving',
     saveSeconds: 'Write to the file after a pause of (seconds)',
     versionSeconds: 'Save a version after a pause of (seconds)',

@@ -660,6 +660,32 @@ describe('run outputs between devices (0058)', () => {
     expect(shown.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo crabs') });
     expect(shown.device).toBeTruthy();
   });
+
+  it('saving battery, send a run and a render first to a device that offers them, though this one could make them (0389)', async () => {
+    const PAPER = join(import.meta.dirname, 'fixtures/render-engine.mjs');
+    const both = (runFor: 'members' | 'nobody') => ({ run: { engines: ['echo', 'paper'], environment: 'fake', components: [ECHO, PAPER, ENVS], runFor }, features: SHARING });
+    const { a, b, dirB } = await pair(both('members'), both('nobody'));
+    const adaKey = (await a.host.peers!.status()).device.key;
+    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online) && (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offers heard');
+    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\n\`\`\`{echo count}\ncrabs\n\`\`\`\n`);
+    await connect(b, BO);
+    const ask = async () => (await (await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: BO }) })).json()) as RunRecord;
+    // Spending: run here, as ever.
+    const here = await ask();
+    await until(async () => (await runsOn(b)).some((r) => r.id === here.id && r.state === 'done'), 20_000, 'the run here done');
+    // Saving battery: Ada's device, which offers to, asked first.
+    b.host.budget.setChoices({ saveBattery: 'always', saveData: 'system' });
+    const there = await ask();
+    expect(there.device).toBeTruthy();
+    expect(there.device).not.toBe(here.device);
+    await until(async () => (await runsOn(b)).some((r) => r.id === there.id && r.state === 'done'), 20_000, 'the run there done');
+    // And a render, which Bo's device could make itself, made on Ada's.
+    expect((await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO }) })).status).toBe(202);
+    type State = { state: string; message: string; format: string };
+    const state = async () => ((await (await api(b, '/api/renders?path=notes.md')).json()) as { renders: State[] }).renders.find((r) => r.format === 'html');
+    await until(async () => (await state())?.state === 'done' || (await state())?.state === 'failed', 20_000, 'the render done');
+    expect(await state()).toMatchObject({ state: 'done', message: expect.stringContaining('Rendered on') });
+  });
 });
 
 describe('joining, and staying connected', () => {

@@ -17,6 +17,7 @@
 // minute besides; one at a time.
 import { createHash, randomBytes } from 'node:crypto';
 import type { ShownGlyphPage } from '@kuraa/kernel';
+import { roundDue, SPEND, type Budget } from '@kuraa/feature-kit';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
@@ -33,6 +34,8 @@ export interface PdfLinkWorld {
   label(kind: 'device' | 'source', id: string): string;
   /** Told when a device or a library may have changed; returns how to stop. */
   watch?(onChange: () => void): () => void;
+  /** What the device may spend now (0389): the clock's rounds paced by it. Spending where absent. */
+  budget?(): Budget;
   log(message: string): void;
 }
 
@@ -326,6 +329,7 @@ export class PdfLinks {
 
   /** Every link in step, one after another; each failure said on its link, not thrown. */
   keepAll(): Promise<void> {
+    this.lastRound = Date.now();
     return this.inTurn(async () => {
       const links = await this.load();
       this.watching(links.length > 0);
@@ -337,9 +341,12 @@ export class PdfLinks {
     });
   }
 
-  /** A round of the clock: none while they rest. */
+  /** When the last round began. */
+  private lastRound = 0;
+
+  /** A round of the clock: none while they rest; at their resting pace while the device saves its battery, none offline (0389). */
   private readonly tick = () => {
-    if (Date.now() >= this.restUntil) void this.keepAll();
+    if (Date.now() >= this.restUntil && roundDue(this.world.budget?.() ?? SPEND, this.lastRound)) void this.keepAll();
   };
 
   /** A link's round; whether it went without failing. */

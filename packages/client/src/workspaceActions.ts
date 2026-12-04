@@ -127,14 +127,31 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
    */
   async function openYours(w: YourWorkspace) {
     if (!(await askConfirm(S.workspaceSwitcher.openHereAsk(w.name, w.on), S.workspaceSwitcher.openHere))) return;
-    notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? '') };
-    try {
-      const added = await hubApi.value.openYours(w.id);
-      leaveWorkspace();
-      await ctx.loadHub(added.id);
-      notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name) };
-    } catch (e) {
-      fail(e);
+    await copyYours([w]);
+  }
+
+  /**
+   * Workspaces of yours copied here, one after another, as you asked (the menu's, or those ticked as the welcome signed
+   * you in: 0387), each said as it is copied; the first copied opened. One not copied (none of your computers holding
+   * it on) is said, and the others still copied.
+   */
+  async function copyYours(list: YourWorkspace[]) {
+    let opened = false;
+    for (const w of list) {
+      notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? '') };
+      try {
+        const added = await hubApi.value.openYours(w.id);
+        if (!opened) {
+          opened = true;
+          leaveWorkspace();
+          await ctx.loadHub(added.id);
+        } else {
+          await ctx.loadHub();
+        }
+        notice.value = { kind: 'info', text: S.workspaceSwitcher.copied(added.name) };
+      } catch (e) {
+        fail(e);
+      }
     }
   }
 
@@ -213,5 +230,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, removeWorkspace, renameWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, renameWorkspace };
 }

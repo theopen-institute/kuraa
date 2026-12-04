@@ -714,7 +714,7 @@ revealFolderOf(selected.value);
 .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A name typed in its row (0310): where the name was, as tall as the row. */
 .tree-naming {
-  flex: 1; min-width: 0; margin: -2px 0; padding: 1px 4px; font: inherit; font-weight: normal; color: var(--text);
+  flex: 1; min-width: 0; margin: -2px 0; padding: var(--sp-1) var(--sp-4); font: inherit; font-weight: normal; color: var(--text);
   background: var(--bg); border: 1px solid var(--accent); border-radius: var(--r-2); outline: none; cursor: text;
 }
 .tree-file.untitled .tree-name { color: var(--muted); font-style: italic; }

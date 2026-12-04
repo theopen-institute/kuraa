@@ -338,8 +338,9 @@ html.keyboard .format-bar { padding-bottom: 0; }
 .centre-stack:has(> .format-bar-place > .format-bar-top) .editor-mount:not(.editor-mount-lines) { padding-top: var(--sp-32); }
 .app.page-alone .format-bar-top { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .format-bar-top:hover, .app.page-alone .format-bar-top:focus-within { opacity: 1; }
-/* While it is shown, the drawer's button is not, over the text being written; the keyboard put away, it is back. */
-.panes.nav-drawer:has(.format-bar) .nav-show { display: none; }
+/* While the touch screen's bar is shown, the drawer's button is not, over the text being written; the keyboard put away,
+   it is back. Not for a computer's bar at the top (0396), always there: a narrow window would have no way to its drawer. */
+.panes.nav-drawer:has(.format-bar:not(.format-bar-top)) .nav-show { display: none; }
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
 .at-cursor.above { transform: translateY(-100%); }

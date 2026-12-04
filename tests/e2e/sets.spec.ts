@@ -409,6 +409,8 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await expect.poll(() => readIn(`${folder}/report.md`)).toContain('title: Write the report now\n');
 
   // A row dragged by its title onto a folder in the tree: out of the set, into that folder.
+  // The folder in view first: earlier specs' folders may fill the tree above it, and a drop off the screen lands nowhere.
+  await page.getByTestId(`folder:${home}`).scrollIntoViewIfNeeded();
   await titleCell(`${folder}/milk.md`).dragTo(page.getByTestId(`folder:${home}`));
   await expect.poll(() => readIn(`${home}/milk.md`)).toContain('title: Buy milk');
   expect(readIn(`${folder}/milk.md`)).toBe('');

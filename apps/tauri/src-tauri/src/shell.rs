@@ -508,7 +508,9 @@ impl Shell {
         }
         // The page first, while the host still listens: what the client had still to send goes. Not waited for long.
         if Self::window(app).is_some() {
+            eprintln!("[tauri] closing: the closing page shown");
             self.show(app, app_url(if restart { "closing.html?restart=1" } else { "closing.html" }), None);
+            eprintln!("[tauri] closing: the closing page asked for");
             let until = std::time::Instant::now() + Duration::from_secs(1);
             while !self.state.lock().unwrap().loaded && std::time::Instant::now() < until {
                 std::thread::sleep(Duration::from_millis(20));

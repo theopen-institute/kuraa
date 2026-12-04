@@ -432,6 +432,11 @@ function restorePlace(v: EditorView, place: Place) {
     } else v.focus();
   } else if (free && focus === 'text') v.focus();
   if (scroller.value) scroller.value.scrollTop = place.scroll;
+  // Again once the formatting bar over the text is back (0396): drawn as the editor is, a moment after this, it makes
+  // the text's box shorter and its top lower; set before it, a place near the end was clamped short of where it was.
+  void nextTick(() => {
+    if (scroller.value && view.value === v) scroller.value.scrollTop = place.scroll;
+  });
 }
 
 /**

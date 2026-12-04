@@ -459,6 +459,7 @@ fn main() {
                 return;
             }
             api.prevent_exit();
+            eprintln!("[tauri] asked to quit");
             if shell.quitting.load(Ordering::SeqCst) {
                 return shell.quit_now();
             }
@@ -480,8 +481,12 @@ fn main() {
             let shell = app.state::<Shared>().inner().clone();
             if !shell.stopped.load(Ordering::SeqCst) {
                 api.prevent_close();
+                // Said on stderr, not the host's log: what the shell does as it closes, should the host not be listening.
                 if shell.quitting.load(Ordering::SeqCst) || !tray::hide_instead(app) {
+                    eprintln!("[tauri] the window closed: quitting");
                     app.exit(0);
+                } else {
+                    eprintln!("[tauri] the window closed: hidden, kept in the menu bar");
                 }
             }
         }

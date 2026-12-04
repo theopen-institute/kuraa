@@ -110,6 +110,18 @@ test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the 
 });
 
 test('a seam between two documents: Join makes them one, the one below added to the one above (0192)', async ({ page }) => {
+  // Join is Documents in documents' (subdocuments), off by default (0371): on for this test, off again after it.
+  const turn = async (on: boolean) =>
+    expect((await api('/api/features/subdocuments', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Writer', email: 'w@example.org', color: '#3366aa' } }) })).status).toBe(200);
+  await turn(true);
+  try {
+    await seamJoined(page);
+  } finally {
+    await turn(false);
+  }
+});
+
+async function seamJoined(page: Page) {
   const folder = `seam-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones in the harbour.')).status).toBe(201);
@@ -129,4 +141,4 @@ test('a seam between two documents: Join makes them one, the one below added to 
   await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toMatch(/We came by sea\.\n\n# Boats\n\nLittle ones in the harbour\./);
   await expect(b).toHaveCount(0);
   await expect(a).toContainText('Little ones in the harbour.');
-});
+}

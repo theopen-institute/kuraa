@@ -116,6 +116,8 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   await chunk(ada, 0).locator('.cm-line').first().click();
   await ada.keyboard.press('End');
   await ada.keyboard.type('; Sys.sleep(30)');
+  // The change taken in before it is run: else the code before it runs, at once, and there is nothing to stop.
+  await expect(output(ada, 0).locator('.chunk-stale')).toHaveText('code changed since');
   await chunk(ada, 0).getByRole('button', { name: '▶ Run' }).click();
   await expect(chunk(ada, 0).locator('.chunk-status')).toContainText('Running', { timeout: 30_000 });
   await chunk(ada, 0).getByRole('button', { name: 'Stop' }).click();

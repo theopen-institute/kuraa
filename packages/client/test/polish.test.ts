@@ -10,15 +10,17 @@ import { backspaceGoesBack, keyLabel, keyMatches } from '../src/keys.js';
 import { helpMatches, helpSheet } from '../src/help.js';
 
 describe('errors in plain words', () => {
-  it('says the common ones plainly, with what to do, and keeps what was said for Details', () => {
-    const git = explain(new Error("git push failed (128): fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com"));
+  it('says the common ones plainly by the kind the host says they are (0325), and keeps what was said for Details', () => {
+    const said = "git push failed (128): fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com";
+    const git = explain(new ApiError(500, said, { error: said, kind: 'remote-unreachable' }));
     expect(git.text).toBe(S.errors.remoteUnreachable);
     expect(git.details).toContain('Could not resolve host');
-    expect(explain(new Error("fatal: Unable to create '/w/.git/index.lock': File exists.")).text).toBe(S.errors.gitBusy);
-    expect(explain(new Error('git@github.com: Permission denied (publickey).')).text).toBe(S.errors.remoteAuth);
-    expect(explain(new Error('! [rejected] main -> main (fetch first)')).text).toBe(S.errors.remoteAhead);
-    expect(explain(new Error("EACCES: permission denied, open '/w/notes.md'")).text).toBe(S.errors.permission);
-    expect(explain(new Error('ENOSPC: no space left on device')).text).toBe(S.errors.diskFull);
+    expect(explain(new ApiError(500, 'x', { kind: 'git-busy' })).text).toBe(S.errors.gitBusy);
+    expect(explain(new ApiError(500, 'x', { kind: 'disk-full' })).text).toBe(S.errors.diskFull);
+    // Git's own words are the host's to read: here, without a kind, they are hidden behind Details.
+    expect(explain(new Error('fatal: Could not resolve host: github.com')).text).toBe(S.errors.generic);
+    // A kind the page has no words for: said as the message is.
+    expect(explain(new ApiError(500, 'Give it a name.', { kind: 'later' })).text).toBe('Give it a name.');
   });
 
   it('knows a host that cannot be reached, and an access code turned down, by their status', () => {

@@ -28,10 +28,10 @@ import { hashing } from './crypto.js';
 import { dirname, join, posix, resolve } from 'node:path';
 import { emptiedDir, emptyDir, renderDrawingText, STANDARD_FORMATS, type Renderer, type RenderDrawing, type RenderFormat, type RenderFormatInfo, type RenderLinks, type RenderResult } from '@kuraa/run-kit';
 import { blockLanguage } from '@kuraa/editor-kit';
-import { fencedBlocks, type Drawings } from './drawings.js';
+import type { Drawings } from './drawings.js';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
-import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
+import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
 import type { SentComment, WebAssemblyJobs } from '@kuraa/run-kit';
 import { renameOver } from './files.js';
@@ -217,6 +217,8 @@ export class Renders {
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
     drawings?: Drawings;
+    /** The type a path's documents have (a folder's book is its `book.md`'s): its blocks drawn are read by its own parse. */
+    typeFor?(path: string): DocumentType | undefined;
     log(m: string): void;
     /** How long past its time limit a render is given before it is given up (default GRACE_MS; the tests' is shorter). */
     graceMs?: number;
@@ -229,12 +231,25 @@ export class Renders {
   private async blockDrawings(path: string, joined: CompiledBook | null): Promise<{ found: { drawing: RenderDrawing; from: string }[]; undrawn: number }> {
     const kept = this.o.drawings;
     if (!kept) return { found: [], undrawn: 0 };
+    // Its blocks as its type reads them (a code block whose language its node says, as the page draws it), not as
+    // Markdown's fences would be: a type with no such blocks has none drawn.
+    const type = this.o.typeFor?.(asRendered(path));
+    const hints = Object.entries(type?.editor?.nodeViews ?? {}).filter(([, h]) => h.kind === 'code' && h.languageAttr);
+    if (!type || !hints.length) return { found: [], undrawn: 0 };
     const text = joined ? joined.text : await readFile(resolve(this.o.root, path), 'utf8').catch(() => null);
-    if (!text || !/^[ \t]*(`{3,}|~{3,})/m.test(text)) return { found: [], undrawn: 0 };
+    if (!text) return { found: [], undrawn: 0 };
+    const attrOf = new Map(hints.map(([name, h]) => [name, (h as { languageAttr: string }).languageAttr]));
+    const blocks: { info: string; text: string }[] = [];
+    type.parse(text).doc.descendants((node) => {
+      const attr = attrOf.get(node.type.name);
+      if (attr) blocks.push({ info: String(node.attrs[attr] ?? ''), text: node.textContent });
+      return !node.isTextblock;
+    });
+    if (!blocks.length) return { found: [], undrawn: 0 };
     const known = await kept.known();
     const found = new Map<string, { drawing: RenderDrawing; from: string }>();
     let undrawn = 0;
-    for (const b of fencedBlocks(text)) {
+    for (const b of blocks) {
       const lang = blockLanguage(b.info);
       if (!lang || !known.has(lang.language)) continue;
       const t = renderDrawingText(b.text);

@@ -105,31 +105,3 @@ export class Drawings {
     }
   }
 }
-
-/**
- * The fenced blocks of a Markdown document: each with its info string (as written after the fence) and its text,
- * the fence's indent taken from each line, as pandoc reads them. Blocks in a quote are not found.
- */
-export function fencedBlocks(text: string): { info: string; text: string }[] {
-  const out: { info: string; text: string }[] = [];
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const open = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(lines[i]!);
-    if (!open) continue;
-    const [, indent, fence, info] = open as unknown as [string, string, string, string];
-    if (fence[0] === '`' && info.includes('`')) continue;
-    const body: string[] = [];
-    let j = i + 1;
-    for (; j < lines.length; j++) {
-      const close = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(lines[j]!);
-      if (close && close[1]![0] === fence[0] && close[1]!.length >= fence.length) break;
-      const line = lines[j]!;
-      let cut = 0;
-      while (cut < indent.length && cut < line.length && (line[cut] === ' ' || line[cut] === '\t')) cut++;
-      body.push(line.slice(cut));
-    }
-    out.push({ info: info.trim(), text: body.join('\n') });
-    i = j;
-  }
-  return out;
-}

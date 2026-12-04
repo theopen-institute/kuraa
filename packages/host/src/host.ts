@@ -537,6 +537,7 @@ export class Host {
       root: this.dir,
       stateDir: join(await this.git.gitDir(), 'kuraa'),
       drawings: this.drawings,
+      typeFor: (p) => this.typeFor(p),
       runner: this.runner,
       flush: (path) => this.writeForRender(path),
       madeFrom: (path) => this.madeFrom(path),

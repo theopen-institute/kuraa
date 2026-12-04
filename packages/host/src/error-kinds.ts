@@ -1,0 +1,71 @@
+// What kind of error an answer carries (0325: the page read git's and libgit2's text): told by the
+// host, which runs git and knows Node's error codes, as a word the page says in plain words (its errors.ts), the
+// message itself kept for its Details. An error of no kind known is said as it is, or as something gone wrong.
+
+/** The kinds of error the page has words for. */
+export type ErrorKind =
+  | 'git-busy'
+  | 'git-operation'
+  | 'remote-auth'
+  | 'remote-unreachable'
+  | 'remote-missing'
+  | 'remote-ahead'
+  | 'disk-full'
+  | 'permission'
+  | 'encoding'
+  | 'link'
+  | 'exists'
+  | 'not-found'
+  | 'timeout';
+
+/** Node's error codes (an errno's, or a network call's), by kind. */
+const BY_CODE: Record<string, ErrorKind> = {
+  ENOSPC: 'disk-full',
+  EACCES: 'permission',
+  EPERM: 'permission',
+  EROFS: 'permission',
+  EEXIST: 'exists',
+  ENOENT: 'not-found',
+  ETIMEDOUT: 'timeout',
+  ECONNREFUSED: 'remote-unreachable',
+  ECONNRESET: 'remote-unreachable',
+  ENOTFOUND: 'remote-unreachable',
+  EAI_AGAIN: 'remote-unreachable',
+  ENETUNREACH: 'remote-unreachable',
+  EHOSTUNREACH: 'remote-unreachable',
+};
+
+/**
+ * What git, libgit2 and the host's own refusals say, by kind: first match wins, so the git rules (whose text may
+ * quote a path or an errno) come before the file system's.
+ */
+const BY_TEXT: [RegExp, ErrorKind][] = [
+  [/index\.lock|another git process|Unable to create '[^']*\.lock'|failed to lock file/i, 'git-busy'],
+  [/middle of an operation|rebase in progress|MERGE_HEAD|cherry-pick in progress|Saving is paused/i, 'git-operation'],
+  [/Permission denied \(publickey|Authentication failed|could not read Username|terminal prompts disabled|Host key verification failed|authentication required|HTTP 40[13]/i, 'remote-auth'],
+  [/Could not resolve host|Could not read from remote|unable to access|Network is unreachable|Connection timed out|Connection refused|failed to resolve address/i, 'remote-unreachable'],
+  [/Repository not found|does not appear to be a git repository|repository '[^']*' not found/i, 'remote-missing'],
+  [/\[rejected\]|non-fast-forward|failed to push some refs|fetch first|cannot push because a reference that you are trying to update on the remote contains commits/i, 'remote-ahead'],
+  [/ENOSPC|No space left/i, 'disk-full'],
+  [/EACCES|EPERM|EROFS|permission denied|read-only file system/i, 'permission'],
+  [/not (saved as )?UTF-8/i, 'encoding'],
+  [/is a link to somewhere else|symbolic link/i, 'link'],
+  [/EEXIST|already exists/i, 'exists'],
+  [/ENOENT|no such file or directory/i, 'not-found'],
+  [/ETIMEDOUT|timed out|took too long/i, 'timeout'],
+];
+
+/** The kind of an error thrown here, or null: by its code where Node gave one, else by what it says. */
+export function errorKind(error: unknown): ErrorKind | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === 'string' && BY_CODE[code]) return BY_CODE[code];
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  for (const [pattern, kind] of BY_TEXT) if (pattern.test(message)) return kind;
+  return null;
+}
+
+/** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */
+export function errorBody(error: unknown): { error: string; kind?: ErrorKind } {
+  const kind = errorKind(error);
+  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}) };
+}

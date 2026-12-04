@@ -5,7 +5,8 @@ to [0318](0318-a-fingers-targets.md): what made a phone fiddly to use.
 
 **Status: built.** The owner (2026-12-04), using Kuraa on their iPhone: *"The ergonomics are not great right now, and
 there's a lot of futzy interference with things like long presses triggering both kuraa functions and webkit
-functions in competition with each other."*
+functions in competition with each other."* Changed by [0347](0347-held-then-moved-a-drag.md): a press whose menu
+opened, then moved, drags what it pressed, by a drag of the page's own.
 
 ## A long press is one thing's
 

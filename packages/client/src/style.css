@@ -626,6 +626,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 }
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) { .pane-right { animation: none; } }
 
+/* A drag made of a finger's moves (0347, touchDrag.ts): a copy of what is dragged follows the finger, lifted; what is
+   dragged stays where it was, faint, until it is dropped. */
+.touch-drag-ghost { position: fixed; z-index: 10000; margin: 0; pointer-events: none; background: var(--surface); border-radius: var(--r-6); box-shadow: 0 6px 20px rgb(0 0 0 / 0.22); opacity: 0.92; overflow: hidden; }
+.touch-dragged { opacity: 0.4; }
+
 /* A touch screen (0294): what shows on hover is shown, as there is nothing to point with; a text field's text at 16px,
    so iOS does not zoom the page into it. */
 @media (hover: none) {

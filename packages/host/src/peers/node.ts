@@ -26,8 +26,8 @@ import { Identity, MAX_PROOF } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import { belongs } from './topics.js';
 import { decodeLink, linkProven } from './invite.js';
-import { joinLan } from './lan.js';
-import { addressGroup, listenTcp } from './tcp.js';
+import { addressGroup } from './tcp.js';
+import { LocalTransport, type Transport } from './transport.js';
 import { isVersion } from './versions.js';
 import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
@@ -245,10 +245,34 @@ export class PeerNode {
    * acted on but as versionNews says. A member's alone (anyone can say hello), so it is as long as the members.
    */
   readonly releases = new Map<string, string>();
-  /** The local network (lan.ts): how this device says where it is, and its codes. */
-  private lan: { say(ask: boolean): void; leave(): void } | null = null;
+  /** Taking connections over TCP and saying where on the local network (transport.ts), once started. */
+  private local: LocalTransport | null = null;
+  /** The local network (lan.ts): how this device says where it is. */
+  private get lan() {
+    return this.local?.lan ?? null;
+  }
   /** Taking connections over TCP (tcp.ts): the process's port, and how to stop. */
-  private tcp: { port: number; stop(): void } | null = null;
+  private get tcp() {
+    return this.local?.tcp ?? null;
+  }
+  /** Hyperswarm and its DHT node, as a transport: let go of and taken up again with the app (0360). */
+  private readonly swarmTransport: Transport = {
+    name: 'the DHT',
+    suspend: async () => {
+      await this.swarm?.suspend();
+    },
+    resume: async () => {
+      const started = Date.now();
+      await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
+    },
+    close: async () => {
+      await this.swarm?.destroy();
+    },
+  };
+  /** The ways devices reach this one (0249, 0360): the local network first, as it comes back at once. */
+  private transports(): Transport[] {
+    return [...(this.local ? [this.local] : []), this.swarmTransport];
+  }
   /** Connections of this layer's own: on the local network, over TCP, tunnels once open (connections.ts). */
   private readonly connections: Connections;
   /** Tunnels through and to the devices here (tunnels.ts). */
@@ -607,23 +631,17 @@ export class PeerNode {
    * and checked with this device's key, as the DHT's connections are.
    */
   private async startTcp(): Promise<void> {
-    const tcp = await listenTcp(this.myKey, this.o.peerPort, (sock, settled) => this.connections.tcpAccept(sock, settled), (m) => this.o.log(m));
-    // Closed meanwhile (0071: nothing of a device outlives its closing): close() found no listener to stop, so it is
-    // stopped here, and the local network not joined; the port is let go of once no workspace takes it (tcp.ts).
-    if (tcp && this.closing) return tcp.stop();
-    this.tcp = tcp;
-    if (!tcp || this.closing || this.o.lan === false) return;
-    const port = tcp.port;
-    const lan = await joinLan({
+    this.local = new LocalTransport({
       key: this.myKey,
-      port: () => port,
+      port: this.o.peerPort,
+      lan: this.o.lan !== false,
+      accept: (sock, settled) => this.connections.tcpAccept(sock, settled),
       keys: () => this.announcing.lanKeys,
       found: (key, host, p) => this.connections.lanFound(key, host, p),
-    }, (m) => this.o.log(m));
-    // Closed while joining it: left, as close() would have.
-    if (this.closing) return lan.leave();
-    this.lan = lan;
-    lan.say(true);
+      log: (m) => this.o.log(m),
+    });
+    // Closed meanwhile (0071: nothing of a device outlives its closing): close() lets go of what it took (transport.ts).
+    await this.local.start();
   }
 
   /** Let Hyperswarm connect to a device again (connections.ts, unban): when a link closes, and as the tests ask for it. */
@@ -1399,16 +1417,20 @@ export class PeerNode {
     this.suspended = true;
     this.reaching.letGo();
     for (const link of this.links.values()) link.close();
-    await this.swarm?.suspend();
+    // Each transport let go of (0360): the DHT's, and the TCP listener and the local network's socket, which a phone's
+    // system may take from a process in the background, so they would not be listening on its return.
+    for (const t of this.transports()) await t.suspend().catch((e: Error) => this.o.log(`peers: could not let go of ${t.name}: ${e.message}`));
   }
 
-  /** Back from the background: the DHT node and discovery again, the workspace's devices dialled as at the start. */
+  /** Back from the background: each transport again, the workspace's devices dialled as at the start. */
   async resume(): Promise<void> {
     if (this.closing || !this.suspended) return;
     this.suspended = false;
     // Each stage of it said, with how long it has taken: reaching devices again waits for all of it (0327).
-    const started = Date.now();
-    await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
+    for (const t of this.transports()) {
+      if (this.closing) return;
+      await t.resume().catch((e: Error) => this.o.log(`peers: could not take up ${t.name} again: ${e.message}`));
+    }
     if (this.closing) return;
     for (const m of await this.devicesToDial()) this.dial(m.key);
     await this.connections.dialKnown();
@@ -1455,8 +1477,7 @@ export class PeerNode {
     this.transfer.close();
     this.connections.close();
     if (this.key) this.tunnels.unregister();
-    this.lan?.leave();
-    this.tcp?.stop();
+    await this.local?.close();
     await this.hintsStore.flush();
     for (const t of this.dialling.values()) clearTimeout(t);
     for (const link of this.links.values()) link.close();
@@ -1464,7 +1485,7 @@ export class PeerNode {
     // taken away) once this device is closed.
     await this.transfer.settled();
     await this.net.release();
-    await this.swarm?.destroy();
+    await this.swarmTransport.close();
     await this.bridge.close();
   }
 }

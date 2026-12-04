@@ -10,3 +10,6 @@ export const outlineFeature = defineFeature({
   description: 'The document’s headings, to go to one (⌥⌘O).',
   onByDefault: true,
 });
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default outlineFeature;

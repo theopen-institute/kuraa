@@ -267,3 +267,6 @@ export const templatesFeature = defineFeature({
     };
   },
 });
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default templatesFeature;

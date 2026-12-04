@@ -4,6 +4,15 @@
   "description": "A document's history: its versions listed, saves grouped into editing sessions, and versions saved by name (0317).",
   "private": true,
   "type": "module",
+  "kuraa": {
+    "id": "history",
+    "label": "History",
+    "host": "./src/index.ts",
+    "client": "./src/client.ts",
+    "contracts": {
+      "feature": "4.3"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts"

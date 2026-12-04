@@ -2,7 +2,7 @@
 // as its view joins them (pdfTextOf, 0202), so that a place found in it is one the view brings into view.
 import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { pdfTextOf, type PdfTextItem } from '@kuraa/feature-ui';
+import { pdfTextOf, type PdfTextItem } from '../src/pdfText.js';
 import { pageOf } from '@kuraa/kernel';
 import { pdfFile } from '../src/index.js';
 import { pagesPdf, tinyPdf } from '../../../tests/e2e/pdfs.js';

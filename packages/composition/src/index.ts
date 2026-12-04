@@ -11,3 +11,6 @@ export const compositionFeature = defineFeature({
   description: 'The page alone, full screen, with typewriter scrolling and the words at its foot: ⌥⌘P, or the document’s ⋯ menu.',
   onByDefault: true,
 });
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default compositionFeature;

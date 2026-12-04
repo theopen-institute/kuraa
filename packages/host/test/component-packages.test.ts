@@ -43,7 +43,7 @@ describe('components named by package', () => {
       expect(both.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.cloud', false], ['acme.copy', true]]);
       // Against what the host has loaded already: a feature's file type, an engine, a component of the same id.
       const loaded = loadedIds({ features: [{ apiVersion: 4, id: 'acme.notes', label: 'Notes', types: [{ id: 'acme.note' }] } as never], run: { components: [{ apiVersion: 4, kinds: { code: '1.0' }, name: 'echo', engines: [{ id: 'acme.echo' }] } as never] } });
-      const typed = pkg('typed', 'acme.typed', "{ apiVersion: 2, type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }");
+      const typed = pkg('typed', 'acme.typed', "{ apiVersion: 3, type: { id: 'acme.note', label: 'Note', match: () => false, version: 1, schema: {}, parse() {}, serialize() {} } }");
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
       const md = pkg('md', 'acme.md', "{ apiVersion: 4, id: 'acme.md', label: 'Md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], open: () => ({}) }");
@@ -77,14 +77,15 @@ describe('components named by package', () => {
     expect(o.types!.map((t) => t.id).slice(-1)).toEqual(['acme.lines']);
     expect(o.types!.map((t) => t.id)).toContain('pandoc-markdown');
     const type = { id: 'acme.other', label: 'Other', match: () => false, version: 1 };
-    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(new RegExp(`its format "acme\\.other" was written for version 9\\.0 of the format API; this host speaks version 2\\.${FORMAT_API_MINOR}\\.`));
-    await expect(loadComponents([{ apiVersion: 2, apiMinor: 99, type } as never])).rejects.toThrow(new RegExp(`version 2\\.99 of the format API; this host speaks version 2\\.${FORMAT_API_MINOR}: it needs a newer Kuraa`));
-    // Written for the format contract 1.x, before 0245's 2.0: refused.
-    await expect(loadComponents([{ apiVersion: 1, apiMinor: 4, type } as never])).rejects.toThrow(new RegExp(`version 1\\.4 of the format API; this host speaks version 2\\.${FORMAT_API_MINOR}\\.`));
-    await expect(loadComponents([{ apiVersion: 2, type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
-    await expect(loadComponents([{ apiVersion: 2, type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
-    expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '2.0' } }, null)).toBeNull();
-    expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '1.4' } }, null)).toMatch(new RegExp(`version 1\\.4 of the format API; this host speaks version 2\\.${FORMAT_API_MINOR}$`));
+    await expect(loadComponents([{ apiVersion: 9, type } as never])).rejects.toThrow(new RegExp(`its format "acme\\.other" was written for version 9\\.0 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}\\.`));
+    await expect(loadComponents([{ apiVersion: 3, apiMinor: 99, type } as never])).rejects.toThrow(new RegExp(`version 3\\.99 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}: it needs a newer Kuraa`));
+    // Written for the format contract 2.x, before 0331's 3.0, or 1.x, before 0245's 2.0: refused.
+    await expect(loadComponents([{ apiVersion: 2, apiMinor: 4, type } as never])).rejects.toThrow(new RegExp(`version 2\\.4 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}\\.`));
+    await expect(loadComponents([{ apiVersion: 1, apiMinor: 4, type } as never])).rejects.toThrow(new RegExp(`version 1\\.4 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}\\.`));
+    await expect(loadComponents([{ apiVersion: 3, type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
+    await expect(loadComponents([{ apiVersion: 3, type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);
+    expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '3.0' } }, null)).toBeNull();
+    expect(manifestProblem({ id: 'acme.lines', host: './h.js', contracts: { format: '1.4' } }, null)).toMatch(new RegExp(`version 1\\.4 of the format API; this host speaks version 3\\.${FORMAT_API_MINOR}$`));
   });
 
   it('take a theme as data, checked, and refuse one that hides the app’s text or warnings (0196, step 4)', async () => {

@@ -2,7 +2,7 @@
 // citation), a word broken at a line's end joined, paragraphs, and each character said mapped to its place in the
 // PDF's text.
 import { describe, expect, it } from 'vitest';
-import { pdfLines, pdfSpeechOf, type SpeechItem, type SpeechPage } from '../src/pdfSpeech.js';
+import { pdfLines, pdfSpeechOf, type SpeechItem, type SpeechPage } from '../src/view/pdfSpeech.js';
 
 /** A page of lines, each one item: [text, x, baseline y, size]. Offsets counted as pdfTextOf would, a line a line. */
 function pages(...ps: [string, number, number, number][][]): { pages: SpeechPage[]; text: string } {

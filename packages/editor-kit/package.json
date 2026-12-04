@@ -1,12 +1,11 @@
 {
   "name": "@kuraa/editor-kit",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "The contract a Kuraa format is written against: its type, and in the page its editor module (plugins, node views, header fields, commands) or view module.",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./drawing": "./src/drawing.ts"
+    ".": "./src/index.ts"
   },
   "files": [
     "dist"
@@ -17,21 +16,13 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
-      },
-      "./drawing": {
-        "types": "./dist/drawing.d.ts",
-        "import": "./dist/drawing.js"
       }
     }
   },
   "scripts": {
     "build": "tsup && node ../../scripts/contract-types.mjs editor-kit"
   },
-  "dependencies": {
-    "domhandler": "^5.0.3",
-    "htmlparser2": "^10.1.0",
-    "postcss": "^8.5.33"
-  },
+  "dependencies": {},
   "peerDependencies": {
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

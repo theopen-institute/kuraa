@@ -1,7 +1,7 @@
 // Block renderers (0196, §8, step 12): a fenced block whose language a component claims (```mermaid) shown as what it
 // describes, a diagram, a chart, a tune, drawn from its text alone. A renderer is the page's: it is given the block's
 // text and answers with SVG, or with what is wrong with the block. What it draws is checked before it is shown or kept
-// (`@kuraa/editor-kit/drawing`), and the page sends the host what it drew in the light scheme, which the host keeps
+// (`@kuraa/drawing-check`, the core's), and the page sends the host what it drew in the light scheme, which the host keeps
 // and puts in place of the block when the document is rendered (exports, Preview). Nothing of it is stored in the
 // document: without the renderer, a block is its text, as it was.
 

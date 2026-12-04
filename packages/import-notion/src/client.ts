@@ -8,3 +8,6 @@ export const notionImportClient = defineClientFeature({
   id: 'import-notion',
   contributes: [contribute(SOURCES, notionSource)],
 });
+
+// Its manifest's client module (0333): the feature's client half.
+export default notionImportClient;

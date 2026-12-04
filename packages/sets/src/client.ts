@@ -104,3 +104,6 @@ export const setsClient = defineClientFeature({
     return sets.value.has(folder) ? { label: S.mark, icon: LIST, whole: true, testid: `mark:set:${folder}` } : null;
   },
 });
+
+// Its manifest's client module (0333): the feature's client half.
+export default setsClient;

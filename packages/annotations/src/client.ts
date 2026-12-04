@@ -18,3 +18,6 @@ export const annotationsClient = defineClientFeature({
 });
 
 export const clients = { annotations: annotationsClient };
+
+// Its manifest's client module (0333): the feature's client half.
+export default annotationsClient;

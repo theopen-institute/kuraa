@@ -4,13 +4,17 @@
 // them, and the keyboard put away after. A tap keeps the text's focus (the keyboard stays up): the bar takes none.
 // What features offer with the selection (Comment, Code) first, by name, while there is one (0343): in the bar, not
 // over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too.
-import { computed } from 'vue';
+// On a computer (0393), the same bar over the text, while the person has it shown: no keyboard to put away, the
+// selection's actions beside the selection as before, a list of the text's styles where the format gives one
+// (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them.
+import { computed, nextTick } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import type { FormatBarItem } from '@kuraa/editor-kit';
+import type { FormatBarChoice, FormatBarItem } from '@kuraa/editor-kit';
+import { keyLabel } from './keys.js';
 import { S } from './strings.js';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   view: EditorView;
   items: FormatBarItem[];
   undo: Command;
@@ -19,13 +23,33 @@ const props = defineProps<{
   tick: number;
   /** What features offer with the selection (0082), by name. */
   actions?: { label: string; run: () => void; testid?: string }[];
-}>();
+  /** At the editor's foot, a touch screen's (0315); or over the text, a computer's (0393). */
+  place?: 'foot' | 'top';
+}>(), { place: 'foot', actions: () => [] });
 
 const UNDO = { paths: ['M5.5 3.5 2.5 6.5l3 3', 'M2.5 6.5h7a4 4 0 0 1 0 8h-2'] };
 const REDO = { paths: ['M10.5 3.5l3 3-3 3', 'M13.5 6.5h-7a4 4 0 0 0 0 8h2'] };
 const DONE = { paths: ['M2.5 3.5h11v6h-11z', 'M4.5 5.5h.01M6.5 5.5h.01M8.5 5.5h.01M10.5 5.5h.01M11.5 7.5h-7', 'M6 12l2 2 2-2'] };
 
-interface Button { id: string; label: string; glyph: FormatBarItem['glyph']; style?: FormatBarItem['style']; divided?: boolean; on: boolean; can: boolean; run(): void }
+interface Choice { id: string; label: string; can: boolean; on: boolean; run(): void }
+interface Button {
+  id: string;
+  label: string;
+  /** Its tooltip: its name, and its keys where it has some (on a computer). */
+  title: string;
+  glyph: FormatBarItem['glyph'];
+  style?: FormatBarItem['style'];
+  divided?: boolean;
+  on: boolean;
+  can: boolean;
+  run(): void;
+  /** Where the bar is over the text and the format gives them: a list to choose from, in its place. */
+  choices?: Choice[];
+}
+
+const top = computed(() => props.place === 'top');
+/** A name with its keys, on a computer: `Bold (⌘B)`. */
+const titled = (label: string, keys?: string) => (top.value && keys ? `${label} (${keyLabel(keys)})` : label);
 
 const buttons = computed<Button[]>(() => {
   void props.tick;
@@ -43,24 +67,38 @@ const buttons = computed<Button[]>(() => {
       return false;
     }
   };
-  const own = (id: string, label: string, glyph: FormatBarItem['glyph'], c: Command): Button => ({ id, label, glyph, on: false, can: ask(c), run: press(c) });
+  const isOn = (active: ((s: typeof state) => boolean) | undefined) => {
+    try {
+      return !!active?.(state);
+    } catch {
+      return false;
+    }
+  };
+  const choice = (c: FormatBarChoice): Choice => ({ id: c.id, label: c.label, can: ask(c.run), on: isOn(c.active), run: press(c.run) });
+  const own = (id: string, label: string, keys: string, glyph: FormatBarItem['glyph'], c: Command): Button => ({ id, label, title: titled(label, keys), glyph, on: false, can: ask(c), run: press(c) });
   return [
-    own('undo', S.editor.bar.undo, UNDO, props.undo),
-    own('redo', S.editor.bar.redo, REDO, props.redo),
+    own('undo', S.editor.bar.undo, 'Mod-z', UNDO, props.undo),
+    own('redo', S.editor.bar.redo, 'Mod-Shift-z', REDO, props.redo),
     ...props.items.map((i, n) => ({
-      id: i.id, label: i.label, glyph: i.glyph, style: i.style, divided: n === 0 || i.divided,
-      on: (() => {
-        try {
-          return !!i.active?.(state);
-        } catch {
-          return false;
-        }
-      })(),
+      id: i.id, label: i.label, title: titled(i.label, i.keys), glyph: i.glyph, style: i.style, divided: n === 0 || i.divided,
+      on: isOn(i.active),
       can: ask(i.run),
       run: press(i.run),
+      ...(top.value && i.choices?.length ? { choices: i.choices.map(choice) } : {}),
     })),
   ];
 });
+
+/**
+ * A style chosen from a list: done, and the text has the focus again (the list took it). The list then shows what is
+ * there, whether or not it changed (one that could not be made leaves the list as it was).
+ */
+function choose(b: Button, el: HTMLSelectElement) {
+  b.choices?.find((c) => c.id === el.value)?.run();
+  void nextTick(() => {
+    el.value = buttons.value.find((x) => x.id === b.id)?.choices?.find((c) => c.on)?.id ?? '';
+  });
+}
 
 /** The keyboard put away: the text no longer edited (its cursor stays where it was). */
 function done() {
@@ -69,9 +107,9 @@ function done() {
 </script>
 
 <template>
-  <div class="format-bar" role="toolbar" :aria-label="S.editor.bar.name" data-testid="format-bar" @mousedown.prevent @pointerdown.prevent>
+  <div :class="['format-bar', `format-bar-${place}`]" role="toolbar" :aria-label="S.editor.bar.name" :data-testid="top ? 'format-bar-top' : 'format-bar'" @mousedown.prevent @pointerdown.prevent>
     <div class="format-bar-items">
-      <template v-if="actions?.length">
+      <template v-if="!top && actions.length">
         <button
           v-for="a in actions"
           :key="a.label"
@@ -85,19 +123,35 @@ function done() {
       </template>
       <template v-for="b in buttons" :key="b.id">
         <span v-if="b.divided" class="format-bar-divider" aria-hidden="true" />
+        <!-- A list to choose from (0393): the text's style. It takes the focus to open, so the bar's own press is not prevented for it. -->
+        <select
+          v-if="b.choices"
+          class="format-bar-choices"
+          :aria-label="S.editor.bar.style"
+          :title="S.editor.bar.style"
+          :value="b.choices.find((c) => c.on)?.id ?? ''"
+          :data-testid="`format-bar:${b.id}`"
+          @mousedown.stop
+          @pointerdown.stop
+          @change="choose(b, $event.target as HTMLSelectElement)"
+        >
+          <option v-if="!b.choices.some((c) => c.on)" value="" disabled>{{ S.editor.bar.noStyle }}</option>
+          <option v-for="c in b.choices" :key="c.id" :value="c.id" :disabled="!c.can && !c.on">{{ c.label }}</option>
+        </select>
         <button
+          v-else
           type="button"
           tabindex="-1"
           :class="['format-bar-button', b.style && `format-bar-${b.style}`, { on: b.on }]"
           :disabled="!b.can"
           :aria-pressed="b.on"
           :aria-label="b.label"
-          :title="b.label"
+          :title="b.title"
           :data-testid="`format-bar:${b.id}`"
           @click="b.run()"
         ><svg v-if="typeof b.glyph !== 'string'" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in b.glyph.paths" :key="i" :d="d" /></svg><template v-else>{{ b.glyph }}</template></button>
       </template>
     </div>
-    <button type="button" tabindex="-1" class="format-bar-button format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in DONE.paths" :key="i" :d="d" /></svg></button>
+    <button v-if="!top" type="button" tabindex="-1" class="format-bar-button format-bar-done" :aria-label="S.editor.bar.done" :title="S.editor.bar.done" data-testid="format-bar:done" @click="done"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path v-for="(d, i) in DONE.paths" :key="i" :d="d" /></svg></button>
   </div>
 </template>

@@ -1,0 +1,80 @@
+// The formatting bar over the text, on a computer (0393): shown at first, what the keys and the markdown do a click
+// away, a style chosen by name (Normal text, Heading 1, 2, …); the file gets the markdown; hidden from the document's
+// menu, and still hidden once the page is opened again.
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { E2E, MAC } from './env.js';
+
+test('the formatting bar over the text: bold and a heading level a click away, the markdown kept; hidden from the menu, and stays hidden', async ({ page }) => {
+  const path = `format-bar-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: 'Tidewater rising.\n' }),
+  });
+  expect(res.status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Bar%20Tester&email=bar%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('Tidewater rising.');
+  const bar = page.getByTestId('format-bar-top');
+  const button = (b: string) => bar.getByTestId(`format-bar:${b}`);
+  const style = button('heading');
+
+  // Shown at first, over the text; each button's keys in its tooltip.
+  await expect(bar).toBeVisible();
+  await expect(button('bold')).toHaveAttribute('title', MAC ? 'Bold (⌘B)' : 'Bold (Ctrl+B)');
+  // A computer's bar has no keyboard to put away.
+  await expect(bar.getByTestId('format-bar:done')).toHaveCount(0);
+
+  // A word selected, Bold: bold, the button pressed, the text keeps the focus.
+  await editor.locator('p', { hasText: 'Tidewater' }).click();
+  await page.evaluate(() => {
+    const text = [...document.querySelectorAll('[data-testid=editor] p')].find((p) => p.textContent?.startsWith('Tidewater'))!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(text, 0, text, 'Tidewater'.length);
+  });
+  await expect(button('link')).toBeEnabled();
+  await button('bold').click();
+  await expect(editor.locator('strong')).toHaveText('Tidewater');
+  await expect(button('bold')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid=editor]') !== null)).toBe(true);
+
+  // The style by name: Normal text here; Heading 2 chosen, a heading of that level, the text focused again.
+  await expect(style).toHaveValue('paragraph');
+  await style.selectOption('h2');
+  await expect(editor.locator('h2')).toContainText('Tidewater rising.');
+  await expect(style).toHaveValue('h2');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid=editor]') !== null)).toBe(true);
+
+  // The file has the markdown, written by no one.
+  const file = join(E2E.dir, path);
+  await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toContain('## **Tidewater** rising.');
+
+  // And back to Normal text.
+  await style.selectOption('paragraph');
+  await expect(editor.locator('h2')).toHaveCount(0);
+  await expect(editor.locator('p', { hasText: 'Tidewater rising.' })).toBeVisible();
+
+  // In the Source view, none.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  await expect(bar).toHaveCount(0);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  await expect(bar).toBeVisible();
+
+  // Hidden from the document's menu; still hidden once the page is opened again; shown again.
+  await page.getByTestId('document-menu-button').click();
+  await expect(page.getByTestId('toggle-format-bar')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('toggle-format-bar').click();
+  await expect(bar).toHaveCount(0);
+  await page.reload();
+  await page.getByTestId(`file:${path}`).click();
+  await expect(editor).toContainText('Tidewater rising.');
+  await expect(bar).toHaveCount(0);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-format-bar').click();
+  await expect(bar).toBeVisible();
+});

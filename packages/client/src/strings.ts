@@ -119,6 +119,9 @@ export const S = {
     hideSidebar: 'Hide the sidebar',
     source: 'Show the source',
     text: 'Show the text, not its source',
+    /** The formatting bar over the text, on a computer (0393). */
+    showFormatBar: 'Show the formatting bar',
+    hideFormatBar: 'Hide the formatting bar',
     insertTable: 'Insert a table',
     nextConflict: 'Next conflict',
     settings: 'Settings',
@@ -244,6 +247,8 @@ export const S = {
 
   menu: {
     source: 'Source',
+    /** The formatting bar over the text, on a computer (0393), shown or not. */
+    formatBar: 'Formatting bar',
     documentSettings: 'Document settings…',
     /** Over the panels a document's menu shows (0192). */
     show: 'Show',
@@ -366,7 +371,7 @@ export const S = {
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
     /** The formatting bar on a touch screen (0315). */
-    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away' },
+    bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away', style: 'Text style', noStyle: 'Style' },
     opening: (name: string) => `Opening ${name}…`,
     couldNotOpen: (name: string) => `Could not open ${name}.`,
     outsideMerged: 'A change made outside the app was combined with this document.',

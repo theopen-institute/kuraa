@@ -18,3 +18,14 @@ export function loadEditorsOff(): string[] {
 export function saveEditorsOff(ids: string[]): void {
   browserStorage().local.set(KEY, JSON.stringify(ids));
 }
+
+const BAR_KEY = 'kuraa:format-bar';
+
+/** The formatting bar over the text, on a computer (0393): shown unless this person hid it. */
+export function loadFormatBar(): boolean {
+  return browserStorage().local.get(BAR_KEY) !== 'hidden';
+}
+
+export function saveFormatBar(shown: boolean): void {
+  browserStorage().local.set(BAR_KEY, shown ? 'shown' : 'hidden');
+}

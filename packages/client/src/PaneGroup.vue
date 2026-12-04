@@ -84,8 +84,10 @@ export interface PaneGroupApp {
   closeTab: (group: string, tab: string) => void;
   tabMenu: (group: string, tab: string, at: { x: number; y: number }) => void;
   toggleBeside: () => void;
-  /** A file chosen to open in a new tab of this pane (0343: the tabs' ＋). */
+  /** A new document in a new tab of this pane (0343, 0352: the tabs' ＋). */
   newTab: (group: string) => void;
+  /** A document chosen to open in a new tab of `group` (＋ held). */
+  pickTab: (group: string) => void;
   /** The other pane shown, in this one's place (0343). */
   otherPane: (group: string) => void;
   bodyRef: (group: string) => (el: unknown) => void;
@@ -158,6 +160,7 @@ defineProps<{
       @menu="(t, at) => app.tabMenu(v.id, t, at)"
       @beside="app.toggleBeside"
       @add="app.newTab(v.id)"
+      @pick="app.pickTab(v.id)"
       @other="app.otherPane(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">

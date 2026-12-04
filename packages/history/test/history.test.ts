@@ -1,16 +1,16 @@
-// The history panel's grouping of the host's saves into editing sessions.
+// The history panel's grouping of the host's saves into editing sessions (0317: History's).
 import { describe, expect, it } from 'vitest';
-import type { CommitInfo } from '../src/api.js';
+import type { DocumentVersion } from '@kuraa/feature-kit/client';
 import { groupHistory, partsOf } from '../src/history.js';
 
 const at = (h: number) => new Date(Date.UTC(2026, 10, 18, h)).toISOString();
-const c = (hash: string, hour: number, kind: CommitInfo['kind'], subject = 'Edit Notes: Methods (Ada)'): CommitInfo =>
-  ({ hash, author: 'Ada', email: 'ada@example.org', date: at(hour), subject, coAuthors: [], path: 'n.md', kind });
+const c = (id: string, hour: number, kind: DocumentVersion['kind'], subject = 'Edit Notes: Methods (Ada)'): DocumentVersion =>
+  ({ id, author: { name: 'Ada', email: 'ada@example.org' }, date: at(hour), subject, coAuthors: [], path: 'n.md', kind });
 
 describe('groupHistory', () => {
   it('folds consecutive saves close in time into sessions; versions and merges stand alone', () => {
     const commits = [c('a', 12, 'autosave'), c('b', 11, 'autosave'), c('v', 10, 'commit', 'Draft for Bo'), c('d', 9, 'autosave'), c('e', 3, 'autosave'), c('m', 2, 'merge')];
-    expect(groupHistory(commits).map((e) => (e.kind === 'session' ? e.commits.map((x) => x.hash).join('') : e.commit.hash))).toEqual(['ab', 'v', 'd', 'e', 'm']);
+    expect(groupHistory(commits).map((e) => (e.kind === 'session' ? e.versions.map((x) => x.id).join('') : e.version.id))).toEqual(['ab', 'v', 'd', 'e', 'm']);
   });
 
   it('reads the parts a session changed from its messages, oldest first', () => {

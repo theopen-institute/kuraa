@@ -10,7 +10,6 @@ import type { DocumentType } from '@kuraa/kernel';
 import type { FormatEditor } from '@kuraa/editor-kit';
 import type { CommitInfo } from './api.js';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
-import { peopleOf } from './history.js';
 import { S } from './strings.js';
 import ReadOnlyCode from './ReadOnlyCode.vue';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -59,7 +58,8 @@ function compare() {
 }
 
 const date = computed(() => (props.commit ? S.versions.date(props.commit.date) : null));
-const people = computed(() => (props.commit ? peopleOf([props.commit]) : ''));
+/** Who made it, and those it names as co-authors, each once. */
+const people = computed(() => (props.commit ? [...new Set([props.commit.author, ...props.commit.coAuthors.map((a) => a.name)])].join(', ') : ''));
 const outsideName = computed(() => props.outside?.slice(props.outside.lastIndexOf('/') + 1) ?? '');
 onMounted(() => {
   if (props.startComparing) compare();

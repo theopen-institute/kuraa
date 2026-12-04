@@ -60,7 +60,9 @@ export const FEATURE_API_VERSION = 4;
  * `format`, and an `editor` command's keys pressed elsewhere done in the open document's editor (released in 0.22.1).
  * 4.3: device data (0319), `HostFeature.deviceData` and `FeatureContext.deviceData`, a shelf of each device's own data
  * shared with the others; a code chunk's run controls and output drawn by a component (0320, 0322):
- * `CodeService.drawChunks` and `CODE_RUN_KEYS`.
+ * `CodeService.drawChunks` and `CODE_RUN_KEYS`; History's (0317): `DocumentVersion.subject`,
+ * `DocumentService.saveVersion` and `onHistory`, `FeaturePanel.versions`, `FeaturePanelContext.showVersion` and
+ * `shownVersion`, and a `document` command given the open document.
  */
 export const FEATURE_API_MINOR = 3;
 

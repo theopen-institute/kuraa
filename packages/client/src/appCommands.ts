@@ -31,11 +31,9 @@ export interface AppCommandsContext {
   viewing: () => unknown;
   editor: () => InstanceType<typeof Editor> | null;
   showSource: Ref<boolean>;
-  historyOpen: Ref<boolean>;
   readOnly: () => boolean;
   /** The open document's conflicts, as the file list has them. */
   conflicts: () => number;
-  saveVersion: () => Promise<void>;
   openSettings: (section?: SettingsSection) => void;
   toggleHelp: () => void;
   /** Every component's commands. */
@@ -43,7 +41,7 @@ export interface AppCommandsContext {
 }
 
 export function useAppCommands(ctx: AppCommandsContext) {
-  const { layout, showSource, historyOpen } = ctx;
+  const { layout, showSource } = ctx;
   /**
    * What can be done now, by name (0192: Go to file's, after `>`): the core's own (a new document, Back and Forward, a
    * pane beside, the sidebar, Settings, the shortcuts; with a document, how it is seen and what is done with it), then
@@ -66,12 +64,10 @@ export function useAppCommands(ctx: AppCommandsContext) {
       const layoutType = !!type?.editor?.layout;
       const d = S.commands.documentGroup;
       if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, group: d, run: () => (showSource.value = !showSource.value) });
-      out.push({ id: 'core:history', label: historyOpen.value ? c.historyClose : c.history, group: d, run: () => (historyOpen.value = !historyOpen.value) });
       if (!layoutType && !showSource.value) {
         if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => ctx.editor()?.command('insertTable') });
         if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.editor()?.command('nextConflict') });
       }
-      out.push({ id: 'core:save-version', label: S.menu.saveVersion, group: d, run: () => void ctx.saveVersion() });
       out.push({ id: 'core:document-settings', label: S.menu.documentSettings, group: d, run: () => ctx.openSettings('document') });
     }
     out.push(

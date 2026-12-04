@@ -8,7 +8,7 @@
 // (it changed, another was opened) goes to whoever the feature asked to be
 // told; each time it is asked for, to whoever listens for that (onAsk).
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import type { FeaturePanel, FeaturePanelContext, FeatureState } from '@kuraa/feature-kit/client';
+import type { DocumentVersion, FeaturePanel, FeaturePanelContext, FeatureState } from '@kuraa/feature-kit/client';
 import type { EditorView } from 'prosemirror-view';
 import type { HeaderSpec } from '@kuraa/editor-kit';
 import type { ActiveFeature } from './features.js';
@@ -31,6 +31,10 @@ const props = defineProps<{
   asks: number;
   /** How the open document's format keeps its header, if it has one (0094). */
   headerSpec?: HeaderSpec | null;
+  /** The version of the open document shown in its place (its id), if one is (0317). */
+  shownVersion?: string | null;
+  /** Show a version of the open document in its place, or the document again (0317). */
+  showVersion?: (version: DocumentVersion | null) => void;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -56,7 +60,7 @@ const tell = (set: Set<() => void>, what: string) => {
     }
   }
 };
-watch(() => [props.path, props.documentTick, props.document?.writtenAt, props.document?.unsynced], () => tell(listeners, 'a change'));
+watch(() => [props.path, props.documentTick, props.document?.writtenAt, props.document?.unsynced, props.shownVersion], () => tell(listeners, 'a change'));
 watch(() => props.asks, () => tell(askers, 'being asked for'));
 let first: ReturnType<typeof setTimeout> | undefined;
 onBeforeUnmount(() => clearTimeout(first));
@@ -86,6 +90,8 @@ const mount = computed(() => {
     holdOpen: (hold) => {
       held.value = hold;
     },
+    showVersion: (version) => props.showVersion?.(version),
+    shownVersion: () => props.shownVersion ?? null,
   };
   return (el: HTMLElement) => {
     const down = panel.mount(el, ctx);

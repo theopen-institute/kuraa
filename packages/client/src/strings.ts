@@ -116,8 +116,6 @@ export const S = {
     hideSidebar: 'Hide the sidebar',
     source: 'Show the source',
     text: 'Show the text, not its source',
-    history: 'Show the history',
-    historyClose: 'Hide the history',
     insertTable: 'Insert a table',
     nextConflict: 'Next conflict',
     settings: 'Settings',
@@ -213,10 +211,6 @@ export const S = {
   },
 
   versions: {
-    namePrompt: 'Name this version',
-    defaultName: (title: string) => `${title}, ${new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}`,
-    saveVersion: 'Save version',
-    saved: (name: string) => `Saved version ${quote(name)}.`,
     restorePaused: (why: string) => `${why} Restore the version once it is done.`,
     restoreAsk: (date: string) => `Make the document read as it did on ${date}? Everyone editing it will see the change, and you can undo it (${keyLabel('Mod-z')}) like any edit.`,
     restore: 'Restore',
@@ -239,8 +233,6 @@ export const S = {
   menu: {
     source: 'Source',
     documentSettings: 'Document settings…',
-    history: 'History',
-    saveVersion: 'Save version…',
     /** Over the panels a document's menu shows (0192). */
     show: 'Show',
     /** The bar over a document while it keeps conflicts (0192: their Next was in the ⋯ menu). */
@@ -373,19 +365,6 @@ export const S = {
     onlyNow: 'Only now',
     folded: (n: number) => count(n, 'unchanged part', 'unchanged parts'),
     notKept: 'Not kept: whoever made these changes could not change this document. They are kept here, in its history, to read, and for someone who can change it to take up.',
-  },
-
-  history: {
-    title: 'History',
-    close: 'Close History',
-    openFile: 'Open a file to see its history.',
-    merged: 'Work from elsewhere combined',
-    saved: 'Saved',
-    savedParts: (parts: string) => `Saved: ${parts}`,
-    latest: ' · latest',
-    saves: (n: number, parts: string) => `${count(n, 'save', 'saves')}${parts ? `: ${parts}` : ''}`,
-    more: (shown: string, n: number) => `${shown} and ${n} more`,
-    notKept: (who: string) => `Changes by ${who || 'someone'}, not kept`,
   },
 
   tree: {

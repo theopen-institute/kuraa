@@ -18,6 +18,17 @@ const browser = (): FoldStorage => {
 /** Before 0379: `kuraa:files-collapsed:<workspace name>`. */
 const oldKey = (workspaceName: string) => `kuraa:files-collapsed:${workspaceName}`;
 
+let shownBefore = false;
+/**
+ * Whether this is the first time the tree is shown on this page: the app opened again, whose open document's folders
+ * are left as they were kept (0128), not opened to show it. True once.
+ */
+export function firstShown(): boolean {
+  const first = !shownBefore;
+  shownBefore = true;
+  return first;
+}
+
 /** The most kept in all, as JSON: under what the host takes of a feature's settings for you (64 KB). */
 const MOST = 60_000;
 

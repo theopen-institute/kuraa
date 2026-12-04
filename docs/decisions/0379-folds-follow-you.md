@@ -24,6 +24,9 @@ workspace's id, not its name; and how two devices folding at the same moment are
 - **By id, not by name**: a workspace's name settles as it opens and can be renamed, and two may share one; its id is
   the same on every device. The core gives a navigation view the open workspace's id: `NavigationContext.workspaceId()`
   (feature contract 4.12).
+- **The app opened again keeps the open document's folders closed** (0128), now by rule: the tree opens them as it is
+  shown, but not the first time on a page. 0128 had it by timing alone: the folds were read by a name not yet settled as
+  the tree was shown, and came only after. Navigation views are told of the workspace's name and id changing too.
 - **What a browser kept before** (`kuraa:files-collapsed:<name>`) is taken in, once, for a workspace your settings have
   nothing for yet: a device joining takes your folds, rather than overwriting them with its own.
 - **Kept small**: what no longer exists is let go of, as 0128 has it. Under the 64 KB the host keeps of a feature's

@@ -24,7 +24,7 @@ import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tre
 import { openIn, type NavigationContext, type OpenIn } from '@kuraa/feature-kit/client';
 import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
-import { foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
+import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import { droppedFiles, droppedItems } from './dropped.js';
 import TreeFolder from './TreeFolder.vue';
 
@@ -213,8 +213,11 @@ const stopReveal = ctx.onReveal((path, from) => {
   // A new folder shows open.
   if (path.endsWith('/')) expand(path.replace(/\/+$/, ''));
 });
+// The page going (reloaded, closed): what is waiting kept now, as the tree is not unmounted then.
+window.addEventListener('pagehide', saveNow);
 onBeforeUnmount(() => {
   saveNow();
+  window.removeEventListener('pagehide', saveNow);
   stopYou();
   stopChange();
   stopReveal();
@@ -683,7 +686,9 @@ provide(TREE, {
   endNaming,
 });
 
-revealFolderOf(selected.value);
+// The open document's folders opened, but not the first time the tree is shown on the page: the app opened again keeps
+// them as they were left (0128), the folds read just now.
+if (!firstShown()) revealFolderOf(selected.value);
 </script>
 
 <template>

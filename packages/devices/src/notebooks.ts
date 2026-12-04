@@ -63,6 +63,9 @@ interface Linked {
 
 type Status = Pick<OutsideLinkView, 'state' | 'why' | 'at'> & { name?: string };
 
+/** A notebook's link, as the banner above its document says it (0329): in few words, and in full on hovering. */
+const linkedTo = (device: string) => `Linked to your ${device}`;
+const notebookAbout = (device: string, name: string | null) => `${name ? `The notebook ${name}` : 'A notebook'} on your ${device}`;
 const othersNotebook = (by: Linker, label: string) => [`Kept in step by ${by.name}’s Kuraa: what changes in the notebook on their ${label} comes in when theirs next looks.`];
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
 
@@ -320,7 +323,7 @@ export function notebooks(ctx: FeatureContext, devices: () => DevicesService | n
       const state: Status = other ? { state: 'elsewhere', why: othersNotebook(d.by!, d.device.label) } : s ?? { state: 'waiting' };
       return {
         // Both ways (0252, step 5) where it is kept here and the person lets Kuraa write the device's pages.
-        path: d.path, field: d.field, source: d.device.label, what: 'notebook' as const, name: s?.name ?? null, both: !other && kept && !!writes.get(d.device.id),
+        path: d.path, field: d.field, source: d.device.label, label: linkedTo(d.device.label), about: notebookAbout(d.device.label, s?.name ?? null), name: s?.name ?? null, both: !other && kept && !!writes.get(d.device.id),
         by: byView(me, d.by, kept), keptHere: !other && kept,
         state: state.state, ...(state.why ? { why: state.why } : {}), ...(s?.at ? { at: s.at } : {}),
       };

@@ -692,9 +692,10 @@ export const S = {
   // A document linked to something outside the workspace (0191): the banner above it, kept short (0236), the rest
   // said on hovering.
   outsideLink: {
-    to: (what: 'note' | 'notebook', source: string) => (what === 'note' ? `Linked to ${source}` : `Linked to your ${source}`),
-    about: (what: 'note' | 'notebook', source: string, name: string | null, both: boolean) => {
-      const which = what === 'note' ? `A note in ${source}${name ? ` (${name})` : ''}` : `${name ? `The notebook ${name}` : 'A notebook'} on your ${source}`;
+    /** What it is linked to, as its feature says (0329); from a feature written before it, the source's name alone. */
+    to: (label: string | undefined, source: string) => label || `Linked to ${source}`,
+    about: (about: string | undefined, source: string, both: boolean) => {
+      const which = about || `Linked to ${source}`;
       const way = both
         ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
         : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;

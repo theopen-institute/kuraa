@@ -425,7 +425,7 @@ describe('devices on a host', () => {
     // Who linked it by identity too where this computer has one (another test may have made it).
     expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe('---\ntitle: "Field Notebook"\nkuraa-tablet-notebook: "nb-1"\nkuraa-linked-by: "Ana Lima"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link Field Notebook from Tablet');
-    expect(await link()).toMatchObject({ field: 'kuraa-tablet-notebook', source: 'Tablet', what: 'notebook', name: 'Field Notebook', both: false, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
+    expect(await link()).toMatchObject({ field: 'kuraa-tablet-notebook', source: 'Tablet', label: 'Linked to your Tablet', about: 'The notebook Field Notebook on your Tablet', name: 'Field Notebook', both: false, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
     // Linked again: the document linked to it, not another; and the overview says which.
     expect(await (await post('/api/devices/link', { device: 'tablet', id: 'nb-1', folder: '', by })).json()).toEqual({ path: 'field-notebook.md', already: true });
     const overview = await (await api('/api/devices/overview')).json() as { devices: { notebooks: { id: string; linked: string | null }[] | null }[] };

@@ -5,7 +5,7 @@
 > bundle into the next major ([0245](0245-new-majors-of-the-contracts.md)). Changes [0196](0196-components-from-elsewhere.md)
 > §3 (one `major.minor` per contract) for the run contract.
 
-**Status: step 1 built.** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
+**Status: built (steps 1 to 3).** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
 
 ## Why
 
@@ -57,9 +57,44 @@ It is refused, as 0245's were: *"was written for version 3 of the run component 
 None is known outside this repository; each of Kuraa's own is built with `defineRunComponent` and declares 4.0 and every
 kind's 1.0 with no change of its own.
 
-## Later steps (each its own merge, none a major)
+## Step 2: each kind a module of its own (built)
 
-- **Each kind in its own module** (`@kuraa/run-kit/devices` and so on), its version beside it; the main entry still
-  gives everything.
-- **One home for the shapes copied by hand** between the kits (`SentComment`, `commentMarks`, `PackageResult`,
-  `drawingText`), where it changes nothing a component sees.
+run-kit's one 2,300-line entry is now a module for the base and one for each kind, each served on its own path:
+
+| Path | What it holds |
+|---|---|
+| `@kuraa/run-kit` | everything below, as before: what a component imported still resolves |
+| `base.ts` (only through the main entry) | the versions (`RUN_API_VERSION`, `RUN_KINDS`), ids, credentials declared, acknowledgments, `RunComponent` and `defineRunComponent`, the helpers |
+| `@kuraa/run-kit/code` | engines, environments, tools, renderers, processes, policies, packages, runs (`RunRecord`) and the core's `runs` service |
+| `@kuraa/run-kit/syncs` | syncs, with `Sync` (which stood among the credentials) |
+| `@kuraa/run-kit/references` | reference sources |
+| `@kuraa/run-kit/devices` | devices |
+| `@kuraa/run-kit/voices` | voices |
+| `@kuraa/run-kit/formats` | format services |
+| `@kuraa/run-kit/node` | the Node-only helpers (step 1) |
+
+Each module's header names its version (`RUN_KINDS.devices`) and how what is added there is marked. The kinds import
+one another's types only where a shape is shared (devices a reference source's `KeptFile`; voices and formats a
+renderer's `RendererDownload`), so no kind's module loads another's code. Nothing a
+component sees changes: no name was lost or renamed, and the published types are built from each module
+(`scripts/contract-types.mjs`).
+
+## Step 3: one home for the shapes the kits copied (built)
+
+Four shapes were written out in more than one contract and kept the same by hand:
+
+| Shape | Was in | Copies disagreed? |
+|---|---|---|
+| `SentComment` | run-kit (devices), feature-kit (client) | no |
+| `commentMarks` | run-kit (code), feature-kit (host) | no |
+| `drawingText` | editor-kit, and run-kit as `renderDrawingText` | no |
+| `PackageResult` | run-kit (code), feature-kit (client), the client's own | yes: feature-kit's had `log` optional and no `restart`, though the client always gave both |
+
+Each is now defined once, in the kernel (`packages/kernel/src/shared.ts`), and each contract gives the kernel's under
+the name it had: no name was lost, and every contract builds what it takes from the kernel into itself, as feature-kit
+and editor-kit already did (run-kit now does too, for `commentMarks` and `drawingText`). The kernel is the one package
+all three contracts may import from. Run-kit's code module takes `SentComment` from the kernel, so it no longer imports
+the devices' module at all.
+
+What a component sees changes in one place: feature-kit's `PackageResult` now says what it was always given, `log`
+always there and `restart` (`@since 4.3`, the unreleased feature minor). A feature only reads it, so none is affected.

@@ -364,9 +364,9 @@ export type ConvertedFile =
 
 /**
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
- * them, both together where it is on no words. The same as run-kit's `commentMarks`. @since 2.1
+ * them, both together where it is on no words. The kernel's, the same as run-kit's. @since 2.1
  */
-export const commentMarks = (id: string): { start: string; end: string } => ({ start: `⟦c:${id}⟧`, end: `⟦/c:${id}⟧` });
+export { commentMarks } from '@kuraa/kernel';
 
 /** A new file (FeatureContext.create): a workspace path, and its text or its bytes. */
 export interface NewFile {

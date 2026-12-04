@@ -4,7 +4,7 @@
 // folder by the host half, which says what it made and what it could not bring.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { FeaturePanelContext } from '@kuraa/feature-kit/client';
-import { fromDrop, fromFile, fromFolder, toBase64, type Choice, type Chosen, type Sources } from './choose.js';
+import { fromDrop, fromPickedFile, fromPickedFolder, toBase64, type Choice, type Chosen, type Sources } from './choose.js';
 import { SOURCES } from './contract.js';
 import { into } from './store.js';
 import { S } from './strings.js';
@@ -33,8 +33,8 @@ const sent = ref({ done: 0, total: 0 });
 const result = shallowRef<Result | null>(null);
 const error = ref<string | null>(null);
 const over = ref(false);
-const fileInput = ref<HTMLInputElement | null>(null);
-const folderInput = ref<HTMLInputElement | null>(null);
+/** Choosing with the system's picker (0369): files on every device, a folder's where the device can. */
+const pick = ctx.platform('pick');
 let session = '';
 let stopped = false;
 
@@ -62,15 +62,13 @@ async function dropped(e: DragEvent) {
   if (busy.value || !e.dataTransfer) return;
   take(await fromDrop(e.dataTransfer, sources).catch(() => null));
 }
-async function pickedFile() {
-  const f = fileInput.value?.files?.[0];
-  if (f) take(await fromFile(f, sources).catch(() => null));
-  if (fileInput.value) fileInput.value.value = '';
+async function chooseFile() {
+  const [f] = (await pick?.files({ accept: [...new Set(accept)] })) ?? [];
+  if (f) take(await fromPickedFile(f, sources).catch(() => null));
 }
-async function pickedFolder() {
-  const fs = [...(folderInput.value?.files ?? [])];
-  if (folderInput.value) folderInput.value.value = '';
-  if (fs.length) take(await fromFolder(fs, sources).catch(() => null));
+async function chooseFolder() {
+  const fs = (await pick?.folderFiles?.()) ?? [];
+  if (fs.length) take(await fromPickedFolder(fs, sources).catch(() => null));
 }
 
 async function run() {
@@ -187,12 +185,10 @@ onBeforeUnmount(() => {
         <p>{{ S.drop(labels) }}</p>
         <p class="import-note">{{ S.or }}</p>
         <div class="import-actions">
-          <button type="button" data-testid="import-choose-file" @click="fileInput?.click()">{{ S.chooseFile }}</button>
-          <button type="button" data-testid="import-choose-project" @click="folderInput?.click()">{{ sources.length ? S.chooseFolder : S.chooseProject }}</button>
+          <button v-if="pick" type="button" data-testid="import-choose-file" @click="chooseFile">{{ S.chooseFile }}</button>
+          <button v-if="pick?.folderFiles" type="button" data-testid="import-choose-project" @click="chooseFolder">{{ sources.length ? S.chooseFolder : S.chooseProject }}</button>
         </div>
         <p class="import-note">{{ kinds }}</p>
-        <input ref="fileInput" type="file" hidden :accept="[...new Set(accept)].join(',')" data-testid="import-file" @change="pickedFile" />
-        <input ref="folderInput" type="file" hidden webkitdirectory data-testid="import-folder" @change="pickedFolder" />
       </div>
       <template v-else>
         <p class="import-chosen" data-testid="import-chosen">

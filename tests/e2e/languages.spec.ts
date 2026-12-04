@@ -11,6 +11,7 @@ import { standardRunComponents } from '../../packages/run-components/src/index.j
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { standardLanguages } from '../../packages/language-en/src/index.js';
 import { openSettings } from './settings.js';
+import { chooseFiles } from './choose.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const FRENCH = fileURLToPath(new URL('../../packages/host/test/fixtures/acme-french', import.meta.url));
@@ -68,9 +69,9 @@ test('a language chosen in Settings › You: the host’s, one’s own from a fi
 
     // One's own, from a file: refused where it is not a pack, saying why; else kept, chosen, and the page opens in it.
     const file = (name: string, pack: object) => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) });
-    await language.getByTestId('language-file').setInputFiles(file('bad.json', { locale: 'de_DE', label: 'Deutsch', messages: {} }));
+    await chooseFiles(language.getByTestId('language-add'), file('bad.json', { locale: 'de_DE', label: 'Deutsch', messages: {} }));
     await expect(language.getByTestId('language-problem')).toHaveText('That language pack was not added: its "locale" is a language tag, such as "fr" or "pt-BR".');
-    await language.getByTestId('language-file').setInputFiles(file('de.json', { locale: 'de', label: 'Deutsch', messages: { core: { 'language.legend': 'Sprache' } } }));
+    await chooseFiles(language.getByTestId('language-add'), file('de.json', { locale: 'de', label: 'Deutsch', messages: { core: { 'language.legend': 'Sprache' } } }));
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     language = await you(page);
     await expect(language.locator('legend')).toHaveText(/^Sprache/);

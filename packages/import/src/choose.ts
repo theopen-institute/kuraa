@@ -7,6 +7,7 @@
 // whether it is one of its own and what of it to send.
 import { unzipSync } from 'fflate';
 import type { Contributed } from '@kuraa/feature-kit';
+import type { PickedFile } from '@kuraa/feature-kit/platform';
 import type { ImportSource, Offered, SourceEntry } from './contract.js';
 
 export interface Chosen {
@@ -85,6 +86,18 @@ export async function fromFolder(files: File[], sources: Sources = []): Promise<
   const top = first.split('/')[0] ?? '';
   const entries = files.map((f) => ({ path: ((f as File & { webkitRelativePath?: string }).webkitRelativePath ?? f.name).split('/').slice(1).join('/'), size: f.size, bytes: async () => new Uint8Array(await f.arrayBuffer()) }));
   return fromEntries(stem(top), entries, sources);
+}
+
+/** A folder's files as the system's picker gives them (0369: `pick.folderFiles`), each with its path in it. */
+export async function fromPickedFolder(files: PickedFile[], sources: Sources = []): Promise<Choice> {
+  const top = (files[0]?.path ?? '').split('/')[0] ?? '';
+  const entries = files.map((f) => ({ path: (f.path ?? f.name).split('/').slice(1).join('/'), size: f.data.size, bytes: async () => new Uint8Array(await f.data.arrayBuffer()) }));
+  return fromEntries(stem(top), entries, sources);
+}
+
+/** A file as the system's picker gives it (0369: `pick.files`). */
+export async function fromPickedFile(f: PickedFile, sources: Sources = []): Promise<Choice> {
+  return fromFile(typeof File !== 'undefined' && f.data instanceof File ? f.data : new File([await f.data.arrayBuffer()], f.name, { type: f.type }), sources);
 }
 
 /** A .zip with a Scrivener project in it (its .scriv folder anywhere, or the project's files at its top), or what a source knows of it. */

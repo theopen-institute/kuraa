@@ -788,6 +788,11 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .doc-title-block { cursor: default; }
+/* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;
+   hidden while none draws anything. */
+.doc-title-block > .under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--font); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
+.doc-title-block > .under-title:not(:has(.feature-mount > *)) { display: none; }
+.under-title > .feature-mount { min-width: 0; }
 .prose h1.doc-title { margin: 0 0 0.6em; font-size: calc(1em + 0.75em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
 /* The words drawn in an empty title or document are not text: hidden from screen readers and apps that read the screen ("/ ''", with a fallback for a browser without it), which get them as a label or placeholder instead (0118). */
 .prose h1.doc-title:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ''; color: var(--muted); pointer-events: none; }

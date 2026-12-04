@@ -7,7 +7,7 @@
 // A document's field is set through the core (`documents.setHeader`), by the
 // client half, only when someone sets it.
 //
-//   its routes   GET sets, set?folder=; POST set, item; DELETE set?folder=
+//   its routes   GET sets, set?folder=(&items=no); POST set, item; DELETE set?folder=
 //   it writes    files named .kuraa-set.yml (`names`), in their folders; new documents (`create`)
 //   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
 import { defineFeature, type FeatureContext, type FeatureRequest, type FeatureResponse, type Json, type Person } from '@kuraa/feature-kit/host';
@@ -149,7 +149,8 @@ export const setsFeature = defineFeature({
           handle: () => answer(async () => ({ sets: await setFolders(ctx) })),
         },
         {
-          // A set and its documents: null for a folder that is not one.
+          // A set and its documents: null for a folder that is not one. `items=no`: the set alone, its documents not
+          // read (the line under a document's title, 0375, asked again at every save).
           method: 'GET',
           path: 'set',
           handle: (req: FeatureRequest) => answer(async () => {
@@ -157,6 +158,7 @@ export const setsFeature = defineFeature({
             const text = await ctx.read(setFileOf(folder));
             if (text === null) return { set: null, items: [] };
             const set = readSet(folder, text);
+            if (req.query.get('items') === 'no') return { set: set as unknown as Json, items: [] };
             const items = await itemsOf(ctx, folder);
             // Their histories, only where a column shows them: the history is read for nothing else.
             if (set.properties.some((p) => isInnate(p.key))) {

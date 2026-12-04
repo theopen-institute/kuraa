@@ -119,6 +119,23 @@ describe('a set’s file', () => {
     expect(odd.list.hideFinished).toBe(false);
   });
 
+  it('says a column is shown under each document’s title only where so (0375)', () => {
+    const s: DocumentSet = {
+      ...emptySet('requests'),
+      properties: [
+        { key: 'done', name: 'Done', type: 'checkbox', default: false, options: [], finishes: true, page: true },
+        { key: 'notes', name: 'Notes', type: 'text', default: null, options: [], finishes: false },
+      ],
+    };
+    const text = writeSet(s);
+    expect(text).toContain('    finishes: true\n    page: true\n');
+    expect(text.match(/page:/g)).toHaveLength(1);
+    expect(readSet('requests', text)).toEqual(s);
+    // Said as anything but true: not shown there; an innate column is Kuraa's, never written with it.
+    const odd = readSet('x', 'properties: [{ key: due, type: date, page: "yes" }, { key: file.modified, page: true }]');
+    expect(odd.properties.map((p) => p.page ?? false)).toEqual([false, false]);
+  });
+
   it('keeps innate columns by key alone, among the properties, sorted and filtered on as they are (0166)', () => {
     const s = readSet('x', [
       'properties:',

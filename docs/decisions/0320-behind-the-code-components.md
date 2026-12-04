@@ -18,7 +18,7 @@ now (the review's "later").
 
 ## What the contract gains (unreleased)
 
-- **`CodeService.adviseChunks(advise)`** (feature 4.2): a component says what is shown with each code chunk. It is
+- **`CodeService.adviseChunks(advise)`** (feature 4.3): a component says what is shown with each code chunk. It is
   asked as each chunk is drawn, with a `CodeChunkState`: the chunk (`CodeChunkKey` and its engine), the chunks above
   it that its engine runs as they now read, what its output's session had run before it (`outputAfter`, null where
   there is no output or it is from before that was kept), and what its engine's session here will have run, runs queued

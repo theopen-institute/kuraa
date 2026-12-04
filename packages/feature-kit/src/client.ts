@@ -973,18 +973,18 @@ export interface CodeService {
    * Draw each runnable code chunk's run controls and output (0322): asked as each is shown, it fills `chunk.actions`
    * and `chunk.output` until the stop it returns is called (the chunk gone, or drawing stopped). The first component's
    * to draw takes every chunk; where none does, a chunk has neither, and its run keys (CODE_RUN_KEYS) do nothing.
-   * Returns how to stop drawing. @since 4.2
+   * Returns how to stop drawing. @since 4.3
    */
   drawChunks(draw: (chunk: CodeChunkView) => () => void): () => void;
 }
 
 /**
  * The keys that run a code chunk where a component draws it (CodeService.drawChunks), as key bindings write them:
- * the chunk, and the line or selection in it (as RStudio's). The core handles them, in the chunk's code. @since 4.2
+ * the chunk, and the line or selection in it (as RStudio's). The core handles them, in the chunk's code. @since 4.3
  */
 export const CODE_RUN_KEYS = { chunk: 'Mod-Shift-Enter', line: 'Mod-Enter' } as const;
 
-/** Which chunk it is, as runs name chunks (CodeChunkState). @since 4.2 */
+/** Which chunk it is, as runs name chunks (CodeChunkState). @since 4.3 */
 export interface CodeChunkKey {
   label: string | null;
   /** Its place among the document's runnable chunks. */
@@ -993,12 +993,12 @@ export interface CodeChunkKey {
   codeHash: string;
 }
 
-/** A step a session ran: which version of which chunk, and whether in full. @since 4.2 */
+/** A step a session ran: which version of which chunk, and whether in full. @since 4.3 */
 export interface CodeStep extends CodeChunkKey {
   complete: boolean;
 }
 
-/** A code chunk's place among the others, and what ran before its output and in its session (CodeChunkRun.chunk). @since 4.2 */
+/** A code chunk's place among the others, and what ran before its output and in its session (CodeChunkRun.chunk). @since 4.3 */
 export interface CodeChunkState {
   chunk: CodeChunkKey & { engine: string };
   /** The chunks above it that its engine runs, in document order, as they now read. */
@@ -1011,7 +1011,7 @@ export interface CodeChunkState {
 
 /**
  * A runnable code chunk, for a component to draw its run controls and output (CodeService.drawChunks). What its run
- * calls cannot start (the host refuses, say) is said in `state().error` until the next. @since 4.2
+ * calls cannot start (the host refuses, say) is said in `state().error` until the next. @since 4.3
  */
 export interface CodeChunkView {
   /** In its header, before Copy: its run controls. */
@@ -1032,7 +1032,7 @@ export interface CodeChunkView {
   clear(): void;
 }
 
-/** How a code chunk stands (CodeChunkView.state). @since 4.2 */
+/** How a code chunk stands (CodeChunkView.state). @since 4.3 */
 export interface CodeChunkRun {
   /** Which it is, the chunks above it, and what its output and its session ran after (0320). */
   chunk: CodeChunkState;
@@ -1048,7 +1048,7 @@ export interface CodeChunkRun {
   error: string | null;
 }
 
-/** A run of a code chunk (CodeChunkRun), as the host reports it. @since 4.2 */
+/** A run of a code chunk (CodeChunkRun), as the host reports it. @since 4.3 */
 export interface CodeRun {
   id: string;
   /** Which chunk it ran, as it read then, and whether only part of it (a line or a selection). */
@@ -1065,7 +1065,7 @@ export interface CodeRun {
   ms: number | null;
 }
 
-/** A piece of a chunk's output (CodeRun.outputs). @since 4.2 */
+/** A piece of a chunk's output (CodeRun.outputs). @since 4.3 */
 export type CodeOutput =
   | { type: 'text' | 'message' | 'warning' | 'error' | 'note'; text: string }
   | { type: 'image'; mime: string; data: string; width: number; height: number }

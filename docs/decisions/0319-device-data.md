@@ -33,7 +33,7 @@ component is told (`onReady`).
 
 ## What the contracts gain (unreleased)
 
-- **`HostFeature.deviceData: { maxBytes }`** and **`FeatureContext.deviceData`** (feature 4.2): the shelf, a
+- **`HostFeature.deviceData: { maxBytes }`** and **`FeatureContext.deviceData`** (feature 4.3): the shelf, a
   `DeviceDataShelf`: `publish(files)`, `mine()`, `others()`, `read(oids)`, `members()`, told `onTaken`, `onGone`,
   `onReady`; messages `send(message, path)`, `sendTo(device, message)`, told `onMessage`, `onOpened` (a device opening a
   document here), `onDisconnected`. A feature's listeners are stopped as it closes.

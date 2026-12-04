@@ -13,7 +13,7 @@ the core's chunk view: how a run waiting or under way stands, Stop, Run, the out
 for how long, whether its code changed since) and its outputs, drawn by `nodeviews.ts` and `runs.ts`. Running code is
 the code component's (0092); with it off, a document's chunks still showed Run, and ran.
 
-## What the contract gains (unreleased, feature 4.2)
+## What the contract gains (unreleased, feature 4.3)
 
 - **`CodeService.drawChunks(draw)`**: a component draws each runnable chunk's run controls and output. The core gives
   it a `CodeChunkView` as each chunk is shown: two elements (`actions`, in its header before Copy; `output`, below its

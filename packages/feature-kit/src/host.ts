@@ -97,7 +97,7 @@ export interface HostFeature {
   /**
    * A shelf of the device's data of its own (0319): what each device publishes there, signed by it, goes to every
    * other device of the workspace, and it reads theirs (`FeatureContext.deviceData`). `maxBytes`: the most one
-   * device's may hold (64 MiB at the most, as the core allows); a device's holding more is not taken. @since 4.2
+   * device's may hold (64 MiB at the most, as the core allows); a device's holding more is not taken. @since 4.3
    */
   deviceData?: { maxBytes: number };
   /**
@@ -277,7 +277,7 @@ export interface FeatureStore {
   set(name: string, value: Json | null): Promise<void>;
 }
 
-/** A file of a device's data on a shelf (DeviceDataShelf.publish): its path, and its bytes, or the blob of one already there. @since 4.2 */
+/** A file of a device's data on a shelf (DeviceDataShelf.publish): its path, and its bytes, or the blob of one already there. @since 4.3 */
 export interface DeviceDataFile {
   path: string;
   content?: Uint8Array;
@@ -285,7 +285,7 @@ export interface DeviceDataFile {
   oid?: string;
 }
 
-/** A device's data on a shelf as published there, signed by it. @since 4.2 */
+/** A device's data on a shelf as published there, signed by it. @since 4.3 */
 export interface PublishedData {
   /** The device's key. */
   key: string;
@@ -297,7 +297,7 @@ export interface PublishedData {
   files: { path: string; oid: string; size: number }[];
 }
 
-/** A message as it happens (DeviceDataShelf.send): its fields as JSON, and bytes beside them. @since 4.2 */
+/** A message as it happens (DeviceDataShelf.send): its fields as JSON, and bytes beside them. @since 4.3 */
 export interface DataMessage {
   meta: { [key: string]: unknown };
   data: Uint8Array[];
@@ -309,7 +309,7 @@ export interface DataMessage {
  * taken, only a member's, signed by it, no larger than the shelf allows); what the files say is the component's.
  * While the workspace is not shared with other devices, nothing is published, and there are none of theirs.
  * Messages as they happen go to the devices connected now: they are lost to the others, who have the data later.
- * @since 4.2
+ * @since 4.3
  */
 export interface DeviceDataShelf {
   /** Its name: the component's id. */
@@ -475,7 +475,7 @@ export interface FeatureContext {
   /**
    * Its shelf of the device's data (0319), where it declares one (`HostFeature.deviceData`); null otherwise. What it
    * publishes is this device's, the newest, and goes to the workspace's other devices, whatever their spaces: never
-   * put there what a space's documents hold (0066). @since 4.2
+   * put there what a space's documents hold (0066). @since 4.3
    */
   deviceData: DeviceDataShelf | null;
   /** You: this host's person's identity ID; null until there is one (then nothing of yours can be written). */

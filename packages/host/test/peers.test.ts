@@ -1504,6 +1504,36 @@ describe('finding each other, and what it costs (0050)', () => {
     await until(() => { try { return readFileSync(join(dirB, 'from-ada.md'), 'utf8') === '# From Ada\n'; } catch { return false; } }, 15_000, 'Ada’s file on Bo’s device');
   });
 
+  it('let go of the local network and the TCP listener in the background, and find each other there again once back (0360)', async () => {
+    const dirA = repo();
+    const a = await start(dirA, { bootstrap: nowhere });
+    const invitation = await inviteFrom(a);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-lan-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: nowhere as never, timeoutMs: 20_000 });
+    const b = await start(dirB, { bootstrap: nowhere });
+    const online = async (h: RunningHost) => (await h.host.peers!.status()).devices.some((d) => d.online);
+    await until(async () => (await online(a)) && (await online(b)), 15_000, 'both online');
+    const local = () => (b.host.peers!.node as unknown as { local: { tcp: unknown; lan: unknown } }).local;
+    expect(local().tcp).not.toBeNull();
+    expect(local().lan).not.toBeNull();
+
+    // Away: its listener's share and its socket on the local network let go of, as its links are.
+    await b.host.peers!.node.suspend();
+    expect(local().tcp).toBeNull();
+    expect(local().lan).toBeNull();
+    await until(async () => !(await online(a)), 15_000, 'bee offline on Ada’s device');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+
+    // Back: listening and said on the local network again, the only way the two can reach each other here; synced.
+    await b.host.peers!.node.resume();
+    expect(local().tcp).not.toBeNull();
+    expect(local().lan).not.toBeNull();
+    await until(async () => (await online(a)) && (await online(b)), 20_000, 'both online again');
+    await until(() => existsSync(join(dirB, 'while-away.md')), 15_000, 'Ada’s work on Bo’s device');
+  });
+
   it('carry no secret in a link: members announce its topic while it lets people in, and not after', async () => {
     const dirA = repo();
     const a = await start(dirA);

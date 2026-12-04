@@ -302,6 +302,14 @@ describe('devices of one workspace', () => {
     expect(git(dirB, 'status', '--porcelain')).toBe('');
   });
 
+  it('a file copied into the folder outside the app reaches the other device, never opened (0373)', async () => {
+    const { dirA, dirB } = await pair();
+    mkdirSync(join(dirA, 'sources'));
+    writeFileSync(join(dirA, 'sources', 'smith-2020.pdf'), '%PDF-1.4 copied in with the file browser');
+    await until(() => { try { return readFileSync(join(dirB, 'sources', 'smith-2020.pdf'), 'utf8').includes('file browser'); } catch { return false; } }, 20_000, 'the copied file on Bo’s device');
+    expect(git(dirA, 'status', '--porcelain')).toBe('');
+  });
+
   it('fetch by packs of Kuraa\'s own where both serve them, as by default: no git upload-pack runs (0227, 0283)', async () => {
     const before = process.env.KURAA_PEER_PACKS;
     delete process.env.KURAA_PEER_PACKS;

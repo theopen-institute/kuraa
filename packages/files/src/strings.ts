@@ -22,6 +22,8 @@ export const S = {
   nameOf: (name: string) => `Name of ${name}`,
   readers: (words: string) => `Who can read it: ${words}`,
   writers: (words: string) => `Who can change it: ${words}`,
+  /** A file changed on this computer and not synced (0373); the host says why, in its tip. */
+  notSynced: 'not synced',
   fold: 'Close the folder',
   unfold: 'Open the folder',
   /** The group of its keys on the Markdown and shortcuts sheet: the client's own. */

@@ -15,6 +15,7 @@ import { pathForTitle } from '@kuraa/kernel';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
 import { fieldsFor, type SetItem } from './values.js';
+import { readerStart, shorten } from './reading.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
 export type { SetItem } from './values.js';
@@ -45,17 +46,6 @@ function folderParam(v: unknown): string {
   return folder;
 }
 
-/**
- * Markdown's prose (its type's `prose`, which keeps the marks that do not change a word count) as a line of text to
- * read in a list: headings', lists', quotes' and emphasis's marks taken away.
- */
-function plainMarkdown(prose: string): string {
-  return prose
-    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/gm, '')
-    .replace(/(\*\*|__|\*|_|~~|\^|~)(?=\S)([^\n]*?\S)\1/g, '$2')
-    .replace(/\\([\\`*_{}[\]()#+\-.!~^])/g, '$1');
-}
-
 /** The folders that are sets, by their files. */
 export async function setFolders(ctx: FeatureContext): Promise<string[]> {
   return (await ctx.list()).map(setFolder).filter((f): f is string => f !== null).sort();
@@ -72,13 +62,12 @@ export async function itemsOf(ctx: FeatureContext, folder: string): Promise<SetI
     // As its room has it, where it is open: what was typed a moment ago.
     const text = (await ctx.live(p)) ?? (await ctx.read(p)) ?? '';
     const fields = type.header.read(text) ?? {};
-    const prose = (type.markdown ? plainMarkdown : (s: string) => s)(type.prose?.(text) ?? '').replace(/\s+/g, ' ').trim();
     items.push({
       path: p,
       title: typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : null,
       // As JSON has them (a date YAML read as one, as its text).
       fields: JSON.parse(JSON.stringify(fields)) as SetItem['fields'],
-      body: prose.length > BODY_CHARS ? `${prose.slice(0, BODY_CHARS).replace(/\s+\S*$/, '')}…` : prose,
+      body: type.markdown ? readerStart(type, text, BODY_CHARS) : shorten(type.prose?.(text) ?? '', BODY_CHARS),
     });
   }
   return items;

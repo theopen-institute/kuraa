@@ -58,6 +58,7 @@ import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
+import { OutsideFiles } from './outside-files.js';
 import { FollowGit } from './follow-git.js';
 import { Saving } from './saving.js';
 import { RoomOpening } from './room-opening.js';
@@ -77,6 +78,8 @@ const SERVED_RENDER_MS = 3600_000;
 export interface HostTimings {
   /** Serialize this long after the last update. */
   flushMs: number;
+  /** Commit a file changed outside the app, no room holding it, this long after it last changed (0373). */
+  outsideCommitMs: number;
   /** Commit after this long without updates. */
   idleCommitMs: number;
   /** Commit at least this often during continuous editing. */
@@ -228,7 +231,7 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
+export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, outsideCommitMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
 export class Host {
   /** The document types this host has, every one on (0201). */
@@ -380,6 +383,8 @@ export class Host {
     addedBy: (rev, path) => this.spaceMoves.addedBy(rev, path),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
   });
+  /** Files changed outside the app that no room holds, committed (outside-files.ts, 0373). */
+  private readonly outsideFiles: OutsideFiles = new OutsideFiles(this, { rooms: () => this.records });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
     rooms: () => this.records,
@@ -390,6 +395,7 @@ export class Host {
     folderGone: (rec) => this.closing.folderGone(rec),
     closeGone: (rec, to) => this.closing.closeGone(rec, to),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
+    commitSoon: (path) => this.outsideFiles.soon(path),
   });
   /** Files changed by the app (file-edits.ts): given the host, and these of its own. */
   private readonly edits: FileEdits = new FileEdits(this, {
@@ -403,6 +409,7 @@ export class Host {
     facts: () => this.factsCache,
     roomAt: (branch, path) => this.records.at(branch, path),
     current: (rec) => this.life.current(rec),
+    notSynced: (path) => this.outsideFiles.notSynced.get(path),
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
@@ -647,6 +654,8 @@ export class Host {
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
+    // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
+    if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
     this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
     return this.address;
   }
@@ -669,6 +678,7 @@ export class Host {
     clearInterval(this.gitPoll);
     await this.leavePersonParts?.().catch((e: Error) => this.log(`the parts of features that are yours did not close cleanly: ${e.message}`));
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
+    this.outsideFiles.close();
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
     await this.serial(async () => {

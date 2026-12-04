@@ -97,17 +97,14 @@ export function useAppKeys(ctx: AppKeysContext) {
     window.addEventListener('keydown', onKey);
     window.addEventListener('mouseup', onMouseBack);
     const shell = ctx.shell();
-    shell.onHelp?.(() => {
-      if (!helpOpen.value) ctx.toggleHelp();
-    });
-    // The desktop app's own menu: Settings (⌥⌘,) and Open Folder (⌘O) are the page's, as in a browser.
+    // The desktop app's own menus: Settings… (its menu bar icon's, 0244) and Open Folder (⌘O) are the page's, as in a
+    // browser. New Document, the shortcuts and Settings in its menu bar are the System menu bar component's (0369,
+    // step 4), as commands.
     shell.onPreferences?.(() => {
       if (!ctx.settingsOpen.value) ctx.openSettings();
     });
     // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
     shell.onOpenFolder?.(unlessDialog(() => void ctx.openFolder()));
-    // Its File menu's New Document (⌘N, 0156): as ＋, unless a dialog is open.
-    shell.onNewDocument?.(unlessDialog(() => ctx.newDocument()));
     // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
     // is in its release notes, shown in the app where the release has them (0262), else its page in the browser (0143);
     // with them, those of each release since the version running (0296). A newer one downloaded since says so again.

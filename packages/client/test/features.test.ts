@@ -5,7 +5,7 @@ import type { CoreHost } from '@kuraa/feature-kit/client';
 import { makePlatform } from '@kuraa/feature-kit/platform';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
-const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
+const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined, ui: {} as FeatureApp['ui'], openPanel: () => undefined, closePanel: () => undefined, setPageAlone: () => undefined, pageAlone: () => false, onPageAlone: () => () => undefined, openFile: () => undefined, commandList: () => [], onCommandListChange: () => () => undefined, files: () => [], onFilesChange: () => () => undefined, openMatch: () => undefined, host: {} as FeatureApp['host'], explain: () => ({ text: '', details: null }), keyLabel: (k: string) => k, moveFile: async () => undefined, showFolder: () => false, filesChanged: () => undefined, marksChanged: () => undefined, changed: () => undefined, typeOf: () => undefined, contributions: () => [], onContributions: () => () => undefined, folderText: () => null, order: () => null, place: async () => false, newFile: async () => null, deleteFile: async () => undefined, mountEditor: () => { throw new Error('no editor'); }, mountTextEditor: () => { throw new Error('no editor'); }, showPage: () => false, shownPage: () => null, openSettings: () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as FeatureApp;
 
 describe('features in the client', () => {
   it('are used where the host has them on, the workspace too, and the person has not hidden them', () => {
@@ -166,7 +166,7 @@ describe('features in the client', () => {
     const onMac: FeatureApp = { ...app, platform: () => mac };
     const reader = defineClientFeature({ id: 'reader', uses: ['platform.speech'] });
     const speller = defineClientFeature({ id: 'speller', needs: ['platform.spelling'] });
-    const newer = { ...defineClientFeature({ id: 'newer' }), needs: ['platform.menuBar'] } as unknown as ClientFeature;
+    const newer = { ...defineClientFeature({ id: 'newer' }), needs: ['platform.teleport'] } as unknown as ClientFeature;
     const quiet = defineClientFeature({ id: 'quiet' });
     const all = [status('reader', true), status('speller', true), status('newer', true), status('quiet', true)];
     const list = activeFeatures({ reader, speller, newer, quiet }, all, [], new FeatureContexts(onMac, new FeatureMessages(), () => all));
@@ -182,7 +182,7 @@ describe('features in the client', () => {
     // Settings says why, in people's words.
     const relations = featureRelations(all, { reader, speller, newer, quiet }, [], mac);
     expect(relations.get('speller')!.lacks).toEqual(["the system's spell checker"]);
-    expect(relations.get('newer')!.lacks).toEqual(["the system's menuBar"]);
+    expect(relations.get('newer')!.lacks).toEqual(["the system's teleport"]);
     expect(relations.get('reader')!.lacks).toEqual([]);
     // In a browser that offers nothing: the reader is used, and has no system voices.
     const inBrowser = activeFeatures({ reader }, [status('reader', true)], [], new FeatureContexts(app, new FeatureMessages(), () => all));

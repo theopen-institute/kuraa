@@ -152,6 +152,8 @@ const inviting = shallowRef<{ syncing: boolean } | null>(null);
 // panels, menu items, help, layouts and views: the features' runtime (featureHost.ts).
 // Here they are only placed.
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
+/** Whoever is told when what can be done may have changed (0369, step 4: the System menu bar). */
+const commandListeners = new Set<() => void>();
 const fh = useFeatureHost({
   clients: () => props.features,
   // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
@@ -167,6 +169,10 @@ const fh = useFeatureHost({
   ui: { askText, askConfirm, notify },
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
   commandList: () => commandList(),
+  onCommandListChange: (fn) => {
+    commandListeners.add(fn);
+    return () => commandListeners.delete(fn);
+  },
   openMatch: (p, target) => void openMatch(p, target),
   // The files as the file tree has them, for every component (0157).
   files: () => shownFiles.value,
@@ -853,6 +859,13 @@ const { commandList } = useAppCommands({
   toggleHelp,
   featureCommands: () => fh.featureCommandList(),
 });
+// Told by the commands' ids, words and keys.
+watch(
+  () => commandList().map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}`).join('\n'),
+  () => {
+    for (const fn of commandListeners) fn();
+  },
+);
 /** Each pane's tabs as its strip draws them: by title (a document's, as it is being written), its type's icon. */
 function shownTabs(group: string): ShownTab[] {
   return (layout.value.groups[group]?.tabs ?? []).map((t) => {
@@ -1186,6 +1199,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"
+      @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
     <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" @close="helpOpen = false" />

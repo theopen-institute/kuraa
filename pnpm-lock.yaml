@@ -863,6 +863,9 @@ importers:
       '@kuraa/links':
         specifier: workspace:*
         version: link:../links
+      '@kuraa/menu-bar':
+        specifier: workspace:*
+        version: link:../menu-bar
       '@kuraa/onetext':
         specifier: workspace:*
         version: link:../onetext
@@ -1594,6 +1597,12 @@ importers:
       '@kuraa/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+
+  packages/menu-bar:
+    dependencies:
+      '@kuraa/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
 
   packages/office:
     dependencies:

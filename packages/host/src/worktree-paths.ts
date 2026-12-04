@@ -31,9 +31,10 @@ export function nestedRepos(dir: string, paths: string[]): string[] {
 /**
  * Whether a path is there with its name in exactly this case. On a file system
  * that ignores case (macOS, Windows) `drama` is there when `Drama` is; after a
- * rename in case alone, the old name is gone.
+ * rename in case alone, the old name is gone. Given `listed`, each folder is read once for all the
+ * paths asked of it (a commit of 5,000 new files read its folders 5,000 times: 0370).
  */
-export function existsExactly(abs: string): boolean {
+export function existsExactly(abs: string, listed?: Map<string, Folder | null>): boolean {
   try {
     lstatSync(abs);
   } catch {
@@ -42,10 +43,23 @@ export function existsExactly(abs: string): boolean {
   // Gone only if the folder has it in another case and not in this one (names compared as NFC, as
   // macOS may hand back either form of an accented name).
   const name = basename(abs).normalize('NFC');
+  const at = dirname(abs);
+  let folder = listed?.get(at);
+  if (folder === undefined) {
+    folder = read(at);
+    listed?.set(at, folder);
+  }
+  return !folder || folder.names.has(name) || !folder.lower.has(name.toLowerCase());
+}
+
+/** A folder's names, as NFC, and in lower case. */
+export type Folder = { names: Set<string>; lower: Set<string> };
+
+function read(dir: string): Folder | null {
   try {
-    const names = readdirSync(dirname(abs)).map((n) => n.normalize('NFC'));
-    return names.includes(name) || !names.some((n) => n.toLowerCase() === name.toLowerCase());
+    const names = readdirSync(dir).map((n) => n.normalize('NFC'));
+    return { names: new Set(names), lower: new Set(names.map((n) => n.toLowerCase())) };
   } catch {
-    return true;
+    return null;
   }
 }

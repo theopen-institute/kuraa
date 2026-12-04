@@ -1,0 +1,40 @@
+import { expect, it } from 'vitest';
+import type { PaletteCommand } from '@kuraa/feature-kit/client';
+import { menusOf } from '../src/menus.js';
+
+const run = () => undefined;
+const c = (id: string, label: string, keys?: string, group?: string): PaletteCommand => ({ id, label, ...(keys ? { keys } : {}), ...(group ? { group } : {}), run });
+
+it("puts the core's commands where a computer's apps have them, every component's in Tools, each component's together (0369, step 4)", () => {
+  const menus = menusOf([
+    c('core:new-document', 'New Document', 'Alt-Mod-n'),
+    c('core:back', 'Back', 'Ctrl-Mod-ArrowLeft'),
+    c('core:beside', 'Open a Pane Beside', 'Mod-\\'),
+    c('core:insert-table', 'Insert Table', 'Mod-Alt-t'),
+    c('core:settings', 'Settings', 'Mod-,'),
+    c('core:help', 'Markdown and Shortcuts', 'Mod-/'),
+    c('comments:comment', 'Comment', 'Mod-Alt-m', 'Comments'),
+    c('preview:panel:preview', 'Preview', 'Mod-Shift-r', 'Preview'),
+    c('comments:next', 'Next Comment', undefined, 'Comments'),
+  ]);
+  expect(menus).toEqual([
+    { id: 'app', label: 'app', items: [{ id: 'core:settings', label: 'Settings', keys: 'Mod-,' }] },
+    // ⌘N in the menu, as a computer's apps have it.
+    { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }] },
+    { id: 'view', label: 'view', items: [{ id: 'core:beside', label: 'Open a Pane Beside', keys: 'Mod-\\' }] },
+    { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back', keys: 'Ctrl-Mod-ArrowLeft' }] },
+    { id: 'document', label: 'Document', items: [{ id: 'core:insert-table', label: 'Insert Table', keys: 'Mod-Alt-t' }] },
+    {
+      id: 'tools',
+      label: 'Tools',
+      items: [
+        { id: 'comments:comment', label: 'Comment', keys: 'Mod-Alt-m' },
+        { id: 'comments:next', label: 'Next Comment' },
+        null,
+        { id: 'preview:panel:preview', label: 'Preview', keys: 'Mod-Shift-r' },
+      ],
+    },
+    { id: 'help', label: 'help', items: [{ id: 'core:help', label: 'Markdown and Shortcuts', keys: 'Mod-/' }] },
+  ]);
+  expect(menusOf([])).toEqual([]);
+});

@@ -25,6 +25,8 @@ export interface OutsidePort {
   folderGone(rec: RoomRecord): Promise<void>;
   closeGone(rec: RoomRecord, to: string | null): void;
   takenByCommit(path: string): Promise<string | null | undefined>;
+  /** A path changed outside the app: committed once it settles, where no room holds it (outside-files.ts, 0373). */
+  commitSoon(path: string): void;
 }
 
 /** Changes made outside the app, taken in. */
@@ -52,12 +54,14 @@ export class OutsideChanges {
           // And the pages (0204): a file made, changed, renamed or deleted outside the app. Not a room's file, which
           // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
           if (!gitFile && !this.port.rooms().hasPath(rel)) this.host.filesChanged([rel]);
+          // And committed, so it reaches the other devices (0373): a file no room holds, which nothing else commits.
+          if (!gitFile) this.port.commitSoon(rel);
           (gitFile ? this.host.checkGit() : this.host.checkPath(rel)).catch((e) => this.host.log(`checking ${rel} failed: ${e}`));
         }, 50));
       }, (err) => {
         // Watches run out (Linux, a large folder): said once, the watching given up, rather than an error nothing catches
         // each time a file is made.
-        this.host.log(`file watching stopped: ${err.message} (edits made outside the app are taken up when the app next saves the file)`);
+        this.host.log(`file watching stopped: ${err.message} (edits made outside the app are taken up when the app next saves the file, and committed when it next starts)`);
         this.watcher = null;
       }, {
         // Where folders are watched one by one (Linux): git's own folder, not the thousands inside it (objects, refs);

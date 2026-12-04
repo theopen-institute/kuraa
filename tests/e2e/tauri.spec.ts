@@ -703,8 +703,8 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
   try {
     await app.waitFor(inPage(`return shown($t('file:notes.md'));`), { timeout: 20_000 });
     expect(await runOn(app)).toBe(true);
-    // Settings… (⌥⌘,) in the app's menu: the client's window, in the page.
-    await app.menu('preferences');
+    // Settings… in the app's menu, the System menu bar's (0369, step 4): the client's window, in the page.
+    await app.menu('kuraa:core:settings');
     await click(app, 'settings-tab-components');
     await click(app, 'tier:host');
     await app.waitFor(inPage(`const c = $t('pref-run'); if (!c) return false; if (c.checked) c.click(); return true;`));
@@ -768,7 +768,7 @@ test('you on this computer: made from your name, and said in each workspace that
   }
 });
 
-test('the system’s spell checker (a Mac’s), for the editor’s own menus; the Help menu shows the page’s sheet', async () => {
+test('the system’s spell checker (a Mac’s), for the editor’s own menus; the Help menu shows the page’s sheet, the System menu bar’s (0369)', async () => {
   const dir = makeRepo();
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
@@ -776,6 +776,8 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
     // Misspelled: its suggestions; spelled right: none. Only a Mac's is offered yet (0127, 0369): elsewhere the app
     // reports none, and the editor's menus offer no suggestions (the webview still checks as you type).
     const report = await app.evaluate<Record<string, number>>(`window.kuraaPlatform.report`);
+    // The app's menu bar, on every system (0369, step 4).
+    expect(report.menuBar).toBe(1);
     if (process.platform === 'darwin') {
       expect(report).toMatchObject({ spelling: 1 });
       const suggestions = await app.evaluate<string[] | null>(`window.kuraaPlatform.call('spelling', 'suggest', ['recieve'])`);
@@ -784,8 +786,8 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
     } else {
       expect(report.spelling).toBeUndefined();
     }
-    // Help › Markdown and Shortcuts: the page's own sheet.
-    await app.menu('help');
+    // Help › Markdown and Shortcuts, put there by the System menu bar (0369, step 4): the page's own sheet.
+    await app.menu('kuraa:core:help');
     await app.waitFor(inPage(`return shown($t('help'));`));
   } finally {
     await app.quit();

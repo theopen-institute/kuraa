@@ -454,4 +454,20 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
 .cork-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .cork-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .cork-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+/* A narrow pane (a phone's, 0348): two cards a row, as a board of index cards is, each no taller than it needs; one
+   card a row was a screen of three, mostly empty. */
+@container (max-width: 480px) {
+  .cork-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-10); }
+  .cork-card { min-height: 110px; padding: var(--sp-8) var(--sp-10); }
+  .cork-card-title { overflow-wrap: anywhere; }
+  /* The outline's five columns were 41em at least, wider than a phone: the title a line of its own, its details in
+     four columns under it, the synopsis under those. */
+  .cork-rows-head, .cork-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4em 5em; row-gap: var(--sp-2); }
+  .cork-rows-head > :first-child, .cork-row-title { grid-column: 1 / -1; }
+  .cork-row-synopsis { padding-left: 0; }
+}
+/* A touch screen: no hover to show where the outline's fields are, so they are shown faintly. */
+@media (hover: none) {
+  .cork-rows input { border-color: color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-4); }
+}
 </style>

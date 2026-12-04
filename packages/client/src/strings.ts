@@ -134,6 +134,9 @@ export const S = {
     /** A pane's ×, while there are two (0192). */
     closePane: 'Close this pane',
     moveBeside: 'Move to the other side',
+    /** Where one pane is seen at a time (0343): the tabs' ＋, a file's menu; the other pane shown. */
+    newTab: 'Open in a new tab',
+    otherPane: 'Show the other pane',
     /** The button at the right of the tabs (0192). */
     beside: 'Open beside: what this pane shows, again to its right',
     /** A file's menu, and ⌥-click (0192). */

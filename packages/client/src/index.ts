@@ -15,10 +15,11 @@ export { loadSettings, saveSettings, isComplete, type Settings } from './setting
 
 /** Mount the client into an element. Returns how to unmount it. */
 export function mountApp(element: HTMLElement, props: AppProps): () => void {
+  // A long press on a touch screen does what a right-click does (0309): before the app is drawn, so it hears WebKit's
+  // own long press beginning (a drag) before anything the app draws does (0342).
+  const stopLongPress = longPress(element.ownerDocument);
   const app = createApp(App, { ...props });
   app.mount(element);
-  // A long press on a touch screen does what a right-click does (0309).
-  const stopLongPress = longPress(element.ownerDocument);
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);
   return () => {

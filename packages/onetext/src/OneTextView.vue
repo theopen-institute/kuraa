@@ -230,4 +230,9 @@ function onKey(e: KeyboardEvent) {
 .onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: 0 var(--sp-32); min-height: 9rem; display: flex; flex-direction: column; gap: var(--sp-6); }
 .onetext-waiting-title { font-size: 2em; font-weight: 700; }
 .onetext-waiting-note { color: var(--muted); font-size: var(--fs-13); }
+/* A narrow pane (0343): the page's margins as a document's are there (style.css), the head's in line with them. */
+@container (max-width: 480px) {
+  .onetext-head, .onetext-empty { margin-left: var(--sp-18); margin-right: var(--sp-18); }
+  .onetext-folder, .onetext-waiting { padding: 0 var(--sp-18); }
+}
 </style>

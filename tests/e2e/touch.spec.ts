@@ -296,3 +296,317 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await expect(page.locator('.component-check').first()).toBeVisible();
   expect(await small(page)).toEqual([]);
 });
+
+/** Whether an event WebKit would send as its own long press begins (`selectstart`, `dragstart`) is turned away, sent on `at` now. */
+async function turnedAway(at: Locator, type: 'selectstart' | 'dragstart'): Promise<boolean> {
+  return at.evaluate((el, t) => {
+    const e = t === 'dragstart' ? new DragEvent(t, { bubbles: true, cancelable: true }) : new Event(t, { bubbles: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e.defaultPrevented;
+  }, type);
+}
+
+test('a long press that is a menu\'s is the menu\'s alone (0342): WebKit\'s own (a word selected, a row lifted to drag) turned away, whichever begins first; elsewhere left to it', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `alone-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nMine to select.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible();
+  const menu = page.getByTestId('context-menu');
+  const box = (await row.boundingBox())!;
+  const touch = { pointerType: 'touch', pointerId: 9, isPrimary: true, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+
+  // Held past the menu's time: the menu; a word selected or the row lifted then, turned away.
+  await row.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(600);
+  await expect(menu).toBeVisible();
+  expect(await turnedAway(row, 'selectstart')).toBe(true);
+  expect(await turnedAway(row, 'dragstart')).toBe(true);
+  await row.dispatchEvent('pointerup', touch);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // WebKit beginning first (its lift before the menu's time): the menu at once, and the lift turned away.
+  await row.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(100);
+  expect(await turnedAway(row, 'dragstart')).toBe(true);
+  await expect(menu).toBeVisible();
+  // No drag begun by the app either (the drawer would be put away, for a drop on the page).
+  await expect(row).toBeVisible();
+  await row.dispatchEvent('pointerup', touch);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // No press, or one on what has no menu: left to WebKit.
+  expect(await turnedAway(row, 'dragstart')).toBe(false);
+  await row.tap();
+  await page.evaluate(() => {
+    const plain = document.createElement('p');
+    plain.id = 'plain';
+    plain.textContent = 'Words with no menu.';
+    plain.style.cssText = 'position: fixed; top: 200px; left: 20px; z-index: 100';
+    document.body.append(plain);
+  });
+  const plain = page.locator('#plain');
+  const at = (await plain.boundingBox())!;
+  const there = { ...touch, clientX: at.x + 10, clientY: at.y + at.height / 2 };
+  await plain.dispatchEvent('pointerdown', there);
+  await page.waitForTimeout(100);
+  expect(await turnedAway(plain, 'selectstart')).toBe(false);
+  await plain.dispatchEvent('pointerup', there);
+  await expect(menu).toHaveCount(0);
+
+  // The app's own controls select none of their words and show no callout; what is typed in and the text read do.
+  // (The callout is iOS's alone: WebKit here has no -webkit-touch-callout to ask.)
+  const style = (l: Locator) => l.evaluate((el) => { const s = getComputedStyle(el); return { select: s.webkitUserSelect || s.userSelect }; });
+  expect((await style(page.locator('.tab-strip-tabs').first())).select).toBe('none');
+  expect((await style(row)).select).toBe('none');
+  expect((await style(page.getByTestId('editor').locator('p', { hasText: 'Mine to select.' }))).select).not.toBe('none');
+});
+
+/** A finger drawn on the page from (x0, y0) to (x1, y1), a move a frame, as touch events (Playwright's touchscreen only taps). */
+async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8) {
+  await page.evaluate(async ({ from, to, steps }) => {
+    const target = document.elementFromPoint(from[0], from[1]) ?? document.body;
+    const send = (type: string, x: number, y: number, ended = false) => {
+      const t = { identifier: 3, clientX: x, clientY: y, target };
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: ended ? [] : [t] });
+      Object.defineProperty(e, 'changedTouches', { value: [t] });
+      target.dispatchEvent(e);
+    };
+    const frame = () => new Promise((r) => setTimeout(r, 20));
+    send('touchstart', from[0], from[1]);
+    for (let i = 1; i <= steps; i++) {
+      await frame();
+      send('touchmove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+    }
+    await frame();
+    send('touchend', to[0], to[1], true);
+  }, { from, to, steps });
+}
+
+test('the drawer swiped (0342): drawn out from the left edge, back over it to close; a scroll from the edge, or a short draw, opens nothing', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  const drawer = page.locator('.panes.nav-drawer > .layout-area > *');
+  const open = page.locator('.panes.nav-drawer:not(.nav-hidden)');
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+  await expect(open).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+
+  // Up the page from the edge: a scroll, not the drawer.
+  await swipe(page, [6, height / 2], [10, height / 2 - 200]);
+  await expect(open).toHaveCount(0);
+  // Drawn a little way and let go: back where it was.
+  await swipe(page, [6, height / 2], [70, height / 2], 16);
+  await expect(open).toHaveCount(0);
+  // Drawn more than half out: open, the page dimmed behind it.
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2 + 10]);
+  await expect(open).toHaveCount(1);
+  await expect(page.getByTestId('nav-scrim')).toBeVisible();
+  await expect.poll(() => drawer.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThan(-1);
+
+  // Back to the left over it: closed.
+  const box = (await drawer.boundingBox())!;
+  await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2]);
+  await expect(open).toHaveCount(0);
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+});
+
+test('the formatting bar in a folder\'s documents as one text (0342): at the pane\'s foot, not the document\'s, and for the one edited', async ({ page }) => {
+  const folder = `bar-onetext-${Date.now().toString(36)}`;
+  for (const [f, title, body] of [['a', 'Arrival', 'We came by sea.'], ['b', 'Boats', 'Little ones in the harbour.']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${f}.md`, content: `---\ntitle: ${title}\n---\n\n${body}\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`folder:${folder}`).tap();
+  await page.getByTestId('cork-view:onetext:text').tap();
+  const a = page.getByTestId(`one-text:${folder}/a.md`);
+  const b = page.getByTestId(`one-text:${folder}/b.md`);
+  await expect(b).toContainText('Little ones in the harbour.');
+  const bar = page.getByTestId('format-bar');
+  await expect(bar).toHaveCount(0);
+
+  // The cursor in the second's text: the bar, at the foot of the pane, not inside the document.
+  await b.locator('p', { hasText: 'Little ones' }).tap();
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate((el) => el.parentElement?.classList.contains('pane-body') && !el.closest('[data-onetext]'))).toBe(true);
+  const pane = (await page.locator('.pane-body', { has: bar }).boundingBox())!;
+  const at = (await bar.boundingBox())!;
+  expect(Math.abs(at.y + at.height - (pane.y + pane.height))).toBeLessThan(2);
+  await expect(page.getByTestId('show-navigation')).toBeHidden();
+
+  // Its buttons act on the document edited: a word made bold there, the other untouched.
+  await page.evaluate((path) => {
+    const p = [...document.querySelectorAll(`[data-path="${path}"] .ProseMirror p`)].find((x) => x.textContent?.startsWith('Little'))!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(p, 0, p, 'Little'.length);
+  }, `${folder}/b.md`);
+  await bar.getByTestId('format-bar:bold').tap();
+  await expect(b.locator('strong')).toHaveText('Little');
+  await expect(a.locator('strong')).toHaveCount(0);
+
+  // Done: gone.
+  await bar.getByTestId('format-bar:done').tap();
+  await expect(bar).toHaveCount(0);
+});
+
+test('a menu on a touch screen (0343): a finger put down elsewhere closes it and does nothing more there; a long press elsewhere opens what is there\'s', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const [a, b] = [`menu-a-${id}.md`, `menu-b-${id}.md`];
+  for (const [p, title] of [[a, 'Ash'], [b, 'Birch']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: `---\ntitle: ${title} ${id}\n---\n\nThe ${title} text.\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const rowA = page.getByTestId(`file:${a}`);
+  const rowB = page.getByTestId(`file:${b}`);
+  await expect(rowB).toBeVisible();
+  const menu = page.getByTestId('context-menu');
+
+  // A tap elsewhere: the menu gone at once, and the file tapped not opened (the drawer still there).
+  await press(page, rowA, 700);
+  await expect(menu).toBeVisible();
+  await press(page, rowB, 60);
+  await expect(menu).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId(`tab:${b}`)).toHaveCount(0);
+  await expect(rowB).toBeVisible();
+
+  // A long press elsewhere: the first menu gone, the other's open, where the finger is.
+  await press(page, rowA, 700);
+  await expect(menu).toBeVisible();
+  await press(page, rowB, 700);
+  await expect(menu).toHaveCount(1);
+  await expect(menu).toBeVisible();
+  const row = (await rowB.boundingBox())!;
+  // (Below the finger, or above it where there is no room below.)
+  const box = (await menu.boundingBox())!;
+  const finger = row.y + row.height / 2;
+  expect(Math.min(Math.abs(box.y - finger), Math.abs(box.y + box.height - finger))).toBeLessThan(24);
+
+  // Closed by a tap, the next tap is a tap again: the file opened.
+  await press(page, rowA, 60);
+  await expect(menu).toHaveCount(0);
+  await rowB.tap();
+  await expect(page.getByTestId('editor')).toContainText('The Birch text.');
+});
+
+test('tabs where one pane is seen at a time (0343): shown with one; ＋ opens a file in a new tab; a file\'s menu offers a new tab and nothing beside; the other pane reached', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const [a, b] = [`tabs-a-${id}.md`, `tabs-b-${id}.md`];
+  for (const [p, title] of [[a, 'Alder'], [b, 'Beech']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: `---\ntitle: ${title} ${id}\n---\n\nThe ${title} text.\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${a}`).tap();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('The Alder text.');
+
+  // One tab, its strip shown, a finger's height: ＋ at its right, no pane beside.
+  const tabs = page.locator('.pane-group.active [role="tab"]');
+  await expect(tabs).toHaveCount(1);
+  await expect(page.getByTestId('pane-beside')).toHaveCount(0);
+  expect((await page.locator('.pane-group.active .tab-strip').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // ＋: a file chosen, in a tab of its own, shown.
+  await page.locator('.pane-group.active').getByTestId('tab-new').tap();
+  await page.getByTestId(`files-list:${b}`).tap();
+  await expect(tabs).toHaveCount(2);
+  await expect(page.getByTestId(`tab:${b}`)).toHaveAttribute('aria-selected', 'true');
+  await expect(editor).toContainText('The Beech text.');
+
+  // A file's menu: a new tab, nothing beside; chosen for one already open, its tab shown.
+  const menu = page.getByTestId('context-menu');
+  await page.getByTestId('show-navigation').tap();
+  await press(page, page.getByTestId(`file:${a}`), 700);
+  await expect(menu.getByTestId('context:open-in-tab')).toBeVisible();
+  await expect(menu.getByTestId('context:open-to-side')).toHaveCount(0);
+  await menu.getByTestId('context:open-in-tab').tap();
+  await expect(page.getByTestId(`tab:${a}`)).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs).toHaveCount(2);
+
+  // A tab's menu: nothing beside either.
+  await press(page, page.getByTestId(`tab:${b}`), 700);
+  await expect(menu.getByTestId('tab-menu:close')).toBeVisible();
+  await expect(menu.getByTestId('tab-menu:open-beside')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Two panes, opened where there was room: narrow again, the other reached by the button at the tabs' right.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.getByTestId('pane-beside').tap();
+  await expect(page.getByTestId('pane')).toHaveCount(2);
+  await page.setViewportSize(size);
+  const shown = page.locator('.pane-group.active');
+  const before = await shown.getAttribute('data-group');
+  await shown.getByTestId('pane-other').tap();
+  await expect(page.locator('.pane-group.active')).not.toHaveAttribute('data-group', before!);
+  await expect(page.locator('.pane-group.active').getByTestId('pane-other')).toBeVisible();
+});
+
+test('a document on a phone never scrolls sideways (0343): a wide table scrolls on its own, a comment\'s mark is inside the page, what is done with a selection is in the formatting bar; a folder\'s text has a narrow page\'s margins', async ({ page }) => {
+  const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
+  const turn = async (on: boolean) => {
+    for (const f of ['annotations', 'coding']) expect((await api(`/api/features/${f}`, { method: 'PATCH', body: JSON.stringify({ on, by }) })).status).toBe(200);
+  };
+  await turn(true);
+  try {
+    const id = Date.now().toString(36);
+    const folder = `wide-${id}`;
+    const body = `---\ntitle: Wide ${id}\n---\n\nAfter the flood, I never trusted the council. Nobody came for us, not that week, nor the one after it.\n\n| One | Two | Three | Four | Five | Six |\n|---|---|---|---|---|---|\n| alpha beta | gamma delta | epsilon zeta | eta theta | iota kappa | lambda mu |\n\nThe end.\n`;
+    for (const p of [`${folder}.md`, `${folder}/a.md`, `${folder}/b.md`]) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content: body }) })).status).toBe(201);
+    await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+    await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+    await page.getByTestId('show-navigation').tap();
+    await page.getByTestId(`file:${folder}.md`).tap();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('The end.');
+
+    // A passage selected while the text is edited: Comment and Code in the bar, nothing over the text.
+    await editor.locator('p', { hasText: 'The end.' }).tap();
+    await editor.locator('p', { hasText: 'council' }).evaluate((p) => document.getSelection()!.setBaseAndExtent(p.firstChild!, 0, p.firstChild!, 'After the flood'.length));
+    const bar = page.getByTestId('format-bar');
+    await expect(bar.getByTestId('annotations-comment')).toBeVisible();
+    await expect(page.getByTestId('selection-actions')).toHaveCount(0);
+    await bar.getByTestId('annotations-comment').tap();
+    await expect(page.getByTestId('comment-box')).toBeVisible();
+    await page.keyboard.type('Which flood?');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('comment-box')).toHaveCount(0);
+    const mark = page.getByTestId('feature-mark');
+    await expect(mark).toBeVisible();
+
+    // Nothing reaches past the page's edge: its mark inside, the table scrolling on its own.
+    const scroller = editor.locator('xpath=ancestor::div[contains(@class, "editor-scroll")][1]');
+    const fits = await scroller.evaluate((s) => {
+      const right = s.getBoundingClientRect().right;
+      const past = [...s.querySelectorAll<HTMLElement>('*')].filter((e) => !e.closest('table') && e.getBoundingClientRect().right > right + 0.5);
+      return { right, past: past.map((e) => `${e.tagName.toLowerCase()}.${[...e.classList].join('.')} ${Math.round(e.getBoundingClientRect().right)}`), overflow: getComputedStyle(s).overflowX };
+    });
+    expect(fits.past).toEqual([]);
+    expect(fits.overflow).toBe('hidden');
+    const m = (await mark.boundingBox())!;
+    expect(m.x + m.width).toBeLessThanOrEqual(fits.right);
+    const table = await editor.locator('table').evaluate((t) => ({ client: t.clientWidth, scroll: t.scrollWidth, right: t.getBoundingClientRect().right, overflow: getComputedStyle(t).overflowX }));
+    expect(table.scroll).toBeGreaterThan(table.client);
+    expect(table.overflow).toBe('auto');
+    expect(table.right).toBeLessThanOrEqual(fits.right);
+
+    // The folder as one text: its documents' margins a narrow page's, not a wide one's.
+    await page.getByTestId('show-navigation').tap();
+    await page.getByTestId(`folder:${folder}`).tap();
+    await page.getByTestId('cork-view:onetext:text').tap();
+    const doc = page.getByTestId(`one-text:${folder}/b.md`);
+    await expect(doc).toContainText('The end.');
+    expect(await doc.locator('.editor-mount').evaluate((e) => getComputedStyle(e).paddingLeft)).toBe('18px');
+  } finally {
+    await turn(false);
+  }
+});

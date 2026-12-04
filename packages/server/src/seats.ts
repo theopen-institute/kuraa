@@ -110,6 +110,11 @@ export interface SeatsOptions {
   name: string;
   /** How seats reach the network: as the server does (its DHT nodes, relays), on no local network. */
   peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
+  /**
+   * Whether each seat keeps its person's backups (0382; the server's `--no-seat-backups` turns it off): as a computer of
+   * theirs does, with tokens they give it, kept in the seat's folder, to https addresses on the internet alone.
+   */
+  backups?: boolean;
   /** Tests: how soon a seat's hub stops, and its hosts' timings. */
   idleMs?: number;
   timings?: Record<string, number>;
@@ -615,14 +620,17 @@ export class Seats {
       port: 0,
       owner: false,
       create: false,
+      // Its person's backups (0382): their tokens in the seat's own folder, beside its keys.
+      ...(this.o.backups ? { seatBackups: { credentials: join(dir, 'credentials') } } : {}),
       deviceName: `On ${this.o.name}`,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
       deviceKeyFor: (workspace) => {
         if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
         return keptKey(join(dir, 'devices', `${workspace}.json`));
       },
-      // Formats and features to read with; no code run on a server (0099), so none for its seats either.
-      hosts: { features: standardFeatures, languages: standardLanguages, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
+      // Formats and features to read with; no code run on a server (0099), so none for its seats either. The personal
+      // backup where seats keep one (0382).
+      hosts: { features: standardFeatures, languages: standardLanguages, ...(this.o.timings ? { timings: this.o.timings } : {}), run: { engines: [], components: this.o.backups ? standardRunComponents : standardRunComponents.map((c) => ({ ...c, syncs: [] })) } },
       peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });

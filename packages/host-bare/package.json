@@ -15,6 +15,7 @@
     "@kuraa/language-en": "workspace:*",
     "@kuraa/render-pandoc": "workspace:*",
     "@kuraa/session": "workspace:*",
+    "@kuraa/sync-git": "workspace:*",
     "bare-link": "4.5.0",
     "bare-node-runtime": "1.5.6",
     "bare-pack": "3.3.0",

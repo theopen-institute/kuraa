@@ -57,7 +57,9 @@ export async function bench(o: { dir: string; files: number; rounds: number; say
     o.memory?.(label);
   };
   const token = randomBytes(18).toString('base64url');
-  const start = (at: string) => startHost({ dir: at, token, host: '127.0.0.1', port: 0, timings: FAST, init: false });
+  // KURAA_BENCH_WATCH=0: the folder not watched for changes made outside the app (watch.ts), to tell the watcher's
+  // share of the time.
+  const start = (at: string) => startHost({ dir: at, token, host: '127.0.0.1', port: 0, timings: FAST, init: false, ...(process.env.KURAA_BENCH_WATCH === '0' ? { watchFiles: false } : {}) });
   const api = (h: RunningHost, path: string, init: RequestInit = {}) =>
     fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
   try {

@@ -151,11 +151,25 @@ function addonsOf(file) {
   return names;
 }
 
+// Node's globals (bare-node-runtime/global). With --lazy-globals (measured by profile.ts, not shipped): those the host
+// may not use at its start, fetch, web crypto, MessageChannel and WebSocket, loaded when first asked for.
+const GLOBALS = argv.includes('--lazy-globals')
+  ? [
+      "require('bare-abort-controller/global'); require('bare-encoding/global'); require('bare-events/global'); require('bare-performance/global'); require('bare-process/global'); require('bare-stream/global')",
+      'const __lazy = (names, load) => { for (const n of names) Object.defineProperty(globalThis, n, { configurable: true, get() { const m = load(); for (const k of names) Object.defineProperty(globalThis, k, { value: m[k], writable: true, configurable: true }); return globalThis[n] }, set(v) { Object.defineProperty(globalThis, n, { value: v, writable: true, configurable: true }) } }) }',
+      "__lazy(['fetch', 'Request', 'Response', 'Headers'], () => { const f = require('bare-fetch'); return { fetch: f, Request: f.Request, Response: f.Response, Headers: f.Headers } })",
+      "__lazy(['crypto', 'Crypto', 'CryptoKey', 'SubtleCrypto'], () => { const c = require('bare-crypto/web'); return { crypto: c, Crypto: c.Crypto, CryptoKey: c.CryptoKey, SubtleCrypto: c.SubtleCrypto } })",
+      "__lazy(['MessageChannel', 'MessagePort', 'BroadcastChannel'], () => require('bare-worker'))",
+      "__lazy(['WebSocket'], () => ({ WebSocket: require('bare-ws').Socket }))",
+      "process.versions.node = '26.13.0'",
+    ]
+  : ["require('bare-node-runtime/global')"];
+
 // Each entry: Node's globals, the settings an app gives as NAME=value arguments, libgit2's thread beside it (where none
 // is named), then the host.
 const start = [
   "// Bare's entry (build.mjs): Node's globals, the settings an app gives as NAME=value arguments, then the host.",
-  "require('bare-node-runtime/global')",
+  ...GLOBALS,
   'for (const a of Bare.argv) {',
   '  const m = /^([A-Z][A-Z0-9_]*)=([\\s\\S]*)$/.exec(a)',
   '  if (m) process.env[m[1]] = m[2]',
@@ -167,9 +181,18 @@ await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // libgit2's thread (repositoryThreaded.ts, 0266): Node's globals, then the worker.
 await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
   "// libgit2's thread under Bare (build.mjs): Node's globals, then the worker.",
-  "require('bare-node-runtime/global')",
+  ...GLOBALS,
 ]);
-if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker']) pack(name, OUT);
+// With --measure, what profile.ts runs under each runtime: bench.ts by itself, the parts timed alone (micro.ts) and its
+// worker, and main.ts with its start profiled.
+const measured = argv.includes('--measure') ? ['bench', 'micro', 'micro-worker', 'start'] : [];
+if (measured.length) {
+  await bundle('bench', join(HERE, 'src/bench-main.ts'), start);
+  await bundle('micro', join(HERE, 'src/micro.ts'), start);
+  await bundle('start', join(HERE, 'src/start-main.ts'), start);
+  await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
+}
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', ...measured]) pack(name, OUT);
 else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry

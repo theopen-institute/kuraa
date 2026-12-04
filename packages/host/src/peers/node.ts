@@ -57,6 +57,8 @@ export interface NodeOptions {
   maxFetchBytes?: number;
   /** How many connections the swarm keeps (Hyperswarm's maxPeers; 64 by default): more for a server (0112). */
   maxPeers?: number;
+  /** What this device is called, as its person named it (0332): taken as the node starts, where it differs. */
+  deviceName?: string;
   /** The branch a joining device should start on. */
   branch(): Promise<string>;
   log(m: string): void;
@@ -474,6 +476,8 @@ export class PeerNode {
     // Joining by a link without the secret: the workspace is known by its id until the welcome brings the secret.
     this.ws = ws ?? (joinAs ? { id: joinAs.id, secret: '', forkedFrom: joinAs.forkedFrom } : await this.identity.found());
     this.key = await this.identity.deviceKey();
+    // Named for every workspace at once (0332): this one takes it, if it had another (renamed while it was closed).
+    if (this.o.deviceName && this.o.deviceName !== (await this.identity.deviceName())) await this.identity.setDeviceName(this.o.deviceName);
     this.name = await this.identity.deviceName();
     // Whose this device is: said in this workspace, with their signature. A computer with no identity yet is given one (0066).
     await this.self.ensurePerson();

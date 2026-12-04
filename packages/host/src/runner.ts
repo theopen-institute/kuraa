@@ -22,11 +22,12 @@ import { lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
-  DEFAULT_POLICY, emptiedDir, parseSize, readWorkspaceFile, writeWorkspaceFile,
+  DEFAULT_POLICY, parseSize,
   type ChunkOutput, type ComponentContext, type Engine, type EngineSession, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type PackageContext, type PackageInfo, type PackageResult, type Policy, type RenderContext, type Renderer, type RenderTools, type RunComponent, type RunResult,
   type RendererDownload, type Tool, type ToolUse,
 } from '@kuraa/run-kit';
+import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
 import type { RunComponents } from './components.js';
 import { renameOver } from './files.js';

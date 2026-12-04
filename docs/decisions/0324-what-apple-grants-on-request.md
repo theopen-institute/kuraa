@@ -8,14 +8,19 @@ asked, by the team's Account Holder, with a reason it accepts:
   in an office, on a plane. An iPhone app may not send or receive multicast without it.
 - **The device's name** (`com.apple.developer.device-information.user-assigned-device-name`): the name its person
   gave it. Without it iOS tells an app only *iPhone* or *iPad* (0291), so a person's devices are listed under a name
-  that does not tell two iPhones, or their iPhone and their partner's, apart.
+  that does not tell two iPhones, or their iPhone and their partner's, apart. **Withdrawn, not asked:**
+  [0332](0332-a-device-named-by-its-person.md) has the person name the device in Kuraa as it first starts there, on
+  every device.
 
-**Status: built; asked of Apple by the owner.** The owner (2026-12-04): *"Let's get started on multicast and device
-id permissions."*
+**Status: built; multicast asked of Apple by the owner (2026-12-04).** The owner (2026-12-04): *"Let's get started on
+multicast and device id permissions."* Then, the same day, the device's name given up for 0332: *"Instead of
+Requesting a Device Name, can we ask users to input their device name on registration, and allow them to edit it from
+settings? … This seems like a better privacy model anyway."*; and *"I have requested multi-casting from apple."*
 
 ## In the app, once granted
 
-- **`apps/ios/build.mjs`** puts each in the app's entitlements once it is in `GRANTED` (`multicast`, `device-name`),
+- **`apps/ios/build.mjs`** puts each in the app's entitlements once it is in `GRANTED` (`multicast`; `device-name`
+  until 0332),
   or named in `KURAA_IOS_GRANTED` to try one before. Not before: a signed build asking for an entitlement no profile
   has fails. Once Apple grants one, it is set there, and the App Store profile is made again (it has it then), and put
   in the release environment's `IOS_APP_STORE_PROFILE` (0308); a build for your own iPhone (`--device`) has Xcode make
@@ -25,9 +30,8 @@ id permissions."*
   iOS asks the person, the first time). That `lan.ts` works under Bare was not known: `bare.test.ts` now joins a
   computer's workspace and syncs with it over the local network alone, a DHT out of reach, under Bare, as
   `peers.test.ts` does under Node. It does.
-- **The device's name:** nothing else either. The app already gives the host `UIDevice.current.name`, which is the
-  person's name for the device once the entitlement is there. A phone already joined keeps the name it has (0291)
-  until it is renamed in the app.
+- **The device's name** (withdrawn, 0332): the app gives the host `UIDevice.current.name`, *iPhone* or *iPad*, until
+  its person names it.
 
 ## What to send Apple
 
@@ -54,9 +58,9 @@ At developer.apple.com/contact/request/networking-multicast:
 > each other; it is not Bonjour. Without the entitlement the iPhone app syncs only through the internet, and not at all
 > on a network without it.
 
-### The user-assigned device name
+### The user-assigned device name (withdrawn: not sent, 0332)
 
-At developer.apple.com/contact/request/user-assigned-device-name:
+Kept for the record. At developer.apple.com/contact/request/user-assigned-device-name:
 
 > Kuraa syncs a person's writing between their own devices directly. Each device is shown by name in the app: in its
 > Devices list on the person's other devices, and to the other members of a workspace the person shares (who is
@@ -74,4 +78,4 @@ At developer.apple.com/contact/request/user-assigned-device-name:
 
 `bare.test.ts`: the host under Bare finds a computer's workspace on the local network with no DHT to reach, joins it
 by an invite link, and the two sync both ways. `node apps/ios/build.mjs --check` with both named in
-`KURAA_IOS_GRANTED`: the app builds with them. Not tried on an iPhone: it cannot be, until Apple grants them.
+`KURAA_IOS_GRANTED` (before 0332): the app builds with them. Not tried on an iPhone: it cannot be, until Apple grants them.

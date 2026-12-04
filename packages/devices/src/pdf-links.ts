@@ -5,20 +5,19 @@
 // A link's record names the document on the device, the file in the library (and its MD5 when linked: the same bytes
 // on both sides, 0251's spike), and a map of its marks: each mark's annotation's key, what was last written of it (a
 // fingerprint) and the annotation's version then, and how it stands. No text, ink or comment is kept: ids, versions
-// and hashes. Each annotation's key is made from its mark's id (the library's `keyFor`), so writing twice makes it
+// and hashes (the fingerprint: of the mark as the device gave it). Each annotation's key is made from its mark's id (the library's `keyFor`), so writing twice makes it
 // once, from any computer, and a lost map is made again from the two sides.
 //
 // A round, for a link: the document as the device has it now (skipped where its version is the one last seen and
-// nothing is left to do), its marks drawn on the PDF's glyphs as a PDF reader draws its own (pdf-marks.ts), then, by
-// the map: new marks made, changed ones changed at the version last written, erased ones deleted where the library's
+// nothing is left to do), its marks given to the library with the page's glyphs, for it to draw as its own reader
+// draws one (0298, step 5: Zotero's pdf-marks.ts), then, by the map: new marks made, changed ones changed at the version last written, erased ones deleted where the library's
 // is still as Kuraa wrote it. Who owns what: the device its marks' places, text and kind, and their colour until it
 // is changed in the library; the library its comments and tags, a colour changed there, and what was deleted there
 // (never written again). Rounds run when the device says it synced, when the library says it changed, and every
 // minute besides; one at a time.
 import { createHash, randomBytes } from 'node:crypto';
 import type { ShownGlyphPage } from '@kuraa/kernel';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, PdfAnnotationWrite, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
-import { highlightAsDrawn, inkAsDrawn } from './pdf-marks.js';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
 export interface PdfLinkWorld {
@@ -44,7 +43,7 @@ export interface MarkEntry {
   kind: 'highlight' | 'ink';
   /** Its page, from 0. */
   page: number;
-  /** What was last written of it, hashed; what says it changed on the device. */
+  /** The mark as last written, hashed (fingerprintOf); what says it changed on the device. */
   fingerprint: string;
   /** The annotation's version once written; what a change or deletion is sent at. */
   version: number;
@@ -107,7 +106,8 @@ export interface PdfLinkView {
 export const markUrn = (device: string, document: string, mark: string) => `urn:kuraa:${device}:${document}:${mark}`;
 
 const md5Of = (b: Uint8Array) => createHash('md5').update(b).digest('hex');
-const fingerprintOf = (a: PdfAnnotationWrite) => createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0, 32);
+/** What says a mark changed on the device: its page and the mark as the device gives it, hashed (not the page's glyphs, which the file's MD5 keeps). */
+const fingerprintOf = (w: PdfMarkWrite) => createHash('sha256').update(JSON.stringify([w.page, w.mark])).digest('hex').slice(0, 32);
 /** The device's folder a PDF from a library is sent to, below its own (0251: `Kuraa/Zotero/`). */
 export const sentFolder = (sourceLabel: string) => [sourceLabel];
 /** How many PDFs' glyphs are kept in memory at once. */
@@ -418,8 +418,8 @@ export class PdfLinks {
     const pages = await c.marks.marks(doc);
     const md5 = l.md5 || f.md5 || '';
     const glyphs = await this.glyphsOf(md5 || doc.id, () => c.send.file(doc));
-    // Each mark as it would be written, or why it is not.
-    const wanted = new Map<string, PdfAnnotationWrite>();
+    // Each mark as it is given to the library to draw, or why it is not.
+    const wanted = new Map<string, PdfMarkWrite>();
     const notWritten: string[] = [];
     for (const p of pages) {
       for (const m of p.marks) {
@@ -433,18 +433,19 @@ export class PdfLinks {
           notWritten.push(`A mark on page ${p.page + 1}, which the PDF does not have.`);
           continue;
         }
-        const a = m.kind === 'highlight' ? highlightAsDrawn(page, p.page, m as DeviceHighlight, urn) : inkAsDrawn(page, p.page, m as DeviceInk, urn);
-        if (!a) notWritten.push(m.kind === 'ink' ? `Writing on page ${p.page + 1} tied to typed text, not to a place on the page.` : `A highlight on page ${p.page + 1} that says nowhere it lies.`);
-        else wanted.set(m.id, a);
+        const mark = m as DeviceHighlight | DeviceInk;
+        // A mark that says nowhere on the page it lies: ink tied to typed text, a highlight with no boxes.
+        if (mark.kind === 'ink' ? !mark.box || !mark.strokes?.length : !mark.rects?.length) notWritten.push(mark.kind === 'ink' ? `Writing on page ${p.page + 1} tied to typed text, not to a place on the page.` : `A highlight on page ${p.page + 1} that says nowhere it lies.`);
+        else wanted.set(m.id, { from: urn, page: p.page, glyphs: page, mark });
       }
     }
     // New marks made, as many at once as the library takes.
     const fresh = [...wanted].filter(([id]) => !l.marks[id]);
     if (fresh.length) {
-      const out = await lib.writeAnnotations!(l.file, fresh.map(([, a]) => ({ annotation: a })));
+      const out = await lib.writeAnnotations!(l.file, fresh.map(([, a]) => ({ mark: a })));
       fresh.forEach(([id, a], i) => {
         const r = out[i]!;
-        const entry = (version: number, key: string, colour?: string): MarkEntry => ({ key, kind: a.kind, page: a.page, fingerprint: fingerprintOf(a), version, ...(colour ? { colour } : {}), status: 'written' });
+        const entry = (version: number, key: string, colour?: string): MarkEntry => ({ key, kind: a.mark.kind, page: a.page, fingerprint: fingerprintOf(a), version, ...(colour ? { colour } : {}), status: 'written' });
         if ('id' in r) l.marks[id] = entry(r.version, r.id, r.colour);
         // Made before (another computer, or a map lost): taken as it is there, its colour theirs from now (not known to be ours).
         else if ('exists' in r) l.marks[id] = { ...entry(r.exists.version, r.exists.id), colourTheirs: true };
@@ -481,8 +482,8 @@ export class PdfLinks {
   }
 
   /** A mark's annotation changed: at its version; where it changed there meanwhile, its colour theirs if they changed it, then again. */
-  private async change(lib: ReferenceLibrary, l: PdfLink, m: MarkEntry, a: PdfAnnotationWrite): Promise<void> {
-    const write = (version: number) => lib.writeAnnotations!(l.file, [{ annotation: m.colourTheirs ? { ...a, colour: undefined } : a, version }]);
+  private async change(lib: ReferenceLibrary, l: PdfLink, m: MarkEntry, a: PdfMarkWrite): Promise<void> {
+    const write = (version: number) => lib.writeAnnotations!(l.file, [{ mark: m.colourTheirs ? { ...a, keepColour: true } : a, version }]);
     let [r] = await write(m.version);
     if (r && 'changed' in r) {
       const there = (await lib.annotations!(l.file)).find((x) => x.id === m.key);

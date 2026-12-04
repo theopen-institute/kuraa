@@ -35,7 +35,7 @@ Three places in the core still treated every document as Pandoc's Markdown, or r
   shown as it was: as it is where it reads as a sentence, else as something gone wrong, with the message under Details.
   The host's and the hub's catch-alls send kinds, and so does a folder that cannot be opened as a workspace.
 
-## Left for the next run contract major
+## Left for the next run contract major (done: [0326](0326-run-4-a-version-for-each-kind.md))
 
 **The Pandoc Lua filters** (`linksLuaFilter`, `drawingsLuaFilter`) are run-kit's, which released them in run 3.0, and
 only engine-r uses them. Taking them out of run-kit breaks the contract, so they move to engine-r with the next run

@@ -35,6 +35,7 @@ import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
+import type { Publications } from '@kuraa/feature-kit/client';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -84,6 +85,8 @@ const SERVER_CATCHUP_MS = 30_000;
 const SPACE_CHANGERS = 'Only whoever chose who reads it, or the workspace’s owner, changes that';
 
 export interface PeerOptions {
+  /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
+  deviceName?: string;
   /** DHT bootstrap nodes (`host:port`): a private network, or tests. Default: Hyperswarm's public ones. */
   bootstrap?: (string | { host: string; port: number })[];
   /** The most one fetch from a device may bring, in bytes. */
@@ -281,31 +284,8 @@ export interface RulesInfo {
   clashes: ClashInfo[];
 }
 
-/** A file's pages published (0268), for its Publish dialog. */
-export interface PublicationsInfo {
-  path: string;
-  /** Whether this person may publish it (and update or unpublish its pages); else why not. */
-  may: boolean;
-  why: string | null;
-  /** It is in a space (0066): read by some people in the workspace, not all. */
-  inSpace: boolean;
-  /** The web sides of the workspace's servers, where its pages are (`https://<domain>`): none, nothing is served. */
-  servers: string[];
-  pages: {
-    id: string;
-    /** The commit it shows, and when that was made (ms since 1970). */
-    version: string;
-    at: number | null;
-    /** Who last published it (their name here), and whether that was this person. */
-    by: string;
-    mine: boolean;
-    /** Its link on each server. */
-    links: string[];
-    /** Commits that changed the file since (as many as 100), and whether its text is other now. */
-    changes: number;
-    changed: boolean;
-  }[];
-}
+/** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
+export type PublicationsInfo = Publications;
 
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
 export interface PermissionsInfo {
@@ -460,6 +440,7 @@ export class Peers {
       bootstrap: opts.bootstrap,
       // A server's larger limit is for its first copy of a workspace (hub.ts, joining): each fetch after, the usual (0112).
       maxPeers: opts.maxPeers,
+      deviceName: opts.deviceName,
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
       relays: opts.relays,

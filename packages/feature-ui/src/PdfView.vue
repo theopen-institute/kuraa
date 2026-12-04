@@ -5,7 +5,9 @@
 // a document of a device's library (0181), a PDF of the workspace (0198: the PDF
 // format's view module). Read in pdf.js's worker (which evaluates nothing; its
 // forms off). Its pages drawn as they come into view, each with its text
-// over it, to select and copy. Zoom: out, in, and to the width.
+// over it, to select and copy. Zoom: out, in, and to the width. A page's picture
+// (its canvas, the memory it takes) is let go once it is far out of view, and
+// drawn again as it comes back near; its text, marks and overlay stay (0330).
 //
 // With `places` (0202), places in it are named as offsets in its text
 // (pdfText.ts): the passage selected is said (`selection`), passages are marked
@@ -70,7 +72,15 @@ const failed = ref<string | null>(null);
 let pdf: PDFDocumentProxy | null = null;
 let task: PDFDocumentLoadingTask | null = null;
 let observer: IntersectionObserver | null = null;
+/** Told when a page goes far out of view: its picture let go (0330: a long PDF's canvases would grow without bound). */
+let far: IntersectionObserver | null = null;
 let drawn = new Set<number>();
+/** The pages whose picture is drawn now (of those `drawn`): the others' canvases are empty until they come near again. */
+let painted = new Set<number>();
+/** Each page's picture being drawn, to cancel when it is let go meanwhile. */
+const painting = new Map<number, { cancel(): void }>();
+/** How far out of view (above or below) a page's picture is kept: a few screens. */
+const KEEP_MARGIN = '3000px 0px';
 let gone = false;
 /** With `places`: each page's text items, read once, so that the text and what is drawn over each page agree. */
 let contents: TextContent[] = [];
@@ -94,13 +104,26 @@ async function lay(to: PdfPlace | null = null) {
   if (!pdf || !box.value) return;
   laying = true;
   drawn = new Set();
+  painted = new Set();
+  for (const p of painting.values()) p.cancel();
+  painting.clear();
   drawing.clear();
   for (const n of [...overlaid.keys()]) unlay(n);
   observer?.disconnect();
+  far?.disconnect();
   box.value.replaceChildren();
   observer = new IntersectionObserver((seen) => {
-    for (const e of seen) if (e.isIntersecting) void draw(Number((e.target as HTMLElement).dataset.page));
+    for (const e of seen) {
+      if (!e.isIntersecting) continue;
+      const n = Number((e.target as HTMLElement).dataset.page);
+      // Drawn before, its picture let go since: only the picture drawn again.
+      if (drawn.has(n) && !painted.has(n) && !painting.has(n)) void paint(n);
+      else void draw(n);
+    }
   }, { root: box.value, rootMargin: '600px 0px' });
+  far = new IntersectionObserver((seen) => {
+    for (const e of seen) if (!e.isIntersecting) unpaint(Number((e.target as HTMLElement).dataset.page));
+  }, { root: box.value, rootMargin: KEEP_MARGIN });
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n);
     if (gone) return;
@@ -113,6 +136,7 @@ async function lay(to: PdfPlace | null = null) {
     slot.style.height = `${Math.floor(vp.height)}px`;
     box.value.append(slot);
     observer.observe(slot);
+    far.observe(slot);
   }
   if (to) goTo(to);
   laying = false;
@@ -195,10 +219,7 @@ async function drawPage(n: number) {
   const page = await pdf.getPage(n);
   const scale = await scaleOf(n);
   const vp = page.getViewport({ scale });
-  const ratio = window.devicePixelRatio || 1;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.floor(vp.width * ratio);
-  canvas.height = Math.floor(vp.height * ratio);
   canvas.style.width = `${Math.floor(vp.width)}px`;
   canvas.style.height = `${Math.floor(vp.height)}px`;
   const text = document.createElement('div');
@@ -213,7 +234,10 @@ async function drawPage(n: number) {
   unlay(n);
   slot.replaceChildren(canvas, marks, over, text);
   try {
-    await page.render({ canvas, viewport: page.getViewport({ scale: scale * ratio }) }).promise;
+    // Its picture let go before it was drawn (scrolled far past): its text drawn all the same.
+    await paintOn(n, canvas, page, scale).catch((e: unknown) => {
+      if ((e as { name?: string }).name !== 'RenderingCancelledException') throw e;
+    });
     const layer = new TextLayer({ textContentSource: contents[n - 1] ?? page.streamTextContent(), container: text, viewport: vp });
     await layer.render();
     // Each span where its item is in the text: what a selection is read by, and marks drawn at.
@@ -225,6 +249,53 @@ async function drawPage(n: number) {
     await overlayOn(n);
   } catch (e) {
     if (!gone) console.error('[kuraa] a page of a PDF could not be drawn', e);
+  }
+}
+
+type PdfPage = Awaited<ReturnType<PDFDocumentProxy['getPage']>>;
+
+/** A page's picture drawn on its canvas, at its scale and the screen's pixels; cancelled if it is let go meanwhile. */
+async function paintOn(n: number, canvas: HTMLCanvasElement, page: PdfPage, scale: number) {
+  const ratio = window.devicePixelRatio || 1;
+  const vp = page.getViewport({ scale: scale * ratio });
+  canvas.width = Math.floor(vp.width);
+  canvas.height = Math.floor(vp.height);
+  const job = page.render({ canvas, viewport: vp });
+  painting.set(n, job);
+  try {
+    await job.promise;
+    painted.add(n);
+  } finally {
+    if (painting.get(n) === job) painting.delete(n);
+  }
+}
+
+/** A page drawn before, its picture let go since (unpaint), drawn again as it comes near. */
+async function paint(n: number) {
+  const canvas = slotOf(n)?.querySelector('canvas');
+  if (!canvas || !pdf) return;
+  try {
+    const page = await pdf.getPage(n);
+    if (gone || !drawn.has(n)) return;
+    await paintOn(n, canvas, page, await scaleOf(n));
+  } catch (e) {
+    // Let go again before it was drawn: nothing to say.
+    if (!gone && (e as { name?: string }).name !== 'RenderingCancelledException') console.error('[kuraa] a page of a PDF could not be drawn', e);
+  }
+}
+
+/**
+ * A page far out of view: its picture let go (its canvas emptied, which frees what the engine keeps for it, on WebKit
+ * too), its place, text, marks and overlay kept, so that what is selected, found or read aloud there stays.
+ */
+function unpaint(n: number) {
+  painting.get(n)?.cancel();
+  painting.delete(n);
+  if (!painted.delete(n)) return;
+  const canvas = slotOf(n)?.querySelector('canvas');
+  if (canvas) {
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 
@@ -452,6 +523,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', sayWaiting, { capture: true });
   document.removeEventListener('selectionchange', selectionChanged);
   observer?.disconnect();
+  far?.disconnect();
+  for (const p of painting.values()) p.cancel();
   for (const n of [...overlaid.keys()]) unlay(n);
   void task?.destroy();
 });

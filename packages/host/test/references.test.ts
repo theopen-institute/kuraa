@@ -645,7 +645,7 @@ describe('reference libraries on a host', () => {
       // Linked: its header names the note and who linked it, by name and identity.
       await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA });
       expect(doc()).toContain(`kuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\nkuraa-linked-by-id: "${me.id}"\n`);
-      expect(await link()).toMatchObject({ source: 'Refs', what: 'note', name: 'My Library', both: true, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
+      expect(await link()).toMatchObject({ source: 'Refs', label: 'Linked to Refs', about: 'A note in Refs (My Library)', name: null, both: true, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
       expect(((await (await api('/api/outside-links')).json()) as { links: View[] }).links.map((l) => l.path)).toEqual(['reading-notes.md']);
       expect(await (await api('/api/outside-links?path=paper.md')).json()).toEqual({ link: null });
 

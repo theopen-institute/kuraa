@@ -8,7 +8,7 @@ import { hashing } from './crypto.js';
 import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
 import { DOCUMENT_ID, documentIdOf, fieldIn, workspacePath, type DocumentType } from '@kuraa/kernel';
-import { readWorkspaceFile } from '@kuraa/run-kit';
+import { readWorkspaceFile } from '@kuraa/run-kit/node';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa/feature-kit/host';
 import type { Host } from './host.js';
 

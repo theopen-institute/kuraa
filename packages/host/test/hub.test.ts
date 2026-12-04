@@ -456,6 +456,54 @@ describe('a hub', () => {
     }
   });
 
+  it('names this device as its person says, in every workspace: those open at once, those opened after (0332)', async () => {
+    const root = temp('kuraa-hub-');
+    const settings = join(temp('kuraa-hub-device-settings-'), 'settings.json');
+    const start = async (token?: string) => {
+      const h = await startHub({ root, token, settings: new SettingsStore(settings), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      await h.hub.opened();
+      return h;
+    };
+    const restart = async (h: RunningHub) => {
+      await h.close();
+      running.splice(running.indexOf(h), 1);
+      return start(h.token);
+    };
+    const shared = (dir: string, n: string) => {
+      git(dir, 'config', 'kuraa.workspace', n.repeat(32));
+      git(dir, 'config', 'kuraa.secret', 'cd'.repeat(32));
+    };
+    const device = async (h: RunningHub) => (await (await call(h, '/hub/api/device')).json()) as { name: string; chosen: boolean };
+    let h = await start();
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Diary' }) });
+    shared(join(root, 'thesis'), 'a');
+    h = await restart(h);
+    // Not yet named: what its workspaces call it, from the computer's name.
+    expect(await device(h)).toMatchObject({ chosen: false });
+    // Named: as written, its spaces tidied, and at once in the workspace that syncs.
+    const named = await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '  Ada’s   Mac ' }) });
+    expect(await named.json()).toEqual({ name: 'Ada’s Mac', chosen: true });
+    expect(git(join(root, 'thesis'), 'config', 'kuraa.devicename')).toBe('Ada’s Mac');
+    expect(((await (await call(h, '/w/thesis/api/peers')).json()) as { device: { name: string } }).device.name).toBe('Ada’s Mac');
+    // The hub's settings saved from a page that loaded them before: the name stays.
+    const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
+    await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, deviceName: null, saveSeconds: 30 }) });
+    expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true });
+    // A workspace shared later takes it as it opens; so does the next start.
+    shared(join(root, 'diary'), 'b');
+    h = await restart(h);
+    await until(() => { try { return git(join(root, 'diary'), 'config', 'kuraa.devicename') === 'Ada’s Mac'; } catch { return false; } }, 10_000, 'the name in the diary');
+    expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true });
+    // Renamed from a workspace's Devices: the device's, in all of them.
+    expect((await call(h, '/w/diary/api/peers/name', { method: 'POST', body: JSON.stringify({ name: 'Studio' }) })).status).toBeLessThan(300);
+    expect(await device(h)).toEqual({ name: 'Studio', chosen: true });
+    expect(git(join(root, 'thesis'), 'config', 'kuraa.devicename')).toBe('Studio');
+    // A name must be something.
+    expect((await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '   ' }) })).status).toBe(400);
+  });
+
   it('joins a workspace from an invite link, as a device that syncs, called what it calls itself; a rename on either reaches the other', async () => {
     const source = temp('kuraa-hub-src-');
     git(source, 'init', '-q', '-b', 'main');

@@ -207,6 +207,11 @@ export interface HostOptions {
    */
   youSource?: () => Promise<unknown>;
   youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
+  /**
+   * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
+   * Devices is the device's. Else this workspace's alone.
+   */
+  renameDevice?: (name: string) => Promise<unknown>;
   /** Your settings' store, for the credentials you share among your computers (0206): null where this host does not keep it. */
   youCredentials?: () => import('./shared-credentials.js').CredentialStore | null;
   /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */

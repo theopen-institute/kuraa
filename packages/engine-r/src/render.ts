@@ -12,7 +12,8 @@
 // finds missing are the host's to add (it reads the log through the tool).
 import { mkdir, open as openFile, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { drawingsLuaFilter, linksLuaFilter, type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa/run-kit';
+import { type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa/run-kit';
+import { drawingsLuaFilter, linksLuaFilter } from './lua-filters.js';
 import { RENDER_PREFIX, RENDER_SCRIPT } from './render-script.js';
 import { imageRecipe } from './recipe.js';
 import { layout } from './packages.js';

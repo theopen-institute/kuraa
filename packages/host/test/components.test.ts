@@ -138,16 +138,25 @@ describe('run components', () => {
 
   it('refuses components for another version of the API, unknown ids, and environments that do not say if they are sandboxed', async () => {
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, OLD] } }))
-      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 3.${RUN_API_MINOR}`);
-    // One written for 2.x (before 0298's 3.0): refused, a component from elsewhere built against it too.
-    const first = { ...defineRunComponent({ name: 'first', engines: [] }), apiVersion: 2, apiMinor: 3 };
+      .rejects.toThrow(`was written for version 0 of the run component API; this host speaks version 4.${RUN_API_MINOR}`);
+    // One written for 3.x (before 0326's 4.0): refused, a component from elsewhere built against it too.
+    const first = { ...defineRunComponent({ name: 'first', engines: [] }), apiVersion: 3, apiMinor: 1 };
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, first] } }))
-      .rejects.toThrow(`first was written for version 2 of the run component API; this host speaks version 3.${RUN_API_MINOR}.`);
+      .rejects.toThrow(`first was written for version 3 of the run component API; this host speaks version 4.${RUN_API_MINOR}.`);
     // A minor newer than the host's (0196): written for what this host does not have yet.
     const later = { ...defineRunComponent({ name: 'later', engines: [] }), apiMinor: 99 };
     await expect(startHost({ dir: repo(), port: 0, run: { engines: ['r'], components: [...standardRunComponents, later] } }))
-      .rejects.toThrow(`later was written for version 3.99 of the run component API; this host speaks version 3.${RUN_API_MINOR}: it needs a newer Kuraa.`);
+      .rejects.toThrow(`later was written for version 4.99 of the run component API; this host speaks version 4.${RUN_API_MINOR}: it needs a newer Kuraa.`);
     await expect(startHost({ dir, port: 0, run: { engines: ['python'], components: standardRunComponents } })).rejects.toThrow('Unknown engine "python". Known: r.');
+    // Each kind by its own version (0326): one written for another major of devices is refused, saying so, and only
+    // a component that brings devices is asked.
+    const device = { id: 'acme.pad', label: 'Pad' } as never;
+    const oldDevices = { ...defineRunComponent({ name: 'pads', devices: [device] }), kinds: { devices: '0.9' } };
+    await expect(loadRunComponents([oldDevices])).rejects.toThrow('pads was written for version 0.9 of the run.devices API; this host speaks version 1.0.');
+    const unsaid = { ...defineRunComponent({ name: 'unsaid', devices: [device] }), kinds: {} };
+    await expect(loadRunComponents([unsaid])).rejects.toThrow('unsaid brings devices but does not say which version of the run.devices API');
+    const engineOnly = { ...defineRunComponent({ name: 'echoes', engines: [] }), kinds: { code: '1.0', devices: '0.9' } };
+    await expect(loadRunComponents([engineOnly])).resolves.toBeTruthy();
     await expect(startHost({ dir, port: 0, run: { engines: ['r'], environment: 'docker', components: standardRunComponents } })).rejects.toThrow('Unknown environment "docker". Known: podman.');
     const vague = defineRunComponent({ name: 'vague', environments: [{ id: 'vague', label: 'somewhere', check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('no'); } } as never] });
     await expect(startHost({ dir, port: 0, run: { engines: [], components: [vague] } })).rejects.toThrow('vague: the environment "vague" must say whether it is sandboxed.');

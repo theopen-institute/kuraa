@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa/format-pdf';
-import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, PdfAnnotation, PdfAnnotationWrite, PdfAnnotationWritten, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
+import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary, SentItem } from '@kuraa/run-kit';
 import { markUrn, PdfLinks, type PdfLinkWorld } from '../src/pdf-links.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));
@@ -67,7 +67,7 @@ const keyOf = (from: string) => createHash('sha256').update(from).digest('hex').
 class Library {
   version = 100;
   md5 = MD5;
-  annotations = new Map<string, { version: number; a: PdfAnnotationWrite; colour: string; comment: string }>();
+  annotations = new Map<string, { version: number; a: PdfMarkWrite; colour: string; comment: string }>();
   deletedLog: { key: string; version: number }[] = [];
   writes: { key: string; version?: number; colour?: string }[] = [];
   deletes: string[] = [];
@@ -87,7 +87,7 @@ class Library {
   lib(): ReferenceLibrary {
     const view = (key: string): PdfAnnotation => {
       const x = this.annotations.get(key)!;
-      return { id: key, version: x.version, kind: x.a.kind, page: x.a.page, colour: x.colour, comment: x.comment, ...(x.a.text ? { text: x.a.text } : {}) };
+      return { id: key, version: x.version, kind: x.a.mark.kind, page: x.a.page, colour: x.colour, comment: x.comment, ...(x.a.mark.kind === 'highlight' ? { text: x.a.mark.text } : {}) };
     };
     return {
       update: async () => undefined,
@@ -99,21 +99,23 @@ class Library {
       file: async () => ({ bytes: PDF, type: 'application/pdf', name: 'field-note.pdf' }),
       fileByHash: async (md5) => (md5 === this.md5 ? { item: ITEM, key: 'ATTACH01' } : null),
       annotations: async () => [...this.annotations.keys()].map(view),
-      writeAnnotations: async (_file, writes) => writes.map(({ annotation: a, version }): PdfAnnotationWritten => {
+      writeAnnotations: async (_file, writes) => writes.map(({ mark: a, version }): PdfAnnotationWritten => {
         const key = keyOf(a.from);
         const there = this.annotations.get(key);
-        this.writes.push({ key, ...(version !== undefined ? { version } : {}), ...(a.colour ? { colour: a.colour } : {}) });
+        // Its colour as the library would draw it: a highlight's as shown, ink's first stroke's; none where it is kept.
+        const given = a.keepColour ? undefined : a.mark.kind === 'highlight' ? a.mark.hex : a.mark.strokes?.[0]?.colour;
+        this.writes.push({ key, ...(version !== undefined ? { version } : {}), ...(given ? { colour: given } : {}) });
         if (version === undefined) {
           if (there) return { exists: { id: key, version: there.version } };
-          const colour = a.colour ?? '#ffd400';
+          const colour = given ?? '#ffd400';
           this.annotations.set(key, { version: this.bump(), a, colour, comment: '' });
           return { id: key, version: this.version, colour };
         }
         if (!there) return { gone: true };
         if (there.version !== version) return { changed: true };
-        const colour = a.colour ?? there.colour;
+        const colour = given ?? there.colour;
         this.annotations.set(key, { ...there, a, colour, version: this.bump() });
-        return { id: key, version: this.version, ...(a.colour ? { colour } : {}) };
+        return { id: key, version: this.version, ...(given ? { colour } : {}) };
       }),
       deleteAnnotation: async (id, version) => {
         const there = this.annotations.get(id);
@@ -178,10 +180,10 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
     for (const m of MARKS) expect(library.annotations.has(keyFor('sent1', m.id))).toBe(true);
     const [view] = await links.list();
     expect(view).toMatchObject({ state: 'in-step', notWritten: [], marks: { written: 8, deletedThere: 0, goneHere: 0 } });
-    // A highlight as a PDF reader draws it: Zotero's own rectangle for these words.
+    // Given as the tablet has it, with its page's glyphs, for the library to draw (Zotero's pdf-marks.test.ts).
     const sequence = library.annotations.get(keyFor('sent1', MARKS.find((m) => m.kind === 'highlight' && m.text.startsWith('described'))!.id))!;
-    expect(sequence.a.rects![0]![0]).toBeCloseTo(308.582, 2);
-    expect(sequence.a.order.offset).toBe(946);
+    expect(sequence.a.page).toBe(0);
+    expect(sequence.a.glyphs.glyphs.length).toBeGreaterThan(900);
     // Again, nothing changed on the tablet: nothing written.
     const writes = library.writes.length;
     await links.keepAll();

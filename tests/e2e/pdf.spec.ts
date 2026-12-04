@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
-import { tinyPdf } from './pdfs.js';
+import { pagesPdf, tinyPdf } from './pdfs.js';
 
 test('a PDF of the workspace opens from the file list and is shown, not edited', async ({ page }) => {
   const path = `sources/smith-${Date.now().toString(36)}.pdf`;
@@ -52,5 +52,37 @@ test('a PDF of the workspace opens from the file list and is shown, not edited',
   await expect(page.getByTestId('shown-file').getByTestId('pdf-pages')).toHaveText('1 page');
 
   expect(Buffer.from(readFileSync(join(E2E.dir, path))).equals(Buffer.from(bytes))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a long PDF lets go of the pictures of pages far out of view, and draws them again as they come back (0330)', async ({ page }) => {
+  const path = `sources/long-${Date.now().toString(36)}.pdf`;
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(join(E2E.dir, path), pagesPdf(Array.from({ length: 40 }, (_, i) => [`Page ${i + 1} of the long one`])));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=reader%40example.org`);
+  await page.getByTestId(`file:${path}`).click({ timeout: 15_000 });
+  const pdf = page.getByTestId('shown-file').getByTestId('pdf-view');
+  await expect(pdf.getByTestId('pdf-pages')).toHaveText('40 pages');
+  const first = pdf.getByTestId('pdf-page:1');
+  const width = (n: number) => pdf.getByTestId(`pdf-page:${n}`).locator('canvas').evaluate((c: HTMLCanvasElement) => c.width).catch(() => -1);
+  await expect.poll(() => width(1)).toBeGreaterThan(0);
+
+  // Scrolled to the end: the last page drawn, the first page's picture let go, its text still there.
+  const box = pdf.locator('.pdf-pages');
+  await box.evaluate((b) => (b.scrollTop = b.scrollHeight));
+  await expect.poll(() => width(40)).toBeGreaterThan(0);
+  await expect.poll(() => width(1)).toBe(0);
+  await expect(first.locator('.textLayer')).toContainText('Page 1 of the long one');
+  // At most a few screens of pictures kept, whatever was scrolled past.
+  const kept = await pdf.locator('.pdf-page canvas').evaluateAll((cs) => cs.filter((c) => (c as HTMLCanvasElement).width > 0).length);
+  expect(kept).toBeLessThan(40);
+
+  // Back to the start: drawn again.
+  await box.evaluate((b) => (b.scrollTop = 0));
+  await expect.poll(() => width(1)).toBeGreaterThan(0);
+  await expect.poll(() => width(40)).toBe(0);
   expect(errors).toEqual([]);
 });

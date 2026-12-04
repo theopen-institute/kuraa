@@ -14,6 +14,7 @@ export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PR
 export { DOC_SCHEME, DOCUMENT_ID, documentIdOf, documentLinkOf, HEADING_ANCHOR } from './doc-links.js';
 export { readable, readableOf, readableQuote } from './readable.js';
 export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, othersLink, UNLINKED, whose, type Linker } from './linked.js';
+export { commentMarks, drawingText, type PackageResult, type SentComment } from './shared.js';
 export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';
@@ -286,7 +287,7 @@ export interface ShownGlyph {
   /**
    * Its font's ascent above the baseline and descent below it (0 where the font does not say), and its cap height
    * (null where it does not say), each in points, positive, as the font gives them: how a reader draws a highlight on
-   * it is the reader's (0251: Zotero's, in the Devices feature's pdf-marks.ts since 0298).
+   * it is the reader's (0251: Zotero's, in references-zotero's pdf-marks.ts since 0298 step 5).
    */
   ascent: number;
   descent: number;

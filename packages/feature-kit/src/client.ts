@@ -6,7 +6,7 @@
 // The shell passes client halves to the client by id (mountApp's `features`), as
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
-import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
+import type { DocumentType, FileIcon, PackageResult, SentComment, SourceMap } from '@kuraa/kernel';
 import type { EditorReferences, EditorUi, FilePlaces, FileSelection, FormatCommands, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
@@ -884,19 +884,64 @@ export interface CoreHost {
   tools: ToolService;
   code: CodeService;
   documents: DocumentService;
+  /** A document's pages published (0268, 0328). @since 4.3 */
+  publications: PublicationService;
+}
+
+/**
+ * A document's pages published (0268), for anyone with a link, served by the workspace's servers with a web address
+ * (0328: the Publish dialog a feature's, @kuraa/publish). Who may publish, and the signed change to the workspace's
+ * policy that publishing is, stay the core's: each call is refused, saying why, where this person may not. @since 4.3
+ */
+export interface PublicationService {
+  /** Whether pages can be published from this workspace: it is shared through a server (else the Publish dialog is not offered). */
+  offered(): boolean;
+  /** A document's pages published, and whether this person may publish it, or why not. */
+  list(path: string): Promise<Publications>;
+  /**
+   * Publish it: a page made from the commit that holds it as it is now (what is being typed committed first); with
+   * `update`, a page of it already published shown as it is now instead, at the same link.
+   */
+  publish(path: string, update?: string): Promise<Publications>;
+  /** Take a page away, for good: its link shows nothing from now on. */
+  unpublish(path: string, id: string): Promise<Publications>;
+}
+
+/** A document's pages published (PublicationService.list), as its Publish dialog shows them. @since 4.3 */
+export interface Publications {
+  path: string;
+  /** Whether this person may publish it (and update or unpublish its pages); else why not. */
+  may: boolean;
+  why: string | null;
+  /** It is in a space (0066): read by some people in the workspace, not all, while anyone with the link reads its page. */
+  inSpace: boolean;
+  /** The web sides of the workspace's servers, where its pages are (`https://<domain>`): none, nothing is served. */
+  servers: string[];
+  pages: PublishedPage[];
+}
+
+/** One page of a document published (0268). @since 4.3 */
+export interface PublishedPage {
+  id: string;
+  /** The commit it shows, and when that was made (ms since 1970). */
+  version: string;
+  at: number | null;
+  /** Who last published it (their name here, or 'you'), and whether that was this person. */
+  by: string;
+  mine: boolean;
+  /** Its link on each of the workspace's servers. */
+  links: string[];
+  /** Versions of the file saved since (counted to 100), and whether its text is other now. */
+  changes: number;
+  changed: boolean;
 }
 
 /**
  * A comment to draw into what is sent (0181, step 4): on a passage (as an annotation names it) or the document, by
- * whom, its text, its replies. A highlight kept with nothing written: `highlightOnly`.
+ * whom, its text, its replies. A highlight kept with nothing written: `highlightOnly`. The kernel's, the same as
+ * run-kit's.
  */
-export interface SentComment {
-  quote: { exact: string; prefix?: string; suffix?: string } | null;
-  by: string;
-  text: string;
-  highlightOnly?: boolean;
-  replies: { by: string; text: string }[];
-}
+export type { SentComment };
 
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries. */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
@@ -1136,11 +1181,8 @@ export interface PackageInfo {
   source: 'workspace' | 'environment';
 }
 
-export interface PackageResult {
-  ok: boolean;
-  message: string;
-  log?: string;
-}
+/** What installing or removing packages came to: the kernel's, the same as run-kit's (`log` always there, and `restart` @since 4.3). */
+export type { PackageResult };
 
 /** The tools this computer has or may download (0045). */
 export interface ToolService {

@@ -3,7 +3,7 @@
 > The sixth of the owner's threads on mobile (2026-12-04): *one network and battery budget signal from the shell,
 > through the platform's one interface* ([0369](0369-what-the-platform-offers.md), whose step 5 it is).
 
-**Status: proposed; the owner's answers to four questions (end) wanted before anything is built.**
+**Status: decided by the owner (2026-12-04, *Decided*, at the end): as recommended; built in the four steps.**
 
 ## What is asked
 
@@ -151,3 +151,18 @@ each merged on its own:
    *Never*?
 4. **Where**: the host side now, through each app's channel to its own host, as the first of 0369's host-side
    services (recommended), in the steps above?
+
+## Decided
+
+The owner (2026-12-04), to the four questions: *"1. yes 2. yes, agreed 3. yes 4. yes"*.
+
+1. **The shape**: C. The app reports the facts (the platform's `device` service); the core makes them one budget of
+   two halves, `battery` and `data` (each `spend` or `save`), and `online`; everything paced on its own reads the
+   budget.
+2. **What saving does**: the lists above are the defaults, online copies every 30 min when saving battery and on no
+   timer when saving data, no update downloaded on a costly network, and **being on battery alone does not count**:
+   only Low Power Mode or battery saver.
+3. **The person's say**: Save battery and Save data in Settings › This device, *When the system asks* (the default),
+   *Always*, *Never*.
+4. **Where**: the page and the device's own host, over each app's channel to it, in the four steps of the
+   recommendation: the first of 0369's host-side services.

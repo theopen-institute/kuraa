@@ -20,6 +20,15 @@ export interface HubWorkspace {
   cloud?: string;
 }
 
+/** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
+export interface YourWorkspace {
+  /** The workspace's own id (not a hub's id for it: it has none here). */
+  id: string;
+  name: string;
+  /** The computers of yours that hold it, by name, the latest to say so first. */
+  on: string[];
+}
+
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */
 export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
 export interface PairingOffer { id: string; code: string; expires: number }
@@ -225,6 +234,22 @@ export class HubApi extends HostApi {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+  /**
+   * The workspaces you are in that another computer of yours holds and this one does not (0376), each with the computers
+   * that hold it, by name; null where the hub keeps no settings of yours.
+   */
+  async yours(): Promise<YourWorkspace[] | null> {
+    try {
+      return (await this.json<{ workspaces: YourWorkspace[] }>('/hub/api/yours')).workspaces;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+  /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
+  async openYours(id: string): Promise<HubWorkspace> {
+    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' })).workspace;
   }
   /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
   changeYou(change: YouSettings, fill = false) {

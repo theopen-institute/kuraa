@@ -247,6 +247,11 @@ export interface CopyOptions {
   workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
   /** The device to copy from: its key, its name, and where it takes TCP connections (`host:port`), if it does. */
   from: { key: string; name: string; tcp?: string };
+  /**
+   * Other devices it may be copied from as well (0376: the other computers of yours that hold it): the first of `from`
+   * and these to let this one in is the one copied from.
+   */
+  also?: { key: string; name: string }[];
   /** What this device is called. */
   name?: string;
   bootstrap?: PeerOptions['bootstrap'];
@@ -297,37 +302,44 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   await node.identity.adopt({ id, secret, forkedFrom });
   if (genesis) await node.identity.setPin(genesis);
   if (o.name) await node.identity.setDeviceName(o.name);
-  await node.identity.addRemote(o.from.key, o.from.name);
+  // The devices it may be copied from: `from`, then the others (0376), each a remote of its own.
+  const candidates = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
+  for (const d of candidates) await node.identity.addRemote(d.key, d.name);
   await node.identity.takeRecords(records);
   // Where the device copied from takes connections: dialled there, whatever the DHT says.
   await mkdir(stateDir, { recursive: true });
   if (o.from.tcp) await writeFile(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
+  const names = candidates.map((d) => d.name).join(' or ');
   let kept = false;
   try {
-    const accepted = new Promise<string>((resolveAccepted, reject) => {
-      const timer = setTimeout(() => reject(new Error(`Could not reach ${o.from.name} to copy the workspace from`)), o.timeoutMs ?? 120_000);
+    const waiting = new Set(candidates.map((d) => d.key));
+    const accepted = new Promise<{ remote: string; name: string }>((resolveAccepted, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? 120_000);
       node.events.accepted = (link) => {
-        if (link.key !== o.from.key || !link.remote) return;
+        if (!waiting.has(link.key) || !link.remote) return;
         clearTimeout(timer);
-        resolveAccepted(link.remote);
+        resolveAccepted({ remote: link.remote, name: candidates.find((d) => d.key === link.key)!.name });
       };
-      node.events.refused = (_link, reason) => {
+      node.events.refused = (link, reason) => {
+        // Of several, one refusing leaves the others to try; with one, or the last, the copy stops.
+        waiting.delete(link.key);
+        if (candidates.length > 1 && waiting.size) return;
         clearTimeout(timer);
         reject(new Error(`Could not copy the workspace: ${reason}`));
       };
     });
     await node.start(false);
     const until = Date.now() + (o.timeoutMs ?? 120_000);
-    const remote = await accepted;
+    const { remote, name: fromName } = await accepted;
     node.events = {};
     // Its hello taken here is not this one's taken there: the other may still be weighing what shows this device is
     // its person's (its key, their vouch), and serves no git until then. Asked again, a while.
     for (let tries = 1; !(await node.fetch(remote)); tries++) {
-      if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${o.from.name}: the copy stopped (see the log for why)`);
+      if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${fromName}: the copy stopped (see the log for why)`);
       await new Promise((r) => setTimeout(r, 1000));
     }
     await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
-    log(`copied: ${dir} on ${branch}, from ${o.from.name}`);
+    log(`copied: ${dir} on ${branch}, from ${fromName}`);
     kept = !!o.keep;
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);
     return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };

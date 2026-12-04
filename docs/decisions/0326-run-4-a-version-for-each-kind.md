@@ -5,7 +5,7 @@
 > bundle into the next major ([0245](0245-new-majors-of-the-contracts.md)). Changes [0196](0196-components-from-elsewhere.md)
 > §3 (one `major.minor` per contract) for the run contract.
 
-**Status: steps 1 and 2 built.** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
+**Status: built (steps 1 to 3).** The owner, asked whether to open the next run major for the Lua filters: *"Start run 4 now"*.
 
 ## Why
 
@@ -75,11 +75,26 @@ run-kit's one 2,300-line entry is now a module for the base and one for each kin
 
 Each module's header names its version (`RUN_KINDS.devices`) and how what is added there is marked. The kinds import
 one another's types only where a shape is shared (devices a reference source's `KeptFile`; voices and formats a
-renderer's `RendererDownload`; code the devices' `SentComment`), so no kind's module loads another's code. Nothing a
+renderer's `RendererDownload`), so no kind's module loads another's code. Nothing a
 component sees changes: no name was lost or renamed, and the published types are built from each module
 (`scripts/contract-types.mjs`).
 
-## Later steps (each its own merge, none a major)
+## Step 3: one home for the shapes the kits copied (built)
 
-- **One home for the shapes copied by hand** between the kits (`SentComment`, `commentMarks`, `PackageResult`,
-  `drawingText`), where it changes nothing a component sees.
+Four shapes were written out in more than one contract and kept the same by hand:
+
+| Shape | Was in | Copies disagreed? |
+|---|---|---|
+| `SentComment` | run-kit (devices), feature-kit (client) | no |
+| `commentMarks` | run-kit (code), feature-kit (host) | no |
+| `drawingText` | editor-kit, and run-kit as `renderDrawingText` | no |
+| `PackageResult` | run-kit (code), feature-kit (client), the client's own | yes: feature-kit's had `log` optional and no `restart`, though the client always gave both |
+
+Each is now defined once, in the kernel (`packages/kernel/src/shared.ts`), and each contract gives the kernel's under
+the name it had: no name was lost, and every contract builds what it takes from the kernel into itself, as feature-kit
+and editor-kit already did (run-kit now does too, for `commentMarks` and `drawingText`). The kernel is the one package
+all three contracts may import from. Run-kit's code module takes `SentComment` from the kernel, so it no longer imports
+the devices' module at all.
+
+What a component sees changes in one place: feature-kit's `PackageResult` now says what it was always given, `log`
+always there and `restart` (`@since 4.3`, the unreleased feature minor). A feature only reads it, so none is affected.

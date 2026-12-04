@@ -1,5 +1,6 @@
 // Devices (run.devices, 0326): what a person reads, writes or records on away from Kuraa (decision 0181).
 // Its version is `RUN_KINDS.devices`: what is added here is marked `@since run.devices 1.n`.
+import type { SentComment } from '@kuraa/kernel';
 import type { CredentialDeclaration } from './base.js';
 import type { KeptFile } from './references.js';
 
@@ -404,15 +405,8 @@ export interface PdfOrigin {
   sent: string;
 }
 
-/** A comment, as the annotations feature gives one: drawn into a PDF sent (0181, step 4), or put into a render (0216: `RenderRequest.comments`, @since 1.7). @since 1.4 */
-export interface SentComment {
-  quote: { exact: string; prefix?: string; suffix?: string } | null;
-  by: string;
-  text: string;
-  /** A highlight kept, with nothing written: only its passage highlighted, no box. */
-  highlightOnly?: boolean;
-  replies: { by: string; text: string }[];
-}
+/** A comment, as the annotations feature gives one: drawn into a PDF sent (0181, step 4), or put into a render (0216: `RenderRequest.comments`, @since 1.7). The kernel's, the same as the feature contract's. @since 1.4 */
+export type { SentComment };
 
 /** A PDF's text where it lies (DeviceContext.pdfText; the kernel's ShownPage, as the PDF format reads it): each page's lines, each line's characters where they are, in points from its top left. @since 1.4 */
 export interface PdfPage {

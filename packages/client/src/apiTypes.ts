@@ -77,7 +77,7 @@ export interface ToolsInfo {
   arch: string | null;
   tools: ToolInfo[];
 }
-export interface PackageResult { ok: boolean; message: string; log: string; restart: boolean }
+export type { PackageResult } from '@kuraa/kernel';
 export interface RunRequest { path: string; engine: string; code: string; header: string; chunk: ChunkRef; by: { name: string; email: string; color: string } }
 /** A file in the workspace. A document has a title (null if it has none yet); other files have no `title`. */
 export interface TreeFile {

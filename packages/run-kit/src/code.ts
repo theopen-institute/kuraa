@@ -2,7 +2,7 @@
 // and packages; runs (RunRecord) and the core's `runs` service.
 // Its version is `RUN_KINDS.code`: what is added here is marked `@since run.code 1.n`.
 import type { Readable, Writable } from 'node:stream';
-import type { SentComment } from './devices.js';
+import { commentMarks, drawingText, type PackageResult, type SentComment } from '@kuraa/kernel';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 export type ChunkOutput =
@@ -464,8 +464,8 @@ export interface RenderDrawing {
   file: string;
 }
 
-/** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end. */
-export const renderDrawingText = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+/** A block's text as drawings are matched by it: its lines' ends `\n`, without what is blank at its end (the kernel's `drawingText`, as editor-kit gives it). */
+export const renderDrawingText: (text: string) => string = drawingText;
 
 export interface RenderRequest {
   /**
@@ -623,9 +623,9 @@ export interface ConvertedComment {
 
 /**
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
- * them, both together where it is on no words. The same as feature-kit's `commentMarks`. @since 1.1
+ * them, both together where it is on no words. The kernel's, the same as feature-kit's. @since 1.1
  */
-export const commentMarks = (id: string): { start: string; end: string } => ({ start: `⟦c:${id}⟧`, end: `⟦/c:${id}⟧` });
+export { commentMarks };
 
 export interface ConvertResult {
   ok: boolean;
@@ -730,15 +730,8 @@ export interface PackageInfo {
   source: 'workspace' | 'environment';
 }
 
-export interface PackageResult {
-  ok: boolean;
-  /** What to tell the user. */
-  message: string;
-  /** The installer's output, for when something went wrong. */
-  log: string;
-  /** A fresh session is needed to use what changed (e.g. system libraries were added). */
-  restart: boolean;
-}
+/** What installing or removing packages came to: the kernel's, the same as the feature contract's. */
+export type { PackageResult };
 
 export interface PackageContext extends ComponentContext {
   /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */

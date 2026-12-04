@@ -6,7 +6,7 @@
 // The shell passes client halves to the client by id (mountApp's `features`), as
 // it passes editor modules; the client uses one only where the host has the
 // feature loaded, and it is on for the workspace, and the person has not hidden it.
-import type { DocumentType, FileIcon, SourceMap } from '@kuraa/kernel';
+import type { DocumentType, FileIcon, PackageResult, SentComment, SourceMap } from '@kuraa/kernel';
 import type { EditorReferences, EditorUi, FilePlaces, FileSelection, FormatCommands, HelpItem } from '@kuraa/editor-kit';
 import type { Node, Schema } from 'prosemirror-model';
 import type { Plugin } from 'prosemirror-state';
@@ -888,15 +888,10 @@ export interface CoreHost {
 
 /**
  * A comment to draw into what is sent (0181, step 4): on a passage (as an annotation names it) or the document, by
- * whom, its text, its replies. A highlight kept with nothing written: `highlightOnly`.
+ * whom, its text, its replies. A highlight kept with nothing written: `highlightOnly`. The kernel's, the same as
+ * run-kit's.
  */
-export interface SentComment {
-  quote: { exact: string; prefix?: string; suffix?: string } | null;
-  by: string;
-  text: string;
-  highlightOnly?: boolean;
-  replies: { by: string; text: string }[];
-}
+export type { SentComment };
 
 /** The workspace's own bibliography (0195: `.kuraa/references.json`), where citing from a library puts entries. */
 export { WORKSPACE_BIBLIOGRAPHY } from '@kuraa/kernel';
@@ -1136,11 +1131,8 @@ export interface PackageInfo {
   source: 'workspace' | 'environment';
 }
 
-export interface PackageResult {
-  ok: boolean;
-  message: string;
-  log?: string;
-}
+/** What installing or removing packages came to: the kernel's, the same as run-kit's (`log` always there, and `restart` @since 4.3). */
+export type { PackageResult };
 
 /** The tools this computer has or may download (0045). */
 export interface ToolService {

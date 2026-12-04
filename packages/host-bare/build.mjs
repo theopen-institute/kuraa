@@ -44,12 +44,20 @@ const FILLED = {
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
 };
 // Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
-// (c: src/child-process.ts): starting programs on a computer (0366), and promisify keeping execFile's promised form.
+// (c: src/child-process.ts, r: src/readdir.ts): starting programs on a computer (0366), promisify keeping execFile's
+// promised form, and a folder's listing read 1,024 names a request (0370 step 3).
 const REPLACED = {
   child_process: { spawn: 'c.spawnLikeNode(m.spawn)', execFile: 'c.execFileLikeNode(spawn)', execFileSync: 'c.execFileSyncLikeNode(m.spawnSync)' },
   util: { promisify: 'c.promisifyLikeNode(m.promisify)' },
+  fs: {
+    readdir: 'r.listingWithCallback(r.listing(m.promises.opendir, m.promises.readdir))',
+    readdirSync: 'r.listingSync(m.opendirSync, m.readdirSync)',
+    promises: '({ ...m.promises, readdir: r.listing(m.promises.opendir, m.promises.readdir) })',
+  },
+  'fs/promises': { readdir: 'r.listing(m.opendir, m.readdir)' },
 };
-const CHILD_PROCESS = join(HERE, 'src/child-process.ts');
+// What the replacements are made of, by the name REPLACED's use.
+const REPLACING = { c: join(HERE, 'src/child-process.ts'), r: join(HERE, 'src/readdir.ts') };
 // Node's modules a dependency may ask for by its own require (createRequire, below), where Bare's map has them.
 const BUILTINS = ['assert', 'buffer', 'child_process', 'crypto', 'dgram', 'dns', 'events', 'fs', 'fs/promises', 'http', 'https', 'module', 'net', 'os', 'path', 'process', 'querystring', 'stream', 'stream/promises', 'string_decoder', 'timers', 'tls', 'tty', 'url', 'util', 'worker_threads', 'zlib']
   .filter((n) => n in JSON.parse(readFileSync(join(HERE, 'node_modules/bare-node-runtime/imports.json'), 'utf8')));
@@ -78,7 +86,7 @@ const fills = {
         lines.push("import __brotliWasm from 'kuraa:brotli-wasm';");
       }
       for (const [name, fill] of Object.entries(FILLED[args.path] ?? {})) lines.push(`export const ${name} = m.${name} ?? ${fill};`);
-      if (REPLACED[args.path]) lines.push(`import * as c from ${JSON.stringify(CHILD_PROCESS)};`);
+      if (REPLACED[args.path]) for (const [as, file] of Object.entries(REPLACING)) lines.push(`import * as ${as} from ${JSON.stringify(file)};`);
       for (const [name, made] of Object.entries(REPLACED[args.path] ?? {})) lines.push(`export const ${name} = ${made};`);
       return { contents: lines.join('\n'), loader: 'js', resolveDir: HERE };
     });

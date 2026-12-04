@@ -57,6 +57,9 @@ export const S = {
     deleteEllipsis: 'Delete…',
     create: 'Create',
     dismiss: 'Dismiss',
+    /** What a screen reader says before a note in passing (the toast's), and calls the corner they are in (F8 goes there). */
+    notification: 'Notification',
+    notifications: 'Notifications',
     details: 'Details',
     retry: 'Try again',
     back: 'Back',

@@ -27,6 +27,8 @@ export interface TreeEntry {
   conflicts?: number;
   /** A companion (0082): the document it is kept beside, which the file list shows it with. */
   of?: string;
+  /** Why a file changed on this computer is not committed, so not synced (0373: larger than 50 MB, say), in words. */
+  notSynced?: string;
 }
 
 /** What the file list remembers of a file not open in a room: its title, conflicts and why it cannot open, with when it was read. */
@@ -37,6 +39,8 @@ export interface FileListPort {
   facts(): Map<string, FileFacts>;
   roomAt(branch: string, path: string): RoomRecord | undefined;
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
+  /** Why a file changed outside the app is not committed (outside-files.ts), if it is not. */
+  notSynced(path: string): string | undefined;
 }
 
 /** The workspace's files, as the file list shows them. */
@@ -105,7 +109,9 @@ export class FileList {
     const worker = async () => {
       while (next < paths.length) {
         const i = next++;
-        out[i] = await this.host.treeEntry(paths[i]!, branch);
+        const entry = await this.host.treeEntry(paths[i]!, branch);
+        const why = entry && this.port.notSynced(entry.path);
+        out[i] = why ? { ...entry, notSynced: why } : entry;
       }
     };
     await Promise.all(Array.from({ length: Math.min(TREE_READS, paths.length) }, worker));

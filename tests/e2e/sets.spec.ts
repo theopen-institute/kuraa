@@ -332,3 +332,46 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   await expect(page.getByTestId('set-title')).toHaveText(folder);
   await expect(page.getByTestId(`set-row:${home}/${folder}/milk.md`)).toBeVisible();
 });
+
+test('a folder is not dropped into a set; a document is dragged out of one by its title, which is typed in where clicked', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `out-${id}`;
+  // Named to sort just after the set, so that both rows are on screen together (as above).
+  const home = `${folder}-home`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\n---\n\nThe quarterly one.\n')).status).toBe(201);
+  expect((await doc(`${home}/note.md`, '---\ntitle: A note\n---\n')).status).toBe(201);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ body: { folder, properties: [] } }) })).status).toBe(200);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md');
+
+  // A folder dropped onto the set's row: not taken (a set's list shows its documents alone, so it would be out of sight).
+  await page.getByTestId(`folder:${home}`).dragTo(page.getByTestId(`folder:${folder}`));
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId(`folder:${home}`)).toBeVisible();
+  expect(readIn(`${home}/note.md`)).toContain('title: A note');
+  expect(readIn(`${folder}/${home}/note.md`)).toBe('');
+
+  // A row's title clicked: typed in, the caret where it was clicked (its start, here; its end, past its text).
+  const titleCell = (p: string) => page.getByTestId(`set-item-title:${p}`).locator('..');
+  const report = page.getByTestId(`set-item-title:${folder}/report.md`);
+  await titleCell(`${folder}/report.md`).click({ position: { x: 2, y: 8 } });
+  await expect(report).toBeFocused();
+  expect(await report.evaluate((e) => (e as HTMLInputElement).selectionStart)).toBe(0);
+  await page.keyboard.press('Escape');
+  const box = (await titleCell(`${folder}/report.md`).boundingBox())!;
+  await titleCell(`${folder}/report.md`).click({ position: { x: box.width - 4, y: 8 } });
+  await expect(report).toBeFocused();
+  expect(await report.evaluate((e) => (e as HTMLInputElement).selectionStart)).toBe('Write the report'.length);
+  await page.keyboard.type(' now');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => readIn(`${folder}/report.md`)).toContain('title: Write the report now\n');
+
+  // A row dragged by its title onto a folder in the tree: out of the set, into that folder.
+  await titleCell(`${folder}/milk.md`).dragTo(page.getByTestId(`folder:${home}`));
+  await expect.poll(() => readIn(`${home}/milk.md`)).toContain('title: Buy milk');
+  expect(readIn(`${folder}/milk.md`)).toBe('');
+  await expect.poll(rowsIn(page)).toBe('report.md');
+});

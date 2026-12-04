@@ -107,6 +107,8 @@ export interface TreeFile {
   writers?: string;
   /** A companion (0082): the document it is kept beside, which the file list shows it with. */
   of?: string;
+  /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
+  notSynced?: string;
 }
 /** The workspace's devices, as the host reports them: every member has the same say. */
 export type PeersInfo =

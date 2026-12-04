@@ -210,9 +210,12 @@ const onto = ref<string | null>(null);
 /** What components do with a drop onto a document (`files.rows`): those in use, as they are now. */
 const rowExtensions = () => ctx.contributions(ROWS).map((c) => c.value);
 let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = null;
-/** Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in. */
+/**
+ * Whether what is dragged may go into a folder: not into itself, nor (unless `here`) the folder it is in; and not a
+ * folder into a whole one (0149: a set), where nothing shows a folder (its list has documents only).
+ */
 const canDrop = (from: string | null, folder: string, here = false) =>
-  !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder);
+  !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder) && !(isWhole(folder) && folderAt(from));
 /** The path a drag of the tree's carries, if it is one. */
 const draggedPath = (data: Record<string | symbol, unknown>) => (data.kind === DRAGGED && typeof data.path === 'string' ? data.path : null);
 /** A row's indent, per level (TreeFolder's): where a line starts, and how far left a row is dragged to come out of its folder. */
@@ -381,7 +384,11 @@ onMounted(() => {
         if (!items.length) return;
         if (folder) expand(folder);
         void droppedFiles(items).then((found) => {
-          if (found.length) void ctx.addFiles(folder, found.map((f) => f.file), found.map((f) => f.path));
+          // Onto a whole folder (0149: a set), a dropped folder goes beside it, not into it, where nothing would show it.
+          const loose = isWhole(folder) ? found.filter((f) => !f.path) : found;
+          const folders = found.filter((f) => !loose.includes(f));
+          if (loose.length) void ctx.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path));
+          if (folders.length) void ctx.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path));
         });
       },
     }),
@@ -738,7 +745,9 @@ revealFolderOf(selected.value);
 .tree [draggable='true'] { cursor: grab; }
 /* Only a folder's row has buttons; a file is renamed and deleted from its right-click menu, F2 and Delete (0119). */
 .tree-conflict { margin-left: 4px; color: var(--warn); font-size: var(--fs-11); cursor: pointer; text-decoration: underline dotted; }
-.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }/* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
+.tree-readers { flex: none; align-self: center; margin-left: 5px; color: var(--muted); }
+/* A file changed here and not synced (0373: larger than 50 MB, say): its tip says why. */
+.tree-not-synced { color: var(--warn); }/* A touch screen (0318): each row a finger's height, 44px; a folder's fold as wide as a finger, the row's height. */
 @media (pointer: coarse) {
   .tree-row, .tree-dir-row { min-height: 44px; align-items: center; }
   .tree-fold { align-self: stretch; justify-content: center; min-width: 32px; }

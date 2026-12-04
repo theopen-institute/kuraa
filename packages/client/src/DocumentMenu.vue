@@ -6,7 +6,8 @@
 // components add to do with it (each in a group of its own: composition mode,
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
 // settings (Settings › Document), its permissions and the Markdown and shortcuts
-// sheet; below them, its words and when it was last saved. What is done at a
+// sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
+// to someone who may not change it); below them, its words and when it was last saved. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
 // at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
 // keys, if it has any. Reka UI's dropdown menu (0160), under the ⋯ button: arrow
@@ -48,6 +49,8 @@ const emit = defineEmits<{
   /** The document's permissions: who can read it, and who can change it (0066, 0067). */
   permissions: [];
   help: [];
+  /** Delete the document, once the person says so (0374). */
+  remove: [];
   close: [];
 }>();
 
@@ -179,6 +182,15 @@ const own = computed<Item[]>(() => [
         <span class="menu-label">{{ item.label }}</span>
         <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
       </DropdownMenuItem>
+
+      <!-- Deleting it, apart from the rest (0374), as the file tree's menu has it; not for someone who may not change it. -->
+      <template v-if="!readOnly">
+        <DropdownMenuSeparator class="menu-divider" />
+        <DropdownMenuItem as="button" type="button" class="menu-item danger" data-testid="menu-delete" @select.prevent="then(() => emit('remove'))">
+          <span class="menu-check" aria-hidden="true" />
+          <span class="menu-label">{{ S.common.deleteEllipsis }}</span>
+        </DropdownMenuItem>
+      </template>
 
       <!-- The foot, under one rule: what features add (the word count), then whether it is saved. -->
       <div v-if="status || featureFooter?.length" class="menu-footer" role="none">

@@ -1,0 +1,217 @@
+// Files changed outside the app with no room open, committed (0373): a file copied in with the computer's file browser,
+// one edited in another program and never opened here, one renamed or deleted there. Each is committed as it is once
+// it settles, so it reaches the other devices; before, only a room's file was, and the rest stayed on this device until
+// someone edited it in the app (or work that came in changed it too: integrate.ts, commitInTheWay).
+import { isUtf8 } from 'node:buffer';
+import { lstat } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
+import { pausedBecause } from './git-state.js';
+import { readNoFollow, TREE_READ_MOST, unportablePath } from './files.js';
+import type { Host } from './host.js';
+import { describeEdit } from './messages.js';
+import type { RoomTable } from './room-records.js';
+import { MAX_FILE_BYTES } from './writing.js';
+
+/**
+ * Files the computer or a program makes for itself, never committed: Finder's folder settings and its copies of a
+ * file's details on other disks, Windows' thumbnails and folder settings, the lock files Office, LibreOffice and
+ * Emacs keep while a file is open, editors' swap and backup files, and downloads not finished.
+ */
+export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.ini|Icon\r|\._[^/]*|~\$[^/]*|\.~lock\.[^/]*#|\.#[^/]*|[^/]*\.(swp|swo|crdownload|part|download)|[^/]*~)$/i;
+
+/** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
+const PAUSED_RETRY_MS = 5000;
+
+/** What committing outside changes is given of the host's own: its rooms. */
+export interface OutsideFilesPort {
+  rooms(): RoomTable;
+}
+
+/** A file to commit: its path, and whether it is new (in no commit), changed or gone. */
+interface Found {
+  path: string;
+  kind: 'new' | 'changed' | 'gone';
+}
+
+/** Files changed outside the app, committed. */
+export class OutsideFiles {
+  /** Why a file here is not committed, by path (the file list shows it: TreeEntry.notSynced). */
+  readonly notSynced = new Map<string, string>();
+
+  private readonly pending = new Set<string>();
+  private everything = false;
+  private timer: NodeJS.Timeout | null = null;
+  private closed = false;
+
+  constructor(private readonly host: Pick<Host, 'log' | 'git' | 'spaces' | 'peers' | 'features' | 'serial' | 'timings' | 'readGitState' | 'resolvePath' | 'typeFor' | 'textAt' | 'refFor' | 'commitPaths' | 'commitIntoSpace' | 'filesChanged' | 'placeNew'>, private readonly port: OutsideFilesPort) {}
+
+  /** Commit what changed at `path` (a file, or a folder's files), or everywhere (null), once it settles. */
+  soon(path: string | null, ms = this.host.timings.outsideCommitMs): void {
+    if (this.closed) return;
+    if (path === null) this.everything = true;
+    else this.pending.add(path);
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.run(), ms);
+    this.timer.unref?.();
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private run(): void {
+    this.timer = null;
+    const scope = this.everything ? null : [...this.pending];
+    this.everything = false;
+    this.pending.clear();
+    void this.host.serial(() => this.commit(scope))
+      // At the top of an arranged folder (0306), as a file added in the app is: after, in a turn of its own.
+      .then((made) => (made.length ? this.host.placeNew(made) : undefined))
+      .catch((e) => this.host.log(`could not commit what changed outside the app: ${(e as Error).message}`));
+  }
+
+  /** Put these back to be looked at again after `ms`. */
+  private again(scope: string[] | null, ms: number): void {
+    if (scope === null) this.soon(null, ms);
+    else for (const p of scope) this.soon(p, ms);
+  }
+
+  /**
+   * Commit the files in `scope` (each path a file, or a folder's files; null: the whole workspace) that differ from
+   * what is committed and that no room holds: as they are, the workspace's own in one commit, a space's in its own
+   * (0066), a new one in the space of who reads its folder (0069). Left, and said in the file list: a file larger than
+   * 50 MB (0297's limit), a new one named so another computer could not keep it, one this person may not change.
+   * Never what the computer makes for itself (SYSTEM_FILE), a link (0037), or a file still being written. Call inside
+   * serial(). Returns the files it added.
+   */
+  async commit(scope: string[] | null): Promise<string[]> {
+    if (this.closed) return [];
+    // Not into the middle of someone's rebase or merge, nor with no branch checked out: looked at again once it is done.
+    if (pausedBecause(await this.host.readGitState())) {
+      this.again(scope, PAUSED_RETRY_MS);
+      return [];
+    }
+    const inScope = (p: string) => !scope || scope.some((s) => p === s || p.startsWith(`${s}/`));
+    const found = await this.changed(inScope);
+    const was = new Map([...this.notSynced].filter(([p]) => inScope(p)));
+    for (const p of was.keys()) this.notSynced.delete(p);
+    const settleMs = this.host.timings.outsideCommitMs;
+    const own: Found[] = [];
+    const intoSpace = new Map<string, Found[]>();
+    const unsettled: string[] = [];
+    for (const f of found) {
+      if (SYSTEM_FILE.test(f.path) || this.held(f.path)) continue;
+      let st: Stats | null = null;
+      try {
+        st = await lstat(this.host.resolvePath(f.path, { link: 'self' }));
+      } catch {
+        // Gone, or not to be reached (a folder in its path become a link): as git has it.
+      }
+      if (st && !st.isFile()) continue;
+      if (!st && f.kind === 'new') continue;
+      // Still being written (a large copy): looked at again once it has settled.
+      if (st && Date.now() - st.mtimeMs < settleMs) {
+        unsettled.push(f.path);
+        continue;
+      }
+      const why = await this.whyNot(f, st);
+      if (why) {
+        this.notSynced.set(f.path, why);
+        continue;
+      }
+      const space = f.kind === 'new' && this.host.peers && !this.host.spaces?.spaceOf(f.path) ? await this.host.peers.spaceForNew(f.path) : null;
+      if (space) intoSpace.set(space, [...(intoSpace.get(space) ?? []), f]);
+      else own.push(f);
+    }
+    if (unsettled.length) this.again(unsettled, settleMs);
+    const made: string[] = [];
+    if (own.length) {
+      const message = await this.message(own);
+      if (await this.host.commitPaths(own.map((f) => f.path), message)) this.host.log(`committed what changed outside the app: ${message}`);
+      made.push(...own.filter((f) => f.kind === 'new').map((f) => f.path));
+    }
+    for (const [space, files] of intoSpace) {
+      const message = await this.message(files);
+      if (await this.host.commitIntoSpace(space, files.map((f) => f.path), message)) this.host.log(`committed what was made outside the app, into its space: ${message}`);
+      made.push(...files.map((f) => f.path));
+    }
+    // The file list told of files whose reason changed (their commits told it of the rest).
+    const told = new Set([...was.keys(), ...this.notSynced.keys()].filter((p) => was.get(p) !== this.notSynced.get(p)));
+    if (told.size) this.host.filesChanged([...told]);
+    for (const [p, why] of this.notSynced) if (inScope(p) && was.get(p) !== why) this.host.log(`${p} is not committed: ${why}`);
+    return made;
+  }
+
+  /**
+   * The files in scope that differ from what is committed: the workspace's own as git sees them (what .gitignore
+   * leaves), and those of the spaces this device holds, which plain git is kept off (spaces.ts).
+   */
+  private async changed(inScope: (p: string) => boolean): Promise<Found[]> {
+    const out: Found[] = [];
+    for (const { code, path } of await this.host.git.status()) {
+      // A repository inside the workspace is said as its folder: never committed (0136).
+      if (!path || path.endsWith('/') || !inScope(path)) continue;
+      out.push({ path, kind: code === '??' || code.startsWith('A') ? 'new' : code.includes('D') ? 'gone' : 'changed' });
+    }
+    const bySpace = new Map<string, string[]>();
+    for (const [p, id] of this.host.spaces?.entries() ?? []) if (inScope(p)) bySpace.set(id, [...(bySpace.get(id) ?? []), p]);
+    for (const [id, paths] of bySpace) {
+      const ref = this.host.spaces.refOf(id);
+      if (!ref) continue;
+      const blobs = new Map((await this.host.git.list(ref, { recursive: true, paths, mayFail: true })).map((e) => [e.path, e.oid]));
+      const hashes = await this.host.git.hashFiles(paths);
+      paths.forEach((p, i) => {
+        if (hashes[i] !== blobs.get(p)) out.push({ path: p, kind: hashes[i] === null ? 'gone' : 'changed' });
+      });
+    }
+    return out;
+  }
+
+  /** Whether a room holds the file (its own, or one a feature keeps beside its document: 0082): the room commits it. */
+  private held(path: string): boolean {
+    if (this.port.rooms().hasPath(path)) return true;
+    const doc = this.host.features.documentOf(path);
+    return !!doc && this.port.rooms().hasPath(doc);
+  }
+
+  /** Why a file is not committed, in words for the file list; null where it is. */
+  private async whyNot(f: Found, st: Stats | null): Promise<string | null> {
+    if (st && st.size > MAX_FILE_BYTES) return 'Larger than 50 MB, the most a file in a workspace may be: it stays on this computer, not synced';
+    if (f.kind === 'new') {
+      const why = unportablePath(f.path);
+      if (why) return `Not synced: ${why}. Rename it to sync it`;
+    }
+    if (this.host.peers && !(await this.host.peers.access(f.path)).canWrite) return 'You may not change this file: what was changed here stays on this computer, not synced';
+    return null;
+  }
+
+  /** What to call the commit: a file's change as the app says one (Create, Edit, Delete), a rename, or how many. */
+  private async message(files: Found[]): Promise<string> {
+    const name = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+    if (files.length === 1) {
+      const { path, kind } = files[0]!;
+      if (kind === 'gone') return `Delete ${name(path)}`;
+      const abs = this.host.resolvePath(path, { link: 'self' });
+      const st = await lstat(abs).catch(() => null);
+      const bytes = st && st.size <= TREE_READ_MOST ? await readNoFollow(abs).catch(() => null) : null;
+      const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
+      const was = kind === 'new' ? null : await this.host.textAt(this.host.refFor(path), path).catch(() => null);
+      return text !== null ? describeEdit(this.host.typeFor(path), path, was, text, []) : `${kind === 'new' ? 'Create' : 'Edit'} ${name(path)}`;
+    }
+    const gone = files.filter((f) => f.kind === 'gone');
+    const added = files.filter((f) => f.kind === 'new');
+    // Renamed or moved in the file browser: the old name gone, the same bytes under the new one.
+    if (files.length === 2 && gone.length === 1 && added.length === 1) {
+      const [from, to] = [gone[0]!.path, added[0]!.path];
+      const [blob] = (await this.host.git.list('HEAD', { paths: [from], mayFail: true })).map((e) => e.oid);
+      const [hash] = await this.host.git.hashFiles([to]);
+      if (blob && blob === hash) return `Rename ${from} to ${to}`;
+    }
+    const listed = (fs: Found[]) => (fs.length <= 3 ? fs.map((f) => name(f.path)).join(', ') : `${fs.slice(0, 2).map((f) => name(f.path)).join(', ')} and ${fs.length - 2} more`);
+    if (added.length === files.length) return `Add ${listed(files)}`;
+    if (gone.length === files.length) return `Delete ${listed(files)}`;
+    return `Change ${files.length} files outside the app: ${listed(files)}`;
+  }
+}

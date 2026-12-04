@@ -32,7 +32,7 @@ import {
 import type { GitProgram } from './gitProgram.js';
 import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { quarantineOf } from './quarantine.js';
-import { existsExactly, nestedRepos } from './worktree-paths.js';
+import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
@@ -1174,8 +1174,10 @@ export class LibgitRepository implements Repository {
    */
   private stageInto(repo: EsRepository, index: EsIndex, paths: string[]): void {
     const all = paths.map(workspacePath);
-    const present = all.filter((p) => !p || existsExactly(resolvePath(this.dir, p)));
-    const gone = all.filter((p) => !present.includes(p));
+    const listed = new Map<string, Folder | null>();
+    const present = all.filter((p) => !p || existsExactly(resolvePath(this.dir, p), listed));
+    const here = new Set(present);
+    const gone = all.filter((p) => !here.has(p));
     if (gone.length) removeNamed(index, gone);
     if (!present.length) return;
     const nested = nestedRepos(this.dir, present.map((p) => p || '.'));
@@ -1185,14 +1187,16 @@ export class LibgitRepository implements Repository {
     // A file named, read by itself, as `add -A` takes it: one already tracked, or one not ignored. (Asked of addAll,
     // libgit2 walks the whole working tree to find it, and the index's every entry was looked at for what is gone
     // under it: 0.4 s a commit in a workspace of 5,000 files, 0323.) Where it was not tracked, a folder of its name
-    // may have been, or a file where one of its folders is: taken out, as `add -A` does.
+    // may have been, or a file where one of its folders is: taken out, as `add -A` does (looked for only where the
+    // index holds one: libgit2 walked all its entries for each new file, 0.95 s of a first commit of 5,000, 0370).
     const folders: string[] = [];
+    const holds = holding(index);
     for (const p of mine) {
       if (p && !lstatSync(join(this.dir, p)).isDirectory()) {
         const tracked = index.getByPath(p);
         if (!tracked || entryPath(tracked) !== p) {
-          for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) removeExactly(index, p.slice(0, at));
-          removeUnder(index, p);
+          for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) if (holds(p.slice(0, at), 'file')) removeExactly(index, p.slice(0, at));
+          if (holds(p, 'folder')) removeUnder(index, p);
         }
         if (tracked || !repo.isPathIgnored(p)) index.addPath(p);
       } else folders.push(p);
@@ -1204,7 +1208,7 @@ export class LibgitRepository implements Repository {
     // pattern), not as no paths: git2-rs reads the pattern a path matched as it calls onMatch, and with none it reads
     // nothing there and the process falls over.
     const under = within(folders);
-    removeFrom(index, (path) => under(path) && !inNested(path) && !existsExactly(join(this.dir, path)));
+    removeFrom(index, (path) => under(path) && !inNested(path) && !existsExactly(join(this.dir, path), listed));
     index.addAll(everything ? ['*'] : folders, {
       disablePathspecMatch: !everything,
       onMatch: ({ path }) => (path.endsWith('/') || inNested(path) || !under(path) ? 1 : 0),
@@ -1561,6 +1565,30 @@ function removeNamed(index: EsIndex, paths: string[]): void {
     else rest.push(p);
   }
   if (rest.length) removeFrom(index, within(rest));
+}
+
+/**
+ * Whether the index holds a file at a path, or files under it as a folder (exactly, in this case), as it held them
+ * when first asked. Nothing for an empty index; for the first few asked, yes, to be looked for by libgit2 at each
+ * path; past those, from its entries, read once. (A file staged meanwhile is neither: a file there on disk cannot be
+ * where another's folder is, nor have files under it.)
+ */
+function holding(index: EsIndex): (path: string, as: 'file' | 'folder') => boolean {
+  if (index.isEmpty()) return () => false;
+  let asked = 0;
+  let held: { file: Set<string>; folder: Set<string> } | null = null;
+  return (path, as) => {
+    if (!held && ++asked <= 64) return true;
+    if (!held) {
+      held = { file: new Set(), folder: new Set() };
+      for (const e of index.entries()) {
+        const p = entryPath(e);
+        held.file.add(p);
+        for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) held.folder.add(p.slice(0, at));
+      }
+    }
+    return held[as].has(path);
+  };
 }
 
 /** The index's entries at exactly this path taken out, every stage (none of another case, nor under it). */

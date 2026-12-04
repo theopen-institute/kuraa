@@ -67,10 +67,10 @@ export const FEATURE_API_VERSION = 4;
  * `OutsideLinkView.label` and `about`, in place of `what`; a chunk run on another device (0368): `CodeChunkRun.runsOn`
  * and `askedHere`. 4.4: what the device offers (0369): `FeatureClientContext.platform`, `ClientFeature.needs`, and
  * `platform.<name>` in `uses` (the platform contract, @kuraa/feature-kit/platform, its own version); `systemSpeech()` is
- * `platform('speech')`, deprecated. 4.5: `FeatureClientContext.onCommandListChange` (0369, step 4: the System menu
- * bar kept in step with what can be done).
+ * `platform('speech')`, deprecated. 4.5: why a file is not synced (0373), `NavigationFile.notSynced`. 4.6:
+ * `FeatureClientContext.onCommandListChange` (0369, step 4: the System menu bar kept in step with what can be done).
  */
-export const FEATURE_API_MINOR = 5;
+export const FEATURE_API_MINOR = 6;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

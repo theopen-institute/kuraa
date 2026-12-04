@@ -319,7 +319,7 @@ platform contract 1.0).
   `webPlatform.test.ts` (the browser's share: none where absent, files of their kinds, closed is false). The share
   sheet and Open In… were built for the Simulator, not tried on the phone.
 
-**Step 4, first part: the menu bar** (the platform contract 1.2, the feature contract 4.5).
+**Step 4, first part: the menu bar** (the platform contract 1.2, the feature contract 4.6).
 
 - **The contract**: `menuBar` 1 (`set(menus)`, `onChoose(fn)`): Kuraa's items, all at once, each menu named by id,
   the app's own (`app`, `file`, `edit`, `view`, `window`, `help`) where it has one, else one of Kuraa's under its
@@ -327,7 +327,7 @@ platform contract 1.0).
   Services, Hide, Quit, Your Workspaces, Open Folder, Edit's, Reload and zoom, Window's, Show Log File), as decided.
   The app **tells the page** for the first time: `PlatformListen` (`window.kuraaPlatform.on(service, event, fn)`), which
   `makePlatform` takes as a fourth argument; a menu bar whose choices the page would never hear of is none.
-- **The feature contract 4.5**: `onCommandListChange(fn)`, told when what `commandList()` gives may have changed (by
+- **The feature contract 4.6** (main had taken 4.5 meanwhile, 0373): `onCommandListChange(fn)`, told when what `commandList()` gives may have changed (by
   each command's id, words and keys), so a menu bar keeps in step with what can be done now.
 - **The System menu bar** (`@kuraa/menu-bar`, on by default) `needs` `platform.menuBar`, so it runs only where the app
   reports one, and says so in its row elsewhere. It puts `commandList()` in the menus (`menus.ts`): Settings in the

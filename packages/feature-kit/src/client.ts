@@ -343,6 +343,8 @@ export interface NavigationFile {
   /** Who reads it, in words, if not everyone (0066); who may change it, if not anyone (0069). */
   readers?: string;
   writers?: string;
+  /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
+  notSynced?: string;
 }
 
 /**
@@ -555,7 +557,7 @@ export interface FeatureClientContext {
   commandList(): PaletteCommand[];
   /**
    * Be told when what `commandList()` gives may have changed (0369, step 4: a menu bar kept in step with it): a document
-   * opened, a pane beside, a component turned on. Returns how to stop. @since 4.5
+   * opened, a pane beside, a component turned on. Returns how to stop. @since 4.6
    */
   onCommandListChange(fn: () => void): () => void;
   /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */

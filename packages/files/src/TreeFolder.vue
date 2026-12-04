@@ -32,14 +32,14 @@ const markOf = (path: string) => t.folderMarks.value.get(path) ?? {};
 /** A document still without a title shows its filename, dimmed. */
 const untitled = (f: TreeFile) => f.title === null;
 const tip = (f: TreeFile, marks: FileMark[]) => {
-  const said = marks.map((m) => `\n${m.label}`).join('');
+  const said = [...marks.map((m) => m.label), ...(f.notSynced ? [f.notSynced] : [])].map((l) => `\n${l}`).join('');
   if (f.cannotOpen) return `${f.path}: ${f.cannotOpen}${said}`;
   if (!f.type) return S.noType(f.path) + said;
   if (untitled(f)) return S.untitled(f.path) + said;
   return (f.title ? `${f.title}\n${f.path}` : f.path) + said;
 };
 /** What a file row is called to a screen reader: its name, its marks, and its conflicts if it has any. */
-const fileLabel = (f: TreeFile, marks: FileMark[]) => [shownName(f), ...marks.map((m) => m.label), ...(f.conflicts ? [S.conflicts(f.conflicts)] : [])].join(', ');
+const fileLabel = (f: TreeFile, marks: FileMark[]) => [shownName(f), ...marks.map((m) => m.label), ...(f.notSynced ? [S.notSynced] : []), ...(f.conflicts ? [S.conflicts(f.conflicts)] : [])].join(', ');
 /**
  * Each row's marks, asked of the features once for the folder as it is drawn (0136: a row asked for its own for
  * each place it shows them, its name, its class, its tip, the marks themselves; four times a row at every render,
@@ -197,6 +197,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: props.folder.path, row: { pa
         <span v-for="m in marksFor(c.file.path)" :key="m.label" class="tree-mark" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="tree-mark-dot" :style="{ background: m.color }" /></span>
         <svg v-if="c.file.readers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.readers(c.file.readers)" :data-testid="`readers:${c.file.path}`"><title>{{ S.readers(c.file.readers) }}</title><rect x="2" y="5.5" width="8" height="5.5" rx="1.2" fill="currentColor" /><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
         <svg v-if="c.file.writers" class="tree-readers" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="S.writers(c.file.writers)" :data-testid="`writers:${c.file.path}`"><title>{{ S.writers(c.file.writers) }}</title><path d="M2 10l.6-2.4L8 2.2 9.8 4 4.4 9.4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2 10.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
+        <svg v-if="c.file.notSynced" class="tree-readers tree-not-synced" viewBox="0 0 12 12" width="11" height="11" role="img" :aria-label="c.file.notSynced" :data-testid="`not-synced:${c.file.path}`"><title>{{ c.file.notSynced }}</title><path d="M3.2 9.5h5.6a2 2 0 0 0 .3-4 3 3 0 0 0-5.8-.6A2.3 2.3 0 0 0 3.2 9.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /><path d="M1.5 1.5l9 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /></svg>
         <span
           v-if="c.file.conflicts"
           class="tree-conflict"

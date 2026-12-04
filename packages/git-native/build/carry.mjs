@@ -25,7 +25,7 @@ function cacheDir(tag) {
 }
 
 /** A release's file, from the cache or fetched into it, checked against its pin: its bytes, unpacked. */
-async function fetched(tag, name, want) {
+export async function fetched(tag, name, want) {
   const dir = cacheDir(tag);
   const file = join(dir, name);
   let packed = existsSync(file) ? readFileSync(file) : null;

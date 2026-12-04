@@ -629,6 +629,11 @@ export const S = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'The two computers cannot connect directly (their networks are in the way), so they connect through another device of the workspace, which passes on what it cannot read.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
+    runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
+    /** The formats it renders to. */
+    renders: (formats: string) => `Renders to ${formats}.`,
+    offersTitle: 'What this device can do, as it said when it last connected. Another device can do for you what yours cannot, once it offers to.',
     network: {
       starting: '',
       open: '',

@@ -253,6 +253,31 @@ describe('devices of one workspace', () => {
     expect((await a.host.peers!.status()).devices.every((d) => d.release === null)).toBe(true);
   });
 
+  it('say what each offers to do, said again when it changes and remembered while it is away (0368)', async () => {
+    const { a, b } = await pair();
+    const bKey = b.host.peers!.node.myKey;
+    const runsR = { work: 'run' as const, engines: [{ id: 'r', label: 'R', handles: ['r'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'nobody' as const };
+    b.host.peers!.node.sayOffers([runsR]);
+    const offersOfB = async () => (await a.host.peers!.status()).devices.find((d) => d.key === bKey)?.offers;
+    await until(async () => (await offersOfB())?.some((o) => o.work === 'run') ?? false, 15_000, 'b’s offer to run R heard');
+    // Who could run R, where this device cannot: b, online, named.
+    const could = await a.host.peers!.offering((o) => o.some((x) => x.work === 'run' && x.engines.some((e) => e.handles.includes('r'))));
+    expect(could.map((d) => [d.key, d.online])).toEqual([[bKey, true]]);
+    expect(await a.host.whoRuns(['r'])).toMatch(/can run R, and is online\.$/);
+    // Withdrawn (Podman stopped): said again, and heard.
+    b.host.peers!.node.sayOffers([]);
+    await until(async () => (await offersOfB())?.length === 0, 15_000, 'b’s offer withdrawn');
+    expect(await a.host.whoRuns(['r'])).toBeNull();
+    // Offered again, then b goes away: what it last said is remembered, with when.
+    b.host.peers!.node.sayOffers([runsR]);
+    await until(async () => (await offersOfB())?.length === 1, 15_000, 'b’s offer heard again');
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    await until(async () => !(await a.host.peers!.status()).devices.find((d) => d.key === bKey)?.online, 15_000, 'b offline');
+    expect(await offersOfB()).toEqual([runsR]);
+    expect(await a.host.whoRuns(['r'])).toMatch(/can run R; it was last online a moment ago\.$/);
+  });
+
   it('pair by invite link, and bring each other’s commits in', async () => {
     const { a, b, dirA, dirB } = await pair();
     // The joined copy has the workspace, and each knows the other as a remote.

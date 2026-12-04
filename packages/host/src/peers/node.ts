@@ -34,6 +34,7 @@ import { branchTips } from './tips.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
+import { readOffers, sameOffers, type Offer } from './offers.js';
 import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
@@ -284,6 +285,27 @@ export class PeerNode {
     return this.hintsStore.data;
   }
 
+  /** What this device offers to do (0368), as its hello says: set by its host's peers (sayOffers). */
+  private offered: Offer[] = [];
+
+  /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */
+  sayOffers(offers: Offer[]): void {
+    if (sameOffers(this.offered, offers)) return;
+    this.offered = offers;
+    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.helloFor(l).then((h) => l.send(h), (e: Error) => this.logUnlessClosing(e));
+  }
+
+  /**
+   * What another device of the workspace offers to do (0368): as its hello says, connected; else as it last said,
+   * with when; null where it never said.
+   */
+  offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
+    const link = this.links.get(key);
+    if (link?.accepted && !link.closed && Array.isArray(link.hello?.offers)) return { offers: readOffers(link.hello.offers), at: Date.now(), live: true };
+    const heard = this.hints.offers[key];
+    return heard ? { ...heard, live: false } : null;
+  }
+
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
     this.identity = new Identity(o.git, o.stateDir);
@@ -331,6 +353,7 @@ export class PeerNode {
       heads: () => this.heads(),
       signingKeyNow: () => this.signingKeyNow(),
       turnedAway: (link) => this.turnedAway.has(link),
+      offers: () => this.offered,
     });
     // Who is in, passed on between devices, and what it reaches of this node.
     this.gossiping = new Gossip({
@@ -1110,6 +1133,9 @@ export class PeerNode {
       else this.releases.delete(link.key);
     }
     if (inWorkspace) heardRelease(h.version);
+    // What it offers to do (0368), kept to say who could do what this device cannot, while it is away. Only where it
+    // says (a hello to a device it is paired with).
+    if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) this.hintsStore.noteOffers(link.key, h.offers);
     const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
     const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device

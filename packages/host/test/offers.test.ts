@@ -1,0 +1,111 @@
+// What a device offers to do (0368): read from what another device says, bounded; remembered between runs; this
+// host's own, from what it can do now; and who could do what this device cannot, in words.
+import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readOffers, rendersTo, runs, sameOffers } from '../src/peers/offers.js';
+import { HintsStore } from '../src/peers/hints.js';
+import { ago, offersHere, whoCould } from '../src/offers.js';
+import type { Runner } from '../src/runner.js';
+
+const KEY = 'ab'.repeat(32);
+const runsR = { work: 'run', engines: [{ id: 'r', label: 'R', handles: ['R'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'own' };
+const rendersMd = { work: 'render', extensions: ['.MD', 'md', '.markdown'], formats: ['html', 'pdf'], code: false, for: 'members' };
+
+describe('offers another device says', () => {
+  it('are taken as known kinds, their words bounded, anything else left out', () => {
+    expect(readOffers([runsR, rendersMd])).toEqual([
+      { work: 'run', engines: [{ id: 'r', label: 'R', handles: ['r'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'own' },
+      // An extension without its dot is no extension.
+      { work: 'render', extensions: ['.md', '.markdown'], formats: ['html', 'pdf'], code: false, for: 'members' },
+    ]);
+    // Never thrown on: odd things said offer nothing.
+    expect(readOffers('everything')).toEqual([]);
+    expect(readOffers([null, 3, { work: 'mine bitcoin' }, { work: 'run', engines: [], environment: { id: 'x', label: 'y' } }, { work: 'render', extensions: ['.md'], formats: [] }])).toEqual([]);
+    // For whom: nobody, unless it says one of the two others.
+    expect(readOffers([{ ...runsR, for: 'everyone on earth' }])[0]!.for).toBe('nobody');
+    // At most sixteen offers, and long words left out.
+    expect(readOffers(Array.from({ length: 40 }, () => rendersMd))).toHaveLength(16);
+    expect(readOffers([{ ...rendersMd, formats: ['x'.repeat(100), 'pdf'] }])[0]).toMatchObject({ formats: ['pdf'] });
+  });
+
+  it('say what they render and run', () => {
+    const o = readOffers([runsR, rendersMd]);
+    expect(rendersTo(o, '.MD', 'pdf')).toBe(true);
+    expect(rendersTo(o, '.md', 'docx')).toBe(false);
+    expect(runs(o, 'R')).toBe(true);
+    expect(runs(o, 'python')).toBe(false);
+    expect(sameOffers(o, readOffers([runsR, rendersMd]))).toBe(true);
+    expect(sameOffers(o, [])).toBe(false);
+  });
+});
+
+describe('offers remembered', () => {
+  it('are kept between runs, with when, and read back bounded', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-offers-'));
+    try {
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined });
+      await store.read();
+      store.noteOffers(KEY, [runsR]);
+      const at = store.data.offers[KEY]!.at;
+      await store.flush();
+      const again = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined });
+      await again.read();
+      expect(again.data.offers[KEY]).toEqual({ offers: readOffers([runsR]), at });
+      // What the file says is read as a device's word would be: a key that is none, and odd offers, left out.
+      writeFileSync(join(dir, 'hints.json'), JSON.stringify({ offers: { 'not a key': { offers: [runsR], at: 1 }, [KEY]: { offers: [{ work: 'nonsense' }, rendersMd], at: 2 } } }));
+      await again.read();
+      expect(again.data.offers).toEqual({ [KEY]: { offers: readOffers([rendersMd]), at: 2 } });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('what this host offers', () => {
+  /** A runner as offersHere reads it: renderers with no environment; code on or off; where it runs there or not, sandboxed or not. */
+  const runner = (o: { code: boolean; available?: boolean; sandboxed?: boolean; noTypst?: boolean }) => ({
+    standaloneRenderers: [{ extensions: ['.md'], formats: ['html', 'pdf'], unavailable: async (f: string) => (o.noTypst && f === 'pdf' ? 'no Typst' : null) }],
+    enabled: o.code,
+    engineRenderers: o.code ? [{ renderer: { extensions: ['.Rmd'], formats: ['html', 'pdf'] } }] : [],
+    describe: async () => ({
+      enabled: o.code,
+      engines: o.code ? [{ id: 'r', label: 'R', handles: ['r'], packages: true }] : [],
+      allowInstalls: false,
+      environment: o.code ? { id: 'podman', label: 'in a Podman container', sandboxed: o.sandboxed ?? true, available: o.available ?? true, message: '' } : null,
+    }),
+  }) as unknown as Runner;
+
+  it('is what it can do now, for nobody yet', async () => {
+    expect(await offersHere(runner({ code: false, noTypst: true }))).toEqual([{ work: 'render', extensions: ['.md'], formats: ['html'], code: false, for: 'nobody' }]);
+    expect(await offersHere(runner({ code: true }))).toEqual([
+      { work: 'render', extensions: ['.md'], formats: ['html', 'pdf'], code: false, for: 'nobody' },
+      { work: 'render', extensions: ['.rmd'], formats: ['html', 'pdf'], code: true, for: 'nobody' },
+      { work: 'run', engines: [{ id: 'r', label: 'R', handles: ['r'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'nobody' },
+    ]);
+  });
+
+  it('runs code only where that place is there now, and sandboxed', async () => {
+    const codeless = [{ work: 'render', extensions: ['.md'], formats: ['html', 'pdf'], code: false, for: 'nobody' }];
+    expect(await offersHere(runner({ code: true, available: false }))).toEqual(codeless);
+    expect(await offersHere(runner({ code: true, sandboxed: false }))).toEqual(codeless);
+  });
+});
+
+describe('who could', () => {
+  const now = Date.parse('2026-12-04T12:00:00Z');
+  it('names the first device, whether it is online, and how many others could', () => {
+    expect(whoCould([], 'run R')).toBeNull();
+    expect(whoCould([{ name: 'Mac mini', online: true, lastSeen: now }], 'run R', now)).toBe('Mac mini can run R, and is online.');
+    expect(whoCould([{ name: 'Mac mini', online: false, lastSeen: now - 3 * 3600_000 }, { name: 'laptop', online: false, lastSeen: null }], 'render this to PDF', now))
+      .toBe('Mac mini can render this to PDF; it was last online 3 hours ago. So could one other device.');
+    expect(whoCould([{ name: 'Mac mini', online: false, lastSeen: null }], 'run R', now)).toBe('Mac mini can run R, when it is online.');
+  });
+  it('says how long ago in words', () => {
+    expect(ago(now - 30_000, now)).toBe('a moment ago');
+    expect(ago(now - 25 * 60_000, now)).toBe('25 minutes ago');
+    expect(ago(now - 5 * 3600_000, now)).toBe('5 hours ago');
+    expect(ago(now - 3 * 86400_000, now)).toBe('3 days ago');
+  });
+});

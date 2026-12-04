@@ -25,6 +25,8 @@ import { Runner, type RunOptions } from './runner.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './peers/deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { whoCould } from './offers.js';
+import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { referencesService } from './references-service.js';
 import { devicesService } from './devices-service.js';
@@ -550,6 +552,10 @@ export class Host {
       read: (path, file) => this.readForRender(path, file),
       ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
+      elsewhere: async (extension, format) => {
+        const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? format.toUpperCase();
+        return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
+      },
       log: (m) => this.log(m),
     });
     if (this.runner.enabled) {
@@ -923,6 +929,17 @@ export class Host {
       await this.commitPaths([NAME_FILE], `Name the workspace “${name}”`);
       await this.refreshName();
     });
+  }
+
+  /**
+   * Which other device of the workspace runs code of these languages, where this one cannot (0368), in words; null:
+   * none, or not syncing.
+   */
+  async whoRuns(languages: string[]): Promise<string | null> {
+    if (!this.peers) return null;
+    const devices = await this.peers.offering((o) => !languages.length ? o.some((x) => x.work === 'run') : languages.some((l) => runs(o, l)));
+    const label = devices[0]?.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => !languages.length || e.handles.some((h) => languages.includes(h)))?.label;
+    return whoCould(devices, label ? `run ${label}` : 'run this code');
   }
 
   async startPeers(options: PeerOptions): Promise<Peers> {

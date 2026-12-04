@@ -11,6 +11,7 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { z } from 'zod';
 import { commit, parsed } from './shapes.js';
+import type { Offer } from './offers.js';
 
 /** What a channel's stream does, as its methods do it (ChannelStream). */
 interface ChannelParts {
@@ -275,6 +276,11 @@ export type ControlMessage =
        * packs alone, whatever it fetches by otherwise. Only to a device it is paired with; none: it serves git.
        */
       servesGit?: boolean;
+      /**
+       * What it offers to do (0368, offers.ts): the kinds of work it can do, and for whom. Only to a device it is paired
+       * with; said again when it changes. None: it offers nothing (an older release).
+       */
+      offers?: Offer[];
       /** The tips of the spaces the receiving device's person may read (`<id>/<branch>` → commit), 0066. */
       spaces?: Record<string, string>;
       /** The device data it has, its own and other members' (deviceData.ts): `<shelf>/<device key>` → commit. Only to a device it is paired with. */

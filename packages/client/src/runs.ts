@@ -127,7 +127,8 @@ export class ChunkRunner {
    */
   get unavailable(): string | null {
     const env = this.info.environment;
-    return env && !env.available ? env.message || S.code.cannotRun : null;
+    // And which other device could (0368).
+    return env && !env.available ? [env.message || S.code.cannotRun, this.info.elsewhere].filter(Boolean).join(' ') : null;
   }
 
   /** The id of the engine that runs chunks of `engine` (a chunk's engine, e.g. `r`). */

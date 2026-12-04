@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa/session/server';
 import type { Host } from './host.js';
+import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
@@ -143,6 +144,17 @@ export function sameToken(given: string | null | undefined, token: string): bool
   return sameSecret(digest(given), digest(token));
 }
 
+/**
+ * What this host runs, for the page: as the runner describes it, and where code cannot run here (off, or where it runs
+ * not there), which other device could (0368), in words.
+ */
+async function runInfo(host: Host): Promise<RunDescription & { elsewhere?: string }> {
+  const run = await host.runner.describe();
+  if (run.enabled && run.environment?.available) return run;
+  const elsewhere = await host.whoRuns(run.engines.flatMap((e) => e.handles)).catch(() => null);
+  return elsewhere ? { ...run, elsewhere } : run;
+}
+
 /** Whether something is at a path, a link (even one pointing nowhere) included. */
 function lexists(abs: string): boolean {
   try {
@@ -224,7 +236,7 @@ const workspaceRoutes: Route[] = [
     head: await host.git.head(),
     // The formats on: document types, then shown types (0198).
     types: [...host.registry.all(), ...host.shown].map((t) => ({ id: t.id, label: t.label, version: t.version })),
-    run: await host.runner.describe(),
+    run: await runInfo(host),
     // Whether a file may be opened in this computer's own app for its kind (0301).
     opensFiles: !!host.options.opensFiles,
   })),
@@ -307,7 +319,11 @@ const runRoutes: Route[] = [
     const engine = host.runner.engineFor(String(b.engine ?? ''));
     if (!engine) throw new HttpError(400, `Nothing on this host runs ${String(b.engine)} chunks.`);
     const { environment } = await host.runner.describe();
-    if (!environment?.available) throw new HttpError(503, environment?.message ?? 'No environment to run code in.');
+    if (!environment?.available) {
+      // Which other device could (0368), said after why not.
+      const elsewhere = await host.whoRuns(engine.handles).catch(() => null);
+      throw new HttpError(503, [environment?.message ?? 'No environment to run code in.', elsewhere].filter(Boolean).join(' '));
+    }
     const record = host.runner.run(path, { engine, code: b.code, header: b.header, chunk: checked(RunChunkIn, b.chunk), by: personOf(b.by, 'Anonymous')! });
     send(res, 202, record);
   }),

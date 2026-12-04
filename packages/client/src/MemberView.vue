@@ -17,7 +17,7 @@ import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import {
-  deviceState, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
+  deviceState, offersOf, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
@@ -152,6 +152,7 @@ async function rename(current: string) {
           <span v-if="d.otherVersion" class="device-tag" :title="S.devices.otherVersionTitle">{{ S.devices.otherVersion }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span class="device-state" :title="deviceState(i, d).title" :data-testid="`state:${d.name}`">{{ deviceState(i, d).text }}</span>
+          <span v-if="offersOf(d)" class="device-offers" :title="S.devices.offersTitle" :data-testid="`offers:${d.name}`">{{ offersOf(d) }}</span>
           <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="S.keys.lostTitle" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ S.keys.lost }}</button>
         </li>
         <li v-if="!devices.length && !you" class="muted">{{ S.people.noComputers }}</li>
@@ -181,6 +182,8 @@ async function rename(current: string) {
 .member-dot { margin-left: 12px; }
 .member-state { color: var(--muted); }
 .member-view .menu-devices .device-state { margin-left: auto; }
+.member-view .menu-devices li:has(.device-offers) { flex-wrap: wrap; }
+.member-view .menu-devices .device-offers { flex-basis: 100%; padding-left: calc(7px + var(--sp-6)); color: var(--muted); font-size: var(--fs-12); }
 .member-view .menu-devices button.lost { color: var(--warn); }
 .member-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .member-remove button.danger { color: var(--warn); }

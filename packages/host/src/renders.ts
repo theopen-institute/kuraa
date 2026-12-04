@@ -33,7 +33,7 @@ import type { Drawings } from './drawings.js';
 import type { MadeFrom, PresenceUser } from '@kuraa/session/server';
 import type { Json } from '@kuraa/feature-kit';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa/kernel';
-import type { Runner } from './runner.js';
+import { extensionOf, type Runner } from './runner.js';
 import type { SentComment, WebAssemblyJobs } from '@kuraa/run-kit';
 import { writeAtomic } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
@@ -214,6 +214,8 @@ export class Renders {
     read(path: string, file: string): Promise<Buffer | null>;
     /** Where renderers run their WebAssembly, for a host that runs none (0300). */
     webAssembly?: WebAssemblyJobs;
+    /** Which other device could render a file of this extension (`.md`) to `format`, where this one cannot, in words (0368); null: none. */
+    elsewhere?: (extension: string, format: RenderFormat) => Promise<string | null>;
     /** Links in what is about to be rendered, resolved by the components in use (0182: documents by their ids). */
     links?(of: { text: string; path: string | null; anchors: { [path: string]: string } }): Promise<RenderLinks>;
     /** Blocks' drawings kept (0196, step 12): each block that has one is drawn in what is rendered. */
@@ -291,6 +293,14 @@ export class Renders {
    * is there) and one can; else by an engine, where code runs; else why not.
    */
   private async route(path: string, format: RenderFormat, input?: string): Promise<RenderRoute> {
+    const here = await this.routeHere(path, format, input);
+    if (!('why' in here) || !this.o.elsewhere) return here;
+    // Not here: which other device of the workspace could (0368), said after why not.
+    const there = await this.o.elsewhere(extensionOf(asRendered(path)), format).catch(() => null);
+    return there ? { why: `${here.why} ${there}` } : here;
+  }
+
+  private async routeHere(path: string, format: RenderFormat, input?: string): Promise<RenderRoute> {
     const { runner } = this.o;
     const alone = runner.standaloneFor(asRendered(path));
     const found = runner.rendererFor(asRendered(path));

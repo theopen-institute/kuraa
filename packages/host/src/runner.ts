@@ -127,7 +127,7 @@ export interface RunDescription {
 
 const MAX_TEXT = 200_000;
 /** A file's extension, lower case, with the dot; '' for none. */
-const extensionOf = (path: string): string => {
+export const extensionOf = (path: string): string => {
   const dot = path.lastIndexOf('.');
   return dot > path.lastIndexOf('/') ? path.slice(dot).toLowerCase() : '';
 };
@@ -343,13 +343,34 @@ export class Runner {
       checking = env.check(this.o.options?.options?.[env.id])
         .catch((e: Error): EnvironmentStatus => ({ available: false, message: e.message }))
         .then((status) => {
+          const was = this.checked.get(env.id)?.status.available;
           this.checked.set(env.id, { at: Date.now(), status });
+          // There, or no longer (Podman started or stopped): whoever listens is told (0368: what this device offers).
+          if (was !== status.available) for (const fn of this.availabilityListeners) fn();
           return status;
         })
         .finally(() => this.checking.delete(env.id));
       this.checking.set(env.id, checking);
     }
     return shown && hit ? hit.status : checking;
+  }
+
+  private readonly availabilityListeners = new Set<() => void>();
+
+  /** Be told when where code runs becomes available or no longer is (0368). Returns how to stop. */
+  onAvailability(fn: () => void): () => void {
+    this.availabilityListeners.add(fn);
+    return () => this.availabilityListeners.delete(fn);
+  }
+
+  /** The renderers that need no environment (0107), every one loaded. */
+  get standaloneRenderers(): Renderer[] {
+    return [...(this.o.components.renderers?.values() ?? [])];
+  }
+
+  /** The engines that are on and render documents (where code runs), with what they render. */
+  get engineRenderers(): { engine: Engine; renderer: DocumentRenderer }[] {
+    return this.enabled ? this.engines.flatMap((engine) => (engine.render ? [{ engine, renderer: engine.render }] : [])) : [];
   }
 
   async describe(): Promise<RunDescription> {

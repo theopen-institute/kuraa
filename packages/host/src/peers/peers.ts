@@ -35,6 +35,8 @@ import type { ClashInfo } from './clashes.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
+import type { Offer } from './offers.js';
+import { offersHere } from '../offers.js';
 import type { Publications } from '@kuraa/feature-kit/client';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -187,6 +189,21 @@ export interface DeviceInfo {
   via: Via | null;
   /** When it was last connected here (ms since 1970), if ever. */
   lastSeen: number | null;
+  /** What it offers to do (0368): as it says now, connected, or as it last said; empty where it never said. */
+  offers: Offer[];
+}
+
+/** A device that offers some work (0368, Peers.offering): who it is, whether it is connected now, and what it offers. */
+export interface OfferingDevice {
+  key: string;
+  name: string;
+  server: boolean;
+  /** This device's person's own. */
+  own: boolean;
+  online: boolean;
+  /** When it was last connected, or said what it offers (ms since 1970); now, while connected. */
+  lastSeen: number | null;
+  offers: Offer[];
 }
 
 export interface PeersStatus {
@@ -471,6 +488,40 @@ export class Peers {
   }
 
   private readonly holdingTimer: NodeJS.Timeout;
+  private offersTimer: NodeJS.Timeout | undefined;
+  private stopOffers: (() => void) | undefined;
+
+  /** What this device offers to do (0368), made from what its host can do now, said in its hello where it changed. */
+  private async sayOffers(): Promise<void> {
+    if (this.closed || !this.host.runner) return;
+    try {
+      this.node.sayOffers(await offersHere(this.host.runner));
+    } catch (e) {
+      this.host.log(`peers: what this device offers could not be worked out: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * The workspace's other devices that offer what `test` asks (0368), as this device knows them now: connected, or as
+   * each last said, with when. In the order work would go to them: servers, then this person's own devices, then
+   * others'; connected before not; the one heard from most recently first.
+   */
+  async offering(test: (offers: Offer[]) => boolean): Promise<OfferingDevice[]> {
+    const id = this.node.identity;
+    const me = (await id.personOf(this.node.myKey))?.key ?? null;
+    const out: (OfferingDevice & { rank: number })[] = [];
+    for (const m of await id.devicesToMeet()) {
+      if (m.key === this.node.myKey) continue;
+      const heard = this.node.offersOf(m.key);
+      if (!heard || !test(heard.offers)) continue;
+      const server = await id.isServerDevice(m.key);
+      const own = !!me && (await id.personOf(m.key))?.key === me;
+      out.push({ key: m.key, name: m.name, server, own, online: heard.live, lastSeen: heard.live ? Date.now() : this.node.lastSeen(m.key) ?? heard.at, offers: heard.offers, rank: server ? 0 : own ? 1 : 2 });
+    }
+    return out
+      .sort((a, b) => a.rank - b.rank || Number(b.online) - Number(a.online) || (b.lastSeen ?? 0) - (a.lastSeen ?? 0))
+      .map(({ rank: _, ...d }) => d);
+  }
 
   private readonly stateDir: string;
   /** The names this device has seen its people go by (0292): for "formerly …". */
@@ -631,6 +682,12 @@ export class Peers {
     if (this.opts.node) await this.node.becomeMember(this.memberOptions(), this.events);
     else await this.node.start(true);
     this.stopRefs = this.host.onRefsChanged(() => this.announce());
+    // What this device offers to do (0368): said in its hello, made again when where code runs comes or goes, and
+    // every five minutes (a renderer's program fetched, say).
+    void this.sayOffers();
+    this.stopOffers = this.host.runner?.onAvailability(() => void this.sayOffers());
+    this.offersTimer = setInterval(() => void this.sayOffers(), 5 * 60_000);
+    this.offersTimer.unref();
     const identity = this.node.identity;
     this.data = new DeviceData({
       git: this.host.git,
@@ -1755,6 +1812,7 @@ export class Peers {
         release: this.node.releases.get(m.key) ?? null,
         via: this.node.via(m.key),
         lastSeen: this.node.lastSeen(m.key),
+        offers: this.node.offersOf(m.key)?.offers ?? [],
         ...(link?.accepted && this.node.isServerDevice(m.key) ? { ...(await this.serverHolding(link)), health: link.health } : {}),
       });
     }
@@ -1778,6 +1836,8 @@ export class Peers {
     this.closed = true;
     clearTimeout(this.announceTimer);
     clearInterval(this.holdingTimer);
+    clearInterval(this.offersTimer);
+    this.stopOffers?.();
     for (const t of this.catchingUp.values()) clearTimeout(t);
     for (const t of this.retries.values()) clearTimeout(t);
     this.retries.clear();

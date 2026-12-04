@@ -9,7 +9,10 @@
 > [0263](0263-devices-sync-with-a-phone.md) and [0322](0322-a-chunks-run-controls-the-code-components.md). Beside
 > the first mobile thread's record (what the platform offers a device's own page, not yet merged).
 
-**Status: proposed.** Nothing built. The owner's to decide (*Questions*, at the end).
+**Status: accepted; step 1 built.** The owner (2026-12-04), shown the questions at the end: *"yes, get started on all
+this. It looks good."* So: work by name (C); servers, and a person's own computers for that person's other devices,
+each as its operator turns it on; renders without code on for one's own devices by default; offers said and shown
+first.
 
 The owner asked for a design in which each device says what it can do (run code in Podman, render with pandoc or
 Typst, and so on), and work goes to a capable device among the workspace's devices, in place of branches on what kind
@@ -270,11 +273,30 @@ asks, as a render already flushes them today.
 6. **Later, each a decision of its own:** speech (Kokoro) elsewhere; imports through LibreOffice; `servesGit` folded
    into `offers`.
 
-## Questions for the owner
+## Decided
 
-1. **Option C, work by name**, rather than a remote environment or program jobs over the peers?
-2. **Who does work for others:** servers, *and* a person's own computers for that person's other devices (each turned
-   on by its operator), or servers alone as decided on 22 November?
-3. **Renders without code** (sealed pandoc and Typst): on by default for one's own devices, or off like code?
-4. **The first step:** offers said and shown, moving nothing (above), or straight to runs on a server (steps 1–3
-   together)?
+The owner took each recommendation (2026-12-04): work by name; servers and one's own computers, each turned on by its
+operator; sealed renders on by default for one's own devices, code never on by default; and the steps in this order,
+offers first.
+
+## Step 1, as built
+
+- **`offers` in the hello** (`peers/offers.ts`: `Offer`, `readOffers`), to devices it is paired with. What another
+  device says is read bounded (sixteen offers, words of known kinds, an extension with its dot), never thrown on.
+- **This device's offers** (`offers.ts`, `offersHere`), made from the runner: each renderer that needs no environment,
+  to the formats it can make here; and, where code runs and that place is there now *and sandboxed*, the engines'
+  renders (`code: true`) and their chunks. All `for: 'nobody'` until work moves (step 3). Made again when where code
+  runs comes or goes (`Runner.onAvailability`, from its checks) and every five minutes, and said again to every paired
+  device where it changed (`PeerNode.sayOffers`).
+- **Remembered** in `hints.json` (`offers`: key → offers and when), read back as another device's word would be.
+- **`Peers.offering(test)`**: the devices that offer something, in the order work would go to them (servers, this
+  person's own, others'; connected first; latest heard first).
+- **Who could, said after why not:** a render that cannot be made here (`Renders.route`, through the host's
+  `elsewhere`), a run refused (`POST /api/runs`' 503) and the page's run info (`run.elsewhere`, added to the chunk's and
+  the menu's *why not*): *"Mac mini can run R, and is online."* or *"…; it was last online 3 hours ago."*
+- **Shown:** a device's row in a member's or server's view says what it can do (*Runs R in a Podman container. Renders
+  to HTML, Word, PDF and EPUB.*).
+- **Not yet, on a device that runs no code at all** (a phone, a server): a chunk there has no run controls, so nothing
+  to say who could beside; step 3 gives it *Run on…*.
+- Tests: `offers.test.ts` (reading, remembering, this host's, the words) and `peers.test.ts` (said, withdrawn, said
+  again, remembered once away).

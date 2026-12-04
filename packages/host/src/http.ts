@@ -36,6 +36,7 @@ import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
+import { forSeat } from './youStore.js';
 import { ownerOf, type FeatureFile } from '@kuraa/feature-kit/host';
 import { fontType } from '@kuraa/feature-kit/theme';
 import { filesFolderOf } from '@kuraa/kernel';
@@ -846,7 +847,10 @@ const personRoutes: Route[] = [
     const asked = await askServer(address, code, `?person=${p.id}`);
     const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
     const presentProof = present ? keys.vouchFor(p, present).proof : null;
-    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}) });
+    // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
+    // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.
+    const you = forSeat(await youSource(host));
+    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
     send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {

@@ -23,7 +23,7 @@ import { createServer as createHttps } from 'node:https';
 import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, SIGN_IN_WORDS, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
+import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, vouchMessage, type Hub, type KeyPair } from '@kuraa/host';
 import crypto from 'hypercore-crypto';
 import type { Seats, SeatEntry, Session } from './seats.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -717,7 +717,7 @@ export class Web {
       return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { vouched, present } = await readJson(req);
+    const { vouched, present, you } = await readJson(req);
     const keys = await personKeys();
     const checked = keys.checkVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
     if ('why' in checked) return send(res, 400, { error: checked.why });
@@ -728,7 +728,8 @@ export class Web {
       && crypto.verify(vouchMessage(p.present, v.id, v.name), Buffer.from(proof, 'hex'), Buffer.from(v.personKey, 'hex'))) p.presentProof = proof;
     if (!(await this.o.server.workspacesOf(v.id)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
     try {
-      const seat = await this.o.seats.approve(v, p.pending);
+      // Their settings' store (0384), for the seat to take from their computer: checked, and nothing sealed in it.
+      const seat = await this.o.seats.approve(v, p.pending, forSeat(you));
       p.seat = seat.id;
     } catch (e) {
       return send(res, 409, { error: (e as Error).message });

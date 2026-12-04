@@ -51,6 +51,8 @@ export function describeChange(op: { t: string; who?: string; role?: string; gro
     case 'invite': return 'Make an invite link';
     case 'publish': return `Publish ${path(op.path)} for anyone with its link`;
     case 'unpublish': return 'Unpublish a page';
+    // The one workspace a seat founds (0384): its person's settings.
+    case 'genesis': return 'Keep your settings on this server, the same in every browser you sign in from';
     default: return 'Change the workspace';
   }
 }

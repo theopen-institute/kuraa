@@ -98,6 +98,11 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(page.getByTestId('auth-open')).toBeDisabled();
     await page.getByTestId('auth-saved').check();
     await page.getByTestId('auth-open').click();
+    // His settings kept on his seat, the same in every browser of his (0384): founded by his browser's key as the page
+    // first asks for them, once he confirms with his passkey.
+    await expect(page.getByTestId('present-sign-what')).toHaveText('Keep your settings on this server, the same in every browser you sign in from', { timeout: 60_000 });
+    await page.getByTestId('present-sign-confirm').click();
+    await expect(page.getByTestId('present-sign')).toHaveCount(0, { timeout: 30_000 });
     // The app, as on a computer of his own: the workspace, its plan, edited live (its room, through the server), his
     // change reaching Ada's computer as any computer's does.
     await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
@@ -129,6 +134,9 @@ test('someone with only a browser joins from a link, and someone with the app ap
     }).toEqual([]);
     await page.getByTestId('auth-passkey').click();
     await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    // His settings were kept on his seat, not in the browser that forgot them: there still, and not asked for again.
+    expect(await page.evaluate(async () => (await fetch('/hub/api/you')).status)).toBe(200);
+    await expect(page.getByTestId('present-sign')).toHaveCount(0);
 
     // Once the workspace is judged by rules 14 (Ada's computer says so), a change to who reads what, from his seat, is
     // signed by his present key here: he confirms it with his passkey, which opens his keys (0174, step 2).

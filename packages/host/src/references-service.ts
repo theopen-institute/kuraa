@@ -110,6 +110,6 @@ export function referencesService(host: Host): ReferencesService {
         watchers.clear();
       };
     },
-    kept: (name, o) => keptFile('references', 'your key', name, o?.workspace ? host.dir : null),
+    kept: (name, o) => keptFile(dirname(personFile()), 'references', 'your key', name, o?.workspace ? host.dir : null),
   };
 }

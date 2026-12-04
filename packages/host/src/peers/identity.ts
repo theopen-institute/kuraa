@@ -777,7 +777,11 @@ export class Identity {
     const parents = policy?.heads ?? [];
     // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: signed instead
     // by its person's present key, in their browser, once they confirm it (step 2); with none, not made.
-    const held = !!policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.isHeld(key.publicKey.toString('hex')));
+    // A seat founding a workspace (0384: its person's settings' store, the one a seat founds) has it founded by its
+    // person's present key where it has one, as they chose: in their browser, confirmed with their passkey.
+    const held = op.t === 'genesis'
+      ? !!this.present && (await this.isHeld(key.publicKey.toString('hex')))
+      : !!policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.isHeld(key.publicKey.toString('hex')));
     if (held && !this.present) throw new Error(HELD_HERE);
     const e = held ? await this.presentEntry(ws.id, op, parents) : makeOp(ws.id, op, parents, key);
     await this.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });

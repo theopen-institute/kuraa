@@ -1,14 +1,15 @@
 // The HTTP routes for the person's credentials (0298, step 3), added to http.ts's table: one family for every
 // component that asks for one (credentialed.ts), in place of a family for each kind. A credential is its person's
 // setting, kept on this computer, so it is given and used only where the host manages its person (managePerson: the
-// desktop app, the command line's own host), and in a seat its backups' tokens alone (0382, keepsHere): on a host open
-// to the network, nobody uses its owner's key. What a
-// component does with its credential, and what is kept beside it (libraries switched on, a device's pages written),
-// is its feature's (the Library's, the Devices'), in that feature's settings.
+// desktop app, the command line's own host), and in a seat its backups' tokens and its devices' pairings (0382, 0385,
+// keepsHere): on a host open to the network, nobody uses its owner's key. What a component does with its credential,
+// and what is kept beside it (libraries switched on, a device's pages written), is its feature's (the Library's, the
+// Devices'), in that feature's settings.
 //
 //   GET    /api/credentials        ?url=: every credential asked for here, whose account each reaches (never the
 //                                  credential), and how it stands for sharing; with an address, the credential by
-//                                  site for that address's site too, kept or not (an online copy's)
+//                                  site for that address's site too, kept or not (an online copy's); `onServer` in a
+//                                  seat, whose server can read what is kept
 //   POST   /api/credentials        { name, secret, user? }: checked by its component and kept on this computer
 //   DELETE /api/credentials        ?name=: removed, with what its component kept beside it
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
@@ -19,13 +20,13 @@ import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { askers, everyNamed, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
+import { askers, everyNamed, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
-const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network.';
+const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your seat on a server for what a seat keeps.';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
-/** Only where it is kept (keepsHere): a seat keeps its backups' tokens alone (0382). */
+/** Only where it is kept (keepsHere): a seat keeps its backups' tokens and its devices' pairings (0382, 0385). */
 function personal(host: Host, n: Named): void {
   if (!keepsHere(host, n.asker)) throw new HttpError(404, NOT_HERE);
 }
@@ -63,7 +64,7 @@ export const credentialRoutes: Route[] = [
         forUrl.push(nameOf(a, site));
       }
     }
-    send(res, 200, { canConnect: !!host.options.managePerson || !!host.options.seatBackups, credentials: await Promise.all(list.map((n) => viewOf(host, n))), ...(site ? { forUrl } : {}) });
+    send(res, 200, { canConnect: !!host.options.managePerson || inSeat(host), ...(inSeat(host) ? { onServer: true } : {}), credentials: await Promise.all(list.map((n) => viewOf(host, n))), ...(site ? { forUrl } : {}) });
   }),
 
   route('POST', '/api/credentials', async ({ host, req, res }) => {

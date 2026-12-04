@@ -66,10 +66,11 @@ import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
-import { YouKeeper } from './youStore.js';
+import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type HeldHere, type Offered } from './yourWorkspaces.js';
 import { readPerson, renamePerson } from './peers/person.js';
 import { takeShared } from './shared-credentials.js';
+import { letGoOfDevices } from './devices.js';
 import { errorBody } from './error-kinds.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
@@ -156,6 +157,11 @@ export interface HubOptions {
    * kept in `credentials` (HostOptions.seatBackups).
    */
   seatBackups?: { credentials: string };
+  /**
+   * A seat's (0385): its person's devices paired in it, as on a computer of theirs, kept in `folder`
+   * (HostOptions.seatDevices); let go of as the hub stops.
+   */
+  seatDevices?: { folder: string };
   /** false: no new workspace is made here (0170: a seat holds what its person is in, or joins by a link). */
   create?: boolean;
   /** What this hub's devices are called in workspaces they join or copy (0170: a seat, not the computer's own name, which its server has). */
@@ -163,8 +169,10 @@ export interface HubOptions {
   /**
    * Your settings' workspace (0205): its folder, beside your identity (youDir). Kept by the hub of the computer you
    * run Kuraa on (the desktop app, `pnpm host`), only while it is its owner's (0047) and not a server's; off without.
+   * On a seat (0384), `seat`: kept for its person, joined from their computer or founded by their browser's key; its
+   * page asks for them though it is not the hub's owner; nothing sealed is opened, and no workspaces are listed (0376).
    */
-  you?: { dir: string };
+  you?: { dir: string; seat?: NonNullable<YouKeeperOptions['seat']> };
   log?: (m: string) => void;
 }
 
@@ -438,7 +446,19 @@ export class Hub {
       }
     }
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
-    if (this.o.you && this.owner && !this.o.server) {
+    const seatYou = this.o.you?.seat;
+    if (this.o.you && seatYou && !this.o.server) {
+      // A seat's (0384): your settings alone. Nothing sealed for your computers is opened here, your identity is not
+      // here to name, and the workspaces you are in are listed by your computers (0376), not by a seat.
+      this.you = new YouKeeper({
+        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes, seat: seatYou,
+        ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
+        changed: () => {
+          for (const h of this.hosts.values()) h.host.changes?.youChanged();
+        },
+      });
+      void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
+    } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
@@ -751,11 +771,14 @@ export class Hub {
         // Backups: the owner's, with their git sign-in; a seat's person's, with tokens they give it (0382).
         manageOnline: this.owner || !!this.o.seatBackups,
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
+        // A seat's person's devices, paired in it (0385).
+        ...(this.o.seatDevices ? { seatDevices: this.o.seatDevices } : {}),
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
         youSource: async () => (await this.you?.source()) ?? null,
         youJoin: async (src) => this.you?.join(src),
-        youCredentials: () => this.you,
+        // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
+        youCredentials: () => (this.o.you?.seat ? null : this.you),
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
@@ -1671,14 +1694,17 @@ export class Hub {
     }
     if (route === 'GET /hub/api/folders') return send(res, 200, await this.folders(url.searchParams.get('path'), url.searchParams.get('hidden') === '1'));
     if (route === 'GET /hub/api/you' || route === 'PATCH /hub/api/you') {
-      // Your settings (0205): the owner's, where this hub keeps them; elsewhere the page keeps them, as before.
-      this.mayOwn();
+      // Your settings (0205): the owner's, where this hub keeps them; elsewhere the page keeps them, as before. On a
+      // seat (0384), its person's, whose pages alone reach it (through the server's sign-in).
+      if (!this.o.you?.seat) this.mayOwn();
       if (route === 'GET /hub/api/you') {
         const settings = await this.you?.read();
         return settings ? send(res, 200, { settings }) : send(res, 404, { error: 'Your settings are not kept by this host' });
       }
       const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
-      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      // A seat of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
+      if (this.you && this.o.you?.seat && !(await this.you.read())) await this.you.found();
+      if (!this.you || !(await this.you.read())) return send(res, 404, { error: 'Your settings are not kept by this host' });
       return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
     }
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
@@ -1898,6 +1924,8 @@ export class Hub {
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
     this.hosts.clear();
+    // A seat's person's devices (0385): not heard or held open while nobody uses the seat.
+    if (this.o.seatDevices) letGoOfDevices(this.o.seatDevices.folder);
   }
 }
 

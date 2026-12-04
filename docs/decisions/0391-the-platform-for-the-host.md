@@ -247,3 +247,26 @@ type-checked and built, not used.
   with `URLComponents`' query items, which leave it, and now share the search's encoding (`kuraaLink`).
 
 Untried on the devices: the index and a result opening Kuraa have been type-checked and built, not used.
+
+### Step 4: the key store
+
+- **The platform's `keyStore`** (platform contract 1.11, the host's side only): `get(name)`, the secret or null;
+  `set(name, secret)`; `remove(name)`. The desktop app's through the keyring crate (the Keychain on a Mac, from the
+  app as it is bundled, since a program built afresh is another app to the Keychain each time; Credential Manager on
+  Windows; the Secret Service on Linux), under the service `Kuraa`; the iPhone's the Keychain, readable after the
+  phone is first unlocked (its background rounds sync while it is locked) and on this phone only (neither in its
+  backups nor in iCloud's Keychain).
+- **What is kept there**: the person's credentials (`credentials.ts`: a library's key, a device's pairing, a voice's
+  key, a site's token), each by its file's path from the person's folder (`references/zotero`). Its file stays, with
+  the rest of what is kept for it (whose account, what the kind keeps beside it) and `inKeyStore: true`, so that the
+  list of what is kept, each component's folder beside it, and sharing among the person's computers (0206) are as they
+  were. Not the device's own keys (its identity's, the key it seals with): they are what the host is before anything
+  else, read before the app may answer.
+- **Moved over** as each is first read, and each workspace's read once as it opens, where the app offers the store.
+  Where the store will not take one (no Secret Service running), its file keeps it as before; where it cannot give one
+  now (a phone not yet unlocked), it is asked again next time rather than taken as none.
+- **Where there is no app** (a server, the command line's own host on a computer): files, as before. A credential in
+  the store is not read there: given again there, it is kept in its file, and moved into the store when the app next
+  reads it.
+- **Untried on the devices**: the Keychain, Credential Manager and the Secret Service have been built and
+  type-checked, not used.

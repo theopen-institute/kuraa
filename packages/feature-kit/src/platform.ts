@@ -18,9 +18,9 @@ export const PLATFORM_API_VERSION = 1;
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
  * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2); 1.10
- * `searchIndex` (0391, step 3).
+ * `searchIndex` (0391, step 3); 1.11 `keyStore` (0391, step 4).
  */
-export const PLATFORM_API_MINOR = 10;
+export const PLATFORM_API_MINOR = 11;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -326,6 +326,20 @@ export interface SearchIndexService {
   clear(): Promise<void>;
 }
 
+/**
+ * The system's store of secrets (0391, step 4: the Keychain on a Mac and an iPhone, Credential Manager on Windows, the
+ * Secret Service on Linux), the app's own: each secret by a name. The host keeps the person's credentials in it rather
+ * than in files where the app offers it. The host's side only. @since 1.11
+ */
+export interface KeyStoreService {
+  /** The secret kept by this name; null where none is. */
+  get(name: string): Promise<string | null>;
+  /** Kept by this name, in place of any kept by it before. */
+  set(name: string, secret: string): Promise<void>;
+  /** Taken out; nothing where none was. */
+  remove(name: string): Promise<void>;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -341,6 +355,7 @@ export interface PlatformServices {
   notify: NotifyService;
   links: LinksService;
   searchIndex: SearchIndexService;
+  keyStore: KeyStoreService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -378,6 +393,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   notify: { version: 1, sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
   links: { version: 1, sides: ['page'], anyPage: false, label: 'links from other apps' },
   searchIndex: { version: 1, sides: ['host'], anyPage: false, label: "the system's search" },
+  keyStore: { version: 1, sides: ['host'], anyPage: false, label: "the system's key store" },
 });
 
 /** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's. */
@@ -543,6 +559,11 @@ const FROM_CALLS: {
     remove: async (workspace, paths) => void (await call('remove', String(workspace), paths.map(String))),
     forget: async (workspace) => void (await call('forget', String(workspace))),
     clear: async () => void (await call('clear')),
+  }),
+  keyStore: (call) => ({
+    get: (name) => call('get', String(name)).then((v) => (typeof v === 'string' ? v : null)),
+    set: async (name, secret) => void (await call('set', String(name), String(secret))),
+    remove: async (name) => void (await call('remove', String(name))),
   }),
   // Asked once, then told of each change: none where the app could not tell the page of one.
   device: (call, listen) => {

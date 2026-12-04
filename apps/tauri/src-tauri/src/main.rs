@@ -28,6 +28,7 @@ mod code;
 mod device;
 mod haptics;
 mod host;
+mod keystore;
 mod links;
 mod menu;
 mod notifications;

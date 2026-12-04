@@ -37,6 +37,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "links": 1,
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
     "searchIndex": 1,
+    // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
+    "keyStore": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
 
@@ -64,6 +66,22 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       SystemSearch.forget(args.first as? String ?? "") { reply(nil, $0) }
     case ("searchIndex", "clear"):
       SystemSearch.clear { reply(nil, $0) }
+    case ("keyStore", let method):
+      let name = args.first as? String ?? ""
+      let secret = args.dropFirst().first as? String
+      DispatchQueue.global(qos: .userInitiated).async {
+        let done: (Any?, String?) -> Void = { v, e in DispatchQueue.main.async { reply(v, e) } }
+        do {
+          switch method {
+          case "get": done(try KeyStore.get(name) ?? NSNull(), nil)
+          case "set" where secret != nil: try KeyStore.set(name, secret!); done(nil, nil)
+          case "remove": try KeyStore.remove(name); done(nil, nil)
+          default: done(nil, "The app gives its host no keyStore.\(method).")
+          }
+        } catch {
+          done(nil, error.localizedDescription)
+        }
+      }
     default:
       DispatchQueue.main.async { reply(nil, "The app gives its host no \(service).\(method).") }
     }
@@ -335,6 +353,53 @@ enum SystemSearch {
   static func opened(_ activity: NSUserActivity) {
     guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let url = URL(string: id) else { return }
     Links.shared.arrived(url)
+  }
+}
+
+/**
+ * The system's key store (0391, step 4: `keyStore`): the Keychain's generic passwords of the app's own, each by its
+ * name (`references/zotero`), readable after the phone is first unlocked (the background rounds sync while it is
+ * locked), and on this phone only: neither in its backups nor in iCloud's Keychain (the person's computers have their
+ * credentials by 0206's sealed copies).
+ */
+enum KeyStore {
+  static let service = "Kuraa"
+
+  struct Failed: LocalizedError {
+    let status: OSStatus
+    var errorDescription: String? { (SecCopyErrorMessageString(status, nil) as String?) ?? "The Keychain said \(status)." }
+  }
+
+  private static func query(_ name: String) -> [String: Any] {
+    [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: name]
+  }
+
+  static func get(_ name: String) throws -> String? {
+    var q = query(name)
+    q[kSecReturnData as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    var found: CFTypeRef?
+    let status = SecItemCopyMatching(q as CFDictionary, &found)
+    if status == errSecItemNotFound { return nil }
+    guard status == errSecSuccess, let data = found as? Data else { throw Failed(status: status) }
+    return String(data: data, encoding: .utf8)
+  }
+
+  static func set(_ name: String, _ secret: String) throws {
+    let data = Data(secret.utf8)
+    var status = SecItemUpdate(query(name) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+    if status == errSecItemNotFound {
+      var add = query(name)
+      add[kSecValueData as String] = data
+      add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      status = SecItemAdd(add as CFDictionary, nil)
+    }
+    guard status == errSecSuccess else { throw Failed(status: status) }
+  }
+
+  static func remove(_ name: String) throws {
+    let status = SecItemDelete(query(name) as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else { throw Failed(status: status) }
   }
 }
 

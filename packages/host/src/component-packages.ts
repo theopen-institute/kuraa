@@ -19,7 +19,6 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { publisherOf, type HostFeature } from '@kuraa/feature-kit/host';
 import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa/feature-kit/theme';
 import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa/feature-kit/language';
@@ -27,7 +26,7 @@ import type { RunComponent } from '@kuraa/run-kit';
 import { FORMAT_API_MINOR, FORMAT_API_VERSION, isFormat, type Format } from '@kuraa/editor-kit';
 import { standardTypes } from '@kuraa/formats';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa/kernel';
-import { shareWithComponents } from './host-shared.js';
+import { loadHostHalf } from './host-halves.js';
 import { manifestProblem } from './manifest-schema.js';
 
 /** What a component's package.json says of it (its `kuraa` field). */
@@ -344,11 +343,10 @@ async function styleFile(spec: string, dir: string, path: string): Promise<strin
 async function hostModule(spec: string, dir: string, path: string, fresh?: number): Promise<unknown[]> {
   const file = inPackage(spec, dir, 'host', path);
   let mod: { default?: unknown };
-  // What it imports of the contracts and ProseMirror by name: the host's own (host-shared.ts).
-  shareWithComponents();
   try {
-    // Fresh (an author's quick loop, 0196 step 11): imported again, as a module of its own, at an address of its own.
-    mod = (await import(`${pathToFileURL(file).href}${fresh ? `?fresh=${fresh}` : ''}`)) as { default?: unknown };
+    // By the runtime's way, given the host's own shared modules (host-halves.ts); fresh (an author's quick loop, 0196
+    // step 11): loaded again, as a module of its own.
+    mod = await loadHostHalf(file, fresh);
   } catch (e) {
     throw new Error(`Could not load the component ${spec}: ${(e as Error).message}`, { cause: e });
   }

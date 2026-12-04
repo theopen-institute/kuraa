@@ -351,7 +351,7 @@ The owner, 2026-12-04, on this record:
   programs started (Podman, the git program: gap 3); and nothing to gain there from a smaller download or a quicker
   start.
 - **The desktop: decided once the pieces are built** that it would need and phones need anyway: components from
-  elsewhere through one loading function (gap 1, §4's A, shaped for B), Brotli without Node (gap 2), the programs
+  elsewhere through one loading function (gap 1, §4's A, shaped for B: built, 0364), Brotli without Node (gap 2), the programs
   module offered to components (gap 3), the Bare tests on Linux and Windows in CI. Then the move is the entry, the build
   and signing (gap 5), about a week.
 - **Improving Bare for phones first**, beginning with the two fixes for both runtimes (§5).

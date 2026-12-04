@@ -14,6 +14,7 @@ export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './wo
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { loadRunComponents, type RunComponents } from './components.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
+export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';
 export type { ReleasedHost } from './cli-released.js';

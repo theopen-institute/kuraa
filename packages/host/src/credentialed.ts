@@ -127,6 +127,11 @@ export async function everyNamed(host: Host, sealed: string[] = []): Promise<Nam
 /** What is kept here for a credential. */
 export const keptOf = (n: Named): Promise<KeptCredential | null> => n.asker.keeper.read(n.id);
 
+/** Every credential kept here read once (0391, step 4): one still in its file is moved into the system's key store. */
+export async function readEveryKept(host: Host): Promise<void> {
+  for (const n of await everyNamed(host)) await keptOf(n).catch(() => null);
+}
+
 /** A site as tokens are kept by it: its host, with its port where it names one, in lower case; a file name on every system. */
 const SITE = /^[a-z0-9[][a-z0-9._[\]-]*$/;
 

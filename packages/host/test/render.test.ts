@@ -94,7 +94,7 @@ describe('rendering documents', () => {
     const res = await api('/api/renders/file?path=notes.md&format=html');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-security-policy')).toContain("sandbox; default-src 'none'");
-    expect(res.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''notes.html");
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename=notes.html');
     const html = await res.text();
     expect(html).toContain('Just now: The tide was out.');
     expect(html).toMatch(/paper \S+notes.md html \[in fake, cwd \/scratch, workspace read-only, network false\]/);
@@ -138,7 +138,7 @@ describe('rendering documents', () => {
     const res = await api('/api/renders/made-from?path=notes.md&format=html');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/zip');
-    expect(res.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''notes-html-made-from.zip");
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename=notes-html-made-from.zip');
     const zip = join(dir, '.git', 'made-from.zip');
     writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
     expect(execFileSync('unzip', ['-p', zip, 'notes-html-made-from/notes.md'], { encoding: 'utf8' })).toContain('Just now: The tide was out.');

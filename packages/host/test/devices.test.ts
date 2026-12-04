@@ -368,7 +368,7 @@ describe('devices on a host', () => {
     const pdf = await api('/api/devices/document?device=tablet&id=lib-pdf');
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
     expect(pdf.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(pdf.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''A%20book");
+    expect(pdf.headers.get('content-disposition')).toBe('inline; filename="A book"');
     expect(new TextDecoder().decode(await pdf.arrayBuffer())).toBe('%PDF-1.4\n%%EOF\n');
     const epub = await api('/api/devices/document?device=tablet&id=lib-epub');
     expect(epub.headers.get('content-type')).toBe('application/epub+zip');

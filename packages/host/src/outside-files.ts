@@ -129,7 +129,8 @@ export class OutsideFiles {
     const made: string[] = [];
     if (own.length) {
       const message = await this.message(own);
-      if (await this.host.commitPaths(own.map((f) => f.path), message)) this.host.log(`committed what changed outside the app: ${message}`);
+      // The pages were told of them as the watcher saw them change (outside.ts).
+      if (await this.host.commitPaths(own.map((f) => f.path), message, [], [], { told: true })) this.host.log(`committed what changed outside the app: ${message}`);
       made.push(...own.filter((f) => f.kind === 'new').map((f) => f.path));
     }
     for (const [space, files] of intoSpace) {

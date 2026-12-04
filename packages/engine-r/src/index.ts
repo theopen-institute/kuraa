@@ -39,6 +39,10 @@ const MAX_PLOT_BYTES = 50 * 1024 * 1024;
 const MAX_USED = 1000;
 /** A plot the driver wrote: its name only, in scratch itself. */
 const PLOT = /^[A-Za-z0-9._-]+\.png$/;
+/** Stop said again while its run is unanswered: one that reaches R as it reads the run's request is taken for the run
+ *  before and dropped (driver.ts), and the run would go on whole. */
+const INTERRUPT_AGAIN_MS = 1000;
+const INTERRUPT_AGAIN = 5;
 
 interface Reply { type: 'result'; id: string; outputs?: unknown; interrupted?: boolean; fromEnvironment?: unknown }
 
@@ -261,7 +265,16 @@ class RSession implements EngineSession {
   }
 
   interrupt(): void {
-    if (this.waiting) this.proc?.interrupt();
+    const waiting = this.waiting;
+    const proc = this.proc;
+    if (!waiting || !proc) return;
+    proc.interrupt();
+    let left = INTERRUPT_AGAIN;
+    const again = setInterval(() => {
+      if (this.waiting !== waiting || this.proc !== proc || left-- <= 0) return clearInterval(again);
+      proc.interrupt();
+    }, INTERRUPT_AGAIN_MS);
+    again.unref?.();
   }
 
   async stop(): Promise<void> {

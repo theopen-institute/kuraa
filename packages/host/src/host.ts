@@ -1218,8 +1218,8 @@ export class Host {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
-    return this.commits.commitPaths(paths, message, coAuthors, extra);
+  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
+    return this.commits.commitPaths(paths, message, coAuthors, extra, o);
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */

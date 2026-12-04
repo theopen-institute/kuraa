@@ -83,8 +83,11 @@ export class Committer {
     return { rest, commit };
   }
 
-  /** Stage and commit the given paths. Returns the commit, or null if nothing changed. */
-  async commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
+  /**
+   * Stage and commit the given paths. Returns the commit, or null if nothing changed. `told`: the pages were told of
+   * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
+   */
+  async commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable();
     // A space's files, in its own history (0066); the rest, the workspace's own.
@@ -93,7 +96,7 @@ export class Committer {
     if (spaced.commit) {
       this.refsChanged();
       void this.host.features.emit('commit', { commit: spaced.commit, paths: all.filter((p) => !spaced.rest.includes(p)) });
-      this.host.filesChanged(all.filter((p) => !spaced.rest.includes(p)));
+      if (!o.told) this.host.filesChanged(all.filter((p) => !spaced.rest.includes(p)));
     }
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
@@ -122,7 +125,7 @@ export class Committer {
     this.tidyNow();
     if (head) void this.host.features.emit('commit', { commit: head, paths });
     // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
-    this.host.filesChanged(paths);
+    if (!o.told) this.host.filesChanged(paths);
     return head;
   }
 

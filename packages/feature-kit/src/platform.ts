@@ -14,8 +14,11 @@ import type { Json } from './index.js';
 
 /** The platform contract's major version: a component names it in its manifest's `contracts` as `"platform": "1.0"`. */
 export const PLATFORM_API_VERSION = 1;
-/** Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`. */
-export const PLATFORM_API_MINOR = 1;
+/**
+ * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
+ * (step 4) `menuBar`, and the app telling the page (`PlatformListen`).
+ */
+export const PLATFORM_API_MINOR = 2;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -105,6 +108,38 @@ export interface OpenService {
   file?(file: PlatformFile): Promise<void>;
 }
 
+/** An item of Kuraa's in the app's menu bar: what is said when it is chosen, its words, its keys. @since 1.2 */
+export interface MenuBarItem {
+  id: string;
+  label: string;
+  /** As key bindings write them ('Mod-Shift-z'); the app binds them where it can, else shows the item without. */
+  keys?: string;
+}
+
+/**
+ * One of the app's menus with Kuraa's items in it (0369, step 4): `app`, `file`, `edit`, `view`, `go`, `window` or
+ * `help` are the app's own, where it has one (`app` is a Mac's application menu; elsewhere what it has there goes in
+ * File), Kuraa's items set beside its own; any other id is a menu of Kuraa's, under its label, before Window. `null`
+ * is a line between items. @since 1.2
+ */
+export interface MenuBarMenu {
+  id: string;
+  label: string;
+  items: (MenuBarItem | null)[];
+}
+
+/**
+ * The app's menu bar (0369, step 4): a computer's (the desktop app's), later an iPad's. Kuraa's items are put in it,
+ * all at once, beside the app's own (About, Quit, Edit's, Window's, which stay the app's); the app says which is
+ * chosen. A device with no menu bar (a phone, a browser) has none of this. @since 1.2
+ */
+export interface MenuBarService {
+  /** Kuraa's items, in place of those set before; none (`[]`) takes them all away. */
+  set(menus: MenuBarMenu[]): Promise<void>;
+  /** Be told the id of an item chosen. Returns how to stop. */
+  onChoose(fn: (id: string) => void): () => void;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -112,6 +147,7 @@ export interface PlatformServices {
   save: SaveService;
   share: ShareService;
   open: OpenService;
+  menuBar: MenuBarService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -141,6 +177,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   save: { version: 1, sides: ['page'], anyPage: true, label: 'saving files' },
   share: { version: 1, sides: ['page'], anyPage: true, label: "the system's sharing" },
   open: { version: 1, sides: ['page'], anyPage: true, label: 'opening in other apps' },
+  menuBar: { version: 1, sides: ['page'], anyPage: true, label: "the app's menu bar" },
 });
 
 /** Whether a name is one of the contract's services. */
@@ -158,6 +195,12 @@ export type PlatformReport = { readonly [service: string]: number };
 
 /** One call to the app: a service, one of its methods, the arguments; its answer, or a rejection saying why. */
 export type PlatformCall = (service: string, method: string, args: Json[]) => Promise<unknown>;
+
+/**
+ * The app telling the page (@since 1.2): `fn` given each value it says of a service's event (`menuBar`'s `choose`).
+ * Returns how to stop.
+ */
+export type PlatformListen = (service: string, event: string, fn: (value: unknown) => void) => () => void;
 
 /** What this device offers, as the page (or later the host) has it. */
 export interface Platform {
@@ -194,7 +237,13 @@ const fileForCall = async (f: PlatformFile): Promise<Json> => ({ name: String(f.
 const words = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : null);
 
 /** Each service made from calls to the app: its methods, said once here for every app. */
-const FROM_CALLS: { [K in PlatformServiceName]: (call: (method: string, ...args: Json[]) => Promise<unknown>) => PlatformServices[K] } = {
+/**
+ * Each service as the app gives it, from calls to it and, for one the app tells of, its events: null where it cannot
+ * be (a menu bar whose choices the page is never told of is none).
+ */
+const FROM_CALLS: {
+  [K in PlatformServiceName]: (call: (method: string, ...args: Json[]) => Promise<unknown>, listen: ((event: string, fn: (value: unknown) => void) => () => void) | null) => PlatformServices[K] | null;
+} = {
   spelling: (call) => ({
     suggest: (word) => call('suggest', String(word)).then(words, () => null),
     learn: (word) => void call('learn', String(word)).catch(() => undefined),
@@ -220,13 +269,27 @@ const FROM_CALLS: { [K in PlatformServiceName]: (call: (method: string, ...args:
     link: (url) => void call('link', String(url)).catch(() => undefined),
     file: async (file) => void (await call('file', await fileForCall(file))),
   }),
+  menuBar: (call, listen) =>
+    listen && {
+      set: async (menus) => void (await call('set', menuBarJson(menus))),
+      onChoose: (fn) => listen('choose', (id) => typeof id === 'string' && fn(id)),
+    },
 };
 
+/** Menus as the app is given them: only what the contract names, each word a string. */
+const menuBarJson = (menus: MenuBarMenu[]): Json =>
+  menus.map((m) => ({
+    id: String(m.id),
+    label: String(m.label),
+    items: m.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.keys ? { keys: String(i.keys) } : {}) } : null)),
+  }));
+
 /**
- * The catalog: from what the app reports and how to call it, each service it gives at the version this contract
- * speaks; else, where the page has one of its own (a web standard that really does it: `web`), that; else none.
+ * The catalog: from what the app reports and how to call it (and how it tells the page: `listen`), each service it
+ * gives at the version this contract speaks; else, where the page has one of its own (a web standard that really does
+ * it: `web`), that; else none.
  */
-export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, web: Partial<PlatformServices> = {}): Platform {
+export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, web: Partial<PlatformServices> = {}, listen?: PlatformListen): Platform {
   const made = new Map<PlatformServiceName, object>();
   const order = Object.keys(PLATFORM_SERVICES) as PlatformServiceName[];
   const fromApp = (name: PlatformServiceName) => !!call && report[name] === PLATFORM_SERVICES[name].version;
@@ -234,8 +297,10 @@ export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, w
     if (!isPlatformService(name)) return null;
     let s = made.get(name) as PlatformServices[K] | undefined;
     if (!s) {
-      if (fromApp(name)) s = FROM_CALLS[name]((method, ...args) => call!(name, method, args)) as PlatformServices[K];
-      else s = web[name] as PlatformServices[K] | undefined;
+      const told = listen ? (event: string, fn: (value: unknown) => void) => listen(name, event, fn) : null;
+      if (fromApp(name)) s = (FROM_CALLS[name]((method, ...args) => call!(name, method, args), told) ?? undefined) as PlatformServices[K] | undefined;
+      // The page's own, where the app gives none (or cannot give it here).
+      s ??= web[name] as PlatformServices[K] | undefined;
       if (!s) return null;
       made.set(name, s);
     }

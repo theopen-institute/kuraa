@@ -38,11 +38,34 @@ describe('what the device offers (0369)', () => {
 
   it('says what a feature needs that the device lacks, a service this page does not know among it', () => {
     const p = makePlatform({ speech: 1 }, async () => null);
-    expect(platformLacks(['platform.speech', 'platform.spelling', 'platform.menuBar'], p)).toEqual(['spelling', 'menuBar']);
+    expect(platformLacks(['platform.speech', 'platform.spelling', 'platform.teleport'], p)).toEqual(['spelling', 'teleport']);
     expect(platformLacks(undefined, p)).toEqual([]);
     expect(platformServiceOf('platform.speech')).toBe('speech');
     expect(platformServiceOf('platform.toString')).toBeNull();
     expect(platformServiceOf('speech')).toBeNull();
+  });
+});
+
+describe("the app's menu bar (0369, step 4)", () => {
+  it('is set by a call and told of by the app; none where the app cannot tell the page what was chosen', async () => {
+    const said: unknown[][] = [];
+    const listeners = new Map<string, (v: unknown) => void>();
+    const call = async (service: string, method: string, args: unknown[]) => void said.push([service, method, ...args]);
+    const listen = (service: string, event: string, fn: (v: unknown) => void) => {
+      listeners.set(`${service}:${event}`, fn);
+      return () => void listeners.delete(`${service}:${event}`);
+    };
+    expect(makePlatform({ menuBar: 1 }, call).get('menuBar')).toBeNull();
+    const bar = makePlatform({ menuBar: 1 }, call, {}, listen).get('menuBar')!;
+    await bar.set([{ id: 'file', label: 'File', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n', extra: 1 } as never, null] }]);
+    expect(said).toEqual([['menuBar', 'set', [{ id: 'file', label: 'File', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }, null] }]]]);
+    const chosen: string[] = [];
+    const stop = bar.onChoose((id) => chosen.push(id));
+    listeners.get('menuBar:choose')!('core:new-document');
+    listeners.get('menuBar:choose')!(7);
+    expect(chosen).toEqual(['core:new-document']);
+    stop();
+    expect(listeners.has('menuBar:choose')).toBe(false);
   });
 });
 

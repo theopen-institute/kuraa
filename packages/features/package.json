@@ -27,6 +27,7 @@
     "@kuraa/inspector": "workspace:*",
     "@kuraa/library": "workspace:*",
     "@kuraa/links": "workspace:*",
+    "@kuraa/menu-bar": "workspace:*",
     "@kuraa/onetext": "workspace:*",
     "@kuraa/outline": "workspace:*",
     "@kuraa/preview": "workspace:*",

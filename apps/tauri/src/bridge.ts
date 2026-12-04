@@ -4,16 +4,16 @@
 // script, bundled into build/bridge.js). The launcher page uses home and openFolder
 // (joining a shared host is the command line's, --join: 0249, 0311); the client reads config at start-up, uses leave from Settings, picks
 // folders with the system's dialog, asks what the app offers of the platform's services (0369: the system's spell
-// checker and voices), and is told
-// when the app's menu asks for Settings, a new document, Open Folder or the Help sheet, and when
-// an update is ready. Everything else goes through the hub's API, as in a browser
+// checker and voices, the menu bar, whose items Kuraa's commands are), and is told when the app's own menus ask for
+// Settings or Open Folder, and when an update is ready. Everything else goes through the hub's API, as in a browser
 // (decision 0047). The shell (src-tauri/src/bridge.rs) answers each call only from
 // the pages it is for.
 //
 // The connection reaches the page in its address (`#kuraa-config=…`, put there
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
-import type { FolderPurpose, HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
+import { accelerator } from './accelerator.js';
+import type { FolderPurpose, HeldUpdate, MenuBarMenu, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
 declare global {
   interface Window {
@@ -75,8 +75,15 @@ function readConfig(): ShellConfig | null {
 /** What the shell tells the page, by event: heard by whoever listens, or kept until someone does. */
 const handlers = new Map<string, (value: unknown) => void>();
 const waiting = new Map<string, unknown[]>();
+/** Whoever listens to the platform's services' events (0369, step 4), by `service:event`: told only while they listen. */
+const platformListeners = new Map<string, Set<(value: unknown) => void>>();
 window.__kuraaShell = {
   emit(event, value) {
+    if (event === 'platform') {
+      const { service, event: what, value: said } = (value ?? {}) as { service?: unknown; event?: unknown; value?: unknown };
+      for (const fn of platformListeners.get(`${String(service)}:${String(what)}`) ?? []) fn(said);
+      return;
+    }
     const h = handlers.get(event);
     if (h) h(value);
     else waiting.set(event, [...(waiting.get(event) ?? []), value]);
@@ -115,7 +122,16 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     voices: () => invoke('system_voices'),
     speak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
   },
+  // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
+  menuBar: {
+    set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
+  },
 };
+
+const withAccelerators = (m: MenuBarMenu) => ({
+  ...m,
+  items: m.items.map((i) => (i ? { id: i.id, label: i.label, ...(accelerator(i.keys) ? { accelerator: accelerator(i.keys) } : {}) } : null)),
+});
 const platformCall: PlatformBridge['call'] = (service, method, args) => {
   const f = Object.hasOwn(PLATFORM, service) && Object.hasOwn(PLATFORM[service]!, method) ? PLATFORM[service]![method]! : null;
   return f ? f(...args) : Promise.reject(new Error(`The app has no ${service}.${method}.`));
@@ -159,18 +175,23 @@ if (isAppPage || config) {
           updateAnyway: () => void invoke('update_anyway'),
         }
       : {}),
-    // The app's menu: Settings (⌥⌘,), New Document (⌘N, 0156), Open Folder (⌘O), and Help's Markdown and Shortcuts: the page does them.
+    // The app's own menus' Settings (its menu bar icon's, 0244) and Open Folder (⌘O): the page does them. Kuraa's own
+    // items in its menu bar are the System menu bar component's (0369, step 4).
     onPreferences: (show) => listen('preferences', () => show()),
     onOpenFolder: (show) => listen('open-folder', () => show()),
-    onHelp: (show) => listen('help', () => show()),
-    onNewDocument: (make) => listen('new-document', () => make()),
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }
 
 // What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
 // device's, in every page the window shows (a joined host's too: each service is one any page may ask).
-const platform: PlatformBridge = Object.freeze({ report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall });
+const platformOn: NonNullable<PlatformBridge['on']> = (service, event, fn) => {
+  const key = `${service}:${event}`;
+  const set = platformListeners.get(key) ?? new Set();
+  platformListeners.set(key, set.add(fn));
+  return () => void set.delete(fn);
+};
+const platform: PlatformBridge = Object.freeze({ report: Object.freeze({ ...(window.__kuraaPlatform ?? {}) }), call: platformCall, on: platformOn });
 Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
 
 // The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, and Quit Now.

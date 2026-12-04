@@ -41,8 +41,9 @@ export interface FeatureApp {
   pageAlone(): boolean;
   onPageAlone(fn: (on: boolean) => void): () => void;
   openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
-  /** What can be done now, by name (0192). */
+  /** What can be done now, by name (0192), and being told when it may have changed (0369, step 4). */
   commandList(): PaletteCommand[];
+  onCommandListChange(fn: () => void): () => void;
   /** The workspace's files, as the file tree has them (0157), and being told when they change. */
   files(): NavigationFile[];
   onFilesChange(fn: () => void): () => void;
@@ -317,6 +318,7 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     onPageAlone: (fn) => app.onPageAlone(fn),
     openFile: (path, at, o) => app.openFile(path, at, o),
     commandList: () => app.commandList(),
+    onCommandListChange: (fn) => app.onCommandListChange(fn),
     files: () => app.files(),
     onFilesChange: (fn) => app.onFilesChange(fn),
     onCredentialsChange: (fn) => {

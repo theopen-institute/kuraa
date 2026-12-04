@@ -390,20 +390,6 @@ impl Shell {
         self.emit(app, "preferences", Value::Null);
     }
 
-    /// The page's Markdown and shortcuts sheet (the client's, if it is shown).
-    pub fn show_help(&self, app: &AppHandle) {
-        if self.config().is_some() {
-            self.emit(app, "help", Value::Null);
-        }
-    }
-
-    /// File › New Document (⌘N, 0156): the page makes one, as its ＋ does. Nothing on the start screen.
-    pub fn new_document(&self, app: &AppHandle) {
-        if self.config().is_some() {
-            self.emit(app, "new-document", Value::Null);
-        }
-    }
-
     /// Tell the page something (bridge.ts's handlers), once it has loaded.
     pub fn emit(&self, app: &AppHandle, event: &str, value: Value) {
         let call = format!("window.__kuraaShell&&window.__kuraaShell.emit({},{})", json!(event), value);

@@ -37,7 +37,7 @@ export const APP_KEYS = {
   runLine: CODE_RUN_KEYS.line,
 } as const;
 
-/** A new document in the desktop app: its File menu's New Document, which the shell tells the page of (Shell.onNewDocument). */
+/** A new document in the desktop app: its File menu's New Document, as the System menu bar puts it there (0369, step 4). */
 export const DESKTOP_NEW_DOCUMENT = 'Mod-n';
 
 /**

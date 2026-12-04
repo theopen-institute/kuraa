@@ -8,7 +8,7 @@
 // better (its own folder dialog, its menus); those are optional here, and the
 // client falls back to its own where the shell has none.
 
-import type { Platform, PlatformCall, PlatformReport } from '@kuraa/feature-kit/platform';
+import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa/feature-kit/platform';
 
 /** A release's notes (0262): its version, its page (an https address) if it says, and the notes, Markdown. */
 export interface ReleaseNotes {
@@ -58,14 +58,14 @@ export interface Shell {
   reconnect?(): void;
   /** A folder the person picks with the shell's own dialog, or null; without it, the client's FolderPicker. */
   chooseFolder?(purpose: FolderPurpose): Promise<string | null>;
-  /** Be told when the shell's own menu asks for Preferences (the desktop app's ⌥⌘,). */
+  /** Be told when the shell's own menus ask for Settings (the desktop app's menu bar icon's Settings…, 0244). */
   onPreferences?(show: () => void): void;
-  /** Be told when the shell's own menu asks to open a folder (the desktop app's ⌘O). */
+  /**
+   * Be told when the shell's own menu asks to open a folder (the desktop app's ⌘O): the app's, as which workspace it
+   * shows is. Kuraa's own items in its menu bar (Settings, New Document, the shortcuts) are the System menu bar
+   * component's (0369, step 4), through the platform's `menuBar`.
+   */
   onOpenFolder?(show: () => void): void;
-  /** Be told when the shell's own menu asks for the Markdown and shortcuts sheet (the desktop app's Help menu). */
-  onHelp?(show: () => void): void;
-  /** Be told when the shell's own menu asks for a new document (the desktop app's File › New Document, ⌘N: 0156). */
-  onNewDocument?(make: () => void): void;
   /** Be told when the shell (the desktop app) has downloaded an update (decision 0051), again for a newer one downloaded since (0296). */
   onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
@@ -181,14 +181,10 @@ export interface ShellBridge {
   home(): Promise<void>;
   /** A folder picked with the app's own dialog, or null. */
   chooseFolder?(purpose: FolderPurpose): Promise<string | null>;
-  /** Called when the app's menu asks for Preferences. */
+  /** Called when the app's own menus ask for Settings (its menu bar icon's). */
   onPreferences?(show: () => void): void;
   /** Called when the app's menu asks to open a folder. */
   onOpenFolder?(show: () => void): void;
-  /** Called when the app's Help menu asks for the Markdown and shortcuts sheet. */
-  onHelp?(show: () => void): void;
-  /** Called when the app's File menu asks for a new document (⌘N). */
-  onNewDocument?(make: () => void): void;
   /** Called when the desktop app has downloaded an update (decision 0051), and again for a newer one downloaded since (0296). */
   onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
@@ -209,4 +205,6 @@ export interface ShellBridge {
 export interface PlatformBridge {
   report: PlatformReport;
   call: PlatformCall;
+  /** The app telling the page of a service's events (0369, step 4: a menu bar item chosen); absent where it tells none. */
+  on?: PlatformListen;
 }

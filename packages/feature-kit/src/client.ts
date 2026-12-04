@@ -18,7 +18,7 @@ import { FEATURE_API_MINOR, FEATURE_API_VERSION, type Anchor, type Contributed, 
 export * from './index.js';
 export * from './storage.js';
 /** What the device offers (0369): the platform contract, its own (`"platform": "1.0"`), reached by `ctx.platform`. */
-export type { FileBytes, OpenService, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
+export type { FileBytes, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, SaveService, Shared, ShareService, SpellingService, SpeechService } from './platform.js';
 /** What a file shown as it is names places in it by (0202), for `FeatureShownContext.places`. */
 export type { FilePlaces, FileSelection, PassageMark, Quotation } from '@kuraa/editor-kit';
 
@@ -553,6 +553,11 @@ export interface FeatureClientContext {
    * person is, for a list of them to choose from (Go to file's, after `>`).
    */
   commandList(): PaletteCommand[];
+  /**
+   * Be told when what `commandList()` gives may have changed (0369, step 4: a menu bar kept in step with it): a document
+   * opened, a pane beside, a component turned on. Returns how to stop. @since 4.5
+   */
+  onCommandListChange(fn: () => void): () => void;
   /** Open a file, at a range of its text (offsets in the file's text), if given; where `in` says (0192), else here. */
   openFile(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   /**

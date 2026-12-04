@@ -359,18 +359,24 @@ struct KuraaError: Error, CustomStringConvertible {
 }
 
 /**
- * The page, as a browser shows it. What it saves (an export, a compiled book, the files a render was made from) is a
- * download, which a web view drops unless asked: kept, then offered in the share sheet (Save to Files, AirDrop, Mail…),
- * as an iPhone has no Downloads folder of a browser's.
+ * The page, as a browser shows it, with what the app offers of the platform's services (0369: `window.kuraaPlatform`,
+ * Platform.swift). What it saves (an export, a compiled book, the files a render was made from) is a download, which a
+ * web view drops unless asked: kept, then offered in the share sheet (Save to Files, AirDrop, Mail…), as an iPhone has
+ * no Downloads folder of a browser's. A link elsewhere opens in its own app (Safari, Mail), as a computer's browser
+ * opens it in a tab of its own: the page is never left.
  */
 struct Page: UIViewRepresentable {
   let url: URL
 
-  func makeCoordinator() -> Downloads { Downloads() }
+  func makeCoordinator() -> PageDelegate { PageDelegate(page: url) }
 
   func makeUIView(context: Context) -> WKWebView {
-    let view = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    let configuration = WKWebViewConfiguration()
+    configuration.userContentController.addUserScript(PlatformServices.script)
+    configuration.userContentController.addScriptMessageHandler(PlatformServices(page: url), contentWorld: .page, name: PlatformServices.handler)
+    let view = WKWebView(frame: .zero, configuration: configuration)
     view.navigationDelegate = context.coordinator
+    view.uiDelegate = context.coordinator
     view.allowsBackForwardNavigationGestures = false
     // A long press on a link is the page's (0342: its menu, or a word selected in the text), not Safari's preview of
     // where the link goes, which opened over it, in competition.
@@ -415,14 +421,51 @@ extension WKWebView {
   }
 }
 
-/** The page's downloads: each kept in a folder of the app's own, then offered in the share sheet. */
-final class Downloads: NSObject, WKNavigationDelegate, WKDownloadDelegate {
+/**
+ * Where the page goes: its downloads, each kept in a folder of the app's own, then offered in the share sheet; and its
+ * links elsewhere, each opened in its own app, never in place of the page.
+ */
+final class PageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
   /** Where each download is kept until it is shared: a folder of its own, so two of one name never meet. */
   private var kept: [ObjectIdentifier: URL] = [:]
   private weak var view: WKWebView?
+  /** The page: its address's scheme, host and port are its own; any other is elsewhere. */
+  private let page: URL
+
+  init(page: URL) {
+    self.page = page
+  }
+
+  /** Whether an address is the page's own host's. */
+  private func own(_ url: URL) -> Bool {
+    url.scheme == page.scheme && url.host == page.host && url.port == page.port
+  }
+
+  /** What opens in another app: the web (Safari, or the app a link belongs to), mail, calls and messages. */
+  private static let elsewhere: Set<String> = ["http", "https", "mailto", "tel", "sms", "facetime"]
+
+  /** An address elsewhere, opened in its own app; whether it was one. */
+  private func openedElsewhere(_ url: URL?) -> Bool {
+    guard let url, let scheme = url.scheme?.lowercased(), Self.elsewhere.contains(scheme), !own(url) else { return false }
+    appLog.info("a link opened in its own app: \(scheme, privacy: .public)")
+    UIApplication.shared.open(url)
+    return true
+  }
 
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
-    decisionHandler(action.shouldPerformDownload ? .download : .allow, preferences)
+    if action.shouldPerformDownload { return decisionHandler(.download, preferences) }
+    // A link elsewhere in the page's own frame would take the page away, with no way back: opened in its app.
+    if action.targetFrame?.isMainFrame ?? true, openedElsewhere(action.request.url) { return decisionHandler(.cancel, preferences) }
+    decisionHandler(.allow, preferences)
+  }
+
+  /**
+   * A new window asked for (`window.open`, a link with `target="_blank"`): the page opens every link elsewhere so, and a
+   * web view has no windows: elsewhere, in its own app; the page's own, in the page.
+   */
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    if !openedElsewhere(action.request.url), let url = action.request.url, own(url) { webView.load(URLRequest(url: url)) }
+    return nil
   }
 
   func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {

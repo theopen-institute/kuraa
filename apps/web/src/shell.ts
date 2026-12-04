@@ -7,7 +7,7 @@
 //   web           a host or hub serves this page; a link may carry ?token=… (with
 //                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
-import { webShell, type FolderPurpose, type HeldUpdate, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
+import { webShell, type FolderPurpose, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa/client';
 import { browserStorage } from '@kuraa/feature-kit/storage';
 import { makePlatform, type Platform, type PlatformServices } from '@kuraa/feature-kit/platform';
 import { leaveGuard } from './leave.js';
@@ -31,8 +31,14 @@ const TAB_KEY = 'kuraa:connection';
  */
 const WEB: Partial<PlatformServices> = {};
 
-/** What this device offers: the app's services as it reports them, else the browser's. */
-const platformOf = (bridge?: ShellBridge): Platform => makePlatform(bridge?.platform?.report, bridge?.platform?.call, WEB);
+/**
+ * What this device offers: the app's services as it reports them (`window.kuraaPlatform`, the desktop app's and the
+ * iOS app's), else the browser's. Whichever way the page reaches its host: the platform is the device's.
+ */
+function platformOf(): Platform {
+  const app = (window as { kuraaPlatform?: PlatformBridge }).kuraaPlatform;
+  return makePlatform(app?.report, app?.call, WEB);
+}
 
 export function resolveShell(): ResolvedShell {
   const bridge = (window as { kuraa?: ShellBridge }).kuraa;
@@ -58,7 +64,7 @@ export function resolveShell(): ResolvedShell {
         ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
         ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),
         // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.
-        platform: platformOf(bridge),
+        platform: platformOf(),
       },
       overrides: config ? { hostUrl: config.hostUrl, token: config.token } : {},
       defaults: config ? { name: config.name, email: config.email } : {},

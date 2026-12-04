@@ -31,6 +31,8 @@ const props = defineProps<{
   type: DocumentType;
   status: EditorStatus | null;
   showSource: boolean;
+  /** The formatting bar over the text (0396): shown. */
+  formatBar?: boolean;
   /** What it opens under (the ⋯ button), its right edge with the button's. */
   anchor: HTMLElement;
   /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
@@ -44,6 +46,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   toggleSource: [];
+  toggleFormatBar: [];
   /** Settings, at the document's section. */
   settings: [];
   /** The document's permissions: who can read it, and who can change it (0066, 0067). */
@@ -103,6 +106,8 @@ interface Item {
 }
 
 const layout = computed(() => !!props.type.editor?.layout);
+/** A touch screen, whose formatting bar is at the foot while typing (0315), not one to show or hide. */
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /**
  * The items, in groups with a line between them (0192): how it is seen (Source); its panels, under Show (History's,
@@ -111,6 +116,8 @@ const layout = computed(() => !!props.type.editor?.layout);
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
   if (!layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
+  // The formatting bar over the text (0396), on a computer: a touch screen has its own at the foot while typing.
+  if (!layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });
   const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));
   const features: Item[][] = (props.featureMenu?.groups ?? []).map((g) => g.map((i) => ('note' in i
     ? { label: i.note, note: i.note, title: i.title, testid: i.testid, className: i.className, run: () => undefined }

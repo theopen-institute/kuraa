@@ -12,7 +12,7 @@ import { workspacePath } from '@kuraa/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
-import { saveEditorsOff } from './editor-choices.js';
+import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -549,6 +549,13 @@ const header = computed(() => {
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
+/** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
+const formatBar = ref(loadFormatBar());
+function setFormatBar(shown: boolean) {
+  formatBar.value = shown;
+  saveFormatBar(shown);
+  you.change({ formatBar: shown });
+}
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
@@ -572,7 +579,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, workspaceKeys: workspaceKeys.state.keys.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -585,6 +592,10 @@ const you = useYou({
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
+    if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
+      formatBar.value = s.formatBar;
+      saveFormatBar(s.formatBar);
+    }
   },
 });
 function setHiddenFeatures(ids: string[]) {
@@ -934,6 +945,8 @@ const { commandList } = useAppCommands({
   viewing: () => viewing.value,
   editor: () => editor.value,
   showSource,
+  formatBar,
+  setFormatBar,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
   openSettings: (section) => openSettings(section),
@@ -1036,6 +1049,7 @@ const paneApp: PaneGroupApp = {
   get docMenu() { return docMenu.value; },
   get conflictJump() { return conflictJump.value; },
   get textFocus() { return textFocus.value; },
+  get formatBar() { return formatBar.value; },
   get drafts() { return drafts.value; },
   get carriedEdits() { return carriedEdits.value; },
   get features() { return features.value; },
@@ -1275,9 +1289,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :type="type"
       :status="status"
       :show-source="showSource"
+      :format-bar="formatBar"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
       @toggle-source="showSource = !showSource"
+      @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
       @permissions="openPermissions(path!)"

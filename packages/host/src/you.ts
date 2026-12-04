@@ -18,6 +18,8 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
+  formatBar?: boolean;
   /**
    * The workspaces you gave a key to (0394): by the number ("1" to "9"), the workspace's own id where it syncs, else
    * its id on the list of the computer that gave it. Absent, or empty: none, as at first.
@@ -114,6 +116,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   editorsOff: strings,
   featuresHidden: strings,
   workspaceKeys,
+  formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 

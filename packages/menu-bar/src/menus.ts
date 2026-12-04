@@ -13,6 +13,7 @@ const PLACE: { readonly [id: string]: string } = {
   'core:sidebar': 'view',
   'core:beside': 'view',
   'core:source': 'view',
+  'core:format-bar': 'view',
   'core:back': 'go',
   'core:forward': 'go',
   'core:help': 'help',

@@ -30,8 +30,10 @@ So a release waited ten minutes on the tests of a commit that had passed them, a
    before.
 3. **Anything else is tried as before**: every other commit of a candidate in full, main's pushes and pull requests as
    0337 has them.
-4. **The flake that held 0.23.0 is fixed with it**: `components.test.ts`'s sessions wait for what they test (a session
-   opened, a run finished, an idle session stopped and said so) up to five seconds, not 20 or 150 milliseconds. A
+4. **The flakes that held 0.23.0 are fixed with it**: `components.test.ts`'s sessions wait for what they test (a session
+   opened, a run finished, an idle session stopped and said so) up to five seconds, not 20 or 150 milliseconds; and
+   `peers.test.ts`'s removed computer is looked for among Bo's remotes and their addresses in one read (`git remote
+   -v`), not listed and then asked one by one, when the remote it waits to see go could go in between. A
    release is where flakes show, a second run of the same tests on a busy runner; the owner: *"As a general rule, always
    do what you can during releases to improve flaky tests."*
 
@@ -44,4 +46,4 @@ So a release waited ten minutes on the tests of a commit that had passed them, a
 
 ## Tried
 
-- `actionlint` on the workflow. `components.test.ts` five times over on a Mac. Not tried: the workflow on GitHub. It runs at the next release after main is pushed.
+- `actionlint` on the workflow. `components.test.ts` five times over on a Mac; the peers test once. Not tried: the workflow on GitHub. It runs at the next release after main is pushed.

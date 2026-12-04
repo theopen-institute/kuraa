@@ -3,10 +3,10 @@
 // packages, and cannot see the data the code under analysis works on.
 //
 // Packages go into a staging library first, then each package version is moved
-// into the shared cache (once per host: keyed by name, version and a hash of its
-// DESCRIPTION) and the workspace's library gets a relative link to it. So a
-// version another workspace already has costs nothing, and workspaces can use
-// different versions. Kept: versions the workspace already links, and packages
+// into the workspace's cache (once: keyed by name, version and a hash of its
+// DESCRIPTION) and its library gets a relative link to it. Each workspace has a
+// cache of its own (0137): what one builds is never another's to load. A version
+// it had before costs nothing, and it may go back to it. Kept: versions the workspace already links, and packages
 // the environment itself provides, unless a newly installed package needs a
 // newer one. Its request comes in KURAA_INSTALL (JSON); progress goes to stdout,
 // the result as one prefixed JSON line.
@@ -168,7 +168,7 @@ local({
     }
     at <- file.path(lib, n)
     if (is_link(at)) file.remove(at) else if (dir.exists(at)) unlink(at, recursive = TRUE)
-    file.symlink(file.path("..", "..", "cache", key, n), at)
+    file.symlink(file.path("..", "cache", key, n), at)
   }
   unlink(staging, recursive = TRUE)
 

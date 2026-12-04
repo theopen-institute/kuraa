@@ -250,7 +250,7 @@ describe('R packages', () => {
 
     const data = mkdtempSync(join(tmpdir(), 'kuraa-data-'));
     const outside = join(data, 'elsewhere');
-    mkdirSync(join(data, 'libs', 'w'), { recursive: true });
+    mkdirSync(join(data, 'workspaces', 'w', 'lib'), { recursive: true });
     symlinkSync(ws, outside);
     const ctx = { ...context(standIn(() => undefined).environment), workspace: ws, dataDir: data, commit: async () => undefined } as PackageContext;
     const result = await rEngine.packages!.remove(ctx, ['../../elsewhere']);

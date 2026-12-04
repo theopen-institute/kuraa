@@ -650,6 +650,15 @@ const fileRoutes: Route[] = [
 
   // A delete undone (0397): what it took away put back where it was, from where the host held it, and committed; in
   // its folder's order where it stood. Refused where it is no longer held (410), or something is there again (409).
+  // Text added at a document's end (0391: a `kuraa://add` link, a capture from another app): a paragraph of its own,
+  // through its room where it is open; made where it is not there yet. Committed as the person's.
+  route('POST', '/api/files/append', async ({ host, req, res }) => {
+    const b = await readChecked(req, body({ path: given('path'), text: z.string().min(1).max(1_000_000), by: opaque }));
+    const path = host.relPath(b.path);
+    checkPortable(path);
+    const changed = await host.editFile(path, (text) => appended(text, b.text), { message: `Add to ${path}`, by: personOf(b.by) });
+    send(res, 200, { path, changed });
+  }),
   route('POST', '/api/files/restore', async ({ host, req, res }) => {
     const { undo } = await readChecked(req, body({ undo: z.string().regex(HELD_ID) }));
     const held = await host.deleted.held(undo);
@@ -668,6 +677,13 @@ const fileRoutes: Route[] = [
     send(res, 200, { path: held.path, paths: held.paths, commit });
   }),
 ];
+
+/** Text at the end of a document's, a paragraph of its own (a blank line before it, one newline after). */
+export function appended(text: string | null, added: string): string {
+  const body = added.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!text?.trim()) return `${body}\n`;
+  return `${text.replace(/\n*$/, '')}\n\n${body}\n`;
+}
 
 /** Remove the empty folders under a folder, and it if that leaves it empty. */
 async function removeEmptyFolders(abs: string): Promise<void> {

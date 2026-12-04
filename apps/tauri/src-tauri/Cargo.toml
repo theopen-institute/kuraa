@@ -23,7 +23,10 @@ base64 = "0.22"
 url = "2"
 getrandom = "0.3"
 tokio = { version = "1", features = ["sync", "time"] }
-tauri-plugin-single-instance = "2"
+# deep-link: a link to Kuraa that starts it again reaches the one running (src/links.rs, 0391).
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+# Links to Kuraa from other apps (src/links.rs, decision 0391): the `kuraa:` scheme registered with the system.
+tauri-plugin-deep-link = "2"
 # Open at login, from the menu bar (src/tray.rs, decision 0244): a LaunchAgent on a Mac, the registry's Run on Windows, XDG autostart on Linux.
 tauri-plugin-autostart = "2"
 # Code-only updates (src/code.rs, decision 0145): the same as Tauri's updater uses, so nothing more is built.

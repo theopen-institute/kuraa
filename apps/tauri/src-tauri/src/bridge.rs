@@ -44,6 +44,8 @@ pub fn platform_report() -> Value {
     if crate::menu::popup_offered() {
         report.insert("popupMenus".into(), json!(1));
     }
+    // Links to Kuraa from other apps (0391, step 2).
+    report.insert("links".into(), json!(1));
     // The system's notifications (0391), from the app as it is bundled.
     if crate::notifications::offered() {
         report.insert("notify".into(), json!(1));
@@ -214,6 +216,13 @@ pub async fn notify_show(app: AppHandle, webview: Webview, notification: Value) 
 pub async fn notify_allow(app: AppHandle, webview: Webview) -> Result<bool, String> {
     only(&app, &webview, OWN)?;
     Ok(crate::notifications::allow().await)
+}
+
+/// The links to Kuraa other apps opened since last asked (0391, step 2), taken: from this app's own pages alone.
+#[tauri::command]
+pub fn links_take(app: AppHandle, webview: Webview) -> Result<Vec<String>, String> {
+    only(&app, &webview, OWN)?;
+    Ok(crate::links::take())
 }
 
 /// Take a word as spelled right from now on, in the system's dictionary.

@@ -197,6 +197,8 @@ const project = [
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
   '        # Woken now and then in the background to sync (0327): the task KuraaApp.swift asks for, by its name.',
   '        UIBackgroundModes: [fetch]',
+  '        # Links to Kuraa from other apps (0391, step 2): kuraa://open, new, add, command.',
+  '        CFBundleURLTypes: [{ CFBundleURLName: org.kuraa.links, CFBundleURLSchemes: [kuraa] }]',
   '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.ios.sync]',
   // Its encryption, as declared (0291): with Apple's code, App Store Connect asks of no build; without, of each.
   ...(compliance ? ['        ITSAppUsesNonExemptEncryption: true', `        ITSEncryptionExportComplianceCode: ${JSON.stringify(compliance)}`] : []),

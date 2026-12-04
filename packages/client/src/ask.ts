@@ -13,6 +13,8 @@ interface AskOptions {
   value?: string;
   ok?: string;
   danger?: boolean;
+  /** A box to tick under a yes/no question ("Don't ask again"): its label. Answered yes, `'checked'` where ticked. */
+  check?: string;
 }
 
 function open(message: string, opts: AskOptions): Promise<string | null> {
@@ -41,6 +43,15 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
       input.spellcheck = false;
       label.append(input);
     }
+    let check: HTMLInputElement | null = null;
+    const checkRow = document.createElement('label');
+    if (opts.check !== undefined && input === null) {
+      checkRow.className = 'pref-check';
+      check = document.createElement('input');
+      check.type = 'checkbox';
+      check.dataset.testid = 'ask-check';
+      checkRow.append(check, ` ${opts.check}`);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'modal-actions';
@@ -52,7 +63,7 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     ok.className = opts.danger ? 'primary danger' : 'primary';
     ok.textContent = opts.ok ?? S.common.ok;
     actions.append(cancel, ok);
-    form.append(label, actions);
+    form.append(label, ...(check ? [checkRow] : []), actions);
     dialog.append(form);
 
     let release = () => {};
@@ -63,7 +74,7 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      close(input ? input.value : '');
+      close(input ? input.value : check?.checked ? 'checked' : '');
     });
     cancel.addEventListener('click', () => close(null));
     dialog.addEventListener('mousedown', (e) => {
@@ -85,6 +96,12 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
 /** Ask for a line of text. Resolves to null if cancelled. */
 export function askText(message: string, value = '', ok?: string): Promise<string | null> {
   return open(message, { value, ok });
+}
+
+/** Ask a yes/no question with a box to tick beneath ("Don't ask again"): whether yes, and whether ticked. */
+export async function askConfirmChecked(message: string, ok: string, check: string): Promise<{ yes: boolean; checked: boolean }> {
+  const said = await open(message, { ok, check });
+  return { yes: said !== null, checked: said === 'checked' };
 }
 
 /** Ask a yes/no question. */

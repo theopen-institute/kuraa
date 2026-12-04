@@ -148,6 +148,10 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     show: (notification) => invoke<boolean>('notify_show', { notification }),
     allow: () => invoke<boolean>('notify_allow'),
   },
+  // Links to Kuraa from other apps (0391, step 2), for the app's own pages alone: taken as the page is told some wait.
+  links: {
+    take: () => invoke<string[]>('links_take'),
+  },
   // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
@@ -213,7 +217,7 @@ if (isAppPage || config) {
 // this computer, and the system's notifications, which speak for its workspaces: only its own pages (the shell's
 // `choose_folder` and `notify_show` answer no other).
 const ownPage = isAppPage || config?.managesHost === true;
-const OWN_ONLY = new Set(['pick', 'notify']);
+const OWN_ONLY = new Set(['pick', 'notify', 'links']);
 const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || !OWN_ONLY.has(service)));
 const platformOn: NonNullable<PlatformBridge['on']> = (service, event, fn) => {
   const key = `${service}:${event}`;

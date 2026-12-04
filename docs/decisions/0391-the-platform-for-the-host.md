@@ -194,3 +194,31 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
 
 Untried on the devices: Notification Centre, the iPhone's notifications and their clicks have been type-checked and
 built, not shown.
+
+### Step 2: Shortcuts
+
+- **The `kuraa:` link scheme**, on both apps (the platform's `links`, platform contract 1.9, the page's side, the app's
+  own pages only):
+  - `kuraa://open?workspace=…&path=…`: a workspace (by its id, else its name in any case; none named, the one open),
+    and a document in it.
+  - `kuraa://new?workspace=…&folder=…&title=…&text=…`: a new Markdown document named by its title (a number added where
+    the name is taken), with the text, opened.
+  - `kuraa://add?workspace=…&path=…&text=…`: text added at a document's end, a paragraph of its own, committed as the
+    person's (`POST /api/files/append`, through its room where it is open); the document made where it is not there.
+  - `kuraa://command?workspace=…&path=…&id=…`: a component's command, by `feature:id`, its id or its label, the
+    document opened first.
+  - *Where*: the desktop app registers it through Tauri's deep-link plugin (on a Mac in the bundle's Info.plist; on
+    Windows and Linux by the installer, so a portable AppImage has none), a link that starts the app again reaching the
+    one running through the single-instance plugin; the iPhone in its Info.plist (`onOpenURL`). Each app keeps a link
+    until its page takes it, and tells the page there are some: one that started the app waits for the page. A browser
+    has none (a page may register only `web+` schemes).
+  - *Asked first*: any web page may open a link, so what changes something (`new`, `add`, `command`) is asked about,
+    naming what and where, until the person ticks *Don't ask again on this device*, which Settings › This computer
+    shows and undoes (kept in this browser, the person's own). Opening is never asked about.
+- **App Intents on the iPhone** (`Intents.swift`): *Open in Kuraa*, *New Kuraa Document*, *Add to Kuraa Document*, *Run a
+  Kuraa Command*, each making its `kuraa:` link and giving it to the app as another app's would be (one way in, one set
+  of rules), each opening the app; three offered to Siri and Spotlight without a shortcut made first. On a Mac, the
+  link scheme stands in for them (Shortcuts opens URLs); App Intents there would need Swift in the Tauri app, not tried.
+
+Untried on the devices: the scheme's registration, a link that starts the app, and the intents in Shortcuts have been
+type-checked and built, not used.

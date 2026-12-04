@@ -135,6 +135,8 @@ export class HostApi {
   /** Who made a commit, and when (ISO). */
   commitInfo(hash: string) { return this.json<{ author: string; date: string }>(`/api/commits/${encodeURIComponent(hash)}`); }
   createFolder(path: string) { return this.json('/api/folders', { method: 'POST', body: JSON.stringify({ path }) }); }
+  /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
+  appendToFile(path: string, text: string, by: { name: string; email: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/files/append', { method: 'POST', body: JSON.stringify({ path, text, by }) }); }
   createFile(path: string, content = '') { return this.json('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
   renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }

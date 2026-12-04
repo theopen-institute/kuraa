@@ -34,6 +34,7 @@ mod notifications;
 mod shell;
 mod speech;
 mod spelling;
+mod spotlight;
 mod strings;
 mod testing;
 mod tray;
@@ -381,6 +382,8 @@ fn main() {
             notifications::listen(app.handle());
             // Links to Kuraa from other apps (0391), one that started it too.
             links::listen(app.handle());
+            // A document chosen in Spotlight (0391, step 3): its link followed.
+            spotlight::listen(app.handle());
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }

@@ -5,15 +5,8 @@
 import AppIntents
 import Foundation
 
-/** A `kuraa:` link of an action and its words, each given only where it says something. */
-private func link(_ action: String, _ items: [(String, String?)]) -> URL? {
-  var c = URLComponents()
-  c.scheme = "kuraa"
-  c.host = action
-  let given = items.compactMap { k, v in v.flatMap { $0.isEmpty ? nil : URLQueryItem(name: k, value: $0) } }
-  if !given.isEmpty { c.queryItems = given }
-  return c.url
-}
+/** A `kuraa:` link of an action and its words (Platform.swift's `kuraaLink`). */
+private func link(_ action: String, _ items: [(String, String?)]) -> URL? { kuraaLink(action, items) }
 
 /** The link given to the app, as the system gives another app's. */
 @MainActor

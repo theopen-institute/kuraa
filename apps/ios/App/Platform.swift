@@ -9,6 +9,7 @@
 //
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
+import CoreSpotlight
 import Network
 import UIKit
 import UserNotifications
@@ -34,6 +35,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "notify": 1,
     // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
     "links": 1,
+    // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
+    "searchIndex": 1,
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
 
@@ -53,6 +56,14 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       DispatchQueue.main.async { SystemNotifications.shared.allow { reply($0, nil) } }
     case ("device", "facts"):
       DispatchQueue.main.async { reply(DeviceWatch.shared.facts, nil) }
+    case ("searchIndex", "put"):
+      SystemSearch.put(args.first as? [[String: Any]] ?? []) { reply(nil, $0) }
+    case ("searchIndex", "remove"):
+      SystemSearch.remove(args.first as? String ?? "", args.dropFirst().first as? [String] ?? []) { reply(nil, $0) }
+    case ("searchIndex", "forget"):
+      SystemSearch.forget(args.first as? String ?? "") { reply(nil, $0) }
+    case ("searchIndex", "clear"):
+      SystemSearch.clear { reply(nil, $0) }
     default:
       DispatchQueue.main.async { reply(nil, "The app gives its host no \(service).\(method).") }
     }
@@ -265,6 +276,65 @@ final class DeviceWatch {
     guard now != told else { return }
     told = now
     for fn in listeners.values { fn(now) }
+  }
+}
+
+/** What a link's words may have as they are: the rest is percent-encoded, `+` too, which a page reads as a space. */
+private let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+/** A `kuraa:` link of an action and its words (0391), each given only where it says something. */
+func kuraaLink(_ action: String, _ items: [(String, String?)]) -> URL? {
+  var c = URLComponents()
+  c.scheme = "kuraa"
+  c.host = action
+  let given = items.compactMap { k, v in
+    v.flatMap { $0.isEmpty ? nil : $0.addingPercentEncoding(withAllowedCharacters: unreserved).map { URLQueryItem(name: k, value: $0) } }
+  }
+  if !given.isEmpty { c.percentEncodedQueryItems = given }
+  return c.url
+}
+
+/**
+ * The system's search (0391, step 3: `searchIndex`): CoreSpotlight's index of the app's own, each document given by
+ * the host (its title, a line, its words), known by its `kuraa://open` link and kept with its workspace (its domain),
+ * so that a workspace's are taken out together. A result chosen opens the app with that link (`opened`), followed as
+ * another app's would be. Each call answered once the index has it: nil, or why not.
+ */
+enum SystemSearch {
+  /** What a document is known by: the link that opens it. */
+  static func id(_ workspace: String, _ path: String) -> String? {
+    kuraaLink("open", [("workspace", workspace), ("path", path)])?.absoluteString
+  }
+
+  static func put(_ items: [[String: Any]], done: @escaping (String?) -> Void) {
+    let searchable: [CSSearchableItem] = items.compactMap { i in
+      guard let ws = i["workspace"] as? String, let path = i["path"] as? String, let title = i["title"] as? String, let id = id(ws, path) else { return nil }
+      let a = CSSearchableItemAttributeSet(contentType: .text)
+      a.title = title
+      a.displayName = title
+      a.contentDescription = i["description"] as? String
+      a.textContent = i["text"] as? String
+      return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: ws, attributeSet: a)
+    }
+    CSSearchableIndex.default().indexSearchableItems(searchable) { done($0?.localizedDescription) }
+  }
+
+  static func remove(_ workspace: String, _ paths: [String], done: @escaping (String?) -> Void) {
+    CSSearchableIndex.default().deleteSearchableItems(withIdentifiers: paths.compactMap { id(workspace, $0) }) { done($0?.localizedDescription) }
+  }
+
+  static func forget(_ workspace: String, done: @escaping (String?) -> Void) {
+    CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [workspace]) { done($0?.localizedDescription) }
+  }
+
+  static func clear(done: @escaping (String?) -> Void) {
+    CSSearchableIndex.default().deleteAllSearchableItems { done($0?.localizedDescription) }
+  }
+
+  /** A result chosen in the system's search: its link followed. */
+  static func opened(_ activity: NSUserActivity) {
+    guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let url = URL(string: id) else { return }
+    Links.shared.arrived(url)
   }
 }
 

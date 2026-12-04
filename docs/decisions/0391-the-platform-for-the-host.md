@@ -222,3 +222,28 @@ built, not shown.
 
 Untried on the devices: the scheme's registration, a link that starts the app, and the intents in Shortcuts have been
 type-checked and built, not used.
+
+### Step 3: the system's search
+
+- **The platform's `searchIndex`** (platform contract 1.10, the host's side only): `put(items)`, each a document by its
+  workspace and path, with a title, a line under it and its words; `remove(workspace, paths)`; `forget(workspace)`;
+  `clear()`. A page is never given it: of the app's report, the page takes only its own side's services (`reportFor`).
+- **Fed by the hub** (`systemSearch.ts`), where the app offers it and never on a server: a minute after starting, then
+  every five minutes, hourly while saving battery. Each workspace open is read from its index (0196): a document is read
+  again only where the index's stamp for it changed, and given again only where what is given changed (a hash of it).
+  What is given: its title (else its file's name), *workspace · how it starts* under it, and its first 100,000
+  characters of words, as its type reads them. A document gone is taken out; a workspace renamed has every document
+  given again (its line names it); one off the list is taken out whole, at once when it is removed, else at the next
+  round. What was given is kept beside the list of workspaces (`.kuraa-system-search.json`); where that is missing or
+  of another form, all of Kuraa's in the system's index is cleared and given again, so nothing given is left unknown.
+- **The apps**: CoreSpotlight on the iPhone and on a Mac (from the app as it is bundled), each document known by its
+  `kuraa://open?workspace=…&path=…` link and kept with its workspace (its domain). A result chosen opens Kuraa with that
+  link, followed as another app's would be (step 2): on the iPhone by `onContinueUserActivity`; on a Mac, where tao's
+  app delegate passes over every activity but the web's, by its two methods for one replaced as the app starts, any
+  other activity passed on to tao's own. Windows and Linux: none (Windows' search finds the files themselves).
+- **Whether to be found**: the system's own setting (Siri & Search › Kuraa on the iPhone, Spotlight's on a Mac), not a
+  setting of Kuraa's.
+- A link's words are percent-encoded whole, `+` too, which a page reads as a space: the iPhone's intents made links
+  with `URLComponents`' query items, which leave it, and now share the search's encoding (`kuraaLink`).
+
+Untried on the devices: the index and a result opening Kuraa have been type-checked and built, not used.

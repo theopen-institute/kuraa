@@ -5,7 +5,7 @@
 // answers (`{ answer, ok }` or `{ answer, error }`). Only the services the contract gives the host's side; none where
 // there is no app (a server), where the catalog is empty and what uses it goes without.
 import type { Json } from '@kuraa/feature-kit';
-import { makePlatform, NO_PLATFORM, PLATFORM_SERVICES, type Platform, type PlatformReport, type PlatformServiceName } from '@kuraa/feature-kit/platform';
+import { makePlatform, NO_PLATFORM, reportFor, type Platform, type PlatformReport } from '@kuraa/feature-kit/platform';
 
 /** A call to the app, as the channel carries it. */
 export interface AppCall {
@@ -38,12 +38,8 @@ export function hostReport(said: unknown): PlatformReport {
     }
   }
   if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
-  const out: { [service: string]: number } = {};
-  for (const [name, version] of Object.entries(o)) {
-    const info = Object.hasOwn(PLATFORM_SERVICES, name) ? PLATFORM_SERVICES[name as PlatformServiceName] : null;
-    if (info?.sides.includes('host') && Number.isInteger(version)) out[name] = version as number;
-  }
-  return out;
+  const versions = Object.fromEntries(Object.entries(o).filter(([, v]) => Number.isInteger(v))) as PlatformReport;
+  return reportFor('host', versions);
 }
 
 /** The platform the app offers its host, each call sent by `send`, its answer given back by `answered`. */

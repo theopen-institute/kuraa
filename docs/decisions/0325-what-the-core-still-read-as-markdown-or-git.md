@@ -1,4 +1,4 @@
-# 0324 · What the core still read as Markdown, or as git's words
+# 0325 · What the core still read as Markdown, or as git's words
 
 > Follows [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) step 4, which built most of the second
 > review of the core's section 3 (3 December 2026, kept outside the repository: *format knowledge in code that should

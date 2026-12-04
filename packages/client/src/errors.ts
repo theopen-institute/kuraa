@@ -1,6 +1,6 @@
 // Errors as people read them. What the host or git says is often technical
 // ("fatal: unable to access …: Could not resolve host", "EACCES"): the common
-// ones, by the kind the host says they are (0324), are said in plain words with
+// ones, by the kind the host says they are (0325), are said in plain words with
 // what to do next, and the original is kept for the Details disclosure
 // (ErrorBanner.vue). A message that already reads as a sentence (the host's own,
 // mostly) is shown as it is.
@@ -23,7 +23,7 @@ function partsOf(error: unknown): { message: string; status: number | null; kind
   return { message: String(error ?? ''), status: null, kind: null };
 }
 
-/** What the host says an error is (its `kind`: 0324, told where git runs, not read here from git's text), in plain words. */
+/** What the host says an error is (its `kind`: 0325, told where git runs, not read here from git's text), in plain words. */
 const BY_KIND: Record<string, string> = {
   'git-busy': S.errors.gitBusy,
   'git-operation': S.errors.gitOperation,

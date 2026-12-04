@@ -10,7 +10,7 @@ import { backspaceGoesBack, keyLabel, keyMatches } from '../src/keys.js';
 import { helpMatches, helpSheet } from '../src/help.js';
 
 describe('errors in plain words', () => {
-  it('says the common ones plainly by the kind the host says they are (0324), and keeps what was said for Details', () => {
+  it('says the common ones plainly by the kind the host says they are (0325), and keeps what was said for Details', () => {
     const said = "git push failed (128): fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com";
     const git = explain(new ApiError(500, said, { error: said, kind: 'remote-unreachable' }));
     expect(git.text).toBe(S.errors.remoteUnreachable);

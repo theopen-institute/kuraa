@@ -1,4 +1,4 @@
-// What kind of error an answer carries (0324): told by the host from Node's codes and from git's and libgit2's words,
+// What kind of error an answer carries (0325): told by the host from Node's codes and from git's and libgit2's words,
 // so that the page says it plainly without reading them.
 import { describe, expect, it } from 'vitest';
 import { errorBody, errorKind } from '../src/error-kinds.js';

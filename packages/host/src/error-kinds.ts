@@ -1,4 +1,4 @@
-// What kind of error an answer carries (0324: the page read git's and libgit2's text): told by the
+// What kind of error an answer carries (0325: the page read git's and libgit2's text): told by the
 // host, which runs git and knows Node's error codes, as a word the page says in plain words (its errors.ts), the
 // message itself kept for its Details. An error of no kind known is said as it is, or as something gone wrong.
 

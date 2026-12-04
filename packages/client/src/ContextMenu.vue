@@ -28,15 +28,16 @@ export interface ContextItem {
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
 export interface ContextIcon {
-  icon: 'sync';
+  /** A warning (0377: what keeps a workspace from syncing). */
+  icon: 'warning';
   label: string;
   run: () => void;
   testid?: string;
   /** Going on now: the icon turns. */
   busy?: boolean;
-  /** A count beside it (saves waiting, say); none at 0. */
+  /** A count beside it; none at 0. */
   count?: number;
-  /** Something is wrong (the last sync failed): drawn in the warning colour. */
+  /** Something is wrong: drawn in the warning colour. */
   warn?: boolean;
 }
 
@@ -177,7 +178,7 @@ function swallowTap(down: PointerEvent) {
             :data-testid="icon.testid"
             @select="choose($event, icon)"
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><path d="M11.8 1.8v3h-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2 14.5 13.5h-13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="8" cy="11.6" r="0.9" fill="currentColor" /></svg>
             <span v-if="icon.count" class="context-count">{{ icon.count }}</span>
           </DropdownMenuItem>
         </div>

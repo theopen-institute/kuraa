@@ -17,7 +17,7 @@ import { useAction } from './actions.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
-import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, others, releaseOf, serverHolds, type Info, type Member, type Who } from './peopleView.js';
+import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, NO_CONTACT_MS, others, releaseOf, serverHolds, type Info, type Member, type Who } from './peopleView.js';
 
 const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ invite: []; open: [who: Who] }>();
@@ -68,8 +68,6 @@ const behindLong = (i: Info, m: Member) => {
   const h = serverHolds(memberDevices(i, m));
   return h?.state === 'behind' && h.long;
 };
-/** How long no other device may be connected before the section says this device may have been removed. */
-const NO_CONTACT_MS = 30 * 60_000;
 /** Since when no device has connected, as words, once that is long enough to mention (and the network is not the reason). */
 const noContact = (i: Info) =>
   !i.removed && i.noContactSince && Date.now() - i.noContactSince >= NO_CONTACT_MS && i.network?.kind !== 'unreachable'

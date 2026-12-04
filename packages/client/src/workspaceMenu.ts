@@ -1,10 +1,9 @@
 // The menu of the host's workspaces (0087): the core's, opened by a layout (from
 // the workspace's name) or by the core's own menu at the upper left. The
-// workspaces to switch between, each with its icons at the right: sync, for any
-// of them, open or not (0101), where there is something to say of how it syncs
-// (0279): saves its online copy lacks (how many), a last sync that failed, or a
-// sync going on now; how it stands when pointed at. In step, it has none: it
-// syncs on its own. Workspace settings are not here but at the foot of ＋'s menu (0156).
+// workspaces to switch between. Each syncs by itself, open or not, so there is
+// no Sync to press (0377, in place of 0101's and 0279's icon); a workspace with
+// something keeping it from syncing as it should has a warning at the right of
+// its row, saying what when pointed at. Workspace settings are not here but at the foot of ＋'s menu (0156).
 // Apart below them, where the host allows it, Add a workspace… (a new one, one
 // joined from an invite link, or a folder opened); with none open, Settings….
 // A layout's own items (`more`, 0190) are added below these, apart, where it is
@@ -22,20 +21,8 @@ export interface WorkspaceMenuState {
   name: string;
   /** The host lets people add workspaces. */
   canAdd: boolean;
-  /**
-   * How each workspace syncs, by id, where it syncs with something (devices, an
-   * online copy) and that is known: the saves its online copy lacks, whether a
-   * sync is going on now or the last one failed, and how it stands in words.
-   */
-  syncs: Record<string, WorkspaceSync>;
-}
-
-export interface WorkspaceSync {
-  pending: number;
-  busy: boolean;
-  failed: boolean;
-  /** How it syncs, a line each (its devices, its online copy). */
-  lines: string[];
+  /** What keeps each workspace from syncing as it should (0377), by id, a line each, where something does. */
+  trouble: Record<string, string[]>;
 }
 
 export interface WorkspaceMenuActions {
@@ -43,31 +30,28 @@ export interface WorkspaceMenuActions {
   add(): void;
   /** Settings, with none open (at You). */
   settings(): void;
-  /** Sync a workspace now, the open one or another. */
-  sync(id: string): void;
+  /** A workspace's warning, pressed: for the open one, its trouble seen to (as its light's); another is opened. */
+  trouble(id: string): void;
 }
 
 export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActions): ContextItem[] {
   const label = (w: HubWorkspace) => (w.id === s.current ? s.name : w.name);
-  // Sync, on the row of a workspace whose sync has something to say (0279): how it stands when pointed at.
-  const syncIcon = (w: HubWorkspace): ContextIcon[] => {
-    const sync = s.syncs[w.id];
-    if (!sync || !(sync.busy || sync.pending || sync.failed)) return [];
-    const action = sync.busy ? S.workspaceSwitcher.syncing : sync.pending ? S.workspaceSwitcher.syncPending(sync.pending) : S.workspaceSwitcher.syncNow;
+  // A warning, on the row of a workspace kept from syncing as it should (0377): what keeps it, when pointed at.
+  const warning = (w: HubWorkspace): ContextIcon[] => {
+    const lines = s.trouble[w.id];
+    if (!lines?.length) return [];
     return [{
-      icon: 'sync',
-      label: [action, ...sync.lines].join('\n'),
-      run: () => act.sync(w.id),
-      testid: w.id === s.current ? 'workspace-sync' : `workspace-sync:${w.id}`,
-      busy: sync.busy,
-      count: sync.pending,
-      warn: sync.failed,
+      icon: 'warning',
+      label: [...lines, w.id === s.current ? S.syncTrouble.more : S.syncTrouble.open].join('\n'),
+      run: () => act.trouble(w.id),
+      testid: w.id === s.current ? 'workspace-trouble' : `workspace-trouble:${w.id}`,
+      warn: true,
     }];
   };
   return [
     // The names, and only what stops one opening (it is otherwise found only by choosing it).
     ...s.workspaces.map((w) => {
-      const icons = w.error ? [] : syncIcon(w);
+      const icons = w.error ? [] : warning(w);
       return {
         label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
         checked: w.id === s.current,

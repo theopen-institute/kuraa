@@ -307,6 +307,7 @@ const navApp: NavigationApp = {
   },
   // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
   settings: () => openSettings('you'),
+  syncTrouble: () => showTrouble(),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
@@ -632,7 +633,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
 // (workspaceSync.ts).
-const { link, hubItems, openWorkspaceMenu } = useWorkspaceSync({
+const { link, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
   api,
   hub,
@@ -645,7 +646,7 @@ const { link, hubItems, openWorkspaceMenu } = useWorkspaceSync({
   refreshTree: () => refreshTree(),
   switchWorkspace: (id) => switchWorkspace(id),
   addWorkspace: () => (addingWorkspace.value = true),
-  openSettings: (section) => openSettings(section),
+  openSettings: (place) => openSettingsAt(place),
 });
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,

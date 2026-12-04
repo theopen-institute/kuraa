@@ -1,0 +1,65 @@
+// What keeps a workspace from syncing as it should (0377): said only where something is wrong, and wrong for longer
+// than a moment; other devices that are all off are not, unless a server, always on, is among them.
+import { describe, expect, it } from 'vitest';
+import type { PeersInfo, SyncTargetInfo } from '../src/api.js';
+import { syncTrouble } from '../src/syncTrouble.js';
+
+type Info = Extract<PeersInfo, { enabled: true }>;
+type Device = Info['devices'][number];
+
+const NOW = Date.parse('2026-12-04T12:00:00Z');
+const MIN = 60_000;
+
+const device = (d: Partial<Device> & { name: string }): Device => ({ key: d.name, person: null, online: true, through: [], related: false, otherVersion: false, ...d });
+const peers = (devices: Device[], more: Partial<Info> = {}): Info => ({
+  enabled: true,
+  canInvite: true,
+  device: { name: 'laptop', key: 'me', person: 'Ada' },
+  network: { kind: 'open', tcp: null, lan: true },
+  workspace: { id: 'w', forkedFrom: null },
+  devices,
+  noContactSince: devices.some((d) => d.online) ? null : NOW - 60 * MIN,
+  ...more,
+});
+const target = (t: Partial<SyncTargetInfo> = {}): SyncTargetInfo => ({ name: 'online-ada-notes', url: 'https://github.com/ada/notes', lastSync: null, error: null, busy: false, pending: 0, ...t });
+
+describe('what keeps a workspace from syncing', () => {
+  it('is nothing for one in step, or with no one else', () => {
+    expect(syncTrouble(peers([device({ name: 'phone' })]), [target()], NOW)).toEqual([]);
+    expect(syncTrouble({ enabled: false, canInvite: true }, [], NOW)).toEqual([]);
+    expect(syncTrouble(null, [], NOW)).toEqual([]);
+    // Saves on their way to the backup are not trouble.
+    expect(syncTrouble(null, [target({ pending: 3, busy: true })], NOW)).toEqual([]);
+  });
+
+  it('says why a backup’s last sync failed, in its first line', () => {
+    const [line] = syncTrouble(null, [target({ error: 'fatal: could not read from remote repository\nPlease make sure you have access' })], NOW);
+    expect(line).toBe('Personal backup: the last sync did not go through (fatal: could not read from remote repository). It is tried again by itself.');
+  });
+
+  it('says a device on a Kuraa it does not sync with, once', () => {
+    const ds = [device({ name: 'phone', person: 'Ada', kuraa: 'older' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'desk', kuraa: 'newer' })];
+    expect(syncTrouble(peers(ds), [], NOW)).toEqual([
+      expect.stringMatching(/^Ada.*phone.* runs an older Kuraa/),
+      'desk runs a newer Kuraa: the two do not sync until this one is updated.',
+    ]);
+  });
+
+  it('says a server long behind, not one a moment behind, and one out of space', () => {
+    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 2 * MIN })]), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]), [], NOW)).toEqual([expect.stringMatching(/^The server srv has not taken in your work since /)]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]), [], NOW)).toEqual(['The server srv has stopped taking in work: its disk is nearly full.']);
+  });
+
+  it('says nothing of devices that are all off, unless a server is among them, or this computer is offline', () => {
+    expect(syncTrouble(peers([device({ name: 'desk', online: false })]), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })]), [], NOW)).toEqual([expect.stringMatching(/^No server or other device has connected since /)]);
+    // Not for a moment: a server restarting.
+    expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })], { noContactSince: NOW - 5 * MIN }), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'desk', online: false })], { network: { kind: 'unreachable', tcp: null, lan: false } }), [], NOW)).toEqual(['This computer is offline: your work syncs once it is back online.']);
+  });
+
+  it('says a device removed, and nothing of its devices then', () => {
+    expect(syncTrouble(peers([device({ name: 'desk', kuraa: 'newer' })], { removed: true }), [], NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
+  });
+});

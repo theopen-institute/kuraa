@@ -84,5 +84,5 @@ export const mermaidRenderer = defineBlockRenderer({
   },
 });
 
-// Its manifest's client module (0332): the block renderer.
+// Its manifest's client module (0333): the block renderer.
 export default mermaidRenderer;

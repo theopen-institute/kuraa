@@ -1,4 +1,4 @@
-// Kuraa's own components through the check a component from elsewhere goes through (0332): each package in the
+// Kuraa's own components through the check a component from elsewhere goes through (0333): each package in the
 // standard lists has a manifest ("kuraa" in its package.json), and is loaded by its folder as one from elsewhere is
 // (loadComponents, as `--component <path>` names one): its manifest read and checked (its contracts against this host's), its host module imported, each
 // id it brings claimed, its client module found. What they bring together is what the standard lists give the hosts.
@@ -21,7 +21,7 @@ const named = [...new Set([...LISTS.flatMap((l) => Object.keys(packageJson(l).de
 /** Contracts and the kernel, which the lists' packages depend on and which are no components. */
 const KITS = ['@kuraa/editor-kit', '@kuraa/feature-kit', '@kuraa/feature-ui', '@kuraa/kernel', '@kuraa/run-kit'];
 
-describe('Kuraa’s own components, as components from elsewhere (0332)', () => {
+describe('Kuraa’s own components, as components from elsewhere (0333)', () => {
   it('each has a manifest, but the contracts and the kernel', () => {
     expect(named.filter((n) => !packageJson(n).kuraa).sort()).toEqual(KITS.filter((k) => named.includes(k)).sort());
   });

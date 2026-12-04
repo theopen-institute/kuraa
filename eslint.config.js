@@ -95,7 +95,7 @@ export default tseslint.config(
     ),
   },
   {
-    // A format as a component (0332): its host half, the type made with editor-kit's defineFormat, as a format from
+    // A format as a component (0333): its host half, the type made with editor-kit's defineFormat, as a format from
     // elsewhere gives it. Still headless: no editor or view module, nothing of the browser's or Node's.
     files: ['packages/format-*/src/component.ts'],
     rules: merge(

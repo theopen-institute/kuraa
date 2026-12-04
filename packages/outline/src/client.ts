@@ -24,5 +24,5 @@ export const outlineClient = defineClientFeature({
   documentMenu: (ctx) => (ctx.type.editor?.layout || ctx.source ? [] : [{ command: 'panel:outline', testid: 'menu-outline' }]),
 });
 
-// Its manifest's client module (0332): the feature's client half.
+// Its manifest's client module (0333): the feature's client half.
 export default outlineClient;

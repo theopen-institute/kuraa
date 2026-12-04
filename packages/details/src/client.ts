@@ -63,5 +63,5 @@ function mountSettings(root: HTMLElement, ctx: FeatureClientContext): () => void
   return () => app.unmount();
 }
 
-// Its manifest's client module (0332): the feature's client half.
+// Its manifest's client module (0333): the feature's client half.
 export default detailsClient;

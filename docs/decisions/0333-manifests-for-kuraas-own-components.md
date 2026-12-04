@@ -1,4 +1,4 @@
-# 0332 · Manifests for Kuraa's own components
+# 0333 · Manifests for Kuraa's own components
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 4's row "Kuraa's
 > own components have no `kuraa` manifest … give them manifests, and make the standard lists names of packages".

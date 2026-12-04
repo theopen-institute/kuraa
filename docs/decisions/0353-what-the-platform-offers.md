@@ -1,0 +1,207 @@
+# 0353 · What the platform offers, through one interface
+
+**Status: proposed, waiting on the owner. Nothing built.**
+
+The owner (2026-12-04), the first of six threads on mobile: *"Design one interface through which Kuraa's features
+ask for what the platform offers. … Features would ask what is available rather than which device they are on. Each
+platform (the Tauri desktop app, the iOS app, a plain browser, later Android) implements what it can."* It is the
+base for an optional component on iOS later (native menus, the share sheet, haptics, the Files app), and, as third
+parties will write components, a published contract with a version. The sixth thread (the device's power and network
+state) is to go through it; no record of that thread exists yet.
+
+The owner's starting view, to weigh rather than take as given: *"the platform code lives in each app (it is native
+and, on iOS, cannot be downloaded), behind one contract, and reports what it has rather than being turned on or off.
+What uses it (native menus in place of Kuraa's, haptics, Spotlight indexing) are features or components, turned on
+and off as any other in Settings › Components, and offered only where the app reports the service they need — never
+keyed on the kind of device."* What follows comes to that view, with two additions: the browser is a platform too
+(the page fills in what web standards give), and a few services belong to the host, not the page.
+
+## What is wired ad hoc today
+
+| What | Desktop (Tauri) | iOS app | Browser | How a feature reaches it |
+| --- | --- | --- | --- | --- |
+| **The app's menu**: Settings, Open Folder, Help, New Document | fixed items in `menu.rs`, emitted to the page | none | none | it does not: `Shell.onPreferences`, `onOpenFolder`, `onHelp`, `onNewDocument` are the core's (`appKeys.ts`); whether `onNewDocument` exists decides ⌘N's keys (`newFiles.ts`) |
+| **Choosing a folder** | the system's dialog (`tauri-plugin-dialog`) | the client's FolderPicker (the host's folders) | the same | it does not: `Shell.chooseFolder`, the core's (Settings, Components, Open Folder) |
+| **Choosing a file** | the webview's `<input type=file>` | the same (iOS shows its Files picker) | the same | each builds its own input: Import, the theme editor, languages, themes, the client's drop |
+| **Saving a file** | `<a download>`, caught by the shell, saved where the system's save dialog says (0127) | `<a download>`, caught as a `WKDownload`, offered in the share sheet (0300) | the browser's downloads | each builds its own link: eight places (Comments, Library, Links, Compile, the theme editor, Preview, Open Elsewhere, Devices); none can tell what became of it |
+| **Sharing** | none | only a download's share sheet, above | none | none: invite and publish links go to the clipboard |
+| **Opening in another app**: a file | the hub opens it (0301, `open-files.ts`), as it is on this computer (`opensFiles`) | none: `programsHere()` is false under Bare, so it downloads, so the share sheet | downloads | the core's (`OpenElsewhere.vue`) |
+| **Opening in another app**: a link | `window.open` in seven places; the shell sends other addresses to the default browser | the web view has no UI delegate: a link that opens a window probably does nothing, and a plain link may take the page away (not tried; to check on the phone) | a new tab | each calls `window.open` |
+| **The spell checker** | the webview's as you type; the editor's own menus ask NSSpellChecker (Mac only) through `Shell.spelling` | the webview's | the browser's | not on the feature context: handed to the editor by `mountText`'s options |
+| **The system's voices** (0254) | `Shell.speech` (a Mac's) | none | none | **`ctx.systemSpeech()`**, null where there are none: the one platform service features have, and the precedent |
+| **The clipboard** | `navigator.clipboard` | the same | the same | directly, in eight places; it works in every engine Kuraa runs in |
+| **Haptics, system search, Shortcuts** | none | none | none | none |
+| **Power and network** | none in the page | none in the page | none | none; the host has its own idea of online (`sync-git`) |
+| **Which device**: ⌘ or Ctrl in key labels | `navigator.platform` | the same | the same | `ctx.keyLabel`, and its own copy in Files and Office |
+| **Which device**: its suggested name | `userAgent` (`deviceName.ts`) | the same | the same | the core's |
+
+**The app's own, not features'**: the connection (`config`), `leave`, `home`, `reconnect`, updates
+(`onUpdateReady`, `restartToUpdate`, `onUpdateHeld`, `updateAnyway`), `unsent`, signing in to a server, and on iOS
+saving in the background and syncing when woken (0327), the protection class of its folders (0291), the keyboard's bar
+(0315) and the safe area (0314). These stay in `Shell` (0009); nothing below changes them.
+
+What the table shows:
+
+- **Each service is said five times**: in `ShellBridge`, in `Shell`, in `resolveShell` copying one to the other, in
+  the app's bridge script, and in its Rust. A sixth where it reaches a feature (`systemSpeech` through `featureHost`
+  and `features.ts`).
+- **Only the core reaches them**, but for the system's voices. No feature, first-party or not, can add an item to
+  the app's menu, share a file, or ask for a tap's feel.
+- **A service is judged by the presence of a member, or by the runtime** (`programsHere()` is "not Bare"), not by a
+  report of what is there. If the desktop app moves to Bare (0323), it stops opening files.
+- **The iOS app has no bridge** (no `window.kuraa`): nothing native reaches its page but what it catches (downloads).
+- **Nothing is versioned between page and app.** A page from another release meets the app's bridge whenever the
+  app joins a host (0127), or a server runs a newer Kuraa; every member being optional is what keeps that working
+  today.
+
+## What decides the design
+
+- **The device is where the page is, not where the host is.** A server's host serves pages on Macs and iPhones at
+  once; a tap's feel or the share sheet belongs to the device in the person's hand. So the interface is reached
+  **from the page**, and only where the host is on that same device (the desktop app's hub, the phone's host, as
+  `opensFiles` already is) can the host use it too.
+- **Native code comes with the app.** On iOS it may not be downloaded (App Store rule 2.5.2, 0291); on the desktop
+  it is the app's Rust. So each app implements the services, released with it; components only use them.
+- **The browser is a platform too.** Web standards give some of each service (`navigator.share`, `<a download>`,
+  `<input type=file>`, `navigator.vibrate`); the page fills these in itself, so no feature writes its own fallback.
+- **The owner's standing rules**: nothing keyed on the kind of device; credentials are settings (a key store, if one
+  comes, changes where a setting is kept, not what it is); established libraries first; old paths cut freely.
+- **Third parties build on it** (0091, 0196): it is published, versioned, and checked where it runs.
+
+## Options, and the recommendation
+
+### Where it lives
+
+- **A. In the page only.** The app's bridge reports its services; the page wraps them, adds the web's, and offers
+  them to features' client halves. Covers everything in the table. Does not cover what must happen with no page open:
+  keeping the system's search index up to date, a Shortcut run while Kuraa is in the background, sync slowing down on
+  a phone in Low Power Mode.
+- **B. In the host only.** The app hands its services to its host (the desktop's stdin pipe, Bare's channel on iOS);
+  features reach them through the host. Wrong for most: a server's host would buzz nobody's phone, and a page in a
+  browser has no app behind its host.
+- **C. One catalog, reached in two places (recommended).** The page side as A, first. Later, a host side for the few
+  services that must work without a page (system search, Shortcuts, power and network for the host's own pacing,
+  perhaps a key store), given by the app to **its own host only** (the desktop's hub, the phone's host), never by a
+  server. The same names and types on both sides, so a service is one thing whichever side uses it.
+
+### How a feature finds and calls it
+
+- **1. More optional members on `Shell` and the context**, as `speech` and `systemSpeech` were done. Rejected: five
+  or six edits a service, and nothing for a third party to declare.
+- **2. One entry on the context, by name (recommended).** `ctx.platform(name)` gives the service typed, or null
+  where this device has none. A feature declares each in `uses`, as it does the host's services and other features'
+  (0091, 0298): `uses: ['platform.share', 'platform.haptics']`; asking for one not declared throws. `platform` is a
+  reserved first-party id, so these are ordinary service names (`ctx.service('platform.share')` gives the same), and
+  Settings › Components can say what each component uses.
+- **3. Each platform's services as a component** (a built-in `platform` feature providing services, 0298). It is
+  how option 2 can be built inside, but a component can be turned off and these cannot, and their implementations
+  are native: better a part of the core that reads the app's report.
+
+A sketch of the contract (`@kuraa/feature-kit/platform`; names to settle when built):
+
+```ts
+interface FeatureClientContext {
+  /** A service of this device's, or null where it has none. Ask each time: a page may move between apps (a joined host). */
+  platform<K extends keyof PlatformServices>(name: K): PlatformServices[K] | null;
+}
+
+interface PlatformServices {
+  save: SaveService;          // save(file, name): saved, shared, or cancelled
+  share: ShareService;        // can({ files?, url?, text? }); share(...): shared or cancelled
+  open: OpenService;          // a link in the browser; a workspace file in another app
+  pick: PickService;          // files, and folders where the app can
+  haptics: HapticsService;    // impact('light' | 'medium' | 'heavy'), selection(), notice('success' | 'warning' | 'error')
+  menus: MenuService;         // the app's menus: commands (0091) placed in them by id
+  spelling: Spelling;         // as editor-kit has it
+  speech: SystemSpeech;       // as 0254 has it
+  // later: device (power, network: the sixth thread), search, intents, notifications
+}
+```
+
+**A feature that is nothing without a service says so**: `needs: ['platform.menus']` in its definition and its
+manifest. On a device that lacks one, it is not started, and Settings › Components says why in its row ("needs the
+system's menus, which this app does not offer"). It is judged by the page, on each device, so a component on for a
+workspace runs on every device that can and on none that cannot, never by the kind of device. That is the owner's
+"offered only where the app reports the service they need".
+
+### How a service a platform lacks degrades
+
+Each service has three tiers: **the app's**, **the web's** (the page fills it in, in every app and browser), and
+**none** (null). A feature hides what needs a service it does not have, rather than showing it greyed out; a service
+partly there says what it can (`share.can({ files: true })`).
+
+| Service | Desktop (Tauri) | iOS app | Browser | None |
+| --- | --- | --- | --- | --- |
+| `save` | the system's save dialog | the share sheet (Save to Files, AirDrop…) | the browser's download | never none |
+| `share` | the system's share menu on a Mac (NSSharingServicePicker); elsewhere the webview's `navigator.share`, if it has one (not yet tried) | the share sheet | `navigator.share` where the browser has it (Safari, Chromium on Windows and Android) | Firefox on a computer, Linux: the feature copies the link instead |
+| `open` | the default browser; a file in its app (the hub's, as now) | links in Safari; a file in another app (the system's Open In) | a new tab; a file downloaded | never none for links |
+| `pick` | the system's dialogs, folders too | the system's document picker, folders too | `<input type=file>`; folders none (the client's FolderPicker) | never none for files |
+| `haptics` | none on most computers (a Mac's trackpad, perhaps) | the system's feedback generators | `navigator.vibrate` where there (Chromium on Android) | most: features do without |
+| `menus` | the app's menu bar | an iPad's menu bar and ⌘ overlay (UIMenuBuilder) | none | the page's own menus, as now |
+| `spelling` | NSSpellChecker on a Mac; later Windows' and Enchant | later UITextChecker | none | the webview's own checking only |
+| `speech` | a Mac's voices | later AVSpeechSynthesizer's | none | the host's voices (0254) |
+
+### Versions
+
+- **The feature-facing contract** is published with the feature kit (0196 §3) as a contract of its own, `platform`
+  `1.0`, named in a manifest's `contracts`. A new service, or a member of one, is a minor version. Unlike the core's
+  contract, a service present at a version may still be absent on a device: that is the point, so presence is always
+  checked.
+- **Between the page and the app**, the app reports each service it gives with a whole-number version
+  (`{ share: 1, haptics: 1 }`), as extension points have (0146). The page uses a service only at a version it knows,
+  so a page from another release, on a joined host, uses what both understand. This bridge is internal: only Kuraa's
+  apps implement it, though it is written down for an app someone else might build (Linux packages, say).
+- **Who may ask.** The Tauri app answers a joined host's page (not its code) only for leaving and the spell checker
+  and voices (0127). That becomes a list kept with each service: `share`, `haptics`, `spelling`, `speech` for any
+  page; `menus`, `pick`, the host side's services for the app's own hub's pages only.
+
+### How each app implements it
+
+- **Desktop**: Tauri's own plugins where there is one (`dialog` and `opener`, already used; `clipboard-manager`,
+  `notification` when wanted); else a little Rust over the system's own API (the share menu, as the spell checker and
+  voices are now). The fixed menu of `menu.rs` becomes the `menus` service.
+- **iOS**: first a bridge, which it lacks: `window.kuraa` put in the page by a user script, answered by a
+  `WKScriptMessageHandlerWithReply` (the same shape as Tauri's `invoke`); then the system's own frameworks, each a few
+  lines (UIActivityViewController, UIImpactFeedbackGenerator, UIDocumentPickerViewController,
+  UIDocumentInteractionController, UIMenuBuilder; later CoreSpotlight, App Intents).
+- **Considered, not recommended**: **Capacitor** (its bridge and plugins: Share, Haptics, Filesystem, Network…, each
+  with a web fallback) is the established library for exactly this, but its runtime wants to own the web view and the
+  app's start, where Kuraa's page comes from the Bare host at a loopback address. Its plugins' shapes are a good model
+  for ours, and its Swift worth reading. **Tauri on iOS and Android** (one shell everywhere) would make each service a
+  Tauri plugin on every platform; it is a move of the iOS app (0275), out of scope here, and this contract leaves it
+  open.
+- **Android, later**: the same bridge (a WebView's message listener), in Kotlin.
+
+## Which services come first
+
+**Step 1, the catalog, with what exists moved in.** `ctx.platform`, `uses: ['platform.…']`, `needs`, the version
+report; `spelling` and `speech` moved in (`ctx.systemSpeech()` and `Shell.spelling`/`speech` gone, read aloud and the
+editor changed with them); the bridge's members by service, one list, not two.
+
+**Step 2, the iOS bridge**, and links checked on the phone (`open`'s links, fixed there if they are broken).
+
+**Step 3, `save`, `share` and `open`**: the eight hand-made downloads become `save`; publish and invite links get
+Share where there is one; a file opens in another app on the phone too, and `opensFiles` is the app's report, not
+"not Bare". This is what people notice first on a phone.
+
+**Step 4, `menus`, `pick`, `haptics`.** The app's menu built from commands (0091) replaces the four `on…` hooks;
+`pick` takes `chooseFolder` in. Native menus in place of Kuraa's own, and haptics, are then components that use these
+(the iOS component the owner has in mind, offered wherever the app reports them, a Mac's too).
+
+**Step 5, the device's power and network state**, as the sixth thread decides it means, on both sides.
+
+**Later, the host side**: the system's search (CoreSpotlight on iOS and macOS, fed by 0196's shared index of the
+workspace), Shortcuts (App Intents, which Apple reads from the app as it is built, so a fixed few in the app: open a
+document, a new document, add text to one, run a command by its id, with the commands features give as its choices),
+notifications, the Files app (a File Provider), a key store for credentials.
+
+## Questions for the owner
+
+1. **Where it lives**: one catalog reached from the page now and from the device's own host later (C), or the page
+   only (A)?
+2. **`needs`**: a component that needs a service this device lacks is not started here and says why, even where it is
+   on for the workspace. Is that right?
+3. **What comes first**: steps 1–3 (the catalog, the iOS bridge, save, share and open) before menus and haptics?
+4. **The app's menu**: the core's own items (Settings, New Document…) go through `menus` as now; does putting
+   features' commands in the menu bar (and an iPad's) belong to the core, or to an optional component, as the
+   starting view has it?

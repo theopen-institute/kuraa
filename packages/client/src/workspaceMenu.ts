@@ -27,6 +27,8 @@ export interface WorkspaceMenuState {
   trouble: Record<string, string[]>;
   /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
   elsewhere?: YourWorkspace[];
+  /** A workspace's key (0394), where it was given one. */
+  keyOf?: (w: HubWorkspace) => string | null;
 }
 
 export interface WorkspaceMenuActions {
@@ -58,12 +60,14 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     // The names, and only what stops one opening (it is otherwise found only by choosing it).
     ...s.workspaces.map((w) => {
       const icons = w.error ? [] : warning(w);
+      const keys = s.keyOf?.(w);
       return {
         label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
         checked: w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,
         ...(icons.length ? { icons } : {}),
+        ...(keys ? { keys } : {}),
       };
     }),
     // Yours, on your other computers (0376): only where workspaces may be added here.

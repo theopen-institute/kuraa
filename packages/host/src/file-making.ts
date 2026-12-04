@@ -24,7 +24,7 @@ export class FileMaking {
    * may write; an image is kept without its details (0108: cleanImage), and
    * one whose details could not be found is left out, said in `skipped`.
    */
-  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };
     const seen = new Set<string>();
     const ready: { path: string; abs: string; data: string | Uint8Array }[] = [];
@@ -39,7 +39,8 @@ export class FileMaking {
       if (existsSync(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
       if (this.host.peers && !(await this.host.peers.access(path)).canWrite) throw new HttpError(403, `You may not add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
-      if (f.bytes && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
+      // Moved from another workspace (0393): kept byte for byte, as it was there.
+      if (f.bytes && !o.asIs && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
         const clean = cleanImage(f.bytes);
         if (!clean) {
           skipped.push({ path, why: 'an image whose details could not be found (it may be damaged)' });

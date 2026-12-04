@@ -4,7 +4,7 @@
 // as rendered, and where it came from. What is drawn into it and read from it is the device component's (0242).
 // Apart from the routes (device-routes.ts), which the host's HTTP table holds: the host makes this service as it
 // starts, before that table is there.
-import type { DevicesService } from '@kuraa/run-kit';
+import type { DeviceConnection, DevicesService } from '@kuraa/run-kit';
 import type { Host } from './host.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { personDevices, titleOf, workspaceOrigin } from './devices.js';
@@ -27,6 +27,9 @@ function pathOf(host: Host, v: string): string {
   return host.relPath(v);
 }
 
+/** Whether a device's connection can change anything there from Kuraa (0252, 0390): what the person's switch is for. */
+const changes = (c: DeviceConnection) => !!(c.pages?.edit || c.library?.makeFolder || c.library?.trash);
+
 /** The service, for one host: given (Host.coreServices) only where it manages its person, or is a seat that keeps its person's devices (0385). */
 export function devicesService(host: Host): DevicesService {
   const device = (id: string) => {
@@ -43,16 +46,25 @@ export function devicesService(host: Host): DevicesService {
     writes: async (id) => {
       const d = device(id);
       const c = await devicesOf(host).connection(d);
-      return c?.pages?.edit ? devicesOf(host).writes(d.id) : null;
+      return c && changes(c) ? devicesOf(host).writes(d.id) : null;
     },
     setWrites: (id, on) => devicesOf(host).setWrites(device(id).id, on),
-    // Without its pages' `edit` while writing to them is off (0252): the person's switch, asked at each use.
+    // Without what changes the device (its pages' `edit`, 0252; its library's `makeFolder` and `trash`, 0390) while
+    // changing it from Kuraa is off: the person's switch, asked at each use.
     connection: async (id) => {
       const d = device(id);
       const c = await devicesOf(host).connection(d);
-      if (!c?.pages?.edit || await devicesOf(host).writes(d.id)) return c;
-      const { edit: _off, ...pages } = c.pages;
-      return { ...c, pages };
+      if (!c || !changes(c) || await devicesOf(host).writes(d.id)) return c;
+      const out = { ...c };
+      if (c.pages) {
+        const { edit: _off, ...pages } = c.pages;
+        out.pages = pages;
+      }
+      if (c.library) {
+        const { makeFolder: _f, trash: _t, ...library } = c.library;
+        out.library = library;
+      }
+      return out;
     },
     onChange: (id, fn) => devicesOf(host).onChange(device(id), fn),
     rendered: async (asked) => {

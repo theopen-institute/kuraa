@@ -19,6 +19,8 @@ export interface HubWorkspace {
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
   cloud?: string;
+  /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
+  workspace?: string;
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
@@ -296,6 +298,14 @@ export class HubApi extends HostApi {
   /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
   async move(id: string): Promise<HubWorkspace> {
     return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/move`, { method: 'POST' })).workspace;
+  }
+
+  /**
+   * Move a file or folder of one workspace into a folder ('' the top) of another (0393): where it went, the documents
+   * left linking to it, and others' own files beside it that stayed.
+   */
+  moveAcross(from: string, path: string, to: string, folder: string) {
+    return this.json<{ path: string; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
   }
 
   /** The API of one of the hub's workspaces. */

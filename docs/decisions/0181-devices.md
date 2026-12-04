@@ -208,7 +208,10 @@ what is in it.* Kuraa then keeps to that in code:
 
 - The component uses rmapi-js through a narrow layer of its own that offers only: list what is under
   the `Kuraa` folder, make a folder inside it, add a PDF inside it, read a document inside it. No
-  call that moves, renames, changes or deletes is reachable from the rest of the component.
+  call that moves, renames, changes or deletes is reachable from the rest of the component. (Revised by
+  [0252](0252-a-tablets-pages-written-from-kuraa.md), pages edited, and [0390](0390-folders-and-trash-on-a-tablet.md),
+  folders made and things moved to the trash: each anywhere in the library, each only while the person switches on
+  changing the device from Kuraa, each a writer of its own given to that call alone. Nothing renames, or deletes for good.)
 - Its tests run against a cloud of their own that records every request, and fail on any write
   outside `Kuraa/` or any write to an existing document.
 - **Remove pairing** deletes the token and the cache on this computer, and says where to remove

@@ -58,6 +58,37 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(odd).features).toBeUndefined();
   });
 
+  it('merges a feature’s settings key by key: two computers changing two keys apart lose neither (0379)', () => {
+    const base = changeYou('', { features: { files: { a: ['x'], b: ['y'] } } }, 1000);
+    // Each computer sets the feature's settings whole, as ctx.you does, with the other's change not yet come.
+    const here = changeYou(base, { features: { files: { a: ['x', 'z'], b: ['y'] } } }, 2000);
+    const there = changeYou(base, { features: { files: { a: ['x'] } } }, 3000);
+    const merged = mergeYouFile(base, here, there).text;
+    expect(readYou(merged).features?.files).toEqual({ a: ['x', 'z'] });
+    expect(mergeYouFile(base, there, here).text).toBe(merged);
+    // The same key changed on both: the later.
+    const later = changeYou(base, { features: { files: { a: ['w'], b: ['y'] } } }, 4000);
+    expect(readYou(mergeYouFile(base, here, later).text).features?.files).toEqual({ a: ['w'], b: ['y'] });
+    // Only what changed is dated anew.
+    expect(JSON.parse(here)['feature:files:b'].at).toBe(1000);
+    // Filling in leaves a feature that has settings as it is.
+    expect(readYou(changeYou(here, { features: { files: { c: [] } } }, 5000, { fill: true })).features?.files).toEqual({ a: ['x', 'z'], b: ['y'] });
+  });
+
+  it('reads a feature’s settings kept whole before (0379), each key changed since the later', () => {
+    const before = JSON.stringify({ 'feature:words': { value: { target: 500, days: 3 }, at: 1000 } });
+    expect(readYou(before).features).toEqual({ words: { target: 500, days: 3 } });
+    const changed = changeYou(before, { features: { words: { target: 800, days: 3 } } }, 900);
+    expect(JSON.parse(changed)['feature:words:target'].at).toBe(1001);
+    expect(JSON.parse(changed)['feature:words:days']).toBeUndefined();
+    expect(readYou(changed).features).toEqual({ words: { target: 800, days: 3 } });
+    // The whole set again later (by a Kuraa from before): it is the later for every key.
+    const again = JSON.stringify({ ...JSON.parse(changed), 'feature:words': { value: { target: 600 }, at: 2000 } });
+    expect(readYou(again).features).toEqual({ words: { target: 600 } });
+    // All taken away.
+    expect(readYou(changeYou(changed, { features: { words: null } }, 3000)).features).toBeUndefined();
+  });
+
   it('keeps settings of kinds it does not know (a newer Kuraa’s), merged the same way', () => {
     const newer = JSON.stringify({ layout: { value: 'wide', at: 5 } });
     const merged = mergeYouFile('', newer, changeYou('', { name: 'Ada' }, 1));

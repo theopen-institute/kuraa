@@ -24,7 +24,7 @@ import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tre
 import { openIn, type NavigationContext, type OpenIn } from '@kuraa/feature-kit/client';
 import { buildTree, choose, DRAGGED, folderOf, nudgeName, placeName, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
-import { readFolds, saveFolds } from './folds.js';
+import { foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import { droppedFiles, droppedItems } from './dropped.js';
 import TreeFolder from './TreeFolder.vue';
 
@@ -37,6 +37,7 @@ const folders = shallowRef(ctx.folders());
 const selected = ref(ctx.selected());
 const shownFolder = ref(ctx.shownFolder());
 const workspaceName = ref(ctx.workspaceName());
+const workspaceId = ref(ctx.workspaceId());
 /** Told of a change: what is asked of the core as it is drawn (orders, marks) is asked again. */
 const changes = ref(0);
 const stopChange = ctx.onChange(() => {
@@ -44,9 +45,12 @@ const stopChange = ctx.onChange(() => {
   files.value = ctx.files();
   folders.value = ctx.folders();
   shownFolder.value = ctx.shownFolder();
-  if (ctx.workspaceName() !== workspaceName.value) {
-    workspaceName.value = ctx.workspaceName();
-    collapsed.value = loaded = readFolds(workspaceName.value);
+  workspaceName.value = ctx.workspaceName();
+  if (ctx.workspaceId() !== workspaceId.value) {
+    // Another workspace: what this one's folds were waiting to keep, kept first.
+    saveNow();
+    workspaceId.value = ctx.workspaceId();
+    collapsed.value = loaded = readFolds(ctx.you, workspaceId.value, ctx.workspaceName());
   }
   if (ctx.selected() !== selected.value) {
     selected.value = ctx.selected();
@@ -123,13 +127,34 @@ function folderAt(path: string): Folder | null {
 /** The names in a folder, in the order shown. */
 const namesIn = (folder: string) => folderAt(folder)?.children.map((c) => c.name) ?? [];
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-// Folders closed, as they were left in this workspace (folds.ts): kept as they change.
-// What was just read is not written back, so a workspace's folds are not let go of
-// against another workspace's tree while its files are on their way.
-let loaded = readFolds(workspaceName.value);
+// Folders closed, as they were left in this workspace on any device of yours (folds.ts): kept with your settings a
+// moment after they change (a burst of folding one change), and changed here as they change on another device.
+// What was just read is not written back, so a workspace's folds are not let go of against another workspace's tree
+// while its files are on their way.
+let loaded = readFolds(ctx.you, workspaceId.value, ctx.workspaceName());
 const collapsed = shallowRef(loaded);
+/** What is waiting to be kept: the workspace's id and its folds, let go of against its tree as it was then. */
+let waiting: { id: string | undefined; kept: string[]; timer: ReturnType<typeof setTimeout> } | null = null;
+const SAVE_AFTER = 800;
+function saveNow() {
+  if (!waiting) return;
+  clearTimeout(waiting.timer);
+  const { id, kept } = waiting;
+  waiting = null;
+  saveFolds(ctx.you, id, kept);
+}
 watch(collapsed, (c) => {
-  if (c !== loaded) saveFolds(workspaceName.value, c, tree.value);
+  if (c === loaded) return;
+  if (waiting) clearTimeout(waiting.timer);
+  waiting = { id: workspaceId.value, kept: foldsToKeep(c, tree.value), timer: setTimeout(saveNow, SAVE_AFTER) };
+});
+// Changed on another device of yours (or your settings first come from the host): its folds here, unless a change made
+// here is waiting to be kept, which is the later.
+const stopYou = ctx.you.onChanged((settings) => {
+  if (waiting) return;
+  const now = foldsIn(settings, workspaceId.value) ?? (workspaceId.value === undefined ? null : readFolds(ctx.you, workspaceId.value, ctx.workspaceName()));
+  if (!now || (now.size === collapsed.value.size && [...now].every((p) => collapsed.value.has(p)))) return;
+  collapsed.value = loaded = now;
 });
 const expand = (folder: string) => {
   if (!collapsed.value.has(folder)) return;
@@ -189,6 +214,8 @@ const stopReveal = ctx.onReveal((path, from) => {
   if (path.endsWith('/')) expand(path.replace(/\/+$/, ''));
 });
 onBeforeUnmount(() => {
+  saveNow();
+  stopYou();
   stopChange();
   stopReveal();
   stopOpening();

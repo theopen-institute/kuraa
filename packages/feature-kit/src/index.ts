@@ -70,9 +70,10 @@ export const FEATURE_API_VERSION = 4;
  * `platform('speech')`, deprecated. 4.5: why a file is not synced (0373), `NavigationFile.notSynced`. 4.6:
  * `FeatureClientContext.onCommandListChange` (0369, step 4: the System menu bar kept in step with what can be done).
  * 4.7: the line under a document's title (0375), `ClientFeature.underTitle` (`UnderTitle`, `UnderTitleContext`).
- * 4.8: what keeps a workspace from syncing (0377), `ConnectionInfo.trouble`, and `LayoutContext.syncTrouble`.
+ * 4.8: what keeps a workspace from syncing (0377), `ConnectionInfo.trouble`, and `LayoutContext.syncTrouble`. 4.9: the
+ * open workspace's id to a navigation view (0379), `NavigationContext.workspaceId`.
  */
-export const FEATURE_API_MINOR = 8;
+export const FEATURE_API_MINOR = 9;
 
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;

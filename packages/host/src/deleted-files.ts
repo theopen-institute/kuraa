@@ -1,0 +1,199 @@
+// What a delete took away, kept a while so it can be undone (0397): the files and folders moved out of the working
+// tree into the repository's own folder (`.git/kuraa/deleted/<id>/`), which nothing syncs, and moved back on undo.
+// Moving keeps everything git does not: files it ignores or was never told of, a space's files with their space's
+// history beside them, links as links. A rename on one disk costs nothing however much is held; where the repository's
+// folder is on another disk, or a move fails, the delete is a plain one, with no undo.
+//
+// Held until the host next opens the workspace, for a day at most, and the last HOLD_MOST deletes only: an undo is
+// for what was just done, the history keeps the rest.
+import { lstatSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { randomBytes } from './crypto.js';
+import { renameOver } from './files.js';
+
+/** How many deletes are held at once: the oldest let go of beyond. */
+export const HOLD_MOST = 20;
+/** How long a delete is held at most. */
+export const HOLD_MS = 24 * 60 * 60_000;
+
+/** Where a deleted file stood in its folder's order (0093): after `after` (null: first). */
+export interface HeldPlace { folder: string; name: string; after: string | null }
+
+/** What is kept of a delete beside its files. */
+interface HeldNote {
+  /** When it was deleted (ms). */
+  at: number;
+  /** What was asked to be deleted, as said in the commit. */
+  path: string;
+  /** What was moved away, each a file or a folder with everything in it, from the workspace's top. */
+  paths: string[];
+  place: HeldPlace | null;
+}
+
+/** An undo's id: as delete gave it. */
+export const HELD_ID = /^[0-9a-f]{16}$/;
+
+const exists = (abs: string) => {
+  try {
+    lstatSync(abs);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const isFolder = (abs: string) => {
+  try {
+    return lstatSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+export class DeletedFiles {
+  /** `dir`: where deletes are held; `resolve`: a workspace path's place on disk, a link itself. */
+  constructor(private readonly dir: () => string, private readonly resolve: (path: string) => string, private readonly log: (m: string) => void) {}
+
+  /** Everything held let go of: as the host opens the workspace, what an earlier run held is no one's to undo. */
+  async clear(): Promise<void> {
+    await rm(this.dir(), { recursive: true, force: true, maxRetries: 5 }).catch((e) => this.log(`could not clear deleted files: ${(e as Error).message}`));
+  }
+
+  /**
+   * Begin holding a delete: a place for its files, the oldest let go of beyond what is kept. Then `take` each path
+   * (instead of removing it) and `keep` it; or `drop`, removing what was not taken, where one could not be.
+   */
+  async begin(path: string, place: HeldPlace | null): Promise<Holding> {
+    await this.prune();
+    const id = randomBytes(8).toString('hex');
+    const at = join(this.dir(), id);
+    await mkdir(join(at, 'files'), { recursive: true });
+    return new Holding(id, at, { at: Date.now(), path, paths: [], place }, this.resolve);
+  }
+
+  /** Let go of what is held beyond HOLD_MOST - 1 (one is about to be added) and what is older than HOLD_MS. */
+  private async prune(): Promise<void> {
+    const notes: { id: string; at: number }[] = [];
+    for (const id of await readdir(this.dir()).catch(() => [] as string[])) {
+      const note = await this.note(id);
+      notes.push({ id, at: note?.at ?? 0 });
+    }
+    notes.sort((a, b) => b.at - a.at);
+    const now = Date.now();
+    for (const [i, n] of notes.entries()) {
+      if (i >= HOLD_MOST - 1 || now - n.at > HOLD_MS || !HELD_ID.test(n.id)) await this.forget(n.id);
+    }
+  }
+
+  private async note(id: string): Promise<HeldNote | null> {
+    if (!HELD_ID.test(id)) return null;
+    try {
+      return JSON.parse(await readFile(join(this.dir(), id, 'note.json'), 'utf8')) as HeldNote;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A held delete let go of. */
+  async forget(id: string): Promise<void> {
+    await rm(join(this.dir(), id), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+  }
+
+  /** What a held delete would put back, or null where it is no longer held. */
+  async held(id: string): Promise<{ path: string; paths: string[]; place: HeldPlace | null } | null> {
+    const note = await this.note(id);
+    if (!note || Date.now() - note.at > HOLD_MS || !note.paths.length) return null;
+    return { path: note.path, paths: note.paths, place: note.place };
+  }
+
+  /**
+   * The paths a held delete would put back where something is now (someone made a file of the same name since). A
+   * folder there is no clash where nothing in it would be put over: what was held goes in beside what is there.
+   */
+  async clashes(id: string): Promise<string[]> {
+    const note = await this.note(id);
+    if (!note) return [];
+    const out: string[] = [];
+    const look = async (path: string, from: string) => {
+      const to = this.resolve(path);
+      if (!exists(to)) return;
+      if (!isFolder(from) || !isFolder(to)) return void out.push(path);
+      for (const name of await readdir(from)) await look(`${path}/${name}`, join(from, name));
+    };
+    for (const p of note.paths) await look(p, join(this.dir(), id, 'files', p));
+    return out;
+  }
+
+  /** Put a held delete's files back where they were (checked first: `clashes`); what was put back, from the top. */
+  async putBack(id: string): Promise<string[]> {
+    const note = await this.note(id);
+    if (!note) return [];
+    const put = async (path: string, from: string) => {
+      const to = this.resolve(path);
+      if (!exists(to)) {
+        await mkdir(dirname(to), { recursive: true });
+        await renameOver(from, to);
+      } else if (isFolder(from) && isFolder(to)) {
+        for (const name of await readdir(from)) await put(`${path}/${name}`, join(from, name));
+      } else throw new Error(`${path} is there again`);
+    };
+    for (const p of note.paths) await put(p, join(this.dir(), id, 'files', p));
+    await this.forget(id);
+    return note.paths;
+  }
+}
+
+/** A delete being held: its files taken one by one, then kept (with its note) or dropped. */
+export class Holding {
+  private failed = false;
+
+  constructor(readonly id: string, private readonly at: string, private readonly note: HeldNote, private readonly resolve: (path: string) => string) {}
+
+  /**
+   * Take a file or folder away from the working tree into the hold (where the delete would have removed it). Where it
+   * cannot be moved (another disk, a file held open), it is removed, and the delete is held no longer.
+   */
+  async take(path: string): Promise<void> {
+    const from = this.resolve(path);
+    if (!exists(from)) return;
+    if (!this.failed) {
+      const to = join(this.at, 'files', path);
+      try {
+        await mkdir(dirname(to), { recursive: true });
+        await renameOver(from, to);
+        this.note.paths.push(path);
+        return;
+      } catch {
+        this.failed = true;
+      }
+    }
+    await rm(from, { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  /** The folder above a path taken, removed if that left it empty (as a companion's removal does). */
+  async tidyAbove(path: string): Promise<void> {
+    await rmdir(dirname(this.resolve(path))).catch(() => undefined);
+  }
+
+  /** Done: its id, to undo it by; null where it could not be held whole (and what was held is let go of). */
+  async keep(): Promise<string | null> {
+    if (this.failed || !this.note.paths.length) {
+      await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+      return null;
+    }
+    await writeFile(join(this.at, 'note.json'), JSON.stringify(this.note));
+    return this.id;
+  }
+
+  /** The delete failed before it was done: what was taken goes back where it was, and nothing is held. */
+  async giveBack(): Promise<void> {
+    for (const p of this.note.paths.reverse()) {
+      const to = this.resolve(p);
+      if (!exists(to)) {
+        await mkdir(dirname(to), { recursive: true }).catch(() => undefined);
+        await renameOver(join(this.at, 'files', p), to).catch(() => undefined);
+      }
+    }
+    await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+  }
+}

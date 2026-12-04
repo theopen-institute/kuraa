@@ -154,6 +154,19 @@ export function keyMatches(
 const TEXT_INPUTS = new Set(['', 'text', 'search', 'url', 'tel', 'email', 'password', 'number', 'date', 'datetime-local', 'month', 'time', 'week']);
 
 /**
+ * Whether text is typed where a key went: an editor, a text field, a text area, a list to choose from. ⌘Z there is the
+ * text's own undo, never the files' (0397), even where the text has nothing left to undo.
+ */
+export function typesText(target: EventTarget | null): boolean {
+  const t = target as Partial<HTMLInputElement> | null;
+  if (!t || typeof t.tagName !== 'string') return false;
+  if (t.isContentEditable) return true;
+  const tag = t.tagName.toUpperCase();
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return tag === 'INPUT' && TEXT_INPUTS.has((t.type ?? '').toLowerCase());
+}
+
+/**
  * Whether Backspace, here, would take the window back a page: in a WebKit view (the desktop app on
  * macOS), Backspace with nothing to delete text in goes back, ⇧Backspace forward, and the page before
  * the workspace is the app's starting page, which waits there for a hub that has long started. So the

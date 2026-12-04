@@ -630,6 +630,7 @@ useAppKeys({
   toggleBeside: () => toggleBeside(),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
+  fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
   commandKey: (e) => fh.commandKey(e),
 });
 
@@ -1267,6 +1268,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @add-files="pickFiles"
       @changed="refreshTree"
       @notice="(text) => (notice = { kind: 'warn', text })"
+      @say="(n) => (notice = n)"
       @error="fail"
       @reveal="(p, from) => navEvents.reveal.tell(p, from)"
     />

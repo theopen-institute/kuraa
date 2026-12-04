@@ -2,7 +2,7 @@
 // page. While a dialog is open, what would act on the page beneath it waits.
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 import { dialogOpen } from './focus.js';
-import { APP_KEYS, backspaceGoesBack, keyMatches } from './keys.js';
+import { APP_KEYS, backspaceGoesBack, keyMatches, typesText } from './keys.js';
 import type * as L from './layout.js';
 import type { ReleaseNotes, Shell } from './shell.js';
 import { S } from './strings.js';
@@ -32,9 +32,14 @@ export interface AppKeysContext {
   goTab: (dir: -1 | 1, group?: string) => void;
   /** A workspace's key (0394): that workspace opened; true where it was one. */
   workspaceKey: (e: KeyboardEvent) => boolean;
+  /** The last file action undone, or done again (0397); whether there was one. */
+  fileUndo: (redo: boolean) => boolean;
   /** A feature's command or panel, by its keys. */
   commandKey: (e: KeyboardEvent) => void;
 }
+
+/** Redo as the editors also take it (editing.ts), beside ⇧⌘Z. */
+const REDO_ELSEWHERE = 'Mod-y';
 
 /** What the desktop app's menu asks, done only while no dialog is open: one opened beneath it would be what it then acts on. */
 const unlessDialog = (fn: () => void) => () => {
@@ -80,6 +85,9 @@ export function useAppKeys(ctx: AppKeysContext) {
       // Back and forward in the active pane's tab (0192).
       e.preventDefault();
       ctx.goTab(k(APP_KEYS.back) ? -1 : 1);
+    } else if ((k(APP_KEYS.undo) || k(APP_KEYS.redo) || k(REDO_ELSEWHERE)) && ready.value && !typesText(e.target) && ctx.fileUndo(!k(APP_KEYS.undo))) {
+      // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0397).
+      e.preventDefault();
     } else if (ctx.workspaceKey(e)) {
       // A workspace given a key (0394), opened.
     } else {

@@ -35,7 +35,7 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument], works
       ...workspaces.map((w) => ({ does: h.openWorkspace(w.name), keys: [w.keys] })),
     ]),
     group(h.app, [
-      { does: h.undo, keys: [APP_KEYS.undo] },
+      { does: h.undo, keys: [APP_KEYS.undo], note: h.undoNote },
       { does: h.redo, keys: [APP_KEYS.redo] },
       { does: h.menu, keys: [APP_KEYS.menu], note: h.menuNote },
       { does: h.preferences, keys: [APP_KEYS.preferences] },

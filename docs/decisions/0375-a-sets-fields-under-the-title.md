@@ -1,4 +1,4 @@
-# 0373 · A set's fields under each document's title
+# 0375 · A set's fields under each document's title
 
 > Adds to [0142](0142-document-sets.md) (document sets), [0165](0165-finished-documents-in-a-set.md)
 > (finished documents) and [0210](0210-the-inspector.md) (the inspector's set section).
@@ -36,7 +36,7 @@ version or a document shown inside another.
 
 A new place for components, the line under the title, the core's:
 
-- **Feature contract 4.5**: `ClientFeature.underTitle`, a list of `UnderTitle` parts (`shows(path)`,
+- **Feature contract 4.7**: `ClientFeature.underTitle`, a list of `UnderTitle` parts (`shows(path)`,
   `mount(element, ctx)`), each given an `UnderTitleContext` (the document's `path`, `view`,
   `header`, `readOnly`, `onDocument`). The core draws every part in use for the open document,
   side by side in the order components are listed, and hides the line while every part is empty.

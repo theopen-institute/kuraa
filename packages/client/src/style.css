@@ -788,7 +788,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 /* The document's title, from its header: the page's top heading, typed in to change it (the rest of the header is in Document settings). */
 .doc-title-block { cursor: default; }
-/* The line under the title (0373): features' parts (a set's fields), in the app's own type, not the document's;
+/* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;
    hidden while none draws anything. */
 .doc-title-block > .under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--font); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
 .doc-title-block > .under-title:not(:has(.feature-mount > *)) { display: none; }

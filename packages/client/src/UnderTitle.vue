@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The line under a document's title (0373): each feature's part of it (a set's
+// The line under a document's title (0375): each feature's part of it (a set's
 // fields), side by side in the order components are listed, drawn for the
 // document opened. The element it is drawn in is put under the title by the
 // format's editor (EditorContext.underTitle), and hidden while every part is empty.

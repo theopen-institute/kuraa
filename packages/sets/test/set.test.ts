@@ -119,7 +119,7 @@ describe('a set’s file', () => {
     expect(odd.list.hideFinished).toBe(false);
   });
 
-  it('says a column is shown under each document’s title only where so (0373)', () => {
+  it('says a column is shown under each document’s title only where so (0375)', () => {
     const s: DocumentSet = {
       ...emptySet('requests'),
       properties: [

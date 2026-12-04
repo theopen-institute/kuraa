@@ -12,7 +12,7 @@ export const S = {
   inSet: (name: string) => `In the set ${name}`,
   topLevel: 'the top level',
   noColumnsHere: 'The set has no columns yet.',
-  // Under a document's title (0373).
+  // Under a document's title (0375).
   pageLine: (name: string) => `The set ${name}’s fields`,
   pageEmpty: 'Empty',
   pageMore: (x: number) => `+${x}`,

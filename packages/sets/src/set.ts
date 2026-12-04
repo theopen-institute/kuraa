@@ -9,7 +9,7 @@
 //       type: checkbox        checkbox, text, number, date, select or tags
 //       default: false        what a document without the field is taken to have
 //       finishes: true        a checkbox's: checked, the document is finished (0165)
-//       page: true            shown under each document's title, and edited there (0373)
+//       page: true            shown under each document's title, and edited there (0375)
 //     - key: priority
 //       type: select
 //       options: [low, high]  a select's choices (any value used is offered too)
@@ -64,7 +64,7 @@ export interface Property {
   options: string[];
   /** A checkbox's (0165): checked, its document is finished, drawn faint and hidden where the list says. */
   finishes: boolean;
-  /** Shown on the line under each document's title, and edited there (0373); absent, not. A header field's alone. */
+  /** Shown on the line under each document's title, and edited there (0375); absent, not. A header field's alone. */
   page?: boolean;
 }
 

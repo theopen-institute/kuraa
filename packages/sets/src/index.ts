@@ -161,7 +161,7 @@ export const setsFeature = defineFeature({
         },
         {
           // A set and its documents: null for a folder that is not one. `items=no`: the set alone, its documents not
-          // read (the line under a document's title, 0373, asked again at every save).
+          // read (the line under a document's title, 0375, asked again at every save).
           method: 'GET',
           path: 'set',
           handle: (req: FeatureRequest) => answer(async () => {

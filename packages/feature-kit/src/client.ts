@@ -41,9 +41,9 @@ export interface ClientFeature {
   /** Panels beside the document, its own or the workspace's. */
   panels?: FeaturePanel[];
   /**
-   * What it draws on the line under the open document's title (0373: a set's fields, changed there), where the
+   * What it draws on the line under the open document's title (0375: a set's fields, changed there), where the
    * document's format draws a title. The line is the core's: one for the page, its features' parts side by side in
-   * the order components are listed, hidden while none draws anything. @since 4.5
+   * the order components are listed, hidden while none draws anything. @since 4.7
    */
   underTitle?: UnderTitle[];
   /**
@@ -747,10 +747,10 @@ export interface DocumentHeader {
 }
 
 /**
- * A part of the line under the open document's title (0373), drawn for each document opened (and drawn again when
+ * A part of the line under the open document's title (0375), drawn for each document opened (and drawn again when
  * the feature goes in or out of use). Drawing nothing (an element left empty) takes no room: the line is hidden while
  * all its parts are empty. It is not part of the document: not in its source, its rendering or a book of it.
- * @since 4.5
+ * @since 4.7
  */
 export interface UnderTitle {
   id: string;
@@ -760,7 +760,7 @@ export interface UnderTitle {
   mount(element: HTMLElement, ctx: UnderTitleContext): () => void;
 }
 
-/** What a part of the line under the title (0373) is given: the document it is drawn for, and its header. */
+/** What a part of the line under the title (0375) is given: the document it is drawn for, and its header. */
 export interface UnderTitleContext extends FeatureClientContext {
   /** The document it is drawn for. */
   path(): string;

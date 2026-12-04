@@ -6,7 +6,7 @@
 // a filter and a sort, kept in the set's file; a column taken away, the
 // documents' fields left as they were; the folder clicked again, the list; a box
 // checked while a list asked for before it is on its way, that list answering after;
-// a set's columns under its documents' titles, Done checked there (0373).
+// a set's columns under its documents' titles, Done checked there (0375).
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -377,7 +377,7 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await expect.poll(rowsIn(page)).toBe('report.md');
 });
 
-test('a set’s columns under its documents’ titles, changed there: Done checked from the document (0373)', async ({ page }) => {
+test('a set’s columns under its documents’ titles, changed there: Done checked from the document (0375)', async ({ page }) => {
   const folder = `requests-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/dark.md`, '---\ntitle: Dark mode\npriority: high\n---\n\nInvert pages.\n')).status).toBe(201);
   expect((await doc(`plain-${folder}.md`, '---\ntitle: Plain\n---\n\nIn no set.\n')).status).toBe(201);

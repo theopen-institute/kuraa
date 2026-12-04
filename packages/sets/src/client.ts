@@ -2,7 +2,7 @@
 // shown, when clicked, as a list (a folder view offered only for sets, and
 // first for them); a folder made a set, or an ordinary folder again, from its
 // menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156);
-// the columns a set puts under each document's title, there (0373).
+// the columns a set puts under each document's title, there (0375).
 import { createApp } from 'vue';
 import { contribute, defineClientFeature, type FeatureClientContext, type FeatureMenuItem, type FileMark } from '@kuraa/feature-kit/client';
 import { SECTIONS } from '@kuraa/inspector/contract';
@@ -55,7 +55,7 @@ export const setsClient = defineClientFeature({
       return () => app.unmount();
     },
   })],
-  // Under a document's title (0373): the columns the set puts there, edited there.
+  // Under a document's title (0375): the columns the set puts there, edited there.
   underTitle: [{
     id: 'fields',
     shows: inSet,

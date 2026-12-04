@@ -155,7 +155,7 @@ const focusTick = ref(0);
 /** The features at work in the open document, with their state in the room (said on the page, for tests and for reading it). */
 const featuresHere = ref('');
 /**
- * The line under the title (0373): features' parts, drawn here (UnderTitle) and put under the title by the format's
+ * The line under the title (0375): features' parts, drawn here (UnderTitle) and put under the title by the format's
  * editor, which draws the title. One for as long as this document is shown, moved as the title is drawn anew.
  */
 const underTitle = document.createElement('div');
@@ -1231,7 +1231,7 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
       <ReadOnlyDoc :text="preview" :type="type" :path="path" :format-editor="formatEditor" />
     </div>
-    <!-- Features' parts of the line under the title (0373), in the element the format's editor puts there. -->
+    <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
       <UnderTitle :features="features ?? []" :path="path" :view="() => view" :header-spec="formatEditor?.header ?? null" :read-only="!!readOnly" :tick="docVersion" />
     </Teleport>

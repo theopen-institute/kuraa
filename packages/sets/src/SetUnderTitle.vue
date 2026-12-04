@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document of a set, under its title (0373): the columns the set puts there
+// A document of a set, under its title (0375): the columns the set puts there
 // (`page: true`), each edited as its kind says, a default (not written) drawn
 // faint, as the inspector's section edits them (SetSection). One line: what does
 // not fit is folded away behind "+N", which unfolds the line (wrapping) until

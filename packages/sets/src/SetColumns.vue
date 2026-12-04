@@ -5,7 +5,7 @@
 // others are (0144). Renamed, re-kinded, arranged, taken away
 // (every document's field left as it is) and added: by name, or from the
 // fields the documents' headers have that the set does not show. Each may be
-// shown under every document's title too, and changed there (0373).
+// shown under every document's title too, and changed there (0375).
 import { computed, ref } from 'vue';
 import { INNATE, innateProperty, isInnate, KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type InnateKey, type Property, type PropertyType } from './set.js';
 import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
@@ -35,7 +35,7 @@ function changeType(at: number, type: PropertyType) {
   // Its default read as the new kind takes it (a text "yes" a checked box), else none.
   change(at, { type, finishes: type === 'checkbox' && p.finishes, default: p.default === null ? null : coerce(Array.isArray(p.default) ? p.default.join(', ') : p.default, type) });
 }
-/** A checkbox saying it finishes its document (0165), put under the title too (0373): where a document is marked done. */
+/** A checkbox saying it finishes its document (0165), put under the title too (0375): where a document is marked done. */
 function setFinishes(at: number, finishes: boolean) {
   change(at, finishes ? { finishes, page: true } : { finishes });
 }

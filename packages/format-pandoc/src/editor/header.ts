@@ -189,7 +189,7 @@ function titleBlock(view: EditorView, type: NodeType, editable: boolean, initial
   h1.setAttribute('aria-label', TITLE_NAME);
   if (placeholder !== TITLE_NAME) h1.setAttribute('aria-placeholder', placeholder);
   dom.append(h1);
-  // The core's line under the title (0373), moved here from where the title was drawn before.
+  // The core's line under the title (0375), moved here from where the title was drawn before.
   if (under) dom.append(under);
   // Copied as plain text only: left to the browser, the clipboard holds the <h1> (and its computed styles), and
   // pasted into the text it comes back as a heading.

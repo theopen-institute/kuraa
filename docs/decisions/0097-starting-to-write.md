@@ -1,5 +1,7 @@
 # 0097 · Starting to write
 
+*Since [0378](0378-a-new-document-where-you-are.md):* ＋ makes a new document in the folder shown, else in the open file's folder, else at the top; one asked for has its row in the file tree at once (the blank page still has none).
+
 *Since [0303](0303-a-new-document-starts-in-its-text.md):* a new document, and the blank page, open with the cursor at the start of the text, not in the title.
 
 *Since [0156](0156-the-sidebars-header.md):* ＋ is solid, with ▾ joined to it for its menu (right-click still opens it too); ⌘N in the desktop app and ⌥⌘N everywhere make a new document as ＋ does.

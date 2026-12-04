@@ -6,6 +6,8 @@ export const S = {
   workspaces: 'Workspaces',
   /** ＋ in the header: a new document at once. */
   newDocument: 'New document',
+  /** ＋'s tooltip (0378): where the new document goes, a folder's name ('' the top level), and its keys. */
+  newDocumentIn: (folder: string, keys: string) => (folder ? `New document in ${folder} (${keys})` : `New document (${keys})`),
   /** ▾ beside ＋: its menu, of a file of another kind, a folder, and what the views add (0156). */
   newMore: 'More: a new file or folder',
   /** ⚙ at the sidebar's foot, at its right (0186, 0190). */

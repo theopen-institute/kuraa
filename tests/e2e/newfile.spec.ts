@@ -26,23 +26,27 @@ test('New file makes an untitled document at once: its title is typed in the pag
   })).status).toBe(201);
   await openApp(page);
 
-  // ＋, no menu: an untitled Markdown document, open, with the cursor in its text (0303); no file yet (0097).
+  // ＋, no menu: an untitled Markdown document, open, with the cursor in its text (0303); no file yet (0097), but its
+  // row in the tree at once, where it will be made (0378): at the top, nothing being open.
   // Counted once the sidebar has its files: before then it has none, and untitled files other tests left would be counted late.
   const untitledRows = page.locator('[role="treeitem"][data-path^="untitled-"]');
   await expect(page.getByTestId(`file:${other}`)).toBeVisible();
   const before = await untitledRows.count();
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  const plus = page.getByRole('button', { name: 'New document', exact: true });
+  await expect(plus).toHaveAttribute('title', /^New document \(/);
+  await plus.click();
   const current = page.locator('[role="treeitem"][aria-current="page"]');
   const title = page.getByTestId('editor').locator('h1.doc-title');
   await expect(page.getByTestId('editor')).toBeFocused();
-  await expect(current).toHaveCount(0);
-  await expect(untitledRows).toHaveCount(before);
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
+  await expect(untitledRows).toHaveCount(before + 1);
+  const untitled = (await current.getAttribute('data-path'))!;
+  expect(existsSync(join(E2E.dir, untitled))).toBe(false);
 
   // The title, clicked and typed in the page: now the file is made, the header has it, and the sidebar shows it.
   await title.click();
   await page.keyboard.type(`Tidal notes: Café ${stamp}`);
-  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
-  const untitled = (await current.getAttribute('data-path'))!;
+  await expect(current).toHaveAttribute('data-path', untitled);
   await expect(page.getByTestId(`file:${untitled}`)).toContainText(`Tidal notes: Café ${stamp}`);
   await expect.poll(() => readFileSync(join(E2E.dir, untitled), 'utf8')).toContain(`title: "Tidal notes: Café ${stamp}"`);
   await page.keyboard.press('Enter');
@@ -56,19 +60,21 @@ test('New file makes an untitled document at once: its title is typed in the pag
   expect(existsSync(join(E2E.dir, untitled))).toBe(false);
   expect(withoutId(readFileSync(join(E2E.dir, named), 'utf8'))).toBe(`---\ntitle: "Tidal notes: Café ${stamp}"\n---\n\nBody.\n`);
 
-  // Given its title, then the app closed and opened again (it forgets what it made): still named after its title when left.
-  // This one by its keys, ⌥⌘N (Ctrl+Alt+N), as ＋ (0156).
+  // A document open in a folder: ＋ makes the next one where you are, in that folder (0378), and says so; its row there
+  // at once. Given its title, then the app closed and opened again (it forgets what it made): still named after its title
+  // when left. This one by its keys, ⌥⌘N (Ctrl+Alt+N), as ＋ (0156).
+  await expect(plus).toHaveAttribute('title', /^New document in runs \(/);
   await page.keyboard.press('ControlOrMeta+Alt+n');
   await expect(page.getByTestId('editor')).toBeFocused();
+  await expect(current).toHaveAttribute('data-path', /^runs\/untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   await title.click();
   await page.keyboard.type(`Ebb tables ${stamp}`);
-  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
   const second = (await current.getAttribute('data-path'))!;
-  await expect.poll(() => readFileSync(join(E2E.dir, second), 'utf8')).toContain(`title: Ebb tables ${stamp}`);
+  await expect.poll(() => (existsSync(join(E2E.dir, second)) ? readFileSync(join(E2E.dir, second), 'utf8') : '')).toContain(`title: Ebb tables ${stamp}`);
   await page.reload();
   await expect(current).toHaveAttribute('data-path', second);
   await page.getByTestId(`file:${other}`).click();
-  await expect(page.getByTestId(`file:ebb-tables-${stamp}.md`)).toContainText(`Ebb tables ${stamp}`);
+  await expect(page.getByTestId(`file:runs/ebb-tables-${stamp}.md`)).toContainText(`Ebb tables ${stamp}`);
   expect(existsSync(join(E2E.dir, second))).toBe(false);
 
   // Rename… has the file's kind: another kind changes the extension.

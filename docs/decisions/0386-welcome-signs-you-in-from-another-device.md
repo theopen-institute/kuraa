@@ -1,4 +1,4 @@
-# 0385 · Welcome to Kuraa signs you in from another device
+# 0386 · Welcome to Kuraa signs you in from another device
 
 Someone who already uses Kuraa can sign in on a new device from its first screen, without first being made into a
 new person there. Changes the first run of [0044](0044-polish.md) and [0332](0332-a-device-named-by-its-person.md);

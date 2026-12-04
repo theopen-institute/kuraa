@@ -5,7 +5,7 @@
 // them. The menu has the same form. Where this device runs the host, what to
 // call the device too (0332), suggested from your name. Where the host keeps
 // your identity (0047), the welcome offers signing in from another device of
-// yours instead (0385): your name and settings come from it.
+// yours instead (0386): your name and settings come from it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
 import type { HubApi } from './hubApi.js';
@@ -29,7 +29,7 @@ const part = computed(() => (props.shell.managesHost || (props.initial.hostUrl &
 const askDevice = computed(() => welcome.value && props.shell.managesHost && !props.shell.signedIn);
 
 /**
- * You on this computer, through the host (0047), where the welcome can sign you in from another device (0385): a
+ * You on this computer, through the host (0047), where the welcome can sign you in from another device (0386): a
  * host already known, whose person is the page's; not a seat signed in from a browser, whose identity is the server's
  * business (0170).
  */

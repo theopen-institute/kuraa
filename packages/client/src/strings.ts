@@ -317,7 +317,7 @@ export const S = {
     saveConnection: 'Save connection',
     save: 'Save settings',
     start: 'Start writing',
-    /** Welcome to Kuraa, for someone who uses it on another device already (0385). */
+    /** Welcome to Kuraa, for someone who uses it on another device already (0386). */
     haveKuraa: 'I use Kuraa on another device',
     haveKuraaAbout: 'Sign in here as you, with three words from it: your name and settings come with you.',
     signInQuestion: 'Sign in from your other device',

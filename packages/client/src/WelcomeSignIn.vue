@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Welcome to Kuraa, for someone who already uses it on another device (0385): signed in here from the start, by the
+// Welcome to Kuraa, for someone who already uses it on another device (0386): signed in here from the start, by the
 // three words that device shows (0171) or the identity copied there (0038), in place of being asked a name and made a
 // new identity, then replaced in Settings › You. The name is the identity's (0292), and the email and colour come
 // with your settings (0205), taken from the other device as the identity arrives; this device's name is still asked

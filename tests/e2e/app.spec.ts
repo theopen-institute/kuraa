@@ -136,7 +136,7 @@ test('the first run in the app running its host asks what to call this device to
   await expect.poll(() => given).toEqual([{ name: 'Ada’s laptop' }]);
 });
 
-test('the first run signs you in from another device of yours instead, with no identity made here (0385)', async ({ page }) => {
+test('the first run signs you in from another device of yours instead, with no identity made here (0386)', async ({ page }) => {
   await page.addInitScript(({ url, token }) => {
     (window as unknown as { kuraa: unknown }).kuraa = {
       config: () => ({ hostUrl: url, token, name: '', email: '', managesHost: true }),

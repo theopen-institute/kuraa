@@ -1,10 +1,10 @@
-// Versions of the open document (App.vue's): a past one from the history, or the copy of an outside edit the host kept
-// beside the file, shown in a pane in its live editor's place, compared with now and restored; and a version saved by
-// name.
+// Versions of the open document (App.vue's): a past one from the history (History's, a component's since 0317), or the
+// copy of an outside edit the host kept beside the file, shown in a pane in its live editor's place, compared with now
+// and restored. Saving a version by name is History's (DocumentService.saveVersion).
 import type { Ref } from 'vue';
 import type { DocumentType } from '@kuraa/kernel';
 import type { CommitInfo, HostApi } from './api.js';
-import { askConfirm, askText } from './ask.js';
+import { askConfirm } from './ask.js';
 import { keepingFields } from './docActions.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
@@ -26,19 +26,16 @@ export interface VersionsContext {
   /** The open document (the active pane's), its type, what it is called, its live editor and the version shown in its place. */
   path: () => string | null;
   type: () => DocumentType | undefined;
-  fileName: () => string | null;
   editor: () => InstanceType<typeof Editor> | null;
   viewing: () => Viewing | null;
   notice: Ref<Notice | null>;
   fail: (e: unknown) => void;
   /** What components keep through a restore (0182). */
   restoreKeeps: () => string[];
-  /** Goes up as the history has a new commit: the history panel asks again. */
-  historyKey: Ref<number>;
 }
 
 export function useVersions(ctx: VersionsContext) {
-  const { notice, fail, historyKey } = ctx;
+  const { notice, fail } = ctx;
 
   /** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
   async function view(commit: CommitInfo | null, group = ctx.activeGroup()) {
@@ -122,19 +119,5 @@ export function useVersions(ctx: VersionsContext) {
     notice.value = { kind: 'info', text: date ? S.versions.restored(date) : S.versions.usedOutside, document: true };
   }
 
-  async function saveVersion() {
-    const p = ctx.path();
-    if (!p) return;
-    const message = (await askText(S.versions.namePrompt, S.versions.defaultName(ctx.fileName() ?? p), S.versions.saveVersion))?.trim();
-    if (!message) return;
-    try {
-      await ctx.api().version(p, message);
-      notice.value = { kind: 'info', text: S.versions.saved(message), document: true };
-      historyKey.value++;
-    } catch (e) {
-      fail(e);
-    }
-  }
-
-  return { view, showNotKept, viewOutside, outsideConflict, restoreVersion, saveVersion };
+  return { view, showNotKept, viewOutside, outsideConflict, restoreVersion };
 }

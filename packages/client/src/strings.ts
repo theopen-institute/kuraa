@@ -116,8 +116,6 @@ export const S = {
     hideSidebar: 'Hide the sidebar',
     source: 'Show the source',
     text: 'Show the text, not its source',
-    history: 'Show the history',
-    historyClose: 'Hide the history',
     insertTable: 'Insert a table',
     nextConflict: 'Next conflict',
     settings: 'Settings',
@@ -213,10 +211,6 @@ export const S = {
   },
 
   versions: {
-    namePrompt: 'Name this version',
-    defaultName: (title: string) => `${title}, ${new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}`,
-    saveVersion: 'Save version',
-    saved: (name: string) => `Saved version ${quote(name)}.`,
     restorePaused: (why: string) => `${why} Restore the version once it is done.`,
     restoreAsk: (date: string) => `Make the document read as it did on ${date}? Everyone editing it will see the change, and you can undo it (${keyLabel('Mod-z')}) like any edit.`,
     restore: 'Restore',
@@ -239,8 +233,6 @@ export const S = {
   menu: {
     source: 'Source',
     documentSettings: 'Document settings…',
-    history: 'History',
-    saveVersion: 'Save version…',
     /** Over the panels a document's menu shows (0192). */
     show: 'Show',
     /** The bar over a document while it keeps conflicts (0192: their Next was in the ⋯ menu). */
@@ -314,7 +306,6 @@ export const S = {
     or: 'or',
     findYourWay: 'Finding your way',
     app: 'Undo, settings, help',
-    code: 'Code chunks',
     tree: 'File list',
     newDocument: 'New document',
     navigation: 'Hide or show the sidebar',
@@ -327,8 +318,6 @@ export const S = {
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
-    runChunk: 'Run the chunk',
-    runLine: 'Run the line or selection',
     /** What an empty document says: little (the cues and keys are in Markdown and shortcuts, ⌘/). */
     placeholder: 'Start writing…',
   },
@@ -376,19 +365,6 @@ export const S = {
     onlyNow: 'Only now',
     folded: (n: number) => count(n, 'unchanged part', 'unchanged parts'),
     notKept: 'Not kept: whoever made these changes could not change this document. They are kept here, in its history, to read, and for someone who can change it to take up.',
-  },
-
-  history: {
-    title: 'History',
-    close: 'Close History',
-    openFile: 'Open a file to see its history.',
-    merged: 'Work from elsewhere combined',
-    saved: 'Saved',
-    savedParts: (parts: string) => `Saved: ${parts}`,
-    latest: ' · latest',
-    saves: (n: number, parts: string) => `${count(n, 'save', 'saves')}${parts ? `: ${parts}` : ''}`,
-    more: (shown: string, n: number) => `${shown} and ${n} more`,
-    notKept: (who: string) => `Changes by ${who || 'someone'}, not kept`,
   },
 
   tree: {
@@ -1160,28 +1136,10 @@ export const S = {
   code: {
     /** What runs the code, where no engine's own name is known. */
     engine: 'Code',
-    run: '▶ Run',
-    runTitle: `Run this chunk (${keyLabel('Mod-Shift-Enter')}). ${keyLabel('Mod-Enter')} runs the current line or selection.`,
     cannotRun: 'Code cannot run here now.',
     copyTitle: 'Copy all of this code',
-    stop: 'Stop',
-    stopTitle: 'Interrupt R, and drop queued runs',
-    queued: 'Queued…',
-    running: (secs: number) => `Running… ${secs > 0 ? `${secs} s` : ''}`,
-    /** A run on another device of the workspace, waiting or under way there (0062). */
-    queuedOn: (device: string) => `Queued on ${device}…`,
-    runningOn: (device: string, secs: number) => `Running on ${device}… ${secs > 0 ? `${secs} s` : ''}`,
-    codeChanged: 'code changed since',
-    codeChangedTitle: 'The chunk has been edited since this output was produced',
-    clear: 'Clear this output',
-    noOutput: 'No output.',
     drawingTitle: 'Click to change what it draws',
     drawingUnreadable: 'What was drawn could not be shown.',
-    plot: 'Plot',
-    ranPart: 'Ran part · ',
-    /** Where a run from another device of the workspace ran. */
-    onDevice: (device: string) => `on ${device}`,
-    rows: (shown: number, all: number, cols: number) => `${shown < all ? `${shown.toLocaleString()} of ` : ''}${count(all, 'row', 'rows')} · ${count(cols, 'column', 'columns')}`,
     language: 'language',
     editAtom: (what: string) => `Edit ${what}`,
     doubleClick: 'Double-click to edit',

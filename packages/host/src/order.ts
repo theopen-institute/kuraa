@@ -95,9 +95,10 @@ export function ordersAfterCreate(
  * written is said in the log, and what it should have named shown as the views
  * show what an order does not name.
  */
-export async function followOrders(host: OrderHost & { listFiles(): Promise<string[]>; log(message: string): void }, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string): Promise<void> {
+export async function followOrders(host: OrderHost & { listFiles(): Promise<string[]>; log(message: string): void }, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string, listed?: string[]): Promise<void> {
   try {
-    const next = change(await readOrders(host, (await host.listFiles()).filter((p) => orderedFolder(p) !== null)));
+    // The workspace's files, as the caller has just listed them where it has (each listing reads the whole index).
+    const next = change(await readOrders(host, (listed ?? (await host.listFiles())).filter((p) => orderedFolder(p) !== null)));
     await writeOrders(host, next, message);
   } catch (e) {
     host.log(`could not update the order after a change: ${(e as Error).message}`);

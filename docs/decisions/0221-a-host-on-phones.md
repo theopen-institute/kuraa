@@ -290,6 +290,10 @@ touch screens; [0309](0309-a-long-press-for-a-right-click.md): a long press for 
 
 ### Step 7 · The host on Bare, tested
 
+Measured: [0323](0323-the-host-on-bare-measured.md). 0265's tests under Bare on Linux and a Mac in CI; the
+host under Bare 10–25% slower than under Node, about the same memory, a third of the download; what falls short for
+the desktop app listed there, and whether it moves left to the owner.
+
 The host's integration tests run under Bare too (with step 3's git), on Linux, macOS and Windows in
 CI, so the phone's host is the desktop's, checked at each change. Then the desktop app on Bare,
 measured against Node (how it starts, how fast it opens and syncs a large workspace, memory, the
@@ -314,7 +318,8 @@ itself).
 - **Going to the background** saves and commits, as quitting does on a computer; coming back connects
   again; a background refresh syncs now and then.
 - **Not on a phone at first:** finding devices on the local network (Apple grants multicast only on
-  request: asked for, then turned on).
+  request: asked for, then turned on). Asked for, with the device's name, in [0324](0324-what-apple-grants-on-request.md):
+  in the app once granted.
 
 ### Step 9 · What a server does for a phone
 

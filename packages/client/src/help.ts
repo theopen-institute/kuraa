@@ -29,10 +29,6 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): Help
       { does: h.forward, keys: [APP_KEYS.forward] },
       { does: h.beside, keys: [APP_KEYS.beside] },
     ]),
-    group(h.code, [
-      { does: h.runChunk, keys: [APP_KEYS.runChunk] },
-      { does: h.runLine, keys: [APP_KEYS.runLine] },
-    ]),
     group(h.app, [
       { does: h.undo, keys: [APP_KEYS.undo] },
       { does: h.redo, keys: [APP_KEYS.redo] },
@@ -48,8 +44,8 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument]): Help
 /**
  * The sheet: the editor modules' help, grouped as they group it, each line
  * once (R Markdown's includes Markdown's), then the client's. A module's line
- * whose group the client also has (R Markdown's chunk, under Code chunks) is
- * listed there, before the client's. `modules` are the editor modules that
+ * whose group the client also has (a format's under Editing, say) is listed
+ * there, before the client's. `modules` are the editor modules that
  * are on, by type id.
  */
 export function helpSheet(modules: Record<string, FormatEditor>, newDocument?: string[]): HelpGroup[] {

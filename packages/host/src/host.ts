@@ -1314,7 +1314,7 @@ export class Host {
     // A folder made with them: nothing in it but what was made now.
     const isNewFolder = (folder: string) => all.every((p) => !p.startsWith(`${folder}/`) || made(p));
     const hidden = (p: string) => this.belongsTo(p) !== null;
-    await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`);
+    await followOrders(this, (orders) => ordersAfterCreate(orders, paths, { hidden, isNewFolder }), `Order after adding ${paths.length === 1 ? paths[0] : `${paths.length} files`}`, all);
   }
 
   /** New files written and committed (`commit`), or none of them left (0136). Call inside serial(). */

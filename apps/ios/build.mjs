@@ -31,6 +31,8 @@
 //                      (a shallow clone's is refused: it counts the commits it has)
 //   KURAA_IOS_EXPORT_COMPLIANCE_CODE  the code Apple gives for the app's encryption once its documentation is
 //                      approved: in the Info.plist, App Store Connect asks no more of each build (0291, 0308)
+//   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
+//                      there: multicast,device-name (0324)
 //
 // Needs Xcode (with an iOS Simulator runtime) and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
 // --target aarch64-apple-ios, --target aarch64-apple-ios-sim, then --xcframework).
@@ -75,6 +77,19 @@ const build = env.KURAA_IOS_BUILD ?? (() => {
 /** For the App Store, signed by hand with this profile and the Apple Distribution certificate (KURAA_IOS_PROFILE). */
 const profile = mode === 'archive' ? env.KURAA_IOS_PROFILE : undefined;
 const compliance = env.KURAA_IOS_EXPORT_COMPLIANCE_CODE;
+/**
+ * What Apple grants an app only on request (0324), put in the app once it is granted for org.kuraa.ios: until then a
+ * signed build that asks for it fails, as no profile has it. Once granted, set here (and the App Store profile made
+ * again, which then has it: the release environment's IOS_APP_STORE_PROFILE).
+ *   multicast     finding your devices on the local network (lan.ts), as computers do: com.apple.developer.networking.multicast
+ *   device-name   the name its person gave the device ("Ada's iPhone"), not "iPhone": the device's name among your
+ *                 devices (com.apple.developer.device-information.user-assigned-device-name)
+ */
+const GRANTED = { multicast: false, 'device-name': false };
+for (const g of (env.KURAA_IOS_GRANTED ?? '').split(',').filter(Boolean)) {
+  if (!(g in GRANTED)) throw new Error(`KURAA_IOS_GRANTED: ${g} is not one of ${Object.keys(GRANTED).join(', ')}`);
+  GRANTED[g] = true;
+}
 
 // XcodeGen, pinned: its release and the checksum of its download.
 const XCODEGEN = { version: '2.47.0', sha256: '6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd' };
@@ -165,6 +180,8 @@ const project = [
   '        # V8 reserves more virtual memory than iOS allows an app by default: without this, the app ends as the host',
   '        # starts, on an iPhone (not the Simulator). As bare-kit-swift says.',
   '        com.apple.developer.kernel.extended-virtual-addressing: true',
+  ...(GRANTED.multicast ? ['        com.apple.developer.networking.multicast: true'] : []),
+  ...(GRANTED['device-name'] ? ['        com.apple.developer.device-information.user-assigned-device-name: true'] : []),
   '    info:',
   '      path: Info.plist',
   '      properties:',

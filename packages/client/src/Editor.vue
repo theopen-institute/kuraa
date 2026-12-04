@@ -21,7 +21,6 @@ import { editorContext, historyKeys, nodeViewsFor } from './editing.js';
 import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { ChunkRunner, collectChunks } from './runs.js';
-import { onChunkAdvisors } from './code.js';
 import { carryOver } from './carry.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
@@ -451,8 +450,6 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
   // workspace's answer can come after the document opens) or runs nothing: told when that changes, it shows
   // its chunks as they then stand. Opening the document again for it would lose what is being typed (0134).
   const runner = runnable ? markRaw(new ChunkRunner(api, path, runInfo(), () => user.value)) : null;
-  // Components' advice on its chunks (0320), drawn again as one comes or goes.
-  const stopAdvice = runner ? onChunkAdvisors(() => runner.adviceChanged()) : null;
   let runnerShown = false;
   let runnerLoaded = false;
   let chunkTimer: ReturnType<typeof setTimeout> | undefined;
@@ -747,7 +744,6 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     margin.value = [];
     selectionBar.value = null;
     cancelled = true;
-    stopAdvice?.();
     if (runInfoChanged === toldRunInfo) runInfoChanged = null;
     clearTimeout(slowTimer);
     clearTimeout(chunkTimer);

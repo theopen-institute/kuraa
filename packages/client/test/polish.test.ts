@@ -118,18 +118,20 @@ describe('the shortcuts sheet', () => {
     expect(sheet[0]!.items).toHaveLength(1);
     expect(sheet.slice(0, 2).every((g) => !g.app)).toBe(true);
     const keys = sheet.filter((g) => g.app).flatMap((g) => g.items.flatMap((i) => i.keys ?? []));
-    expect(keys).toEqual(expect.arrayContaining(['Mod-/', 'Mod-,', 'Mod-Shift-f', 'Mod-Enter', 'F2']));
-    // Find's keys are its feature's (0313), no longer the client's.
+    expect(keys).toEqual(expect.arrayContaining(['Mod-/', 'Mod-,', 'Mod-Shift-f', 'F2']));
+    // Find's keys are its feature's (0313), and a chunk's run keys the code component's (0322): no longer the client's.
     expect(keys).not.toContain('Mod-f');
+    expect(keys).not.toContain('Mod-Enter');
   });
 
   it('lists a module’s line in the client’s group of the same title, first', () => {
-    const rmd: FormatEditor = { label: 'R Markdown', help: [{ group: S.help.code, type: '```{r}', enter: true, keys: ['Mod-Alt-i'], does: 'New R chunk' }] };
+    const rmd: FormatEditor = { label: 'R Markdown', help: [{ group: S.help.app, keys: ['Mod-Alt-i'], does: 'New R chunk' }] };
     const sheet = helpSheet({ rmd });
-    expect(sheet.filter((g) => g.title === S.help.code)).toHaveLength(1);
-    const code = sheet.find((g) => g.title === S.help.code)!;
-    expect(code.app).toBe(true);
-    expect(code.items.map((i) => i.does)).toEqual(['New R chunk', S.help.runChunk, S.help.runLine]);
+    expect(sheet.filter((g) => g.title === S.help.app)).toHaveLength(1);
+    const app = sheet.find((g) => g.title === S.help.app)!;
+    expect(app.app).toBe(true);
+    expect(app.items[0]!.does).toBe('New R chunk');
+    expect(app.items.map((i) => i.does)).toContain(S.help.undo);
   });
 
   it('filters by what a line is, its note, its cue or its keys as shown', () => {

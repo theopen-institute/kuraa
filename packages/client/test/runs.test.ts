@@ -3,8 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { hashText } from '@kuraa/kernel';
 import type { RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/model';
-import { addChunkAdvisor, adviseChunk } from '../src/code.js';
-import { ChunkRunner, describeRun, type Chunk } from '../src/runs.js';
+import { ChunkRunner, type Chunk } from '../src/runs.js';
 import type { HostApi, RunInfo } from '../src/api.js';
 
 const chunk = (index: number, code: string, label: string | null = null, engine = 'r'): Chunk =>
@@ -72,15 +71,6 @@ describe('ChunkRunner', () => {
     runner.receive({ type: 'run-session', session: { ...session([step(a)]), engine: 'python' } });
     expect(runner.chunkState(c.pos)?.session).toBeNull();
   });
-
-  it('asks the components for advice, the first to give some', () => {
-    const { runner } = setup([a, b, c]);
-    expect(runner.advice(c.pos)).toBeNull();
-    const stops = [addChunkAdvisor(() => null), addChunkAdvisor((s) => ({ marker: { text: `${s.above.length} above`, title: '' } })), addChunkAdvisor(() => ({ marker: { text: 'later', title: '' } }))];
-    expect(runner.advice(c.pos)?.marker?.text).toBe('2 above');
-    for (const stop of stops) stop();
-    expect(adviseChunk(runner.chunkState(c.pos)!)).toBeNull();
-  });
 });
 
 describe('outputs from another device (0058)', () => {
@@ -117,13 +107,6 @@ describe('outputs from another device (0058)', () => {
     runner.receive({ type: 'run', run: { ...running, id: 'mine', device: undefined, queuedAt: '2026-11-22T09:00:00.000Z', state: 'queued' } });
     expect(runner.state(a.pos).pending?.id).toBe('mine');
     expect(runner.busy).toBe(true);
-  });
-
-  it('says which device a run came from, and its day when not today', () => {
-    const run = theirs('r', '2026-11-20T10:00:00.000Z');
-    const label = describeRun(run, new Date('2026-11-22T12:00:00.000Z'));
-    expect(label).toMatch(/^Bo · on bo-laptop · .*20.* · 1\.2 s$/);
-    expect(describeRun({ ...run, device: undefined }, new Date(run.finishedAt!))).not.toContain(' on ');
   });
 });
 

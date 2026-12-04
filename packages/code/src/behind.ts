@@ -7,8 +7,16 @@
 //
 // Chunks have no ids, so a step is matched to a chunk as runs are: a labelled chunk by its label; an unlabelled one
 // by its position or its code. A chunk's latest step is the one that counts: it is what the session holds of it.
-import type { ChunkAdvice, CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa/feature-kit/client';
+import type { CodeChunkKey, CodeChunkState, CodeStep } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
+
+/** What is said with a chunk (chunks.ts draws it). */
+export interface ChunkAdvice {
+  /** A few words beside its output, saying it may be out of date (`text`), and more as its title. */
+  marker?: { text: string; title: string };
+  /** Offered beside Run: the chunks above to run first (`above`'s, by index, in order), the button's label and title. */
+  runFirst?: { label: string; title: string; chunks: number[] };
+}
 
 export type BehindReason = 'changed' | 'not-run' | 'incomplete';
 

@@ -177,14 +177,10 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .files-list li button { display: flex; gap: var(--sp-8); align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); }
 .files-list li button.active { background: var(--selected); }
 .files-list-folder { font-size: var(--fs-12); margin-left: auto; }
-.panes.history-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
-.panes.history-open.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px minmax(320px, 34%); }
 /* The inspector (0210): a narrow column of its own, last, beside whatever else is open. */
 .panes.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) var(--inspector); }
-.panes.history-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 280px var(--inspector); }
 .panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(300px, 32%) var(--inspector); }
-.panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr) 260px minmax(300px, 28%) var(--inspector); }
 .panes { --inspector: 272px; }
 .pane { min-height: 0; overflow: auto; }
 .pane-left, .pane-right { background: var(--panel); }
@@ -508,11 +504,6 @@ html.keyboard .format-bar { padding-bottom: 0; }
 }
 .ProseMirror-yjs-selection { opacity: 0.25; }
 
-.history { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-12); }
-.history li button { display: grid; gap: var(--sp-1); width: 100%; text-align: left; border: 0; border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
-.history li.selected button { background: var(--accent-soft); }
-.history-subject { font-weight: 600; }
-.history-meta, .history-people { font-size: var(--fs-12); color: var(--muted); }
 
 /* The bottom of the sidebar: connection, who is here, and the menu. */
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -575,7 +566,7 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 
 @media (max-width: 900px) {
   .panes { --nav: 236px; }
-  .panes, .panes.history-open, .panes.side-open, .panes.history-open.side-open, .panes.inspector-open, .panes.history-open.inspector-open, .panes.side-open.inspector-open, .panes.history-open.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
+  .panes, .panes.side-open, .panes.inspector-open, .panes.side-open.inspector-open { grid-template-columns: var(--nav) minmax(0, 1fr); }
   /* History, side panels and the inspector (0294): no room for a column of their own, so a sheet over the page's lower
      part (the page's, not the sidebar's), never hidden; the page's top, its ⋯ among it, stays in view. Several open:
      the last opened on top. */
@@ -682,35 +673,10 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   color: var(--muted); opacity: 0.9; user-select: none; pointer-events: none;
 }
 
-/* Running chunks: controls in the chunk header, the latest output below the code. */
-.chunk-actions { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); font: 12px var(--font); }
+/* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
 .chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
 .chunk-button:hover { color: var(--text); background: var(--selected); }
-.chunk-button.run { color: var(--accent); font-weight: 600; }
-.chunk-button.stop { color: var(--warn); }
-.chunk-status { color: var(--muted); padding: 0 var(--sp-4); }
-.chunk-output { border-top: 1px solid var(--border); background: var(--surface); font-size: var(--fs-13); }
-.chunk-output.pending .chunk-outputs { opacity: 0.45; }
-.chunk-meta { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-3) var(--sp-8); font: 11px var(--font); color: var(--muted); }
-.chunk-meta .clear { margin-left: auto; padding: 0 var(--sp-5); }
-.chunk-stale { color: var(--warn); }
-.chunk-button.rebuild { color: var(--warn); }
-.chunk-output.stale .chunk-outputs { opacity: 0.7; }
-.chunk-outputs { padding: var(--sp-2) var(--sp-10) var(--sp-8); display: grid; gap: var(--sp-6); overflow-x: auto; }
-.chunk-outputs pre { margin: 0; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.out-message { color: var(--muted); }
-.out-warning { color: var(--warn); }
 .out-error { color: var(--tok-deleted); }
-.out-note, .out-none { color: var(--muted); font-style: italic; }
-.out-image { max-width: 100%; height: auto; display: block; background: #fff; border-radius: var(--r-3); }
-.out-table { overflow-x: auto; }
-.out-table table { border-collapse: collapse; font: 12px/1.4 var(--mono); }
-.out-table th, .out-table td { padding: var(--sp-2) var(--sp-10) var(--sp-2) 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
-.out-table thead th { font-weight: 600; vertical-align: bottom; }
-.out-table .rowname { text-align: left; color: var(--muted); font-weight: 400; }
-.out-type { display: block; font-weight: 400; font-size: var(--fs-10_5); color: var(--muted); }
-.out-table td.na { color: var(--muted); font-style: italic; }
-.out-table-foot { font: 11px var(--font); color: var(--muted); padding-top: var(--sp-3); }
 
 /* Notes. References are superscript labels; inline notes are small chips with their text;
    note definitions sit in a block with their label in the margin. */
@@ -895,13 +861,6 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
 .conflict-version-body > :last-child { margin-bottom: 6px; }
 .conflict-original { background: none; border-style: dashed; }
 .conflict-original .conflict-version-body { color: var(--muted); }
-/* History: editing sessions fold their saves; saves inside are quieter; versions stand out. */
-.history-session > button .history-subject { font-weight: 500; }
-.history-caret { display: inline-block; width: 1em; color: var(--muted); }
-.history-saves { list-style: none; margin: 0 0 4px 14px; padding: 0; border-left: 1px solid var(--border); }
-.history-saves .history-subject { font-weight: 400; font-size: var(--fs-13); }
-.history-merge .history-subject { font-weight: 500; color: var(--muted); }
-.history-not-kept .history-subject { font-style: italic; color: var(--muted); }
 /* Devices: who is in the workspace, and whether each is connected. */
 .menu-devices { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
 .menu-devices li { display: flex; align-items: center; gap: var(--sp-6); }

@@ -21,7 +21,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { CommitInfo, HostApi } from './api.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp } from './features.js';
 import { explain } from './errors.js';
-import { addChunkAdvisor } from './code.js';
+import { addChunkDrawer } from './code.js';
 import { guardPlugin } from './guardPlugin.js';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
@@ -72,6 +72,12 @@ export interface FeatureHostOptions {
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
   documentShown(): boolean;
+  /** The open document's path, while one is shown: given to a `document` command (0317). */
+  documentPath?(): string | null;
+  /** A version of the open document is shown in its place, where a panel that says `versions` stays (0317). */
+  versionShown?(): boolean;
+  /** A version was saved by a feature: the history has one more. */
+  committed?(): void;
   /** A file shown as it is is open (0198: a PDF), where a document's panels that say `shown` can be shown (0214). */
   fileShown?(): boolean;
   /** A panel was asked for: menus over the page close. */
@@ -215,6 +221,17 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const toolListeners = new Set<() => void>();
   /** Told when the open document's code session is another (0092). */
   const codeListeners = new Set<() => void>();
+  /** Told when the history may have a version more (DocumentService.onHistory, 0317). */
+  const historyListeners = new Set<() => void>();
+  function historyChanged() {
+    for (const fn of [...historyListeners]) {
+      try {
+        fn();
+      } catch (e) {
+        console.warn('[kuraa] a component did not take the history changing', e);
+      }
+    }
+  }
   const tell = (set: Set<() => void>, what: string) => {
     for (const fn of [...set]) {
       try {
@@ -243,8 +260,16 @@ export function useFeatureHost(o: FeatureHostOptions) {
         await api.value.setHeader(p, fields, o.person());
       },
       history: async (p) => (await api.value.history(p)).map((c) => ({
-        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind,
+        id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind, subject: c.subject,
       })),
+      saveVersion: async (p, name) => {
+        await api.value.version(p, name);
+        o.committed?.();
+      },
+      onHistory: (fn) => {
+        historyListeners.add(fn);
+        return () => historyListeners.delete(fn);
+      },
     },
     code: {
       session: () => o.codeSession?.() ?? null,
@@ -252,7 +277,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         codeListeners.add(fn);
         return () => codeListeners.delete(fn);
       },
-      adviseChunks: (fn) => addChunkAdvisor(fn),
+      drawChunks: (fn) => addChunkDrawer(fn),
     },
     tools: {
       list: () => api.value.tools(),
@@ -444,8 +469,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     else browserStorage().local.remove(INSPECTOR_KEY);
   });
   const findPanel = (feature: string, panel: string) => features.value.find((f) => f.feature.id === feature)?.feature.panels?.find((p) => p.id === panel);
-  /** Whether a panel may be shown now: a workspace's always; a document's with a document, or beside a shown file where it says so (0214). */
-  const panelHere = (panel: FeaturePanelSpec) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.());
+  /** Whether a panel may be shown now: a workspace's always; a document's with a document, beside a shown file where it says so (0214), or beside a version of it where it says so (0317). */
+  const panelHere = (panel: FeaturePanelSpec) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.())
+    || (!!panel.versions && !!o.versionShown?.());
   /** Whether a command may be used now: a document's with a document; a panel's where its panel may be shown. */
   const commandHere = (c: BoundCommand) => {
     if (c.about !== 'document') return true;
@@ -545,7 +571,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Commands (0091): each feature's, and one for each of its panels, with their
   // keys bound once (the first to claim keys has them; keys the app or a format
   // has are never taken), filling menu items that name them, and on the sheet.
-  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, f.feature.helpGroup ?? f.status.label, f.ctx)));
+  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, f.feature.helpGroup ?? f.status.label, f.ctx, () => o.documentPath?.() ?? null)));
   const claimed = computed(() => claimKeys(allCommands.value, o.takenKeys?.() ?? []));
   /** The commands, those refused their keys without them (they are still done from menus). */
   const commands = computed(() => {
@@ -887,7 +913,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const pages = computed(() => (ready.value ? features.value.flatMap((f) => (f.feature.pages ?? []).map((page) => ({ active: f, page, key: `${f.feature.id}:${page.id}` }))) : []));
 
   return {
-    status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged,
+    status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,

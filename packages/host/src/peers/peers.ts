@@ -85,6 +85,8 @@ const SERVER_CATCHUP_MS = 30_000;
 const SPACE_CHANGERS = 'Only whoever chose who reads it, or the workspace’s owner, changes that';
 
 export interface PeerOptions {
+  /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
+  deviceName?: string;
   /** DHT bootstrap nodes (`host:port`): a private network, or tests. Default: Hyperswarm's public ones. */
   bootstrap?: (string | { host: string; port: number })[];
   /** The most one fetch from a device may bring, in bytes. */
@@ -438,6 +440,7 @@ export class Peers {
       bootstrap: opts.bootstrap,
       // A server's larger limit is for its first copy of a workspace (hub.ts, joining): each fetch after, the usual (0112).
       maxPeers: opts.maxPeers,
+      deviceName: opts.deviceName,
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
       relays: opts.relays,

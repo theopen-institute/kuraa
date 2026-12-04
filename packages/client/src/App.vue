@@ -770,6 +770,15 @@ function useSettings(s: Settings) {
   you.change({ name: s.name, email: s.email, color: s.color });
 }
 
+/**
+ * This device named as Kuraa first starts on it (0332): given to the hub, which names it so in every workspace. Not
+ * named (the hub not yet up, or not this page's to name), its workspaces call it by the computer's name, and Settings ›
+ * You names it later.
+ */
+function nameDevice(name: string) {
+  void hubApi.value.setDeviceName(name).catch((e: Error) => console.warn(S.device.failed(e.message)));
+}
+
 // The features' runtime stops what it started as the page goes.
 onBeforeUnmount(() => fh.dispose());
 
@@ -1197,7 +1206,7 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :shell="shell"
       :cancellable="isComplete(settings)"
       @cancel="editingSettings = false"
-      @save="(s) => { useSettings(s); editingSettings = false; }"
+      @save="(s, device) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); }"
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />

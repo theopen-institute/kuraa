@@ -143,7 +143,7 @@ test('people on two devices edit one document; a member made owner renames their
     await bo.getByTestId('rename-device').click();
     await bo.getByTestId('ask').locator('input').fill('Bo’s laptop');
     await bo.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
-    await expect(bo.getByTestId('device-self')).toContainText('bo-s-laptop');
+    await expect(bo.getByTestId('device-self')).toContainText('Bo’s laptop');
     await bo.getByTestId('member-back').click();
     // Then blocks Ada's computer (an admin's: the owner's to say), from her view: its key blocked, for good (the
     // question says so, 0138); she keeps her copy, and stays in the workspace.

@@ -1075,7 +1075,7 @@ describe('equal members, and forks', () => {
     await until(async () => (await c.host.peers!.status()).devices.filter((d) => d.online).length === 2, 15_000, 'cee meets both');
     // The newest member renames its device; it may not remove anyone else's.
     expect((await api(c, '/api/peers/name', { method: 'POST', body: JSON.stringify({ name: 'Cy’s laptop' }) })).status).toBe(200);
-    expect((await c.host.peers!.status()).device.name).toBe('cy-s-laptop');
+    expect((await c.host.peers!.status()).device.name).toBe('Cy’s laptop');
     const adaKey = (await a.host.peers!.status()).device.key;
     expect((await api(c, `/api/peers/devices/${adaKey}`, { method: 'DELETE' })).status).toBe(403);
     // Ada, the owner, removes Cy's computer: its key dropped here, and every device turns it away.

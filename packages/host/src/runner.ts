@@ -204,6 +204,11 @@ interface Session {
   whenGone: Set<() => void>;
   /** The workspace paths hidden from it (besides the policy's own), once it has been told them: as it opens. */
   hide: string[] | null;
+  /**
+   * Which file on disk each hidden path was as it opened (hideStamps): a file replaced since (a save writes a new file
+   * and renames it over the old; a checkout does the same) is no longer covered by what hides it (0137).
+   */
+  hideStamps: string | null;
   /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
   usedAt: number;
   info: RunSessionInfo;
@@ -1035,7 +1040,7 @@ export class Runner {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -1078,6 +1083,7 @@ export class Runner {
     const ctx = this.context(engine, config);
     const hide = await this.hiddenNow(path);
     s.hide = hide;
+    s.hideStamps = await hideStamps(this.o.root, hide);
     // Restarted, left idle or closed while that was asked (0136): opened now, its process would be nobody's to stop.
     if (s.dropped) throw new Error('The session was stopped before it started.');
     const session = engine.open({
@@ -1168,14 +1174,17 @@ export class Runner {
     // A session opened for an earlier run was shown the workspace as it might be read then. If what
     // this document's code may not see has changed since (a file put in a space fewer people read,
     // a reader added to the document), it is no session for this run: a fresh one, and the run says so (0136).
-    let afresh = false;
+    let afresh: string | null = null;
     if (s.hide) {
       const hide = await this.unlessCancelled(job, this.hiddenNow(path));
-      if (this.sessions.get(s.key) === s && (hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]))) {
-        this.forget(s, 'stopped', 'Stopped: which files this document’s code may read has changed.');
+      const changed = hide.length !== s.hide.length || hide.some((p, i) => p !== s.hide![i]);
+      // Or a file it hides was replaced on disk since it opened (0137): what hid the old one does not cover the new.
+      const replaced = !changed && s.hideStamps !== null && (await this.unlessCancelled(job, hideStamps(this.o.root, hide))) !== s.hideStamps;
+      if (this.sessions.get(s.key) === s && (changed || replaced)) {
+        this.forget(s, 'stopped', changed ? 'Stopped: which files this document’s code may read has changed.' : 'Stopped: a file this document’s code may not read was saved, so its session starts afresh.');
         await this.stopSession(s);
-        this.o.log(`stopped the ${s.engine.id} session for ${path}: what it may not see has changed`);
-        afresh = true;
+        this.o.log(`stopped the ${s.engine.id} session for ${path}: ${changed ? 'what it may not see has changed' : 'a file it may not see was replaced'}`);
+        afresh = changed ? 'which files this document’s code may read has changed' : 'a file this document’s code may not read was saved';
       }
       s = this.sessionFor(path, job.engine);
     }
@@ -1223,7 +1232,7 @@ export class Runner {
       });
       record.outputs = tidy(result.outputs);
       if (overran) record.outputs.push({ type: 'error', text: `Stopped after ${minutes(longest)}, the longest a run may take here.` });
-      if (afresh) record.outputs.unshift({ type: 'note', text: 'Started afresh for this run: which files this document’s code may read has changed. Nothing run before it is defined now.' });
+      if (afresh) record.outputs.unshift({ type: 'note', text: `Started afresh for this run: ${afresh}. Nothing run before it is defined now.` });
       record.state = overran ? 'failed' : result.interrupted ? 'interrupted' : record.outputs.some((o) => o.type === 'error') ? 'failed' : 'done';
       if (result.interrupted && !overran) record.outputs.push({ type: 'note', text: 'Interrupted.' });
     } finally {
@@ -1325,6 +1334,20 @@ export class Runner {
     this.sessions.clear();
     await Promise.all(sessions.map((s) => this.stopSession(s)));
   }
+}
+
+/**
+ * Which file or folder on disk each hidden path is now (its device and inode), in one string to compare (0137): a path
+ * replaced (a new file renamed over it, a folder moved away and made again) is another, and what was put over the old
+ * one in a session no longer covers it. One gone is said as gone.
+ */
+async function hideStamps(root: string, hide: string[]): Promise<string> {
+  const out: string[] = [];
+  for (const rel of hide) {
+    const st = await lstat(join(root, rel)).catch(() => null);
+    out.push(st ? `${st.dev}:${st.ino}` : '-');
+  }
+  return out.join(',');
 }
 
 /** The most folders looked into to find those hidden whole: past it, each file is hidden by its own name. */

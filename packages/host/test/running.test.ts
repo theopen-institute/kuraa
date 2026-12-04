@@ -2,7 +2,7 @@
 // see, how many there are, what code leaves behind, and which output is which
 // chunk's. With an engine and an environment that start no process.
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MadeFrom, RoomMessage, RunRecord, RunSessionInfo } from '@kuraa/session/model';
@@ -253,6 +253,23 @@ describe('what is hidden from code', () => {
     symlinkSync(join(root, 'top.csv'), join(root, 'mixed', 'inner', 'link'));
     expect(await hiddenOnDisk(root, ['mixed/inner/d.csv'])).toEqual(['mixed/inner/d.csv']);
     expect(await hiddenOnDisk(root, [])).toEqual([]);
+  });
+
+  it('starts a session afresh where a file it hides was replaced on disk, as a save does (0137)', async () => {
+    const t = setup({ hidden: async () => ['pay.csv'] });
+    writeFileSync(join(t.root, 'pay.csv'), 'a');
+    expect((await t.finished(t.run('first'))).state).toBe('done');
+    // Written where it is (the same file): what hides it still covers it, so the session goes on.
+    writeFileSync(join(t.root, 'pay.csv'), 'b');
+    expect((await t.finished(t.run('second'))).outputs).toEqual([{ type: 'text', text: 'second' }]);
+    expect(t.opened).toHaveLength(1);
+    // Saved as the app saves: a new file renamed over it. What hid the old one no longer covers it: a fresh session.
+    writeFileSync(join(t.root, 'pay.csv.new'), 'c');
+    renameSync(join(t.root, 'pay.csv.new'), join(t.root, 'pay.csv'));
+    const third = await t.finished(t.run('third'));
+    expect(t.opened).toHaveLength(2);
+    expect(t.opened[0]!.stopped).toBe(true);
+    expect(third.outputs[0]).toMatchObject({ type: 'note', text: expect.stringContaining('Started afresh') });
   });
 });
 

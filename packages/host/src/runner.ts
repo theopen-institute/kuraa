@@ -30,7 +30,7 @@ import {
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa/run-kit/node';
 import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa/session/server';
 import type { RunComponents } from './components.js';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import { ToolStore, type ToolEnv, type ToolInfo, type ToolResult } from './tools.js';
 import { downloadInfo, startDownload, startRemove } from './render-downloads.js';
 
@@ -841,9 +841,7 @@ export class Runner {
       if (!runs.length) await rm(file, { force: true });
       else {
         await mkdir(dirname(file), { recursive: true });
-        const tmp = `${file}.${process.pid}.tmp`;
-        await writeFile(tmp, JSON.stringify({ path, runs }));
-        await renameOver(tmp, file);
+        await writeAtomic(file, JSON.stringify({ path, runs }));
       }
       for (const fn of this.cacheListeners) fn(path);
     });

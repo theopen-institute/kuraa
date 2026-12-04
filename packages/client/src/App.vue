@@ -11,7 +11,8 @@ import { isComplete, loadSettings, saveSettings, type Settings } from './setting
 import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
-import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
+import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
@@ -264,6 +265,20 @@ onBeforeUnmount(() => prefetcher.stop());
 const coreMenu = shallowRef<{ x: number; y: number; items: MenuItem[] } | null>(null);
 /** Files…: the plain list of the workspace's files (the menu at the upper left). */
 const listingFiles = ref(false);
+/** The same list, what is chosen opened in a new tab of this pane (0343: the tabs' ＋, where one pane is seen). */
+const newTabIn = ref<string | null>(null);
+/**
+ * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): every pane's tabs shown,
+ * one tab or more, with ＋ and the other pane at their right; no pane offered beside.
+ */
+const oneAtATime = ref(false);
+{
+  const q = typeof matchMedia === 'function' ? matchMedia(ONE_PANE_QUERY) : null;
+  const changed = () => (oneAtATime.value = !!q?.matches);
+  changed();
+  q?.addEventListener('change', changed);
+  onBeforeUnmount(() => q?.removeEventListener('change', changed));
+}
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
 const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value));
 const navApp: NavigationApp = {
@@ -347,6 +362,15 @@ watch(() => {
 }, () => {
   if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
+// The drawer swiped open from the window's left edge and closed by a swipe back (0342).
+const stopDrawerSwipe = drawerSwipe({
+  enabled: () => navDrawer.value,
+  open: () => !navHidden.value,
+  setOpen: (open) => setNavHidden(!open),
+  drawer: () => document.querySelector<HTMLElement>('.panes.nav-drawer > .layout-area > *'),
+  scrim: () => document.querySelector<HTMLElement>('.nav-scrim'),
+});
+onBeforeUnmount(stopDrawerSwipe);
 
 
 /** Open a file at a range of its text (a feature asked). */
@@ -797,6 +821,7 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   folderViews: () => fh.folderViews.value,
   carriedEdits,
   coreMenu,
+  narrow: () => oneAtATime.value,
 });
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { commandList } = useAppCommands({
@@ -866,8 +891,9 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     folderMount: folderMountOf(tab),
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
-    // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either).
-    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
+    // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either); where one pane
+    // is seen at a time, always (0343): how another tab is opened (＋), and the other pane reached.
+    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > (oneAtATime.value ? 0 : 1),
   };
 }));
 /** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */
@@ -928,6 +954,12 @@ const paneApp: PaneGroupApp = {
   closeTab,
   tabMenu,
   toggleBeside,
+  get narrow() { return oneAtATime.value; },
+  newTab: (group) => (newTabIn.value = group),
+  otherPane: (group) => {
+    const other = L.groupOrder(layout.value).find((g) => g !== group);
+    if (other) activateGroup(other);
+  },
   bodyRef,
   closePane,
   goTab,
@@ -1102,8 +1134,10 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
       :feature-items="fh.fileMenu"
       :new-items="viewItems"
       :orders="orders"
+      :narrow="oneAtATime"
       @document-settings="openDocumentSettings"
       @side="openToSide"
+      @tab="(p) => select(p, { in: 'tab' })"
       @created="created"
       @draft="openDraft"
       @permissions="openPermissions"
@@ -1116,6 +1150,13 @@ watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], (
     <input ref="filesPicker" type="file" multiple hidden data-testid="add-files-file" @change="filesPicked" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="coreMenu = null" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
+    <FilesList
+      v-if="newTabIn && ready"
+      :files="shownFiles"
+      :label="S.panes.newTab"
+      @open="(p) => select(p, { in: 'tab', group: newTabIn ?? undefined })"
+      @close="newTabIn = null"
+    />
 
     <DocumentMenu
       v-if="docMenu && path && type && !viewing"

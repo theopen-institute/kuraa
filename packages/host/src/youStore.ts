@@ -12,7 +12,7 @@ import { randomBytes } from './crypto.js';
 import { createTextType } from '@kuraa/text-type';
 import type { DocumentType, FormatType } from '@kuraa/kernel';
 import { HttpError } from './errors.js';
-import { renameOver } from './files.js';
+import { writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryProgram.js';
 import type { HostTimings } from './host.js';
 import { startHost, type RunningHost } from './index.js';
@@ -262,9 +262,7 @@ export class YouKeeper {
       const before = await readFile(file, 'utf8').catch(() => '');
       const after = changeYou(before, change, Date.now(), o);
       if (after !== before) {
-        const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
-        await writeFile(tmp, after);
-        await renameOver(tmp, file);
+        await writeAtomic(file, after);
         await r.host.commitPaths([YOU_FILE], 'Change your settings');
       }
       return readYou(after);
@@ -286,9 +284,7 @@ export class YouKeeper {
       const before = await readFile(file, 'utf8').catch(() => '');
       const after = changeSealed(before, change, Date.now());
       if (after === before) return;
-      const tmp = `${file}.${process.pid}-${randomBytes(6).toString('hex')}.tmp`;
-      await writeFile(tmp, after);
-      await renameOver(tmp, file);
+      await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Change which credentials your computers share');
     });
     this.o.changed?.();

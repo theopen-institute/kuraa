@@ -7,7 +7,8 @@
 // could have written the block's text, or an image, as well. The latest sent for a text is kept. What renders have not
 // used for longest goes, past MAX_KEPT.
 import { hashing } from './crypto.js';
-import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, utimes } from 'node:fs/promises';
+import { writeAtomic } from './files.js';
 import { join } from 'node:path';
 import { checkDrawing } from '@kuraa/drawing-check';
 import { BLOCK_LANGUAGE, drawingText } from '@kuraa/editor-kit';
@@ -54,14 +55,12 @@ export class Drawings {
     const run = this.writes.then(async () => {
       await mkdir(this.dir, { recursive: true });
       const file = join(this.dir, `${key}.svg`);
-      const tmp = `${file}.${process.pid}.tmp`;
-      await writeFile(tmp, checked.svg);
-      await rename(tmp, file);
-      await writeFile(join(this.dir, `${key}.json`), JSON.stringify(meta));
+      await writeAtomic(file, checked.svg);
+      await writeAtomic(join(this.dir, `${key}.json`), JSON.stringify(meta));
       const known = await this.known();
       if (!known.has(language)) {
         known.add(language);
-        await writeFile(join(this.dir, 'languages.json'), JSON.stringify([...known]));
+        await writeAtomic(join(this.dir, 'languages.json'), JSON.stringify([...known]));
       }
       await this.prune();
     });

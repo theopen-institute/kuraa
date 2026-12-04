@@ -21,6 +21,8 @@ const NAV_PAGE_MIN = 360;
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 /** A phone's width (0294): below it, navigation is a drawer over the page, not a column beside it. */
 export const COMPACT_QUERY = '(max-width: 700px)';
+/** Too narrow for panes side by side (0178, 0343): one seen at a time, as style.css has it. */
+export const ONE_PANE_QUERY = '(max-width: 900px)';
 
 export function useNavColumn(ctx: NavColumnContext) {
   // Navigation hidden (0168): the layout put away (still mounted, so its place and search are as they were), for a

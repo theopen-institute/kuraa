@@ -2,6 +2,8 @@
 // The formatting bar (0315): on a touch screen, at the editor's foot (on the keyboard's top, 0314) while the text is
 // edited, what the keys do on a computer a tap away: the format's buttons (`FormatEditor.bar`), undo and redo before
 // them, and the keyboard put away after. A tap keeps the text's focus (the keyboard stays up): the bar takes none.
+// What features offer with the selection (Comment, Code) first, by name, while there is one (0343): in the bar, not
+// over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too.
 import { computed } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -15,6 +17,8 @@ const props = defineProps<{
   redo: Command;
   /** Goes up with every transaction: what is on, and what can be done, asked again. */
   tick: number;
+  /** What features offer with the selection (0082), by name. */
+  actions?: { label: string; run: () => void; testid?: string }[];
 }>();
 
 const UNDO = { paths: ['M5.5 3.5 2.5 6.5l3 3', 'M2.5 6.5h7a4 4 0 0 1 0 8h-2'] };
@@ -67,6 +71,18 @@ function done() {
 <template>
   <div class="format-bar" role="toolbar" :aria-label="S.editor.bar.name" data-testid="format-bar" @mousedown.prevent @pointerdown.prevent>
     <div class="format-bar-items">
+      <template v-if="actions?.length">
+        <button
+          v-for="a in actions"
+          :key="a.label"
+          type="button"
+          tabindex="-1"
+          class="format-bar-button format-bar-action"
+          :data-testid="a.testid"
+          @click="a.run()"
+        >{{ a.label }}</button>
+        <span class="format-bar-divider" aria-hidden="true" />
+      </template>
       <template v-for="b in buttons" :key="b.id">
         <span v-if="b.divided" class="format-bar-divider" aria-hidden="true" />
         <button

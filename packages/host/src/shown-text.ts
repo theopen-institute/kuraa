@@ -9,7 +9,8 @@
 // it took too long: tried again another time).
 import { hashing } from './crypto.js';
 import { constants } from 'node:fs';
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { writeAtomic } from './files.js';
 import { join } from 'node:path';
 import type { ShownText, ShownType } from '@kuraa/kernel';
 
@@ -160,9 +161,7 @@ export class ShownTexts {
       const dir = await this.o.dir();
       await mkdir(dir, { recursive: true });
       const file = join(dir, `${key}.json`);
-      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-      await writeFile(tmp, JSON.stringify(value));
-      await rename(tmp, file);
+      await writeAtomic(file, JSON.stringify(value));
       if (this.written++ % PRUNE_EVERY === 0) await this.prune(dir);
     } catch (e) {
       this.o.log(`what was read of a file could not be kept: ${(e as Error).message}`);

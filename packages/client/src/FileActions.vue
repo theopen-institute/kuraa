@@ -34,6 +34,8 @@ const props = defineProps<{
   newItems?: () => FeatureMenuItem[];
   /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
   orders?: Record<string, string[]>;
+  /** One pane seen at a time (0343): a file is not offered beside, where it could not be seen. */
+  narrow?: boolean;
 }>();
 const emit = defineEmits<{
   /** Something changed: refresh, and open this file afterwards (null: none; omitted: as is). */
@@ -45,6 +47,8 @@ const emit = defineEmits<{
   documentSettings: [path: string];
   /** Open this file to the side of the one open, in another pane (0178). */
   side: [path: string];
+  /** Open this file in a tab of its own (0343: ⌘-click's, for a touch screen). */
+  tab: [path: string];
   /** A new document was made by New file: it opens with the cursor in its text (0303). */
   created: [path: string];
   /** A new document opened with no file yet (0097): made when there is first something in it. */
@@ -398,8 +402,14 @@ function menuItems(path: string, plus = false): ContextItem[] {
     // In groups (0192): where to open it; what features do with it as a thing in the tree (New document inside, Merge
     // with next, …); renaming and deleting it; its settings.
     const groups: ContextItem[][] = [
-      // Opened beside, in the other pane (0178, 0192; ⌥-click): opening it here is a click.
-      file?.type ? [{ label: S.panes.openToSide, run: () => emit('side', path), testid: 'context:open-to-side' }] : [],
+      // In a tab of its own (⌘-click), or beside, in the other pane (0178, 0192; ⌥-click), where a pane beside is seen
+      // (0343): opening it here is a click.
+      file?.type
+        ? [
+          { label: S.panes.newTab, run: () => emit('tab', path), testid: 'context:open-in-tab' },
+          ...(props.narrow ? [] : [{ label: S.panes.openToSide, run: () => emit('side', path), testid: 'context:open-to-side' }]),
+        ]
+        : [],
       (props.featureItems?.(path) ?? []).map((item) => ({ ...item })),
       [
         { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },

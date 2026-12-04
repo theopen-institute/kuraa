@@ -24,58 +24,23 @@ import { z } from 'zod';
 import type { KeyPair } from '../keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
-export interface Inception {
-  v: 1;
-  t: 'icp';
-  /** The identity's first key, hex. */
-  key: string;
-  /** The hash of the key that may replace it (nextDigest). */
-  next: string;
-  /** When it was made (ms); 0 for an identity made from a key kept before identities had logs. */
-  at: number;
-  /** `key`'s signature over the rest, hex. */
-  sig: string;
-}
-
-export interface Rotation {
-  v: 1;
-  t: 'rot';
-  /** The identity it changes. */
-  id: string;
-  /** Its place in the log: the inception is 0. */
-  seq: number;
-  /** The hash of the event before it (eventHash). */
-  prior: string;
-  /** The key it reveals: the one the event before committed to. From now on, the identity's key. */
-  key: string;
-  /** The hash of the key that may replace this one. */
-  next: string;
-  /** The signing keys that are still the person's: what earlier keys vouched for counts only if listed here. Sorted. */
-  keep: string[];
-  at: number;
-  /** `key`'s signature over the rest, hex. */
-  sig: string;
-}
-
-export type KeyEvent = Inception | Rotation;
+// The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).
+import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa/kernel';
+export type { Inception, KeyEvent, Rotation };
 
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 
-type Unsigned = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
-
-function body(e: Unsigned): string {
-  if (e.t === 'icp') return ['kuraa-identity', e.v, e.t, e.key, e.next, e.at].join('\0');
-  return ['kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, e.keep.join(','), e.at].join('\0');
-}
+type Unsigned = UnsignedEvent;
+const body = eventBody;
 
 /** The hash a key is committed to by, before it is revealed. */
-export const nextDigest = (key: string) => sha256(`kuraa-next\0${key}`);
+export const nextDigest = (key: string) => sha256(nextDigestText(key));
 
 /** An event's hash, signature and all: what the event after it names as `prior`. */
-export const eventHash = (e: KeyEvent) => sha256(`${body(e)}\0${e.sig}`);
+export const eventHash = (e: KeyEvent) => sha256(eventHashText(e));
 
 /** An identity's ID: the hash of its inception. */
-export const identityId = (icp: Inception) => sha256(`kuraa-identity-id\0${body(icp)}`);
+export const identityId = (icp: Inception) => sha256(identityIdText(icp));
 
 /** The identity an event is of. */
 export const eventIdentity = (e: KeyEvent) => (e.t === 'icp' ? identityId(e) : e.id);

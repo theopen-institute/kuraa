@@ -19,6 +19,8 @@ export interface PaneCommandsContext {
   carriedEdits: ShallowRef<{ path: string } | null>;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
+  /** One pane seen at a time (0343): none offered beside. */
+  narrow: () => boolean;
 }
 
 export function usePaneCommands(ctx: PaneCommandsContext) {
@@ -111,10 +113,10 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     const items: MenuItem[] = [
       { label: S.panes.closeTab, run: () => closeTab(group, tab), testid: 'tab-menu:close' },
       { label: S.panes.closeOthers, run: () => (layout.value = L.closeOthers(layout.value, group, tab)), testid: 'tab-menu:close-others' },
-      two
-        ? { label: S.panes.moveBeside, run: () => (layout.value = L.move(layout.value, group, tab, other!)), testid: 'tab-menu:move-beside', divided: true }
-        : { label: S.panes.openBeside, run: () => (layout.value = L.split(layout.value, group, 'right', t)), testid: 'tab-menu:open-beside', divided: true },
     ];
+    // A pane beside is not offered where it could not be seen (0343); a tab is still moved to the other, where one is.
+    if (two) items.push({ label: S.panes.moveBeside, run: () => (layout.value = L.move(layout.value, group, tab, other!)), testid: 'tab-menu:move-beside', divided: true });
+    else if (!ctx.narrow()) items.push({ label: S.panes.openBeside, run: () => (layout.value = L.split(layout.value, group, 'right', t)), testid: 'tab-menu:open-beside', divided: true });
     coreMenu.value = { x: at.x, y: at.y, items };
   }
   /**

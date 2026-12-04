@@ -5,6 +5,7 @@
 // device connecting says first, in one line, which device it is connecting to
 // (`kuraa <key>`), then the two run Noise (@hyperswarm/secret-stream), the same
 // encryption and proof of keys as Hyperswarm's connections.
+import ipaddr, { type IPv4, type IPv6 } from 'ipaddr.js';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 
@@ -62,15 +63,15 @@ const waitingFrom = new Map<string, number>();
  * whole, so one holder of a /64 counts as one, not as 2^64.
  */
 export function addressGroup(addr: string): string {
-  const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/i.exec(addr);
-  if (v4) return v4[1]!;
-  if (!addr.includes(':')) return addr;
-  // Expand :: to the missing groups, then keep the first four.
-  const [head, tail = ''] = addr.split('%')[0]!.split('::') as [string, string?];
-  const h = head ? head.split(':') : [];
-  const t = tail ? tail.split(':') : [];
-  const groups = addr.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
-  return `${groups.slice(0, 4).map((g) => (parseInt(g || '0', 16) || 0).toString(16)).join(':')}::/64`;
+  let ip: IPv4 | IPv6;
+  try {
+    // IPv4 in IPv6's mapped form as itself (ipaddr.js).
+    ip = ipaddr.process(addr.split('%')[0]!);
+  } catch {
+    return addr;
+  }
+  if (ip.kind() === 'ipv4') return ip.toString();
+  return `${(ip as IPv6).parts.slice(0, 4).map((g) => g.toString(16)).join(':')}::/64`;
 }
 
 /**

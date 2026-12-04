@@ -76,6 +76,17 @@ function leave() {
 }
 
 const close = () => emit('close');
+/**
+ * A finger put down elsewhere (0343): the menu closed at once, as a touch screen's menus are, and that touch nothing
+ * more (a tap there is not a click on what it lands on, as a long press there opens what is there's own menu). Reka UI
+ * would close it only on the click a tap ends with, so a long press elsewhere, which makes none, left it open.
+ */
+function touchedOutside(e: PointerEvent) {
+  if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+  if (e.target instanceof Element && e.target.closest('.context-menu')) return;
+  swallowTap(e);
+  emit('close', e);
+}
 let listening = 0;
 onMounted(() => {
   // Scrolling closes it from the next frame: a scroll made just before it opened (the row
@@ -84,6 +95,7 @@ onMounted(() => {
   window.addEventListener('blur', close);
   window.addEventListener('resize', close);
   window.addEventListener('dragstart', close, true);
+  window.addEventListener('pointerdown', touchedOutside, true);
 });
 onBeforeUnmount(() => {
   cancelAnimationFrame(listening);
@@ -91,7 +103,32 @@ onBeforeUnmount(() => {
   window.removeEventListener('blur', close);
   window.removeEventListener('resize', close);
   window.removeEventListener('dragstart', close, true);
+  window.removeEventListener('pointerdown', touchedOutside, true);
 });
+</script>
+
+<script lang="ts">
+/**
+ * The click a touch that closed a menu ends with, if it ends with one (a tap; not a scroll, not a long press): turned
+ * away, before anything hears it. Done with at the next touch, whatever this one became.
+ */
+function swallowTap(down: PointerEvent) {
+  const view = (down.target as Node | null)?.ownerDocument?.defaultView ?? window;
+  const click = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    done();
+  };
+  const next = (e: PointerEvent) => {
+    if (e !== down) done();
+  };
+  function done() {
+    view.removeEventListener('click', click, true);
+    view.removeEventListener('pointerdown', next, true);
+  }
+  view.addEventListener('click', click, true);
+  view.addEventListener('pointerdown', next, true);
+}
 </script>
 
 <template>

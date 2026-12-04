@@ -40,6 +40,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { z } from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
+import { vouchText } from '@kuraa/kernel';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 
@@ -104,7 +105,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
 export const signsMessage = (device: string) => Buffer.from(`kuraa-signs\0${device}`);
 /** What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every workspace). */
 // Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off.
-export const vouchMessage = (key: string, person: string, name: string, held = false) => Buffer.from(`${held ? 'kuraa-vouch-held' : 'kuraa-vouch'}\0${key}\0${person}\0${name}`);
+export const vouchMessage = (key: string, person: string, name: string, held = false) => Buffer.from(vouchText(key, person, name, held));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(`kuraa-held\0${key}`);
 /** What a person's identity signs to say a signing key is no longer theirs. */

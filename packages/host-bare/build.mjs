@@ -257,12 +257,13 @@ await bundle('git-worker', join(HERE, '../host/src/libgitWorker.ts'), [
 ]);
 // With --measure, what profile.ts runs under each runtime: bench.ts by itself, the parts timed alone (micro.ts) and its
 // worker, and main.ts with its start profiled.
-const measured = argv.includes('--measure') ? ['bench', 'micro', 'micro-worker', 'start'] : [];
+const measured = argv.includes('--measure') ? ['bench', 'micro', 'micro-worker', 'start', 'wire-probe'] : [];
 if (measured.length) {
   await bundle('bench', join(HERE, 'src/bench-main.ts'), start);
   await bundle('micro', join(HERE, 'src/micro.ts'), start);
   await bundle('start', join(HERE, 'src/start-main.ts'), start);
   await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
+  await bundle('wire-probe', join(HERE, 'src/wire-probe.ts'), GLOBALS);
 }
 if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
 else {

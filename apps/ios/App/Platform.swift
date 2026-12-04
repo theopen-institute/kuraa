@@ -1,0 +1,236 @@
+// What the app offers its page of the platform's services (0369), as the desktop app does: `window.kuraaPlatform`, put
+// in the page before its own scripts, with what the app gives (each service by name, at the version its side speaks)
+// and one call to any of them, answered here (a WKScriptMessageHandlerWithReply, the same shape as Tauri's invoke).
+// The page makes the catalog features are given from it (feature-kit's makePlatform); the contract is
+// packages/feature-kit/src/platform.ts, and each service's methods here are the ones it names.
+//
+// Only the page's own frame, at the host's own address, is answered: nothing else is shown in this web view, as links
+// elsewhere open in their own apps (Page's PageDelegate).
+import UIKit
+import WebKit
+
+final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
+  /** The name the page reaches it by: `window.webkit.messageHandlers.kuraaPlatform`. */
+  static let handler = "kuraaPlatform"
+
+  /** What the app gives, each at the version its side speaks (the contract's PLATFORM_SERVICES). */
+  static let report: [String: Int] = [
+    // The system's spell checker (UITextChecker), for the menus the page draws itself (a table's).
+    "spelling": 1,
+    // The share sheet (UIActivityViewController): words, an address, files.
+    "share": 1,
+    // An address in its own app (UIApplication.open), a file in another app (Open In…).
+    "open": 1,
+    // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
+  ]
+
+  /** The page's side: `window.kuraaPlatform`, before the page's own scripts, in its own frame only. */
+  static var script: WKUserScript {
+    let report = (try? JSONSerialization.data(withJSONObject: Self.report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    let source = """
+    (() => {
+      const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handler);
+      if (!handler) return;
+      const call = (service, method, args) => handler.postMessage({ service: String(service), method: String(method), args: Array.isArray(args) ? args : [] });
+      Object.defineProperty(window, 'kuraaPlatform', { value: Object.freeze({ report: Object.freeze(\(report)), call }), configurable: false, writable: false });
+    })();
+    """
+    return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+  }
+
+  /** The page it answers: its address's host and port. */
+  private let page: URL
+
+  init(page: URL) {
+    self.page = page
+  }
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+    let origin = message.frameInfo.securityOrigin
+    // The page is always at a port of its own (47213), so the origin names it.
+    guard message.frameInfo.isMainFrame, origin.protocol == page.scheme, origin.host == page.host, origin.port == (page.port ?? 0) else {
+      return replyHandler(nil, "Only Kuraa's own page may ask the app.")
+    }
+    guard let body = message.body as? [String: Any], let service = body["service"] as? String, let method = body["method"] as? String else {
+      return replyHandler(nil, "Not a call: { service, method, args }.")
+    }
+    let args = body["args"] as? [Any] ?? []
+    let view = message.webView
+    switch (service, method) {
+    case ("share", "share"):
+      Sharing.share(args.first as? [String: Any] ?? [:], from: view) { replyHandler($0, $1) }
+    case ("open", "link"):
+      guard let url = (args.first as? String).flatMap(URL.init(string:)), let scheme = url.scheme?.lowercased(), Sharing.elsewhere.contains(scheme) else {
+        return replyHandler(nil, "Not an address another app opens.")
+      }
+      UIApplication.shared.open(url)
+      replyHandler(NSNull(), nil)
+    case ("open", "file"):
+      Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { replyHandler($0, $1) }
+    case ("spelling", "suggest"):
+      replyHandler(Spelling.suggest(args.first as? String ?? "") ?? NSNull(), nil)
+    case ("spelling", "learn"):
+      Spelling.learn(args.first as? String ?? "")
+      replyHandler(NSNull(), nil)
+    default:
+      replyHandler(nil, "The app has no \(service).\(method).")
+    }
+  }
+}
+
+/**
+ * The system's spell checker (UITextChecker), in the language the person reads first that it has: a misspelled word's
+ * suggestions, or nil if it is spelled right; a word learnt for good. As the desktop app's on a Mac (NSSpellChecker).
+ */
+enum Spelling {
+  /** The most of a word asked: anything longer is not one. */
+  private static let longest = 100
+
+  /** UITextChecker's language ("en_US") nearest the person's first: the same, or the same language anywhere. */
+  static var language: String {
+    let available = UITextChecker.availableLanguages
+    for preferred in Locale.preferredLanguages {
+      let wanted = preferred.replacingOccurrences(of: "-", with: "_")
+      if available.contains(wanted) { return wanted }
+      let base = String(wanted.prefix { $0 != "_" })
+      if let near = available.first(where: { $0 == base || $0.hasPrefix(base + "_") }) { return near }
+    }
+    return available.contains("en_US") ? "en_US" : (available.first ?? "en_US")
+  }
+
+  static func suggest(_ word: String) -> [String]? {
+    guard !word.isEmpty, word.count <= longest else { return nil }
+    let checker = UITextChecker()
+    let language = Self.language
+    let all = NSRange(location: 0, length: (word as NSString).length)
+    let wrong = checker.rangeOfMisspelledWord(in: word, range: all, startingAt: 0, wrap: false, language: language)
+    guard wrong.location != NSNotFound else { return nil }
+    return checker.guesses(forWordRange: wrong, in: word, language: language) ?? []
+  }
+
+  static func learn(_ word: String) {
+    guard !word.isEmpty, word.count <= longest else { return }
+    UITextChecker.learnWord(word)
+  }
+}
+
+/**
+ * The share sheet and Open In… (0369, step 3), over whatever is shown: what the page hands over, its files (`{ name,
+ * type, base64 }`, the contract's fileForCall) kept in a folder of their own until the sheet is closed.
+ */
+enum Sharing {
+  /** What opens in another app: the web (Safari, or the app a link belongs to), mail, calls and messages. */
+  static let elsewhere: Set<String> = ["http", "https", "mailto", "tel", "sms", "facetime"]
+
+  /** The controller shown on top, to present over. */
+  static func top(of view: UIView?) -> UIViewController? {
+    guard var top = view?.window?.rootViewController else { return nil }
+    while let shown = top.presentedViewController { top = shown }
+    return top
+  }
+
+  /** On an iPad, from the middle of the page. */
+  static func from(_ view: UIView, _ popover: UIPopoverPresentationController?) {
+    popover?.sourceView = view
+    popover?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    popover?.permittedArrowDirections = []
+  }
+
+  /** Files handed over, kept in a folder of their own (so two of one name never meet); nil if one is not a file. */
+  static func keep(_ files: [Any]) -> (folder: URL, files: [URL])? {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Shared").appendingPathComponent(UUID().uuidString)
+    var kept: [URL] = []
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      for f in files {
+        guard let f = f as? [String: Any], let base64 = f["base64"] as? String, let data = Data(base64Encoded: base64) else {
+          try? FileManager.default.removeItem(at: folder)
+          return nil
+        }
+        // Its own name, never a path.
+        let name = ((f["name"] as? String ?? "") as NSString).lastPathComponent
+        let file = folder.appendingPathComponent(name.isEmpty ? "File" : name)
+        try data.write(to: file)
+        kept.append(file)
+      }
+    } catch {
+      appLog.error("files to share could not be kept: \(String(describing: error), privacy: .public)")
+      try? FileManager.default.removeItem(at: folder)
+      return nil
+    }
+    return (folder, kept)
+  }
+
+  /** The share sheet with words, an address and files; answers whether the person shared (true) or closed it (false). */
+  static func share(_ what: [String: Any], from view: WKWebView?, reply: @escaping (Any?, String?) -> Void) {
+    guard let view, let top = top(of: view) else { return reply(nil, "Nothing is shown to share from.") }
+    guard let kept = keep(what["files"] as? [Any] ?? []) else { return reply(nil, "A file to share could not be read.") }
+    var items: [Any] = []
+    if let text = what["text"] as? String, !text.isEmpty { items.append(text) }
+    if let url = (what["url"] as? String).flatMap(URL.init(string:)) { items.append(url) }
+    items.append(contentsOf: kept.files)
+    guard !items.isEmpty else {
+      try? FileManager.default.removeItem(at: kept.folder)
+      return reply(nil, "Nothing to share.")
+    }
+    let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    // The subject a mail is given.
+    if let title = what["title"] as? String, !title.isEmpty { sheet.setValue(title, forKey: "subject") }
+    sheet.completionWithItemsHandler = { _, completed, _, _ in
+      try? FileManager.default.removeItem(at: kept.folder)
+      reply(completed, nil)
+    }
+    from(view, sheet.popoverPresentationController)
+    top.present(sheet, animated: true)
+  }
+
+  /** Open In…: the apps that open this file. Answers once the list is closed (an app chosen or none); fails where none can. */
+  static func openIn(_ file: [String: Any], from view: WKWebView?, reply: @escaping (Any?, String?) -> Void) {
+    guard let view, view.window != nil else { return reply(nil, "Nothing is shown to open it from.") }
+    guard let kept = keep([file]), let url = kept.files.first else { return reply(nil, "The file could not be read.") }
+    let opening = OpeningIn(url: url, folder: kept.folder, reply: reply)
+    let rect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    if !opening.controller.presentOpenInMenu(from: rect, in: view, animated: true) {
+      opening.failed("No app here opens \(url.lastPathComponent).")
+    }
+  }
+}
+
+/** One Open In…, kept alive until it is closed (UIDocumentInteractionController holds its delegate weakly). */
+private final class OpeningIn: NSObject, UIDocumentInteractionControllerDelegate {
+  private static var open: Set<OpeningIn> = []
+  /** How long the file is kept after the list closes: the app chosen copies it after. */
+  private static let kept: TimeInterval = 120
+  let controller: UIDocumentInteractionController
+  private let folder: URL
+  private var reply: ((Any?, String?) -> Void)?
+
+  init(url: URL, folder: URL, reply: @escaping (Any?, String?) -> Void) {
+    controller = UIDocumentInteractionController(url: url)
+    self.folder = folder
+    self.reply = reply
+    super.init()
+    controller.delegate = self
+    Self.open.insert(self)
+  }
+
+  func failed(_ error: String) {
+    reply?(nil, error)
+    reply = nil
+    try? FileManager.default.removeItem(at: folder)
+    Self.open.remove(self)
+  }
+
+  func documentInteractionController(_ controller: UIDocumentInteractionController, didEndSendingToApplication application: String?) {
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  func documentInteractionControllerDidDismissOpenInMenu(_ controller: UIDocumentInteractionController) {
+    reply?(NSNull(), nil)
+    reply = nil
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.kept) { [self] in
+      try? FileManager.default.removeItem(at: folder)
+      Self.open.remove(self)
+    }
+  }
+}

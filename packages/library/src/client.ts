@@ -37,7 +37,7 @@ const view = {
 export const libraryClient = defineClientFeature({
   id: 'library',
   // The person's devices and PDF links too (0251, the Devices feature's since 0298): a PDF sent to a device, its marks written back.
-  uses: [REFERENCE_SERVICE, DEVICE_SERVICE, PDF_LINKS_SERVICE],
+  uses: [REFERENCE_SERVICE, DEVICE_SERVICE, PDF_LINKS_SERVICE, 'platform.save'],
   services: { [REFERENCE_SERVICE]: referenceService },
   citing,
   // Your libraries (0298: the core's before): below each source's key in Settings › Components, and as its own panel.

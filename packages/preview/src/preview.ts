@@ -20,17 +20,6 @@ export function outputName(path: string, format: string, extension = `.${format}
   return `${dot > 0 ? name.slice(0, dot) : name}${extension}`;
 }
 
-/** Hand a file to the browser to save (the desktop app asks where, with a save dialog). */
-export function saveFile(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** A time: hours and minutes if today, the date and time otherwise; a dash if none. */
 export const time = (iso: string | null) => {

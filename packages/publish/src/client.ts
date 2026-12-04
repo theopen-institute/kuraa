@@ -9,7 +9,7 @@ const PANEL = 'publish';
 
 export const publishClient = defineClientFeature({
   id: 'publish',
-  uses: ['publications'],
+  uses: ['publications', 'platform.share', 'platform.open'],
   panels: [{
     id: PANEL,
     label: S.label,

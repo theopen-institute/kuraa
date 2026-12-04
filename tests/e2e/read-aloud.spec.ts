@@ -130,7 +130,7 @@ test('a document read aloud: each word marked as it is said, a click moving the 
 });
 
 /**
- * A stand-in for the desktop app's shell with system voices (window.kuraa.platform's speech, 0369): each passage
+ * A stand-in for the desktop app's shell with system voices (window.kuraaPlatform's speech, 0369): each passage
  * rendered as a quiet tone, `per` seconds a word, with a mark at each word, as the shell renders a system voice.
  */
 async function fakeShell(page: Page, per = 0.2) {
@@ -144,8 +144,8 @@ async function fakeShell(page: Page, per = 0.2) {
       join: async () => null,
       leave: async () => undefined,
       home: async () => undefined,
-      platform: { report: { speech: 1 }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) },
     };
+    const platform = { report: { speech: 1 }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) };
     function voices() {
       return [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }];
     }
@@ -161,6 +161,7 @@ async function fakeShell(page: Page, per = 0.2) {
       return { sampleRate: rate, audio: btoa(bin), marks: words.map((m, i) => ({ from: m.index, to: m.index + m[0].length, at: i * per, kind: 'word' as const })) };
     }
     Object.defineProperty(window, 'kuraa', { value: bridge, configurable: false, writable: false });
+    Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
     const marked: string[] = [];
     new MutationObserver(() => {
       const t = document.querySelector('.read-aloud-word')?.textContent;

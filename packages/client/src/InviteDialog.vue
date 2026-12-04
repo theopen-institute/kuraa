@@ -6,13 +6,15 @@
 // (0066). Making one turns syncing on, if it was not. The links made here are
 // listed, to revoke.
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import type { ShareService } from '@kuraa/feature-kit/platform';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
 import PairingCode from './PairingCode.vue';
 
-const props = defineProps<{ api: HostApi; workspace: string; syncing: boolean }>();
+/** `share`: the system's sharing, where the device has it (0369), to send the link by mail, a message, AirDrop… */
+const props = defineProps<{ api: HostApi; workspace: string; syncing: boolean; share?: ShareService | null }>();
 const emit = defineEmits<{ close: [] }>();
 
 const forWhom = ref<'one' | 'anyone'>('one');
@@ -73,6 +75,15 @@ async function copy() {
   } catch {
     // No clipboard here: select the text, to copy by hand.
     (document.querySelector('[data-testid=invite-code]') as HTMLTextAreaElement | null)?.select();
+  }
+}
+
+async function shareLink() {
+  if (!made.value || !props.share) return;
+  try {
+    await props.share.share({ title: S.invite.title(props.workspace), text: `${S.invite.howToUse}\n\n${made.value.code}` });
+  } catch (e) {
+    error.value = e;
   }
 }
 
@@ -151,6 +162,7 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
         <template v-else>
           <button type="button" @click="made = null">{{ S.invite.another }}</button>
           <button v-if="!words" type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
+          <button v-if="props.share?.can({ text: made.code })" type="button" data-testid="invite-share" @click="shareLink">{{ S.common.share }}</button>
           <button type="button" data-testid="invite-copy" @click="copy">{{ copied ? S.common.copied : S.common.copy }}</button>
           <button type="button" class="primary" @click="emit('close')">{{ S.common.done }}</button>
         </template>

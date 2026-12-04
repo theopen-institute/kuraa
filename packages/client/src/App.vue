@@ -311,6 +311,7 @@ const navApp: NavigationApp = {
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
   newDocumentKeys: () => newDocumentKeys[0]!,
+  newDocumentIn: () => newDocumentFolder.value,
   hideNavigation: () => setNavHidden(true),
   showNavigation: () => setNavHidden(false),
   navigationHidden: () => navHidden.value,
@@ -333,7 +334,8 @@ const navApp: NavigationApp = {
     mount: (el: HTMLElement) => view.mount(el, navigationContext(active.ctx, navApp, navEvents)),
   })),
   workspaceName: () => workspace.value?.name ?? S.app.files,
-  files: () => shownFiles.value,
+  // With a new document's row before it has a file (0378).
+  files: () => treeFiles.value,
   folders: () => folderMarks.value,
   selected: () => path.value,
   // A click in the file tree (0192): in place of what the active pane shows; with ⌘ a tab of its own, with ⌥ beside. A
@@ -347,19 +349,21 @@ const navApp: NavigationApp = {
   },
   openConflicts: (p) => showConflicts(p),
   // A file shown as it is (0198) has no room to get ready.
-  prefetch: (p, now) => (p && shownAt(p) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
+  // Nor a new document's row before it has a file (0378): it is open already.
+  prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
   addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
-  rename: (p) => fileActions.value?.rename(p),
-  renameInPlace: async (p, name) => (await fileActions.value?.renameInPlace(p, name)) ?? null,
-  remove: (p) => void fileActions.value?.remove(p),
-  move: (p, folder) => void movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder)),
+  // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
+  rename: (p) => (drafts.value.has(p) ? undefined : fileActions.value?.rename(p)),
+  renameInPlace: async (p, name) => (drafts.value.has(p) ? null : ((await fileActions.value?.renameInPlace(p, name)) ?? null)),
+  remove: (p) => void (drafts.value.has(p) ? undefined : fileActions.value?.remove(p)),
+  move: (p, folder) => void (drafts.value.has(p) ? undefined : movedAtOnce(p, folder, null, () => fileActions.value?.move(p, folder))),
   order: (folder) => orders.value[folder.replace(/\/+$/, '')] ?? null,
-  place: (p, folder, names) => movedAtOnce(p, folder, names, () => fileActions.value?.place(p, folder, names)),
+  place: (p, folder, names) => (drafts.value.has(p) ? Promise.resolve(false) : movedAtOnce(p, folder, names, () => fileActions.value?.place(p, folder, names))),
   sortByName: (folder) => void fileActions.value?.sortByName(folder),
   marks: (p) => fh.fileMarks(p),
-  fileMenu: (p, at) => fileActions.value?.fileMenu(p, at),
+  fileMenu: (p, at) => (drafts.value.has(p) ? undefined : fileActions.value?.fileMenu(p, at)),
   icon: (f) => (f.type ? (hostRegistry.value.get(f.type) ?? shownTypes.value.find((t) => t.id === f.type))?.icon?.(f.path) : undefined),
   showFolder: (folder, key, how) => showFolder(folder, key, how?.in),
   shownFolder: () => (shownFolderView.value && !shownFolderView.value.paths ? shownFolderView.value.folder : null),
@@ -580,7 +584,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
-const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles } = useNewFiles({
+const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentKeys, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -591,6 +595,7 @@ const { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDoc
   mainPage,
   fileActions: () => fileActions.value,
   shownFolder: () => shownFolderView.value?.folder,
+  readOnly: () => readOnly.value,
   select: (p, how) => select(p, how),
   refreshTree: () => refreshTree(),
   notice,
@@ -731,7 +736,15 @@ watch(() => api.value.baseUrl, () => {
 
 // The files as the page lists them, the open documents' live titles and conflicts ahead of the host's; a file's name,
 // and the window's title (listedFiles.ts).
-const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, fileAt, nameOf, fileName } = useListedFiles({ files, path, drafts, workspace, shown: shownPaths });
+const { liveTitles, setLiveTitle, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
+  files,
+  path,
+  drafts,
+  workspace,
+  shown: shownPaths,
+  askedDrafts,
+  draftType: (p) => hostRegistry.value.resolve(p)?.id ?? null,
+});
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch } = useShownFiles({
   api: () => api.value,
@@ -980,7 +993,7 @@ const paneApp: PaneGroupApp = {
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
     draftIn = group;
-    void fileActions.value?.create(shownFolderView.value?.folder ?? '').finally(() => (draftIn = null));
+    void fileActions.value?.create(newDocumentFolder.value).finally(() => (draftIn = null));
   },
   pickTab: (group) => (newTabIn.value = group),
   otherPane: (group) => {
@@ -1024,8 +1037,8 @@ const paneApp: PaneGroupApp = {
 };
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open one.
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden], () => navEvents.layout.tell());
-watch([shownFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder], () => navEvents.layout.tell());
+watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView], () => navEvents.files.tell());
 </script>
 
 <template>

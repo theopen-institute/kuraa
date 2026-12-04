@@ -1,7 +1,7 @@
 // New files from the page (App.vue's): a new document at once, with no file until something is written in it (0097),
 // a blank one where nothing is open, the cursor in its text (0303); and files dropped on the file list or chosen by a
 // folder's Add files…, added as files of their own (0209, 0297).
-import { ref, watch, type Ref } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
@@ -37,6 +37,8 @@ export interface NewFilesContext {
   fileActions: () => InstanceType<typeof FileActions> | null;
   /** The folder shown in the active pane's folder view, if one is. */
   shownFolder: () => string | undefined;
+  /** Whether the active pane's file may not be changed by this person (0066): a new document is not made beside it. */
+  readOnly: () => boolean;
   select: (p: string, how?: { in: 'tab'; group?: string }) => void;
   refreshTree: () => Promise<void>;
   notice: Ref<Notice | null>;
@@ -62,35 +64,65 @@ export function useNewFiles(ctx: NewFilesContext) {
    * has the file.
    */
   const drafts = ref(new Set<string>());
+  /**
+   * The drafts asked for (＋, ⌘N, a folder's New file, the tabs' ＋: 0378), as against the blank page shown where nothing
+   * is open: these have a row in the file tree while a pane shows them, so it is seen where they will be.
+   */
+  const askedDrafts = ref(new Set<string>());
+  /** Set while the blank page is being made: `create` opens its draft at once, before it returns. */
+  let makingBlank = false;
   /** A new document opened (0097), in place of what the active pane shows (0192), the way back kept. */
   function openDraft(p: string, how?: { in: 'tab'; group?: string }) {
     drafts.value = new Set([...drafts.value, p]);
+    if (!makingBlank) askedDrafts.value = new Set([...askedDrafts.value, p]);
     ctx.select(p, how);
   }
   watch(ctx.files, (list) => {
     if (!drafts.value.size) return;
     const made = new Set(list.map((f) => f.path));
     const left = [...drafts.value].filter((p) => !made.has(p));
-    if (left.length !== drafts.value.size) drafts.value = new Set(left);
+    if (left.length !== drafts.value.size) {
+      drafts.value = new Set(left);
+      askedDrafts.value = new Set([...askedDrafts.value].filter((p) => drafts.value.has(p)));
+    }
   });
   /**
    * The keys for a new document (0156), the first the one to show: ⌥⌘N, as a browser keeps ⌘N for a window. Where the
    * System menu bar puts New Document in the app's File menu (0369, step 4), it gives it ⌘N there too.
    */
   const newDocumentKeys = [APP_KEYS.newDocument];
-  /** ＋ (0097): a new document at once, in the folder shown, else at the top; the cursor in its text (0303). */
+  /**
+   * Where ＋ makes a new document (0378): where you are. The folder shown in the active pane's folder view; else the
+   * folder of the file it shows, unless that file may not be changed here (its folder likely not either); else the top
+   * level (''). ＋'s tooltip names it, and the new document's row is drawn there at once.
+   */
+  const newDocumentFolder = computed(() => {
+    const shown = ctx.shownFolder();
+    if (shown !== undefined) return shown.replace(/\/+$/, '');
+    const p = path.value;
+    if (!p || ctx.readOnly()) return '';
+    return p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+  });
+  /** ＋ (0097): a new document at once, where you are (0378); the cursor in its text (0303). */
   function newDocument() {
-    void ctx.fileActions()?.create(ctx.shownFolder() ?? '');
+    void ctx.fileActions()?.create(newDocumentFolder.value);
   }
-  /** Nothing open: a blank page, a new document with no file until something is written in it (0097). */
+  /** A blank page at the top, a new document with no file until something is written in it (0097): no row of its own. */
+  function makeBlank() {
+    makingBlank = true;
+    try {
+      void ctx.fileActions()?.create('');
+    } finally {
+      makingBlank = false;
+    }
+  }
+  /** Nothing open: a blank page. */
   function blankPage() {
     if (path.value && drafts.value.has(path.value)) return;
-    void ctx.fileActions()?.create('');
+    makeBlank();
   }
   watch([ctx.ready, path, ctx.mainView, ctx.mainPage, ctx.fileActions], () => {
-    if (ctx.ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && ctx.fileActions() && !ctx.editingSettings.value) {
-      void ctx.fileActions()!.create('');
-    }
+    if (ctx.ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && ctx.fileActions() && !ctx.editingSettings.value) makeBlank();
   });
 
   /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
@@ -206,5 +238,5 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (picked.length) await addFiles(folder, await Promise.all(picked.map(fileOf)));
   }
 
-  return { textFocus, madeHere, created, drafts, openDraft, newDocumentKeys, newDocument, blankPage, addFiles, pickFiles };
+  return { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentKeys, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles };
 }

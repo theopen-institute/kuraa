@@ -22,6 +22,7 @@ export interface NavigationApp {
   newMenuOpen(): boolean;
   newDocument(): void;
   newDocumentKeys(): string;
+  newDocumentIn(): string;
   hideNavigation(): void;
   showNavigation(): void;
   navigationHidden(): boolean;
@@ -101,6 +102,7 @@ export function layoutContext(base: FeatureClientContext, app: NavigationApp, ev
     newMenuOpen: () => app.newMenuOpen(),
     newDocument: () => app.newDocument(),
     newDocumentKeys: () => app.newDocumentKeys(),
+    newDocumentIn: () => app.newDocumentIn(),
     search: () => app.search(),
     mountSearch: (element, field) => app.mountSearch(element, field),
     onSearchAsked: (fn) => app.onSearchAsked(fn),

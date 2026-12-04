@@ -30,6 +30,8 @@ const connection = shallowRef(ctx.connection());
 const buttons = shallowRef(ctx.panelButtons());
 const views = shallowRef(ctx.views());
 const newOpen = ref(ctx.newMenuOpen());
+/** Where ＋ makes a new document (0378), for its tooltip. */
+const newIn = ref(ctx.newDocumentIn());
 const search = shallowRef(ctx.search());
 const stop = ctx.onChange(() => {
   workspace.value = ctx.workspace();
@@ -40,6 +42,7 @@ const stop = ctx.onChange(() => {
   const sig = (list: typeof next) => list.map((v) => `${v.key} ${v.keys ?? ''}`).join('|');
   if (sig(next) !== sig(views.value)) views.value = next;
   newOpen.value = ctx.newMenuOpen();
+  newIn.value = ctx.newDocumentIn();
 });
 onBeforeUnmount(stop);
 
@@ -265,7 +268,7 @@ onBeforeUnmount(() => stopDrop());
             <button
               type="button"
               class="new-main"
-              :title="`${S.newDocument} (${ctx.keyLabel(ctx.newDocumentKeys())})`"
+              :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(ctx.newDocumentKeys()))"
               :aria-label="S.newDocument"
               data-testid="new-menu"
               @click="ctx.newDocument()"

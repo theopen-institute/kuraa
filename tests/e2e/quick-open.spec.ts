@@ -66,7 +66,7 @@ test('after >, or by ⇧⌘P: the commands there are now, by name, with their ke
   await page.keyboard.press(`${MOD}+Shift+P`);
   const dialog = page.getByTestId('quick-open');
   await expect(dialog.getByTestId('quick-open-input')).toHaveValue('> ');
-  await expect(dialog.getByTestId('quick-open-command:core:save-version')).toBeVisible();
+  await expect(dialog.getByTestId('quick-open-command:history:save-version')).toBeVisible();
   await page.keyboard.type('pane beside');
   const beside = dialog.getByTestId('quick-open-command:core:beside');
   await expect(beside).toHaveAttribute('aria-selected', 'true');

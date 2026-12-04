@@ -529,8 +529,11 @@ export interface FeatureClientContext {
     set(settings: FeatureSettings | null): void;
     onChanged(fn: (settings: FeatureSettings) => void): () => void;
   };
-  /** Say something in passing, as the client shows its notices. */
-  notify(text: string, kind?: 'info' | 'warn'): void;
+  /**
+   * Say something in passing, as the client shows its notices. `document`: it is about the open document (a version of
+   * it saved), and goes when another is opened (0136). @since 4.3 (`options`)
+   */
+  notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   /** Dialogs in the client's style. */
   ui: EditorUi;
   /** Open one of its panels. */

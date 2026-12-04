@@ -150,3 +150,47 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
 3. **Shortcuts**: a `kuraa:` link scheme on every app first (open, new, add text, run a command), App Intents on the
    iPhone after.
 4. **The key store**: credentials in the system's store through the app's channel; servers keep files.
+
+## Built
+
+### Step 1: notifications
+
+- **The platform's `notify`** (platform contract 1.7, page and host): `show({ title, body?, tag?, open? })`, whether
+  it was shown; `allow()`, asking the person while Kuraa is in front; `onOpen`, told what a click opens (`{ workspace,
+  path? }`). Shown only while Kuraa is not in front, everywhere.
+  - *A Mac*: the desktop app, through the Notification Centre (`notifications.rs`, objc2-user-notifications), offered
+    only as the app is bundled (the centre stops a program with no bundle). What a click opens goes with the
+    notification (its userInfo), so a click after the app has quit starts it and still opens it. From the app's own
+    pages only (`notify_show`, `notify_allow`): a joined host's would speak for another's workspaces.
+  - *An iPhone*: `UNUserNotificationCenter` (Platform.swift's `SystemNotifications`), its delegate set as the app
+    starts, a click that starts the app kept for the page to come.
+  - *A browser*: the web's `Notification`, while the page is open and not focused.
+  - *Windows and Linux*: none from the app yet; the page's web view's own where it has one.
+  - `allow()` was not in the recommendation: an iPhone asks only while the app is in front, and `show` is for while it
+    is not, so without it the person would never be asked. The component asks once as it starts, and its panel has
+    *Allow notifications…* (a browser asks only from a click).
+- **The host's side of the catalog**, as 0389 began it: the app says what it offers as it starts its host
+  (`KURAA_PLATFORM`), the host calls (`{ call, service, method, args }`, a line on the desktop shell's stdout or the
+  iPhone's IPC) and the app answers (`{ answer, ok }` or `{ answer, error }`) (`appPlatform.ts`; the hub's `platform`).
+  Only the services the contract gives the host's side; none on a server.
+- **Notices** (feature contract 4.14): `ctx.notice({ kind, title, body?, path?, tag? })`, the kinds `comments`,
+  `done`, `sync`, `update`. The hub's `Notices` drops one where the System notifications component is off for the
+  workspace, hidden by you, or its kind turned off in your settings (`features.notifications`); shows it through the
+  app's `notify` where the host has one; else tells the workspace's open pages, whose client half of the component
+  shows it through the page's own. Not on a server: whose a notice is there is its people's, each told on their own
+  devices (a server's seats are left for later).
+- **System notifications** (`@kuraa/notifications`, on by default): a switch for each kind in Settings › You.
+- **The four kinds**:
+  - *Comments*: the comments feature, on what comes in from another device (`merge`; not a workspace's first sync):
+    someone else's reply to a comment in your own file, or their comment on a document of yours, which is one you have
+    worked on on this device (its saves remembered) or have comments on yourself. One notice for a document's new ones.
+  - *Done*: a render or a run of this device's that took 30 seconds or more, done or failed.
+  - *Sync*: what the page's light warns of (0377), seen by the hub on its own clock (ten minutes; half an hour while
+    saving battery; not offline): an online copy that fails, a server behind, no server reached while the network is
+    there, this device removed. Told once it has lasted an hour, once for each time it starts. Being offline is not.
+  - *Update*: the desktop app's update downloaded, once for each version, said by the shell to its host.
+- **A click** shows the app and tells its page, which switches to the workspace where another is open and, once it
+  has opened, opens the document.
+
+Untried on the devices: Notification Centre, the iPhone's notifications and their clicks have been type-checked and
+built, not shown.

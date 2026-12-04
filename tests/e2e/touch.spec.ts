@@ -296,3 +296,160 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await expect(page.locator('.component-check').first()).toBeVisible();
   expect(await small(page)).toEqual([]);
 });
+
+/** Whether an event WebKit would send as its own long press begins (`selectstart`, `dragstart`) is turned away, sent on `at` now. */
+async function turnedAway(at: Locator, type: 'selectstart' | 'dragstart'): Promise<boolean> {
+  return at.evaluate((el, t) => {
+    const e = t === 'dragstart' ? new DragEvent(t, { bubbles: true, cancelable: true }) : new Event(t, { bubbles: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e.defaultPrevented;
+  }, type);
+}
+
+test('a long press that is a menu\'s is the menu\'s alone (0338): WebKit\'s own (a word selected, a row lifted to drag) turned away, whichever begins first; elsewhere left to it', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `alone-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nMine to select.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible();
+  const menu = page.getByTestId('context-menu');
+  const box = (await row.boundingBox())!;
+  const touch = { pointerType: 'touch', pointerId: 9, isPrimary: true, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+
+  // Held past the menu's time: the menu; a word selected or the row lifted then, turned away.
+  await row.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(600);
+  await expect(menu).toBeVisible();
+  expect(await turnedAway(row, 'selectstart')).toBe(true);
+  expect(await turnedAway(row, 'dragstart')).toBe(true);
+  await row.dispatchEvent('pointerup', touch);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // WebKit beginning first (its lift before the menu's time): the menu at once, and the lift turned away.
+  await row.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(100);
+  expect(await turnedAway(row, 'dragstart')).toBe(true);
+  await expect(menu).toBeVisible();
+  // No drag begun by the app either (the drawer would be put away, for a drop on the page).
+  await expect(row).toBeVisible();
+  await row.dispatchEvent('pointerup', touch);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // No press, or one on what has no menu: left to WebKit.
+  expect(await turnedAway(row, 'dragstart')).toBe(false);
+  await row.tap();
+  await page.evaluate(() => {
+    const plain = document.createElement('p');
+    plain.id = 'plain';
+    plain.textContent = 'Words with no menu.';
+    plain.style.cssText = 'position: fixed; top: 200px; left: 20px; z-index: 100';
+    document.body.append(plain);
+  });
+  const plain = page.locator('#plain');
+  const at = (await plain.boundingBox())!;
+  const there = { ...touch, clientX: at.x + 10, clientY: at.y + at.height / 2 };
+  await plain.dispatchEvent('pointerdown', there);
+  await page.waitForTimeout(100);
+  expect(await turnedAway(plain, 'selectstart')).toBe(false);
+  await plain.dispatchEvent('pointerup', there);
+  await expect(menu).toHaveCount(0);
+
+  // The app's own controls select none of their words and show no callout; what is typed in and the text read do.
+  // (The callout is iOS's alone: WebKit here has no -webkit-touch-callout to ask.)
+  const style = (l: Locator) => l.evaluate((el) => { const s = getComputedStyle(el); return { select: s.webkitUserSelect || s.userSelect }; });
+  expect((await style(page.locator('.tab-strip-tabs').first())).select).toBe('none');
+  expect((await style(row)).select).toBe('none');
+  expect((await style(page.getByTestId('editor').locator('p', { hasText: 'Mine to select.' }))).select).not.toBe('none');
+});
+
+/** A finger drawn on the page from (x0, y0) to (x1, y1), a move a frame, as touch events (Playwright's touchscreen only taps). */
+async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8) {
+  await page.evaluate(async ({ from, to, steps }) => {
+    const target = document.elementFromPoint(from[0], from[1]) ?? document.body;
+    const send = (type: string, x: number, y: number, ended = false) => {
+      const t = { identifier: 3, clientX: x, clientY: y, target };
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: ended ? [] : [t] });
+      Object.defineProperty(e, 'changedTouches', { value: [t] });
+      target.dispatchEvent(e);
+    };
+    const frame = () => new Promise((r) => setTimeout(r, 20));
+    send('touchstart', from[0], from[1]);
+    for (let i = 1; i <= steps; i++) {
+      await frame();
+      send('touchmove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+    }
+    await frame();
+    send('touchend', to[0], to[1], true);
+  }, { from, to, steps });
+}
+
+test('the drawer swiped (0338): drawn out from the left edge, back over it to close; a scroll from the edge, or a short draw, opens nothing', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  const drawer = page.locator('.panes.nav-drawer > .layout-area > *');
+  const open = page.locator('.panes.nav-drawer:not(.nav-hidden)');
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+  await expect(open).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+
+  // Up the page from the edge: a scroll, not the drawer.
+  await swipe(page, [6, height / 2], [10, height / 2 - 200]);
+  await expect(open).toHaveCount(0);
+  // Drawn a little way and let go: back where it was.
+  await swipe(page, [6, height / 2], [70, height / 2], 16);
+  await expect(open).toHaveCount(0);
+  // Drawn more than half out: open, the page dimmed behind it.
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2 + 10]);
+  await expect(open).toHaveCount(1);
+  await expect(page.getByTestId('nav-scrim')).toBeVisible();
+  await expect.poll(() => drawer.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThan(-1);
+
+  // Back to the left over it: closed.
+  const box = (await drawer.boundingBox())!;
+  await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2]);
+  await expect(open).toHaveCount(0);
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+});
+
+test('the formatting bar in a folder\'s documents as one text (0338): at the pane\'s foot, not the document\'s, and for the one edited', async ({ page }) => {
+  const folder = `bar-onetext-${Date.now().toString(36)}`;
+  for (const [f, title, body] of [['a', 'Arrival', 'We came by sea.'], ['b', 'Boats', 'Little ones in the harbour.']] as const) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${f}.md`, content: `---\ntitle: ${title}\n---\n\n${body}\n` }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`folder:${folder}`).tap();
+  await page.getByTestId('cork-view:onetext:text').tap();
+  const a = page.getByTestId(`one-text:${folder}/a.md`);
+  const b = page.getByTestId(`one-text:${folder}/b.md`);
+  await expect(b).toContainText('Little ones in the harbour.');
+  const bar = page.getByTestId('format-bar');
+  await expect(bar).toHaveCount(0);
+
+  // The cursor in the second's text: the bar, at the foot of the pane, not inside the document.
+  await b.locator('p', { hasText: 'Little ones' }).tap();
+  await expect(bar).toBeVisible();
+  expect(await bar.evaluate((el) => el.parentElement?.classList.contains('pane-body') && !el.closest('[data-onetext]'))).toBe(true);
+  const pane = (await page.locator('.pane-body', { has: bar }).boundingBox())!;
+  const at = (await bar.boundingBox())!;
+  expect(Math.abs(at.y + at.height - (pane.y + pane.height))).toBeLessThan(2);
+  await expect(page.getByTestId('show-navigation')).toBeHidden();
+
+  // Its buttons act on the document edited: a word made bold there, the other untouched.
+  await page.evaluate((path) => {
+    const p = [...document.querySelectorAll(`[data-path="${path}"] .ProseMirror p`)].find((x) => x.textContent?.startsWith('Little'))!.firstChild!;
+    document.getSelection()!.setBaseAndExtent(p, 0, p, 'Little'.length);
+  }, `${folder}/b.md`);
+  await bar.getByTestId('format-bar:bold').tap();
+  await expect(b.locator('strong')).toHaveText('Little');
+  await expect(a.locator('strong')).toHaveCount(0);
+
+  // Done: gone.
+  await bar.getByTestId('format-bar:done').tap();
+  await expect(bar).toHaveCount(0);
+});

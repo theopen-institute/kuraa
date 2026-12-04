@@ -9,6 +9,13 @@
 //
 // Not in what is edited (a document's text, a field): a long press there is how iOS selects a word and moves the
 // cursor. Nor where the finger moved more than SLOP first (a scroll, a drag), nor with more than one finger.
+//
+// A press that is a menu's is the menu's alone (0338): WebKit's own long press, which comes at about the same time, is
+// turned away: the word under the finger not selected (`selectstart`), the row not lifted for a drag (`dragstart`).
+// Whichever comes first: WebKit's beginning before HOLD_MS asks for the menu then, and the system's goes on only where
+// nothing took it (a corkboard's card, which has no menu, is still lifted and dragged). Heard on the window, as the
+// page's first listener (installed before the app is drawn), and stopped there: a drag library listening on the window
+// would otherwise begin a drag of its own (the drawer put away, for a drop on the page).
 const HOLD_MS = 450;
 const SLOP = 10;
 
@@ -32,6 +39,15 @@ export function longPress(root: Document = document): () => void {
     view.clearTimeout(timer);
     held = null;
   };
+
+  /** Whether the press now is a menu's (asked for now if it was still being held): what WebKit begins on it, turned away. */
+  function menus(): boolean {
+    if (held) {
+      view.clearTimeout(timer);
+      fire();
+    }
+    return swallowing !== null;
+  }
 
   function fire() {
     const h = held;
@@ -81,6 +97,12 @@ export function longPress(root: Document = document): () => void {
     e.preventDefault();
     e.stopPropagation();
   };
+  /** WebKit's own long press beginning (a word selected, a row lifted for a drag): not on a press that is a menu's. */
+  const system = (e: Event) => {
+    if (!menus()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
   /** The platform's own `contextmenu` (Android, a mouse's): the menu is its, not this one's. */
   const native = (e: MouseEvent) => {
     if (e.isTrusted && held) cancel();
@@ -97,6 +119,8 @@ export function longPress(root: Document = document): () => void {
   root.addEventListener('pointercancel', up, options);
   root.addEventListener('click', click, options);
   root.addEventListener('contextmenu', native, options);
+  view.addEventListener('selectstart', system, options);
+  view.addEventListener('dragstart', system, options);
   root.addEventListener('scroll', cancel, options);
   return () => {
     cancel();
@@ -106,6 +130,8 @@ export function longPress(root: Document = document): () => void {
     root.removeEventListener('pointercancel', up, options);
     root.removeEventListener('click', click, options);
     root.removeEventListener('contextmenu', native, options);
+    view.removeEventListener('selectstart', system, options);
+    view.removeEventListener('dragstart', system, options);
     root.removeEventListener('scroll', cancel, options);
   };
 }

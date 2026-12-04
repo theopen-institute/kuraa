@@ -637,11 +637,22 @@ button.primary.danger { background: var(--warn); border-color: var(--warn); }
   .help-tip-button { position: relative; }
   .help-tip-button::after { content: ''; position: absolute; inset: -14px; }
 }
-/* What opens a menu on a long press (0309): the system shows no callout of its own (a link's preview) there, and the
-   press selects none of its words. A set's row holds fields, which must stay editable: the callout alone. */
+/* A long press on the app's own controls (0309, 0338) is Kuraa's: the system shows no callout of its own there (a
+   link's preview, an image's Save) and selects none of their words; navigation, the tabs and the panes' heads, menus,
+   buttons, labels and rows. What is read (a document, a panel's text) keeps the system's long press, and so does what is
+   typed in, wherever it is: WebKit hands `-webkit-user-select` down to what is inside, so fields have theirs again. A
+   set's row holds fields: the callout alone. A double tap zooms nothing: the page is an app's, at its size. */
 @media (hover: none) {
-  .tree-file, .tree-dir-row, .tree-space, .tab, .new-main { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .format-bar, button, label, summary,
+    [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"],
+    .tree-file, .tree-dir-row, .tree-space, .tab, .new-main) {
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  }
+  :where(input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]) {
+    -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
+  }
   .set-row { -webkit-touch-callout: none; }
+  html { touch-action: manipulation; }
 }
 
 /* Syntax highlighting: the same classes in CodeMirror code blocks and in source files. */

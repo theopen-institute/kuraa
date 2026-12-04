@@ -372,6 +372,9 @@ struct Page: UIViewRepresentable {
     let view = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
     view.navigationDelegate = context.coordinator
     view.allowsBackForwardNavigationGestures = false
+    // A long press on a link is the page's (0338: its menu, or a word selected in the text), not Safari's preview of
+    // where the link goes, which opened over it, in competition.
+    view.allowsLinkPreview = false
     // The safe area is the page's to keep clear of (env(safe-area-inset-*), 0314): no insets of the scroll view's own
     // besides, which would let the whole page scroll under the status bar.
     view.scrollView.contentInsetAdjustmentBehavior = .never

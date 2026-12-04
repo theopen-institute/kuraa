@@ -12,6 +12,7 @@ import { saveEditorsOff } from './editor-choices.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
 import { useEmbedEditor } from './embedEditor.js';
 import { useShownFiles } from './shownFiles.js';
@@ -347,6 +348,15 @@ watch(() => {
 }, () => {
   if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
+// The drawer swiped open from the window's left edge and closed by a swipe back (0338).
+const stopDrawerSwipe = drawerSwipe({
+  enabled: () => navDrawer.value,
+  open: () => !navHidden.value,
+  setOpen: (open) => setNavHidden(!open),
+  drawer: () => document.querySelector<HTMLElement>('.panes.nav-drawer > .layout-area > *'),
+  scrim: () => document.querySelector<HTMLElement>('.nav-scrim'),
+});
+onBeforeUnmount(stopDrawerSwipe);
 
 
 /** Open a file at a range of its text (a feature asked). */

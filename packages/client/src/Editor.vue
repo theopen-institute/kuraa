@@ -1004,11 +1004,18 @@ function drawFeatures() {
 watch([tick, featureTick, focusTick, view, () => props.showSource], drawFeatures, { flush: 'post' });
 
 // The formatting bar (0315): on a touch screen, while the text is edited (touched, so the keyboard is up), where it may
-// be changed. Not in a part of a page of several (a composition's), whose foot is not the window's.
+// be changed. A part of a page of several (a composition's, 0148) has its bar at the foot of the pane it is in, not at
+// its own, which is somewhere in what the pane scrolls (0338): the pane's foot is the window's, above the keyboard.
+// (Found as the text takes the focus: a component's view may have drawn the editor before it put it in the page.)
+const paneFoot = computed(() => {
+  void focusTick.value;
+  return props.embedded ? (mount.value?.closest<HTMLElement>('.pane-body') ?? null) : null;
+});
 const barShown = computed(() => {
   void focusTick.value;
   const v = view.value;
-  return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !props.readOnly && !props.showSource && !props.embedded && v.hasFocus();
+  if (props.embedded && !paneFoot.value) return false;
+  return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !props.readOnly && !props.showSource && v.hasFocus();
 });
 
 // What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
@@ -1207,6 +1214,8 @@ watch([() => props.showSource, view], ([showSource, v], _prev, onCleanup) => {
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="source-view" />
-    <FormatBar v-if="barShown && view && bar" :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" />
+    <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" />
+    </Teleport>
   </div>
 </template>

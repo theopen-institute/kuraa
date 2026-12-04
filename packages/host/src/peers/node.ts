@@ -35,6 +35,7 @@ import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
 import { readOffers, sameOffers, type Offer } from './offers.js';
+import { readWake, Wakes, type WakeAddress } from './wake.js';
 import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
@@ -307,6 +308,23 @@ export class PeerNode {
     });
   }
 
+  /** Where this device can be woken (0400), as its hello says: set by its hub (sayWake). */
+  private wakeAt: WakeAddress | null = null;
+  /** The phones this device may wake (0400), as their hellos said. */
+  private readonly wakes = new Wakes({
+    kept: () => this.hints.wakes,
+    save: () => this.hintsStore.save(),
+    log: (m) => this.logUnlessClosing(new Error(m)),
+  });
+
+  /** Where this device can be woken changed (0400): said again to every device it is paired with. */
+  sayWake(wake: WakeAddress | null): void {
+    const w = wake && readWake(wake);
+    if (JSON.stringify(w) === JSON.stringify(this.wakeAt)) return;
+    this.wakeAt = w;
+    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e));
+  }
+
   /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */
   sayOffers(offers: Offer[]): void {
     if (sameOffers(this.offered, offers)) return;
@@ -373,6 +391,7 @@ export class PeerNode {
       signingKeyNow: () => this.signingKeyNow(),
       turnedAway: (link) => this.turnedAway.has(link),
       offers: () => this.offered,
+      wake: () => this.wakeAt,
     });
     // Who is in, passed on between devices, and what it reaches of this node.
     this.gossiping = new Gossip({
@@ -1084,6 +1103,7 @@ export class PeerNode {
       link.heads = readHeads(m.heads);
       link.spaces = readHeads(m.spaces);
       link.data = readData(m.data);
+      if (link.heads) this.wakes.refs(link.key, link.heads);
       this.events.refs?.(link);
     }
     else if (m.type === 'room') this.events.room?.(link, m);
@@ -1163,6 +1183,9 @@ export class PeerNode {
     if (inWorkspace) heardRelease(h.version);
     // What it offers to do (0368), kept to say who could do what this device cannot, while it is away. Only where it
     // says (a hello to a device it is paired with).
+    // Where it can be woken (0400), kept with the branches it says, from a hello to a device it is paired with (one
+    // that says its branches); one that says none is not woken.
+    if (inWorkspace && h.workspace === this.ws.id && h.heads !== undefined) this.wakes.heard(link.key, h.wake, readHeads(h.heads) ?? {});
     if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) {
       this.hintsStore.noteOffers(link.key, h.offers);
       // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
@@ -1460,6 +1483,10 @@ export class PeerNode {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
     for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
+    // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
+    const here = new Set([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
+    for (const k of this.removedKeys) here.add(k);
+    this.wakes.changed(heads, here);
   }
 
   /** Tell every connected device something. */

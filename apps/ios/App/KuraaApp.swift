@@ -22,6 +22,8 @@ struct KuraaApp: App {
   /** The one host, which the system's wake-ups to sync reach too (they come with no view to hold it). */
   @ObservedObject private var host = KuraaHost.shared
   @Environment(\.scenePhase) private var phase
+  /** The system's word of push (0400): its push token, and a background push that wakes the app to sync. */
+  @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
 
   init() {
     // Told of a notification's click, one that starts the app too (0391): the centre's delegate set before it is told.

@@ -5,7 +5,7 @@
 > [0327](0327-a-phone-syncs-in-the-background.md) (a round when the system wakes the app) and
 > [0389](0389-saving-battery-and-data.md) (what a device spends).
 
-**Status: decided; being built.** The owner chose A and B as recommended (below).
+**Status: decided; built (steps 1–3), untried on a phone.** The owner chose A and B as recommended (below).
 
 ## What there is today
 
@@ -158,3 +158,30 @@ Untried on a phone: the system chooses when it runs (Xcode's debugger can start 
   whoever runs it alone), at most 200,000, the oldest let go of first. Not who asks, nor for which workspace.
 
 Untried against Apple's service: no push key is on a server yet. Tried with a stand-in for Apple's (push.test.ts).
+
+### Step 3: the phone woken
+
+- **A build that can be woken**: `KURAA_WAKE_RELAY=https://… node apps/ios/build.mjs …` (the relay's web address).
+  Only such a build asks for the push entitlement (`aps-environment`: `development` from Xcode, `production` for an
+  archive), the `remote-notification` background mode, and puts the relay in its Info.plist (`KuraaWakeRelay`,
+  `KuraaPushSandbox`). A build without it has no push at all, so builds signed today, whose profiles lack push, are
+  as they were.
+- **Registering**: the app registers for background pushes as it starts (no permission asked: they show nothing).
+  The platform reports `wake` (contract 1.12, the host's side alone) where it was given a relay;
+  `wake.registration()` gives `{ relay, device, sandbox }` once the system has given a push token, within 30 seconds,
+  null where it gives none (the Simulator, push off). The host (`hub.ts`) registers with the relay
+  (`/push/register`), and tries again every 30 minutes until it can.
+- **Told in hellos**: the phone's hello to each paired device in a workspace carries `wake: { relay, token }`
+  (optional; no protocol change). Each keeps it in its hints (`.git/kuraa/hints.json`, `wakes`, never in git),
+  with the branches the phone last said it had, from its hello and its refs; a hello without it forgets it.
+- **Woken**: as a device's branches move (its own work, or work it took in), each phone away (not connected) whose
+  branches lack them is asked for at the relay, at most once every 20 minutes by that device; the relay keeps its own
+  20 minutes across devices. A relay that knows the token no more (404): forgotten. Any device does it, servers
+  among them (question 2).
+- **The push**: an empty background push wakes the app, which does a round (0327's) and tells the system it is done.
+
+Gaps left: a workspace whose peers start after the host registered tells its wake address at the next start or
+open of that workspace; the wake token is not renewed when a member is removed (they keep a token that can only
+wake the phone, at most every 20 minutes). Tried in tests (wake.test.ts, push.test.ts); nothing tried on a phone:
+no push key is on a server yet, and the app's identifier needs Push Notifications turned on in Apple's developer
+account first.

@@ -39,12 +39,15 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "searchIndex": 1,
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
     "keyStore": 1,
+    // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportJson` below.
     // Saving is the page's own download, offered in the share sheet (Save to Files…) by Page's PageDelegate: not here.
   ]
 
   /** The report as JSON, for the host (0391: KURAA_PLATFORM), which takes the services its side has. */
   static var reportJson: String {
-    (try? JSONSerialization.data(withJSONObject: report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    var all = report
+    if Wake.relay != nil { all["wake"] = 1 }
+    return (try? JSONSerialization.data(withJSONObject: all)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
   }
 
   /** What the app's own host asks of the platform (0391), answered on the main thread: the host's side alone. */
@@ -66,6 +69,8 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
       SystemSearch.forget(args.first as? String ?? "") { reply(nil, $0) }
     case ("searchIndex", "clear"):
       SystemSearch.clear { reply(nil, $0) }
+    case ("wake", "registration"):
+      DispatchQueue.main.async { Wake.shared.registration { reply($0 ?? NSNull(), nil) } }
     case ("keyStore", let method):
       let name = args.first as? String ?? ""
       let secret = args.dropFirst().first as? String
@@ -400,6 +405,92 @@ enum KeyStore {
   static func remove(_ name: String) throws {
     let status = SecItemDelete(query(name) as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else { throw Failed(status: status) }
+  }
+}
+
+/**
+ * Waking by push (0400: `wake`): in a build given a wake relay (its Info.plist's `KuraaWakeRelay`, apps/ios/build.mjs),
+ * the app registers for background pushes as it starts (no permission asked: they show nothing), and the host, asking
+ * for its registration, registers with the relay and tells the devices it syncs with how to wake it. A background push
+ * wakes the app for a round (0327's).
+ */
+@MainActor
+final class Wake {
+  static let shared = Wake()
+
+  /** The wake relay this build registers with: none where it was given none. */
+  nonisolated static var relay: String? {
+    (Bundle.main.object(forInfoDictionaryKey: "KuraaWakeRelay") as? String).flatMap { $0.hasPrefix("https://") ? $0 : nil }
+  }
+
+  /** Whether this build's pushes come from the push service's sandbox (a build from Xcode). */
+  nonisolated static var sandbox: Bool {
+    Bundle.main.object(forInfoDictionaryKey: "KuraaPushSandbox") as? Bool ?? false
+  }
+
+  private var token: String?
+  private var failed = false
+  private var waiting: [([String: Any]?) -> Void] = []
+
+  /** The push token the system gave the app, as hex. */
+  func got(_ device: Data) {
+    token = device.map { String(format: "%02x", $0) }.joined()
+    tell()
+  }
+
+  /** The system gave none (push off for the app's identifier, the Simulator). */
+  func refused(_ error: Error) {
+    appLog.info("no push token: \(error.localizedDescription, privacy: .public)")
+    failed = true
+    tell()
+  }
+
+  private var answer: [String: Any]? {
+    guard let relay = Self.relay, let token else { return nil }
+    return ["relay": relay, "device": token, "sandbox": Self.sandbox]
+  }
+
+  private func tell() {
+    let now = answer
+    for fn in waiting { fn(now) }
+    waiting = []
+  }
+
+  /** The registration, once the system has said (within 30 seconds); nil where there is none. */
+  func registration(_ reply: @escaping ([String: Any]?) -> Void) {
+    if Self.relay == nil || failed || token != nil { return reply(answer) }
+    waiting.append(reply)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+      guard let self, !self.waiting.isEmpty else { return }
+      self.tell()
+    }
+  }
+}
+
+/** The app's delegate, for push alone (0400): SwiftUI gives the rest. */
+final class PushDelegate: NSObject, UIApplicationDelegate {
+  func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    if Wake.relay != nil { application.registerForRemoteNotifications() }
+    return true
+  }
+
+  func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    MainActor.assumeIsolated { Wake.shared.got(deviceToken) }
+  }
+
+  func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    MainActor.assumeIsolated { Wake.shared.refused(error) }
+  }
+
+  /** A background push from the wake relay: a round (0327's), then the system told it is done. */
+  func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
+    appLog.info("woken by push")
+    _ = MainActor.assumeIsolated {
+      Task {
+        await KuraaHost.shared.syncRound()
+        done(.newData)
+      }
+    }
   }
 }
 

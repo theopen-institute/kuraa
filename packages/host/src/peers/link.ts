@@ -287,6 +287,11 @@ export type ControlMessage =
        * with; said again when it changes. None: it offers nothing (an older release).
        */
       offers?: Offer[];
+      /**
+       * Where it can be woken (0400): a wake relay and its token there, said by a phone the system puts to sleep. Only to
+       * a device it is paired with; none: it is not woken (a computer, or a phone with no relay).
+       */
+      wake?: { relay: string; token: string };
       /** The tips of the spaces the receiving device's person may read (`<id>/<branch>` → commit), 0066. */
       spaces?: Record<string, string>;
       /** The device data it has, its own and other members' (deviceData.ts): `<shelf>/<device key>` → commit. Only to a device it is paired with. */

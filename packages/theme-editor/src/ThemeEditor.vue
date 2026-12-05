@@ -142,7 +142,7 @@ async function addFonts(given: { name: string; path: string; data: { arrayBuffer
       const isFont = isFontFile(new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength)));
       return { ...g, bytes, isFont, facts: isFont ? await readFont(bytes) : null };
     }));
-    const { add, covered } = fontsToAdd(read);
+    const { add, again, covered } = fontsToAdd(read);
     const refused = new Map<string, string[]>();
     const refuse = (why: string, name: string) => refused.set(why, [...(refused.get(why) ?? []), name]);
     const newFamilies: { family: string; fixed: boolean }[] = [];
@@ -176,6 +176,7 @@ async function addFonts(given: { name: string; path: string; data: { arrayBuffer
       setFont(to, withBroughtFirst(listOf(to), family, []));
       fontNotes.value.push(S.addedAs(family, to));
     }
+    if (again.length) fontNotes.value.push(S.again(again.length));
     if (covered.length) fontNotes.value.push(S.covered(covered.length));
     fontProblems.value = [...refused].map(([why, names]) => S.fontNotTaken(namesOf(names), names.length, why));
   } finally {

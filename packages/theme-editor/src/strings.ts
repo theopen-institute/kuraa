@@ -75,6 +75,7 @@ export const S = messages('theme-editor', {
   addedAs: message('{family} added, and chosen for {what, select, mono {code} other {a document’s text}}.', 'family', 'what'),
   fontNotTaken: message('{names} {n, plural, one {was} other {were}} not added: {why}.', 'names', 'n', 'why'),
   andMore: message('{names} and {n, number} more', 'names', 'n'),
+  again: message('{n, plural, one {One font was} other {# fonts were}} left out: there in another format too, of which the smaller was taken.', 'n'),
   covered: message('{n, plural, one {One static font was} other {# static fonts were}} left out: the variable fonts cover their weights.', 'n'),
   noFonts: 'There was no WOFF2, TTF or OTF font among them.',
   notFont: 'it is not a WOFF2, TTF or OTF font (a collection of fonts, .ttc, is added one font at a time)',

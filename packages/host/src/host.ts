@@ -992,12 +992,16 @@ export class Host {
     this.relay.broadcast(rec.room, message);
   }
 
+  /** How many times files were said to have changed (filesChanged): a list of them kept by its count is as good as new while it stands. */
+  filesChangedCount = 0;
+
   /**
    * Files changed (their paths from the top, or null: any may have): every page of the workspace is told,
    * through the change feed (0204), a document open or not. `rooms`: the open rooms too, as they were told
    * before the feed (a page of an older version listens there alone): where the list's shape may have changed.
    */
   filesChanged(paths: readonly string[] | null, o: { rooms?: boolean } = {}): void {
+    this.filesChangedCount++;
     this.changes?.changed(paths);
     if (!o.rooms) return;
     const at = new Date().toISOString();

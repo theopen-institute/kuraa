@@ -457,10 +457,11 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
     return run;
   };
 
-  const statusList = async (): Promise<LinkStatus[]> => {
+  /** How each linked document stands: of `docs`, where they were just found (linkViews), else found now. */
+  const statusList = async (found?: Awaited<ReturnType<typeof linkedDocs>>): Promise<LinkStatus[]> => {
     const links = await readStore();
     const me = ctx.me();
-    const docs = await linkedDocs();
+    const docs = found ?? (await linkedDocs());
     const keptPath = keptDocs(docs, links);
     return docs.map((d) => {
       const s = statuses.get(d.note);
@@ -483,9 +484,10 @@ export function noteLinks(ctx: FeatureContext, a: LibraryAccess): { routes: Feat
   const linkViews = async (): Promise<OutsideLinkView[]> => {
     const links = await readStore();
     const me = ctx.me();
-    const by = new Map((await linkedDocs()).map((d) => [d.path, d.by]));
+    const docs = await linkedDocs();
+    const by = new Map(docs.map((d) => [d.path, d.by]));
     const label = l0label();
-    return (await statusList()).map((s) => {
+    return (await statusList(docs)).map((s) => {
       const linker = by.get(s.path) ?? null;
       return {
         path: s.path, field: LINK_FIELD, source: label, label: `Linked to ${label}`, about: `A note in ${label}${s.place ? ` (${s.place})` : ''}`, name: null, both: true,

@@ -50,10 +50,10 @@ const LIBRARIES = [
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(cond: () => boolean, what: string, ms = 15_000): Promise<void> {
+async function until(cond: () => boolean | Promise<boolean>, what: string, ms = 15_000): Promise<void> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    if (cond()) return;
+    if (await cond()) return;
     await sleep(25);
   }
   throw new Error(`Timed out waiting for ${what}`);
@@ -510,6 +510,9 @@ describe('reference libraries on a host', () => {
     writeFileSync(join(dir, 'a-copy.md'), readFileSync(join(dir, 'reading-notes.md'), 'utf8').replace('As argued', 'In the copy, as argued'));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'A copy');
+    // Found once the host hears of the new file, as its file list is (0411).
+    const listed = async () => ((await (await api('/api/outside-links')).json()) as { links: { path: string }[] }).links.map((l) => l.path);
+    await until(async () => (await listed()).includes('a-copy.md'), 'the copy heard of');
     const both = await links();
     expect(both).toEqual(expect.arrayContaining([
       expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' }),

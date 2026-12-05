@@ -8,6 +8,7 @@
 // checked while a list asked for before it is on its way, that list answering after;
 // a set's columns under its documents' titles, Done checked there (0375).
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
@@ -22,6 +23,15 @@ const readIn = (p: string) => {
   } catch {
     return '';
   }
+};
+/** Who made the last change to a file of the workspace committed, by its history: the person a commit is
+ * co-authored by (the host commits what people change), else its author. */
+const lastBy = (p: string) => {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  const [by, author] = execFileSync('git', ['log', '-1', '--format=%(trailers:key=Co-authored-by,valueonly,separator=%x2C)%x00%an', '--', p], { cwd: E2E.dir, encoding: 'utf8', env }).trim().split('\0');
+  return (by?.trim() ? by.replace(/\s*<.*$/, '') : author ?? '').trim();
 };
 const doc = (path: string, content: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
 /** The rows shown, top to bottom, by file name. */
@@ -88,6 +98,8 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
 
   // Innate columns (0166): Modified and Modified by, from each document's history; milk last changed by its box,
   // checked by Writer here. Kept by key alone; taken away again, gone from the set's file.
+  // The box's change committed first (a moment after the last edit): until then, milk's history is its making's.
+  await expect.poll(() => lastBy(`${folder}/milk.md`), { timeout: 15_000 }).toBe('Writer');
   await page.getByTestId('set-innate-add:file.modified').click();
   await page.getByTestId('set-innate-add:file.modified-by').click();
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: file.modified\n  - key: file.modified-by\n');
@@ -362,8 +374,15 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-title')).toHaveText(folder);
 
-  // Dragged onto the other folder in the tree.
-  await page.getByTestId(`folder:${folder}`).dragTo(page.getByTestId(`folder:${home}`));
+  // Dragged onto the other folder in the tree, in steps, the pointer kept over it a moment: WebKit on Linux, given one
+  // move, drops before a dragover has said where, and the drop lands nowhere (as the row dragged out of a set, below).
+  const grip = (await page.getByTestId(`folder:${folder}`).boundingBox())!;
+  const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2, { steps: 8 });
+  await page.mouse.move(into.x + into.width / 2 + 2, into.y + into.height / 2);
+  await page.mouse.up();
   await expect(page.getByTestId(`folder:${folder}`)).toHaveCount(0);
   await expect(page.getByTestId(`folder:${home}/${folder}`)).toBeVisible();
   await expect(page.getByTestId(`mark:set:${home}/${folder}`)).toBeVisible();

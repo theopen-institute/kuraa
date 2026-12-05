@@ -4,7 +4,8 @@
 //
 // - what the host shares with components (the contracts, ProseMirror's own): peers, the author's own copies, one of
 //   each, which the host's resolve hook gives the component too (shared-hook.mjs, beside the bundle);
-// - Hyperswarm's native addons: dependencies, which npm installs for the author's platform.
+// - Hyperswarm's native addons: dependencies, which npm installs for the author's platform;
+// - TypeScript, which the check reads a component's sources with (0403, step 6): a dependency, as large as the rest.
 //
 // libgit2, the host's only git (0346), is carried beside the bundle where a shipped host has it (native/<platform>-<arch>/
 // es-git.node, as packages/git-native/build/carry.mjs puts it for the app and the server): this computer's, the one this
@@ -28,7 +29,7 @@ const common = { absWorkingDir: HERE, bundle: true, platform: 'node', target: 'n
 // One module, not split: the host's modules start in the order they do from source (split into chunks, the links'
 // kinds registered themselves before the list they go in was there).
 // What the host shares left out by exact name (a module of a shared package that is not itself shared, built in).
-await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: NATIVE, plugins: [sharedExternal] });
+await build({ ...common, entryPoints: { index: 'src/index.ts' }, outdir: 'dist', external: [...NATIVE, 'typescript'], plugins: [sharedExternal] });
 // The command, using that module beside it.
 await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', external: ['./index.js'] });
 cpSync(join(ROOT, 'packages/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));

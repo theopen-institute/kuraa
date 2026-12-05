@@ -13,7 +13,7 @@
       "features": ["compile"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.4"
     },
     "uses": {
       "kuraa.renders": "1.0",

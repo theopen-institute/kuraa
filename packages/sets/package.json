@@ -13,7 +13,7 @@
       "features": ["sets"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.7"
     },
     "uses": {
       "kuraa.documents": "1.0",

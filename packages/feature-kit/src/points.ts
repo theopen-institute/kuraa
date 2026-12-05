@@ -3,6 +3,9 @@
 // STYLE_API_…, LANGUAGE_API_…, the platform's services' numbers) are read from here; what each minor added is said
 // beside its constant. A point's version goes up here, and nowhere else.
 //
+// Each member added within a major is marked `@since`, which kuraa-component check reads (0403, step 6): bare
+// (`@since 4.13`) for kuraa.feature, else with its point (`@since platform.notify 1.1`, `@since kuraa.theme 1.7`).
+//
 // Plain data: no Node, no DOM, nothing imported, so that every module of the kit may read it.
 
 /** A point's version, as people and manifests write it: '4.15'. */

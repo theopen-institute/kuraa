@@ -66,7 +66,7 @@ export interface BlockRenderer {
   languages: string[];
   /** Draws a block's text. A drawing that fails says why (`{ error }`); one that throws is said as its message. */
   render(text: string, o: BlockRenderOptions): Promise<BlockDrawing>;
-  /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since 1.1 */
+  /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since kuraa.block 1.1 */
   acknowledges?: Acknowledgment[];
 }
 

@@ -147,11 +147,11 @@ export interface Theme {
   light?: Partial<Colours>;
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
-  /** @since 1.1 (`doc-headings`, `ui-text`, `radius`, `density` @since 1.3) */
+  /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3) */
   sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
-  /** @since 1.2 */
+  /** @since kuraa.theme 1.2 */
   fontFiles?: FontFile[];
-  /** @since 1.5 */
+  /** @since kuraa.theme 1.5 */
   marks?: ThemeMarks;
 }
 
@@ -171,7 +171,7 @@ export interface FontFile {
   style?: 'normal' | 'italic';
   /**
    * The characters it is used for, as CSS's `unicode-range` has them (`U+0000-00FF, U+0131`): all it has where not
-   * said. For a face split into several files, each with its own characters. @since 1.7
+   * said. For a face split into several files, each with its own characters. @since kuraa.theme 1.7
    */
   unicodeRange?: string;
 }

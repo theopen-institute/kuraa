@@ -27,7 +27,7 @@ describe('the Hello component', () => {
 
   it('gives the page its half', async () => {
     const { clients } = await host.json<{ clients: { id: string; url: string }[] }>('/api/component-clients');
-    expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js' }]);
+    expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.feature': '4.3' } }]);
     const module = await fetch(host.url + clients[0]!.url);
     expect(module.status).toBe(200);
     expect(await module.text()).toContain('from "@kuraa/feature-kit/client"');

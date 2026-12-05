@@ -1,0 +1,25 @@
+{
+  "name": "@acme/kuraa-versions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "acme.versions",
+    "label": "Versions",
+    "host": "./dist/host.js",
+    "page": "./dist/client.js",
+    "brings": {
+      "features": ["acme.versions"]
+    },
+    "requires": {
+      "kuraa.feature": "4.3",
+      "platform.notify": "1.0"
+    },
+    "uses": {
+      "platform.haptics": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa/feature-kit": "^4.0.0"
+  }
+}

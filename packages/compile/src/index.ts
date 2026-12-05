@@ -72,12 +72,7 @@ export const compileFeature = defineHost({
       await ctx.write(file, writeCompile(c, await ctx.read(file)), { by });
     };
     // One change at a time: each reads a folder's settings, changes them and writes them, and two at once would lose one.
-    let last: Promise<unknown> = Promise.resolve();
-    const one = <T>(fn: () => Promise<T>): Promise<T> => {
-      const next = last.then(fn, fn);
-      last = next.catch(() => undefined);
-      return next;
-    };
+    const one = ctx.serial();
     const routes: FeatureRoute[] = [
       {
         method: 'GET',

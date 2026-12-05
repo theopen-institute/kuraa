@@ -148,12 +148,18 @@ export const linksFeature = defineHost({
       ctx.tell({ ids: true });
     };
     // One thing at a time, in the order things happened.
-    let queue: Promise<unknown> = Promise.resolve();
-    const then = (work: () => Promise<void>): Promise<void> => {
-      const next = queue.then(work).then(told, (e) => ctx.log(`links: ${(e as Error).message}`));
-      queue = next;
-      return next;
-    };
+    const inTurn = ctx.serial();
+    const then = (work: () => Promise<void>): Promise<void> =>
+      inTurn(async () => {
+        try {
+          await work();
+          told();
+        } catch (e) {
+          ctx.log(`links: ${(e as Error).message}`);
+        }
+      });
+    /** Once what was asked for before is done. */
+    const settled = () => inTurn(async () => undefined);
     const readAll = () => then(async () => {
       await loaded;
       ids.clear();
@@ -260,7 +266,7 @@ export const linksFeature = defineHost({
         contribute(OUTSIDE_LINKS, {
           statuses: async () => {
             await ready;
-            await queue;
+            await settled();
             return [...imports].sort(([a], [b]) => (a < b ? -1 : 1)).map(([path, i]) => importView(path, i, ctx.me()));
           },
           sync: async () => undefined,
@@ -286,7 +292,7 @@ export const linksFeature = defineHost({
         contribute(RENDER_LINKS, {
           resolve: async (of) => {
             await ready;
-            await queue;
+            await settled();
             return resolvedLinks(of, lookup());
           },
         }),
@@ -315,7 +321,7 @@ export const linksFeature = defineHost({
             const path = query.get('path') ?? '';
             if (!path || path.startsWith('/') || path.split('/').some((s) => s === '..' || s === '.')) return { status: 400, body: { message: 'path: a document of the workspace' } };
             await ready;
-            await queue;
+            await settled();
             // The workspace's index (0196, step 14), which reads each document once as it changes, for every component:
             // those linking to it by its path or by the id it carries.
             const index = ctx.service<WorkspaceIndexService>(WORKSPACE_INDEX_SERVICE);
@@ -373,7 +379,7 @@ export const linksFeature = defineHost({
           path: 'ids',
           handle: async (): Promise<FeatureResponse> => {
             await ready;
-            await queue;
+            await settled();
             return { body: lookup() as unknown as FeatureResponse['body'] };
           },
         },

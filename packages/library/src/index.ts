@@ -88,12 +88,7 @@ export const libraryFeature = defineHost({
   files: () => [SOURCES],
   workspace(ctx) {
     // Changes to the links, one at a time: each reads what the last wrote.
-    let queue: Promise<unknown> = Promise.resolve();
-    const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
-      const next = queue.then(fn, fn);
-      queue = next.catch(() => undefined);
-      return next;
-    };
+    const inTurn = ctx.serial();
     const entries = async () => bibliographyEntries(await ctx.read(WORKSPACE_BIBLIOGRAPHY));
     // A PDF renamed or moved, or a folder with PDFs in it: its link follows it, as its comments do.
     ctx.on('rename', ({ from, to, folder }) => void inTurn(async () => {

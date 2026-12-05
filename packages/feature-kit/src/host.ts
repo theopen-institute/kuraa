@@ -404,7 +404,46 @@ export interface BaseContext {
    * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
    */
   service<T extends object = object>(name: string): T | null;
+  /**
+   * A round on a clock (0417 §4), kept by the host: `due` every `ms`, the first after `first` ms (`ms` where unsaid).
+   * Paced by the device's budget (0389, `roundDue`): none offline, and at their resting pace while it saves its
+   * battery, unless `paced` is false (a round that only looks, as whether to watch for changes). Never two at once: one
+   * asked for while another runs, runs after it. A round that throws or rejects is logged. Stopped as the part closes,
+   * or by its `stop()`.
+   */
+  every(o: RoundOptions): Round;
+  /**
+   * A queue of its own (0417 §4), kept by the host: each function given runs once the one before has finished, failed
+   * or not, and the promise is that function's. Work given after the part has closed is refused (rejected); what its
+   * `close` gives is still done.
+   */
+  serial(): Serial;
 }
+
+/** A round on a clock (BaseContext.every). */
+export interface RoundOptions {
+  /** How often, in ms. */
+  ms: number;
+  /** The round. */
+  due(): void | Promise<void>;
+  /** When the first, in ms from now; `ms` where unsaid. */
+  first?: number;
+  /** Paced by the device's budget (`roundDue`): true where unsaid. */
+  paced?: boolean;
+  /** How long `nudge()` waits for more news to come with it, in ms: 2000 where unsaid. */
+  soonMs?: number;
+}
+
+/** A clock's rounds, as `every` started them. */
+export interface Round {
+  /** A round a moment from now (`soonMs`), whatever the budget: news of a change. Two asked for in that moment are one. */
+  nudge(): void;
+  /** No more rounds: the clock stopped, a round waiting forgotten (one running finishes). */
+  stop(): void;
+}
+
+/** A queue (BaseContext.serial): `fn` once what was given before has finished. */
+export type Serial = <T>(fn: () => T | Promise<T>) => Promise<T>;
 
 /** What the host gives a feature's part for one workspace: the base, and the workspace's own. */
 export interface WorkspaceContext extends BaseContext {

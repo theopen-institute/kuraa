@@ -18,7 +18,19 @@ function workspace(files: Record<string, string>) {
     shownText: async () => null,
     typeOf: () => undefined,
     log: () => undefined,
-    store: { get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: unknown) => void store.set(k, v) },
+    kept: (k: string) => ({
+      json: async () => store.get(k) ?? null,
+      setJson: async (v: unknown) => void store.set(k, v),
+    }),
+    // The part's queue, as the host keeps it: each once the one before has finished.
+    serial: () => {
+      let tail: Promise<unknown> = Promise.resolve();
+      return <T>(fn: () => Promise<T>) => {
+        const next = tail.then(fn, fn);
+        tail = next.catch(() => undefined);
+        return next;
+      };
+    },
   } as unknown as WorkspaceContext;
   return { ctx, store, reads };
 }

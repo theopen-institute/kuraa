@@ -25,7 +25,6 @@
 // it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
 // shown in the editor and never sent.
 import { createHash } from 'node:crypto';
-import { roundDue } from '@kuraa/feature-kit';
 import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, type WorkspaceContext, type FeatureResponse, type FeatureRoute, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa/feature-kit/host';
 import { byView, countMarkers, fieldNames, linkerFields, linkerOf, othersLink, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type DocumentType, type Linker, type MergeResult, type MergeSide } from '@kuraa/kernel';
 import type { CslItem, OpenedLibrary, ReferencesService } from '@kuraa/run-kit';
@@ -588,40 +587,40 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Fe
   // Kept in step while the host runs: every minute, and, while the workspace has any, a moment after a source tells
   // of a change (Zotero's streaming API, through the `references` service, with the person's key), or a linked
   // document is committed here (0236). The minute's rounds at their resting pace while the device saves its battery,
-  // and none offline (0389: roundDue); news of a change still starts one.
+  // and none offline (0389); news of a change still starts one. The rounds are the host's (ctx.every, 0417 §4).
 
-  /** When the last round began. */
-  let lastRound = 0;
-  const keep = () => {
-    lastRound = Date.now();
-    void syncLinks().catch((e: Error) => ctx.log(`could not keep linked notes in step: ${e.message}`));
-  };
-  let soon: ReturnType<typeof setTimeout> | null = null;
-  const nudge = () => {
-    if (soon) return;
-    soon = setTimeout(() => {
-      soon = null;
-      keep();
-    }, 2000);
-    soon.unref?.();
-  };
-  let watching: (() => void) | null = null;
-  const tick = async () => {
-    if (roundDue(ctx.budget(), lastRound)) keep();
-    try {
-      const refs = service();
-      const any = !!refs && (await linkedDocs()).length > 0;
-      if (any && !watching) watching = refs!.watch(nudge);
-      if (!any && watching) {
-        watching();
-        watching = null;
-      }
-    } catch (e) {
-      ctx.log(`could not watch for changes to linked notes: ${(e as Error).message}`);
-    }
-  };
   // Only on a host that is the person's own: on any other, their key is not reached, and nothing is kept in step.
   const here = !!service();
+  const round = here
+    ? ctx.every({
+        ms: LINK_SYNC_MS,
+        first: 5000,
+        due: () => syncLinks().catch((e: Error) => ctx.log(`could not keep linked notes in step: ${e.message}`)),
+      })
+    : null;
+  const nudge = () => round?.nudge();
+  let watching: (() => void) | null = null;
+  // Whether to watch the sources for changes: looked at each minute, whatever the budget, as it costs nothing.
+  const looking = here
+    ? ctx.every({
+        ms: LINK_SYNC_MS,
+        first: 5000,
+        paced: false,
+        due: async () => {
+          try {
+            const refs = service();
+            const any = !!refs && (await linkedDocs()).length > 0;
+            if (any && !watching) watching = refs!.watch(nudge);
+            if (!any && watching) {
+              watching();
+              watching = null;
+            }
+          } catch (e) {
+            ctx.log(`could not watch for changes to linked notes: ${(e as Error).message}`);
+          }
+        },
+      })
+    : null;
   // A linked document committed (its room's version, an edit here): sent a moment after, not at the next minute (0236).
   const offCommit = here
     ? ctx.on('commit', async ({ paths }) => {
@@ -630,14 +629,9 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Fe
         if (docs.some((d) => paths.includes(d.path))) nudge();
       })
     : null;
-  const timer = here ? setInterval(() => void tick(), LINK_SYNC_MS) : null;
-  timer?.unref?.();
-  const first = here ? setTimeout(() => void tick(), 5000) : null;
-  first?.unref?.();
   const stop = () => {
-    if (timer) clearInterval(timer);
-    if (first) clearTimeout(first);
-    if (soon) clearTimeout(soon);
+    round?.stop();
+    looking?.stop();
     offCommit?.();
     watching?.();
     watching = null;

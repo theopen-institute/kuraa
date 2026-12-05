@@ -8,8 +8,31 @@ feature's, each named in the contributor's manifest; the session's hook members 
 merged (26473067). Step 3a (the window's primitives, `ctx.window`, feature 4.22; eight home-made menus, popovers
 and dialogs moved onto them) merged (97e96395). Step 1c (`defineHost`, data and parts on one base context, `kept`,
 services made per part, `migrate`, `kuraa.commit-line`, `kuraa.host` 5.0 in the table; every host part and test moved)
-built on worktree-host-define. Step 1 is finished by 1d: `every`, `nudge` and `serial`, and the loops and private
-queues moved onto them.
+merged (c0d59532). Step 1d (`every` and `serial` on the base context, kept by the host; the library's and the
+devices' loops and eight private queues moved onto them) finishes step 1.
+
+Step 1d, as built, reads §4's `every({ ms, due })`, `nudge()` and `serial()` so:
+
+- **`nudge` is a round's, not the context's**: `every({ ms, due, first?, paced?, soonMs? })` gives a `Round`, with
+  `nudge()` (a round a moment from now, `soonMs`, 2 s where unsaid, whatever the budget; two asked for in that moment
+  are one) and `stop()`. A part with two clocks nudges the one news is for.
+- **Paced by the budget**, as `roundDue` paced them: none offline, at their resting pace while the device saves its
+  battery. `paced: false` for a round that only looks (the library's: whether to watch Zotero for changes).
+- **Never two rounds at once**: one asked for while another runs, runs after it. The library's and the devices' loops
+  could run two syncs at once, a nudge's beside the clock's; they no longer can. A round that throws is logged.
+- **`serial()` is a queue of the part's own**, as many as it asks for: each function once the one before has
+  finished, failed or not. Work given after the part has closed is refused; what its `close` gives is still done.
+- **The host stops a part's rounds as it begins to close**, and closes its queues once it has (and where it failed
+  to open). A person part's likewise.
+- **Moved**: the library's linked notes (a paced round and a looking one), the devices' notebooks (their rest after
+  failed rounds, 0287, kept in the round: a clock's round rests, news still starts one), and the queues of
+  annotations, coding, compile, library, search (the saved searches and the index), links (which still logs and
+  tells after each) and the code feature's shared outputs (given the part's queue).
+- **A request waits for a part being migrated**: 1c made a part only once what it keeps was migrated, and a request
+  meanwhile found no route (search's, at a start after its kept files went). The host now waits for the part.
+- **Left as it is**: the devices' PDF links (0251), which keep a clock of their own across hosts (`use(world)`, a
+  backoff told by the device, the pace shared through `pace.json`: 0287). They are a person's, not a part's; a round
+  of `every` does not fit them until a person part's rounds are shared between the hosts that run it.
 
 Step 1c, as built, reads §4 so:
 

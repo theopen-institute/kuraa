@@ -20,24 +20,27 @@ describe('the versions its sources use', () => {
       expect.stringMatching(/uses window \(kuraa\.feature 4\.22, .*src\/client\.ts:\d+\), but its manifest's "requires" says kuraa\.feature 4\.3: say "4\.22"/),
       // In a .vue file's script, at its line in the file.
       expect.stringMatching(/uses clear \(platform\.notify 1\.1, .*src\/Panel\.vue:8\), but its manifest's "requires" says platform\.notify 1\.0: say "1\.1"/),
-      expect.stringMatching(/asks for the service kuraa\.runs \(.*src\/host\.ts:9\), but its manifest names no kuraa\.runs/),
+      expect.stringMatching(/asks for the service kuraa\.runs \(.*src\/host\.ts:10\), but its manifest names no kuraa\.runs/),
+      // What it may do (0417 §9): write(path, null) deletes.
+      expect.stringMatching(/uses write \(.*src\/host\.ts:11\), which needs "workspace\.delete" in its manifest's "may"/),
+      'its manifest\'s "may" says "notify", but its code never needs it: leave it out',
       'its manifest names the service platform.haptics, but its code never asks for it: leave it out',
     ]);
   });
 
   it('is content with a manifest that says what its code uses', () => {
-    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.feature': '4.22', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' } };
+    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.feature': '4.22', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 
   it('asks nothing of an older major’s members, nor of a newer minor than it uses', () => {
-    const used = { since: { 'kuraa.feature': { version: '4.3' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false };
+    const used = { since: { 'kuraa.feature': { version: '4.3' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
     expect(versionProblems({ requires: { 'kuraa.feature': '4.18' } }, used)).toEqual([]);
     expect(versionProblems({ requires: { 'kuraa.feature': '4.2' } }, used)).toEqual([expect.stringContaining('say "4.3"')]);
     // A data file's point (a theme's) is not for a manifest to name.
-    expect(versionProblems({}, { since: { 'kuraa.theme': { version: '1.7', member: 'unicodeRange', at: 'a.ts:1' } }, asked: {}, askedUnknown: false })).toEqual([]);
+    expect(versionProblems({}, { since: { 'kuraa.theme': { version: '1.7', member: 'unicodeRange', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} })).toEqual([]);
     // A service asked for by a name not known as written: none named is said to be unused.
-    expect(versionProblems({ uses: { 'kuraa.runs': '1.0' } }, { since: {}, asked: {}, askedUnknown: true })).toEqual([]);
+    expect(versionProblems({ uses: { 'kuraa.runs': '1.0' } }, { since: {}, asked: {}, askedUnknown: true, may: {} })).toEqual([]);
   });
 
   it('reads a .vue file’s scripts at their lines, with the macros it uses', () => {

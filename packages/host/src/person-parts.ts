@@ -47,8 +47,12 @@ function contextFor(host: Host, folder: string, f: HostFeature, hosts: () => rea
     log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
     kept: (name) => keptAs(keptFile(folder, join('features', f.id), 'what a feature keeps', name, null)),
-    // Of no workspace: a click opens Kuraa where the host it is said through has it.
-    notice: ({ path: _path, ...n }) => host.notice(n),
+    // Of no workspace: a click opens Kuraa where the host it is said through has it. Only where its manifest says it
+    // may (0417 §9).
+    notice: ({ path: _path, ...n }) => {
+      if (!host.features.pointsOf(f.id).may.includes('notify')) throw new Error(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);
+      host.notice(n);
+    },
     budget: () => host.budget.budget(),
     onBudget: (fn) => host.onBudget(fn),
     onMemoryLow: (fn) => host.onMemoryLow(fn),

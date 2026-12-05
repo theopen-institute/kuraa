@@ -24,7 +24,8 @@
       "devices.devices": "1.0",
       "kuraa.renders": "1.0",
       "platform.save": "1.0"
-    }
+    },
+    "may": ["notify"]
   },
   "exports": {
     ".": "./src/index.ts",

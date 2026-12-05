@@ -381,7 +381,11 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
         if (id === feature.id) fn(app.youSettings(feature.id));
       }),
     },
-    notify: (text, kind, options) => app.notify(text, kind, options),
+    // Only where its manifest says it may (0417 §9).
+    notify: (text, kind, options) => {
+      if (!status().points?.may.includes('notify')) throw new Error(`The feature ${feature.id} tells you something without its manifest saying it may ("may": ["notify"]).`);
+      app.notify(text, kind, options);
+    },
     ui: app.ui,
     // The window's primitives, and surfaces opened and closed by their id (0417 §2).
     window: { ...withoutShell(app.window), open: (id, arg, o) => app.openSurface(id, arg, o), close: (id) => app.closeSurface(id) },

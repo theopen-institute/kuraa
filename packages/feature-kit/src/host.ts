@@ -389,6 +389,7 @@ export interface BaseContext {
    * notifications component is on and the person has not turned the notice's kind off; a click opens its document
    * (`path`, of the workspace a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where
    * it is not shown.
+   * @may notify
    */
   notice(notice: Notice): void;
   /**
@@ -481,6 +482,7 @@ export interface WorkspaceContext extends BaseContext {
    * document that exists, or one it declared), whole, or remove it (null):
    * checked against who may change it, committed (credited to `by`), kept in
    * its document's space. Rejects, in words for people, what it may not write.
+   * @may workspace.edit; null: workspace.delete
    */
   write(path: string, text: string | null, o?: { by?: Person | null }): Promise<void>;
   /**
@@ -490,6 +492,7 @@ export interface WorkspaceContext extends BaseContext {
    * Any document this host's person may change, not only its own files; only
    * its header. Undefined, null or '' takes a field away. Rejects, in words for
    * people, what may not be changed or has no header to be read as fields.
+   * @may workspace.header
    */
   setHeader(path: string, fields: { [field: string]: Json }, o?: { message?: string; by?: Person | null }): Promise<void>;
   /**
@@ -498,6 +501,7 @@ export interface WorkspaceContext extends BaseContext {
    * where nothing is there to move, something is already where it would go, the
    * two are in different spaces (it would be read by others), or either may not
    * be changed.
+   * @may workspace.move
    */
   move(from: string, to: string): Promise<void>;
   /** The workspace's files this device holds. */
@@ -516,6 +520,7 @@ export interface WorkspaceContext extends BaseContext {
    * media it held, by the names the Markdown gives them; or why not. With
    * `comments`, the comments it holds too (a Word document's, 0199), marked
    * where they are (`commentMarks`).
+   * @may workspace.create
    */
   convert(name: string, bytes: Uint8Array, o?: { comments?: boolean }): Promise<ConvertedFile>;
   /**
@@ -525,6 +530,7 @@ export interface WorkspaceContext extends BaseContext {
    * an image is kept without its details (0108), one whose details could not
    * be found left out, as `skipped` says. Rejects, in words for people, what
    * it may not add.
+   * @may workspace.create
    */
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /**
@@ -579,6 +585,7 @@ export interface WorkspaceContext extends BaseContext {
    *
    * `files`: a document's own files (0109: its `.files/` folder, a linked notebook's drawings) made these,
    * and those in its folder not among them taken away, in the same commit as its text.
+   * @may workspace.edit
    */
   edit(path: string, change: (text: string | null) => string | null, o: { message: string; by?: Person | null; files?: { name: string; data: Uint8Array }[] }): Promise<boolean>;
   /**

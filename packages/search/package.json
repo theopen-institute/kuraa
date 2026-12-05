@@ -20,7 +20,8 @@
     },
     "provides": {
       "search.properties": "1.0"
-    }
+    },
+    "may": ["workspace.edit", "workspace.delete"]
   },
   "exports": {
     ".": "./src/index.ts",

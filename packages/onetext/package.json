@@ -17,7 +17,8 @@
     },
     "provides": {
       "onetext.seams": "1.0"
-    }
+    },
+    "may": ["notify"]
   },
   "exports": {
     ".": "./src/index.ts",

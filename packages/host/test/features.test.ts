@@ -22,7 +22,9 @@ import { manifestOf } from './manifest-of.js';
 import { createPerson } from '../src/peers/person.js';
 
 /** The example's manifest (0403): its point, the other's contribution to it; and Search's, its point. */
-const MARKS = [manifestOf('marks', { label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' } }), manifestOf('mark-lengths', { label: 'Mark lengths (example)', uses: { 'marks.notes': '1.0' } })];
+/** The spy's manifest: it moves files it keeps (0417 §9). */
+const SPY = manifestOf('spy', { may: ['workspace.move'] });
+const MARKS = [manifestOf('marks', { may: ['workspace.delete', 'notify'], label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' } }), manifestOf('mark-lengths', { label: 'Mark lengths (example)', uses: { 'marks.notes': '1.0' } })];
 const SEARCH = manifestOf('search', { provides: { 'search.properties': '1.0' }, onByDefault: true });
 
 const NOTES = `---
@@ -137,7 +139,7 @@ describe('features', () => {
   };
   const file = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
   const start = async () => {
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], manifests: [...MARKS, SEARCH] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], manifests: [...MARKS, SEARCH, SPY] });
   };
   /** Mark a phrase in an open document, as a client's editor would. */
   const mark = (c: HeadlessClient, id: string, phrase: string, by = ALICE) => {
@@ -172,7 +174,7 @@ describe('features', () => {
 
   it('refuses features whose manifests require each other’s points, which could never be on (0146, 0403)', async () => {
     await running.close();
-    const loop = [manifestOf('marks', { provides: { 'marks.notes': '1.0' }, requires: { 'mark-lengths.sizes': '1.0' } }), manifestOf('mark-lengths', { provides: { 'mark-lengths.sizes': '1.0' }, requires: { 'marks.notes': '1.0' } })];
+    const loop = [manifestOf('marks', { may: ['workspace.delete', 'notify'], provides: { 'marks.notes': '1.0' }, requires: { 'mark-lengths.sizes': '1.0' } }), manifestOf('mark-lengths', { provides: { 'mark-lengths.sizes': '1.0' }, requires: { 'marks.notes': '1.0' } })];
     await expect(startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature], manifests: loop })).rejects.toThrow(/require each other.*marks requires mark-lengths requires marks/);
   });
 
@@ -318,7 +320,7 @@ describe('features', () => {
 
   it('is on by default where it says so, until the workspace turns it off, which is written as off (0087)', async () => {
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen)], manifests: [manifestOf('marks', { label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, onByDefault: true }), MARKS[1]!] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen)], manifests: [SPY, manifestOf('marks', { may: ['workspace.delete', 'notify'], label: 'Marks (example)', uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, onByDefault: true }), MARKS[1]!] });
     type S = { features: { id: string; on: boolean; workspace: boolean }[] };
     expect(((await json('/api/features')).body as S).features.find((f) => f.id === 'marks')).toMatchObject({ on: true, workspace: true });
     expect(file('.kuraa/features.json')).toBeNull();
@@ -342,7 +344,7 @@ describe('features', () => {
     writeFileSync(join(dir, '.kuraa/features.json'), broken);
     git(dir, 'commit', '-q', '-am', 'A merge made elsewhere');
     await running.close();
-    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], manifests: [...MARKS, SEARCH] });
+    running = await startHost({ dir, timings: FAST, features: [marksFeature, spyFeature(seen), searchFeature], manifests: [...MARKS, SEARCH, SPY] });
     // Read at start, it is nothing to go on: each feature as it is by default.
     expect(await marksOn()).toBe(false);
     // Turning a feature on or off is refused, saying why, and the file (with everyone's choices in it) is left as it is.

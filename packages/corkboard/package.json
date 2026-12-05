@@ -20,7 +20,8 @@
     },
     "uses": {
       "kuraa.documents": "1.0"
-    }
+    },
+    "may": ["notify"]
   },
   "exports": {
     ".": "./src/index.ts",

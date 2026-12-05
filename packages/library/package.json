@@ -29,7 +29,7 @@
     "provides": {
       "library.references": "1.0"
     },
-    "may": ["workspace.edit"]
+    "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

@@ -23,7 +23,8 @@
     },
     "provides": {
       "inspector.sections": "1.0"
-    }
+    },
+    "may": ["workspace.create", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

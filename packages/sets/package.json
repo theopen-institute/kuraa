@@ -22,7 +22,8 @@
       "kuraa.commit-line": "1.0",
       "kuraa.documents": "1.0",
       "inspector.sections": "1.0"
-    }
+    },
+    "may": ["workspace.edit", "workspace.create", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

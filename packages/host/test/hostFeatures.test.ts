@@ -109,7 +109,8 @@ describe('the host’s features', () => {
     let ctx: WorkspaceContext | null = null;
     const greedy = defineHost({ id: 'greedy', names: ['*.json', '*'], workspace: (c) => ((ctx = c), {}) });
     const other = defineHost({ id: 'other', companions: ['.other'] });
-    const { dir, host, say } = setUp([greedy, other]);
+    // It may write and move what it keeps (0417 §9): what it may not write is refused for its path, not its manifest.
+    const { dir, host, say } = setUp([greedy, other], [manifestOf('greedy', { onByDefault: true, may: ['workspace.edit', 'workspace.move'] })]);
     await say({});
     writeFileSync(join(dir, 'notes.md'), '# Notes\n');
     for (const path of ['.kuraa/features.json', '.kuraa/companions.json', 'chapter/.kuraa-order', `notes.md.other/@${'b'.repeat(64)}.json`, `notes.md.other/@${ME}.json`]) {
@@ -125,6 +126,16 @@ describe('the host’s features', () => {
     await ctx!.write('x/../again.json', '{}');
     expect(existsSync(join(dir, 'again.json'))).toBe(true);
     expect(host.loaded.has('greedy')).toBe(true);
+  });
+
+  it('refuse what a feature does without its manifest saying it may (0417 §9), saying which entry it needs', async () => {
+    let ctx: WorkspaceContext | null = null;
+    const quiet = defineHost({ id: 'quiet', names: ['quiet.json'], workspace: (c) => ((ctx = c), {}) });
+    const { dir, say } = setUp([quiet]);
+    await say({});
+    await expect(ctx!.write('quiet.json', '{}')).rejects.toThrow(/"may": \["workspace.edit"\]/);
+    expect(existsSync(join(dir, 'quiet.json'))).toBe(false);
+    expect(() => ctx!.notice({ kind: 'done', title: 'Hello' })).toThrow(/"may": \["notify"\]/);
   });
 
   it('give each feature its own copy of what it is told', async () => {

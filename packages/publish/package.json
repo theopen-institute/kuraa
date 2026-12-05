@@ -23,7 +23,8 @@
       "kuraa.publications": "1.0",
       "platform.share": "1.0",
       "platform.open": "1.0"
-    }
+    },
+    "may": ["notify"]
   },
   "exports": {
     ".": "./src/index.ts",

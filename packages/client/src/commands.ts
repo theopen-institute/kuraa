@@ -73,7 +73,7 @@ export function commandsOf(feature: ClientFeature, group: string, o: CommandSour
     feature: id, id: 'search', label: s.placeholder, keys: s.keys, about: 'workspace', group, help: s.help ?? s.placeholder, search: true,
   }] : [];
   const opened: BoundCommand[] = (o.surfaces ?? []).filter((x) => x.opens).map((x) => ({
-    feature: id, id: surfaceCommand(x), label: x.label, keys: x.opens!.keys, about: 'workspace', group, help: x.opens!.help ?? x.label, surface: x.id,
+    feature: id, id: surfaceCommand(x), label: x.label, keys: x.opens!.keys, about: x.about === 'document' ? 'document' : 'workspace', group, help: x.opens!.help ?? x.label, surface: x.id,
   }));
   return [...own, ...panels, ...viewed, ...search, ...opened];
 }

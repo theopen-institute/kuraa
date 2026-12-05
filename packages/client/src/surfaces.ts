@@ -20,7 +20,7 @@ export interface Refusal {
   text: string;
 }
 
-const REGIONS = new Set(['navigation', 'side', 'beside']);
+const REGIONS = new Set(['navigation', 'side', 'beside', 'foot']);
 const LAYERS = new Set(['dialog', 'over', 'over-editor']);
 const NARROW = new Set(['drawer', 'sheet', 'full', 'hidden']);
 
@@ -77,7 +77,7 @@ function surfaceProblem(feature: string, s: Surface | undefined, active: ActiveF
   const by = taken.get(s.id);
   if (by) return `its surface "${s.id}" is ${by === feature ? 'given twice' : `the feature ${by}'s already`}: not used`;
   if (typeof s.label !== 'string' || !s.label.trim()) return `its surface "${s.id}" has no label: not used`;
-  if (!isPlace(s.place)) return `its surface "${s.id}" is placed where the shell has no place (a region: navigation, side, beside; or a layer: dialog, over, over-editor): not used`;
+  if (!isPlace(s.place)) return `its surface "${s.id}" is placed where the shell has no place (a region: navigation, side, beside, foot; or a layer: dialog, over, over-editor): not used`;
   if (s.narrow !== undefined && !NARROW.has(s.narrow)) return `its surface "${s.id}" has no narrow form "${String(s.narrow)}" (drawer, sheet, full or hidden): not used`;
   // The points it offers (0418 §5), each its feature's manifest's to provide (where the host has said the manifest).
   const unprovided = (s.offers ?? []).filter((p) => active.status.points && !providesPoint(active.status.points, p));

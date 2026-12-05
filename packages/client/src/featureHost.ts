@@ -622,7 +622,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const commandHere = (c: BoundCommand) => {
     if (c.about !== 'document') return true;
     if (o.documentShown()) return true;
-    const panel = c.panel ? findPanel(c.feature, c.panel) : undefined;
+    // A panel's, or a surface's about the document (beside a shown file, or a version, where it says so).
+    const panel = c.panel ? findPanel(c.feature, c.panel) : c.surface ? findPanel(c.feature, `${SURFACE}${c.surface}`) : undefined;
     return !!panel && panelHere(panel);
   };
   function shown(open: OpenPanel | null): ShownPanel | null {

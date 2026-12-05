@@ -257,7 +257,8 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .tab.shown::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--surface); }
 .tab-strip.active .tab.shown { box-shadow: inset 0 2px 0 var(--accent); }
 .tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab .file-icon { flex: 0 0 auto; }
+.tab :is(.file-icon, .doc-icon) { flex: 0 0 auto; }
+.tab .doc-icon-text { width: 14px; font-size: 12px; line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 .tab-close { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-4); background: none; color: var(--muted); font-size: var(--fs-15); line-height: 1; opacity: 0; }
 .tab:hover .tab-close, .tab.shown .tab-close, .tab:focus-visible .tab-close { opacity: 1; }
 .tab-close:hover { color: var(--text); background: var(--selected); }

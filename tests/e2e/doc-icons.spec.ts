@@ -1,5 +1,5 @@
 // A document's icon (0413) and its header art (0414): chosen above the title, kept in its header, the icon drawn in
-// the sidebar as it is chosen; a cover uploaded through the dialog for images, shown across the page, and removed.
+// the sidebar, its tab and Quick Open as it is chosen; a cover uploaded through the dialog for images, shown across the page, and removed.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -48,6 +48,11 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
     // Above the title, and in the sidebar in place of the type's icon, before the host lists it.
     await expect(page.getByTestId('doc-icon').locator('svg.doc-icon-named')).toBeVisible();
     await expect(page.getByTestId('file:trip.md').locator('svg.doc-icon-named')).toBeVisible();
+    // In its tab, and in Quick Open.
+    await expect(page.getByTestId('tab:trip.md').locator('svg.doc-icon-named')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+p');
+    await expect(page.getByTestId('quick-open-item:trip.md').locator('svg.doc-icon-named')).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // Taken away again: the type's icon is back.
     await page.getByTestId('doc-icon').click();

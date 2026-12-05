@@ -27,6 +27,10 @@ feature-ui). A folder with text of its own (0147) shows its text's icon in place
 open document's icon is in the list as it is chosen, ahead of the host's, as its title is as it is
 typed (`listedFiles.ts`, the editor's `icon` event).
 
+**In tabs and Quick Open too.** The owner, after: *"Show the icon in tabs and quick open."* A tab
+showing a document, and its row in Quick Open, draw its icon where its type's was, from the same
+list (`ShownTab.docIcon`; Quick Open's `NavigationFile.icon`), so they change as it is chosen.
+
 **In the page, above the title.** A row above the title (`EditorContext.overTitle`, format contract
 3.3; the core's, as the line under the title is) holds the icon, larger, and, while the pointer is
 over the title's area (or the row has the focus), **Add icon** where there is none. Clicking the icon
@@ -48,7 +52,7 @@ of it. A document's header keeps it, so Source shows it.
 ## Not done
 
 - An uploaded picture as an icon (Notion's *Custom*): asked about and left out for now.
-- The icon elsewhere a document is named: tabs, Quick Open, the links picker, breadcrumbs.
+- The icon elsewhere a document is named: the links picker, breadcrumbs.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone
   is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 - Icons for folders without text, and for files that are not documents.

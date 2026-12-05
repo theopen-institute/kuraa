@@ -4,7 +4,7 @@
 > mobile entry) and [0369](0369-what-the-platform-offers.md)'s "Tauri on iOS and Android (one shell everywhere)",
 > within [0221](0221-a-host-on-phones.md)'s step 8.
 
-**Status: step 3 built** (tried in the Simulator; an iPhone's is step 5). The owner asked what a Tauri shell would gain over the Swift one, how big a move it is,
+**Status: step 4 built** (tried in the Simulator; an iPhone's is step 5). The owner asked what a Tauri shell would gain over the Swift one, how big a move it is,
 had it tried (*"do the spike"*), then: *"okay, start moving forward"*.
 
 ## Why
@@ -56,7 +56,8 @@ app, in the iOS 27 Simulator.
    WebKit bridge kept for now. Built for the Simulator, an iPhone and the App Store as now, so the Release workflow's
    ios job and CI: iOS call it as before.
 4. **The platform's services on `invoke`**: the iOS app's WebKit bridge gone, the page's `window.kuraaPlatform` the
-   desktop's `bridge.js`, each service a command of the plugin's, given by the capabilities.
+   desktop's `bridge.js`, each service a command of the plugin's, given by the capabilities. (Built as the desktop's
+   bridge code and the crate's commands, which ask the plugin: below.)
 5. **On the iPhone**: the owner's trial (background rounds, downloads, notifications, the Files app), then TestFlight.
 
 ## Step 2: the crate a library, with an iOS entry
@@ -122,3 +123,35 @@ The app is the crate's iOS entry: its Swift is the entry's plugin, and Xcode's a
   which nothing here can answer), Shortcuts' actions, the keyboard over the page (the web view now fills the window
   and WebKit makes room for the keyboard, where SwiftUI made the view smaller above it), the system's wake-ups to sync
   (the Simulator has none), a build for the App Store: the iPhone's trial, step 5.
+
+## Step 4: the platform's services on `invoke`
+
+The page asks the phone's services as a computer's page asks a computer's: one bridge, by the same commands' names,
+each given to the page by a capability.
+
+- **One bridge, two entries.** What `bridge.ts` had of the platform (each service's methods, each a command; the
+  listeners; `window.kuraaPlatform`) is `src/platform.ts`, which the desktop's `bridge.ts` and the phone's
+  `src/phone-bridge.ts` both use. The phone's is that alone: its window shows its own host's page only, so the page is
+  given all the app reports (no `OWN_ONLY` to filter), and it is told of events through `window.__kuraaShell.emit`,
+  as a computer's page is. `stage.mjs` bundles it as `build/phone-bridge.js`; `apps/ios/build.mjs` stages the bridges
+  (`--bridge`) before it builds the crate. The table gains the phone's services, `share.share` and `open.link` /
+  `open.file`, and haptics pass the page's weight and notice's kind, which a Mac's trackpad ignores.
+- **The crate's commands** (`src/mobile.rs`): `spelling`, `learn_word`, `haptic`, `device_facts`, `notify_show`,
+  `notify_allow`, `links_take` (the desktop's names and arguments), and `share`, `open_link`, `open_file` (the phone's).
+  Each passes its call to the plugin's `platform` (`{ service, method, args }`), which answers on the main thread as
+  the WebKit bridge did (`PlatformServices.pageCall`), and only while the web view shows the host's page (its address
+  and port, as the bridge checked). What the page is given (`window.__kuraaPlatform`) is the plugin's `report`, asked
+  once as the window is made and put before the bridge, as `desktop.rs` puts the desktop's.
+- **The capabilities** name their platforms: `hub`, `app` and `joined` a computer's (`macOS`, `windows`, `linux`),
+  and `ios` (new) the host's page on loopback (`http://127.0.0.1:*`, the window `main`), with the ten commands.
+  `build.rs` lists the three new commands with the others, so each has its permission.
+- **What the app tells the page** (the device's facts as they change, a notification clicked, links waiting) is one
+  `PlatformTeller` for the window's web view, which calls `window.__kuraaShell.emit('platform', …)`.
+- **The shell**: `bridge.ts` (now through `platform.ts`), `stage.mjs`, `build.rs` and the three computers'
+  capabilities change, so the next release is a whole-app update; `build/phone-bridge.js` and `capabilities/ios.json`
+  are no computer's, and left out of the fingerprint as `mobile.rs` is.
+- **Tried in the Simulator** (with `KURAA_TRY_SCRIPT`): the report as the Swift gives it; spelling's suggestions and
+  a word learnt; the device's facts; each kind of tap; links taken; a link to an address no app opens refused by the
+  Swift; a command the capability does not give (`system_voices`) refused by Tauri; an event told to a listener, and
+  not once it stops listening. The share sheet and Open In… from the page wait for the iPhone (step 5), as nothing here
+  taps.

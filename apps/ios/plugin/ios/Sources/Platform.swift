@@ -1,24 +1,20 @@
-// What the app offers its page of the platform's services (0369), as the desktop app does: `window.kuraaPlatform`, put
-// in the page before its own scripts, with what the app gives (each service by name, at the version its side speaks)
-// and one call to any of them, answered here (a WKScriptMessageHandlerWithReply, the same shape as Tauri's invoke).
+// What the app offers its page of the platform's services (0369), as the desktop app does: `window.kuraaPlatform`, the
+// desktop app's own bridge (apps/tauri/src/platform.ts, as phone-bridge.js), put in the page before its own scripts by
+// the crate (mobile.rs), with what the app gives (`report`: each service by name, at the version its side speaks). Each
+// method is a command of the crate's, by the desktop's names, given to the host's page by the capabilities
+// (capabilities/ios.json), which the crate passes on to the plugin's `platform` (KuraaPlugin.swift), answered here.
 // The page makes the catalog features are given from it (feature-kit's makePlatform); the contract is
 // packages/feature-kit/src/platform.ts, and each service's methods here are the ones it names.
 //
-// Only the page's own frame, at the host's own address, is answered: nothing else is shown in this web view, as links
-// elsewhere open in their own apps (the crate's on_navigation, KuraaPlugin's NewWindows).
-//
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
-// as the desktop app's bridge has it, called from here by `window.__kuraaPlatformTell`.
+// told by `window.__kuraaShell.emit('platform', …)`, as the desktop app tells its pages (PlatformTeller).
 import CoreSpotlight
 import Network
 import UIKit
 import UserNotifications
 import WebKit
 
-final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
-  /** The name the page reaches it by: `window.webkit.messageHandlers.kuraaPlatform`. */
-  static let handler = "kuraaPlatform"
-
+enum PlatformServices {
   /** What the app gives, each at the version its side speaks (the contract's PLATFORM_SERVICES). */
   static let report: [String: Int] = [
     // The system's spell checker (UITextChecker), for the menus the page draws itself (a table's).
@@ -39,16 +35,21 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     "searchIndex": 1,
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
     "keyStore": 1,
-    // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportJson` below.
+    // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportWithWake` below.
     // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
     // KuraaPlugin's shareFile, not here.
   ]
 
-  /** The report as JSON, for the host (0391: KURAA_PLATFORM), which takes the services its side has. */
-  static var reportJson: String {
+  /** The report, with waking by push in a build given a wake relay. */
+  static var reportWithWake: [String: Int] {
     var all = report
     if Wake.relay != nil { all["wake"] = 1 }
-    return (try? JSONSerialization.data(withJSONObject: all)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    return all
+  }
+
+  /** The report as JSON, for the host (0391: KURAA_PLATFORM), which takes the services its side has. */
+  static var reportJson: String {
+    (try? JSONSerialization.data(withJSONObject: reportWithWake)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
   }
 
   /** What the app's own host asks of the platform (0391), answered on the main thread: the host's side alone. */
@@ -93,39 +94,63 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
     }
   }
 
-  /** The page's side: `window.kuraaPlatform`, before the page's own scripts, in its own frame only. */
-  static var script: WKUserScript {
-    let report = (try? JSONSerialization.data(withJSONObject: Self.report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-    let source = """
-    (() => {
-      const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handler);
-      if (!handler) return;
-      const call = (service, method, args) => handler.postMessage({ service: String(service), method: String(method), args: Array.isArray(args) ? args : [] });
-      const listeners = new Map();
-      const on = (service, event, fn) => {
-        const key = String(service) + ':' + String(event);
-        const set = listeners.get(key) || new Set();
-        listeners.set(key, set.add(fn));
-        return () => void set.delete(fn);
-      };
-      Object.defineProperty(window, '__kuraaPlatformTell', { value: (service, event, value) => { for (const fn of listeners.get(service + ':' + event) || []) fn(value); }, configurable: false, writable: false });
-      Object.defineProperty(window, 'kuraaPlatform', { value: Object.freeze({ report: Object.freeze(\(report)), call, on }), configurable: false, writable: false });
-    })();
-    """
-    return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+  /**
+   * What the page asks of the platform (the crate's commands, by way of the plugin's `platform`), answered on the main
+   * thread: its value (NSNull for none), or why there is none. `view`: the page's, for what is shown over it.
+   */
+  @MainActor
+  static func pageCall(_ service: String, _ method: String, _ args: [Any], from view: WKWebView?, reply: @escaping (Any?, String?) -> Void) {
+    switch (service, method) {
+    case ("share", "share"):
+      Sharing.share(args.first as? [String: Any] ?? [:], from: view) { reply($0, $1) }
+    case ("open", "link"):
+      guard let url = (args.first as? String).flatMap(URL.init(string:)), let scheme = url.scheme?.lowercased(), Sharing.elsewhere.contains(scheme) else {
+        return reply(nil, "Not an address another app opens.")
+      }
+      UIApplication.shared.open(url)
+      reply(NSNull(), nil)
+    case ("open", "file"):
+      Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { reply($0, $1) }
+    case ("device", "facts"):
+      reply(DeviceWatch.shared.facts, nil)
+    case ("haptics", "impact"):
+      Haptics.impact(args.first as? String ?? "")
+      reply(NSNull(), nil)
+    case ("haptics", "selection"):
+      Haptics.selection()
+      reply(NSNull(), nil)
+    case ("haptics", "notice"):
+      Haptics.notice(args.first as? String ?? "")
+      reply(NSNull(), nil)
+    case ("notify", "show"):
+      SystemNotifications.shared.show(args.first as? [String: Any] ?? [:]) { reply($0, nil) }
+    case ("notify", "allow"):
+      SystemNotifications.shared.allow { reply($0, nil) }
+    case ("links", "take"):
+      reply(Links.shared.take(), nil)
+    case ("spelling", "suggest"):
+      reply(Spelling.suggest(args.first as? String ?? "") ?? NSNull(), nil)
+    case ("spelling", "learn"):
+      Spelling.learn(args.first as? String ?? "")
+      reply(NSNull(), nil)
+    default:
+      reply(nil, "The app has no \(service).\(method).")
+    }
   }
+}
 
-  /** The page it answers: its address's host and port. */
-  private let page: URL
-  /** The page it tells (0389: the device's facts as they change), once shown. */
-  weak var view: WKWebView?
+/**
+ * What the app tells its page, as the page's `kuraaPlatform.on` hears it (0389, 0391): the device's facts as they
+ * change, a notification clicked, links waiting. One for the window's web view; whichever page it shows is told.
+ */
+final class PlatformTeller {
+  private weak var view: WKWebView?
   private var watching: DeviceWatch.Token?
   private var opening: SystemNotifications.Token?
   private var linking: Links.Token?
 
-  init(page: URL) {
-    self.page = page
-    super.init()
+  init(view: WKWebView) {
+    self.view = view
     watching = DeviceWatch.shared.onChange { [weak self] facts in self?.tell("device", "change", facts) }
     opening = SystemNotifications.shared.onOpen { [weak self] open in self?.tell("notify", "open", open) }
     linking = Links.shared.onWaiting { [weak self] in self?.tell("links", "waiting", NSNull()) }
@@ -133,57 +158,9 @@ final class PlatformServices: NSObject, WKScriptMessageHandlerWithReply {
 
   /** Tell the page something, as its `on` hears it. */
   private func tell(_ service: String, _ event: String, _ value: Any) {
-    guard let view, let data = try? JSONSerialization.data(withJSONObject: [service, event, value]), let args = String(data: data, encoding: .utf8) else { return }
-    view.evaluateJavaScript("window.__kuraaPlatformTell && window.__kuraaPlatformTell(...\(args))", completionHandler: nil)
-  }
-
-  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-    let origin = message.frameInfo.securityOrigin
-    // The page is always at a port of its own (47213), so the origin names it.
-    guard message.frameInfo.isMainFrame, origin.protocol == page.scheme, origin.host == page.host, origin.port == (page.port ?? 0) else {
-      return replyHandler(nil, "Only Kuraa's own page may ask the app.")
-    }
-    guard let body = message.body as? [String: Any], let service = body["service"] as? String, let method = body["method"] as? String else {
-      return replyHandler(nil, "Not a call: { service, method, args }.")
-    }
-    let args = body["args"] as? [Any] ?? []
-    let view = message.webView
-    switch (service, method) {
-    case ("share", "share"):
-      Sharing.share(args.first as? [String: Any] ?? [:], from: view) { replyHandler($0, $1) }
-    case ("open", "link"):
-      guard let url = (args.first as? String).flatMap(URL.init(string:)), let scheme = url.scheme?.lowercased(), Sharing.elsewhere.contains(scheme) else {
-        return replyHandler(nil, "Not an address another app opens.")
-      }
-      UIApplication.shared.open(url)
-      replyHandler(NSNull(), nil)
-    case ("open", "file"):
-      Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { replyHandler($0, $1) }
-    case ("device", "facts"):
-      replyHandler(DeviceWatch.shared.facts, nil)
-    case ("haptics", "impact"):
-      Haptics.impact(args.first as? String ?? "")
-      replyHandler(NSNull(), nil)
-    case ("haptics", "selection"):
-      Haptics.selection()
-      replyHandler(NSNull(), nil)
-    case ("haptics", "notice"):
-      Haptics.notice(args.first as? String ?? "")
-      replyHandler(NSNull(), nil)
-    case ("notify", "show"):
-      SystemNotifications.shared.show(args.first as? [String: Any] ?? [:]) { replyHandler($0, nil) }
-    case ("notify", "allow"):
-      SystemNotifications.shared.allow { replyHandler($0, nil) }
-    case ("links", "take"):
-      replyHandler(Links.shared.take(), nil)
-    case ("spelling", "suggest"):
-      replyHandler(Spelling.suggest(args.first as? String ?? "") ?? NSNull(), nil)
-    case ("spelling", "learn"):
-      Spelling.learn(args.first as? String ?? "")
-      replyHandler(NSNull(), nil)
-    default:
-      replyHandler(nil, "The app has no \(service).\(method).")
-    }
+    let told: [String: Any] = ["service": service, "event": event, "value": value]
+    guard let view, let data = try? JSONSerialization.data(withJSONObject: told), let json = String(data: data, encoding: .utf8) else { return }
+    view.evaluateJavaScript("window.__kuraaShell && window.__kuraaShell.emit('platform', \(json))", completionHandler: nil)
   }
 }
 
@@ -226,7 +203,7 @@ enum Spelling {
 /**
  * What the device says of its power and its network (0389, the platform's `device`): Low Power Mode (told when it
  * changes), whether it runs on its battery, and the network's path (offline, a costly one such as cellular, Low Data
- * Mode), each kept as last told. Told to whoever listens: each page's PlatformServices, and the host (KuraaHost).
+ * Mode), each kept as last told. Told to whoever listens: the page (PlatformTeller), and the host (KuraaHost).
  */
 final class DeviceWatch {
   static let shared = DeviceWatch()

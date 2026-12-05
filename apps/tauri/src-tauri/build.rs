@@ -1,5 +1,6 @@
-// The app's commands (src/bridge.rs), each with a permission of its own, which
-// the capabilities (capabilities/) give to the pages they are for.
+// The app's commands (src/bridge.rs; on an iPhone, src/mobile.rs), each with a
+// permission of its own, which the capabilities (capabilities/) give to the pages
+// they are for.
 //
 // The tests' command (test_result) is only in a build with the `test-control`
 // feature, and only that build takes the capability that gives it
@@ -16,7 +17,7 @@ fn main() {
 }
 
 /// Every command; the last is the tests' alone.
-const WITH_TESTS: [&str; 26] = [
+const WITH_TESTS: [&str; 29] = [
     "open_folder",
     "leave",
     "home",
@@ -42,5 +43,9 @@ const WITH_TESTS: [&str; 26] = [
     "updates_size",
     "closing_saved",
     "quit_now",
+    // The iOS app's alone (mobile.rs: its share sheet, Open In…).
+    "share",
+    "open_link",
+    "open_file",
     "test_result",
 ];

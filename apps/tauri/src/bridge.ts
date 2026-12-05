@@ -12,18 +12,8 @@
 // The connection reaches the page in its address (`#kuraa-config=…`, put there
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
-import { accelerator } from './accelerator.js';
-import type { HeldUpdate, MenuBarMenu, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
-
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__?: { invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> };
-    /** Where the shell's calls to the page arrive (shell.rs's emit). */
-    __kuraaShell?: { emit(event: string, value: unknown): void };
-    /** What the app offers of the platform's services (0369), put before this script by the shell (main.rs): `{ spelling: 1, speech: 1 }` on a Mac. */
-    __kuraaPlatform?: PlatformBridge['report'];
-  }
-}
+import { definePlatform, invoke, platformTold } from './platform.js';
+import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa/client';
 
 const KEY = 'kuraa:shell-config';
 
@@ -43,11 +33,6 @@ function updateReady(u: unknown): UpdateReady | null {
   const str = (v: unknown) => (typeof v === 'string' ? v : null);
   return { version, url: str(notes), text: str(text), earlier: earlierOf(earlier) };
 }
-
-const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
-  const ipc = window.__TAURI_INTERNALS__;
-  return ipc ? (ipc.invoke(cmd, args) as Promise<T>) : Promise.reject(new Error('The app cannot be reached from this page.'));
-};
 
 /** The connection in the page's address (taken out of it, so it does not linger), else the one kept for this tab. */
 function readConfig(): ShellConfig | null {
@@ -75,15 +60,9 @@ function readConfig(): ShellConfig | null {
 /** What the shell tells the page, by event: heard by whoever listens, or kept until someone does. */
 const handlers = new Map<string, (value: unknown) => void>();
 const waiting = new Map<string, unknown[]>();
-/** Whoever listens to the platform's services' events (0369, step 4), by `service:event`: told only while they listen. */
-const platformListeners = new Map<string, Set<(value: unknown) => void>>();
 window.__kuraaShell = {
   emit(event, value) {
-    if (event === 'platform') {
-      const { service, event: what, value: said } = (value ?? {}) as { service?: unknown; event?: unknown; value?: unknown };
-      for (const fn of platformListeners.get(`${String(service)}:${String(what)}`) ?? []) fn(said);
-      return;
-    }
+    if (event === 'platform') return platformTold(value);
     const h = handlers.get(event);
     if (h) h(value);
     else waiting.set(event, [...(waiting.get(event) ?? []), value]);
@@ -106,66 +85,6 @@ function listen(event: string, fn: (value: unknown) => void): void {
   for (const v of waiting.get(event) ?? []) fn(v);
   waiting.delete(event);
 }
-
-/**
- * The platform's services (0369), each method a command of the shell's (bridge.rs), which answers any page: a joined
- * host's too, as none of them reaches the app's own (each is `anyPage` in the contract).
- */
-const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) => Promise<unknown> } } = {
-  // The system's spell checker, for the editor's own menus (a table's), which take the place of the webview's.
-  spelling: {
-    suggest: (word) => invoke<string[] | null>('spelling', { word: String(word) }),
-    learn: (word) => invoke('learn_word', { word: String(word) }),
-  },
-  // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays.
-  speech: {
-    voices: () => invoke('system_voices'),
-    speak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
-  },
-  // A folder of this computer's, for the host on it, with the system's dialog (0369, step 4): only the app's own
-  // pages are told the app has it (below); the page chooses files with its own picker, the system's here too.
-  pick: {
-    folder: (purpose) => invoke<string | null>('choose_folder', { purpose: String(purpose) }),
-  },
-  // The system's own menus for the page's (0369, step 4): shown at the page's point, the id chosen or null.
-  popupMenus: {
-    show: (menu) => invoke<string | null>('popup_menu', { menu }),
-  },
-  // A Mac's trackpad, felt under a finger (0369, step 4): the kind of tap; its weight and the notice's kind are the
-  // page's words, which the trackpad has no feel for.
-  haptics: {
-    impact: () => invoke('haptic', { kind: 'impact' }),
-    selection: () => invoke('haptic', { kind: 'selection' }),
-    notice: () => invoke('haptic', { kind: 'notice' }),
-  },
-  // The device's power and network (0389): asked once, then told of each change (the shell's `device` `change`).
-  device: {
-    facts: () => invoke('device_facts'),
-  },
-  // The system's notifications (0391), for the app's own pages alone (below): whether one was shown; a click is told
-  // (the shell's `notify` `open`), the window shown first.
-  notify: {
-    show: (notification) => invoke<boolean>('notify_show', { notification }),
-    allow: () => invoke<boolean>('notify_allow'),
-  },
-  // Links to Kuraa from other apps (0391, step 2), for the app's own pages alone: taken as the page is told some wait.
-  links: {
-    take: () => invoke<string[]>('links_take'),
-  },
-  // The app's menu bar (0369, step 4): Kuraa's items, their keys as the menus write them.
-  menuBar: {
-    set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
-  },
-};
-
-const withAccelerators = (m: MenuBarMenu) => ({
-  ...m,
-  items: m.items.map((i) => (i ? { id: i.id, label: i.label, ...(accelerator(i.keys) ? { accelerator: accelerator(i.keys) } : {}) } : null)),
-});
-const platformCall: PlatformBridge['call'] = (service, method, args) => {
-  const f = Object.hasOwn(PLATFORM, service) && Object.hasOwn(PLATFORM[service]!, method) ? PLATFORM[service]![method]! : null;
-  return f ? f(...args) : Promise.reject(new Error(`The app has no ${service}.${method}.`));
-};
 
 const isAppPage = location.protocol === 'tauri:' || location.hostname === 'tauri.localhost';
 // The app's own pages have no connection; the client's has one (none in the address: not a page the shell sent here).
@@ -219,14 +138,7 @@ if (isAppPage || config) {
 const ownPage = isAppPage || config?.managesHost === true;
 const OWN_ONLY = new Set(['pick', 'notify', 'links']);
 const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || !OWN_ONLY.has(service)));
-const platformOn: NonNullable<PlatformBridge['on']> = (service, event, fn) => {
-  const key = `${service}:${event}`;
-  const set = platformListeners.get(key) ?? new Set();
-  platformListeners.set(key, set.add(fn));
-  return () => void set.delete(fn);
-};
-const platform: PlatformBridge = Object.freeze({ report: Object.freeze(report), call: platformCall, on: platformOn });
-Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
+definePlatform(report);
 
 // The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, and Quit Now.
 if (isAppPage) {

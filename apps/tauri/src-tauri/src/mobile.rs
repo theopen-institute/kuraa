@@ -1,8 +1,13 @@
 // The iOS app's entry (0399): Xcode's app calls `start_app` (Tauri's mobile entry, apps/ios/App/main.m), which runs
-// this. Its window, on the page it starts with (ios/pages/starting.html) until the host serves its own; the host, and
-// what the app offers its page, are the plugin's (apps/ios/plugin: the Swift, given the window's web view as it is
-// made). Here, what Tauri's hooks are told: links elsewhere, opened in their own apps, and downloads, offered in the
-// share sheet (new windows are the plugin's: wry answers them on macOS alone).
+// this. Its window, on the page it starts with (ios/pages/starting.html) until the host serves its own; the host is the
+// plugin's (apps/ios/plugin: the Swift, given the window's web view as it is made). Here:
+//
+//   - what the app offers its page of the platform's services (0369, step 4 of 0399): the desktop app's own bridge
+//     (src/platform.ts, as build/phone-bridge.js) put in the window, with what the Swift reports, and each method a
+//     command below, by the desktop's names (bridge.rs), which capabilities/ios.json gives the host's page alone, and
+//     which asks the Swift (its `platform`);
+//   - what Tauri's hooks are told: links elsewhere, opened in their own apps, and downloads, offered in the share sheet
+//     (new windows are the plugin's: wry answers them on macOS alone).
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -10,8 +15,12 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use tauri::{webview::DownloadEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use serde_json::{json, Value};
+use tauri::{webview::DownloadEvent, AppHandle, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_kuraa_ios::KuraaIosExt;
+
+/// The page's side of the platform's services (src/phone-bridge.ts, bundled by scripts/stage.mjs).
+const PHONE_BRIDGE_JS: &str = include_str!("../../build/phone-bridge.js");
 
 /// What opens in another app: the web (Safari, or the app a link belongs to), mail, calls and messages (as
 /// Platform.swift's `Sharing.elsewhere`).
@@ -36,16 +45,102 @@ fn kept_at(asked: &std::path::Path) -> Option<PathBuf> {
     Some(folder.join(name))
 }
 
+/// The page's call, passed on to the Swift (Platform.swift's `pageCall`).
+async fn ask(app: &AppHandle, service: &str, method: &str, args: Value) -> Result<Value, String> {
+    app.kuraa_ios().platform(service, method, args).await
+}
+
+/// A misspelled word's suggestions, or null if it is spelled right (the system's spell checker).
+#[tauri::command]
+async fn spelling(app: AppHandle, word: String) -> Result<Value, String> {
+    ask(&app, "spelling", "suggest", json!([word])).await
+}
+
+/// A word taken as spelled right from now on.
+#[tauri::command]
+async fn learn_word(app: AppHandle, word: String) -> Result<Value, String> {
+    ask(&app, "spelling", "learn", json!([word])).await
+}
+
+/// A tap felt: an impact of a weight, a selection, or a notice of a kind (the Taptic Engine).
+#[tauri::command]
+async fn haptic(app: AppHandle, kind: String, weight: Option<String>, notice: Option<String>) -> Result<Value, String> {
+    match kind.as_str() {
+        "impact" => ask(&app, "haptics", "impact", json!([weight.unwrap_or_default()])).await,
+        "selection" => ask(&app, "haptics", "selection", json!([])).await,
+        "notice" => ask(&app, "haptics", "notice", json!([notice.unwrap_or_default()])).await,
+        _ => Err(format!("No tap of the kind {kind}.")),
+    }
+}
+
+/// The device's power and network (0389).
+#[tauri::command]
+async fn device_facts(app: AppHandle) -> Result<Value, String> {
+    ask(&app, "device", "facts", json!([])).await
+}
+
+/// A notification shown (0391): whether it was.
+#[tauri::command]
+async fn notify_show(app: AppHandle, notification: Value) -> Result<Value, String> {
+    ask(&app, "notify", "show", json!([notification])).await
+}
+
+/// Whether the person allows the system's notifications (0391), asked the first time.
+#[tauri::command]
+async fn notify_allow(app: AppHandle) -> Result<Value, String> {
+    ask(&app, "notify", "allow", json!([])).await
+}
+
+/// The links to Kuraa other apps opened since last asked (0391, step 2), taken.
+#[tauri::command]
+async fn links_take(app: AppHandle) -> Result<Value, String> {
+    ask(&app, "links", "take", json!([])).await
+}
+
+/// Words, an address or files offered in the share sheet: whether they were shared.
+#[tauri::command]
+async fn share(app: AppHandle, what: Value) -> Result<Value, String> {
+    ask(&app, "share", "share", json!([what])).await
+}
+
+/// An address opened in its own app.
+#[tauri::command]
+async fn open_link(app: AppHandle, url: String) -> Result<Value, String> {
+    ask(&app, "open", "link", json!([url])).await
+}
+
+/// A file offered to another app (Open In…).
+#[tauri::command]
+async fn open_file(app: AppHandle, file: Value) -> Result<Value, String> {
+    ask(&app, "open", "file", json!([file])).await
+}
+
 #[tauri::mobile_entry_point]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_kuraa_ios::init())
+        .invoke_handler(tauri::generate_handler![
+            spelling,
+            learn_word,
+            haptic,
+            device_facts,
+            notify_show,
+            notify_allow,
+            links_take,
+            share,
+            open_link,
+            open_file
+        ])
         .setup(|app| {
+            // What the Swift gives the page, asked now, before the event loop: put before the bridge in every page the
+            // window shows (the host's, which alone is given the commands).
+            let report = app.kuraa_ios().report();
             let opener = app.handle().clone();
             let sharer = app.handle().clone();
             // Where each download was asked to go: the finished event has no path on Apple's platforms.
             let kept: Arc<Mutex<HashMap<String, PathBuf>>> = Default::default();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()))
+                .initialization_script(format!("window.__kuraaPlatform={report};\n{PHONE_BRIDGE_JS}"))
                 // A link elsewhere in the page's frame would take the page away, with no way back: opened in its own app.
                 // (Told of any frame's, not only the page's: a frame of the page going elsewhere opens there too.)
                 .on_navigation(move |url| {

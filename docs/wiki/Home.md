@@ -34,6 +34,8 @@ design doc are recorded in the [decision records](../decisions/).
 ## Building it
 
 - [Developing Kuraa](Development.md): requirements, `pnpm dev`, checks and tests, the packages
+- [Making components](Making-components.md): a feature's manifest, its parts, the points it contributes to, routes,
+  `may`, scope and the fakes for its tests
 - [Releasing](Releasing.md)
 
 These pages live in the repository, in `docs/wiki/`, and are changed there with the code they

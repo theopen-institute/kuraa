@@ -105,7 +105,8 @@ open, in Settings › Components › You. Settings › Components lists every fe
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
-through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)).
+through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)). How to write one is
+[Making components](Making-components.md).
 
 ## Arranging folders and compiling a book
 

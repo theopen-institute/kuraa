@@ -5,7 +5,25 @@ Step 1a (a feature's name, description and on-by-default in its manifest; a feat
 its manifest; the 11 name-only host halves gone) merged (0896bd93). Step 1b (the core's seven one-implementor hooks
 as its own points, `COMPILE_FOLDER` … `FOLDER_TEXT` in feature-kit, contributed from a session's `contributes` or the
 feature's, each named in the contributor's manifest; the session's hook members and `HostFeature.folderText` gone)
-built on worktree-host-hooks. This is the first build of
+merged (26473067). Step 3a (the window's primitives, `ctx.window`, feature 4.22; eight home-made menus, popovers
+and dialogs moved onto them) built on worktree-window-primitives.
+
+Step 3a, as built, reads §3's `ctx.window` rows so:
+
+- **A popover and a dialog take options**: a label for screen readers, and for a popover `holding` (a press outside
+  leaves it open while something typed is unsaved), `owner` (the button that opened it), `focus`, `role`,
+  `className` and `narrow`. A popover's `at` may be a function, so it follows what it is beside (a comment's card,
+  the `[[` list).
+- **`mount` is told how its transient closed** (`escape`, `away`, `replaced`, `done`), at once as it closes: comments
+  rely on it before the next card opens.
+- **`choose` is a menu that resolves to the value chosen**, at an optional `at`, else under what has focus. It overlaps
+  `menu`; step 4 may drop it, or make it a sheet.
+- **Only a popover has a narrow form**, a sheet at the window's foot. Menus stay menus (the System's and the page's fit
+  a phone already), and dialogs stay centred.
+- **"Six home-made menus" were eight call sites**: two menus (devices' bar), four popovers (devices' PDF link menu,
+  links' chooser and `[[` list, comments' cards), one dialog (library's reference choice), and the sidebar's views
+  menu, through the deprecated `LayoutContext.menu`.
+- **Deprecated until step 4**: `FeatureClientContext.ui`, and `LayoutContext.menu`. This is the first build of
 [0418](0418-the-core-the-shell-and-surfaces.md), the model: the core's fundamentals, its hooks, the shell and its
 surfaces. 0418 says what is built and why. This record says the contract's members and the steps.
 

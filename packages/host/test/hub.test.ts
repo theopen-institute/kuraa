@@ -211,6 +211,35 @@ describe('a hub', () => {
     expect(own.listing().ownerOff).toBeUndefined();
   });
 
+  it('keeps its owner’s identity with no workspace open: made, copied from another device, and paired (0386)', async () => {
+    const was = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(temp('kuraa-hub-person-'), 'person.json');
+    try {
+      const h = await startHub({ root: temp('kuraa-hub-noworkspace-'), token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      const api = (path: string, init: RequestInit = {}, token = 'tok') => fetch(`${h.url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+      expect((await api('/api/person', {}, 'wrong')).status).toBe(401);
+      expect(((await (await api('/api/person')).json()) as { person: { identity: unknown } }).person.identity).toBeNull();
+      // Copied from another device, as the welcome does (0386): this hub's identity now.
+      const { createPerson, exportPerson } = await import('../src/peers/person.js');
+      const ada = await createPerson('Ada', join(temp('kuraa-hub-other-'), 'person.json'));
+      const copied = await api('/api/person/import', { method: 'POST', body: JSON.stringify({ line: exportPerson(ada) }) });
+      expect(copied.status).toBe(200);
+      expect(((await copied.json()) as { person: { identity: { id: string; name: string } } }).person.identity).toMatchObject({ id: ada.id, name: 'Ada' });
+      // Shown as words for another device to take, and asked how it went.
+      const offered = await api('/api/pair', { method: 'POST', body: JSON.stringify({ kind: 'identity' }) });
+      expect(offered.status).toBe(201);
+      const { id } = (await offered.json()) as { id: string };
+      expect(((await (await api(`/api/pair/${id}`)).json()) as { state: string }).state).toBe('waiting');
+      await api(`/api/pair/${id}`, { method: 'DELETE' });
+      // A workspace's other routes are still a workspace's.
+      expect(await (await api('/api/files')).json()).toMatchObject({ hub: true });
+    } finally {
+      if (was === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = was;
+    }
+  });
+
   it('answers pages only at a name for this computer, and lets other origins read it or open rooms only if named', async () => {
     const dir = temp('kuraa-hub-gate-');
     git(dir, 'init', '-q', '-b', 'main');

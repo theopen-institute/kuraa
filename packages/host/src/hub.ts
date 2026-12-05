@@ -39,7 +39,7 @@ import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { standardTypes } from '@kuraa/formats';
-import { knownFeatures } from './features.js';
+import { HostFeatures, knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
@@ -56,7 +56,7 @@ import type { PresenceUser } from '@kuraa/session/server';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa/feature-kit/platform';
-import { NOTIFICATIONS_FEATURE, type Notice } from '@kuraa/feature-kit';
+import { FEATURE_ID, NOTIFICATIONS_FEATURE, type FeatureStatus, type Notice } from '@kuraa/feature-kit';
 import { Notices } from './notices.js';
 import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
@@ -432,9 +432,9 @@ export class Hub {
     this.notices = new Notices({
       platform: this.platform,
       you: async () => (this.you ? this.you.read() : null),
-      // On for the workspace's host; for none (an update), for any open. Not a server's: whose they are is its people's,
-      // each told on their own devices.
-      on: (ws) => !this.o.server && (ws ? !!this.hosts.get(ws)?.host.features.isOn(NOTIFICATIONS_FEATURE) : [...this.hosts.values()].some((h) => h.host.features.isOn(NOTIFICATIONS_FEATURE))),
+      // A device's feature (0417 §10): on where this device has it on, whichever workspace it is of. Not a server's: whose
+      // they are is its people's, each told on their own devices.
+      on: () => !this.o.server && this.deviceFeatureOn(NOTIFICATIONS_FEATURE),
       tellPages: (ws, n) => {
         const changes = this.hosts.get(ws)?.host.changes;
         if (!changes?.size) return false;
@@ -901,6 +901,55 @@ export class Hub {
     await this.serial(() => store.save({ ...store.saved, ...parsed.data }));
     this.budget.setChoices(this.saveChoices());
     return this.saveChoices();
+  }
+
+  /**
+   * How each person's and device's feature stands with no workspace open (0417 §10): what the page runs, with none
+   * open, of those on for you or for this device. Made once for the components the hub has, again as they change.
+   */
+  scopedFeatures(): FeatureStatus[] {
+    const key = [this.o.hosts?.features, this.o.hosts?.manifests] as const;
+    const was = this.scoped;
+    if (was && was.key[0] === key[0] && was.key[1] === key[1]) return was.list;
+    let list: FeatureStatus[] = [];
+    try {
+      list = HostFeatures.scoped(this.o.hosts?.features ?? [], this.o.hosts?.manifests ?? [], (m) => this.log(m));
+    } catch (e) {
+      this.log(`could not say how the features for you and this device stand: ${(e as Error).message}`);
+    }
+    this.scoped = { key, list };
+    return list;
+  }
+  private scoped: { key: readonly [unknown, unknown]; list: FeatureStatus[] } | undefined;
+
+  /**
+   * The device's features as switched on or off here (0417 §10: Settings › This device), by id; null where the hub
+   * keeps no settings of its own (the page then keeps them).
+   */
+  deviceFeatures(): Record<string, boolean> | null {
+    return this.o.settings ? { ...this.o.settings.current.deviceFeatures } : null;
+  }
+
+  /** Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one not here. */
+  deviceFeatureOn(id: string): boolean {
+    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
+    if (!f) return false;
+    return this.o.settings?.current.deviceFeatures[id] ?? f.onByDefault === true;
+  }
+
+  /** Switch one of the device's features on or off here (0417 §10): kept at once, nothing opened again. */
+  async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
+    const store = this.o.settings;
+    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
+    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id);
+    if (!f) throw new HttpError(404, `No feature "${id}" here`);
+    if (f.scope !== 'device') throw new HttpError(409, `${f.label} is not switched on for a device`);
+    // Said only where it differs from the feature's default, as a workspace's file says it (0087).
+    const next = { ...store.saved.deviceFeatures };
+    if (on === (f.onByDefault === true)) delete next[id];
+    else next[id] = on;
+    await this.serial(() => store.save({ ...store.saved, deviceFeatures: next }));
+    return this.deviceFeatures() ?? {};
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
@@ -1558,7 +1607,7 @@ export class Hub {
       defaultDataDir: store.defaultDataDir,
       environments,
       formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
-      features: knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '' })),
+      features: knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '', ...(f.scope !== 'workspace' ? { scope: f.scope } : {}) })),
       canAdd: this.canAdd,
       components: this.o.hosts?.components ?? [],
       componentsFolder: this.o.componentsDir ?? null,
@@ -1653,10 +1702,10 @@ export class Hub {
       this.mayOwn();
       const store = this.o.settings;
       if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
-      // This device's name is PUT /hub/api/device's alone (0332), and what it saves PUT /hub/api/saving's (0389): a page's
-      // settings, loaded before a change of either, never undo it.
-      const { deviceName, saveBattery, saveData } = store.saved;
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData })) {
+      // This device's name is PUT /hub/api/device's alone (0332), what it saves PUT /hub/api/saving's (0389), and its
+      // features PUT /hub/api/device-features' (0417 §10): a page's settings, loaded before a change of one, never undo it.
+      const { deviceName, saveBattery, saveData, deviceFeatures } = store.saved;
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures })) {
         // Before the workspaces open again: each one's repository is made anew, with the program or without.
         useGitProgram(store.current.gitProgram);
         await this.reconfigure();
@@ -1970,7 +2019,7 @@ export class Hub {
       return send(res, 200, { ok: true });
     }
     // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
-    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving') this.mayOwn();
+    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving' || route === 'PUT /hub/api/device-features') this.mayOwn();
     // This device's name (0332): what it is called in every workspace, the owner's to give.
     if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
     // The people on this device (0402): who is kept here, and switching to another, or signing out (folder null).
@@ -2018,6 +2067,16 @@ export class Hub {
       return send(res, 202, { ok: true });
     }
     if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
+    // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
+    if (route === 'GET /hub/api/features') return send(res, 200, { features: this.scopedFeatures() });
+    if (route === 'GET /hub/api/device-features') {
+      const chosen = this.deviceFeatures();
+      return chosen ? send(res, 200, { features: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
+    }
+    if (route === 'PUT /hub/api/device-features') {
+      const b = await readChecked(req, z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
+      return send(res, 200, { features: await this.setDeviceFeature(b.id, b.on) });
+    }
     if (route === 'PUT /hub/api/saving') return send(res, 200, await this.setSaveChoices(await readChecked(req, z.unknown())));
     if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));
     if (route === 'POST /hub/api/workspaces/open') {

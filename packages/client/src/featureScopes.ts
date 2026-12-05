@@ -1,0 +1,73 @@
+// Features for you and for this device (0417 §10), as each scope keeps which are on. A person's feature
+// (`"scope": "person"`) is switched in Settings › Components › You and kept with your settings (0205), so it follows
+// you between your computers where the hub keeps them, in this browser where it does not; a device's
+// (`"scope": "device"`) is switched in Settings › This device and kept on this device: by its hub, beside its name and
+// what it saves (0332, 0389), where the page is its owner's and the hub keeps settings, as the hub's notices read it
+// (0391); in this browser elsewhere (a server's page, a joined host's), the browser being the device there. One not
+// switched is as its manifest's `onByDefault` says (chosenOn, features.ts).
+import { shallowRef, watch } from 'vue';
+import { browserStorage } from '@kuraa/feature-kit/storage';
+import type { HubApi } from './hubApi.js';
+
+const PERSON_KEY = 'kuraa:features-person';
+const DEVICE_KEY = 'kuraa:features-device';
+
+/** Switches as kept: each a feature's id and true or false, the rest passed over. */
+export function switchesOf(v: unknown): Record<string, boolean> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter(([, on]) => typeof on === 'boolean')) as Record<string, boolean>;
+}
+
+function loadSwitches(key: string): Record<string, boolean> {
+  try {
+    return switchesOf(JSON.parse(browserStorage().local.get(key) ?? '{}'));
+  } catch {
+    return {};
+  }
+}
+
+/** The features for you switched on or off, as this browser keeps them (yours, where the hub keeps your settings, applied over it). */
+export const loadPersonFeatures = (): Record<string, boolean> => loadSwitches(PERSON_KEY);
+export function savePersonFeatures(switches: Record<string, boolean>): void {
+  browserStorage().local.set(PERSON_KEY, JSON.stringify(switches));
+}
+
+/** This device's features as switched, and switching one. */
+export interface DeviceFeatures {
+  /** Each switched here, by id. */
+  choices(): Record<string, boolean>;
+  /** Kept by the device's hub (true), or by this browser. */
+  keptByHub(): boolean;
+  /** Switch one on or off here: kept at once. */
+  set(id: string, on: boolean): Promise<void>;
+  stop(): void;
+}
+
+/**
+ * This device's features (0417 §10): asked of the hub where the page is its owner's (it keeps them, and its notices read
+ * them); where it keeps none, or the page is not its owner's, this browser's.
+ */
+export function useDeviceFeatures(o: { hub: () => HubApi; owner: () => boolean }): DeviceFeatures {
+  const kept = shallowRef<Record<string, boolean> | null>(null);
+  const local = shallowRef(loadSwitches(DEVICE_KEY));
+  const stop = watch([o.hub, o.owner], ([hub, owner]) => {
+    kept.value = null;
+    if (!owner) return;
+    hub.deviceFeatures().then((c) => {
+      if (o.hub() === hub && c) kept.value = c;
+    }, () => undefined);
+  }, { immediate: true });
+  return {
+    choices: () => kept.value ?? local.value,
+    keptByHub: () => kept.value !== null,
+    set: async (id, on) => {
+      if (kept.value) {
+        kept.value = await o.hub().setDeviceFeature(id, on);
+        return;
+      }
+      local.value = { ...local.value, [id]: on };
+      browserStorage().local.set(DEVICE_KEY, JSON.stringify(local.value));
+    },
+    stop,
+  };
+}

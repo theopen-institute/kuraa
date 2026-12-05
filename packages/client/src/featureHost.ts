@@ -23,7 +23,9 @@ import type { CommitInfo, HostApi } from './api.js';
 import { EDITOR_FOOTER, EDITOR_PLUGINS, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa/editor/contract';
 import { SIDEBAR_VIEWS } from '@kuraa/sidebar/contract';
 import { contributedTo, contributes, pointRefusals } from './pointsInUse.js';
-import { activeFeatures, drawsNavigation, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { activeFeatures, drawsNavigation, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, pageFeatures, saveHiddenFeatures, trackedContext, type ActiveFeature, type FeatureApp, type FeatureChoices, type ShellWindow } from './features.js';
+import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
+import type { HubApi } from './hubApi.js';
 import { isNarrow, narrowForm, readSurfaces, type PlacedSurface, type Refusal } from './surfaces.js';
 import { providersFor, shellOf, shellRefusals, tabsOf } from './shellPoints.js';
 import { editorLayers, layerFor } from './editorLayer.js';
@@ -64,6 +66,13 @@ export interface FeatureHostOptions {
   /** The open workspace's host, and whether it is ready to be asked. */
   api: Ref<HostApi>;
   ready: Ref<boolean>;
+  /**
+   * The hub, which says how the features for you and for this device stand with no workspace open (0417 §10): those on
+   * run there too, and across a change of workspace. None (a test's): they run only with a workspace open.
+   */
+  hub?: () => HubApi | null;
+  /** This device's features as switched here (0417 §10, featureScopes.ts); none switched where not given. */
+  device?: DeviceFeatures;
   person(): Person;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   ui: EditorUi;
@@ -161,6 +170,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The host has said how features stand for this workspace. */
   const known = ref(false);
   const hidden = ref(loadHiddenFeatures());
+  /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
+  const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
+  /** Which features for you and for this device are switched on or off. */
+  const choices = computed((): FeatureChoices => ({ person: personChosen.value, device: o.device?.choices() ?? {} }));
+  /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
+  const scopedStatus = shallowRef<FeatureStatus[]>([]);
+  watch(() => o.hub?.() ?? null, (hub) => {
+    if (!hub) return;
+    hub.scopedFeatures().then((list) => {
+      if ((o.hub?.() ?? null) === hub && list && JSON.stringify(list) !== JSON.stringify(scopedStatus.value)) scopedStatus.value = list;
+    }, () => undefined);
+  }, { immediate: true });
   const messages = new FeatureMessages();
   let asked = 0;
   /** Asking again after the host did not answer (0189): how long until then, and the timer. */
@@ -390,7 +411,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     changed: () => void load(),
     // Components' own points (0146): what the client halves in use bring, each guarded.
     // Only where its manifest provides the point, and from those whose manifests name it (0403).
-    contributions: (feature, point) => contributionsFor(feature, status.value.find((s) => s.id === feature.id)?.points, point, features.value, (from, e) => {
+    contributions: (feature, point) => contributionsFor(feature, statusNow.value.find((s) => s.id === feature.id)?.points, point, features.value, (from, e) => {
       console.error(`[kuraa] ${from}: its contribution to ${point.id} failed; taken as saying nothing`, e);
     }),
     onContributions: (feature, fn) => {
@@ -433,17 +454,27 @@ export function useFeatureHost(o: FeatureHostOptions) {
   };
   /** Told, by feature, when the client halves in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
+  /** The host has said how features stand for the open workspace. */
+  const settled = computed(() => known.value && ready.value);
+  /**
+   * How features stand now: as the open workspace's host says, once it has; until then, and with none open, the features
+   * for you and for this device as the hub says (0417 §10), so that those on run there too, and run on across a change of
+   * workspace, as both list them.
+   */
+  const statusNow = computed(() => (settled.value ? status.value : scopedStatus.value));
   // The client halves in use offer each other services (0298): those of `features`, as they stand when one is asked for.
-  const contexts = new FeatureContexts(app, messages, () => status.value, (): readonly ActiveFeature[] => features.value);
+  const contexts = new FeatureContexts(app, messages, () => statusNow.value, (): readonly ActiveFeature[] => features.value);
 
-  /** The client halves in use: on for the workspace, and not hidden by this person. */
-  const features = computed((): ActiveFeature[] => activeFeatures(clients(), status.value, hidden.value, contexts));
-  /** Every client half on for the workspace, hidden or not: for their parts of Settings. */
-  const forSettings = computed(() => activeFeatures(clients(), status.value, [], contexts));
+  /** The client halves in use: on for the workspace, and not hidden by this person; those for you and this device as switched. */
+  const features = computed((): ActiveFeature[] => activeFeatures(clients(), statusNow.value, hidden.value, contexts, choices.value));
+  /** Every client half on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
+  const forSettings = computed(() => activeFeatures(clients(), statusNow.value, [], contexts, choices.value));
+  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components › You and Settings › This device. */
+  const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).
   const relations = computed(() => {
-    const out = featureRelations(status.value, clients(), hidden.value, contexts.platform());
+    const out = featureRelations(statusNow.value, clients(), hidden.value, contexts.platform());
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
     return out;
   });
@@ -478,6 +509,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function setHidden(ids: string[]) {
     hidden.value = ids;
     saveHiddenFeatures(ids);
+  }
+  /** The features for you switched on or off, whole (yours from another computer, or changed here): kept in this browser too. */
+  function setPersonChoices(switches: Record<string, boolean>) {
+    personChosen.value = switches;
+    savePersonFeatures(switches);
   }
 
   // The page alone (0120): asked by a component (composition mode); the app hides all else and goes full screen.
@@ -1147,7 +1183,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // client's own layouts and views are used, as on by default, so the page does
   // not start without them and then change.
   const storedLayout = browserStorage().local.get(LAYOUT_KEY);
-  const settled = computed(() => known.value && ready.value);
   const navFeatures = computed<ActiveFeature[]>(() => {
     if (settled.value) return features.value;
     const assumed: FeatureStatus[] = Object.values(clients())
@@ -1250,7 +1285,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const pages = computed(() => tabs.value.pages);
 
   return {
-    status, known, hidden, setHidden, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
+    status, known, hidden, setHidden, personChosen, setPersonChoices, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,

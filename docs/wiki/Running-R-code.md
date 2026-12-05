@@ -89,7 +89,10 @@ host module's default export is a run component, a feature's host part (`defineH
 what it brings, and its parts, `workspace` for each workspace where it is on and `person` for its person), a format,
 or a list of them: what `brings` says, all of it and nothing more. A feature's name for people, a sentence on what it does and whether a workspace has
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all
-in the page has no host module, and is known by its manifest alone (0417). A component from elsewhere has ids with its
+in the page has no host module, and is known by its manifest alone (0417). Where it is switched on is its `scope`:
+`workspace` (the default), `person` (for you, in every workspace and with none open: a host part for the person
+alone) or `device` (for the device it is on, in Settings › This device: no host part), each refused, saying why,
+where its host module has more (0417 §10). A component from elsewhere has ids with its
 publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a feature in a package](../../packages/host/test/fixtures/acme-cloud/).
 
 ```json

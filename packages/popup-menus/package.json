@@ -8,6 +8,7 @@
     "id": "popup-menus",
     "label": "System pop-up menus",
     "description": "Right-click menus drawn by the system, as its other apps’ are, where the device offers it.",
+    "scope": "device",
     "page": "./src/client.ts",
     "brings": {
       "features": ["popup-menus"]

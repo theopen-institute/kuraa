@@ -41,6 +41,8 @@ export interface YouSettings {
   editorsOff?: string[];
   /** Features you hid, by id. */
   featuresHidden?: string[];
+  /** The features for you (0417 §10: a person's) switched on or off, by id; one not named as its manifest's `onByDefault` says. */
+  personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */

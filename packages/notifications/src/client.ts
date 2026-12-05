@@ -1,4 +1,6 @@
-// System notifications' page part (0391; 0417 §3): your switches, one for each kind (Settings › You), and asking you once,
+// System notifications' page part (0391; 0417 §3): a device's feature (0417 §10), on or off in Settings › This device;
+// under its switch there, your switches, one for each kind (yours: kept with your settings, `ctx.you`, so the kinds you
+// turned off are off on every device of yours that has it on), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of
 // the workspace, and this shows it through the page's own notifications, only while the page is not in front.
@@ -67,7 +69,7 @@ export const notificationsClient = definePage('notifications', (ctx) => {
     if (n) void ctx.platform('notify')?.show(n);
   });
   return {
-    contributes: [contribute(SHELL_SETTINGS, { place: 'you', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) })],
+    contributes: [contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) })],
   };
 });
 

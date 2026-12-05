@@ -71,7 +71,8 @@ import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
-import { themeEditorOf } from './shellPoints.js';
+import { providersFor } from './shellPoints.js';
+import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
 import { takenKeys } from './commands.js';
@@ -234,8 +235,14 @@ const windowPrimitives = featureWindow({
   confirm: askConfirm,
   chooseImages: (images) => chooseImages(images, () => api.value.storage().then((r) => r.history, () => null)),
 });
+// This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
+const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
+onBeforeUnmount(deviceFeatures.stop);
 const fh = useFeatureHost({
   clients: () => props.features,
+  // The features for you and for this device, with no workspace open too (0417 §10).
+  hub: () => hubApi.value,
+  device: deviceFeatures,
   budget: () => deviceBudget.budget(),
   onBudget: (fn) => deviceBudget.onBudget(fn),
   // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
@@ -333,15 +340,9 @@ const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 watch(() => status.value?.runner, () => fh.codeChanged());
-// Theme editors (0212): a part of You, so offered wherever their client half is loaded and the person has not hidden
-// it, with a workspace open or none (a component's written for a newer feature contract is not loaded, 0403).
-// A theme editor is a provider's (0417 §7: `shell.providers`).
-const themeEditors = computed(() => Object.values(props.features)
-  .filter((f) => !fh.hidden.value.includes(f.id))
-  .flatMap((f) => {
-    const panel = themeEditorOf(f);
-    return panel ? [{ id: f.id, panel }] : [];
-  }));
+// Theme editors (0212): a part of You, a provider's (0417 §7: `shell.providers`), from the features in use. The theme
+// editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
+const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given.themeEditor })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
@@ -718,7 +719,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -730,6 +731,7 @@ const you = useYou({
       saveEditorsOff(s.editorsOff);
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
+    if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
     if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
@@ -740,6 +742,12 @@ const you = useYou({
 function setHiddenFeatures(ids: string[]) {
   fh.setHidden(ids);
   you.change({ featuresHidden: ids });
+}
+/** A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. */
+function setPersonFeature(id: string, on: boolean) {
+  const next = { ...fh.personChosen.value, [id]: on };
+  fh.setPersonChoices(next);
+  you.change({ personFeatures: next });
 }
 
 function toggleHelp() {
@@ -1482,6 +1490,11 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
       :hidden-features="fh.hidden.value"
+      :scoped-features="fh.scoped.value"
+      :feature-choices="fh.choices.value"
+      :device-kept-by-hub="deviceFeatures.keptByHub()"
+      :set-person-feature="setPersonFeature"
+      :set-device-feature="deviceFeatures.set"
       :theme-editors="themeEditors"
       :you-here="you.kept.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"

@@ -1,0 +1,105 @@
+// Features for you and for this device (0417 §10): in use as you or this device switched them (else as their manifest's
+// `onByDefault` says), not as a workspace hides its own; a device's kept by its hub where the page is its owner's, else
+// by the browser, so that one browser's choice is not another's.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import { defineClientFeature, SPEND, type FeatureStatus } from '@kuraa/feature-kit/client';
+import { activeFeatures, chosenOn, FeatureContexts, FeatureMessages, type FeatureApp } from '../src/features.js';
+import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
+import type { HubApi } from '../src/hubApi.js';
+
+/** Two browsers' storage, and which this page is in. */
+const browsers = { one: new Map<string, string>(), two: new Map<string, string>() };
+let inBrowser: Map<string, string> = browsers.one;
+vi.stubGlobal('localStorage', {
+  getItem: (k: string) => inBrowser.get(k) ?? null,
+  setItem: (k: string, v: string) => void inBrowser.set(k, v),
+  removeItem: (k: string) => void inBrowser.delete(k),
+});
+
+const status = (id: string, o: Partial<FeatureStatus> = {}): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null, ...o });
+const app = { api: () => { throw new Error('no host'); }, person: () => ({ name: 'Ada', email: '', color: '#000' }), host: {}, budget: () => SPEND, onBudget: () => () => undefined, youSettings: () => ({}), setYouSettings: () => undefined, onYouSettings: () => () => undefined } as unknown as FeatureApp;
+
+describe('a person’s and a device’s features in use', () => {
+  const taps = status('taps', { scope: 'device', onByDefault: true });
+  const menus = status('menus', { scope: 'device' });
+  const theme = status('theme', { scope: 'person', onByDefault: true });
+  const words = status('words');
+  const all = [taps, menus, theme, words];
+  const clients = Object.fromEntries(all.map((s) => [s.id, defineClientFeature({ id: s.id })]));
+  const ids = (hidden: string[], choices = { person: {}, device: {} }) => activeFeatures(clients, all, hidden, new FeatureContexts(app, new FeatureMessages(), () => all), choices).map((f) => f.feature.id);
+
+  it('are as switched, else as on by default; hiding is a workspace’s features’ alone', () => {
+    expect(chosenOn(taps, { person: {}, device: {} })).toBe(true);
+    expect(chosenOn(menus, { person: {}, device: {} })).toBe(false);
+    expect(chosenOn(menus, { person: {}, device: { menus: true } })).toBe(true);
+    // A person's switch is not a device's.
+    expect(chosenOn(theme, { person: {}, device: { theme: false } })).toBe(true);
+    expect(chosenOn(theme, { person: { theme: false }, device: {} })).toBe(false);
+    expect(ids([])).toEqual(['taps', 'theme', 'words']);
+    expect(ids(['taps', 'theme', 'words'])).toEqual(['taps', 'theme']);
+    expect(ids([], { person: { theme: false }, device: { taps: false, menus: true } })).toEqual(['menus', 'words']);
+  });
+
+  it('a person’s: kept in the browser too, for where the hub keeps none of your settings', () => {
+    inBrowser = browsers.one;
+    savePersonFeatures({ theme: false });
+    expect(loadPersonFeatures()).toEqual({ theme: false });
+  });
+});
+
+describe('a device’s features, kept on the device', () => {
+  beforeEach(() => {
+    browsers.one.clear();
+    browsers.two.clear();
+  });
+
+  it('are the browser’s where the page is not the hub’s owner’s: on in one browser, not in another', async () => {
+    const hub = { deviceFeatures: vi.fn(async () => ({})), setDeviceFeature: vi.fn() } as unknown as HubApi;
+    inBrowser = browsers.one;
+    const one = useDeviceFeatures({ hub: () => hub, owner: () => false });
+    await one.set('menus', true);
+    expect(one.keptByHub()).toBe(false);
+    expect(one.choices()).toEqual({ menus: true });
+    one.stop();
+    inBrowser = browsers.two;
+    const two = useDeviceFeatures({ hub: () => hub, owner: () => false });
+    expect(two.choices()).toEqual({});
+    two.stop();
+    expect(hub.deviceFeatures).not.toHaveBeenCalled();
+    // The first browser keeps its own.
+    inBrowser = browsers.one;
+    const again = useDeviceFeatures({ hub: () => hub, owner: () => false });
+    expect(again.choices()).toEqual({ menus: true });
+    again.stop();
+  });
+
+  it('are the hub’s where the page is its owner’s and it keeps them, the browser’s left as they were', async () => {
+    let kept: Record<string, boolean> = { taps: false };
+    const hub = {
+      deviceFeatures: vi.fn(async () => kept),
+      setDeviceFeature: vi.fn(async (id: string, on: boolean) => (kept = { ...kept, [id]: on })),
+    } as unknown as HubApi;
+    inBrowser = browsers.one;
+    const device = useDeviceFeatures({ hub: () => hub, owner: () => true });
+    await vi.waitFor(() => expect(device.keptByHub()).toBe(true));
+    expect(device.choices()).toEqual({ taps: false });
+    await device.set('menus', true);
+    expect(hub.setDeviceFeature).toHaveBeenCalledWith('menus', true);
+    expect(device.choices()).toEqual({ taps: false, menus: true });
+    expect(browsers.one.size).toBe(0);
+    device.stop();
+    await nextTick();
+  });
+
+  it('are the browser’s where the hub keeps none (a host set up with flags)', async () => {
+    const hub = { deviceFeatures: vi.fn(async () => null) } as unknown as HubApi;
+    inBrowser = browsers.one;
+    const device = useDeviceFeatures({ hub: () => hub, owner: () => true });
+    await vi.waitFor(() => expect(hub.deviceFeatures).toHaveBeenCalled());
+    await device.set('taps', false);
+    expect(device.keptByHub()).toBe(false);
+    expect(device.choices()).toEqual({ taps: false });
+    device.stop();
+  });
+});

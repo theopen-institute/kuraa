@@ -1244,6 +1244,18 @@ export const S = {
     tierEmpty: 'Nothing is decided here.',
     /** A feature yours to show only once the workspace has it on. */
     offForWorkspace: 'Off for this workspace: shown for you once it is on there.',
+    /** A person's feature (0417 §10): on for you in every workspace, and with none open; switched here, kept with your settings. */
+    forYou: 'On for you in every workspace, and with none open.',
+    onForYou: (label: string) => `${label} · on for you`,
+    /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
+    scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › This device.' } as Record<'person' | 'device', string>,
+    /** Settings › This device (0417 §10): its features, on or off here, and their settings for it. */
+    deviceFeatures: 'Features',
+    deviceFeaturesAbout: 'On or off for this device alone: another computer or phone of yours has its own.',
+    deviceKeptHub: 'Kept by this device, with its name.',
+    deviceKeptBrowser: 'Kept in this browser.',
+    deviceNone: 'No feature here is this device’s to switch.',
+    deviceOn: (label: string) => `${label} · on for this device`,
     /** Each kind: its name, and one line saying what a component of that kind is. */
     kinds: {
       formats: 'Document formats',
@@ -1430,6 +1442,12 @@ export const S = {
   sections: {
     label: 'Settings',
     you: 'You',
+    /** Settings › This device (0417 §10): the features switched on for this device, and their settings. */
+    device: 'This device',
+    deviceScope: 'Applies to this device alone, whoever uses it. Kept on this device.',
+    deviceHelp: 'Features that are about the device itself: its menu bar, its pop-up menus, its taps and its notifications. Each is on or off here alone: another computer or phone of yours has its own. In a browser on a server, the browser is the device.',
+    /** Beneath This device in the list: how many of its features are on. */
+    deviceAbout: (on: number, n: number) => `${on} of ${n} features on`,
     document: 'Document',
     workspace: 'Workspace',
     host: 'Host',

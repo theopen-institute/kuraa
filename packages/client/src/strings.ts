@@ -1164,6 +1164,7 @@ export const S = {
       'workspace.move': 'move the workspace’s files',
       'workspace.delete': 'delete the workspace’s files',
       notify: 'tell you things',
+      network: 'reach the internet',
     } as Record<string, string>,
     mayList: (things: string[]) => `May ${things.join(', ')}.`,
     runtimes: { node: 'computers', bare: 'phones' } as Record<string, string>,
@@ -1283,6 +1284,8 @@ export const S = {
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
+    /** A feature's credential (0417's credentials step), opened from its row in You: 'Your access key'. */
+    featureKey: (label: string) => `Your ${lowered(label)}`,
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     inUse: (label: string | null) => (label ? `${label} in use` : 'None in use'),
     downloadedOf: (n: number, all: number) => `${n} of ${all} downloaded`,

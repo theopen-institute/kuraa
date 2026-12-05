@@ -1,0 +1,358 @@
+// The iOS app's plugin (0399): what the Swift app's KuraaApp, Page, PageDelegate and RenderPage did, in the Tauri app
+// the kuraa crate's iOS entry makes (apps/tauri/src-tauri/src/mobile.rs).
+//
+//   - made in Tauri's Builder::build, before the thread is handed to UIApplicationMain: the system's wake-ups to sync
+//     registered, the short and the longer (BGTaskScheduler asks before the app has finished launching), pushes'
+//     methods put in the app's delegate (0400, Push), notifications' delegate set (a click that starts the app is
+//     told only to a delegate set by then), going to the background and back heard;
+//   - given Tauri's web view (load(webview:)): set as Page was, the host started, its page loaded in it once it serves,
+//     with what the app offers its page (Platform.swift's WebKit bridge, for now), and its render page beside it;
+//   - downloads and links elsewhere are the crate's (Tauri's on_download, on_navigation), which call shareFile and
+//     openUrl here; new windows are this plugin's (NewWindows), as wry answers them on macOS alone;
+//   - links to Kuraa and Spotlight's results, which tao passes on only in part (Arrivals), and Shortcuts' actions
+//     (the app's Intents.swift), kept for the page by Links.
+import BackgroundTasks
+import CoreSpotlight
+import SwiftRs
+import Tauri
+import UIKit
+import WebKit
+
+class PathArgs: Decodable { let path: String }
+class UrlArgs: Decodable { let url: String }
+
+class KuraaPlugin: Plugin {
+  private weak var view: WKWebView?
+  /** The render page (0300), a web view of the plugin's own under Tauri's. */
+  private var renders: WKWebView?
+  private let rendersDelegate = RenderPageDelegate()
+  /** The page's side of the platform's services, for the page loaded now. */
+  private var services: PlatformServices?
+  private var observers: [NSObjectProtocol] = []
+  /** Kept: a web view holds its UI delegate weakly. */
+  private var newWindows: NewWindows?
+
+  override init() {
+    super.init()
+    // Now, before UIApplicationMain: any later, and BGTaskScheduler raises an exception, which ends the app.
+    let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: KuraaHost.syncTask, using: nil) { task in
+      // Woken by the system to sync (0327): the round done, or the time the system gave over (the task cancelled).
+      let round = Task { @MainActor in
+        await KuraaHost.shared.syncRound()
+        task.setTaskCompleted(success: !Task.isCancelled)
+      }
+      task.expirationHandler = { round.cancel() }
+    }
+    if !registered { appLog.error("the system's wake-ups to sync could not be registered") }
+    // The longer round while charging (0400), registered now too; and pushes that wake the app, in a build given a
+    // wake relay (0400): their methods put in the app's delegate before UIKit has it.
+    KuraaHost.registerLongRound()
+    Push.listen()
+    // Told of a notification's click, one that starts the app too (0391).
+    SystemNotifications.shared.listen()
+    Arrivals.listen()
+    let centre = NotificationCenter.default
+    observers.append(centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated { KuraaHost.shared.toBackground() }
+    })
+    observers.append(centre.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated { KuraaHost.shared.toForeground() }
+    })
+    observers.append(centre.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+      appLog.warning("memory warning: \(Memory.said, privacy: .public)")
+    })
+  }
+
+  /** Tauri's web view for the app's window: set as the Swift app's Page was, and the host started. */
+  @objc override func load(webview: WKWebView) {
+    view = webview
+    webview.allowsBackForwardNavigationGestures = false
+    // A long press on a link is the page's (0342: its menu, or a word selected in the text), not Safari's preview of
+    // where the link goes, which opened over it, in competition.
+    webview.allowsLinkPreview = false
+    // The safe area is the page's to keep clear of (env(safe-area-inset-*), 0314): no insets of the scroll view's own
+    // besides, which would let the whole page scroll under the status bar.
+    webview.scrollView.contentInsetAdjustmentBehavior = .never
+    // The page's formatting bar on the keyboard's top (0315), not the system's (‹ › Done) between them.
+    webview.withoutInputAccessory()
+    // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
+    #if DEBUG
+    webview.isInspectable = true
+    #endif
+    // What the app offers its page (Platform.swift), before the page's own scripts: put in once, answered by the
+    // PlatformServices of the page loaded now (heard).
+    webview.configuration.userContentController.addUserScript(PlatformServices.script)
+    // wry answers a new window (window.open, target="_blank") on macOS alone: on iOS Tauri's on_new_window is never
+    // called, and WebKit opens nothing. In front of wry's UI delegate, the rest passed on to it.
+    let windows = NewWindows(inner: webview.uiDelegate)
+    webview.uiDelegate = windows
+    newWindows = windows
+    MainActor.assumeIsolated {
+      KuraaHost.shared.onSaid = { [weak self] said in self?.heard(said) }
+      KuraaHost.shared.start()
+    }
+  }
+
+  /** What the host says, shown: its page (each start of the host a new address and code), or why there is none. */
+  private func heard(_ said: KuraaHost.Said) {
+    guard let view else { return }
+    switch said {
+    case .served(let page, let renderPage):
+      let controller = view.configuration.userContentController
+      controller.removeScriptMessageHandler(forName: PlatformServices.handler, contentWorld: .page)
+      let services = PlatformServices(page: page)
+      services.view = view
+      controller.addScriptMessageHandler(services, contentWorld: .page, name: PlatformServices.handler)
+      self.services = services
+      showRenderPage(renderPage, beside: view)
+      view.load(URLRequest(url: page))
+      #if DEBUG
+      tryScript(in: view)
+      #endif
+    case .failed(let why):
+      view.loadHTMLString(Self.said("Kuraa could not start", why), baseURL: nil)
+    case .measured(let measured):
+      // The host measured (KURAA_BENCH, 0327), in place of the page.
+      view.loadHTMLString(Self.said("Measured", measured), baseURL: nil)
+    }
+  }
+
+  #if DEBUG
+  /**
+   * Trying the app from a computer (a build for trying it): `KURAA_TRY_SCRIPT=<an async function's body>` as a launch
+   * argument runs it in the page once it has loaded, and says in the log what it returned or threw.
+   */
+  private func tryScript(in view: WKWebView) {
+    let prefix = "KURAA_TRY_SCRIPT="
+    guard let script = CommandLine.arguments.first(where: { $0.hasPrefix(prefix) })?.dropFirst(prefix.count) else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+      view.callAsyncJavaScript(String(script), arguments: [:], in: nil, in: .page) { result in
+        switch result {
+        case .success(let value): appLog.info("tried: \(String(describing: value), privacy: .public)")
+        case .failure(let error): appLog.error("tried, and it threw: \(String(describing: error), privacy: .public)")
+        }
+      }
+    }
+  }
+  #endif
+
+  /** A page of the app's own saying something, in place of Kuraa's. */
+  private static func said(_ title: String, _ text: String) -> String {
+    let escape = { (s: String) in
+      s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+    }
+    return """
+      <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+      <style>:root { color-scheme: light dark; font: -apple-system-body; } body { padding: max(1rem, env(safe-area-inset-top)) 1rem; }
+      pre { font: 12px ui-monospace, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }</style>
+      <h3>\(escape(title))</h3><pre>\(escape(text))</pre>
+      """
+  }
+
+  /**
+   * The render page (0300): under Tauri's web view, never seen, never touched (a point's size, as WebKit runs a page it
+   * does not lay out less readily), kept running while the app is in front, and loaded again if iOS ends its process.
+   */
+  private func showRenderPage(_ url: URL, beside view: WKWebView) {
+    renders?.removeFromSuperview()
+    let configuration = WKWebViewConfiguration()
+    // Not throttled for being out of sight: it is where renders run.
+    configuration.preferences.inactiveSchedulingPolicy = .none
+    let renders = WKWebView(frame: CGRect(x: 0, y: 0, width: 1, height: 1), configuration: configuration)
+    renders.alpha = 0
+    renders.isUserInteractionEnabled = false
+    renders.accessibilityElementsHidden = true
+    renders.navigationDelegate = rendersDelegate
+    #if DEBUG
+    renders.isInspectable = true
+    #endif
+    if let parent = view.superview {
+      parent.insertSubview(renders, belowSubview: view)
+    } else {
+      view.addSubview(renders)
+    }
+    renders.load(URLRequest(url: url))
+    self.renders = renders
+  }
+
+  // --- Commands: the crate's (mobile.rs), not the page's ---
+
+  /** A download the crate's on_download kept: offered in the share sheet, its folder deleted once it is closed. */
+  @objc public func shareFile(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(PathArgs.self)
+    let file = URL(fileURLWithPath: args.path)
+    DispatchQueue.main.async { [weak self] in
+      guard let view = self?.view, let top = Sharing.top(of: view) else {
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        return invoke.reject("Nothing is shown to share from.")
+      }
+      appLog.info("downloaded \(file.lastPathComponent, privacy: .public): offered to share")
+      let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+      sheet.completionWithItemsHandler = { _, _, _, _ in
+        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+      }
+      Sharing.from(view, sheet.popoverPresentationController)
+      top.present(sheet, animated: true)
+      invoke.resolve()
+    }
+  }
+
+  /** An address elsewhere (the crate's on_navigation), opened in its own app: the page is never left. */
+  @objc public func openUrl(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(UrlArgs.self)
+    guard let url = URL(string: args.url), let scheme = url.scheme?.lowercased(), Sharing.elsewhere.contains(scheme) else {
+      return invoke.reject("Not an address another app opens.")
+    }
+    DispatchQueue.main.async {
+      appLog.info("a link opened in its own app: \(scheme, privacy: .public)")
+      UIApplication.shared.open(url)
+      invoke.resolve()
+    }
+  }
+}
+
+/** The render page's: loaded again if iOS ends its web content process (for memory, as it may while it is not seen). */
+final class RenderPageDelegate: NSObject, WKNavigationDelegate {
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    appLog.warning("the render page's process ended: loading it again (\(Memory.said, privacy: .public))")
+    webView.reload()
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    appLog.info("render page loaded")
+  }
+}
+
+/**
+ * A new window asked for (`window.open`, a link with `target="_blank"`): the page opens every link elsewhere so, and a
+ * web view has no windows: elsewhere, in its own app; the page's own, in the page. Every other message of WKUIDelegate
+ * goes on to wry's (media capture, file uploads, alerts).
+ */
+final class NewWindows: NSObject, WKUIDelegate {
+  private weak var inner: WKUIDelegate?
+
+  init(inner: WKUIDelegate?) {
+    self.inner = inner
+  }
+
+  override func responds(to selector: Selector!) -> Bool {
+    super.responds(to: selector) || (inner?.responds(to: selector) ?? false)
+  }
+
+  override func forwardingTarget(for selector: Selector!) -> Any? {
+    inner?.responds(to: selector) == true ? inner : super.forwardingTarget(for: selector)
+  }
+
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return nil }
+    let page = webView.url
+    if url.scheme == page?.scheme && url.host == page?.host && url.port == page?.port {
+      webView.load(URLRequest(url: url))
+    } else if Sharing.elsewhere.contains(scheme) {
+      appLog.info("a link opened in its own app: \(scheme, privacy: .public)")
+      UIApplication.shared.open(url)
+    }
+    return nil
+  }
+}
+
+/**
+ * Links to Kuraa (0391, step 2) and Spotlight's results (step 3), as they reach the app, kept for the page (Links).
+ * tao's scene delegate passes on to Tauri a `kuraa:` link opened while the app runs, but neither one that starts it
+ * (in the scene's connection options) nor a Spotlight result (a user activity with no web address): its three methods
+ * are each given one of ours in front, which takes what is Kuraa's and calls tao's. Set once the app has finished
+ * launching (tao's class is made as UIApplicationMain starts), before its scene connects. Shortcuts' actions (the
+ * app's Intents.swift, a module apart) post their link's action and words.
+ */
+enum Arrivals {
+  /** What the app's Shortcuts actions post: `["action": String, "words": [[name, value]]]`. */
+  static let fromIntents = Notification.Name("org.kuraa.ios.link")
+
+  private static var observers: [NSObjectProtocol] = []
+
+  static func listen() {
+    let centre = NotificationCenter.default
+    observers.append(centre.addObserver(forName: fromIntents, object: nil, queue: .main) { note in
+      guard let action = note.userInfo?["action"] as? String else { return }
+      let words = (note.userInfo?["words"] as? [[String]] ?? []).compactMap { $0.count == 2 ? ($0[0], Optional($0[1])) : nil }
+      if let url = kuraaLink(action, words) { Links.shared.arrived(url) }
+    })
+    observers.append(centre.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: .main) { _ in
+      hookScenes()
+    })
+  }
+
+  private static func hookScenes() {
+    guard let scenes: AnyClass = NSClassFromString("TaoSceneDelegate") else {
+      return appLog.error("no TaoSceneDelegate: links that start the app, and Spotlight's results, are not heard")
+    }
+    typealias Connect = @convention(c) (AnyObject, Selector, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void
+    wrap(scenes, NSSelectorFromString("scene:willConnectToSession:options:"), Connect.self) { tao, selector in
+      { (me: AnyObject, scene: UIScene, session: UISceneSession, options: UIScene.ConnectionOptions) in
+        tao(me, selector, scene, session, options)
+        for context in options.urlContexts { Links.shared.arrived(context.url) }
+        for activity in options.userActivities { continued(activity) }
+      } as @convention(block) (AnyObject, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void
+    }
+    typealias Open = @convention(c) (AnyObject, Selector, UIScene, NSSet) -> Void
+    wrap(scenes, NSSelectorFromString("scene:openURLContexts:"), Open.self) { tao, selector in
+      { (me: AnyObject, scene: UIScene, contexts: NSSet) in
+        for case let context as UIOpenURLContext in contexts { Links.shared.arrived(context.url) }
+        tao(me, selector, scene, contexts)
+      } as @convention(block) (AnyObject, UIScene, NSSet) -> Void
+    }
+    typealias Continue = @convention(c) (AnyObject, Selector, UIScene, NSUserActivity) -> Void
+    wrap(scenes, NSSelectorFromString("scene:continueUserActivity:"), Continue.self) { tao, selector in
+      { (me: AnyObject, scene: UIScene, activity: NSUserActivity) in
+        if !continued(activity) { tao(me, selector, scene, activity) }
+      } as @convention(block) (AnyObject, UIScene, NSUserActivity) -> Void
+    }
+    appLog.info("links and Spotlight's results heard in front of tao's scene delegate")
+  }
+
+  /** A Spotlight result chosen: its link followed. Whether it was one. */
+  @discardableResult
+  private static func continued(_ activity: NSUserActivity) -> Bool {
+    guard activity.activityType == CSSearchableItemActionType else { return false }
+    SystemSearch.opened(activity)
+    return true
+  }
+
+  /** A method of `cls` given `make`'s block in its place, which is handed the method it replaces. */
+  private static func wrap<F>(_ cls: AnyClass, _ selector: Selector, _ type: F.Type, _ make: (F, Selector) -> Any) {
+    guard let method = class_getInstanceMethod(cls, selector) else {
+      return appLog.error("TaoSceneDelegate has no \(NSStringFromSelector(selector), privacy: .public)")
+    }
+    let tao = unsafeBitCast(method_getImplementation(method), to: type)
+    method_setImplementation(method, imp_implementationWithBlock(make(tao, selector)))
+  }
+}
+
+extension WKWebView {
+  /**
+   * No bar of the system's above the keyboard (‹ › Done, for moving between a form's fields): the page has its own
+   * (0315). The view the web view types into (its content view) made one of a subclass that has none, as Capacitor's
+   * keyboard plugin does: public calls of the Objective-C runtime, no private API called.
+   */
+  func withoutInputAccessory() {
+    guard let content = scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }) else {
+      appLog.warning("no content view in the web view: the system's bar above the keyboard stays")
+      return
+    }
+    let base: AnyClass = type(of: content)
+    let name = "\(NSStringFromClass(base))_KuraaNoAccessory"
+    var without: AnyClass? = NSClassFromString(name)
+    if without == nil, let made = objc_allocateClassPair(base, name, 0) {
+      let none: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+      class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:")
+      objc_registerClassPair(made)
+      without = made
+    }
+    if let without { object_setClass(content, without) }
+  }
+}
+
+@_cdecl("init_plugin_kuraa_ios")
+public func initPlugin() -> Plugin {
+  KuraaPlugin()
+}

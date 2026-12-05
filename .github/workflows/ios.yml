@@ -63,13 +63,10 @@ jobs:
         run: |
           node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
           node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
-      # The app's Tauri crate (apps/tauri/src-tauri) as the iOS app is to link it (0399): its library, for an iPhone,
-      # the desktop's own parts left out; a change to the desktop that breaks the phone's build is seen here.
-      - name: The app's crate for iOS
-        working-directory: apps/tauri/src-tauri
-        run: |
-          rustup target add aarch64-apple-ios
-          cargo check --lib --locked --target aarch64-apple-ios
+      # The app is the Tauri crate's (apps/tauri/src-tauri) iOS entry (0399), which the build makes a static library
+      # for an iPhone, the desktop's own parts left out: a change to the desktop that breaks the phone's build is seen.
+      - name: Rust for iOS
+        run: rustup target add aarch64-apple-ios
       # A shallow clone: the build number is no question here.
       - name: Built for an iPhone, unsigned
         env:

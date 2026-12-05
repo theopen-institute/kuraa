@@ -54,6 +54,7 @@ export function useNavigationLayout(ctx: NavigationLayoutContext) {
               narrow: () => isNarrow(surface),
               editor: null,
               navigation: navigationRegion(navApp, navEvents),
+              document: null,
             };
             const stop = surface.mount(el, frame, active.ctx);
             return () => stop?.('replaced');

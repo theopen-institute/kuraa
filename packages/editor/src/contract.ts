@@ -10,6 +10,11 @@
 //   editor.footer 1.0      a line at the foot of the open document's ⋯ menu
 //   shown.places 1.0       what is drawn on places in a file shown as it is (a PDF's passages)
 //
+// And two services, which a page part asks for by name (`ctx.service(EDITOR_EMBED)`, its manifest naming it):
+//
+//   editor.embed 1.0       an editor of the core's inside a contribution: a document's, live, or text that is no file
+//   shown.view 1.0         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere
+//
 // A component contributes with `contribute(EDITOR_FOOTER, { … })`, and its manifest names the point it contributes to
 // (`"uses": { "editor.footer": "1.0" }`); the host offers them as the core's, as it does `shell.` points. Each point's
 // context gives only what is that point's own (0417 §3): the document a part is drawn for, the editor's view. What
@@ -20,7 +25,7 @@
 // (the places a view names, the layer over it) is the client's, as the editor's is, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
 import { extensionPoint } from '@kuraa/feature-kit';
-import type { DocumentHeader, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem } from '@kuraa/feature-kit/client';
+import type { DocumentHeader, EmbeddedEditor, EmbedOptions, FeatureAtCursor, FeatureMenuEntry, FeatureMenuItem, FeatureState, MarginItem, TextEditorHandle, TextEditorOptions } from '@kuraa/feature-kit/client';
 import type { FilePlaces, FileSelection, FormatCommands, WorkspaceFiles } from '@kuraa/editor-kit';
 import type { DocumentType, SourceMap } from '@kuraa/kernel';
 import type { Node, Schema } from 'prosemirror-model';
@@ -236,3 +241,59 @@ export interface ShownPlaces {
 
 /** The places in shown files, version 1: `contribute(SHOWN_PLACES, { open(file) { … } })`. @since shown.places 1.0 */
 export const SHOWN_PLACES = extensionPoint<ShownPlaces>('shown.places', 1);
+
+// ---------------------------------------------------------------------------------------------------------------
+// editor.embed
+
+/**
+ * The editor inside a contribution (0148, 0177; 0417 §3, in place of feature 4's `mountEditor` and `mountTextEditor`):
+ * `ctx.service<EditorEmbed>(EDITOR_EMBED)`, its manifest naming it (`"uses": { "editor.embed": "1.0" }`). Where the
+ * page has no editor to give (a test's), its members throw. @since editor.embed 1.0
+ */
+export interface EditorEmbed {
+  /**
+   * A document's live editor, drawn in `element` (0148: several documents edited as one): the core's own, as the open
+   * document has it (its room, its format's editor, the components' parts, who may change it), as tall as its text,
+   * scrolled with whatever holds it. The document is one the workspace has, of a type that opens; it throws otherwise.
+   * `compact` (0210: a document's notes, in the inspector): smaller, with no page margins and no title line.
+   */
+  document(element: HTMLElement, path: string, options?: EmbedOptions): EmbeddedEditor;
+  /**
+   * An editor of text that is not a workspace file (0177: a note in a reference library, edited in place): the type's
+   * own editor module (`type`: a document type's id, 'pandoc-markdown'), with an undo of its own and no room, so one
+   * person's, never co-edited live; the text is the component's to load and keep.
+   */
+  text(element: HTMLElement, options: TextEditorOptions): TextEditorHandle;
+}
+
+/** The editor inside a contribution, by its service's name: `ctx.service<EditorEmbed>(EDITOR_EMBED)`. @since editor.embed 1.0 */
+export const EDITOR_EMBED = 'editor.embed';
+
+// ---------------------------------------------------------------------------------------------------------------
+// shown.view
+
+/**
+ * A file to show (0417 §3): one of the workspace's, by its path; or bytes from elsewhere (a reference library's PDF),
+ * with the name it is shown by, its kind known by its media type (`application/pdf`) where given, else by that name.
+ * @since shown.view 1.0
+ */
+export type ShownSource = { path: string } | { bytes: Blob; name: string; mediaType?: string };
+
+/**
+ * A file shown as it is by its format's view (0198, 0417 §3: the PDF viewer without importing format-pdf's code):
+ * `ctx.service<ShownView>(SHOWN_VIEW)`, its manifest naming it (`"uses": { "shown.view": "1.0" }`). Null where the page
+ * shows no files (a test's). @since shown.view 1.0
+ */
+export interface ShownView {
+  /** Whether a file of this path or name (or of this media type) is shown here: a view of its kind is on. */
+  shows(name: string, mediaType?: string): boolean;
+  /**
+   * The file drawn into `element` by its kind's view, its view alone (no component's marks over it, nothing kept of
+   * where it was left); returns how to take it down. Throws where no view on here shows its kind (`shows`). `places`:
+   * told the places in it, once its view names them (a PDF's, once its text is read: 0202).
+   */
+  mount(element: HTMLElement, file: ShownSource, options?: { places?(places: FilePlaces): void }): () => void;
+}
+
+/** A file shown by its format, by its service's name: `ctx.service<ShownView>(SHOWN_VIEW)`. @since shown.view 1.0 */
+export const SHOWN_VIEW = 'shown.view';

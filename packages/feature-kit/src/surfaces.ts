@@ -10,7 +10,7 @@
 import type { EditorView } from 'prosemirror-view';
 import { extensionPoint, type ExtensionPoint } from './extensions.js';
 import type { Json } from './index.js';
-import type { FeatureClientContext, LayoutContext } from './client.js';
+import type { DocumentHeader, FeatureClientContext, FeatureState, LayoutContext } from './client.js';
 import type { WindowClosing } from './window.js';
 
 /**
@@ -90,6 +90,33 @@ export interface SurfaceFrame {
    * putting navigation away; what a layout was given beside its feature's context); null elsewhere.
    */
   readonly navigation: NavigationRegion | null;
+  /**
+   * The open document, for a surface beside it or over it (`side`, `beside`, `over`, `dialog`: what a panel was told of
+   * it); null in navigation and over an editor, which have their own.
+   */
+  readonly document: SurfaceDocument | null;
+}
+
+/**
+ * The open document as a surface beside it is told of it (0417 §2: what a panel was given): its path, its live view
+ * and header, its feature's state in it, and being told when it changes. @since shell.surfaces 1.0
+ */
+export interface SurfaceDocument {
+  /** The open document's path, if one is open (it changes: `onDocument` says when). */
+  path(): string | null;
+  /** Its live view, while it is open and ready. */
+  view(): EditorView | null;
+  /** Its header (its front matter, 0094), where its format has one and it is ready; changing it is an edit as any. */
+  header(): DocumentHeader | null;
+  /** The surface's feature's state in it (its room's), while it is open. */
+  state(): FeatureState | null;
+  /**
+   * It as the page follows it, while one is open (0089): when it was last written to its file, and how many edits
+   * made here have not reached the host yet.
+   */
+  written(): { path: string; writtenAt: string | null; unsynced: number } | null;
+  /** Be told when it changes: another is opened, it is edited, its state changes. Returns how to stop. */
+  onDocument(fn: () => void): () => void;
 }
 
 /** What the core gives a surface in the navigation region: a layout's context without its feature's own. @since shell.surfaces 1.0 */
@@ -123,6 +150,11 @@ export interface Surface {
    * or an editor.
    */
   role?: string;
+  /**
+   * What it is about: the open document (`document`), shown only while one is open and its command done only then, as
+   * a document's panel was; or the workspace (`workspace`, where not said), shown with or without one.
+   */
+  about?: 'workspace' | 'document';
   /**
    * The points it offers (0418 §5), declared in its feature's `/contract`, which other components contribute to: each
    * provided by its feature's manifest.

@@ -1,0 +1,165 @@
+# Developing Kuraa
+
+## Requirements
+
+- Node 24 or later, and pnpm (`corepack enable pnpm`)
+- git, for the tests (they check what the host wrote with git itself); for the host, optional: it uses it, where it is
+  installed, for what the program does better (serving `/git`, tidying, remotes with your own sign-in, GPG signing:
+  [0248](../decisions/0248-libgit2-the-core-git-beside-it-on-servers.md))
+- pandoc, optional: the format oracle tests skip with a warning without it
+
+```sh
+pnpm install
+```
+
+`pnpm install` also fetches the pandoc (its WebAssembly build) and Typst's fonts that Markdown is
+rendered with, once per computer, into your cache folder (`node scripts/fetch-render-tools.mjs`
+again if it was offline); Typst's own WebAssembly build is a dependency
+([decisions 0107](../decisions/0107-rendering-without-podman.md),
+[0113](../decisions/0113-typst-sealed-in-webassembly.md)).
+
+It puts libgit2 in place too, the host's git: the build of es-git with Kuraa's additions that
+`packages/git-native/build/sources.json` pins, as a release carries it, checked against its checksum
+(`node packages/git-native/build/use-pin.mjs` again if it was offline;
+[0346](../decisions/0346-libgit2-the-hosts-only-git.md)). Where `es-git.patch` has changed since the pin,
+build it instead: `node packages/git-native/build/build-es-git.mjs` (Rust and a C compiler, about a minute).
+
+## Develop
+
+```sh
+pnpm dev                          # a folder of workspaces: .dev-workspaces/ (git-ignored)
+pnpm dev --workspaces ~/research  # another folder of workspaces
+pnpm dev --dir ~/research/notes   # one folder, as `pnpm host --dir` serves it
+```
+
+To try a feature branch from the main checkout (each is made in a git worktree,
+`.claude/worktrees/<name>`), while your own `pnpm dev` and the desktop app go on as they are:
+
+```sh
+pnpm try                          # the worktrees to choose from: ↑↓, Enter for pnpm dev, d for the desktop app
+pnpm try words                    # its pnpm dev, on a free port (never 5173), with your pnpm dev's workspaces (--open: the browser too)
+pnpm try words --own              # its pnpm dev with workspaces of its own (the worktree's .dev-workspaces: a Scratch)
+pnpm try words desktop            # its desktop app, with data of its own
+```
+
+A name is the worktree's folder or branch, or the start of only one. Its packages are installed
+first. Its `pnpm dev` serves your `pnpm dev`'s workspaces, the main checkout's `.dev-workspaces`
+(its list and its settings), so a branch is tried on what you work with, and what you do there is
+kept. If your `pnpm dev` is serving them at the same time, it says so and goes on: both hosts save
+to them, each taking the other's saves as changes made outside the app, so typing in one document
+through both at once can double or drop a little of it (git keeps every version committed).
+`--own` gives the branch the worktree's own `.dev-workspaces` instead. Its desktop app keeps its
+preferences and workspaces in the worktree (`.try-desktop/`), never with yours.
+
+Like the desktop app, `pnpm dev` serves a folder of workspaces you can add to from the app, with
+Settings and **Open a folder…** in the page; its settings are kept in
+`.dev-workspaces/settings.json` (beside `--workspaces`, if given, or where `--settings` says). The first time, it starts with a
+Scratch workspace.
+
+R chunks run in Podman, as everywhere. `--allow-write` and `--allow-network` let the workspace ask
+for those in `.kuraa/run.json`.
+
+Open <http://127.0.0.1:5173>. There is nothing to configure: the dev server puts the host behind
+its own address and gives the page the token. Client changes apply in place without a reload;
+changes to the host, session, kernel or format packages restart the host, and open editors
+reconnect without losing anything typed. Ctrl+C writes and commits pending edits before exiting.
+
+To point the dev client at some other host instead, run `pnpm web:dev` and enter that host's
+URL and token in the welcome, or later in **Settings…** (You).
+
+## Checks
+
+```sh
+pnpm check       # lint (including the package dependency rules), typecheck, unit and host tests
+pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
+pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
+
+pnpm test:unit                    # the unit tests without the host's network ones (about 20 s)
+pnpm test:integration             # those: hosts, servers, real network connections
+pnpm exec vitest related <files> --run   # the unit tests the files' imports reach
+pnpm e2e-for [files]              # the browser specs a change reaches (default: this branch's), and why
+```
+
+While working and before a merge, the tests a change reaches (`vitest related`, `pnpm test:integration`
+for the host, the server and the peers, and the specs `pnpm e2e-for` names); the whole suite, every
+spec in every engine, is GitHub's, on each push to `main` ([0193](../decisions/0193-tests-for-the-change.md),
+[0231](../decisions/0231-the-whole-suite-is-ci-s.md)).
+`pnpm test` runs two projects, told apart by what a test file does: *integration*, the files that
+start a host or a server or open network connections (most of the time), and *unit*, the rest.
+
+The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
+Linux) and Firefox (`firefox`), the same tests in each ([0122](../decisions/0122-every-browser-engine.md)).
+GitHub runs them on every push to main and every pull request (the Browsers workflow, a job for each).
+There a test that fails is run once more: one that then passes is reported **flaky** (each failed
+attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
+or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first
+([0188](../decisions/0188-flaky-tests.md)). On this computer a test is never run twice.
+Each worktree's run takes ports and a workspace folder of its own, from the worktree's path (`tests/e2e/env.ts`;
+the main checkout keeps 4400), so runs in two checkouts never meet. Two runs in one checkout need their own port,
+temporary folder and output folder: `KURAA_E2E_PORT=4472 TMPDIR=/private/tmp/k2 pnpm test:e2e --output
+/private/tmp/k2/results` (`KURAA_E2E_DEV_PORT` for dev.spec's).
+
+The desktop tests run the app with its windows hidden, so they do not take over the screen;
+`KURAA_SHOW_WINDOWS=1 pnpm test:e2e` shows them, to watch. Each says what it is doing as it goes
+(`[tauri-test +1.8s] …`, on stderr), and one that fails carries in its report what every app it ran
+said and each app's log (`<data>/logs/kuraa.log`), so a failure on GitHub's Windows or Linux runner can
+be read from the report (the Tauri workflow keeps `test-results/` a week); `DEBUG=1` streams what the
+apps say as they say it.
+
+| Milestone | Test |
+| --- | --- |
+| M0 | `pnpm check` |
+| M1, M6, M7 | `packages/format-*/test`: identity, locality, oracle, fixed point, fuzz and totality on the 22-file corpus in [fixtures/corpus](../../fixtures/corpus/); exact round trips and matching for source files in [fixtures/text](../../fixtures/text/) |
+| M2–M5, M9 | `packages/host/test`: headless clients against a real host and git repo |
+| M2 | `tests/e2e/collab.spec.ts`: two browsers type into one paragraph, converge and show each other's cursors |
+| — | `tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
+| — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
+| — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
+| — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](../decisions/0202-highlights-and-comments-on-pdfs.md)) |
+| — | `packages/format-pandoc/test/quotation.test.ts`, `packages/host/test/library-sources.test.ts`, `tests/e2e/pdf-quote.spec.ts`: a passage of a PDF quoted in the document last written in, short in the text and long a block quote, cited by the key its name says or by the reference chosen once and kept ([0215](../decisions/0215-quoting-a-pdf.md)) |
+| — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `packages/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
+| — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
+| — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
+| — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
+| — | `packages/host/test/runner.test.ts`, `tests/e2e/run.spec.ts`: R chunks run on the host, outputs reach every client, interrupt and restart work, files stay untouched, and code cannot see this computer (skipped without Podman) |
+| — | `packages/host/test/outputs.test.ts`, `peers.test.ts` (run outputs between devices): outputs published on a signed ref of each device's own, taken by the others (passed on only if signed by the device they came from, the newest kept), shown with where they ran, and cleared everywhere from any device; sent as they happen to devices with the document open, before any publish, believed only from the device that ran them, kept until its commit holds them, and cleared there at once; `link.test.ts`: never sent to a device whose kuraa does not open their channel |
+| — | `packages/host/test/sessions.test.ts`: one session per room and one leader (0077): a device leaving and coming back (its room warm, or closed) on either key, a commit or an outside edit arriving at a device that does not lead, the leader leaving while others type, a network split and its healing, the last device leaving; and three devices at random (`KURAA_SESSION_SEED`), each ending in one session, every room and file the same, every edit once; `seed.test.ts`: two sessions started apart would show the text twice |
+| M8 | `tests/e2e/tauri.spec.ts`: the desktop app opens a folder, edits and commits while other programs edit the folder and `git pull` into it; survives a reload; joins a shared host; the launcher initialises a plain folder and joins a host |
+| — | `tests/e2e/dev.spec.ts`: `pnpm dev` serves a working client with nothing to configure, and Ctrl+C commits pending edits |
+| — | `packages/host/test/settings.test.ts`, `tests/e2e/preferences.spec.ts`: one settings model in the hub (read leniently, saved strictly, flags winning), applied by reopening every workspace at the same address; the owner's features only on loopback; Settings and Open a folder… in the browser, through the folder picker |
+
+## Layout
+
+| Package | Role |
+| --- | --- |
+| `packages/kernel` | Document type registry, hook bus and merging (lines, words, blocks). No DOM, no Node, no formats |
+| `packages/run-kit` | The contract between run components: engines (languages), environments (where processes run), tools (toolchains downloaded on request), syncs (the personal backup), reference sources (Zotero), devices (reMarkable) and voices (Kokoro), the policy |
+| `packages/engine-r` | Engine component: R, running `r` chunks through `evaluate`, and rendering R Markdown and Markdown (rmarkdown, pandoc, Typst) |
+| `packages/env-podman` | Environment component: a locked-down Podman container |
+| `packages/tool-tinytex` | Tool component: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
+| `packages/sync-git` | Sync component: the personal backup, a git server each save is pushed to and fetched and merged from every few minutes |
+| `packages/device-remarkable` | Device component: reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (kept on their computer); documents added only in Kuraa's own folder on the tablet ([0181](../decisions/0181-devices.md)) |
+| `packages/references-zotero` | Reference library component: Zotero, by each person's API key (kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography ([0177](../decisions/0177-reference-libraries.md)) |
+| `packages/voice-kokoro` | Voice component: Kokoro, natural voices that read aloud on this computer, run by ONNX Runtime in the host, pronounced by misaki-js (no espeak), each word timed by the model's own durations; its model fetched on request ([0254](../decisions/0254-read-aloud-and-voices.md)) |
+| `packages/voice-cloud` | Voice component: cloud voices with the person's own key (ElevenLabs, Speechify), one generic voice source over any service a provider module describes (its key, voices and one request); chunks, retries, audio and the timing of every shape services give turned into word marks done once ([0254](../decisions/0254-read-aloud-and-voices.md)) |
+| `packages/devices` | Feature: Devices, a navigation view of your paired devices: what was sent from the workspace with its marks, notebooks to bring in, and the device's whole library, a document opened in a tab of its own ([0181](../decisions/0181-devices.md)) |
+| `packages/import-notion` | Feature: a Notion export (HTML) imported, built on Import's extension points: pages as documents, databases as document sets, links between pages kept ([0194](../decisions/0194-importing-from-notion.md)) |
+| `packages/import-obsidian` | Feature: an Obsidian vault (or any folder of Markdown notes) imported as it is, built on Import's extension points: `[[links]]` and embeds made Kuraa's links and images, callouts, highlights and comments pandoc's ([0197](../decisions/0197-importing-from-obsidian.md)) |
+| `packages/library` | Feature: the Library, a navigation view browsing your reference libraries (collections, an item's details, Cite at the cursor, Open in Zotero), and cited entries that differ from Zotero updated when asked ([0177](../decisions/0177-reference-libraries.md), step 2) |
+| `packages/inspector` | Feature: the inspector, a column beside the document of sections other components give (`inspector.sections`), and its own: notes, history, the workspace's notes ([0210](../decisions/0210-the-inspector.md)) |
+| `packages/run-components` | The run components that ship, for the programs that start a host; the host imports none |
+| `packages/editor-kit` | The contract for a format's editor module, and a shown type's view module (types only) |
+| `packages/format-pandoc` | Pandoc markdown: schema, position-preserving parser, block-preserving serializer; `/editor`: cues, keys, footnotes |
+| `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's extension points; `/editor`: chunk fences |
+| `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
+| `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
+| `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
+| `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their editor and view modules |
+| `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
+| `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, run component registry |
+| `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](../decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
+| `packages/client` | The client (Vue): file tree, editor, menu, history, settings ([decision 0016](../decisions/0016-vue-client.md)) |
+| `apps/web` | Web shell for the client (Vite) |
+| `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
+| `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |

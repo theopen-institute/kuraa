@@ -7,7 +7,8 @@
 // everyone sees and that can be undone; × takes it out again. Nothing drawn
 // where the set puts no column there.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { UnderTitleContext } from '@kuraa/feature-kit/client';
+import type { PageContext } from '@kuraa/feature-kit/client';
+import type { TitleDocument } from '@kuraa/editor/contract';
 import FieldInput from '@kuraa/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
 import { SET } from './routes.js';
@@ -15,8 +16,10 @@ import type { DocumentSet, Property, Value } from './set.js';
 import { coerce, valueOf } from './values.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: UnderTitleContext; folder: string }>();
+const props = defineProps<{ ctx: PageContext; document: TitleDocument; folder: string }>();
 const ctx = props.ctx;
+/** The document it is drawn under the title of. */
+const doc = props.document;
 const name = props.folder ? props.folder.slice(props.folder.lastIndexOf('/') + 1) : S.topLevel;
 
 // The set alone, not its documents: asked again whenever the host says something changed (a save, anywhere).
@@ -38,22 +41,22 @@ const shownProps = computed(() => (set.value?.properties ?? []).filter((p) => p.
 /** The header's fields as they were last read (raw), by key; null while it cannot be read. */
 const raw = ref<Record<string, unknown> | null>(null);
 function read() {
-  const header = ctx.header();
+  const header = doc.header();
   if (!header) return;
   const next: Record<string, unknown> = {};
   for (const p of shownProps.value) next[p.key] = header.get(p.key);
   if (JSON.stringify(next) !== JSON.stringify(raw.value)) raw.value = next;
 }
-const readOnly = ref(ctx.readOnly());
-const stop = ctx.onDocument(() => {
-  readOnly.value = ctx.readOnly();
+const readOnly = ref(doc.readOnly());
+const stop = doc.onDocument(() => {
+  readOnly.value = doc.readOnly();
   read();
 });
 read();
 
 const value = (p: Property): { value: Value; imputed: boolean } => valueOf({ fields: raw.value ?? {} }, p);
 function setValue(p: Property, v: Value) {
-  const header = ctx.header();
+  const header = doc.header();
   if (!header) return;
   header.set({ [p.key]: Array.isArray(v) && !v.length ? null : v });
   read();

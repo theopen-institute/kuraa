@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ControlMessage } from './link.js';
 import { dhtNodeAt } from './dht.js';
 import { readOffers, sameOffers, type OffersHeard } from './offers.js';
+import { readWakes, type WakeHeard } from './wake.js';
 import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
 
@@ -19,6 +20,8 @@ export interface Hints {
   servers: Record<string, ServerHeard>;
   /** What each member's device last said it offers to do (0368), by its key (noteOffers). */
   offers: Record<string, OffersHeard>;
+  /** Where each phone of the workspace can be woken, and the branches it last said (0400, wake.ts), by its key. */
+  wakes: Record<string, WakeHeard>;
 }
 
 /** What a server last said of its kuraa in its hello (0293): an update of this device that would not sync with it is warned of. */
@@ -34,7 +37,7 @@ export interface ServerHeard {
   at: number;
 }
 
-const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, servers: {}, offers: {} });
+const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, servers: {}, offers: {}, wakes: {} });
 
 /** What the hints reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface HintsContext {
@@ -63,7 +66,7 @@ export class HintsStore {
   private async readHints(): Promise<Hints> {
     try {
       const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
-      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers) };
+      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers), wakes: readWakes(h.wakes) };
     } catch {
       return NONE();
     }

@@ -32,7 +32,7 @@ export const KIT_CSS = `
 .kuraa-switch { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 8px; align-items: start; cursor: pointer; }
 .kuraa-switch > input { margin: 3px 0 0; }
 .kuraa-switch-text { display: grid; gap: 1px; min-width: 0; }
-.kuraa-error { color: var(--danger, #b42318); }
+.kuraa-error { color: var(--warn); }
 .kuraa-settings { display: flex; flex-direction: column; gap: 6px; }
 .kuraa-check { display: flex; gap: 6px; align-items: center; }
 `;

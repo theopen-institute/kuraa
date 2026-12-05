@@ -99,6 +99,11 @@ The app is the crate's iOS entry: its Swift is the entry's plugin, and Xcode's a
   `spotlight.rs` does with tao's app delegate. The app declares the scene lifecycle (`UIApplicationSceneManifest`),
   which UIKit is to require and which tao takes only where it is declared. The Shortcuts actions (`App/Intents.swift`)
   stay in the app's own sources, where Xcode reads them from, and post their link's action and words to the plugin.
+- **Pushes that wake the phone** ([0400](0400-waking-a-phone-to-sync.md), built beside this): the push token and a
+  background push are told to the app's delegate, which is tao's, with none of those methods; and UIKit reads which
+  methods a delegate has as it is set. So the plugin, made before `UIApplicationMain`, puts its own in
+  `UIApplication.setDelegate:`, which adds the three to the delegate's class before UIKit has it (`Push`, only in a
+  build given a wake relay). The longer round while charging is registered as the plugin is made, as the short one.
 - **The build** (`apps/ios/build.mjs`): the crate built as a static library (`cargo rustc --lib --crate-type
   staticlib`, debug, or release for the App Store) for the Simulator or an iPhone; BareKit's framework fetched from
   bare-kit-swift's release, pinned with its checksum (the plugin's package pins the same version), linked and embedded

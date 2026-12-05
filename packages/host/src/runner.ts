@@ -284,6 +284,15 @@ export class Runner {
   }) {
     for (const id of o.options?.engines ?? []) if (!o.components.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.components.engines.keys()].join(', ') || 'none'}.`);
     this.on = [...(o.options?.engines ?? [])];
+    // One engine for each kind of chunk: two on for one would leave which runs it to the order they were loaded in.
+    const handledBy = new Map<string, string>();
+    for (const id of this.on) {
+      for (const h of o.components.engines.get(id)!.handles.map((x) => x.toLowerCase())) {
+        const other = handledBy.get(h);
+        if (other && other !== id) throw new Error(`The engines "${other}" and "${id}" both run ${h} chunks: turn on one of them.`);
+        handledBy.set(h, id);
+      }
+    }
     this.env = this.chooseEnvironment();
     if (o.options?.disk !== undefined && parseSize(o.options.disk) === null) throw new Error(`--disk takes a size such as 2g, not "${o.options.disk}".`);
     const most = o.options?.maxSessions;

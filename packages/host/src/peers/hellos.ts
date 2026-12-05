@@ -12,6 +12,7 @@ import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
 import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import { dataRefs } from './deviceData.js';
 import type { Offer } from './offers.js';
+import type { WakeAddress } from './wake.js';
 import { hasGitProgram } from '../repositoryLibgit.js';
 import { isRelayKey } from './relay.js';
 import { belongsFor } from './topics.js';
@@ -42,6 +43,8 @@ export interface HellosContext {
   signingKeyNow(): Promise<KeyPair>;
   /** What this device offers to do (0368, offers.ts), as it stands now. */
   offers(): Offer[];
+  /** Where this device can be woken (0400, wake.ts), where it can. */
+  wake(): WakeAddress | null;
   /** Whether this device said bye on a link (node.ts, turnedAway). */
   turnedAway(link: PeerLink): boolean;
 }
@@ -87,6 +90,8 @@ export class Hellos {
       ...(paired && !hasGitProgram(this.ctx.git()) ? { servesGit: false } : {}),
       // What it offers to do, and for whom (0368): to a device it is paired with, as it stands now.
       ...(paired ? { offers: this.ctx.offers() } : {}),
+      // Where it can be woken (0400): a phone's, to a device it is paired with.
+      ...(paired && this.ctx.wake() ? { wake: this.ctx.wake()! } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
       ...(paired ? { data: same?.data ?? (await dataRefs(this.ctx.git())) } : {}),

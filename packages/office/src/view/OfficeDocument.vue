@@ -941,7 +941,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.office-document { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--sunken, #e9e7e3); }
+.office-document { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
 .office-bar { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .office-bar button { font-size: var(--fs-12); min-width: 26px; padding: var(--sp-2) var(--sp-6); }
 .office-bar button[aria-pressed='true'] { background: var(--selected, rgb(0 0 0 / 0.08)); }
@@ -966,7 +966,7 @@ onBeforeUnmount(() => {
 .office-formula-input { flex: 1; min-width: 0; font: inherit; padding: var(--sp-2) var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); background: var(--bg); color: inherit; }
 .office-tabs { display: flex; gap: var(--sp-2); padding: 0 var(--sp-12); border-top: 1px solid var(--border); background: var(--bg); overflow-x: auto; font-size: var(--fs-12); }
 .office-tab { border: 0; border-radius: 0 0 var(--r-4) var(--r-4); padding: var(--sp-4) var(--sp-12); background: transparent; color: inherit; white-space: nowrap; }
-.office-tab.current { background: var(--sunken, #e9e7e3); font-weight: 600; }
+.office-tab.current { background: var(--panel); font-weight: 600; }
 .office-slides { flex: none; width: 184px; overflow-y: auto; padding: var(--sp-12) var(--sp-8); border-right: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; gap: var(--sp-10); }
 .office-slide { display: flex; align-items: flex-start; gap: var(--sp-6); padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .office-slide img, .office-slide-blank { width: 152px; display: block; background: #fff; box-shadow: 0 0 0 1px var(--border); border-radius: var(--r-2); }

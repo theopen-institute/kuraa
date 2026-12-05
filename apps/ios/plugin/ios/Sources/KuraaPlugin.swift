@@ -2,8 +2,9 @@
 // the kuraa crate's iOS entry makes (apps/tauri/src-tauri/src/mobile.rs).
 //
 //   - made in Tauri's Builder::build, before the thread is handed to UIApplicationMain: the system's wake-ups to sync
-//     registered (BGTaskScheduler asks for it before the app has finished launching), notifications' delegate set (a
-//     click that starts the app is told only to a delegate set by then), going to the background and back heard;
+//     registered, the short and the longer (BGTaskScheduler asks before the app has finished launching), pushes'
+//     methods put in the app's delegate (0400, Push), notifications' delegate set (a click that starts the app is
+//     told only to a delegate set by then), going to the background and back heard;
 //   - given Tauri's web view (load(webview:)): set as Page was, the host started, its page loaded in it once it serves,
 //     with what the app offers its page (Platform.swift's WebKit bridge, for now), and its render page beside it;
 //   - downloads and links elsewhere are the crate's (Tauri's on_download, on_navigation), which call shareFile and
@@ -43,6 +44,10 @@ class KuraaPlugin: Plugin {
       task.expirationHandler = { round.cancel() }
     }
     if !registered { appLog.error("the system's wake-ups to sync could not be registered") }
+    // The longer round while charging (0400), registered now too; and pushes that wake the app, in a build given a
+    // wake relay (0400): their methods put in the app's delegate before UIKit has it.
+    KuraaHost.registerLongRound()
+    Push.listen()
     // Told of a notification's click, one that starts the app too (0391).
     SystemNotifications.shared.listen()
     Arrivals.listen()

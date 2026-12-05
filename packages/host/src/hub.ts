@@ -475,6 +475,40 @@ export class Hub {
     }, 5 * 60_000);
   }
 
+  /** Where this device can be woken (0400), once registered with the app's wake relay: told in every workspace's hellos. */
+  private wakeAt: { relay: string; token: string } | null = null;
+  private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Registered with the app's wake relay (0400), where the app offers waking by push (a phone): the wake token told to
+   * the devices of every workspace, in their hellos. Tried again in half an hour where it could not be (offline, the
+   * relay down). Never a server's.
+   */
+  private startWake(): void {
+    const wake = this.platform.get('wake');
+    if (!wake || this.o.server) return;
+    const attempt = async () => {
+      const reg = await wake.registration();
+      if (!reg) return;
+      const relay = reg.relay.replace(/\/+$/, '');
+      const res = await fetch(`${relay}/push/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: reg.device, sandbox: reg.sandbox }), signal: AbortSignal.timeout(20_000) });
+      const said = (await res.json().catch(() => ({}))) as { token?: unknown };
+      if (!res.ok || typeof said.token !== 'string') throw new Error(`the wake relay said ${res.status}`);
+      this.wakeAt = { relay, token: said.token };
+      for (const h of this.hosts.values()) h.host.peers?.node.sayWake(this.wakeAt);
+      this.log('woken by push from now on (0400)');
+    };
+    const tryIt = (): void => {
+      void attempt().catch((e: Error) => {
+        this.log(`not woken by push for now: ${e.message}`);
+        if (this.closing) return;
+        this.wakeTimer = setTimeout(tryIt, 30 * 60_000);
+        this.wakeTimer.unref?.();
+      });
+    };
+    tryIt();
+  }
+
   /** One round of the system's search: every workspace open brought in step, those off the list taken out. */
   private async keepSearch(): Promise<void> {
     if (!this.search || this.closing) return;
@@ -567,6 +601,7 @@ export class Hub {
       }
     }
     this.startSearch();
+    this.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const seatYou = this.o.you?.seat;
     if (this.o.you && seatYou && !this.o.server) {
@@ -757,11 +792,13 @@ export class Hub {
   private peerOptions(): PeerOptions {
     // A server has no person (0099), whatever this computer keeps.
     const server = this.o.server ? { person: null } : {};
-    if (!this.o.settings) return { ...this.o.peers, ...server };
+    // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is.
+    const wake = { wake: () => this.wakeAt };
+    if (!this.o.settings) return { ...this.o.peers, ...server, ...wake };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
-    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server };
+    return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...wake };
   }
 
   /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a seat is (0170). */
@@ -928,6 +965,8 @@ export class Hub {
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
       if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
       this.hosts.set(e.id, h);
+      // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
+      if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
       this.errors.delete(e.id);
       // Listed for your other computers (0376), as it opens here.
       void this.yours?.note();
@@ -2087,6 +2126,7 @@ export class Hub {
     this.closing = true;
     this.syncClock?.stop();
     this.searchClock?.stop();
+    clearTimeout(this.wakeTimer);
     this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);

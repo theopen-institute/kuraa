@@ -76,6 +76,6 @@ function cancel(): void {
 
 <style scoped>
 .server-sign-in .field { display: flex; flex-direction: column; gap: var(--sp-4); margin: 8px 0; }
-.server-sign-in .error { color: var(--danger, #c4302b); }
+.server-sign-in .error { color: var(--warn); }
 .server-sign-in .warning { color: var(--warn); }
 </style>

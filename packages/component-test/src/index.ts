@@ -15,13 +15,16 @@ import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa/host';
 
-/** Each contract a manifest names, and the package that is it: what a component's `peerDependencies` should name. */
+/**
+ * Each contract a manifest names whose version is its package's, and that package: what a component's
+ * `peerDependencies` should name. Not the others: a theme, a style and a language pack are data, depending on no
+ * package; and the platform, a run kind's own version (`run.devices`) and the block contract are versioned apart from
+ * the package that carries them, so no version of it is theirs.
+ */
 const CONTRACT_PACKAGES: { [contract: string]: string } = {
   feature: '@kuraa/feature-kit',
   run: '@kuraa/run-kit',
   format: '@kuraa/editor-kit',
-  block: '@kuraa/editor-kit',
-  theme: '@kuraa/feature-kit',
 };
 
 /**
@@ -46,20 +49,22 @@ export async function checkComponent(dir: string): Promise<string[]> {
     const file = m[part];
     if (file && !existsSync(join(at, file))) problems.push(`its "${part}" (${file}) is not there: build it first`);
   }
-  // The contracts it names, and the packages of them it depends on, the same versions: what npm installs it against.
+  // The contracts it names, and the packages of them it depends on, of the same major: what npm installs it against.
+  // Only the major: a kit's package is not yet versioned with its contract's minor (feature-kit 4.0.0 carries feature
+  // 4.14), so the minor a component needs is the manifest's to say, and the host's to check.
   const peers = (pkg.peerDependencies ?? {}) as { [name: string]: string };
   for (const [contract, version] of Object.entries(m.contracts ?? {})) {
     const name = CONTRACT_PACKAGES[contract];
     if (!name) continue;
+    const major = Number(version.split('.')[0]);
     const range = peers[name];
     if (!range) {
-      problems.push(`it is written for the ${contract} contract ${version}, but names no "${name}" in its peerDependencies ("^${version}.0")`);
+      problems.push(`it is written for the ${contract} contract ${version}, but names no "${name}" in its peerDependencies ("^${major}.0.0")`);
       continue;
     }
     const least = semver.minVersion(range);
-    const [major, minor] = version.split('.').map(Number);
-    if (!least || least.major !== major || least.minor !== minor) {
-      problems.push(`its peerDependencies' "${name}": "${range}" is not the ${contract} contract it names, ${version} ("^${version}.0")`);
+    if (!least || least.major !== major) {
+      problems.push(`its peerDependencies' "${name}": "${range}" is not of the ${contract} contract it names, ${version} ("^${major}.0.0")`);
     }
   }
   if (!m.contracts || !Object.keys(m.contracts).length) problems.push('it names no "contracts": a host cannot tell whether it can serve it');

@@ -18,9 +18,9 @@ export const PLATFORM_API_VERSION = 1;
  * Its minor version: 1.0 (0369, step 1) has `spelling` and `speech`; 1.1 (step 3) `save`, `share` and `open`; 1.2
  * (step 4) `menuBar`, and the app telling the page (`PlatformListen`); 1.3 `pick`; 1.4 `popupMenus`; 1.5 `haptics`;
  * 1.6 `device` (0389); 1.7 a pop-up menu item's `keys` (0394); 1.8 `notify` (0391); 1.9 `links` (0391, step 2); 1.10
- * `searchIndex` (0391, step 3); 1.11 `keyStore` (0391, step 4).
+ * `searchIndex` (0391, step 3); 1.11 `keyStore` (0391, step 4); 1.12 `wake` (0400).
  */
-export const PLATFORM_API_MINOR = 11;
+export const PLATFORM_API_MINOR = 12;
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -340,6 +340,26 @@ export interface KeyStoreService {
   remove(name: string): Promise<void>;
 }
 
+/** This device's registration for waking by push (0400): the app's wake relay, its push token, its environment. */
+export interface WakeRegistration {
+  /** The wake relay the app was built for (https): a server holding the app's push key. */
+  relay: string;
+  /** The push token the system gave the app (hex). */
+  device: string;
+  /** Whether the app was built for the push service's sandbox (from Xcode), not its production. */
+  sandbox: boolean;
+}
+
+/**
+ * Waking this device by push (0400): where the system puts it to sleep (a phone), the app registers for background
+ * pushes, and the host tells the devices it syncs with how to wake it, through the app's wake relay. The host's side
+ * only. @since 1.12
+ */
+export interface WakeService {
+  /** Its registration, once the system has given the app a push token; null where it has none (no relay, refused). */
+  registration(): Promise<WakeRegistration | null>;
+}
+
 /** Every service of the contract, by name. A device offers some of them, or none. */
 export interface PlatformServices {
   spelling: SpellingService;
@@ -356,6 +376,7 @@ export interface PlatformServices {
   links: LinksService;
   searchIndex: SearchIndexService;
   keyStore: KeyStoreService;
+  wake: WakeService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -394,6 +415,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   links: { version: 1, sides: ['page'], anyPage: false, label: 'links from other apps' },
   searchIndex: { version: 1, sides: ['host'], anyPage: false, label: "the system's search" },
   keyStore: { version: 1, sides: ['host'], anyPage: false, label: "the system's key store" },
+  wake: { version: 1, sides: ['host'], anyPage: false, label: 'waking by push' },
 });
 
 /** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's. */
@@ -498,7 +520,7 @@ const FROM_CALLS: {
   }),
   popupMenus: (call) => ({
     show: async (menu) => {
-      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}) } : null));
+      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}) } : null));
       const chosen = await call('show', { at: { x: Number(menu.at.x), y: Number(menu.at.y) }, items });
       return typeof chosen === 'string' ? chosen : null;
     },
@@ -564,6 +586,13 @@ const FROM_CALLS: {
     get: (name) => call('get', String(name)).then((v) => (typeof v === 'string' ? v : null)),
     set: async (name, secret) => void (await call('set', String(name), String(secret))),
     remove: async (name) => void (await call('remove', String(name))),
+  }),
+  wake: (call) => ({
+    registration: () =>
+      call('registration').then((v) => {
+        const o = (v ?? {}) as { [k: string]: unknown };
+        return typeof o.relay === 'string' && typeof o.device === 'string' ? { relay: o.relay, device: o.device, sandbox: o.sandbox === true } : null;
+      }),
   }),
   // Asked once, then told of each change: none where the app could not tell the page of one.
   device: (call, listen) => {

@@ -59,10 +59,13 @@ export function workspaceFor(given: string | undefined, list: readonly { id: str
   return list.find((w) => w.name.toLocaleLowerCase() === lower)?.id ?? null;
 }
 
-/** A new document's path: its title as a file name in the folder (a Markdown document), with a number where taken. */
-export function newPath(folder: string | undefined, title: string | undefined, taken: (path: string) => boolean): string {
+/**
+ * A new document's path: its title as a file name in the folder, with the extension of the kind New file makes
+ * (`extension`, with its dot), and a number where taken.
+ */
+export function newPath(folder: string | undefined, title: string | undefined, taken: (path: string) => boolean, extension = '.md'): string {
   const name = (title ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 120) || S.links.untitled;
-  const at = (n: string) => (folder ? `${folder}/${n}.md` : `${n}.md`);
+  const at = (n: string) => (folder ? `${folder}/${n}${extension}` : `${n}${extension}`);
   let path = at(name);
   for (let i = 2; taken(path) && i < 1000; i++) path = at(`${name} ${i}`);
   return path;
@@ -81,6 +84,8 @@ export interface LinksContext {
   /** Whether the open workspace has a file at this path. */
   exists(path: string): boolean;
   createFile(path: string, content: string): Promise<unknown>;
+  /** The extension, with its dot, of the kind of document New file makes (its type's `defaultNew`). */
+  newExtension(): string;
   appendToFile(path: string, text: string): Promise<unknown>;
   commands(): readonly BoundCommand[];
   run(command: BoundCommand): void;
@@ -112,7 +117,7 @@ export async function followLink(url: string, ctx: LinksContext): Promise<void> 
       case 'new': {
         if (!(await ctx.confirm(S.links.askNew(link.title || S.links.untitled, wsName), S.links.make))) return;
         if (!(await ctx.openIn(ws))) return;
-        const path = newPath(link.folder, link.title, (p) => ctx.exists(p));
+        const path = newPath(link.folder, link.title, (p) => ctx.exists(p), ctx.newExtension());
         await ctx.createFile(path, link.text ? `${link.text}\n` : '');
         await ctx.openIn(ws, path);
         return;

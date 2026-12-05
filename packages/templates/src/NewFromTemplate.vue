@@ -147,7 +147,7 @@ async function create() {
 .templates-dialog { display: grid; gap: var(--sp-10); padding: var(--sp-14) var(--sp-16); width: min(420px, 90vw); }
 .templates-heading { margin: 0; font-size: var(--fs-15); }
 .templates-note { margin: 0; color: var(--muted); font-size: var(--fs-12); }
-.templates-path { font-family: var(--mono, ui-monospace, monospace); color: var(--fg, inherit); }
+.templates-path { font-family: var(--mono, ui-monospace, monospace); color: var(--text); }
 .templates-list { margin: 0; padding: 0; border: 0; display: grid; gap: var(--sp-6); max-height: 50vh; overflow: auto; }
 .templates-list > legend { padding: 0; margin-bottom: 4px; color: var(--muted); font-size: var(--fs-12); }
 .templates-group { display: grid; gap: var(--sp-2); }

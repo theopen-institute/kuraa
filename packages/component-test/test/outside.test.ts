@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 const ROOT = join(import.meta.dirname, '../../..');
 const PACKED = ['editor-kit', 'feature-kit', 'run-kit', 'text-type', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and esbuild. */
-const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'esbuild'];
+const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'esbuild'];
 
 let work: string;
 
@@ -20,7 +20,7 @@ let work: string;
 function installed(name: string): string {
   // Found from a package of the repository's that depends on it.
   let dir: string | null = null;
-  for (const from of ['component-test', 'host', 'run-kit']) {
+  for (const from of ['component-test', 'host', 'run-kit', 'feature-kit']) {
     try {
       dir = dirname(realpathSync(createRequire(join(ROOT, 'packages', from, 'package.json')).resolve(name)));
       break;
@@ -49,7 +49,10 @@ beforeAll(() => {
     mkdirSync(join(modules, '@kuraa', name));
     execFileSync('tar', ['-xzf', join(packs, tgz), '-C', join(modules, '@kuraa', name), '--strip-components=1']);
   }
-  for (const name of INSTALLED) symlinkSync(installed(name), join(modules, name), 'dir');
+  for (const name of INSTALLED) {
+    mkdirSync(dirname(join(modules, name)), { recursive: true });
+    symlinkSync(installed(name), join(modules, name), 'dir');
+  }
   // Its test, in plain JavaScript, as its author's would be.
   writeFileSync(join(component, 'run.mjs'), `
     import { checkComponent, startTestHost } from '@kuraa/component-test';

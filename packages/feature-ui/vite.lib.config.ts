@@ -10,7 +10,7 @@ export default defineConfig({
     emptyOutDir: true,
     copyPublicDir: false,
     lib: {
-      entry: { index: 'src/index.ts', FileIcon: 'src/FileIcon.vue' },
+      entry: { index: 'src/index.ts', FileIcon: 'src/FileIcon.vue', FieldInput: 'src/FieldInput.vue' },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,
       cssFileName: 'style',

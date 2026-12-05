@@ -11,6 +11,7 @@
 // trust: between two devices that merge differently (another version of
 // kuraa), only the one with the lower key makes the merges, and the other
 // takes them.
+import type { WakeAddress } from './wake.js';
 import { randomBytes } from '../crypto.js';
 import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
@@ -94,6 +95,8 @@ const SPACE_CHANGERS = 'Only whoever chose who reads it, or the workspace’s ow
 export interface PeerOptions {
   /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
   deviceName?: string;
+  /** Where this device can be woken (0400), as its hub registered it: read as the workspace's peers start. */
+  wake?: () => WakeAddress | null;
   /** DHT bootstrap nodes (`host:port`): a private network, or tests. Default: Hyperswarm's public ones. */
   bootstrap?: (string | { host: string; port: number })[];
   /** The most one fetch from a device may bring, in bytes. */
@@ -470,6 +473,7 @@ export class Peers {
       // A server's larger limit is for its first copy of a workspace (hub.ts, joining): each fetch after, the usual (0112).
       maxPeers: opts.maxPeers,
       deviceName: opts.deviceName,
+      ...(opts.wake ? { wake: opts.wake } : {}),
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
       savingBattery: () => host.budget.budget().battery === 'save',

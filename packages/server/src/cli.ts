@@ -26,6 +26,9 @@
 //                                      may, to https addresses, with tokens they give it)
 //     [--no-seat-devices]              seats keep no devices' pairings (0385: by default each person may pair
 //                                      their reMarkable in their seat, kept in its folder)
+//     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
+//                                      the wake relay (0400), for whoever holds the app's push key: phones
+//                                      woken by the devices they sync with (/push/)
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
@@ -204,7 +207,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-devices'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic'] as const;
+  const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
+  if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
@@ -227,6 +232,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values.name ? { name: values.name } : {}),
         ...(values['no-seat-backups'] ? { seatBackups: false } : {}),
         ...(values['no-seat-devices'] ? { seatDevices: false } : {}),
+        ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
   const started = startServer({
@@ -340,6 +346,10 @@ function parse(argv: string[]) {
       static: { type: 'string' },
       'no-seat-backups': { type: 'boolean' },
       'no-seat-devices': { type: 'boolean' },
+      'push-key': { type: 'string' },
+      'push-key-id': { type: 'string' },
+      'push-team': { type: 'string' },
+      'push-topic': { type: 'string' },
       engine: { type: 'string', multiple: true },
       env: { type: 'string' },
       'run-for': { type: 'string' },

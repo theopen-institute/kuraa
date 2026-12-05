@@ -6,6 +6,7 @@
 // run none: `renderFor` (its own person's devices by default). Offered to nobody, it is still said, so the others can
 // say who could do what they cannot.
 import type { Offer, OfferedFor } from './peers/offers.js';
+import type { DocumentType, NodeViewHint } from '@kuraa/kernel';
 import type { Runner } from './runner.js';
 
 /** What a host can do now, offered to `forWhom` (0368). */
@@ -28,30 +29,30 @@ export async function offersHere(runner: Runner, forWhom: { render: OfferedFor; 
   return out;
 }
 
-/** A chunk's opening fence, as R Markdown writes one (format-rmarkdown): three or more backticks, then `{r …}`. */
-const OPENING = /^ {0,3}(`{3,})[ \t]*\{([^\n]*)\}[ \t]*$/;
-
 /**
  * Whether a document's text holds this code as a chunk of `language` (0368): the whole chunk, or for a line or
- * selection (`partial`), within one; the chunk's header (`r label, echo = FALSE`) where it does, else null. What a
- * device runs for another is only what its own copy holds, so a device asking can never have code run that the
- * document does not have.
+ * selection (`partial`), within one; the chunk's header (`r label, echo = FALSE`) where it does, else null. Its chunks
+ * are as its type reads them (a block its `code` hint says can be run, its engine as the hint's `run` says), not as R
+ * Markdown's fences would be: a type with no runnable blocks holds none. What a device runs for another is only what
+ * its own copy holds, so a device asking can never have code run that the document does not have.
  */
-export function chunkHolding(text: string, language: string, code: string, partial: boolean): string | null {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const open = OPENING.exec(lines[i]!);
-    if (!open) continue;
-    const fence = open[1]!;
-    const header = open[2]!.trim();
-    let end = i + 1;
-    while (end < lines.length && !new RegExp(`^ {0,3}${fence}\`*[ \\t]*$`).test(lines[end]!)) end++;
-    const body = lines.slice(i + 1, end).join('\n');
-    i = end;
-    if ((/^[A-Za-z][\w-]*/.exec(header)?.[0] ?? '').toLowerCase() !== language.toLowerCase()) continue;
-    if (partial ? code.trim() !== '' && body.includes(code) : body === code || body === code.replace(/\n$/, '')) return header;
-  }
-  return null;
+export function chunkHolding(type: DocumentType, text: string, language: string, code: string, partial: boolean): string | null {
+  const hints = new Map<string, Extract<NodeViewHint, { kind: 'code' }>>();
+  for (const [name, h] of Object.entries(type.editor?.nodeViews ?? {})) if (h.kind === 'code' && h.run) hints.set(name, h);
+  if (!hints.size) return null;
+  let held: string | null = null;
+  type.parse(text.replace(/\r\n?/g, '\n')).doc.descendants((node) => {
+    if (held !== null) return false;
+    const hint = hints.get(node.type.name);
+    if (!hint) return !node.isTextblock;
+    const header = hint.header ? String(node.attrs[hint.header.attr] ?? '').trim() : '';
+    const engine = header ? (hint.run!.parseHeader?.(header).engine ?? /^[A-Za-z][\w-]*/.exec(header)?.[0] ?? '') : String(node.attrs[hint.run!.engineAttr] ?? '');
+    if (engine.toLowerCase() !== language.toLowerCase()) return false;
+    const body = node.textContent;
+    if (partial ? code.trim() !== '' && body.includes(code) : body === code || body === code.replace(/\n$/, '')) held = header || engine;
+    return false;
+  });
+  return held;
 }
 
 /** How long ago, in words: "a moment ago", "5 minutes ago", "3 hours ago", "2 days ago". */

@@ -11,7 +11,8 @@
 // Its `host` module's default export is a run component (defineRunComponent), a feature's host half
 // (defineFeature), or a list of them. A component from elsewhere (a package not published as @kuraa/…) has ids
 // with its publisher's word (acme.cloud, acme.backup), the manifest's: Kuraa's own ids, with no dot, are not
-// for it to take. Its `client` half is the page's to load (not yet: 0196, step 7).
+// for it to take. Its `client` half is the page's to load (0196, step 7: served at
+// /components/<id>/<version>/, the page told by /api/component-clients).
 //
 // A module named without a manifest is taken as before: a run component, its ids as it gives them.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).

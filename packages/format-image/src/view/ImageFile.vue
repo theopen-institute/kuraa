@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-.image-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--sunken, #e9e7e3); }
+.image-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
 .image-file-bar { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
 .image-file-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .image-file-zoom { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }

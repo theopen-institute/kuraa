@@ -60,10 +60,13 @@ function check(component: unknown, from: string): RunComponent {
     }
   }
   for (const e of p.engines ?? []) {
-    if (typeof e?.id !== 'string' || !Array.isArray(e.handles) || typeof e.open !== 'function') throw new Error(`${from}: an engine needs an id, handles and open().`);
+    // Its id names folders of its own (its files, what it keeps for every workspace).
+    if (typeof e?.id !== 'string' || !RUN_ID.test(e.id)) throw new Error(`${from}: an engine needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
+    if (!Array.isArray(e.handles) || typeof e.open !== 'function') throw new Error(`${from}: the engine "${e.id}" needs handles and open().`);
   }
   for (const e of p.environments ?? []) {
-    if (typeof e?.id !== 'string' || typeof e.check !== 'function' || typeof e.start !== 'function') throw new Error(`${from}: an environment needs an id, check() and start().`);
+    if (typeof e?.id !== 'string' || !RUN_ID.test(e.id)) throw new Error(`${from}: an environment needs an id of lower-case letters, digits and dashes (from elsewhere: its publisher's, a dot, and its own).`);
+    if (typeof e.check !== 'function' || typeof e.start !== 'function') throw new Error(`${from}: the environment "${e.id}" needs check() and start().`);
     if (typeof e.sandboxed !== 'boolean') throw new Error(`${from}: the environment "${e.id}" must say whether it is sandboxed.`);
   }
   for (const t of p.tools ?? []) {

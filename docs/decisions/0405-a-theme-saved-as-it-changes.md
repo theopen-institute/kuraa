@@ -46,7 +46,7 @@ editor gives other bytes than those kept (`saveOwnTheme`'s `fontsKept`).
 
 ## What it costs
 
-- **A theme made only to try things stays.** New theme…, changed, then Revert: the theme of yours made at
+- **A theme made only to try things stays** (settled by [0409](0409-a-theme-made-and-reverted-forgotten.md): forgotten now). New theme…, changed, then Revert: the theme of yours made at
   the first change is kept, as Kuraa's own again, and chosen. The theme chooser's Remove takes it away. The
   editor could forget a theme it made itself when reverted to where it started, but that needs a way to
   forget one in `ThemeEditorContext` (a minor of the feature contract); left until it is missed.

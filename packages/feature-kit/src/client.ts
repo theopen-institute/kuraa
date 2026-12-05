@@ -1736,6 +1736,13 @@ export interface ThemeEditorContext {
    * fonts written again only when they are other bytes; and as the editor is left, from its dispose, still kept.
    */
   save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{ id: string } | { problem: string }>;
+  /**
+   * The theme of the person's own that `save` made while this editor was open (`start.own` null: a new theme, or a
+   * copy) forgotten, with its fonts, and the theme chosen as the editor opened chosen again: for an editor back where
+   * it started (Kuraa's, by Revert or Undo, 0409), as if nothing had been changed. Nothing where `save` made none; a
+   * `save` after it makes one anew. @since 4.18
+   */
+  forget(): Promise<void>;
   /** Leave the editor: the page shown in the theme chosen, the chooser again. */
   done(): void;
 }

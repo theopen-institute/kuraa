@@ -5,7 +5,8 @@
 // told to Unsplash, as its guidelines require, and kept as a link, its photographer credited.
 import { computed, onMounted, ref } from 'vue';
 import type { RouteError } from '@kuraa/feature-kit';
-import type { FeaturePanelContext, OverTitleContext } from '@kuraa/feature-kit/client';
+import type { PageContext, SurfaceFrame } from '@kuraa/feature-kit/client';
+import type { OverTitleDocument } from '@kuraa/editor/contract';
 import type { ImageToAdd } from '@kuraa/editor-kit';
 import { relativeTarget } from '@kuraa/kernel';
 import { COVER, COVER_BY, COVER_BY_LINK, COVER_POSITION, IMAGE, UNSPLASH_PAGE } from './cover.js';
@@ -13,7 +14,7 @@ import { FORGET_KEY, KEEP_KEY, KEY, SEARCH, USED } from './routes.js';
 import type { Photo } from './unsplash.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext; band: () => OverTitleContext | null }>();
+const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame; band: () => OverTitleDocument | null }>();
 
 const tab = ref<'upload' | 'workspace' | 'unsplash'>('upload');
 const busy = ref<string | null>(null);
@@ -21,10 +22,10 @@ const problem = ref<string | null>(null);
 
 /** Set the cover, for the document the dialog is about, and close. */
 function setCover(fields: Record<string, unknown>) {
-  const header = props.ctx.header();
+  const header = props.surface.document?.header() ?? null;
   if (!header) return;
   header.set({ [COVER_POSITION]: null, [COVER_BY]: null, [COVER_BY_LINK]: null, ...fields });
-  props.ctx.close();
+  props.surface.close();
 }
 
 // Upload: through the dialog for images, then kept beside the document.
@@ -38,18 +39,16 @@ async function uploaded(e: Event) {
   if (!file || !band || !files) return;
   problem.value = null;
   let chosen: ImageToAdd[] = [{ file, name: file.name, alt: '' }];
-  if (band.ui.chooseImages) {
-    props.ctx.holdOpen(true);
-    chosen = (await band.ui.chooseImages(chosen).catch((err: Error) => {
-      problem.value = err.message;
-      return null;
-    })) ?? [];
-    props.ctx.holdOpen(false);
-  }
+  props.surface.hold(true);
+  chosen = (await props.ctx.window.chooseImages(chosen).catch((err: Error) => {
+    problem.value = err.message;
+    return null;
+  })) ?? [];
+  props.surface.hold(false);
   const one = chosen[0];
   if (!one) return;
   busy.value = S.picker.uploading;
-  props.ctx.holdOpen(true);
+  props.surface.hold(true);
   try {
     const src = await files.uploadImage(one.file, one.name);
     setCover({ [COVER]: src });
@@ -57,7 +56,7 @@ async function uploaded(e: Event) {
     problem.value = (err as Error).message;
   } finally {
     busy.value = null;
-    props.ctx.holdOpen(false);
+    props.surface.hold(false);
   }
 }
 
@@ -65,7 +64,7 @@ async function uploaded(e: Event) {
 const findImage = ref('');
 const images = computed(() => {
   const words = findImage.value.toLowerCase().trim();
-  return props.ctx.files().map((f) => f.path).filter((p) => IMAGE.test(p) && (!words || p.toLowerCase().includes(words))).slice(0, 60);
+  return props.ctx.files.list().map((f) => f.path).filter((p) => IMAGE.test(p) && (!words || p.toLowerCase().includes(words))).slice(0, 60);
 });
 const thumbs = ref(new Map<string, string>());
 async function thumb(path: string) {
@@ -78,7 +77,7 @@ function showWorkspace() {
   for (const p of images.value) void thumb(p);
 }
 function chooseImage(path: string) {
-  const doc = props.ctx.path();
+  const doc = props.surface.document?.path() ?? null;
   if (doc) setCover({ [COVER]: relativeTarget(doc, path) });
 }
 
@@ -217,7 +216,7 @@ onMounted(() => fileInput.value?.focus());
     <p v-if="busy" class="muted" role="status">{{ busy }}</p>
     <p v-if="problem" class="cover-picker-problem" role="alert">{{ problem }}</p>
     <div class="cover-picker-actions">
-      <button type="button" @click="ctx.close()">{{ S.picker.close }}</button>
+      <button type="button" @click="surface.close()">{{ S.picker.close }}</button>
     </div>
   </div>
 </template>

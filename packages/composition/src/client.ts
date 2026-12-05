@@ -1,39 +1,43 @@
-// Composition mode's client half (0120): the page alone (the core's: nothing
-// but the open document, full screen), with typewriter scrolling, the other
-// paragraphs faded, and the document's words and target at the page's foot,
-// as each person's settings say (prefs.ts, Settings › You). ⌥⌘P, or the ⋯
-// menu, turns it on and off; Escape leaves it.
-import { defineClientFeature, type FeatureClientContext, type FeaturePanelContext } from '@kuraa/feature-kit/client';
+// Composition mode's page part (0120; 0417 §3): the page alone (the core's: nothing but the open document, full
+// screen), with typewriter scrolling and the other paragraphs faded (`editor.plugins`), and the document's words and
+// target at the page's foot (`shell.surfaces`, the foot region), as each person's settings say (prefs.ts, Settings ›
+// You: `shell.settings`). ⌥⌘P, or the ⋯ menu (`shell.menus`), turns it on and off; Escape leaves it.
+import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type PageContext, type SurfaceFrame } from '@kuraa/feature-kit/client';
+import { EDITOR_PLUGINS } from '@kuraa/editor/contract';
 import { liveWords, targetOf } from '@kuraa/kernel';
 import { fade, refresh, typewriter } from './plugins.js';
 import { onPrefs, prefs, setPref, type CompositionPrefs } from './prefs.js';
 import { S } from './strings.js';
 
 const KEYS = 'Mod-Alt-p';
+/** The count's surface id. */
+const COUNT = 'composition.count';
+/** The open document, as a surface beside it has it. */
+type SurfaceDocument = NonNullable<SurfaceFrame['document']>;
 
 /** Whether composition mode is on: the page alone, asked by this component. */
 let composing = false;
 
-function toggle(ctx: FeatureClientContext): void {
-  ctx.setPageAlone(!ctx.pageAlone());
+function toggle(ctx: PageContext): void {
+  ctx.window.setPageAlone(!ctx.window.pageAlone());
 }
 
 /** The count at the page's foot: its words, and of its target (target-words in its header) how far. */
-function mountCount(el: HTMLElement, ctx: FeaturePanelContext): () => void {
+function mountCount(el: HTMLElement, doc: SurfaceDocument): () => void {
   el.classList.add('composition-count');
   el.dataset.testid = 'composition-count';
   const draw = () => {
-    const view = ctx.view();
+    const view = doc.view();
     if (!view) {
       el.textContent = '';
       return;
     }
     const words = liveWords(view.state.doc);
-    const target = targetOf(ctx.header()?.get('target-words'));
+    const target = targetOf(doc.header()?.get('target-words'));
     el.textContent = S.count(words, target);
   };
   draw();
-  return ctx.onDocument(draw);
+  return doc.onChange(draw);
 }
 
 /** Its settings, in Settings › You: three switches, kept in this browser. */
@@ -63,35 +67,44 @@ function mountSettings(el: HTMLElement): () => void {
   return onPrefs(show);
 }
 
-export const compositionClient = defineClientFeature({
-  id: 'composition',
-  helpGroup: S.label,
-  commands: [{ id: 'compose', label: S.label, keys: KEYS, about: 'document', run: toggle, help: S.help }],
-  documentMenu: (ctx) => [{ label: S.menu, keys: KEYS, testid: 'menu-composition', run: () => toggle(ctx) }],
-  editor: () => ({
-    plugins: () => [typewriter(() => composing && prefs().typewriter), fade(() => composing && prefs().fade)],
-  }),
-  panels: [{ id: 'count', label: S.countLabel, about: 'document', place: 'foot', help: false, mount: mountCount }],
-  settings: { you: { label: S.label, inline: true, mount: mountSettings } },
-  activate(ctx) {
-    const show = () => {
-      if (composing && prefs().count) ctx.openPanel('count');
-      else ctx.closePanel('count');
-      refresh();
-    };
-    const stopAlone = ctx.onPageAlone((on) => {
-      composing = on;
-      show();
-    });
-    const stopPrefs = onPrefs(() => composing && show());
-    return () => {
+export const compositionPage = definePage('composition', (ctx) => {
+  const show = () => {
+    if (composing && prefs().count) ctx.window.open(COUNT);
+    else ctx.window.close(COUNT);
+    refresh();
+  };
+  const stopAlone = ctx.window.onPageAlone((on) => {
+    composing = on;
+    show();
+  });
+  const stopPrefs = onPrefs(() => composing && show());
+  return {
+    contributes: [
+      contribute(SHELL_MENUS, {
+        group: S.label,
+        commands: [{ id: 'compose', label: S.label, keys: KEYS, about: 'document', run: () => toggle(ctx), help: S.help }],
+        documentMenu: () => [{ label: S.menu, keys: KEYS, testid: 'menu-composition', run: () => toggle(ctx) }],
+      }),
+      contribute(EDITOR_PLUGINS, {
+        open: () => ({ plugins: () => [typewriter(() => composing && prefs().typewriter), fade(() => composing && prefs().fade)] }),
+      }),
+      contribute(SHELL_SURFACES, {
+        id: COUNT,
+        label: S.countLabel,
+        place: { region: 'foot' },
+        about: 'document',
+        mount: (element, surface) => mountCount(element, surface.document!),
+      }),
+      contribute(SHELL_SETTINGS, { place: 'you', label: S.label, inline: true, mount: mountSettings }),
+    ],
+    close() {
       stopAlone();
       stopPrefs();
       composing = false;
       refresh();
-    };
-  },
+    },
+  };
 });
 
-// Its manifest's client module (0333): the feature's client half.
-export default compositionClient;
+// Its manifest's page module (0333): the feature's page part.
+export default compositionPage;

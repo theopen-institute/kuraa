@@ -16,7 +16,10 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.23"
+      "kuraa.page": "5.0",
+      "kuraa.feature": "4.24",
+      "editor.overTitle": "1.0",
+      "shell.surfaces": "1.0"
     }
   },
   "exports": {
@@ -26,6 +29,7 @@
     "./cover": "./src/cover.ts"
   },
   "dependencies": {
+    "@kuraa/editor": "workspace:*",
     "@kuraa/editor-kit": "workspace:*",
     "@kuraa/feature-kit": "workspace:*",
     "@kuraa/kernel": "workspace:*",

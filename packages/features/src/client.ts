@@ -8,20 +8,20 @@ import { codingClient } from '@kuraa/coding/client';
 import { codeClient } from '@kuraa/code/client';
 import { filesClient } from '@kuraa/files/client';
 import { compilePage } from '@kuraa/compile/client';
-import { compositionClient } from '@kuraa/composition/client';
+import { compositionPage } from '@kuraa/composition/client';
 import { importClient } from '@kuraa/import/client';
 import { notionImportPage } from '@kuraa/import-notion/client';
 import { obsidianImportClient } from '@kuraa/import-obsidian/client';
 import { sidebarClient } from '@kuraa/sidebar/client';
-import { outlineClient } from '@kuraa/outline/client';
+import { outlinePage } from '@kuraa/outline/client';
 import { findClient } from '@kuraa/find/client';
-import { historyClient } from '@kuraa/history/client';
+import { historyPage } from '@kuraa/history/client';
 import { menuBarPage } from '@kuraa/menu-bar/client';
 import { popupMenusClient } from '@kuraa/popup-menus/client';
 import { hapticsClient } from '@kuraa/haptics/client';
 import { notificationsClient } from '@kuraa/notifications/client';
-import { publishClient } from '@kuraa/publish/client';
-import { previewClient } from '@kuraa/preview/client';
+import { publishPage } from '@kuraa/publish/client';
+import { previewPage } from '@kuraa/preview/client';
 import { searchClient } from '@kuraa/search/client';
 import { quickOpenClient } from '@kuraa/quickopen/client';
 import { wordsClient } from '@kuraa/words/client';
@@ -37,23 +37,23 @@ import { linksClient } from '@kuraa/links/client';
 import { devicesClient } from '@kuraa/devices/client';
 import { themeEditorClient } from '@kuraa/theme-editor/client';
 import { readAloudClient } from '@kuraa/read-aloud/client';
-import { coverClient } from '@kuraa/cover/client';
+import { coverPage } from '@kuraa/cover/client';
 
 export const standardFeatureClients: Record<string, ClientFeature> = {
   sidebar: sidebarClient,
   files: filesClient,
   compile: compilePage,
-  composition: compositionClient,
+  composition: compositionPage,
   import: importClient,
   'import-notion': notionImportPage,
   'import-obsidian': obsidianImportClient,
-  preview: previewClient,
+  preview: previewPage,
   search: searchClient,
   quickopen: quickOpenClient,
-  outline: outlineClient,
+  outline: outlinePage,
   find: findClient,
-  history: historyClient,
-  publish: publishClient,
+  history: historyPage,
+  publish: publishPage,
   'menu-bar': menuBarPage,
   'popup-menus': popupMenusClient,
   haptics: hapticsClient,
@@ -75,5 +75,5 @@ export const standardFeatureClients: Record<string, ClientFeature> = {
   devices: devicesClient,
   'theme-editor': themeEditorClient,
   'read-aloud': readAloudClient,
-  cover: coverClient,
+  cover: coverPage,
 };

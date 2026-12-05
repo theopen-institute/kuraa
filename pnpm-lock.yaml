@@ -622,6 +622,9 @@ importers:
 
   packages/composition:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
@@ -673,6 +676,9 @@ importers:
 
   packages/cover:
     dependencies:
+      '@kuraa/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa/editor-kit':
         specifier: workspace:*
         version: link:../editor-kit

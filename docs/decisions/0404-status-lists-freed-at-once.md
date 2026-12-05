@@ -44,5 +44,5 @@ further: what the host needs is a list it reads once.
 ## Left
 
 - Why the host asks for status about every few seconds while nothing is edited: measured, it may be asked less.
-- es-git's `Repository.odb()` keeps 24 bytes a call, never freed (about 2 MB a day in the host, which asks for the
-  object database at each read): smaller, the same kind, for another addition.
+- es-git's `Repository.odb()` keeps 24 bytes a call, never freed: done in [0421](0421-one-object-database-per-repository.md),
+  the host asking once per repository opened.

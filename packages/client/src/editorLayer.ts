@@ -94,6 +94,8 @@ export function editorLayer(view: EditorView, host: HTMLElement): { layer: Edito
       narrow: () => isNarrow(surface),
       editor: view,
       navigation: null,
+      document: null,
+      hold: () => undefined,
     };
     try {
       stop = surface.mount(el, frame, active.ctx);

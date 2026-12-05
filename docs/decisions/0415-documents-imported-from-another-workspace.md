@@ -195,11 +195,23 @@ said of a document not imported, or of one whose workspace is not on the device)
 - **Where Annotations is off** in the workspace the document is in, nothing is sent; it is tried again after the next
   commit here, so what was written meanwhile goes once it is turned on there.
 
-Tried in the app (`pnpm dev`, two workspaces): a comment on the whole of an open import, in the person's file beside
-the document in the other workspace some 30 seconds later (the host's own commit of it, then the send), named as it
-there, committed as *1 comment added, from ‹workspace›*. Not tried: a comment on a passage (the import's text is read
-only, so the comment box offers the whole document), or a document open in the other workspace meanwhile.
+- **A passage's place is not sent.** A comment's TextPositionSelector counts in the copy's text, whose header is not
+  the document's: it goes without it, and is found there by its quote and the words around it (0082).
+- **Comments on a passage of what may not be changed.** The import's text is read only, and a read-only editor
+  could not take the focus, so a selection in it was never the editor's and Comment was never offered beside it: only
+  a comment on the whole document could be made. That was so of every document a person may not change (0066, 0136),
+  though 0082 has a reader comment on one. Now the editor of a document that may not be changed takes the focus
+  (`tabindex`), so a selection in it offers what features offer beside it (Comment, Inline), and the features'
+  shortcuts (⌥⌘M) are passed to them, which a view that may not be changed does not otherwise do. Nothing else in it
+  changes: the guard of 0066 still drops every change to the document made on the page.
+
+Tried in the app (`pnpm dev`, two workspaces): a comment on the whole of an open import, and one on a word of it
+(selected with a double-click, Comment beside it), each in the person's file beside the document in the other
+workspace some 30 seconds later (the host's own commit of it, then the send), named as it there, committed as *1
+comment added, from ‹workspace›*. Not tried: a document open in the other workspace meanwhile.
 
 Tested: `packages/host/test/imports.test.ts` (a comment, a reply, a comment on the whole document and a coding beside
-an import: all but the coding in the person's file beside the document there, named as it, marked, committed saying
-where from; what they wrote there kept; the reply taken away, then their file, taken away there).
+an import: all but the coding in the person's file beside the document there, named as it, without the copy's
+place, marked, committed saying where from; what they wrote there kept; the reply taken away, then their file, taken
+away there); `tests/e2e/rules.spec.ts` (a reader of a document only its admin may change selects a word of it and
+comments on it, in a file of their own).

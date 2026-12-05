@@ -674,7 +674,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
     const commandKeys = Object.fromEntries((props.featureCommands ?? [])
       .filter((c) => featureEditors.some((f) => f.id === c.feature && f.editor.commands?.[c.id]))
       .map((c) => [c.keys!, (_state: EditorState, _dispatch?: unknown, v?: EditorView) => !!v && runFeatureCommand(c.feature, c.id, v)]));
-    if (Object.keys(commandKeys).length) featurePlugins.push(keymap(commandKeys));
+    const featureKeys = Object.keys(commandKeys).length ? keymap(commandKeys) : null;
+    if (featureKeys) featurePlugins.push(featureKeys);
     // A feature's plugins come after the format's, before the client's generic ones.
     const plugins = layout?.kind === 'lines'
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
@@ -689,9 +690,12 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
       state,
       editable: () => !props.readOnly,
       nodeViews: nodeViewsFor(type, ctx, formatEditor, { runner, keepDrawing: props.draft ? null : (d) => api.keepDrawing(d) }),
-      attributes: layout
-        ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' }
-        : editorAttributes,
+      // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
+      // selection in it the view's, and what features offer beside it shown.
+      attributes: () => ({
+        ...(layout ? { class: 'lines-doc', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'data-testid': 'editor' } : editorAttributes()),
+        ...(props.readOnly ? { tabindex: '0' } : {}),
+      }),
       // ⌘-click (Ctrl-click elsewhere) on a link opens it; a plain click puts the cursor in it, to edit it, and shows
       // where it goes beside it, with Open (0250; the links component's since 0316).
       handleDOMEvents: {
@@ -710,6 +714,8 @@ function open(carried: Carried | null = null, place: Place | null = null, held: 
           touchedText.value = true;
           return false;
         },
+        // Keys reach a view that may not be changed only here: the features' commands (⌥⌘M, Comment) are still theirs.
+        keydown: (v, e) => !v.editable && !!featureKeys?.props.handleKeyDown?.call(featureKeys, v, e),
         pointerdown: (_v, e) => {
           if (e.pointerType !== 'mouse') touchedText.value = true;
           return false;

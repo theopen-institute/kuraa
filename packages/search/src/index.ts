@@ -9,12 +9,15 @@
 //                GET properties                                what it can be narrowed by: fields and values in use (0217)
 //                GET searches                                  the workspace's saved searches (0220)
 //                POST searches { save: { name, query } } | { remove: name }   one saved, or taken away
+//                each defined once in ./routes.ts, for the host part and its pages
 //   it writes    .kuraa-searches.yml, the workspace's saved searches (0220)
-import { defineHost, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
+import { routeError } from '@kuraa/feature-kit';
+import { defineHost, route } from '@kuraa/feature-kit/host';
 import { badQuery, searchExact } from './search.js';
 import { KEPT, KEPT_FORMAT, WorkspaceIndex } from './workspace.js';
 import { savedSearch, withoutSaved, withSaved, type SavedSearch } from './saved.js';
 import { readSaved, SEARCHES_FILE, writeSaved } from './savedFile.js';
+import { PROPERTIES, SAVE_SEARCH, SEARCH, SEARCHES } from './routes.js';
 
 export type { SearchFile, SearchLine, SearchResult } from './search.js';
 export type { Comparison, Condition } from './keys.js';
@@ -61,44 +64,29 @@ export const searchFeature = defineHost({
     const timer = setTimeout(() => void index.build().catch((e: unknown) => ctx.log(`could not index the workspace: ${(e as Error).message}`)), BUILD_AFTER_MS);
     timer.unref?.();
     return {
-      routes: [{
-        method: 'GET',
-        path: 'search',
-        handle: async (req) => {
-          const query = req.query.get('q') ?? '';
-          const bad = badQuery(query);
-          if (bad) return { status: 400, body: { message: bad } };
-          const from = Math.max(0, Number.parseInt(req.query.get('from') ?? '0', 10) || 0);
-          const result = req.query.get('case') === '1' ? await searchExact(ctx, query, (p) => index.hasShown(p)) : await index.search(query, from, { list: req.query.get('list') === '1' });
-          return { body: result as unknown as Json };
-        },
-      }, {
-        method: 'GET',
-        path: 'properties',
-        handle: async () => ({ body: (await index.properties()) as unknown as Json }),
-      }, {
-        method: 'GET',
-        path: 'searches',
-        handle: async (): Promise<FeatureResponse> => ({ body: (await saved()) as unknown as Json }),
-      }, {
+      routes: [
+        route(SEARCH, async ({ query: { q = '', from = 0, case: exact, list } }) => {
+          const bad = badQuery(q);
+          if (bad) throw routeError('bad-request', bad);
+          return exact ? await searchExact(ctx, q, (p) => index.hasShown(p)) : await index.search(q, from, { list: !!list });
+        }),
+        route(PROPERTIES, () => index.properties()),
+        route(SEARCHES, () => saved()),
         // One search saved (in place of one of its name), or taken away; the file written and committed, pages told.
-        method: 'POST',
-        path: 'searches',
-        handle: ({ body, person }): Promise<FeatureResponse> => inTurn(async () => {
-          const b = (body ?? {}) as { save?: unknown; remove?: unknown };
-          const save = b.save === undefined ? null : savedSearch(b.save);
-          const remove = typeof b.remove === 'string' ? b.remove : null;
-          if (!save && !remove) return { status: 400, body: { message: 'save: { name, query }, each something; or remove: a name' } };
+        route(SAVE_SEARCH, ({ body, person }) => inTurn(async () => {
+          const save = body.save ? savedSearch(body.save) : null;
+          const remove = body.remove ?? null;
+          if (!save && !remove) throw routeError('bad-request', 'save: { name, query }, each something; or remove: a name');
           const now = await saved();
-          if (now.problem) return { status: 409, body: { message: now.problem } };
+          if (now.problem) throw routeError('conflict', now.problem);
           const next = save ? withSaved(now.searches, save) : withoutSaved(now.searches, remove!);
           if (JSON.stringify(next) !== JSON.stringify(now.searches)) {
             await ctx.write(SEARCHES_FILE, writeSaved(next), { by: person });
             ctx.tell({ searches: true });
           }
-          return { body: { searches: next } as unknown as Json };
-        }),
-      }],
+          return { searches: next };
+        })),
+      ],
       async close() {
         clearTimeout(timer);
         for (const stop of stops) stop();

@@ -19,7 +19,7 @@ function fakeContext(initial: FeatureSettings = {}) {
       return () => listeners.delete(fn);
     },
   };
-  const ctx = { you, request: async () => ({ days: [] }), person: () => ({ name: 'Ada', email: '', color: '#000' }) } as unknown as FeatureClientContext;
+  const ctx = { you, route: async () => ({ days: [] }), person: () => ({ name: 'Ada', email: '', color: '#000' }) } as unknown as FeatureClientContext;
   return { ctx, set: (s: FeatureSettings) => you.set(s), kept: () => kept, listeners };
 }
 

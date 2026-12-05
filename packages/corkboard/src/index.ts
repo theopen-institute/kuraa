@@ -5,10 +5,11 @@
 // its words and its target; a folder's documents and words, all through it.
 // It tells its client halves when a document there is saved, or files move.
 //
-//   its routes   GET cards?folder=
-import { defineHost, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
+//   its routes   GET cards?folder= (./routes.ts)
+import { defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
 import { detailsOfText } from '@kuraa/details/contract';
 import { proseWords, targetOf } from '@kuraa/kernel';
+import { CARDS } from './routes.js';
 
 /** A document's card: its details, words and target. */
 export interface DocumentCard {
@@ -73,15 +74,7 @@ export const corkboardFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     return {
-      routes: [{
-        method: 'GET',
-        path: 'cards',
-        handle: async (req) => {
-          const folder = (req.query.get('folder') ?? '').replace(/^\/+|\/+$/g, '');
-          if (folder.split('/').some((s) => s === '..')) return { status: 400, body: { message: 'folder: a folder of the workspace' } };
-          return { body: (await cards(ctx, folder)) as unknown as Json };
-        },
-      }],
+      routes: [route(CARDS, ({ query }) => cards(ctx, (query.folder ?? '').replace(/^\/+|\/+$/g, '')))],
       close: () => stops.forEach((s) => s()),
     };
   },

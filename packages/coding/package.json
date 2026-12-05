@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.3",
+      "kuraa.feature": "4.23",
       "annotations.kinds": "1.0"
     },
     "uses": {
@@ -36,6 +36,7 @@
     "@kuraa/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.42.9"
+    "prosemirror-view": "^1.42.9",
+    "zod": "4.6.7"
   }
 }

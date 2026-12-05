@@ -4,11 +4,12 @@
 // the panel's suggestions, and tells the client halves when a document's
 // change (here, or arriving from elsewhere).
 //
-//   its routes   GET documents
+//   its routes   GET documents (./routes.ts)
 //   it writes    nothing: details are set in the open document, as any edit
 //   its settings statuses: the statuses offered (a draft's usual stages, where none)
-import { defineHost, type WorkspaceContext, type Json } from '@kuraa/feature-kit/host';
+import { defineHost, route, type WorkspaceContext } from '@kuraa/feature-kit/host';
 import { detailsOfText, hasDetails, isEmpty, type Details } from './details.js';
+import { DOCUMENTS } from './routes.js';
 
 export { detailsOfText, type Details } from './details.js';
 
@@ -97,11 +98,7 @@ export const detailsFeature = defineHost({
       ctx.on('merge', ({ paths }) => follow(() => reread(paths))),
     ];
     return {
-      routes: [{
-        method: 'GET',
-        path: 'documents',
-        handle: async () => ({ body: { documents: Object.fromEntries(await all()) } as unknown as Json }),
-      }],
+      routes: [route(DOCUMENTS, async () => ({ documents: Object.fromEntries(await all()) }))],
       close: () => stops.forEach((s) => s()),
     };
   },

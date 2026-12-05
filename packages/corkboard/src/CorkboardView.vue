@@ -18,6 +18,7 @@ import FileIcon from '@kuraa/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa/details/contract';
 import type { DocumentCard, FolderCard } from './index.js';
 import { S } from './strings.js';
+import { CARDS } from './routes.js';
 
 const props = defineProps<{ ctx: FolderViewContext; mode: 'cards' | 'rows' }>();
 const ctx = props.ctx;
@@ -42,7 +43,7 @@ let asked = 0;
 async function loadCards() {
   const n = ++asked;
   try {
-    const r = (await ctx.request('GET', `cards?folder=${encodeURIComponent(folder)}`)) as unknown as typeof cards.value;
+    const r = await ctx.route(CARDS, { query: { folder } });
     if (n === asked) cards.value = withWriting(r);
   } catch (e) {
     if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');

@@ -1,0 +1,77 @@
+// Coding's routes (0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
+// (./client/coding.ts), each typed from the same object.
+import { defineRoute } from '@kuraa/feature-kit';
+import { z } from 'zod';
+
+/** A codebook as ./codebook.ts reads it (Codebook): its codes, and whatever else its file holds, kept. */
+const Codebook = z.object({
+  scheme: z.string(),
+  label: z.string(),
+  codes: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      extra: z.record(z.string(), z.json()).optional(),
+      definition: z.string().optional(),
+      broader: z.string().optional(),
+      color: z.string().optional(),
+      modified: z.string().optional(),
+      replacedBy: z.string().optional(),
+      deleted: z.boolean().optional(),
+    }),
+  ),
+  other: z.array(z.json()).optional(),
+  context: z.record(z.string(), z.json()).optional(),
+});
+
+/** The codebook, and where it is. */
+export const CODEBOOK_NOW = defineRoute({ method: 'GET', path: 'codebook', reply: z.object({ path: z.string(), book: Codebook }) });
+
+/** A change to the codebook, as the page gives it. */
+const CodebookChange = z.object({
+  op: z.enum(['add', 'change', 'merge', 'delete'], 'Not a change to the codebook'),
+  id: z.string().optional(),
+  into: z.string().optional(),
+  label: z.string().optional(),
+  definition: z.string().nullable().optional(),
+  color: z.string().optional(),
+  broader: z.string().nullable().optional(),
+});
+export type CodebookChange = z.input<typeof CodebookChange>;
+
+/**
+ * A change to the codebook: add a code (`label`, and maybe `broader`, `definition`, `color`), change one (`id`, and what
+ * changes), merge one into another (`id`, `into`), delete one (`id`). The code it made or changed, and the codebook.
+ */
+export const CHANGE_CODEBOOK = defineRoute({
+  method: 'POST',
+  path: 'codebook',
+  body: CodebookChange,
+  reply: z.object({ id: z.string().nullable(), book: Codebook }),
+});
+
+/** How many passages each code has (merged codes' counting as what replaces them), everyone's, this device holds. */
+export const COUNTS = defineRoute({ method: 'GET', path: 'counts', reply: z.record(z.string(), z.number()) });
+
+/**
+ * Every passage coded with a code (and the codes under it, `below`), across the documents this device holds; and every
+ * document coded with it as a whole (`whole`, first in its document).
+ */
+export const RETRIEVE = defineRoute({
+  method: 'GET',
+  path: 'retrieve',
+  query: z.object({ code: z.string(), below: z.enum(['0', '1']).optional() }),
+  reply: z.array(
+    z.object({
+      path: z.string(),
+      person: z.string(),
+      id: z.string(),
+      code: z.string(),
+      by: z.string(),
+      created: z.string(),
+      quote: z.string().nullable(),
+      at: z.object({ from: z.number(), to: z.number() }).nullable(),
+      whole: z.boolean(),
+    }),
+  ),
+});

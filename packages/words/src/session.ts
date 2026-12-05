@@ -7,6 +7,7 @@
 import { ref, shallowRef } from 'vue';
 import { browserStorage, type FeatureClientContext } from '@kuraa/feature-kit/client';
 import type { WordsDay } from './wordlog.js';
+import { DAYS_WRITTEN } from './routes.js';
 
 /** Where this browser kept the target before it followed you (0205): taken into your settings once. */
 const TARGET_KEY = 'kuraa:words:day-target';
@@ -68,7 +69,7 @@ export async function load(ctx: FeatureClientContext): Promise<void> {
   const since = new Date();
   since.setDate(since.getDate() - (DAYS - 1));
   try {
-    const r = ((await ctx.request('GET', `days?since=${day(since)}`)) as unknown as { days: WordsDay[] }).days;
+    const r = (await ctx.route(DAYS_WRITTEN, { query: { since: day(since) } })).days;
     if (n === asked) days.value = r;
   } catch {
     // The host away, or older: what was known stays.

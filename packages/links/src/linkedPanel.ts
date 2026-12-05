@@ -2,6 +2,7 @@
 // host again as another document is opened, and when the workspace's texts change (a commit, a merge).
 import { openIn, type FeaturePanel, type FeaturePanelContext } from '@kuraa/feature-kit/client';
 import { S } from './strings.js';
+import { LINKING_DOCUMENTS } from './routes.js';
 
 /** Told when what links to what may have changed: each panel open asks again. */
 const changed = new Set<() => void>();
@@ -36,7 +37,7 @@ export const linkedFromPanel: FeaturePanel = {
       if (!box.childElementCount) say(S.looking);
       let documents: { path: string; title: string | null }[];
       try {
-        documents = ((await ctx.request('GET', `linked-from?path=${encodeURIComponent(path)}`)) as { documents: { path: string; title: string | null }[] }).documents;
+        documents = (await ctx.route(LINKING_DOCUMENTS, { query: { path } })).documents;
       } catch (e) {
         if (n === asked) say(ctx.explain(e).text);
         return;

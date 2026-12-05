@@ -19,7 +19,7 @@ const peopleNames = new WeakMap<object, Names>();
 
 /** The names of the workspace's people for a feature context, loaded once and asked again where one is missing. */
 export function namesOf(ctx: FeatureClientContext): Names {
-  let n = peopleNames.get(ctx.request);
+  let n = peopleNames.get(ctx.route);
   if (n) return n;
   let last = -Infinity;
   let asking = false;
@@ -48,7 +48,7 @@ export function namesOf(ctx: FeatureClientContext): Names {
     },
   };
   n = names;
-  peopleNames.set(ctx.request, n);
+  peopleNames.set(ctx.route, n);
   names.ask();
   return n;
 }

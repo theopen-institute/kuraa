@@ -16,7 +16,7 @@
     },
     "requires": {
       "kuraa.host": "5.0",
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.23"
     },
     "uses": {
       "inspector.sections": "1.0"
@@ -32,6 +32,7 @@
     "@kuraa/inspector": "workspace:*",
     "@kuraa/kernel": "workspace:*",
     "prosemirror-model": "^1.25.13",
-    "vue": "^3.5.45"
+    "vue": "^3.5.45",
+    "zod": "4.6.7"
   }
 }

@@ -8,11 +8,12 @@
 // elsewhere put it there), Escape closing it, one at a time (another opened closes the one before, but for a menu
 // opened from inside a popover or a dialog), and a popover's narrow form, a sheet at the window's foot, on a phone's
 // width (0294).
-import type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
+import type { DialogOptions, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa/feature-kit/client';
 import type { ImageToAdd } from '@kuraa/editor-kit';
 import type { ContextItem } from './ContextMenu.vue';
 import { focusables, focusBack, focusPlace, openModal } from './focus.js';
 import { COMPACT_QUERY } from './navColumn.js';
+import type { ShellWindow } from './features.js';
 
 /** What the window's primitives are drawn with: the app's own menu and questions. */
 export interface FeatureWindowOptions {
@@ -64,8 +65,11 @@ interface Shown {
   close(how: WindowClosing): void;
 }
 
-/** The window's primitives, for every page half (they are the same for all: one transient at a time among them). */
-export function featureWindow(o: FeatureWindowOptions): FeatureWindow {
+/**
+ * The window's primitives, for every page half (they are the same for all: one transient at a time among them, and
+ * among them and the surfaces of the dialog layer, 0417 §2, which close them as they open).
+ */
+export function featureWindow(o: FeatureWindowOptions): ShellWindow {
   const narrow = o.narrow ?? (() => typeof matchMedia === 'function' && matchMedia(COMPACT_QUERY).matches);
   /** The popovers and dialogs open, the last on top: one, but for one opened from inside another. */
   const open: Shown[] = [];
@@ -274,6 +278,10 @@ export function featureWindow(o: FeatureWindowOptions): FeatureWindow {
     choose,
     popover,
     dialog,
+    closeTransients: () => {
+      o.closeMenu();
+      makeRoom(null);
+    },
     ask: (message, value, ok) => o.ask(message, value, ok),
     confirm: (message, ok, danger) => o.confirm(message, ok, danger),
     chooseImages: (images) => o.chooseImages(images),

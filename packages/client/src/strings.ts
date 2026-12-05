@@ -1210,6 +1210,8 @@ export const S = {
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
     /** What a feature needs of the device that this one does not offer (0369): it is not used here, on whatever tier. */
     lacks: (labels: string[]) => `Needs ${list(labels)}, which this device does not offer: not used here.`,
+    /** What the shell refused of a feature (0417 §2): keys others have, a surface it cannot place. */
+    refused: (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.:]$/.test(text) ? '' : '.'}`,
     addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
     passedOver: (point: string, version: number, owner: string | null, offered: number[]) =>
@@ -1299,6 +1301,8 @@ export const S = {
     selection: 'What to do with the selection',
     closePanel: (label: string) => `Close ${label}`,
     failed: (label: string, why: string) => `${label}: ${why}`,
+    /** Keys refused (0417 §2: the one keyboard map), as Settings › Components says them. */
+    keysRefused: (keys: string, label: string, by: string) => `${keys} does not do ${label}: ${by} has those keys.`,
   },
 
   code: {

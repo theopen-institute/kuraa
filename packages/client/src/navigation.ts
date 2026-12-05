@@ -4,7 +4,7 @@
 // connection, the core's menus and the views; a view shows the files; what is
 // done to files is the core's (FileActions.vue). With no layout that gives
 // navigation, the core's own menu at the upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile, OpenIn, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
+import type { ConnectionInfo, FeatureClientContext, FeatureMenuItem, FeaturePageContext, FileMark, FolderViewContext, LayoutContext, NavigationContext, NavigationFile, NavigationRegion, OpenIn, WorkspaceMenuItem } from '@kuraa/feature-kit/client';
 import type { Json } from '@kuraa/feature-kit';
 import type { FileIcon } from '@kuraa/kernel';
 import { ApiError, type HostApi } from './api.js';
@@ -81,19 +81,27 @@ export class Listeners<A extends unknown[] = []> {
   }
 }
 
-/** What navigation is told: layouts of the workspace and what they place changing; views of the files changing, and places to show. */
+/**
+ * What navigation is told: layouts of the workspace and what they place changing; views of the files changing, and
+ * places to show; navigation shown again after being put away (a surface's `onShown`, 0417 §2).
+ */
 export interface NavigationEvents {
   layout: Listeners;
   files: Listeners;
   reveal: Listeners<[path: string, from?: string]>;
+  shown: Listeners;
 }
 
-export const navigationEvents = (): NavigationEvents => ({ layout: new Listeners(), files: new Listeners(), reveal: new Listeners() });
+export const navigationEvents = (): NavigationEvents => ({ layout: new Listeners(), files: new Listeners(), reveal: new Listeners(), shown: new Listeners() });
 
-/** What a layout is given. */
+/** What a layout is given: its feature's context, and the core's navigation. */
 export function layoutContext(base: FeatureClientContext, app: NavigationApp, events: NavigationEvents): LayoutContext {
+  return { ...base, ...navigationRegion(app, events) };
+}
+
+/** The core's navigation, as a surface in the navigation region's frame has it (0417 §2), and a layout beside its context. */
+export function navigationRegion(app: NavigationApp, events: NavigationEvents): NavigationRegion {
   return {
-    ...base,
     workspace: () => app.workspace(),
     connection: () => app.connection(),
     onChange: (fn) => events.layout.add(fn),

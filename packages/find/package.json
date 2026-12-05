@@ -14,7 +14,8 @@
       "features": ["find"]
     },
     "requires": {
-      "kuraa.feature": "4.3"
+      "kuraa.feature": "4.24",
+      "shell.surfaces": "1.0"
     }
   },
   "exports": {

@@ -529,6 +529,8 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                         </template>
                         <!-- What this device lacks that it needs (0369): not used here, whichever tier is shown, as it is this device's. -->
                         <span v-if="featureRelations.get(x.id)?.lacks.length" class="component-about component-unavailable" :data-testid="`feature-lacks-${x.id}`">{{ S.components.lacks(featureRelations.get(x.id)!.lacks) }}</span>
+                        <!-- What the shell refused of it on this page (0417 §2): keys something else has, a surface it cannot place. -->
+                        <span v-for="r in featureRelations.get(x.id)?.refused ?? []" :key="r" class="component-about component-unavailable" :data-testid="`feature-refused-${x.id}`">{{ S.components.refused(r) }}</span>
                         <!-- Yours to show only once the workspace has it on: said, with the way to where that is decided. -->
                         <span v-if="tier === 'you' && workspaceName && x.status && !x.status.workspace" class="component-about component-unavailable" :data-testid="`feature-off-for-workspace-${x.id}`">
                           {{ S.components.offForWorkspace }}

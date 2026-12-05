@@ -1,9 +1,8 @@
 // The sidebar's words.
 
 export const S = {
-  /** What the sidebar is, to a screen reader, with a workspace open, and with none. */
-  label: 'Files',
-  workspaces: 'Workspaces',
+  /** What the sidebar is, to a screen reader: its frame's label, as the shell draws it (0417 §2). */
+  surface: 'Sidebar',
   /** ＋ in the header: a new document at once. */
   newDocument: 'New document',
   /** ＋'s tooltip (0378): where the new document goes, a folder's name ('' the top level), and its keys. */

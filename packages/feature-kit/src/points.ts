@@ -14,10 +14,13 @@ export type PointVersion = `${number}.${number}`;
 /** feature-kit's points, by id. */
 export const POINTS = Object.freeze({
   // The feature contract's page half (feature 5.0's step 4 replaces it by the page's points).
-  'kuraa.feature': '4.23',
+  'kuraa.feature': '4.24',
   // A feature's host part (0417 §4): its data and its parts, for a workspace and for its person (defineHost). Its
   // members are marked `@since host 5.1` from its first minor on.
   'kuraa.host': '5.0',
+  // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
+  // marked `@since shell.surfaces 1.n`.
+  'shell.surfaces': '1.0',
   // A theme's file: the page's colours and fonts (0302).
   'kuraa.theme': '1.7',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.

@@ -1,10 +1,10 @@
-// Quick open's client half (0157): a dialog over the page (a panel placed as one), opened by its keys (⌘P), listing
-// the workspace's files as a few typed letters match them; Enter or a click opens one. After `>` (or opened by ⇧⌘P),
-// the commands there are, by name (0192).
+// Quick open's client half (0157): a surface in the shell's dialog layer (0417 §2), opened by its keys (⌘P), listing
+// the workspace's files as a few typed letters match them; Enter or a click opens one. After `>` (or opened by ⇧⌘P,
+// its command, which opens it with `{ commands: true }`), the commands there are, by name (0192). On a phone's width,
+// the whole window.
 import { createApp } from 'vue';
-import { defineClientFeature } from '@kuraa/feature-kit/client';
+import { contribute, defineClientFeature, SHELL_SURFACES } from '@kuraa/feature-kit/client';
 import QuickOpen from './QuickOpen.vue';
-import { asked } from './ask.js';
 import { KEYS, S } from './strings.js';
 
 export const quickOpenClient = defineClientFeature({
@@ -16,23 +16,21 @@ export const quickOpenClient = defineClientFeature({
     keys: KEYS.commands,
     help: S.commandsHelp,
     run(ctx) {
-      asked.commands = true;
-      ctx.openPanel('open');
+      ctx.window.open('quickopen', { commands: true });
     },
   }],
-  panels: [{
-    id: 'open',
+  contributes: [contribute(SHELL_SURFACES, {
+    id: 'quickopen',
     label: S.title,
-    about: 'workspace',
-    place: 'dialog',
-    keys: KEYS.open,
-    help: S.help,
-    mount(element, ctx) {
-      const app = createApp(QuickOpen, { ctx });
+    place: { layer: 'dialog' },
+    opens: { command: 'open', keys: KEYS.open, help: S.help },
+    narrow: 'full',
+    mount(element, surface, ctx) {
+      const app = createApp(QuickOpen, { ctx, surface });
       app.mount(element);
       return () => app.unmount();
     },
-  }],
+  })],
 });
 
 // Its manifest's client module (0333): the feature's client half.

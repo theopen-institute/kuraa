@@ -95,7 +95,10 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * (0415, step 3), `WorkspacePart.sendBack` (`SendBack`). 4.22: the window's primitives (0417 §3, feature 5.0's step 3),
  * `FeatureClientContext.window` (`FeatureWindow`: `menu`, `choose`, `popover`, `dialog`, `ask`, `confirm`,
  * `chooseImages`), `ui` and `LayoutContext.menu` deprecated for it. 4.23: typed routes (0417 §8, step 2),
- * `FeatureClientContext.route` (`defineRoute`, `RouteError`), `request` and `fetch` deprecated for it.
+ * `FeatureClientContext.route` (`defineRoute`, `RouteError`), `request` and `fetch` deprecated for it. 4.24:
+ * surfaces opened and closed by their id (0417 §2, step 3b), `FeatureWindow.open` and `close`, the shell's point
+ * `shell.surfaces` beside it (its own version); `openPanel`, `closePanel`, `ClientFeature.layout` and
+ * `FeatureEditor.over` deprecated for them.
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 

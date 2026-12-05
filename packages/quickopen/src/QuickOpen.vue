@@ -2,15 +2,14 @@
 // Go to a file (⌘P, 0157): a field, and the files its letters match (match.ts), the best first, each by its title or
 // name, with where it is; the letters matched marked. ↑ and ↓ choose one, Enter or a click opens it. After `>` (or
 // opened by ⇧⌘P), the commands there are now, by name, with their keys (0192): Enter or a click does one. The dialog
-// is the core's (a panel placed as one): Escape or a click outside closes it.
+// is the shell's frame (a surface in the dialog layer, 0417 §2): Escape or a click outside closes it.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { openIn, type FeaturePanelContext, type NavigationFile, type OpenIn, type PaletteCommand } from '@kuraa/feature-kit/client';
+import { openIn, type FeatureClientContext, type Json, type NavigationFile, type OpenIn, type PaletteCommand, type SurfaceFrame } from '@kuraa/feature-kit/client';
 import DocIcon from '@kuraa/feature-ui/DocIcon.vue';
-import { asked } from './ask.js';
 import { find, findCommands, parts } from './match.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: FeaturePanelContext }>();
+const props = defineProps<{ ctx: FeatureClientContext; surface: SurfaceFrame }>();
 
 const query = ref('');
 const files = shallowRef<NavigationFile[]>(props.ctx.files());
@@ -19,29 +18,28 @@ const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
 const stopFiles = props.ctx.onFilesChange?.(() => (files.value = props.ctx.files()));
-/** Asked for its commands (⇧⌘P): `>` typed, ready for a name. */
 /**
  * The cursor at the end of what is typed: a frame later, after the core's dialog has focused the field as it opens
  * (choosing all of what is in it).
  */
 const toEnd = () => requestAnimationFrame(() => field.value?.setSelectionRange(query.value.length, query.value.length));
-function takeAsked() {
-  if (!asked.commands) return false;
-  asked.commands = false;
+/** Opened for its commands (⇧⌘P: `{ commands: true }`): `>` typed, ready for a name. */
+function takeAsked(arg: Json | undefined) {
+  if (!arg || typeof arg !== 'object' || Array.isArray(arg) || arg.commands !== true) return false;
   query.value = '> ';
   commands.value = props.ctx.commandList();
   return true;
 }
-// Asked for (as it opens, or again): the field ready; what is in it chosen to type over, but for the commands (`>`
-// kept, the cursor after it, so what is typed is a command's name).
-const stopAsk = props.ctx.onAsk(() => {
-  takeAsked();
+// Opened again while open: the field ready; what is in it chosen to type over, but for the commands (`>` kept, the
+// cursor after it, so what is typed is a command's name).
+const stopAsk = props.surface.onShown((arg) => {
+  takeAsked(arg);
   field.value?.focus();
   if (query.value.startsWith('>')) toEnd();
   else field.value?.select();
 });
 onMounted(() => {
-  takeAsked();
+  takeAsked(props.surface.arg());
   field.value?.focus();
   if (query.value.startsWith('>')) toEnd();
 });
@@ -64,13 +62,13 @@ const iconOf = (path: string) => props.ctx.typeOf(path)?.icon?.(path);
 
 /** A file opened (0192): in place of what is shown; with ⌘ (a click or Enter) in a tab of its own, with ⌥ beside. */
 function open(path: string, how: OpenIn = 'here') {
-  props.ctx.closePanel('open');
+  props.surface.close();
   props.ctx.openFile(path, undefined, { in: how });
 }
 
 /** A command done: the dialog closed first, so what it opens or asks for is not under it. */
 function run(c: PaletteCommand) {
-  props.ctx.closePanel('open');
+  props.surface.close();
   c.run();
 }
 
@@ -155,6 +153,8 @@ function onKey(e: KeyboardEvent) {
 <style>
 /* Always as tall: the core centres its dialogs, so a box that grew and shrank with the list would move the field as letters are typed. */
 .quick-open { width: min(600px, 92vw); display: grid; grid-template-rows: auto minmax(0, 1fr); height: min(440px, 70vh); }
+/* On a phone, the shell draws it the whole window (its narrow form, 0417 §2): all of it the list's. */
+.surface-narrow-full .quick-open { width: auto; height: 100%; }
 .quick-open input { margin: 12px; font-size: var(--fs-15); padding: var(--sp-8) var(--sp-10); }
 .quick-open-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-8); overflow: auto; }
 .quick-open-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }

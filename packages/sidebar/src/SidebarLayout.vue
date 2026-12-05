@@ -248,7 +248,7 @@ onBeforeUnmount(() => stopDrop());
 </script>
 
 <template>
-  <nav class="pane pane-left" :aria-label="workspace.open ? S.label : S.workspaces" data-testid="sidebar">
+  <div class="pane pane-left" data-testid="sidebar">
     <div ref="header" :class="['pane-header', 'sidebar-header', { 'drop-target': over }]">
       <!-- The workspace's name, the sidebar's heading (0156): the connection's light before it, ＋ at the end of its row.
            Its menu: the workspaces (the views are in the bar's, 0232). -->
@@ -372,7 +372,7 @@ onBeforeUnmount(() => stopDrop());
         @click="ctx.settings()"
       ><FileIcon :icon="SETTINGS_ICON" /></button>
     </div>
-  </nav>
+  </div>
 </template>
 
 <style>

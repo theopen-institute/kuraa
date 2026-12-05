@@ -13,6 +13,16 @@ import type { EditorUi } from '@kuraa/editor-kit';
 import type { DocumentType } from '@kuraa/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa/feature-kit';
+import type { EditorView } from 'prosemirror-view';
+
+/**
+ * The window's primitives as the shell makes them (featureWindow.ts), for every page half: a feature's context adds
+ * opening and closing surfaces, which are the features' runtime's (featureHost.ts).
+ */
+export type ShellWindow = Omit<FeatureWindow, 'open' | 'close'> & {
+  /** Every popover and dialog it has open closed (`replaced`): a surface opened in the dialog layer. */
+  closeTransients?(): void;
+};
 
 const HIDDEN_KEY = 'kuraa:features-hidden';
 
@@ -70,7 +80,10 @@ export interface FeatureApp {
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   ui: EditorUi;
   /** The window's primitives (0417), the shell's: the same for every feature. */
-  window: FeatureWindow;
+  window: ShellWindow;
+  /** A surface opened, or closed, by its id (0417 §2: `ctx.window.open`, `close`), any feature's. */
+  openSurface(id: string, arg?: Json, o?: { editor?: EditorView }): void;
+  closeSurface(id: string): void;
   openPanel(feature: string, panel: string): void;
   closePanel(feature: string, panel: string): void;
   setPageAlone(on: boolean): void;
@@ -271,6 +284,8 @@ export interface FeatureRelations {
   otherVersion: string | null;
   /** What its client half needs of the device that this one does not offer (0369), as people read it: it is not used here. */
   lacks: string[];
+  /** What the shell refused of it (0417 §2): keys something else has, a surface it cannot place; each in words. */
+  refused: string[];
 }
 
 /** `files.rows@1` as a point. */
@@ -314,14 +329,15 @@ export function featureRelations(status: FeatureStatus[], clients: Record<string
         if (h.id !== s.id && (h.contributes ?? []).some((c) => (own?.provides ?? []).some((p) => same(p, c.point)))) builtOnBy.add(h.id);
       }
     }
+    // A contribution to the core's own points or the shell's (0417 §5, §2) is the core's to take, not a component's.
     const passed = [...passedOver(hostHalves), ...passedOver(clientHalves)]
-      .filter((x) => x.from === s.id)
+      .filter((x) => x.from === s.id && !/^(kuraa|shell|platform)\./.test(x.point))
       .map((x) => ({ point: x.point, version: x.version, offered: x.offered, owner: loaded.has(owner(x.point)) ? label(owner(x.point)) : null }));
     const client = clients[s.id];
     // Each as people read it; one the device has at an older version, with the version needed (0403).
     const needed = platformNeeds(s.points);
     const lacks = client ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? featureNotServed(s.points) : null, lacks });
+    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: client ? featureNotServed(s.points) : null, lacks, refused: [] });
   }
   return out;
 }
@@ -367,7 +383,8 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     },
     notify: (text, kind, options) => app.notify(text, kind, options),
     ui: app.ui,
-    window: app.window,
+    // The window's primitives, and surfaces opened and closed by their id (0417 §2).
+    window: { ...withoutShell(app.window), open: (id, arg, o) => app.openSurface(id, arg, o), close: (id) => app.closeSurface(id) },
     openPanel: (id) => app.openPanel(feature.id, id),
     closePanel: (id) => app.closePanel(feature.id, id),
     setPageAlone: (on) => app.setPageAlone(on),
@@ -420,6 +437,12 @@ export function clientContext(feature: ClientFeature, status: () => FeatureStatu
     systemSpeech: () => (app.platform?.() ?? NO_PLATFORM).get('speech'),
     platform: (<K extends PlatformServiceName>(name: K) => platform(name)) as FeatureClientContext['platform'],
   };
+}
+
+/** The window's primitives a feature is given: not what is the shell's alone (closing every transient). */
+function withoutShell(w: ShellWindow): Omit<FeatureWindow, 'open' | 'close'> {
+  const { closeTransients: _shell, ...rest } = w ?? {};
+  return rest;
 }
 
 /**

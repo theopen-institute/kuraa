@@ -296,6 +296,12 @@ const fh = useFeatureHost({
   // A file shown as it is (0198: a PDF), where panels that say so are shown too (0214).
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
   panelAsked: () => (docMenu.value = null),
+  // A surface opened over an editor with none named or focused goes over the open document's (0417 §2); one in the
+  // navigation region opened, closed, is navigation shown, put away.
+  documentView: () => editor.value?.view ?? null,
+  showNavigation: () => setNavHidden(false),
+  hideNavigation: () => setNavHidden(true),
+  navigationShown: () => !navHidden.value,
   // The app's keys, and those the editor modules list, are never a feature's (0091).
   takenKeys: () => takenKeys(allEditors.value),
   formats: componentFormats,
@@ -463,10 +469,16 @@ const navApp: NavigationApp = {
   shownFiles: () => shownFolderView.value?.paths ?? null,
 };
 // Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
-const { viewItems, navNarrow, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
-// A phone's width (0294): the drawer goes once what the active pane shows is something else (a file opened from it,
-// a folder's view, a new document); a folder opened or closed in its tree is not that.
-const navDrawer = computed(() => compact.value && !!layoutMount.value);
+const { viewItems, navNarrow, navForm, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
+// A phone's width (0294): navigation's narrow form (0417 §2), a drawer (or one the window's whole width), or none at all,
+// the core's menu at the upper left standing in. The drawer goes once what the active pane shows is something else (a
+// file opened from it, a folder's view, a new document); a folder opened or closed in its tree is not that.
+const navAway = computed(() => compact.value && !!layoutMount.value && navForm.value === 'hidden');
+const navDrawer = computed(() => compact.value && !!layoutMount.value && !navAway.value);
+// Shown again after being put away: a surface in the navigation region told (its frame's `onShown`).
+watch(navHidden, (hidden, was) => {
+  if (!hidden && was) navEvents.shown.tell();
+});
 watch(() => {
   const t = tabOf(layout.value.active);
   return `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}`;
@@ -1263,17 +1275,17 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer }]"
+      :class="['panes', { 'side-open': !!sidePanel, 'inspector-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount && (navNarrow === null || navDrawer), 'nav-narrow': navHidden && !!layoutMount && navNarrow !== null && !navDrawer, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
-      <FeatureMount v-if="layoutMount" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
+      <FeatureMount v-if="layoutMount && !navAway" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
       <div v-else class="layout-none" data-testid="layout-none" />
       <!-- A phone's width (0294): behind the drawer, the page dimmed; pressed, the drawer goes. -->
       <div v-if="navDrawer && !navHidden" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
       <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
       <NavDivider
-        v-if="layoutMount && !navHidden && !navDrawer"
+        v-if="layoutMount && !navHidden && !navDrawer && !navAway"
         :width="navDrawn"
         :min="NAV_MIN"
         :max="navMax"
@@ -1283,7 +1295,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && navHidden && (navNarrow === null || navDrawer)"
+        v-if="layoutMount && !navAway && navHidden && (navNarrow === null || navDrawer)"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1293,7 +1305,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         @click="setNavHidden(false)"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <FallbackMenu
-        v-if="fallback && (ready || hub)"
+        v-if="(fallback || navAway) && (ready || hub)"
         :workspaces="hubItems"
         :open="ready"
         @new-file="fileActions?.create()"
@@ -1344,7 +1356,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :document="openDocument"
         :asks="sidePanel.asks"
         :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
-        @close="fh.closePanel(sidePanel.active.feature.id, sidePanel.panel.id)"
+        :narrow="fh.panelNarrow(sidePanel.panel)"
+        @close="(how) => fh.closePanel(sidePanel!.active.feature.id, sidePanel!.panel.id, how)"
       />
       <!-- The inspector (0210): a column of its own at the right edge, beside any side panel, open until closed. -->
       <FeaturePanel
@@ -1361,7 +1374,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :document="openDocument"
         :asks="inspectorPanel.asks"
         :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
-        @close="fh.closePanel(inspectorPanel.active.feature.id, inspectorPanel.panel.id)"
+        :narrow="fh.panelNarrow(inspectorPanel.panel)"
+        @close="(how) => fh.closePanel(inspectorPanel!.active.feature.id, inspectorPanel!.panel.id, how)"
       />
     </div>
 
@@ -1489,7 +1503,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :document="openDocument"
       :asks="d.asks"
       :header-spec="type && !viewing ? editorFor(type.id)?.header ?? null : null"
-      @close="fh.closePanel(d.active.feature.id, d.panel.id)"
+      :narrow="fh.panelNarrow(d.panel)"
+      @close="(how) => fh.closePanel(d.active.feature.id, d.panel.id, how)"
     />
 
     <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />

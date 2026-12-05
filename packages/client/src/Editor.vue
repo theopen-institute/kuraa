@@ -41,6 +41,7 @@ import OverTitle from './OverTitle.vue';
 import { marginLayout, type ActiveFeature } from './features.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { readOnlyGuard } from './readOnly.js';
+import { editorLayer } from './editorLayer.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 const props = defineProps<{
@@ -1006,10 +1007,14 @@ const scroller = useTemplateRef<HTMLDivElement>('scroller');
 const overs = useTemplateRef<HTMLDivElement>('overs');
 /** How to stop what each feature draws over this editor (FeatureEditor.over: 0313), while it is drawn. */
 let overStops: (() => void)[] = [];
-/** Each feature's part over the editor, in an element of its own: over the rich view only. */
+/**
+ * Each feature's part over the editor, in an element of its own, and the layer for the surfaces that go over an editor
+ * (0417 §2: find's bar, opened by its id over this one): over the rich view only.
+ */
 function drawOvers(v: EditorView) {
   stopOvers();
-  overStops = featureEditors.filter((f) => f.editor.over).map((f) => {
+  if (overs.value) overStops.push(editorLayer(v, overs.value).stop);
+  overStops.push(...featureEditors.filter((f) => f.editor.over).map((f) => {
     const el = document.createElement('div');
     el.dataset.feature = f.id;
     overs.value?.append(el);
@@ -1027,7 +1032,7 @@ function drawOvers(v: EditorView) {
       }
       el.remove();
     };
-  });
+  }));
 }
 function stopOvers() {
   for (const s of overStops.splice(0)) s();

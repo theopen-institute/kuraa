@@ -4,6 +4,8 @@
 // choice are the System's pop-up menus where the device offers them (0369), the page's own menu otherwise. What is
 // inside a popover or a dialog is the feature's, drawn into the element it is given, as any `mount` is.
 import type { ImageToAdd } from '@kuraa/editor-kit';
+import type { EditorView } from 'prosemirror-view';
+import type { Json } from './index.js';
 
 /**
  * Where something the window opens is put: under an element (a button's menu), at a point of the page (a right-click's,
@@ -145,4 +147,14 @@ export interface FeatureWindow {
    * smaller size to choose, and its description. The images to add as chosen, or null if cancelled.
    */
   chooseImages(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
+  /**
+   * A surface opened (0417 §2: a contribution to `shell.surfaces`, any feature's), by its id, with what to open it
+   * with (its frame's `arg()`): in its place, closing the one before in its layer; told again (`onShown`) where it is
+   * open already. One over an editor is opened over `o.editor`, else over the editor with focus, else the open
+   * document's. Nothing where no surface in use has that id, or its narrow form is `hidden` and the window narrow.
+   * @since 4.24
+   */
+  open(surfaceId: string, arg?: Json, o?: { editor?: EditorView }): void;
+  /** A surface closed, by its id, where it is open (over every editor, in the over-editor layer). @since 4.24 */
+  close(surfaceId: string): void;
 }

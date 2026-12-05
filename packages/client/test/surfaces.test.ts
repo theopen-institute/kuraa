@@ -1,0 +1,135 @@
+// The shell's surfaces (0417 §2, step 3b): what the features in use contribute to `shell.surfaces`, each checked as its
+// feature comes into use; the one in navigation used as a layout was; one in the dialog layer opened by its keys or by
+// its id, told again while open, one at a time; keys others have refused, and said for Settings.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, ref, shallowRef } from 'vue';
+import { contribute, defineClientFeature, SHELL_SURFACES, type FeaturePoints, type FeatureStatus, type Json, type Surface, type SurfaceFrame } from '@kuraa/feature-kit/client';
+import { useFeatureHost } from '../src/featureHost.js';
+import { readSurfaces, surfaceCommand } from '../src/surfaces.js';
+import { commandsOf } from '../src/commands.js';
+import type { ActiveFeature } from '../src/features.js';
+import type { HostApi } from '../src/api.js';
+
+const points = (p: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: { 'shell.surfaces': '1.0' }, uses: {}, provides: {}, may: [], ...p });
+const status = (id: string, p: FeaturePoints | null = points()): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null, ...(p ? { points: p } : {}) });
+const surface = (s: Partial<Surface> & Pick<Surface, 'id'>): Surface => ({ label: s.id, place: { layer: 'dialog' }, mount: () => undefined, ...s });
+const active = (id: string, surfaces: Surface[], p?: FeaturePoints | null, commands: { id: string; label: string }[] = []): ActiveFeature =>
+  ({ feature: defineClientFeature({ id, commands, contributes: surfaces.map((s) => contribute(SHELL_SURFACES, s)) }), status: status(id, p), ctx: {} as never });
+
+describe('surfaces read from the features in use', () => {
+  it('are each under its feature’s id, one by an id, in a place there is, with a command not already the feature’s', () => {
+    const { surfaces, refused } = readSurfaces([
+      active('quickopen', [surface({ id: 'quickopen', opens: { keys: 'Mod-p' } })]),
+      active('find', [surface({ id: 'find', place: { layer: 'over-editor' } }), surface({ id: 'find' }), surface({ id: 'quickopen' }), surface({ id: 'find.bar', place: { region: 'middle' } as never })]),
+      active('acme', [surface({ id: 'other' }), surface({ id: 'acme.go', opens: {} })], points(), [{ id: 'go', label: 'Go' }]),
+      // Its manifest does not name the shell's point: none of its surfaces is used.
+      active('quiet', [surface({ id: 'quiet' })], points({ requires: {} })),
+    ]);
+    expect(surfaces.map((s) => s.surface.id)).toEqual(['quickopen', 'find']);
+    expect(refused.map((r) => [r.feature, r.text])).toEqual([
+      ['find', expect.stringContaining('"find" is given twice')],
+      ['find', expect.stringContaining('"quickopen" is not named by its own id')],
+      ['find', expect.stringContaining('placed where the shell has no place')],
+      ['acme', expect.stringContaining('"other" is not named by its own id')],
+      ['acme', expect.stringContaining('the command "go", which is one of its own commands already')],
+      ['quiet', expect.stringContaining('does not name shell.surfaces')],
+    ]);
+  });
+
+  it('are read before the host has said a feature’s manifest, for navigation as the page starts', () => {
+    const nav = active('sidebar', [surface({ id: 'sidebar', place: { region: 'navigation' } })], null);
+    expect(readSurfaces([nav]).surfaces).toEqual([]);
+    expect(readSurfaces([nav], true).surfaces.map((s) => s.surface.id)).toEqual(['sidebar']);
+  });
+
+  it('make a command for those opened by keys, by `opens.command`, else by the id after the feature’s', () => {
+    expect(surfaceCommand(surface({ id: 'quickopen', opens: {} }))).toBe('quickopen');
+    expect(surfaceCommand(surface({ id: 'find.bar', opens: {} }))).toBe('bar');
+    expect(surfaceCommand(surface({ id: 'quickopen', opens: { command: 'open' } }))).toBe('open');
+    const s = surface({ id: 'quickopen', label: 'Go to file', opens: { command: 'open', keys: 'Mod-p', help: 'Go to a file' } });
+    expect(commandsOf(defineClientFeature({ id: 'quickopen' }), 'Finding', undefined, undefined, [s, surface({ id: 'quickopen.quiet' })]))
+      .toEqual([{ feature: 'quickopen', id: 'open', label: 'Go to file', keys: 'Mod-p', about: 'workspace', group: 'Finding', help: 'Go to a file', surface: 'quickopen' }]);
+  });
+});
+
+describe('surfaces in the shell', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const host = (clients: Record<string, ReturnType<typeof defineClientFeature>>, list: FeatureStatus[], more: { takenKeys?: () => { keys: string; by: string }[] } = {}) => {
+    const api = shallowRef<HostApi>({ features: async () => list } as unknown as HostApi);
+    const closed: string[] = [];
+    const h = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      ui: {} as never, window: { closeTransients: () => void closed.push('transients') } as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined,
+      documentShown: () => false, typeOf: () => undefined, ...more,
+    });
+    return { h, closed };
+  };
+
+  it('give navigation from one in the navigation region, as a layout did; the core’s menu where it could not draw itself', async () => {
+    const sidebar = defineClientFeature({ id: 'sidebar', contributes: [contribute(SHELL_SURFACES, surface({ id: 'sidebar', place: { region: 'navigation' } }))] });
+    const { h } = host({ sidebar }, [status('sidebar')]);
+    // Before the host has said: assumed, so the page does not start without navigation.
+    expect(h.navigation.value?.key).toBe('surface:sidebar');
+    await h.load();
+    await nextTick();
+    expect(h.navigation.value?.surface?.id).toBe('sidebar');
+    expect(h.fallback.value).toBe(false);
+    h.layoutCouldNotDraw('surface:sidebar');
+    expect(h.fallback.value).toBe(true);
+    h.dispose();
+  });
+
+  it('open one in the dialog layer by its keys or its id, with what it is opened with, told again while open, one at a time', async () => {
+    const shown: (Json | undefined)[] = [];
+    const quick = surface({ id: 'quick', opens: { command: 'open', keys: 'Mod-Alt-y' } });
+    const other = surface({ id: 'other' });
+    const clients = {
+      quick: defineClientFeature({ id: 'quick', contributes: [contribute(SHELL_SURFACES, quick)] }),
+      other: defineClientFeature({ id: 'other', contributes: [contribute(SHELL_SURFACES, other)] }),
+    };
+    const { h, closed } = host(clients, [status('quick'), status('other')]);
+    await h.load();
+    await nextTick();
+    expect(h.commands.value.map((c) => [c.feature, c.id, c.keys, c.surface])).toEqual([['quick', 'open', 'Mod-Alt-y', 'quick']]);
+
+    const ctx = h.features.value[1]!.ctx;
+    ctx.window.open('quick', { commands: true });
+    expect(h.dialogPanels.value.map((d) => d.panel.label)).toEqual(['quick']);
+    expect(h.surfaceOpen('quick')).toBe(true);
+    expect(closed).toEqual(['transients']);
+    // Drawn as a panel is: its frame gives what it was opened with, and tells it of being opened again.
+    let frame: SurfaceFrame | null = null;
+    const spy = vi.spyOn(quick, 'mount').mockImplementation((_el, f) => {
+      frame = f;
+      f.onShown((arg) => shown.push(arg));
+    });
+    const asks = new Set<() => void>();
+    const down = h.dialogPanels.value[0]!.panel.mount({} as HTMLElement, { onAsk: (fn: () => void) => (asks.add(fn), () => asks.delete(fn)), close: () => undefined } as never);
+    expect(spy).toHaveBeenCalled();
+    expect(frame!.arg()).toEqual({ commands: true });
+    ctx.window.open('quick', { again: 1 });
+    for (const fn of asks) fn();
+    expect(shown).toEqual([{ again: 1 }]);
+    expect(frame!.arg()).toEqual({ again: 1 });
+
+    // Another in the dialog layer: the first closed, in its place.
+    ctx.window.open('other');
+    expect(h.dialogPanels.value.map((d) => d.panel.label)).toEqual(['other']);
+    down();
+    ctx.window.close('other');
+    expect(h.dialogPanels.value).toEqual([]);
+    h.dispose();
+  });
+
+  it('refuse keys something else has, said for Settings › Components', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const quick = defineClientFeature({ id: 'quick', contributes: [contribute(SHELL_SURFACES, surface({ id: 'quick', label: 'Quick', opens: { keys: 'Mod-Alt-y' } }))] });
+    const { h } = host({ quick }, [status('quick')], { takenKeys: () => [{ keys: 'Alt-Mod-Y', by: 'the app (Yes)' }] });
+    await h.load();
+    await nextTick();
+    expect(h.commands.value[0]!.keys).toBeUndefined();
+    expect(h.relations.value.get('quick')!.refused).toEqual([expect.stringContaining('the app (Yes) has those keys')]);
+    h.dispose();
+  });
+});

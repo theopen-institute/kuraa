@@ -5,8 +5,7 @@
 // your own key); this, its host half, says what it is and that it is on by
 // default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
-import { REFERENCES_SERVICE } from '@kuraa/run-kit';
+import { WORKSPACE_BIBLIOGRAPHY, defineFeature, type FeatureResponse, type Json } from '@kuraa/feature-kit/host';
 import { libraryAccess, NOT_HERE, referenceRoutes } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';
@@ -87,7 +86,6 @@ export const libraryFeature = defineFeature({
   description: 'Your reference libraries (Zotero), browsed in the sidebar, to cite from; and quoting a PDF with its citation.',
   onByDefault: true,
   // The person's libraries (0196, step 10: the core's service), and the bibliographies citing changes.
-  uses: [REFERENCES_SERVICE, LINKED_DOCUMENTS_SERVICE, 'workspace.edit'],
   // The person's libraries as their settings have them (0298): theirs, not a workspace's.
   person: libraryPart,
   files: () => [SOURCES],

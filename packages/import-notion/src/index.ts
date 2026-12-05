@@ -23,7 +23,6 @@ export const notionImportFeature = defineFeature({
   label: 'Notion import',
   description: 'A Notion export (HTML, or Markdown & CSV) made into a folder: its pages documents, its databases document sets, the links between pages kept. Import… on a folder’s menu.',
   onByDefault: true,
-  requires: ['import'],
   contributes: [contribute(PLANS, {
     // Its HTML where it is that (each property's kind said), else its Markdown & CSV (each guessed).
     plan: (input) => (exportKind([...input.files.keys()]) === 'markdown' ? planMarkdownExport(input) : planNotion(input)),

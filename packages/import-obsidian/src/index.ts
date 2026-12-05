@@ -18,7 +18,6 @@ export const obsidianImportFeature = defineFeature({
   label: 'Obsidian import',
   description: 'An Obsidian vault (or any folder of Markdown notes) made into a folder: its notes documents, their [[links]] and embeds kept as Kuraa’s links and images. Import… on a folder’s menu.',
   onByDefault: true,
-  requires: ['import'],
   contributes: [contribute(PLANS, { plan: (input) => planVault(input) })],
 });
 

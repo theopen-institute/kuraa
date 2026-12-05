@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Steps 1 and 2 built; step 3 being built (3a, 3b).** The first of the majors the
+**Status: decided by the owner (2026-12-05). Steps 1, 2 and 3 built.** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -246,6 +246,16 @@ repository change with publishing, its own step.
    where no feature here provides one (said in the log); loops among them refuse the host. A person's parts take the
    core's services by the same reading. A feature without a manifest gets none of this. The tests' own features carry
    manifests (`test/manifest-of.ts`), and the tests starting Kuraa's features pass `standardManifests`.
+
+   *3c built:* the page reads them from the manifest too, as the host says it (`FeatureStatus.points`): the host's
+   services (`kuraa.documents`, …), other features' (`devices.pdf-links`) and the device's (`platform.save`) only where
+   it names them; not started on a device lacking a `platform.…` point it requires; the contributions to a point only
+   to the feature providing it in the token's major, and only from features naming it (`contributionsFor`). Settings'
+   relations take a feature's points from its manifest, each half taken to offer them, as the manifest does not say
+   which. `uses`, `needs`, `requires` and `provides` are gone from `HostFeature` and `ClientFeature`, and
+   `FeatureStatus.provides` with them (its `points` say it); no new minor, as nothing is added. A point a manifest
+   provides is under its id or one it brings (`files.rows` is files'), Kuraa's own too, as the code's tokens were.
+   The tests holding the code to the manifests (`own-declarations.test.ts`) went with the fields.
 4. **No stamps.** The definitions stamp nothing; `otherVersion`, `apiVersion`, `apiMinor` and a run component's
    `kinds` go. Kuraa's own lists carry their manifests.
 5. **The platform's services as points.** Apps say each service's versions; `platform` leaves the manifest's

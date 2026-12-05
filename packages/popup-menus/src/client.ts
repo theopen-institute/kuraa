@@ -4,7 +4,6 @@ import { defineClientFeature } from '@kuraa/feature-kit/client';
 
 export const popupMenusClient = defineClientFeature({
   id: 'popup-menus',
-  needs: ['platform.popupMenus'],
   popupMenus: {
     draw: (menu, ctx) => ctx.platform('popupMenus')?.show(menu) ?? null,
   },

@@ -66,7 +66,6 @@ export const importFeature = defineFeature({
   label: 'Import',
   description: 'A Word document or a Scrivener project made into a folder of documents: Import… on a folder’s menu.',
   onByDefault: true,
-  provides: [PLANS],
   open(ctx: FeatureContext) {
     const staged = new Map<string, Staged>();
     const sweep = () => {

@@ -19,7 +19,6 @@ const folderPick = (): (() => Promise<PickedFile[]>) | undefined => {
 
 export const themeEditorClient = defineClientFeature({
   id: 'theme-editor',
-  uses: ['platform.save', 'platform.pick'],
   activate(ctx) {
     own = ctx;
     return () => {

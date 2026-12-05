@@ -5,13 +5,11 @@
 // other components offer to do there (`onetext.seams`, 0192).
 import { createApp } from 'vue';
 import { defineClientFeature } from '@kuraa/feature-kit/client';
-import { SEAMS } from './contract.js';
 import OneTextView from './OneTextView.vue';
 import { S } from './strings.js';
 
 export const oneTextClient = defineClientFeature({
   id: 'onetext',
-  provides: [SEAMS],
   folderViews: [{
     id: 'text',
     label: S.view,

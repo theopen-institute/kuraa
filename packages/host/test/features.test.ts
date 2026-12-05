@@ -166,10 +166,12 @@ describe('features', () => {
     expect(() => checkFeatures([{ ...marksFeature, companions: ['marks'] }])).toThrow(/suffix/);
     expect(() => checkFeatures([{ ...marksFeature, room: { ...marksFeature.room!, extension: 'json' } }])).toThrow(/extension/);
     expect(() => checkFeatures([{ ...marksFeature, room: { ...marksFeature.room!, companion: '.other' } }])).toThrow(/not one of its companions/);
-    // Extension points (0146): its own only under its id; what it requires, other features, in no loop.
-    expect(() => checkFeatures([{ ...markLengthsFeature, provides: [MARK_NOTES] }])).toThrow(/provides marks\.notes, which is not under its own id/);
-    expect(() => checkFeatures([{ ...marksFeature, requires: ['marks'] }])).toThrow(/other features' ids/);
-    expect(() => checkFeatures([{ ...marksFeature, requires: ['mark-lengths'] }, { ...markLengthsFeature, requires: ['marks'] }])).toThrow(/require each other.*marks requires mark-lengths requires marks/);
+  });
+
+  it('refuses features whose manifests require each other’s points, which could never be on (0146, 0403)', async () => {
+    await running.close();
+    const loop = [manifestOf('marks', { provides: { 'marks.notes': '1.0' }, requires: { 'mark-lengths.sizes': '1.0' } }), manifestOf('mark-lengths', { provides: { 'mark-lengths.sizes': '1.0' }, requires: { 'marks.notes': '1.0' } })];
+    await expect(startHost({ dir, timings: FAST, features: [marksFeature, markLengthsFeature], manifests: loop })).rejects.toThrow(/require each other.*marks requires mark-lengths requires marks/);
   });
 
   it('gives a feature what the features on contribute to its own points, and only while they are on (0146)', async () => {
@@ -187,10 +189,10 @@ describe('features', () => {
     await turn('mark-lengths', true);
     expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]!.notes).toEqual(['4 characters']);
     // How each stands says what it offers and what it brings.
-    type S = { features: { id: string; provides?: string[]; contributes?: string[]; requires?: string[] }[] };
+    type S = { features: { id: string; contributes?: string[]; requires?: string[]; points?: object }[] };
     const st = ((await json('/api/features')).body as S).features;
-    expect(st.find((f) => f.id === 'marks')).toMatchObject({ provides: ['marks.notes@1'], contributes: [], requires: [] });
-    expect(st.find((f) => f.id === 'mark-lengths')).toMatchObject({ provides: [], contributes: ['marks.notes@1'] });
+    expect(st.find((f) => f.id === 'marks')).toMatchObject({ contributes: [], requires: [], points: { provides: { 'marks.notes': '1.0' } } });
+    expect(st.find((f) => f.id === 'mark-lengths')).toMatchObject({ contributes: ['marks.notes@1'], points: { uses: { 'marks.notes': '1.0' } } });
     // Off again: its contribution is no longer asked for.
     await turn('mark-lengths', false);
     expect(((await json('/api/features/marks/all')).body as All)[0]!.marks[0]).not.toHaveProperty('notes');
@@ -201,7 +203,6 @@ describe('features', () => {
     const cloud = defineFeature({
       id: 'acme.cloud',
       label: 'Cloud',
-      provides: [SHAPES],
       open: (ctx) => ({
         routes: [{ method: 'GET', path: 'shapes', handle: () => ({ body: { shapes: ctx.contributions(SHAPES).map((c) => `${c.from}:${c.value.shape}`) } }) }],
       }),
@@ -215,8 +216,6 @@ describe('features', () => {
     expect((await json('/api/features/acme.cloud/shapes')).body).toEqual({ shapes: ['other-co.stars:star'] });
     // Its choice is kept under its id, as any feature's.
     expect(JSON.parse(file('.kuraa/features.json')!)).toMatchObject({ 'acme.cloud': { on: true }, 'other-co.stars': { on: true } });
-    // A point under another's id is still refused, publisher or not.
-    expect(() => checkFeatures([{ ...stars, provides: [SHAPES] }])).toThrow(/provides acme\.cloud\.shapes, which is not under its own id/);
   });
 
   it('makes a contribution from its component\'s own context, once while it is open, anew once it opens again (0218)', async () => {
@@ -224,7 +223,6 @@ describe('features', () => {
     const lister = defineFeature({
       id: 'lister',
       label: 'Lister',
-      provides: [LISTS],
       open: (ctx) => ({
         routes: [{ method: 'GET', path: 'counts', handle: async () => ({ body: { counts: await Promise.all(ctx.contributions(LISTS).map(async (c) => `${c.from}:${await c.value.files()}`)) } }) }],
       }),
@@ -261,7 +259,6 @@ describe('features', () => {
     const listener = defineFeature({
       id: 'listener',
       label: 'Listener',
-      provides: [POINT],
       open(ctx) {
         ctx.onContributions!(() => heard.push(ctx.contributions!(POINT).map((c) => c.value.hello)));
         return {};
@@ -271,7 +268,6 @@ describe('features', () => {
     const needy = defineFeature({
       id: 'needy',
       label: 'Needy',
-      requires: ['marks'],
       contributes: [contribute(POINT, { hello: 'from needy' })],
       open() {
         opened.push('needy');
@@ -648,9 +644,6 @@ describe('the feature contract, checked', () => {
     ['a room in no companion', { ...marksFeature, room: { ...room, companion: '.other' } }, 'the feature "marks": its room is kept in ".other", which is not one of its companions.'],
     ['a room with no extension', { ...marksFeature, room: { ...room, extension: 'json' } }, 'the feature "marks": its room\'s files need an extension (".json").'],
     ['a room with no write()', { ...marksFeature, room: { ...room, write: 'yes' } }, 'the feature "marks": its room needs seed() and write().'],
-    ['requiring itself', { ...marksFeature, requires: ['marks'] }, 'the feature "marks": what it requires is a list of other features\' ids.'],
-    ['requiring no id', { ...marksFeature, requires: ['Not An Id'] }, 'the feature "marks": what it requires is a list of other features\' ids.'],
-    ['a point not its own', { ...markLengthsFeature, provides: [MARK_NOTES] }, 'the feature "mark-lengths": it provides marks.notes, which is not under its own id (mark-lengths.…).'],
   ];
   it.each(wrong)('%s', (_why, feature, message) => {
     expect(() => checkFeatures([feature])).toThrow(message);

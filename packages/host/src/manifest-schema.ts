@@ -5,7 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, POINTS as FEATURE_POINTS, publisherOf, versionParts, type PointVersion } from '@kuraa/feature-kit';
+import { FEATURE_ID, POINTS as FEATURE_POINTS, pointOwner, publisherOf, versionParts, type PointVersion } from '@kuraa/feature-kit';
 import { POINTS as EDITOR_POINTS } from '@kuraa/editor-kit';
 import { POINTS as RUN_POINTS } from '@kuraa/run-kit';
 
@@ -129,6 +129,10 @@ export function manifestProblem(m: unknown, packageName: string | null): string 
   }
   const kuraas = Object.keys(v.provides ?? {}).filter((p) => p.startsWith('kuraa.'));
   if (kuraas.length) return `it provides the core's points, which only Kuraa offers: ${kuraas.map((p) => `"${p}"`).join(', ')}`;
+  // Each of its own points under its id or one it brings (0146: files.rows is files'), or a device's service.
+  const ids = new Set([v.id, ...brought.map(([, id]) => id)]);
+  const stray = Object.keys(v.provides ?? {}).filter((p) => !p.startsWith('platform.') && !ids.has(pointOwner(p)));
+  if (stray.length) return `it provides points under no id of its own: ${stray.map((p) => `"${p}"`).join(', ')} (each is its id or one it brings, a dot, and a name: ${v.id}.…)`;
   // Its code where what it brings needs it, and only what it has a half for.
   if ((v.host !== undefined || v.page !== undefined) && !brought.length) return `it names a module ("host" or "page") but not what it brings ("brings": { "features": ["${v.id}"] })`;
   for (const [kind, id] of brought) {

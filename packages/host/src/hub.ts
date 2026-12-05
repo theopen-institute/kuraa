@@ -41,12 +41,12 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { standardTypes } from '@kuraa/formats';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa/kernel';
 import { DEFAULT_POLICY } from '@kuraa/run-kit';
-import { DEFAULT_TIMINGS, type CloseOptions, type HostOptions } from './host.js';
+import { DEFAULT_TIMINGS, type CloseOptions, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
 import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
 import { body, checked, opaque } from './input.js';
@@ -947,6 +947,22 @@ export class Hub {
     }).catch((e: Error) => this.log(`could not name your identity as your settings do: ${e.message}`));
   }
 
+  /**
+   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, only the options and the
+   * log those routes use, the same as each workspace's host is given.
+   */
+  private personHost(): Host {
+    const options: Partial<HostOptions> = {
+      managePerson: true,
+      personChanged: () => this.personChanged(),
+      knownKeys: (id) => this.knownKeys(id),
+      youSource: async () => (await this.you?.source()) ?? null,
+      youJoin: async (src) => this.you?.join(src),
+      peers: this.peerOptions(),
+    };
+    return { options, log: (m: string) => this.log(m) } as unknown as Host;
+  }
+
   /** The signing keys any of this hub's workspaces knows to be this identity's. */
   private async knownKeys(id: string): Promise<string[]> {
     const all = await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map(async (h) =>
@@ -1779,6 +1795,17 @@ export class Hub {
         }
         if (!sameToken(tokenOf(req), this.token)) return send(res, 401, { error: 'Unauthorized' });
         return await this.api(req, res, url);
+      }
+      // Your identity, with no workspace asked for (0386: the welcome signs you in from another device; Settings › You):
+      // the hub's own, where it keeps its owner's, as each of its workspaces' hosts answers them.
+      if (this.owner && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair'))) {
+        corsHeaders(req, res, this.gate);
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204);
+          return void res.end();
+        }
+        if (!sameToken(tokenOf(req), this.token)) return send(res, 401, { error: 'Unauthorized' });
+        if (await personRequest(this.personHost(), req, res, url)) return;
       }
       // A client that asks a hub for one workspace's API is told this is a hub.
       if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });

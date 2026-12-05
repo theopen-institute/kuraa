@@ -35,7 +35,6 @@ const sections: InspectorSection[] = [
 export const detailsClient = defineClientFeature({
   id: 'details',
   // A document's header set by its path (0136): what was typed in a section for a document no longer the open one.
-  uses: ['documents'],
   contributes: sections.map((s) => contribute(SECTIONS, s)),
   activate(ctx) {
     active = ctx;

@@ -31,7 +31,7 @@ everyone reads everything; only admins invite people, remove devices, make other
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
 file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
-change opens read only, saying who may. A change by anyone else (made outside the app) is kept out
+change opens read only, saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the

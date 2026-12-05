@@ -4,7 +4,7 @@
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { KEYS } from './env.js';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +39,9 @@ test('an admin says who can change a document; to someone else it is read only, 
   git(dirA, 'config', 'user.email', 'ada@example.org');
   writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n\n```r\n1 + 1\n```\n');
   writeFileSync(join(dirA, 'other.md'), 'Anyone may write here.\n');
+  // Annotations on: a reader comments on what they may not change (0082).
+  mkdirSync(join(dirA, '.kuraa'));
+  writeFileSync(join(dirA, '.kuraa/features.json'), '{\n  "annotations": {\n    "on": true\n  }\n}\n');
   git(dirA, 'add', '-A');
   git(dirA, 'commit', '-q', '-m', 'Initial');
   const peers = { bootstrap: testnet.bootstrap as never };
@@ -88,6 +91,24 @@ test('an admin says who can change a document; to someone else it is read only, 
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
     // Nothing to edit it by (0072).
     await expect(bo.getByTestId('suggest')).toHaveCount(0);
+    // But a reader comments (0082): a word of it selected, Comment is offered beside it, and the comment kept in a file
+    // of Bo's own, beside it.
+    const word = await bo.getByTestId('editor').evaluate((ed) => {
+      const p = [...ed.querySelectorAll('p')].find((x) => x.textContent?.includes('tide'))!;
+      const n = document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode()!;
+      const r = document.createRange();
+      r.setStart(n, n.textContent!.indexOf('tide'));
+      r.setEnd(n, n.textContent!.indexOf('tide') + 4);
+      const box = r.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+    await bo.mouse.dblclick(word.x, word.y);
+    await bo.getByTestId('annotations-comment').click();
+    await bo.getByTestId('comment-box-text').fill('Which tide?');
+    await bo.getByTestId('comment-box-text').press('Enter');
+    const mine = join(dirB, `notes.md.annotations/@${boPerson.id}.jsonld`);
+    await expect.poll(() => (existsSync(mine) ? readFileSync(mine, 'utf8') : ''), { timeout: 15_000 }).toContain('Which tide?');
+    expect(readFileSync(mine, 'utf8')).toMatch(/"exact": ?"tide"/);
     // Nor is anything offered that would change it (0136). Its code, which could be typed in when it was first
     // shown, cannot now, nor the language above it; a click below the last block adds no paragraph to type in;
     // and the menu (0192: about the document as a whole) opens as for anyone.

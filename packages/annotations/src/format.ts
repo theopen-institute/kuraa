@@ -118,12 +118,24 @@ export function sentBack(o: { person: string; mine: string | null; there: string
     // A reply names the annotation it is on; anything else, the document it is beside (the whole of it by its name
     // alone, a passage of it by an object that names it).
     const named = `../${o.document}`;
-    const target = about?.kind === 'annotation' ? i.target! : isObject(i.target) ? { ...i.target, source: named } : typeof i.target === 'string' ? named : i.target!;
+    const target = about?.kind === 'annotation' ? i.target! : isObject(i.target) ? { ...i.target, source: named, ...quotedOnly(i.target.selector) } : typeof i.target === 'string' ? named : i.target!;
     items.set(String(i.id), ownedBy({ ...i, target, [SENT_FROM]: o.from }, o.person));
   }
   // None left: no file.
   const text = items.size ? writePage([...items.values()], o.person) : null;
   return text === (o.there?.trim() ? o.there : null) ? undefined : text;
+}
+
+/**
+ * A passage's selectors without its place: a TextPositionSelector counts in the copy's text (its header is not the
+ * document's), so there the passage is found by its quote and what is around it. A selector of a place alone (a point)
+ * is kept: there is nothing else to find it by.
+ */
+function quotedOnly(selector: Json | undefined): { selector?: Json[] } {
+  const all = Array.isArray(selector) ? selector : selector === undefined ? [] : [selector];
+  const quoted = all.filter((s) => !(isObject(s) && s.type === 'TextPositionSelector'));
+  if (!quoted.length || quoted.length === all.length) return {};
+  return { selector: quoted };
 }
 
 /** Whose page a file's text says it is (its id), if it says. */

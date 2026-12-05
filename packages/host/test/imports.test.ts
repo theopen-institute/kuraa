@@ -275,7 +275,8 @@ describe('comments on an import sent back (0415, step 3)', () => {
     // Your comment on the copy, a reply to it, and a coding.
     const mine = join(two.path, `${path}.annotations/@${me}.jsonld`);
     mkdirSync(join(two.path, `${path}.annotations`), { recursive: true });
-    const comment = item(N(2), 'commenting', { source: `../${name}`, selector }, 'Which night?');
+    // Its place counted in the copy's text, which is not the document's there: sent without it.
+    const comment = item(N(2), 'commenting', { source: `../${name}`, selector: [selector, { type: 'TextPositionSelector', start: 300, end: 310 }] }, 'Which night?');
     const reply = item(N(3), 'replying', { source: `urn:uuid:${N(2)}` }, 'The ninth.');
     const coding = item(N(4), 'classifying', { source: `../${name}`, selector });
     // And one on the whole document, which names it alone.
@@ -288,7 +289,7 @@ describe('comments on an import sent back (0415, step 3)', () => {
     const items = (JSON.parse(sent!) as { items: Record<string, unknown>[] }).items;
     const back = items.find((i) => i.id === comment.id)!;
     // Named as the document there, said to be from Two (by its key), and the reply still on the comment.
-    expect(back.target).toMatchObject({ source: '../a.md', selector: { exact: 'river rose' } });
+    expect(back.target).toEqual({ source: '../a.md', selector: [selector] });
     expect(back['kuraa:sentFrom']).toMatch(/^(root-)?[0-9a-f]+$/);
     expect(items.find((i) => i.id === reply.id)!.target).toEqual({ source: comment.id });
     expect(items.find((i) => i.id === whole.id)!.target).toBe('../a.md');

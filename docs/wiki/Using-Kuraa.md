@@ -33,7 +33,7 @@ as it was last committed there, kept in `.kuraa/imports/` and read by everyone i
 narrow that with Permissions…), whether or not they can read the other workspace. The copy is read only here, says
 *Imported from …* and as of when above it, and is not changed when the document changes there. Where your computer
 holds that workspace too, the banner says when the document has changed there, and **Update** (for someone who may
-change the copy) takes it again as it is there now. Your comments on the copy (not your codings) go to the
+change the copy) takes it again as it is there now. Your comments on the copy, on a passage or on the whole of it (not your codings), go to the
 document in the other workspace too, as yours there, from any computer of yours that holds both workspaces; take
 one away here and it goes there too
 ([decision 0415](../decisions/0415-documents-imported-from-another-workspace.md)).

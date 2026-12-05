@@ -29,8 +29,6 @@
 //                      Release workflow signs it (release.yml's ios job, 0308).
 //   KURAA_IOS_BUILD    the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //                      (a shallow clone's is refused: it counts the commits it has)
-//   KURAA_IOS_EXPORT_COMPLIANCE_CODE  the code Apple gives for the app's encryption once its documentation is
-//                      approved: in the Info.plist, App Store Connect asks no more of each build (0291, 0308)
 //   KURAA_IOS_GRANTED  what Apple has granted the app on request, beyond GRANTED below, to try before it is written
 //                      there: multicast (0324)
 //   KURAA_WAKE_RELAY   the wake relay this build's phones register with (0400): https://… of a server run with the
@@ -80,7 +78,6 @@ const build = env.KURAA_IOS_BUILD ?? (() => {
 })();
 /** For the App Store, signed by hand with this profile and the Apple Distribution certificate (KURAA_IOS_PROFILE). */
 const profile = mode === 'archive' ? env.KURAA_IOS_PROFILE : undefined;
-const compliance = env.KURAA_IOS_EXPORT_COMPLIANCE_CODE;
 /**
  * What Apple grants an app only on request (0324), put in the app once it is granted for org.kuraa.ios: until then a
  * signed build that asks for it fails, as no profile has it. Once granted, set here (and the App Store profile made
@@ -212,7 +209,9 @@ const project = [
   '        CFBundleURLTypes: [{ CFBundleURLName: org.kuraa.links, CFBundleURLSchemes: [kuraa] }]',
   '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.ios.sync, org.kuraa.ios.sync-long]',
   // Its encryption, as declared (0291): with Apple's code, App Store Connect asks of no build; without, of each.
-  ...(compliance ? ['        ITSAppUsesNonExemptEncryption: true', `        ITSEncryptionExportComplianceCode: ${JSON.stringify(compliance)}`] : []),
+  '        # No encryption that needs documents to export: standard algorithms only, and not on the App Store in France,',
+  '        # as App Store Connect judged from the owner\'s answers (0291, 0308). Said here, it asks no more of each build.',
+  '        ITSAppUsesNonExemptEncryption: false',
   '        # The page is served on loopback, over plain HTTP.',
   '        NSAppTransportSecurity:',
   '          NSAllowsLocalNetworking: true',

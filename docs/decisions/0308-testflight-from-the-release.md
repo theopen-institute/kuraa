@@ -63,12 +63,14 @@ to each release. That is not set up here.
 
 ## The encryption answer
 
-App Store Connect asks for each build whether it uses encryption, until the app's Info.plist gives the code Apple
-issues once the encryption documentation is approved (0291). Until then, each upload waits in App Store Connect for
-that answer before testers can install it. The code, once there, goes in the repository's variable
-`IOS_EXPORT_COMPLIANCE_CODE`. `build.mjs` then writes `ITSAppUsesNonExemptEncryption` and
-`ITSEncryptionExportComplianceCode` (`KURAA_IOS_EXPORT_COMPLIANCE_CODE`), and builds go to internal testers as soon as
-Apple has processed them. Testers outside the team still need Beta App Review.
+App Store Connect asks for each build whether it uses encryption, unless the app's Info.plist says so; until then,
+each upload waits for that answer before testers can install it. The owner made the app's encryption declaration in
+App Store Connect (2026-12-05): standard algorithms only, mass market, not on the App Store in France. From those
+answers Apple asked for no documents and issued no compliance code, and said to declare in the Info.plist that the
+app uses no non-exempt encryption: in Apple's terms, none that needs documents. So `build.mjs` writes
+`ITSAppUsesNonExemptEncryption` false into every build, and builds go to internal testers as soon as Apple has
+processed them. Testers outside the team still need Beta App Review. Should the app go on the App Store in France,
+the declaration is made again, with France's documents, and the key follows what Apple says then.
 
 ## Tried
 

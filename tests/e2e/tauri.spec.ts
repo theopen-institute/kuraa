@@ -778,22 +778,22 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
     await openNotes(app);
     // Misspelled: its suggestions; spelled right: none. Only a Mac's is offered yet (0127, 0369): elsewhere the app
     // reports none, and the editor's menus offer no suggestions (the webview still checks as you type).
-    const report = await app.evaluate<Record<string, number>>(`window.kuraaPlatform.report`);
-    // The app's menu bar, on every system (0369, step 4).
-    expect(report.menuBar).toBe(1);
+    const report = await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`);
+    // The app's menu bar, on every system (0369, step 4); each service at `major.minor` (0403).
+    expect(report.menuBar).toBe('1.0');
     if (process.platform === 'darwin') {
-      expect(report).toMatchObject({ spelling: 1 });
+      expect(report).toMatchObject({ spelling: '1.0' });
       const suggestions = await app.evaluate<string[] | null>(`window.kuraaPlatform.call('spelling', 'suggest', ['recieve'])`);
       expect(suggestions).toContain('receive');
       expect(await app.evaluate(`window.kuraaPlatform.call('spelling', 'suggest', ['receive'])`)).toBeNull();
       // The device's power and network (0389): Low Power Mode and the network's path, as the system says them.
-      expect(report.device).toBe(1);
+      expect(report.device).toBe('1.0');
       const facts = await app.evaluate<Record<string, unknown>>(`window.kuraaPlatform.call('device', 'facts', [])`);
       expect(typeof facts.lowPower).toBe('boolean');
       expect(facts.online).toBe(true);
       // A tap felt on the trackpad, and the system's pop-up menus (0369, step 4): each command answered, not refused.
       // A menu itself is not shown: it would wait for a choice.
-      expect(report).toMatchObject({ haptics: 1, popupMenus: 1 });
+      expect(report).toMatchObject({ haptics: '1.0', popupMenus: '1.1' });
       expect(await app.evaluate(`window.kuraaPlatform.call('haptics', 'impact', ['light']).then(() => 'felt')`)).toBe('felt');
     } else {
       expect(report.spelling).toBeUndefined();
@@ -848,7 +848,7 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
     await openNotes(app);
-    expect(await app.evaluate<Record<string, number>>(`window.kuraaPlatform.report`)).toMatchObject({ speech: 1 });
+    expect(await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`)).toMatchObject({ speech: '1.0' });
     const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraaPlatform.call('speech', 'voices', [])`);
     expect(voices.length).toBeGreaterThan(0);
     // Rendered: its audio, and a mark at each word, as ranges of the passage, in order. Not every voice says where its

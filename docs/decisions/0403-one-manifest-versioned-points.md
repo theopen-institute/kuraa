@@ -1,6 +1,6 @@
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
 
-**Status: decided by the owner (2026-12-05). Steps 1 to 4 built.** The first of the majors the
+**Status: decided by the owner (2026-12-05). Steps 1 to 5 built.** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),
 decided by the owner on 5 December: the majors now, this model, services moved to a kit of their own, style folded
 into theme, Vue a required peer, platform services from components too, the kits published to npm as
@@ -273,6 +273,17 @@ repository change with publishing, its own step.
    of any component's, and every feature the app starts to having its manifest (`kuraa-manifests.test.ts`).
 5. **The platform's services as points.** Apps say each service's versions; `platform` leaves the manifest's
    points; members added within today's platform minors become their services' minors.
+
+   *Built:* the platform has no version of its own (`PLATFORM_API_*` gone); each service is its point in feature-kit's
+   `POINTS`, and what was added within the old minors is its service's minor: `platform.popupMenus` 1.1 (an item's
+   `keys`, 0394), `platform.notify` 1.1 (`clear`, 0402), each such member marked `@since platform.<name> 1.n`. Apps
+   report each service at `major.minor` (the desktop app popupMenus and notify 1.1, the iPhone notify 1.1, the rest
+   1.0); a whole number from an app before this is read as its `.0`. The catalog takes the app's where its major is
+   the catalog's (`Platform.version`, `serves`), the page's own at the catalog's version; a feature is given a service
+   (`ctx.platform`) only where the offer serves the version its manifest names, and one whose manifest requires a
+   service the device does not offer so is not started, Settings naming the version needed ("the system's menus
+   1.1"). The host reads the app's report (`KURAA_PLATFORM`) the same way. Kuraa's own manifests keep 1.0: popup menus
+   pass `keys` through (an older app ignores them), and the core, not a feature, calls `clear`.
 6. **`check` grown.** The least minor from `@since`, over TypeScript's checker; Bare's modules for `runtimes`; built
    imports against the shared table; peers by the kits' `POINTS`. A test runs it over Kuraa's own components.
 7. **Package versions from the tables**, set by `pnpm release`; nothing published yet.

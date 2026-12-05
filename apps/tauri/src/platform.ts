@@ -9,7 +9,7 @@ import type { MenuBarMenu, PlatformBridge } from '@kuraa/client';
 declare global {
   interface Window {
     __TAURI_INTERNALS__?: { invoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> };
-    /** What the app offers of the platform's services, put before the bridge: `{ spelling: 1, speech: 1 }` on a Mac. */
+    /** What the app offers of the platform's services, put before the bridge: `{ spelling: "1.0", speech: "1.0" }` on a Mac. */
     __kuraaPlatform?: PlatformBridge['report'];
     /** Where the app's calls to the page arrive (shell.rs's emit; on an iPhone, KuraaPlugin.swift's `tell`). */
     __kuraaShell?: { emit(event: string, value: unknown): void };

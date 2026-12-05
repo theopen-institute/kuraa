@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { base64, makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, type SpeechService } from '../src/platform.js';
+import { base64, makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, platformVersion, reportFor, type SpeechService } from '../src/platform.js';
 
 describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
@@ -36,13 +36,38 @@ describe('what the device offers (0369)', () => {
     expect(makePlatform({ speech: 1 }, async () => [], { speech: web }).get('speech')).not.toBe(web);
   });
 
-  it('says what a feature needs that the device lacks, a service this page does not know among it', () => {
+  it('says what a feature requires that the device lacks, a service this page does not know among it', () => {
     const p = makePlatform({ speech: 1 }, async () => null);
-    expect(platformLacks(['platform.speech', 'platform.spelling', 'platform.teleport'], p)).toEqual(['spelling', 'teleport']);
+    expect(platformLacks({ 'platform.speech': '1.0', 'platform.spelling': '1.0', 'platform.teleport': '1.0' }, p)).toEqual(['spelling', 'teleport']);
     expect(platformLacks(undefined, p)).toEqual([]);
     expect(platformServiceOf('platform.speech')).toBe('speech');
     expect(platformServiceOf('platform.toString')).toBeNull();
     expect(platformServiceOf('speech')).toBeNull();
+  });
+});
+
+describe('each service a point of its own (0403, step 5)', () => {
+  it('is offered at the version the app says, `major.minor`, or a whole number its `.0`, where its major is this catalog\'s', () => {
+    const p = makePlatform({ popupMenus: '1.0', notify: '1.1', spelling: 1, speech: '2.0', haptics: 'soon' }, async () => null);
+    expect(p.version('popupMenus')).toBe('1.0');
+    expect(p.version('notify')).toBe('1.1');
+    expect(p.version('spelling')).toBe('1.0');
+    // Another major, or not a version: none.
+    expect(p.version('speech')).toBeNull();
+    expect(p.version('haptics')).toBeNull();
+    // A feature asking for popup menus' `keys` (1.1) is not served by an app offering 1.0; one asking 1.0 is.
+    expect(p.serves('popupMenus', '1.1')).toBe(false);
+    expect(p.serves('popupMenus', '1.0')).toBe(true);
+    expect(platformLacks({ 'platform.popupMenus': '1.1', 'platform.notify': '1.1' }, p)).toEqual(['popupMenus']);
+  });
+
+  it('is offered at this catalog\'s version where the page has its own', () => {
+    const web: SpeechService = { voices: async () => [], speak: () => Promise.reject(new Error('no')) };
+    expect(makePlatform({}, undefined, { speech: web }).version('speech')).toBe(platformVersion('speech'));
+  });
+
+  it('takes from a report only what one side may be given, each version as the catalog reads it', () => {
+    expect(reportFor('host', { notify: '1.1', keyStore: 1, spelling: '1.0', wake: 'x' })).toEqual({ notify: '1.1', keyStore: '1.0' });
   });
 });
 

@@ -31,7 +31,9 @@ moved ([decision 0182](../decisions/0182-links-between-documents.md)). Where you
 Link to document… lets you choose one and link to a document of it: the document is **imported**, a copy of it
 as it was last committed there, kept in `.kuraa/imports/` and read by everyone in this workspace (an admin can
 narrow that with Permissions…), whether or not they can read the other workspace. The copy is read only here, says
-*Imported from …* and as of when above it, and is not changed when the document changes there
+*Imported from …* and as of when above it, and is not changed when the document changes there. Where your computer
+holds that workspace too, the banner says when the document has changed there, and **Update** (for someone who may
+change the copy) takes it again as it is there now
 ([decision 0415](../decisions/0415-documents-imported-from-another-workspace.md)).
 
 Citations are typed as

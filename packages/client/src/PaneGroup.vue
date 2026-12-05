@@ -101,7 +101,7 @@ export interface PaneGroupApp {
   openDocMenu: (e: MouseEvent) => void;
   showNotKept: (commit: string) => void;
   linkOf: (p: string | null | undefined) => OutsideLinkView | null;
-  linkAct: (p: string, what: 'take-over' | 'unlink') => Promise<void>;
+  linkAct: (p: string, what: 'take-over' | 'unlink' | 'update') => Promise<void>;
   showPage: (feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }) => boolean;
   fileAt: (p: string | null) => TreeFile | null;
   editorRef: (group: string) => (c: unknown) => void;

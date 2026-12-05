@@ -4,7 +4,7 @@
 > [0191](0191-outside-data-viewed-copied-or-linked.md)'s banner over a linked document to them. Builds on
 > [0393](0393-move-to-another-workspace.md) (the hub's other workspaces).
 
-**Status: accepted; step 1 built.**
+**Status: accepted; steps 1 and 2 built.**
 
 The owner:
 
@@ -98,9 +98,9 @@ nothing kept in step to stop).
 1. **Import and link, on one device** (*built*): `POST /hub/api/import`, the copy and its header, the chooser's other
    workspaces, the banner, read only. Contracts: feature 4.19 (`FeatureClientContext.elsewhere`, the banner's `pinned`
    state).
-2. **Update by hand**: where this device holds the other workspace and it has a later commit of the document, the
-   banner says so to someone who may change the import, with **Update**: the copy taken again, at that commit, in
-   one commit here. Comments on it found again in the new text, as after any edit (0082).
+2. **Update by hand** (*built*): where this device holds the other workspace and the document has changed there,
+   the banner says so, with **Update** for someone who may change the import: the copy taken again, as the document
+   is committed there now, in one commit here. Comments on it found again in the new text, as after any edit (0082).
 3. **Comments sent back**: a comment made on an import is also written into the other workspace, beside the
    document there, by the commenter's own Kuraa (in a shared workspace a person's own file is theirs alone to write,
    0082), where they may comment there. Each keeps its id and names the commit it was made against, so it is found
@@ -138,3 +138,32 @@ on an import in a shared workspace.
 Tested: `packages/host/test/imports.test.ts` (a document with its own files imported at its commit, its header, its
 id kept; imported again, the same; a document without an id given one there; a link and a folder refused),
 `packages/links/test/imports.test.ts` (an import's banner, the lookup preferring the workspace's own document).
+
+## As built (step 2)
+
+- **Finding the source.** An import names its workspace by the key it was imported with (`kuraa-imported-from`); the hub
+  looks for it among its open workspaces by either of their keys (`workspaceKeys`: their own ID, then `root-…`), so a
+  workspace shared since it was imported is still found. The document is where it was (`kuraa-imported-path`) if it
+  still carries the id there; else the document there that carries it (moved or renamed), remembered, and looked
+  for at most once a minute while none does.
+- **Changed?** The blobs of the document and of its own files at the imported commit and at the commit there now,
+  compared: a commit that leaves the document alone is not a change. A commit not there (a history rewritten) counts
+  as changed. `importStanding`: where it is now, the commit an update takes, when the document last changed there,
+  whether it is newer, and whether this person may change the import.
+- **Updating.** `updateImport`: the document there committed first (its open room), then taken whole, with its own
+  files (those gone there gone here), its header's commit, time, place and who updated it written anew, by `editFile`
+  in one commit (*Update ‹title› from ‹workspace›*); an open copy takes the new text in its room.
+- **The hub:** `GET /hub/api/import?workspace=&path=` (`{ standing }`, null where it holds no workspace the import is
+  from, or the document is not there now) and `POST /hub/api/import/update { workspace, path, by }`.
+- **The page:** for a pinned link, `paneAccess` asks the hub how it stands as it asks for the link
+  (`PaneAccessContext.imports`, from App.vue); the banner adds *Changed in ‹workspace› ‹date›* and **Update** where
+  this person may change the import (the reason on hovering where they may not). No contract change: the banner and
+  the hub are the core's.
+
+Tried in the app: the document changed in the other workspace (on the disk, committed by its host), the banner over
+the open import saying so, **Update** taking the new text into the open copy, one commit, the banner plain again.
+Not tried: comments on an import found again after an update.
+
+Tested: `packages/host/test/imports.test.ts` (a commit leaving the document alone not a change; the document changed,
+moved and its own files changed there, said and followed; the update's text, header, own files and commit; nothing
+said of a document not imported, or of one whose workspace is not on the device).

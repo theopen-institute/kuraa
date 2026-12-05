@@ -12,11 +12,11 @@ import { S } from './strings.js';
 
 const props = defineProps<{
   link: OutsideLinkView;
-  act: (what: 'take-over' | 'unlink') => Promise<void>;
+  act: (what: 'take-over' | 'unlink' | 'update') => Promise<void>;
   show: (at: NonNullable<OutsideLinkView['shownAt']>, how: OpenIn) => boolean;
 }>();
 
-const busy = ref<'take-over' | 'unlink' | null>(null);
+const busy = ref<'take-over' | 'unlink' | 'update' | null>(null);
 const failed = ref<string | null>(null);
 const asking = ref(false);
 const L = computed(() => props.link);
@@ -37,7 +37,10 @@ const stateLine = computed(() => {
   return l.state === 'waiting' ? S.outsideLink.waiting : null;
 });
 
-async function run(what: 'take-over' | 'unlink') {
+/** An import changed in its workspace since (0415, step 2): said, with Update where this person may change it. */
+const newer = computed(() => (pinned.value && L.value.standing?.newer ? L.value.standing : null));
+
+async function run(what: 'take-over' | 'unlink' | 'update') {
   busy.value = what;
   failed.value = null;
   try {
@@ -66,7 +69,11 @@ async function run(what: 'take-over' | 'unlink') {
     <span v-if="!link.both" class="link-bar-quiet" data-testid="outside-link-read-only">{{ S.outsideLink.readOnly }}</span>
     <span v-if="link.by && !link.by.you" class="link-bar-quiet" data-testid="outside-link-by">{{ pinned ? S.outsideLink.importedBy(link.by.name) : S.outsideLink.by(link.by.name) }}</span>
     <span v-if="stateLine" :class="{ 'link-bar-quiet': !warn }" :title="link.state === 'in-step' && link.at ? S.outsideLink.inStepTitle(link.at) : pinned && link.at ? S.outsideLink.asOfTitle(link.at) : undefined" data-testid="outside-link-state">{{ stateLine }}</span>
+    <span v-if="newer" class="link-bar-newer" :title="S.outsideLink.newerTitle(newer.workspace.name, newer.path, newer.mayUpdate)" data-testid="outside-link-newer">{{ S.outsideLink.newer(newer.workspace.name, newer.changedAt) }}</span>
     <span v-if="failed" role="alert" data-testid="outside-link-failed">{{ failed }}</span>
+    <span v-if="newer?.mayUpdate" class="link-bar-actions">
+      <button type="button" :disabled="!!busy" data-testid="outside-link-update" @click="run('update')">{{ busy === 'update' ? S.outsideLink.updating : S.outsideLink.update }}</button>
+    </span>
     <span v-if="!pinned" class="link-bar-actions">
       <template v-if="!asking">
         <button v-if="canTakeOver" type="button" :disabled="!!busy" data-testid="outside-link-take-over" @click="run('take-over')">{{ S.outsideLink.takeOver }}</button>

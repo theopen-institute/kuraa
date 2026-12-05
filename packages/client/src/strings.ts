@@ -853,6 +853,12 @@ export const S = {
     asOf: (at: string) => `As of ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}`,
     asOfTitle: (at: string) => `Taken as it was at ${dateTime(at)}`,
     importedBy: (name: string) => `Imported by ${name}`,
+    /** An import changed in its workspace since (0415, step 2). */
+    newer: (workspace: string, at: string | null) => (at ? `Changed in ${workspace} ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}` : `Changed in ${workspace} since`),
+    newerTitle: (workspace: string, path: string, may: boolean) =>
+      `${path} in ${workspace} has changed since this copy was taken. ${may ? 'Update takes it again, as it is there now, for everyone here.' : 'Someone who may change this copy can update it.'}`,
+    update: 'Update',
+    updating: 'Updating…',
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
     unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,

@@ -516,6 +516,13 @@ const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, link
   person,
   isDraft: (p) => drafts.value.has(p),
   madeHere: (p) => madeHere.value.has(p),
+  // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
+  imports: {
+    standing: async (p) => (chosen.value ? hubApi.value.importStanding(chosen.value, p) : null),
+    update: async (p) => {
+      if (chosen.value) await hubApi.value.updateImport(chosen.value, p, person());
+    },
+  },
 });
 
 /** What can be done to files (0087): the core's, whatever shows them. */

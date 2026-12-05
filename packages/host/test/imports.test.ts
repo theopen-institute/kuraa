@@ -3,7 +3,7 @@
 // imported again, the import there is; changed there after, the import is not.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { standardManifests } from '@kuraa/features';
@@ -50,6 +50,21 @@ async function ownFile(h: RunningHub, id: string, folder: string, name: string, 
     body: Buffer.concat([Buffer.from(`${JSON.stringify({ files: [{ path: name, size: bytes.length }] })}\n`), bytes]),
   });
   expect(r.status, await r.clone().text()).toBe(201);
+}
+
+/** Everything on the disk committed, by this test or by the host (which commits what other programs change, 0373). */
+async function settled(dir: string): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    try {
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', 'Changed on the disk');
+    } catch {
+      // Nothing left to commit, or the host committing it now.
+    }
+    if (!git(dir, 'status', '--porcelain')) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`${dir} never settled`);
 }
 
 const idOf = (text: string) => /kuraa-document-id: "?([a-z0-9]+)"?/.exec(text)?.[1] ?? null;
@@ -135,5 +150,70 @@ describe('importing from another workspace (0415)', () => {
     expect((await call(h, '/hub/api/import', { from: one.id, path: 'nothing.md', to: two.id })).status).toBe(404);
     expect((await call(h, '/hub/api/import', { from: one.id, path: '.kuraa/workspace.json', to: two.id })).status).toBe(400);
     expect(git(two.path, 'rev-parse', 'HEAD')).toBe(head);
+  });
+});
+
+describe('updating an import by hand (0415, step 2)', () => {
+  const standing = async (h: RunningHub, workspace: string, path: string) => {
+    const r = await call(h, `/hub/api/import?workspace=${workspace}&path=${encodeURIComponent(path)}`);
+    expect(r.status, await r.clone().text()).toBe(200);
+    return ((await r.json()) as { standing: { path: string; commit: string; newer: boolean; mayUpdate: boolean; workspace: { id: string; name: string } } | null }).standing;
+  };
+
+  it('says when the document changed there, follows it when moved, and takes it again with its own files', async () => {
+    const h = await hub();
+    const one = await workspace(h, 'One');
+    const two = await workspace(h, 'Two');
+    await file(h, one.id, 'a.md', '---\ntitle: A\n---\n\nThe first text.\n');
+    await ownFile(h, one.id, 'a.md.files', 'old.txt', 'old');
+    const r = await call(h, '/hub/api/import', { from: one.id, path: 'a.md', to: two.id, by: { name: 'Ana' } });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const { path } = (await r.json()) as { path: string };
+
+    // Nothing changed there: as it was.
+    expect(await standing(h, two.id, path)).toMatchObject({ path: 'a.md', newer: false, mayUpdate: true, workspace: { id: one.id, name: 'One' } });
+    // Another commit there that leaves it alone: still as it was.
+    await file(h, one.id, 'b.md', '---\ntitle: B\n---\n');
+    expect((await standing(h, two.id, path))!.newer).toBe(false);
+
+    // Changed there, moved, and its own files changed: said, and followed.
+    // On the disk, as another program would: the host may commit some of it itself (0373), the rest committed here.
+    const text0 = readFileSync(join(one.path, 'a.md'), 'utf8').replace('The first text.', 'The second text.');
+    mkdirSync(join(one.path, 'moved.md.files'));
+    writeFileSync(join(one.path, 'moved.md.files/new.txt'), 'new');
+    writeFileSync(join(one.path, 'moved.md'), text0);
+    rmSync(join(one.path, 'a.md.files'), { recursive: true });
+    rmSync(join(one.path, 'a.md'));
+    await settled(one.path);
+    const commit = git(one.path, 'rev-parse', 'HEAD');
+    expect(await standing(h, two.id, path)).toMatchObject({ path: 'moved.md', commit, newer: true });
+
+    const u = await call(h, '/hub/api/import/update', { workspace: two.id, path, by: { name: 'Bo' } });
+    expect(u.status, await u.clone().text()).toBe(200);
+    expect(await u.json()).toEqual({ commit, changed: true });
+    const text = readFileSync(join(two.path, path), 'utf8');
+    expect(text).toContain('The second text.');
+    expect(field(text, 'kuraa-imported-commit')).toBe(commit);
+    expect(field(text, 'kuraa-imported-path')).toBe('moved.md');
+    expect(field(text, 'kuraa-imported-by')).toBe('Bo');
+    expect(git(two.path, 'ls-files', `${path}.files`).split('\n')).toEqual([`${path}.files/new.txt`]);
+    expect(git(two.path, 'log', '-1', '--format=%s')).toBe('Update A from One');
+    expect(git(two.path, 'status', '--porcelain')).toBe('');
+    expect((await standing(h, two.id, path))!.newer).toBe(false);
+  });
+
+  it('says nothing of a document not imported, and of one whose workspace is not here', async () => {
+    const h = await hub();
+    const one = await workspace(h, 'One');
+    const two = await workspace(h, 'Two');
+    await file(h, two.id, 'own.md', '---\ntitle: Own\n---\n');
+    expect((await call(h, `/hub/api/import?workspace=${two.id}&path=own.md`)).status).toBe(404);
+    // An import naming a workspace this device does not hold.
+    writeFileSync(join(two.path, 'x.md'), '---\ntitle: X\nkuraa-document-id: abc12345\n---\n');
+    const elsewhere = '.kuraa/imports/0123456789abcdef0123456789abcdef/abc12345.md';
+    await file(h, two.id, elsewhere, '---\ntitle: X\nkuraa-document-id: abc12345\nkuraa-imported-from: 0123456789abcdef0123456789abcdef\nkuraa-imported-commit: abcdef1111111111111111111111111111111111\n---\n');
+    expect(await standing(h, two.id, elsewhere)).toBeNull();
+    expect((await call(h, '/hub/api/import/update', { workspace: two.id, path: elsewhere })).status).toBe(404);
+    void one;
   });
 });

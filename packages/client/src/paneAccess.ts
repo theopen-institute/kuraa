@@ -1,7 +1,7 @@
 // Who may change each pane's file (0066, App.vue's), its link to something outside the workspace (0191), and whether
 // the workspace syncs with other devices: together, whether a pane's document is shown or edited (0136).
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue';
-import type { FileAccess, HostApi, OutsideLinkView } from './api.js';
+import type { FileAccess, HostApi, ImportStanding, OutsideLinkView } from './api.js';
 import * as L from './layout.js';
 
 /** A pane's own, as far as who may change its file goes. */
@@ -27,6 +27,11 @@ export interface PaneAccessContext {
   /** Goes up as the history moves: asked again. */
   historyKey: Readonly<Ref<number>>;
   person: () => { name: string; email: string };
+  /** How an import stands against the workspace it is from, and updating it (0415, step 2): where the page has a hub that may hold that workspace. */
+  imports?: {
+    standing(path: string): Promise<ImportStanding | null>;
+    update(path: string): Promise<void>;
+  };
   /** A new document with no file yet (0097), and one made in this page: this person's to write in before the host has said. */
   isDraft: (p: string) => boolean;
   madeHere: (p: string) => boolean;
@@ -94,7 +99,9 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   async function loadOutsideLink(p: string) {
     const asked = api.value;
     try {
-      const l = await asked.outsideLink(p);
+      let l = await asked.outsideLink(p);
+      // An import (0415, step 2): how it stands against its source, where the hub holds that.
+      if (l?.state === 'pinned' && ctx.imports) l = { ...l, standing: await ctx.imports.standing(p).catch(() => null) };
       if (asked !== api.value) return;
       const was = outsideLinks.value.get(linkKey(p));
       if (JSON.stringify(was ?? null) !== JSON.stringify(l)) outsideLinks.value = new Map(outsideLinks.value).set(linkKey(p), l);
@@ -110,9 +117,10 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   };
   const linkOf = (p: string | null | undefined) => (p ? outsideLinks.value.get(linkKey(p)) ?? null : null);
   /** What the banner above a linked document asks: kept in step here instead, or unlinked; the link asked again after. */
-  async function linkAct(p: string, what: 'take-over' | 'unlink') {
+  async function linkAct(p: string, what: 'take-over' | 'unlink' | 'update') {
     try {
-      if (what === 'take-over') await api.value.takeOverOutside(p, ctx.person());
+      if (what === 'update') await ctx.imports?.update(p);
+      else if (what === 'take-over') await api.value.takeOverOutside(p, ctx.person());
       else await api.value.unlinkOutside(p, ctx.person());
     } finally {
       await loadOutsideLink(p);

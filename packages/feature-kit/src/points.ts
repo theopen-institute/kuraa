@@ -11,9 +11,9 @@ export type PointVersion = `${number}.${number}`;
 /** feature-kit's points, by id. */
 export const POINTS = Object.freeze({
   // The feature contract: a feature's host half and its page half (feature 5.0 splits it by place).
-  'kuraa.feature': '4.16',
+  'kuraa.feature': '4.17',
   // A theme's file: the page's colours and fonts (0302).
-  'kuraa.theme': '1.6',
+  'kuraa.theme': '1.7',
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
   'kuraa.style': '1.0',
   // A language pack's file of messages (0269).

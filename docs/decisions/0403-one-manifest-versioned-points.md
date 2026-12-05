@@ -235,7 +235,7 @@ repository change with publishing, its own step.
    core's services; each feature package exports its `package.json`, and `@kuraa/features` gives `standardManifests`
    beside `standardFeatures`, which every program starting a host passes (`manifests`), as loaded components pass
    theirs; the host keeps each feature's points from the manifest that brings it and says them in its status
-   (`FeatureStatus.points`, feature 4.16). Tests hold the code's declarations to the manifests until they go
+   (`FeatureStatus.points`, feature 4.17). Tests hold the code's declarations to the manifests until they go
    (`own-declarations.test.ts`, the host's and the page's).
 
    *3b built:* the host reads a feature's declarations from its manifest alone. A service is given only where the

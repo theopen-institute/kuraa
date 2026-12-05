@@ -161,7 +161,10 @@ const crate = join(ROOT, 'apps/tauri/src-tauri');
 run(execPath, [join(ROOT, 'apps/tauri/scripts/stage.mjs'), '--bridge']);
 // A static library alone (the crate names no crate-type, so a computer's build makes none): Xcode's app links it,
 // with BareKit's framework, which a dynamic library could not link without.
-run('cargo', ['rustc', '--lib', '--locked', '--crate-type', 'staticlib', '--target', rust.triple, ...(rust.profile === 'release' ? ['--release'] : [])], {
+// Tauri's custom-protocol feature, as `tauri build` gives the desktop app's: the app's own pages (ios/pages) served
+// from the app, debugged or not. Without it the crate is a development build, which asks a development server for them
+// (there is none: the window's first page was Tauri's error, for a moment, until the host's page took its place).
+run('cargo', ['rustc', '--lib', '--locked', '--features', 'tauri/custom-protocol', '--crate-type', 'staticlib', '--target', rust.triple, ...(rust.profile === 'release' ? ['--release'] : [])], {
   cwd: crate,
   env: { ...env, IPHONEOS_DEPLOYMENT_TARGET: DEPLOYMENT_TARGET },
 });

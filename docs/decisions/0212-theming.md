@@ -71,6 +71,8 @@ scheme left as Kuraa's is not written into the theme, so a theme made for light 
 edited (Light or Dark, whatever the system is in), and back in the chosen theme when the editor is
 left. The legibility check is shown as a list, each pair with its contrast; one that fails is named
 in the warning colour, and the theme cannot be kept until it passes, saying which pair to change.
+(Since [0405](0405-a-theme-saved-as-it-changes.md) it is kept as it changes, with Undo, Redo and Revert in
+the editor, not by a Save: left however it is left, the changes are kept.)
 
 **Given to others as a file**: **Save as file…** writes the theme's JSON, what Settings › You's
 **Add from file…** takes, and what a host's owner puts in a package's `theme` (0196).

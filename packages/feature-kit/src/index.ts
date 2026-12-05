@@ -83,6 +83,9 @@ export const FEATURE_API_VERSION = versionParts(POINTS['kuraa.feature']).major;
  * and `onBudget` (`Budget`), and the host's halves' (`FeatureContext`, `PersonContext`), with `roundDue` for a round on
  * a clock. 4.14: what the system's notifications tell the person (0391), `FeatureContext.notice` (`Notice`, `NoticeKind`).
  * 4.15: memory short on the device (0401), `FeatureContext.onMemoryLow` and `PersonContext.onMemoryLow` (`MemoryLevel`).
+ * 4.16: what was dropped from the computer, folders walked (0407), `droppedItems` and `droppedFiles` (`DroppedItem`,
+ * `DroppedFile`), the file list's until then. 4.17: each feature's points as its manifest says them (0403),
+ * `FeatureStatus.points` (`FeaturePoints`).
  */
 export const FEATURE_API_MINOR = versionParts(POINTS['kuraa.feature']).minor;
 
@@ -177,7 +180,7 @@ export interface FeatureStatus {
   contributes?: string[];
   /**
    * Its component's manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own;
-   * and what it may do. Empty where the host has no manifest for it. @since 4.16
+   * and what it may do. Empty where the host has no manifest for it. @since 4.17
    */
   points?: FeaturePoints;
 }

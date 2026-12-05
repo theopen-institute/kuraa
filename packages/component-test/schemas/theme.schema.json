@@ -295,6 +295,11 @@
               "normal",
               "italic"
             ]
+          },
+          "unicodeRange": {
+            "type": "string",
+            "pattern": "^U\\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?(?:, U\\+[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?){0,199}$",
+            "description": "The characters it is used for, as CSS’s unicode-range: U+0000-00FF, U+0131. All it has where not said; for a face split into several files, each with its own."
           }
         },
         "required": [

@@ -81,7 +81,8 @@ export const featureFolder = (feature: string): string => `features.${feature}`;
 /** A feature's credentials, as askers: one for each it declares, by its name, in the feature's folder. */
 function featureAskers(host: Host): Asker[] {
   const out: Asker[] = [];
-  for (const f of host.features.loaded.values()) {
+  // A host made of parts (a test's) may have no features at all.
+  for (const f of host.features?.loaded.values() ?? []) {
     for (const c of f.credentials ?? []) {
       const folder = featureFolder(f.id);
       out.push({ kind: 'features', folder, id: c.name, feature: f.id, label: f.label, description: f.description ?? '', declared: c, keeper: plainAt(folder), fetch: checkedFetch(host.features.networkRule(f.id)) });

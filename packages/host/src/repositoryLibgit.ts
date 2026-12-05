@@ -23,7 +23,7 @@ import { chmod, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Duplex } from 'node:stream';
-import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
+import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa/git-native';
 import {
   NotHere, parseCommit,
   type Change, type Commit, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
@@ -130,6 +130,8 @@ const PACK_BOUNDS = { 'pack.windowMemory': '64m', 'pack.deltaCacheSize': '16m', 
 
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
+  /** The object database of the repository opened, asked for once (odbOf). */
+  private kept: { repo: EsRepository; odb: EsOdb } | null = null;
   /** Whether git's commit.gpgsign was looked at, where no program signs (writeCommit). */
   private gpgAsked = false;
   /** Whether its settings were seen to say files are as they are stored (worktreeRepo). */
@@ -153,6 +155,19 @@ export class LibgitRepository implements Repository {
   private async repo(): Promise<EsRepository> {
     if (!this.opened) this.opened = await this.lg.openRepository(this.dir);
     return this.opened;
+  }
+
+  /**
+   * A repository's object database, asked of es-git once for the repository opened (0421): each `odb()` keeps about 24
+   * bytes that are never freed, and the host reads objects all day.
+   */
+  private odbOf(repo: EsRepository): EsOdb {
+    if (this.kept?.repo !== repo) this.kept = { repo, odb: repo.odb() };
+    return this.kept.odb;
+  }
+
+  private async odb(): Promise<EsOdb> {
+    return this.odbOf(await this.repo());
   }
 
   /** The git program, for what is not asked of libgit2 here. */
@@ -231,6 +246,7 @@ export class LibgitRepository implements Repository {
     for (const r of this.merging.values()) r.close();
     this.merging.clear();
     this.opened = null;
+    this.kept = null;
   }
 
   /** Whether the bounds on building a pack are in the repository's settings (boundPacks), as asked once. */
@@ -363,6 +379,7 @@ export class LibgitRepository implements Repository {
     });
     if (/^core\./i.test(key)) {
       this.opened = null;
+      this.kept = null;
       this.asStored = false;
     }
   }
@@ -399,7 +416,7 @@ export class LibgitRepository implements Repository {
 
   /** An object's type and content, by id; null where it is not here. */
   private async object(oid: string): Promise<{ type: string; data: Buffer } | null> {
-    const got = (await this.repo()).odb().find(oid);
+    const got = (await this.odb()).find(oid);
     return got ? { type: TYPES[got.type] ?? got.type.toLowerCase(), data: asBuffer(got.data) } : null;
   }
 
@@ -510,7 +527,7 @@ export class LibgitRepository implements Repository {
 
   private async typeOf(oid: string): Promise<string | null> {
     try {
-      const h = (await this.repo()).odb().readHeader(oid);
+      const h = (await this.odb()).readHeader(oid);
       return TYPES[h.type] ?? h.type.toLowerCase();
     } catch {
       return null;
@@ -518,7 +535,7 @@ export class LibgitRepository implements Repository {
   }
 
   async has(rev: string): Promise<boolean> {
-    if (ID.test(rev)) return (await this.repo()).odb().exists(rev);
+    if (ID.test(rev)) return (await this.odb()).exists(rev);
     return (await this.resolve(rev)) !== null;
   }
 
@@ -627,14 +644,14 @@ export class LibgitRepository implements Repository {
       out.push(...[...seen.values()].sort((a, b) => byKey(sortKey(a.path, a.mode), sortKey(b.path, b.mode))));
     }
     if (o.sizes) {
-      const odb = (await this.repo()).odb();
+      const odb = await this.odb();
       for (const e of out) if (e.type === 'blob') e.size = odb.readHeader(e.oid).size;
     }
     return out;
   }
 
   async writeBlob(bytes: Buffer | string): Promise<string> {
-    return (await this.repo()).odb().write('Blob', Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes, 'utf8'));
+    return (await this.odb()).write('Blob', Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes, 'utf8'));
   }
 
   async writeBlobs(contents: (Buffer | string)[]): Promise<string[]> {
@@ -693,7 +710,7 @@ export class LibgitRepository implements Repository {
       folder.entries.set(name, { mode: e.mode, name, oid: e.oid });
       folder.folders.delete(name);
     }
-    const odb = (await this.repo()).odb();
+    const odb = await this.odb();
     // Written from the bottom: a folder left empty is no longer there.
     const write = (folder: Folder): string | null => {
       for (const [name, sub] of folder.folders) {
@@ -707,7 +724,7 @@ export class LibgitRepository implements Repository {
   }
 
   async emptyTree(): Promise<string> {
-    return (await this.repo()).odb().write('Tree', Buffer.alloc(0));
+    return (await this.odb()).write('Tree', Buffer.alloc(0));
   }
 
   /** Who a commit is by where not said: as the git program would take it (its environment, else the settings). */
@@ -745,7 +762,7 @@ export class LibgitRepository implements Repository {
   }
 
   async writeRawCommit(raw: Buffer): Promise<string> {
-    return (await this.repo()).odb().write('Commit', raw);
+    return (await this.odb()).write('Commit', raw);
   }
 
   async writeSnapshot(files: { path: string; content?: Buffer; oid?: string }[], o: { message: string; committer: string; time: number }): Promise<string> {
@@ -1362,7 +1379,7 @@ export class LibgitRepository implements Repository {
   }
 
   async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {
-    const writer = (await this.repo()).odb().packwriter();
+    const writer = (await this.odb()).packwriter();
     for await (const chunk of chunks) writer.append(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength));
     writer.commit();
   }
@@ -1373,7 +1390,7 @@ export class LibgitRepository implements Repository {
 
   async unpack(_packFile: string, ids: string[], from: Repository): Promise<void> {
     // Each read from the quarantine's pack and written here, where libgit2 writes an object of its own.
-    const odb = (await this.repo()).odb();
+    const odb = await this.odb();
     const kinds: Record<string, 'Blob' | 'Tree' | 'Commit' | 'Tag'> = { blob: 'Blob', tree: 'Tree', commit: 'Commit', tag: 'Tag' };
     const got = await from.readMany(ids);
     for (const id of ids) {
@@ -1407,7 +1424,7 @@ export class LibgitRepository implements Repository {
         return builder.writeBuffer();
       },
       take: (pack) => {
-        const writer = repo.odb().packwriter();
+        const writer = this.odbOf(repo).packwriter();
         writer.append(pack);
         writer.commit();
       },
@@ -1424,7 +1441,11 @@ export class LibgitRepository implements Repository {
   /** The repository opened again, here and in each repository for merging made from this one. */
   private reopen(): void {
     this.opened = null;
-    for (const r of this.merging.values()) r.opened = null;
+    this.kept = null;
+    for (const r of this.merging.values()) {
+      r.opened = null;
+      r.kept = null;
+    }
   }
 
   async fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean; checkObjects?: boolean } = {}): Promise<NetworkResult> {
